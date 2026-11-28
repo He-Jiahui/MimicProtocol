@@ -31,8 +31,23 @@ test('a notice links its search block and door in either direction, only while f
   r.openContainer(city.containers[d.key], r.cont[d.key]);
   assert.ok(!keys(r).includes(lead));
   assert.deepEqual(links(door), [[`foundkey:${d.id}`, door]]);
+  r.keySource.delete(d.id);
+  assert.deepEqual(links(door), [[`foundkey:${d.id}`, door]], 'a missing source keeps the recovered key link');
   st.state = 'open';
   assert.deepEqual(links(door), []);
+});
+
+test('opening the drawer for a bought key leaves its door on the map without a recovered key site or link', () => {
+  const r = fresh(), d = city.doors.find((d) => d.kind === 'locked'), door = `door:${d.id}`;
+  r.keys.add(d.id);
+  r.keySource.set(d.id, 'bought');
+  r.openContainer(city.containers[d.key], r.cont[d.key]);
+  const sites = knownSites(r);
+  assert.ok(r.cont[d.key].opened);
+  assert.ok(sites.some((s) => s.key === door));
+  assert.ok(!sites.some((s) => s.key === `foundkey:${d.id}`));
+  assert.deepEqual(visibleLinks(sites, door), []);
+  assert.deepEqual(visibleLinks(sites, null, door), []);
 });
 
 test('secondary sites follow their job phase and never disclose a hidden pickup or exit', () => {
