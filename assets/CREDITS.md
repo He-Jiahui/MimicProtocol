@@ -56,6 +56,14 @@ These repeating WebP pairs are adapted from CC0 1.0 sources. The diffuse map is 
 | `wheel-rubber-{color,nr}.webp` | Rubber Tiles (Amal Kumar) | https://polyhaven.com/a/rubber_tiles | [diff](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rubber_tiles/rubber_tiles_diff_1k.jpg) / [GL](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rubber_tiles/rubber_tiles_nor_gl_1k.jpg) / [rough](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rubber_tiles/rubber_tiles_rough_1k.jpg) | CC0 | 256 square | Parked vehicle wheels and other static rubber |
 | `plant-steel-{color,nr}.webp` | Metal Plate 02 (Rob Tuytel) | https://polyhaven.com/a/metal_plate_02 | [diff](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/metal_plate_02/metal_plate_02_diff_1k.jpg) / [GL](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/metal_plate_02/metal_plate_02_nor_gl_1k.jpg) / [rough](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/metal_plate_02/metal_plate_02_rough_1k.jpg) | CC0 | 256 square | Rail, bollards, pipework and dressed metal |
 
+### Mall tower interiors (2026-11-28)
+
+The storeys of the Spindle Ward mall towers (`src/sim/towers.js`) add no asset file. Their floors
+name two of the scans above through the mesh shader's tile override: `lobby-terrazzo` on the street
+concourse and the sky lobby, `arcade-slate` on the galleries, suites, stair landings and the spans.
+Shop boards and way-finding come from the generated sign atlas (`src/render/assets.js`). Nothing
+here comes from a commercial engine or a brand.
+
 ## District planting (Poly Haven, 2026-11-28)
 
 All sources below are [CC0 1.0](https://polyhaven.com/license). The 1K source maps and the model geometry used for baking were checked against the MD5s in their linked API manifests. Only the derived WebPs ship. Paths are relative to `assets/textures/`.

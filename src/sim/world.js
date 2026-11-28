@@ -1755,7 +1755,9 @@ export function generateWorld(seed, opts = {}) {
   addPerimeter(w, rng.fork('perimeter'));
   // Railings along the top of the quay walls, wherever the street meets them in the open.
   const hotel = w.scenes.find(s => s.kind === 'hotel');
-  HT.parapets(w, net.canalX - QUAY_OUT - MARKET_W - 2, 0, net.canalX + QUAY_OUT + 2, w.size, hotel?.towers.map(t => t.foot));
+  // Indoor landings and the towers' own floors and spans already have their edges.
+  const indoors = [...(hotel?.towers.map(t => t.foot) || []), ...w.towers.flatMap(t => [t.foot, ...t.bridges.map(b => b.rect)])];
+  HT.parapets(w, net.canalX - QUAY_OUT - MARKET_W - 2, 0, net.canalX + QUAY_OUT + 2, w.size, indoors);
   w.resolveCircle(w.insertion, 1);
   if (w.pocket) { placeDispatch(w, rng.fork('crossing')); markRoutes(w); }
   return finalize(w, rng.fork('ped'));

@@ -11,6 +11,7 @@ import { assetUrl } from '../asset-source.js';
 import { clamp } from '../core/math.js';
 import { bodyTop } from '../render/scene.js';
 import { lateStreet, TRACE_SECONDS } from '../sim/pressure.js';
+import { storeyInfo } from '../sim/stacks.js';
 import { exitInfo, jobLines } from '../sim/jobs.js';
 import { eventLines, CURSES } from '../sim/events.js';
 import { orderLines } from '../sim/contracts.js';
@@ -374,7 +375,9 @@ export class Hud {
         ? t('REINFORCEMENTS PAUSED · {alive} hostile', { alive: th.alive })
         : t('WAVE {wave} · next {seconds}s · {alive}/{target} hostile', { wave: th.wave, seconds: Math.ceil(th.nextWave), alive: th.alive, target: th.target });
       const trace = raid.traces.size ? t('Backtrace +{s}s', { s: raid.traces.size * TRACE_SECONDS }) : '';
-      this.set('threatLabel', 'text', [trace, lateStreet(raid) ? t('Elite watch') : '', label].filter(Boolean).join(' · '));
+      // Inside a mall tower: the height and which floor of how many, ahead of the pressure line.
+      const at = storeyInfo(raid), floor = at ? (at.roof ? t('+{m} m · roof', { m: at.y }) : t('+{m} m · floor {n}/{total}', { m: at.y, n: at.storey + 1, total: at.storeys })) : '';
+      this.set('threatLabel', 'text', [floor, trace, lateStreet(raid) ? t('Elite watch') : '', label].filter(Boolean).join(' · '));
       this.set('threatFill', 'width', `${(clamp(th.target ? th.alive / th.target : 0, 0, 1) * 100).toFixed(0)}%`);
       this.set('threat', 'class', (th.nextWave < 3 || th.surgeIn < 6) && th.zone > 0 && !th.paused ? 'warn' : '');
     } else this.set('threat', 'class', 'hidden');
@@ -492,6 +495,7 @@ export class Hud {
       this.miniT = 0.1;
       const at = !this.touchMode && !input.locked && !this.mapOpen && !this.invOpen && canvasPoint(this.mini.canvas, input.mouse.x, input.mouse.y);
       this.minimap.hover.mini = at && Math.hypot(at.x - 104, at.y - 104) < 104 ? at : null;
+      this.minimap.syncStoreys();
       this.minimap.draw(this.mini, 208, raid, raid.world.annex ? 80 : 110);
       if (this.mapOpen) this.minimap.drawFull(this.big, 640, raid);
     }

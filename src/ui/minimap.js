@@ -25,8 +25,11 @@ export class Minimap {
     c.width = c.height = N;
     const g = c.getContext('2d'), im = g.createImageData(N, N), d = im.data;
     const zc = ZONES.map((z) => hex(z.css));
-    for (let y = 0; y < N; y++) {
-      for (let x = 0; x < N; x++) {
+    this.layers = (world.stacks || []).map((st) => st.layer);
+    // Paint map pixels [x0, x1) x [y0, y1) from the district's cells as they stand now.
+    this.paint = (x0, y0, x1, y1) => {
+    for (let y = y0; y < y1; y++) {
+      for (let x = x0; x < x1; x++) {
         // Majority of the 4 x 4 m cell: building, road, alley, water or open ground.
         let wall = 0, road = 0, alley = 0, water = 0;
         for (let j = 0; j < RES; j += RES > 1 ? 2 : 1) for (let i = 0; i < RES; i += RES > 1 ? 2 : 1) {
@@ -52,6 +55,8 @@ export class Minimap {
       }
     }
     g.putImageData(im, 0, 0);
+    };
+    this.paint(0, 0, N, N);
     // Stairs and ramps (a tread mark across the way up) and drop cells (an amber point toward
     // the fall), gathered once in 3 m bins so the map stays light.
     this.stairs = []; this.drops = [];
@@ -85,6 +90,18 @@ export class Minimap {
         if (bz < n - 1) edge(world.zone[(bz + 1) * n + bx], bx, bz + 1, bx + 1, bz + 1);
       }
       g.globalAlpha = 1;
+    }
+  }
+
+  // A mall tower shows the storey it has loaded (sim/towers.js): repaint its footprint when
+  // the operator's climb changes it, so the plan on the map is the floor they stand on.
+  syncStoreys() {
+    const w = this.world, stacks = w.stacks || [];
+    for (let i = 0; i < stacks.length; i++) {
+      if (stacks[i].layer === this.layers[i]) continue;
+      this.layers[i] = stacks[i].layer;
+      const [x0, z0, x1, z1] = w.towers[i].foot, R = this.res;
+      this.paint(Math.floor(x0 / R), Math.floor(z0 / R), Math.ceil(x1 / R), Math.ceil(z1 / R));
     }
   }
 
@@ -128,7 +145,7 @@ export class Minimap {
     }
     // Landmarks remain part of the base map; actionable pins are drawn above the route.
     for (const poi of w.pois) {
-      if (!inView(poi.x, poi.z)) continue;
+      if (!inView(poi.x, poi.z) || poi.storey > 0) continue;
       if (poi.type === 'scene') {
         const a = X(poi.x), b = Z(poi.z), r = full ? 4.8 : 4.4;
         ctx.fillStyle = '#c9a2ff'; ctx.strokeStyle = '#000'; ctx.lineWidth = 1;

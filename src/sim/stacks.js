@@ -8,7 +8,7 @@
 // on both, so a hunter on the stair keeps coming.
 
 import { TOWER, inFoot, onBridge, onFlight, towerAt, setStorey, gridOf, storeyGeometry, residentStoreys } from './towers.js';
-import { AUTO_CAP } from './data.js';
+import { AUTO_CAP, ZONES, MIMIC_SHARE, ENEMIES } from './data.js';
 import { message } from '../i18n/index.js';
 
 const H = TOWER.STOREY;
@@ -89,11 +89,28 @@ export function updateStacks(raid) {
   if (shifted) raid.computeField();
 }
 
-// The first time a storey is reached: the named floors say so.
+// The first time a storey is reached: the named floors say so, and most floors have tenants.
 function arrive(raid, t, k) {
   if (raid.mode !== 'raid') return;
+  squat(raid, t, k);
   if (k === t.mid) raid.banner(message('{tower}: SKY LOBBY', { tower: message(t.name) }), message('+{m} m. The express lift goes no higher: stairs from here.', { m: k * H }), '#7fe9ff');
   else if (k === t.storeys) raid.banner(message('{tower}: ROOF', { tower: message(t.name) }), message('+{m} m. Something roosts by the beacon.', { m: k * H }), '#ff9230');
+}
+
+// Whoever moved into a floor nobody polices: on a first visit, as often as a passer-by in the
+// street below is a Mimic, a small pack is found at the far end of the floor. Its size is a
+// Host container's ambush (two or three); the elite roll is the ordinary one, so it climbs
+// with the storey. Nothing here is a new balance value.
+function squat(raid, t, k) {
+  if (k <= 0 || k >= t.storeys || k === t.mid) return;
+  const w = raid.world, p = raid.player, zone = Math.max(1, w.zoneAt(p.x, p.z)), rng = raid.rSpawn;
+  if (!rng.chance(MIMIC_SHARE[zone])) return;
+  const n = Math.min(rng.irange(2, 3), Math.max(0, AUTO_CAP - raid.aliveHostile));
+  const far = t.layers[k].spawns.slice().sort((a, b) => Math.hypot(b.x - p.x, b.z - p.z) - Math.hypot(a.x - p.x, a.z - p.z))[0];
+  if (!n || !far || Math.hypot(far.x - p.x, far.z - p.z) < 10) return;
+  const walkers = ZONES[zone].mimics.filter((m) => !ENEMIES[m].flier), kinds = [];
+  for (let i = 0; i < n; i++) kinds.push(rng.pick(walkers));
+  raid.aliveHostile += raid.spawnPack(far.x, far.z, kinds, { state: 'revealing', spread: 3 }).length;
 }
 
 // The wave a stock room answers with: the size a sensor node's wave has, out of the racking
@@ -137,6 +154,14 @@ export function stackSpot(raid, min = 7) {
   if (!t) return null;
   const c = t.layers[w.stacks[t.id].layer].spawns.filter((s) => Math.hypot(s.x - p.x, s.z - p.z) >= min && w.circleFree(s.x, s.z, 0.6) && raid.reachesPlayer(s.x, s.z));
   return c.length ? raid.rSpawn.pick(c) : null;
+}
+
+// Where in a tower the operator stands, for the HUD: null out in the street.
+export function storeyInfo(raid) {
+  const w = raid.world, p = raid.player, t = w.towers.length ? towerAt(w, p.x, p.z) : null;
+  if (!t) return null;
+  const k = w.stacks[t.id].layer;
+  return { name: t.name, storey: k, storeys: t.storeys, y: k * H, roof: k === t.storeys };
 }
 
 // How far up a tower a point is, 0 at the street to 1 at the roof of a 100 m tower. Heights

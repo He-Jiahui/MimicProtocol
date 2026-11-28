@@ -403,7 +403,8 @@ function roofTick(raid, B, dt) {
     else slam(raid, B);
     B.atkT = B.phase === 3 ? 1.5 : 2.3;
   }
-  // Wings on the deck from the second phase, never more than four at once.
+  // Wings on the deck from the second phase: on the Matron's add clock (15 s), never more
+  // than four at once (start, a tuning guess).
   if (B.phase >= 2) {
     B.addT -= dt;
     if (B.addT <= 0) { B.addT = 15; if (raid.groups.boss.alive < 4) summon(raid, B.phase === 3 ? ['shrike', 'shrike'] : ['shrike'], null); }

@@ -42,6 +42,8 @@ const MIMIC_COL = {
   mote: [0.3, 0.85, 1.0], lobber: [0.95, 0.75, 0.15], titan: [1.0, 0.25, 0.1], matron: [0.85, 0.1, 0.45], regent: [0.95, 0.5, 0.15], cyst: [0.7, 0.9, 0.2], sac: [0.55, 1.0, 0.25], dummy: [0.3, 0.6, 0.8],
   shrike: [0.62, 0.18, 0.85],
 };
+// States in which a body still reads as a person (restored: a traced disguise in plain view keeps its coat).
+const HUMAN = new Set(['civ', 'flee', 'disguised', 'suspicious']);
 const SHELLED = new Set(['mite', 'skitter', 'brute', 'titan', 'matron', 'regent']);
 // Combat remnants and calls (doc 64, Package 2): never in a loot colour.
 const FRAGMENT_COL = [1, 0.35, 0.5];

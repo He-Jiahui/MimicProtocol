@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { generateDistrict, generateWorld } from '../src/sim/world.js';
+import { generateDistrict } from '../src/sim/world.js';
 import { districtPlan } from '../src/sim/districts.js';
 import { Raid, stepRaid } from '../src/sim/raid.js';
 import { TOWER, MALL, storeyGeometry, inFoot } from '../src/sim/towers.js';
@@ -147,14 +147,11 @@ test('floors stream with the climb: the loaded storey and its neighbours, never 
   for (const g of S.geo.values()) assert.ok(g.floats > 2000);
   const all = A.layers.reduce((a, L) => a + storeyGeometry(core, A, L.k).floats, 0), held = [...S.geo.values()].reduce((a, g) => a + g.floats, 0);
   assert.ok(held < all * 0.25, `${held} of ${all} instance floats resident`);
-  // The district's own static geometry holds no tower interior: the shell alone.
-  assert.ok(!Object.hasOwn(core, 'pad') || true);
   // Far from every tower nothing is resident at all.
   p.x = core.insertion.x; p.z = core.insertion.z; raid.world.place(p); stepRaid(raid, dt, idle);
   for (const t of core.towers) if (Math.hypot(t.entry.x - p.x, t.entry.z - p.z) > 140) assert.equal(raid.world.stacks[t.id].geo.size, 0);
   // The base district is untouched by a raid's climb.
   assert.ok(core.stacks.every((s) => s.layer === 0 && s.geo.size === 0));
-  void dormantCount; void ROOM_WAVE; void generateWorld;
 });
 
 // ---------------------------------------------------------------- what the towers hold
@@ -163,7 +160,7 @@ import { Rng } from '../src/core/rng.js';
 import { ELITE_CLIMB } from '../src/sim/raid.js';
 import { jumpStorey, stackSpot } from '../src/sim/stacks.js';
 import { OPS, CONTRACTS, STACK_SECTOR, ensureOps, acceptContract, opsForRaid, commitOrders, eligible, SECTORS } from '../src/sim/contracts.js';
-import { ENEMIES, AUTO_CAP } from '../src/sim/data.js';
+import { ENEMIES } from '../src/sim/data.js';
 import { INDOOR_KINDS } from '../src/sim/events.js';
 import { JOB, JOB_NAMES, jobOf } from '../src/sim/jobs.js';
 import { ROOF_DROP } from '../src/sim/boss.js';
@@ -171,7 +168,7 @@ import { ENCOUNTERS } from '../src/sim/encounters.js';
 import { newProfile } from '../src/sim/profile.js';
 import { t as say } from '../src/i18n/index.js';
 
-const live = (raid, storey = undefined) => new Raid({ world: core, seed: 77, mode: 'raid', ...raid });
+const live = (o = {}) => new Raid({ world: core, seed: 77, mode: 'raid', ...o });
 // Stand a raid's operator in a tower on a given storey (as ?storey= does).
 function onStorey(t, k, o = {}) {
   const raid = live(o), p = raid.player;
@@ -235,7 +232,8 @@ test('stock rooms answer the first step inside with a wave, once; the horde stil
   assert.equal(raid.enemies.filter((e) => raid.isHostile(e)).length, before, 'nothing wakes at the door');
   walk(raid, { x: room.x, z: room.z });
   const woke = raid.enemies.filter((e) => !e.dead && (e.state === 'revealing' || e.state === 'hunt') && inFoot(A, e.x, e.z));
-  assert.ok(woke.length >= 3 && woke.length <= ROOM_WAVE, `${woke.length} came out of the racking`);
+  const size = raid.events.find((e) => e.t === 'ambush').size;
+  assert.ok(size >= 3 && size <= ROOM_WAVE && woke.length >= size, `${size} came out of the racking`);
   assert.ok(woke.every((e) => e.fy === k * TOWER.STOREY || Math.abs(e.fy - k * TOWER.STOREY) <= TOWER.STOREY), 'they stand on this storey or its stair');
   assert.ok(raid.events.some((e) => e.t === 'ambush'));
   // Leaving and coming back does not wake it twice.
@@ -249,7 +247,6 @@ test('stock rooms answer the first step inside with a wave, once; the horde stil
   assert.ok(up.waveN >= 1, 'a wave was sent');
   const hunters = up.enemies.filter((e) => !e.dead && e.fromWave);
   assert.ok(hunters.length > 0 && hunters.every((e) => inFoot(A, e.x, e.z)), `${hunters.length} came up inside the tower`);
-  void p; void AUTO_CAP;
 });
 
 test('hunters keep to the step rule in a tower: they take the stair, and a storey left behind is set aside', () => {
@@ -271,7 +268,6 @@ test('hunters keep to the step rule in a tower: they take the stair, and a store
   for (let n = 0; n < 60 * 14 && !climbed; n++) { stepRaid(raid, dt, idle); climbed = raid.enemies.includes(e) && e.fy > 24.4; }
   assert.ok(climbed, `the walker followed up the stair (at ${e.x.toFixed(1)},${e.z.toFixed(1)} +${e.fy} m)`);
   // No cell-to-cell move it made broke the half-metre step: its floor never jumped a storey.
-  const w = raid.world, S = w.size;
   for (const t of core.towers) for (const L of t.layers) {
     const [x0, z0, x1, z1] = t.foot, fw = x1 - x0;
     // Within a storey every pair of open neighbours is a step, a stair tread, or a wall of height.
@@ -279,7 +275,6 @@ test('hunters keep to the step rule in a tower: they take the stair, and a store
     for (let r = 0; r < z1 - z0; r++) for (let q = 0; q + 1 < fw; q++) { const i = r * fw + q; if (L.grid[i] === 0 && L.grid[i + 1] === 0 && Math.abs(L.floor[i] - L.floor[i + 1]) <= 2) steps++; }
     assert.ok(steps > 200, `${t.name} storey ${L.k}: a walkable floor`);
   }
-  void S;
 });
 
 test('the exchange holds events and a field job of its own, worked on the storey they stand on', () => {
@@ -342,7 +337,7 @@ test('a hub contract sends the operator up a tower; it counts only on the storey
   assert.equal(new Set(marks.map((m) => `${m.tower}:${m.storey}`)).size, 3);
   const order = raid.ops.list.find((c) => c.type === 'stack');
   // From the street under a mark, and from the wrong storey, a pulse does not reach it.
-  const first = marks[0], t = core.towers[first.tower];
+  const first = marks[0];
   p.x = first.x; p.z = first.z; raid.world.place(p); assert.equal(p.fy, 0);
   raid.doScan(); assert.equal(order.gained, 0, 'not from the street floor');
   for (const m of marks) {
@@ -370,7 +365,6 @@ test('a hub contract sends the operator up a tower; it counts only on the storey
   const line = commitOrders(prof, again.result).find(mine);
   assert.ok(line.done && line.kept); assert.equal(prof.cash - cash, Math.round(C.cash * 1)); assert.equal(prof.samples - samples, C.samples);
   assert.ok(!prof.ops.active.some((c) => c.type === 'stack'));
-  void t;
 });
 
 test('the Finial Regent roosts on the roof of the exchange: woken at the beacon, fought on the deck, and it pays', () => {
@@ -475,4 +469,35 @@ test('the render side takes a tower storey: instances for the resident floors, d
   assert.ok(shelterAt(cover, b.x, b.z, b.y + 0.1) > 0.9, 'dry on the span');
   // Two floors of a street building still read as before.
   assert.equal(shelterAt(cover, core.insertion.x + 60, core.insertion.z, 30), 0);
+});
+
+test('most floors have tenants on a first visit: a small pack at the far end, never twice, none in the sky lobby', () => {
+  let floors = 0, packs = 0;
+  for (let seed = 1; seed <= 12; seed++) for (const k of [3, 8, 14]) {
+    const raid = onStorey(A, k, { seed }), p = raid.player;
+    stepRaid(raid, dt, idle);
+    const found = raid.enemies.filter((e) => !e.dead && inFoot(A, e.x, e.z) && e.state === 'revealing');
+    floors++;
+    if (!found.length) continue;
+    packs++;
+    assert.ok(found.length >= 2 && found.length <= 3, `${found.length} tenants`);
+    assert.ok(found.every((e) => Math.hypot(e.x - p.x, e.z - p.z) >= 6 && e.fy === k * TOWER.STOREY && !ENEMIES[e.kind].flier));
+    // Away two floors and back: the same tenants were set aside and return, nobody new moves in.
+    const ids = found.map((e) => e.id).sort();
+    jumpStorey(raid, k - 2); stepRaid(raid, dt, idle);
+    assert.ok(found.every((e) => !raid.enemies.includes(e)) && dormantCount(raid, A) >= found.length, 'set aside with their floor');
+    jumpStorey(raid, k); stepRaid(raid, dt, idle);
+    assert.deepEqual(raid.enemies.filter((e) => !e.dead && e.fy === k * TOWER.STOREY && inFoot(A, e.x, e.z) && !e.fromWave).map((e) => e.id).sort(), ids);
+  }
+  assert.ok(packs >= floors * 0.25 && packs < floors, `${packs} of ${floors} first visits found tenants`);
+  const lobby = onStorey(A, A.mid, { seed: 4 }); stepRaid(lobby, dt, idle);
+  assert.equal(lobby.enemies.filter((e) => inFoot(A, e.x, e.z) && e.state === 'revealing').length, 0, 'the sky lobby is a place to breathe');
+});
+
+test('a traced disguise in plain view still draws (the scene keeps its set of human-looking states)', () => {
+  const stub = () => ({ globals: new Float32Array(8192), post: new Float32Array(64), opts: { shadows: true, textures: true }, height: 720, texReady: true });
+  const raid = onStorey(A, 2), p = raid.player, scene = new Scene(stub());
+  const e = raid.spawnEnemy('walker', p.x + 3, p.z, { state: 'disguised' });
+  e.outlineT = 5;
+  assert.doesNotThrow(() => { for (let i = 0; i < 3; i++) scene.build(raid, { aimX: p.x, aimZ: p.z - 4, aimHeld: false }, 1 / 60, 16 / 9); });
 });
