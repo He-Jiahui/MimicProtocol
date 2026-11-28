@@ -37,6 +37,7 @@ function vanCells(raid, j, v) {
   const hl = 2.6, hw = 1.0, ax = Math.abs(j.dx) > 0;
   raid.world.fillRect(j.x - (ax ? hl : hw), j.z - (ax ? hw : hl), j.x + (ax ? hl : hw), j.z + (ax ? hw : hl), v);
 }
+const rampSite = (j) => ({ x: j.x + j.dx * 9, z: j.z + j.dz * 9 });
 const fmt = (s) => { s = Math.max(0, Math.ceil(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
 // ---------------------------------------------------------------- sites
@@ -152,12 +153,13 @@ export function exitInfo(raid, poi) {
     }
     case 2: {
       const ph = raid.time % JOB.RAIL_CYCLE, opens = JOB.RAIL_CYCLE - JOB.RAIL_OPEN;
-      return ph >= opens ? { open: true, cond: message('Train at the platform for {time}', { time: fmt(JOB.RAIL_CYCLE - ph) }) }
-        : { open: false, cond: message('Next train in {time}', { time: fmt(opens - ph) }) };
+      const open = ph >= opens, left = (open ? JOB.RAIL_CYCLE : opens) - ph;
+      return { open, cond: message(open ? 'Train at the platform for {time}' : 'Next train in {time}', { time: fmt(left) }),
+        timer: { label: open ? 'Departure' : 'Arrival', left, total: open ? JOB.RAIL_OPEN : opens } };
     }
     case 3:
       if (J.flare === 2) return { open: true, cond: 'The dropship is holding over the pad' };
-      if (J.flare === 1) return { open: false, cond: message('Dropship inbound: {time}', { time: fmt(J.flareT) }) };
+      if (J.flare === 1) return { open: false, timer: { label: 'Arrival', left: J.flareT, total: JOB.FLARE_WAIT }, cond: message('Dropship inbound: {time}', { time: fmt(J.flareT) }) };
       return { open: false, cond: message('Needs a flare: {cost} Credits at the pad', { cost: JOB.FLARE }), flare: true };
     default: return { open: true, cond: null };
   }
@@ -245,7 +247,7 @@ function vanTick(raid, j, dt) {
     const p = raid.player, fast = j.t <= JOB.VAN_FAST, clean = raid.taken - j.hurt0 < p.maxHp * JOB.VAN_CLEAN;
     const intro = jobOf(raid, 'escort');
     j.ready = true;
-    j.waitT = JOB.VAN_WAIT + (intro && intro.state === 'done' && intro.stars >= 2 ? JOB.VAN_INTRO : 0);
+    j.waitT = j.boardWindow = JOB.VAN_WAIT + (intro && intro.state === 'done' && intro.stars >= 2 ? JOB.VAN_INTRO : 0);
     completeJob(raid, j, fast && clean ? 3 : fast || clean ? 2 : 1);
     raid.banner('VAN READY', message('It leaves in {time}. Board it to extract.', { time: fmt(j.waitT) }), '#55e88a');
   }
@@ -376,7 +378,7 @@ export function completeJobInteract(raid, it) {
     const zm = ZONES[Math.max(1, j.zone)].mimics, kinds = [];
     for (let k = 0; k < JOB.RAMP_PACK; k++) kinds.push(raid.rSpawn.pick(zm.filter((m) => m !== 'shrike')));
     if (j.zone >= 3) kinds.push('brute');
-    const at = { x: j.x + j.dx * 9, z: j.z + j.dz * 9 };
+    const at = rampSite(j);
     raid.spawnPack(at.x, at.z, kinds, { state: 'revealing', spread: 6, group: j.group, noElite: true });
     const c = raid.world.containers[j.radio];
     raid.banner('EVACUATION VAN', 'Clear the ramp. Find the dispatch radio.', '#ffd76a');
@@ -429,23 +431,37 @@ export function jobLines(raid) {
   }
   return out;
 }
-// Jobs as route targets (src/sim/route.js): the site, or for the van's radio its container.
+// Each second site is offered only for the phase that actually names it.
+function radioSite(raid, j) {
+  if (j.state !== 'active' || j.delivered || raid.player.inv.some((i) => i.name === 'Dispatch Radio')) return null;
+  const c = raid.world.containers[j.radio], st = c && raid.cont[c.id];
+  if (st && (!st.opened || st.items?.some((i) => i.name === 'Dispatch Radio'))) return c;
+  // Cargo left on the ground by the operator is a known pickup, even after leaving the ramp.
+  return raid.pickups.find((k) => k.item?.uid === `radio-job${j.id}`);
+}
 export function jobTargets(raid) {
   const out = [];
-  if (!raid.jobs) return out;
-  for (const j of raid.jobs.list) {
-    if (j.state === 'hidden' || j.state === 'failed' || (j.state === 'done' && !(j.kind === 'van' && !j.gone))) continue;
-    out.push({ kind: 'job', id: j.id, x: j.x, z: j.z, reach: 3, los: false, label: message('{name}, {ref}', { name: message(j.name), ref: raid.world.refAt(j.x, j.z) }) });
-    if (j.kind === 'van' && j.state === 'active' && !j.delivered) {
-      const c = raid.world.containers[j.radio];
-      if (c && !raid.cont[c.id].opened) out.push({ kind: 'jobradio', id: j.id, x: c.x, z: c.z, reach: 2, los: false, label: message('Dispatch radio, {ref}', { ref: raid.world.refAt(c.x, c.z) }) });
+  for (const j of raid.jobs?.list || []) {
+    if (!jobTargetOn(raid, { kind: 'job', id: j.id })) continue;
+    const site = { kind: 'job', id: j.id, x: j.x, z: j.z, reach: 3, los: false, label: message('{name}, {ref}', { name: message(j.name), ref: raid.world.refAt(j.x, j.z) }) };
+    out.push(site);
+    if (j.kind === 'relay' && raid.world.extractions[1]) site.linkTo = `extract:${raid.world.extractions[1].id}`;
+    const part = (kind, pos, name, reach) => out.push({ kind, id: j.id, x: pos.x, z: pos.z, reach, los: false, label: message('{name}, {ref}', { name: message(name), ref: raid.world.refAt(pos.x, pos.z) }), linkTo: `job:${j.id}` });
+    if (j.state !== 'active') continue;
+    if (j.kind === 'escort') part('jobshelter', raid.world.insertion, 'Shelter', 15);
+    if (j.kind === 'van') {
+      if (!j.cleared) part('jobramp', rampSite(j), 'Loading ramp', 4);
+      const radio = radioSite(raid, j);
+      if (radio) part('jobradio', radio, 'Dispatch Radio', 2);
     }
   }
   return out;
 }
 export function jobTargetOn(raid, T) {
-  const j = raid.jobs && raid.jobs.list[T.id];
-  if (!j) return false;
-  if (T.kind === 'jobradio') return j.state === 'active' && !j.delivered;
-  return !(j.state === 'failed' || (j.state === 'done' && (j.kind !== 'van' || j.gone)));
+  const j = raid.jobs?.list[T.id];
+  if (!j || j.state === 'hidden' || j.state === 'failed') return false;
+  if (T.kind === 'jobradio') { const site = radioSite(raid, j); return !!site && T.x === site.x && T.z === site.z; }
+  if (T.kind === 'jobramp') return j.state === 'active' && !j.cleared;
+  if (T.kind === 'jobshelter') return j.state === 'active';
+  return j.state !== 'done' || (j.kind === 'van' && j.ready && !j.gone);
 }

@@ -1,0 +1,50 @@
+// A read-only view of the clocks the raid actually advances. In particular, hold time
+// comes from progress (it pauses outside the ring), never from wall time or horde pressure.
+import { EVENT } from '../sim/events.js';
+import { JOB, exitInfo } from '../sim/jobs.js';
+
+export function countdown(label, left, total, deadline = false) {
+  const fraction = Math.max(0, Math.min(1, left / total));
+  return { label, seconds: Math.ceil(Math.max(0, left)), fraction, color: deadline ? '#ffb363' : '#a2f6fc' };
+}
+
+export function siteTimers(raid, kind, id) {
+  const clocks = [];
+  let interaction;
+  if (kind === 'event') {
+    const e = interaction = raid.evts.list[id];
+    if (e.state === 'falling') {
+      const drop = e.kind === 'drop', total = drop ? EVENT.DROP_FALL : EVENT.DEBRIS_FALL;
+      clocks.push(countdown(drop ? 'Landing' : 'Impact', total - e.t, total, !drop));
+    } else if (e.state === 'landed') {
+      const total = e.kind === 'drop' ? EVENT.DROP_HOLD : EVENT.DEBRIS_HOLD;
+      clocks.push(countdown('Hold', (1 - e.progress) * total, total));
+      if (e.kind === 'drop') clocks.push(countdown('Recall', EVENT.DROP_LIFE - e.life, EVENT.DROP_LIFE, true));
+    } else if (e.kind === 'siren' && e.state === 'active') {
+      if (e.wave < EVENT.SIREN_WAVES.length) clocks.push(countdown('Wave within', e.nextT, EVENT.SIREN_GAP));
+      if (e.away > 0) clocks.push(countdown('Return', EVENT.SIREN_AWAY - e.away, EVENT.SIREN_AWAY, true));
+    }
+  } else if (kind === 'job' || kind === 'jobshelter') {
+    const j = raid.jobs.list[id];
+    if (kind === 'job') interaction = j;
+    if (j.state === 'active') {
+      if (j.kind === 'escort') clocks.push(countdown('Escort', JOB.ESCORT_TIME - j.t, JOB.ESCORT_TIME, true));
+      if (j.kind === 'relay') clocks.push(countdown('Hold', (1 - j.meter) * JOB.RELAY_HOLD, JOB.RELAY_HOLD));
+      if (j.kind === 'van' && j.t <= JOB.VAN_FAST) clocks.push(countdown('Fast clear', JOB.VAN_FAST - j.t, JOB.VAN_FAST, true));
+    } else if (j.ready && !j.gone) clocks.push(countdown('Board', j.waitT, j.boardWindow, true));
+  } else if (kind === 'extract') {
+    const ex = exitInfo(raid, raid.world.pois[id]);
+    if (ex.timer) clocks.push(countdown(ex.timer.label, ex.timer.left, ex.timer.total, ex.open));
+    interaction = raid.interactKey === 'flare' && raid.world.pois[id].idx === 3 ? raid.jobs : raid.poi[id];
+  } else if (kind === 'order') interaction = raid.ops.marks.find((m) => m.id === id);
+  else if (kind === 'cell' || kind === 'container') interaction = raid.cont[id];
+  else if (kind === 'jobradio') interaction = raid.cont[raid.jobs.list[id].radio];
+  else if (kind === 'door') interaction = raid.doors[id];
+  else if (['terminal', 'boss', 'cache', 'shrine', 'broker'].includes(kind)) interaction = raid.poi[id];
+
+  if (interaction && interaction === raid.interactRef && raid.interactT > 0 && raid.prompt?.progress > 0) {
+    const total = raid.prompt.need;
+    clocks.unshift(countdown('Hold', total - raid.interactT, total));
+  }
+  return clocks;
+}

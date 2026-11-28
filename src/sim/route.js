@@ -12,6 +12,8 @@
 import { jobTargets, jobTargetOn, exitInfo } from './jobs.js';
 import { eventTargets, eventTargetOn } from './events.js';
 import { orderTargets, orderTargetOn } from './contracts.js';
+import { BLOCK } from './data.js';
+import { doorPlace } from './doors.js';
 import { message } from '../i18n/index.js';
 
 export const ROUTE_EVERY = 0.5;
@@ -256,22 +258,28 @@ function blockReason(raid, b) {
 }
 
 // ---- known activities ----
+export function extractLabel(raid, poi, { cond } = exitInfo(raid, poi)) {
+  return cond ? message('{name}: {cond}', { name: message(poi.name), cond: typeof cond === 'string' ? message(cond) : cond }) : message(poi.name);
+}
 // Everything the operator knows of and could be led to, nearest first.
 export function routeTargets(raid) {
   const w = raid.world, p = raid.player, out = [], seen = raid.surveyed || new Set();
   for (const poi of w.pois) {
     const st = raid.poi[poi.id], ref = w.refAt(poi.x, poi.z);
-    if (poi.type === 'extract' && st.known) { const ex = exitInfo(raid, poi); out.push({ kind: 'extract', id: poi.id, x: poi.x, z: poi.z, reach: Math.max(2, (poi.r || 6) - 1.5), label: ex.cond ? message('{name}: {cond}', { name: message(poi.name), cond: message(ex.cond) }) : message(poi.name) }); }
+    if (poi.type === 'extract' && st.known) out.push({ kind: 'extract', id: poi.id, x: poi.x, z: poi.z, reach: Math.max(2, (poi.r || 6) - 1.5), label: extractLabel(raid, poi) });
     else if (poi.type === 'boss' && !st.used && !raid.bossKilled) out.push({ kind: 'boss', id: poi.id, x: poi.x, z: poi.z, reach: 2.5, label: message('{name} (lair gate)', { name: message(poi.name) }) });
     else if (poi.type === 'broker') out.push({ kind: 'broker', id: poi.id, x: poi.x, z: poi.z, reach: 2.6, label: message('{name}, {ref}', { name: message(poi.name), ref }) });
-    else if (poi.type === 'terminal' && !st.used && seen.has(poi.id)) out.push({ kind: 'terminal', id: poi.id, x: poi.x, z: poi.z, reach: 2, label: message('Intel Terminal, {ref}', { ref }) });
+    else if (!st.used && seen.has(poi.id)) {
+      const name = { terminal: 'Intel Terminal', shrine: 'Signal Shrine', cache: 'Supply Cache', nest: 'Nest' }[poi.type];
+      if (name) out.push({ kind: poi.type, id: poi.id, x: poi.x, z: poi.z, reach: poi.type === 'nest' ? poi.r : 2, label: message('{name}, {ref}', { name: message(name), ref }) });
+    }
   }
   for (const c of w.containers) if (raid.cont[c.id].hostKnown && !raid.cont[c.id].opened) out.push({ kind: 'container', id: c.id, x: c.x, z: c.z, reach: 2, label: message('Marked Host, {ref}', { ref: w.refAt(c.x, c.z) }) });
   for (const d of w.doors) {
     const st = raid.doors[d.id];
     if (st.state !== 'locked') continue;
-    if (raid.keys.has(d.id)) out.push(doorTarget(raid, d));
-    else if (st.lead && d.key >= 0) out.push(leadTarget(raid, d));
+    if (st.seen || st.lead || raid.keys.has(d.id)) out.push(doorTarget(raid, d));
+    if (!raid.keys.has(d.id) && st.lead && d.key >= 0) out.push(leadTarget(raid, d));
   }
   out.push(...jobTargets(raid));
   out.push(...eventTargets(raid));
@@ -282,21 +290,26 @@ export function routeTargets(raid) {
 // With the key in hand the door itself (its cells are open ground then, so no sight
 // line is asked for); with only its notice read, the key's block. A lead marks the
 // approach to that area, never the drawer the key is in (doc 36).
-const doorTarget = (raid, d) => ({ kind: 'door', id: d.id, key: `door:${d.id}`, x: d.x, z: d.z, reach: 1.6, los: false, label: message('Locked door for your key, {ref}', { ref: d.ref }) });
+const doorTarget = (raid, d) => ({ kind: 'door', id: d.id, key: `door:${d.id}`, x: d.x, z: d.z, reach: 1.6, los: false, label: raid.keys.has(d.id) ? message('Locked door for your key, {ref}', { ref: d.ref }) : doorPlace(d) });
 function leadTarget(raid, d) {
   const c = raid.world.containers[d.key];
-  return { kind: 'lead', id: d.id, key: `lead:${d.id}`, x: c.x, z: c.z, reach: 9, los: false, label: message('Key lead, {ref}', { ref: raid.world.refAt(c.x, c.z) }) };
+  const w = raid.world, b = w.blockIndex(c.x, c.z);
+  const center = { x: ((b % w.n) + 0.5) * BLOCK, z: (Math.floor(b / w.n) + 0.5) * BLOCK };
+  // Pick public pavement using only the *block*. A different drawer in the same block must give the same pin.
+  const distance = (q) => Math.hypot(q.x - center.x, q.z - center.z);
+  const approach = w.blocks[b].ped.reduce((best, q) => !best || distance(q) < distance(best) ? q : best, null) || center;
+  return { kind: 'lead', id: d.id, key: `lead:${d.id}`, linkTo: `door:${d.id}`, x: approach.x, z: approach.z, reach: 9, los: false, label: message('Key lead, {ref}', { ref: raid.world.refAt(c.x, c.z) }) };
 }
 // Is a followed target still something to go to?
 function stillOn(raid, T) {
   switch (T.kind) {
     case 'extract': return raid.poi[T.id].known;
     case 'boss': return !raid.poi[T.id].used && !raid.bossKilled;
-    case 'terminal': return !raid.poi[T.id].used;
+    case 'terminal': case 'cache': case 'shrine': case 'nest': return !raid.poi[T.id].used;
     case 'container': return !raid.cont[T.id].opened;
     case 'door': return raid.doors[T.id].state === 'locked';
     case 'lead': return raid.doors[T.id].state === 'locked';
-    case 'job': case 'jobradio': return jobTargetOn(raid, T);
+    case 'job': case 'jobradio': case 'jobramp': case 'jobshelter': return jobTargetOn(raid, T);
     case 'event': return eventTargetOn(raid, T);
     case 'order': case 'cell': return orderTargetOn(raid, T);
     default: return true;

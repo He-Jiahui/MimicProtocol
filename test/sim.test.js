@@ -1206,7 +1206,9 @@ test('route: the operator follows known activities, cycles them and dismisses th
   for (const key of [`container:${c.id}`, `terminal:${term.id}`, `lead:${d.id}`]) assert.ok(more.includes(key), key);
   // The lead marks the key's block, not the container itself.
   const lead = routeTargets(raid).find((o) => o.kind === 'lead'), kc = city.containers[d.key];
-  assert.ok(lead.reach >= 8 && lead.los === false && lead.x === kc.x);
+  assert.ok(lead.reach >= 8 && lead.los === false);
+  assert.equal(city.refAt(lead.x, lead.z), city.refAt(kc.x, kc.z));
+  assert.notDeepEqual([lead.x, lead.z], [kc.x, kc.z]);
   setRoute(raid, lead);
   raid.openContainer(kc, raid.cont[kc.id]);
   stepRaid(raid, DT, idle);

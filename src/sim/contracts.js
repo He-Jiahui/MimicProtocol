@@ -303,16 +303,17 @@ export function orderLines(raid) {
   return out;
 }
 // Marks, nodes and woken broods as route targets; a cell's container once Command knows of it.
+const knownCell = (st) => st.cell && (st.opened ? st.items?.some((i) => i.key === 'cell') : st.cellKnown);
 export function orderTargets(raid) {
   const out = [];
   if (!raid.ops) return out;
   const names = { survey: 'Survey mark', sensor: 'Sensor node', purge: 'Marked brood' };
   for (const m of raid.ops.marks) if (!m.done) out.push({ kind: 'order', id: m.id, x: m.x, z: m.z, reach: m.kind === 'sensor' ? 2.4 : m.kind === 'survey' ? OPS.SURVEY_R - 2 : 8, los: false, label: message('{name}, {ref}', { name: message(names[m.kind]), ref: raid.world.refAt(m.x, m.z) }) });
-  for (const c of raid.world.containers) { const st = raid.cont[c.id]; if (st.cell && st.cellKnown && !st.opened) out.push({ kind: 'cell', id: c.id, x: c.x, z: c.z, reach: 2, los: false, label: message('Power Cell, {ref}', { ref: raid.world.refAt(c.x, c.z) }) }); }
+  for (const c of raid.world.containers) { const st = raid.cont[c.id]; if (knownCell(st)) out.push({ kind: 'cell', id: c.id, x: c.x, z: c.z, reach: 2, los: false, label: message('Power Cell, {ref}', { ref: raid.world.refAt(c.x, c.z) }) }); }
   return out;
 }
 export function orderTargetOn(raid, T) {
-  if (T.kind === 'cell') return !raid.cont[T.id].opened;
+  if (T.kind === 'cell') return knownCell(raid.cont[T.id]);
   const m = raid.ops && raid.ops.marks.find((k) => k.id === T.id);
   return !!m && !m.done;
 }

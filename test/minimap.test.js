@@ -63,3 +63,39 @@ test('minimap: a window broken in this raid shows as a drop, pointing out of the
   const [tip, b1, b2] = after[0];
   assert.ok((tip[0] - (b1[0] + b2[0]) / 2) * win.nx + (tip[1] - (b1[1] + b2[1]) / 2) * win.nz > 0, 'it points out, toward the fall');
 });
+
+test('a timed pin draws a half ring on both maps; the dashed link follows hover or tracking', () => {
+  const r = new Raid({ world: city, seed: 3 }), map = new Minimap(city);
+  const e = Object.assign(r.evts.list[0], { kind: 'debris', state: 'falling', t: 10 });
+  Object.assign(r.player, { x: e.x, z: e.z });
+  const door = city.doors.find((d) => d.kind === 'locked');
+  Object.assign(r.doors[door.id], { seen: true, lead: true });
+  const draw = (full) => {
+    const ctx = recorder(), arcs = [], dashes = [];
+    let arc, dash;
+    ctx.arc = (...args) => { arc = args; };
+    ctx.setLineDash = (pattern) => { dash = pattern; };
+    ctx.stroke = () => {
+      if (arc && ctx.strokeStyle === '#ffb363') arcs.push(arc);
+      if (dash?.length && ctx.strokeStyle === '#fff1b6') dashes.push(ctx.path.slice());
+      arc = null;
+    };
+    if (full) map.drawFull(ctx, 640, r); else map.draw(ctx, 208, r);
+    return { arcs, dashes };
+  };
+  for (const full of [false, true]) {
+    const { arcs, dashes } = draw(full);
+    assert.equal(arcs.length, 1);
+    assert.ok(Math.abs(arcs[0][4] - arcs[0][3] - Math.PI) < 1e-6);
+    assert.equal(dashes.length, 0);
+  }
+  const lead = map.fullSites.find((s) => s.kind === 'lead'), lock = map.fullSites.find((s) => s.key === lead.linkTo);
+  for (const m of [lead, lock]) {
+    map.hover.full = { x: m.px, y: m.py };
+    assert.deepEqual(draw(true).dashes, [[[lead.px, lead.py], [lock.px, lock.py]]]);
+  }
+  map.hover.full = null;
+  assert.equal(draw(true).dashes.length, 0);
+  setRoute(r, routeTargets(r).find((o) => o.key === lock.key));
+  assert.equal(draw(true).dashes.length, 1);
+});
