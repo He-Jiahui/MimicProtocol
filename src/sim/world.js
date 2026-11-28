@@ -11,6 +11,7 @@ import { valueNoise, clamp } from '../core/math.js';
 import { BLOCK, BLOCKS, NEON } from './data.js';
 
 import { INST_FLOATS, SHAPE, SHAPE_COUNT, MAT, STYLE, SURF, SUB, prim, primR, box, boxMM, cyl, ball, light } from './emit.js';
+import { PLANT, patch, plantTree, treeBed, finishPlanting } from './planting.js';
 import * as D from './dress.js';
 import { FLOOR_UNIT, STEP, FLOOR_MIN, FLOOR_MAX, EYE, emitHeight, heightTestYard } from './height.js';
 import * as HT from './height.js';
@@ -972,12 +973,17 @@ function addBuilding(w, rng, x0, z0, x1, z1, style, big) {
 
 function tree(w, rng, x, z) {
   if (w.cell(x, z) !== 0 || w.floorAt(x, z) !== 0) return;
-  const h = rng.range(3.2, 5.2);
+  // Keep the nine appearance draws on the original lot stream. Branch detail has its own seed.
+  const h = rng.range(4.3, 6.3), spread = rng.range(.24, .33), twist = rng.float(), fork = rng.range(.42, .52);
+  const seed = rng.float(), tone = rng.range(.85, 1.12), turn = rng.float() * Math.PI, width = rng.range(.3, .46), height = rng.range(.19, .29);
+  const surface = w.surf(x, z);
+  if (![SURF.GRASS, SURF.PLAZA, SURF.WALK, SURF.ALLEY, SURF.LOT].includes(surface)) return;
+  if (w.parkPonds?.some(p => Math.hypot(x - p.x, z - p.z) < p.r + .6)) return;
   w.fillRect(x - 0.5, z - 0.5, x + 0.5, z + 0.5, 2);
-  cyl(w, x, 0, h, z, 0.16, MAT.PLAIN, [0.09, 0.065, 0.045], 0, SUB.BARK);
-  const g = [0.05 + rng.float() * 0.04, 0.13 + rng.float() * 0.07, 0.06];
-  ball(w, x, h + 0.6, z, rng.range(1.3, 1.9), MAT.FOLIAGE, g, 0, rng.float(), 0.85);
-  ball(w, x + rng.range(-0.8, 0.8), h + 0.1, z + rng.range(-0.8, 0.8), rng.range(0.9, 1.3), MAT.FOLIAGE, g, 0, rng.float(), 0.8);
+  const y = surface === SURF.GRASS ? 0 : .05;
+  if (y) treeBed(w, x, 0, z);
+  plantTree(w,x,y,z,h,seed,spread,twist,fork);
+  patch(w,PLANT.GRASS,x+.18,y,z-.15,width,height,turn,tone);
 }
 function car(w, rng, x, z, alongZ) {
   const L = 4.3, W = 1.85, cw = alongZ ? W : L, cd = alongZ ? L : W;
@@ -1075,6 +1081,8 @@ function genLot(w, net, rng, i, j) {
   if (kind && !hitsReserved(w, x0, z0, x1, z1) && (x1 - x0) * (z1 - z0) < 9000) {
     w.places.push({ kind: ['', 'park', 'carpark', 'square', 'market', 'site'][kind], x: cx, z: cz });
     if (kind === 1) {
+      const px = cx - (x1 - x0) / 4, pz = cz + (z1 - z0) / 4, pr = Math.min(4, (x1 - x0) / 8, (z1 - z0) / 8);
+      if (pr > 1.5) (w.parkPonds ??= []).push({x:px, z:pz, r:pr+.45});
       w.paint(x0, z0, x1, z1, SURF.GRASS);
       w.paint(x0, cz - 1.5, x1, cz + 1.5, SURF.ALLEY); w.paint(cx - 1.5, z0, cx + 1.5, z1, SURF.ALLEY);
       for (let k = 0; k < (x1 - x0) * (z1 - z0) / 110; k++) tree(w, rng, rng.irange(x0 + 2, x1 - 2) + 0.5, rng.irange(z0 + 2, z1 - 2) + 0.5);
@@ -1087,7 +1095,6 @@ function genLot(w, net, rng, i, j) {
       light(w, cx + 3.5, 1.8, cz + 3.5, [1.0, 0.7, 0.4], 14, 1.6);
       addPoi(w, rng.chance(0.5) ? 'shrine' : 'cache', Math.floor(cx) + 0.5, Math.floor(cz - 6) + 0.5);
       // A pond with stepping stones, stone lanterns on the paths, benches and a clipped hedge.
-      const px = cx - (x1 - x0) / 4, pz = cz + (z1 - z0) / 4, pr = Math.min(4, (x1 - x0) / 8, (z1 - z0) / 8);
       if (pr > 1.5) {
         cyl(w, px, 0.01, 0.05, pz, pr, MAT.GLOSS, [0.015, 0.04, 0.055], 0);
         for (let q = 0; q < 9; q++) { const a = q / 9 * 6.283 + rng.float() * 0.4, s = rng.range(0.25, 0.6); ball(w, px + Math.cos(a) * (pr + 0.1), s * 0.3, pz + Math.sin(a) * (pr + 0.1), s, MAT.PLAIN, [0.16, 0.16, 0.17], 0, 1, 0.7); }
@@ -1106,8 +1113,8 @@ function genLot(w, net, rng, i, j) {
         w.fillRect(bx - 0.5, bz - 0.5, bx + 0.5, bz + 0.5, 2);
         box(w, bx, 0.44, bz, 1.7, 0.08, 0.5, MAT.PLAIN, [0.22, 0.15, 0.09], 0, 13, 0, 0, 0, yw); box(w, bx, 0.22, bz, 1.4, 0.44, 0.08, MAT.PLAIN, [0.07, 0.07, 0.08], 0, 6, 0, 0, 0, yw);
       }
-      for (let x = x0 + 1; x < x1 - 1; x += 1.6) for (const z of [z0 + 0.8, z1 - 0.8]) { if (Math.abs(x - cx) < 2.6 || w.cell(x, z) !== 0) continue; ball(w, x, 0.5, z, 0.7, MAT.FOLIAGE, [0.04, 0.12, 0.05], 0, rng.float(), 0.8); w.fillRect(Math.floor(x), Math.floor(z), Math.floor(x) + 1, Math.floor(z) + 1, 2); }
-      for (let z = z0 + 2; z < z1 - 2; z += 1.6) for (const x of [x0 + 0.8, x1 - 0.8]) { if (Math.abs(z - cz) < 2.6 || w.cell(x, z) !== 0) continue; ball(w, x, 0.5, z, 0.7, MAT.FOLIAGE, [0.04, 0.12, 0.05], 0, rng.float(), 0.8); w.fillRect(Math.floor(x), Math.floor(z), Math.floor(x) + 1, Math.floor(z) + 1, 2); }
+      for (let x = x0 + 1; x < x1 - 1; x += 1.6) for (const z of [z0 + 0.8, z1 - 0.8]) { if (Math.abs(x - cx) < 2.6 || w.cell(x, z) !== 0) continue; patch(w, PLANT.SHRUB, x, w.floorAt(x,z), z, 1.48, 1.03, rng.float()*6.283); w.fillRect(Math.floor(x), Math.floor(z), Math.floor(x) + 1, Math.floor(z) + 1, 2); }
+      for (let z = z0 + 2; z < z1 - 2; z += 1.6) for (const x of [x0 + 0.8, x1 - 0.8]) { if (Math.abs(z - cz) < 2.6 || w.cell(x, z) !== 0) continue; patch(w, PLANT.SHRUB, x, w.floorAt(x,z), z, 1.48, 1.03, rng.float()*6.283); w.fillRect(Math.floor(x), Math.floor(z), Math.floor(x) + 1, Math.floor(z) + 1, 2); }
     } else if (kind === 2) {
       w.paint(x0, z0, x1, z1, SURF.ROAD);
       D.fenceRect(w, rng, x0 + 0.5, z0 + 0.5, x1 - 0.5, z1 - 0.5);
@@ -1454,7 +1461,7 @@ function addCanalAndRail(w, net, rng) {
   for (let x = 30; x < w.size - 20; x += 24) {
     if (Math.abs(x - canalX) < 16) continue;
     const px = Math.floor(x), solid = w.surf(px, railZ) !== SURF.XWALK_X && !hitsReserved(w, px - 1, railZ - 1, px + 1, railZ + 1);
-    if (solid) { w.fillRect(px - 0.75, railZ - 0.75, px + 0.75, railZ + 0.75, 1); cyl(w, px, 0, 8.2, railZ, 0.75, MAT.PLAIN, [0.2, 0.2, 0.21], 0, 1); box(w, px, 8.5, railZ, 2.2, 0.8, 8.6, MAT.PLAIN, [0.17, 0.17, 0.18], 0, 1); }
+    if (solid) { treeBed(w, px, w.floorAt(px,railZ), railZ, 1.96); w.fillRect(px - 0.75, railZ - 0.75, px + 0.75, railZ + 0.75, 1); cyl(w, px, 0, 8.2, railZ, 0.75, MAT.PLAIN, [0.2, 0.2, 0.21], 0, 1); box(w, px, 8.5, railZ, 2.2, 0.8, 8.6, MAT.PLAIN, [0.17, 0.17, 0.18], 0, 1); }
   }
   // Shrikes cling under the deck between the pillars, over the avenue (doc 33).
   for (let x = 42; x < w.size - 20; x += 24) if (Math.abs(x - canalX) >= 22) for (const s of [-1, 1]) addPerch(w, x, railZ + s * 2.4, 7.6, true);
@@ -1638,6 +1645,7 @@ function finalize(w, rng) {
   }
   // Slabs, walls, treads, parapets and nosings for whatever height the district holds.
   emitHeight(w);
+  finishPlanting(w);
   w.shapes = w.build.map((perBlock) => {
     let total = 0;
     for (const b of perBlock) total += b.length;

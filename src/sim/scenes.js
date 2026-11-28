@@ -13,9 +13,10 @@
 // evacuation cabinet holds a clip-on descent line that makes one drop of up to 12 m cost
 // nothing.
 
-import { MAT, SHAPE, SUB, SURF, STYLE, prim, primR, box, boxMM, cyl, ball, light } from './emit.js';
+import { MAT, SUB, SURF, STYLE, box, boxMM, cyl, ball, light } from './emit.js';
 import { NEON } from './data.js';
 import { level, slope, parapets } from './height.js';
+import { PLANT, patch, plantTree, treeBed } from './planting.js';
 import * as D from './dress.js';
 
 const P = MAT.PLAIN, E = MAT.EMISSIVE, HALF = Math.PI / 2;
@@ -94,14 +95,12 @@ export function laundryCourt(w, rng, L, K) {
   // The laundry van, backed up to the unloading room.
   const [vx, vz] = at(cw1 - 3.5, cv1 - 4.5);
   D.vehicle(w, rng, Math.floor(vx) + 0.5, Math.floor(vz) + 0.5, L.side < 2, 'van', COURT_Y);
-  // A tree in a pit in the paving: a grate round its foot.
+  // A tree in a pit in the paving: a mulched bed round its foot.
   const [tx, tz] = at((cw0 + cw1) / 2 + 1.5, (cv0 + cv1) / 2 + 1);
   const tcx = Math.floor(tx) + 0.5, tcz = Math.floor(tz) + 0.5;
   w.fillRect(tcx - 0.5, tcz - 0.5, tcx + 0.5, tcz + 0.5, 2);
-  box(w, tcx, COURT_Y + 0.02, tcz, 1.6, 0.04, 1.6, P, [0.08, 0.08, 0.09], 0, SUB.BARS, 3);
-  cyl(w, tcx, COURT_Y, COURT_Y + 4.4, tcz, 0.18, P, [0.09, 0.065, 0.045], 0, SUB.BARK);
-  ball(w, tcx, COURT_Y + 5.0, tcz, 1.9, MAT.FOLIAGE, [0.06, 0.16, 0.07], 0, rng.float(), 0.85);
-  ball(w, tcx + 0.7, COURT_Y + 4.3, tcz - 0.5, 1.2, MAT.FOLIAGE, [0.07, 0.18, 0.08], 0, rng.float(), 0.8);
+  treeBed(w, tcx, COURT_Y, tcz, 1.6);
+  plantTree(w, tcx, COURT_Y+.05, tcz, 5.9, rng.float(), .32, rng.float());
   // Laundry carts and bags by the room door; the lost-property basket on a bench beside it.
   for (const du of [-3.5, 3.6]) { put(cu + du, cv1 - 1.2, 0.55, 0.9, 0.7, 0.6, P, [0.3, 0.32, 0.36], 0, SUB.METAL); put(cu + du, cv1 - 1.2, 1.0, 0.8, 0.35, 0.5, P, [0.55, 0.55, 0.58], 0, SUB.FABRIC); block(cu + du, cv1 - 1.2); }
   const [bx, bz] = at(cu - 5, cv1 - 1.5);
@@ -162,7 +161,7 @@ export function recordsTower(w, rng, L, K) {
   const desk = R(tu0 + 3, tv0 + 4, tu0 + 8, tv0 + 5);
   w.fillRect(...desk, 2); boxMM(w, ...desk, 0, 1.1, P, [0.16, 0.17, 0.19], 0, 6); boxMM(w, ...desk, 1.1, 1.16, MAT.GLOSS, [0.05, 0.05, 0.06]);
   { const [bx, bz] = at(tu1 - 2.5, mv - 9.4); box(w, bx, 1.7, bz, Math.abs(du0) * 2.2 + 0.08, 1.4, Math.abs(dz0) * 2.2 + 0.08, MAT.SIGN, [0.9, 0.92, 1.0], 1.6, rng.float(), 2); }
-  for (const [u, v] of [[tu0 + 2, tv0 + 2], [tu1 - 6, tv0 + 2]]) { const [px, pz] = at(u + 0.5, v + 0.5); w.fillRect(Math.floor(px), Math.floor(pz), Math.floor(px) + 1, Math.floor(pz) + 1, 2); cyl(w, px, 0, 0.5, pz, 0.35, P, [0.2, 0.2, 0.22]); prim(w, SHAPE.CONE, px, 1.2, pz, 0.9, 1.5, 0.9, MAT.FOLIAGE, [0.05, 0.17, 0.07], 0, rng.float()); }
+  for (const [u, v] of [[tu0 + 2, tv0 + 2], [tu1 - 6, tv0 + 2]]) { const [px, pz] = at(u + 0.5, v + 0.5); w.fillRect(Math.floor(px), Math.floor(pz), Math.floor(px) + 1, Math.floor(pz) + 1, 2); cyl(w, px, 0, 0.5, pz, 0.35, P, [0.2, 0.2, 0.22], 0, SUB.PLANTER, 1); patch(w,PLANT.SHRUB,px,.5,pz,.88,1.43,rng.float()*6.283); }
   light(w, ...at((tu0 + tu1) / 2, tv0 + 4), 3.8, [0.85, 0.9, 1.0], 18, 2.2);
   light(w, ...at((tu0 + tu1) / 2, mv + 3), MEZZ_Y + 3.2, [1.0, 0.85, 0.6], 16, 2.0);
   light(w, ...at(wu + 0.5, tv1 - 3), MEZZ_Y + 2.6, [1.0, 0.75, 0.5], 10, 1.4);

@@ -35,7 +35,7 @@ export function primR(w, shape, cx, cy, cz, sx, sy, sz, mat, col, emis = 0, p0 =
 export const box = (w, cx, cy, cz, sx, sy, sz, mat, col, emis, p0, p1, p2, p3, yaw) => prim(w, SHAPE.BOX, cx, cy, cz, sx, sy, sz, mat, col, emis, p0, p1, p2, p3, yaw);
 // Box from min/max corners on the ground plane and a vertical span.
 export const boxMM = (w, x0, z0, x1, z1, y0, y1, mat, col, emis, p0, p1, p2, p3) => box(w, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, x1 - x0, y1 - y0, z1 - z0, mat, col, emis, p0, p1, p2, p3);
-export const cyl = (w, x, y0, y1, z, r, mat, col, emis = 0, p0 = 0) => prim(w, SHAPE.CYL, x, (y0 + y1) / 2, z, r * 2, y1 - y0, r * 2, mat, col, emis, p0);
+export const cyl = (w, x, y0, y1, z, r, mat, col, emis = 0, p0 = 0, p1 = 0) => prim(w, SHAPE.CYL, x, (y0 + y1) / 2, z, r * 2, y1 - y0, r * 2, mat, col, emis, p0, p1);
 export const ball = (w, x, y, z, r, mat, col, emis = 0, p0 = 0, sy = 1) => prim(w, SHAPE.SPHERE, x, y, z, r * 2, r * 2 * sy, r * 2, mat, col, emis, p0);
 export function light(w, x, y, z, col, radius, intensity) {
   w.blocks[w.blockIndex(x, z)].lights.push([x, y, z, radius, col[0], col[1], col[2], intensity]);

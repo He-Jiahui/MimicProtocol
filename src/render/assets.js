@@ -12,10 +12,11 @@ export const DETAIL_MATERIALS = ['weave', 'ceramic', 'chitin', 'membrane', 'enam
 const detailPaths = DETAIL_MATERIALS.flatMap(name => ['color', 'nr'].map(kind => `${MATERIAL_BASE}meridian/${name}-${kind}.webp`));
 // District surfaces are graded tint multipliers, with OpenGL normal XY and roughness.
 export const SCENE_MATERIALS = ['quay-stone', 'arcade-slate', 'court-pavers', 'lobby-terrazzo', 'apron', 'ribbed-cladding',
-  'checkerplate', 'street-bark', 'planting-soil', 'wheel-rubber', 'plant-steel', 'cab-glass'];
+  'checkerplate', 'street-bark', 'planting-soil', 'wheel-rubber', 'plant-steel', 'cab-glass', 'vegetation/park-floor'];
 const scenePaths = SCENE_MATERIALS.flatMap(name => ['color', 'nr'].map(kind =>
   `${MATERIAL_BASE}${name === 'cab-glass' ? 'meridian/' : ''}${name}-${kind}.webp`));
-export const TEXTURE_PATHS = [...MATERIALS.flatMap(name => materialPaths(MATERIAL_BASE, name)), SKY_PATH, ...detailPaths, ...scenePaths];
+export const FOLIAGE_PATHS = ['leaf-spray', 'willow-shrub', 'tuft'].map(name => `${MATERIAL_BASE}vegetation/${name}.webp`);
+export const TEXTURE_PATHS = [...MATERIALS.flatMap(name => materialPaths(MATERIAL_BASE, name)), SKY_PATH, ...detailPaths, ...scenePaths, ...FOLIAGE_PATHS];
 
 const mipCount = (w, h) => Math.floor(Math.log2(Math.max(w, h))) + 1;
 
@@ -58,8 +59,10 @@ export async function loadMaterials(device, base = MATERIAL_BASE) {
 export const loadDetail = device => loadPairs(device, detailPaths, 256);
 export const loadSceneMaterials = (device, size) => loadPairs(device, scenePaths, size);
 
-async function loadPairs(device, paths, size) {
-  const texture = device.createTexture({ size: [size, size, paths.length], format: 'rgba8unorm',
+export const loadFoliage = (device, compact) => loadPairs(device, FOLIAGE_PATHS, compact ? 192 : 384, 'rgba8unorm-srgb');
+
+async function loadPairs(device, paths, size, format = 'rgba8unorm') {
+  const texture = device.createTexture({ size: [size, size, paths.length], format,
     mipLevelCount: mipCount(size, size), usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT });
   try {
     for (const [layer, path] of paths.entries()) {

@@ -3,9 +3,10 @@
 // frame, then a bloom mip chain and a tone-mapped composite. The renderer only reads
 // frame data; it never touches simulation state (doc 13, section 4).
 
-import { boxShader, shadowShader, groundShader, skyShader, spriteShader, bloomShader, compositeShader, fxShader, GLOBALS_SIZE } from './shaders.js';
+import { VegetationPass } from './vegetation.js';
+import { plantShader, plantShadowShader, boxShader, shadowShader, groundShader, skyShader, spriteShader, bloomShader, compositeShader, fxShader, GLOBALS_SIZE } from './shaders.js';
 import { INST_FLOATS, SHAPE_COUNT, SURF } from '../sim/world.js';
-import { loadDetail, loadSceneMaterials, loadMaterials, loadSky, makeSignAtlas, placeholders } from './assets.js';
+import { loadFoliage, loadDetail, loadSceneMaterials, loadMaterials, loadSky, makeSignAtlas, placeholders } from './assets.js';
 import { requestGraphicsDevice } from './device.js';
 import { coverOf } from './cover.js';
 import { lowerRampTreads } from './ramps.js';
@@ -135,7 +136,8 @@ export class Renderer {
     });
     const mBox = mod(boxShader, 'box'), mShadow = mod(shadowShader, 'shadow'), mGround = mod(groundShader, 'ground'), mSky = mod(skyShader, 'sky');
     const mSprite = mod(spriteShader, 'sprite'), mBloom = mod(bloomShader, 'bloom'), mComp = mod(compositeShader, 'composite'), mFx = mod(fxShader, 'fx');
-    for (const m of [mBox, mShadow, mGround, mSky, mSprite, mBloom, mComp, mFx]) {
+    const mPlant = mod(plantShader, 'planting'), mPlantShadow = mod(plantShadowShader, 'plant shadows');
+    for (const m of [mPlant, mPlantShadow, mBox, mShadow, mGround, mSky, mSprite, mBloom, mComp, mFx]) {
       const info = await m.getCompilationInfo();
       for (const msg of info.messages) if (msg.type === 'error') throw new Error(await describeError(m, { message: `line ${msg.lineNum}: ${msg.message}` }));
     }
@@ -177,6 +179,10 @@ export class Renderer {
       ],
     });
     this.shadowBGL = d.createBindGroupLayout({ entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: 'uniform' } }] });
+    try {
+      const cards = await loadFoliage(d, this.samples === 1 || matchMedia('(pointer: coarse)').matches);
+      this.plants = new VegetationPass(d, cards, mPlant, mPlantShadow, this.sceneBGL, this.shadowBGL, this.samples);
+    } catch (error) { console.warn('Plant cutouts unavailable:', error.message); }
     const sceneLayout = d.createPipelineLayout({ bindGroupLayouts: [this.sceneBGL] });
     const instAttrs = [0, 1, 2, 3, 4].map((i) => ({ shaderLocation: 2 + i, offset: i * 16, format: 'float32x4' }));
     const meshBuffers = [
@@ -334,6 +340,7 @@ export class Renderer {
   setWorld(world) {
     const d = this.device;
     this.world = world;
+    this.plants?.setWorld(world.planting);
     for (const b of this.staticBufs) if (b) b.destroy();
     this.staticBufs = world.shapes.map((s, shape) => {
       if (!s.data.length) return null;
@@ -541,6 +548,7 @@ export class Renderer {
     if (this.opts.shadows) {
       if (this.world) draws += this.drawStatic(sp, frame.focusX, frame.focusZ, 1)[0];
       draws += this.drawDynamic(sp, frame);
+      if (this.plants) draws += this.plants.draw(sp, frame.focusX, frame.focusZ, true)[0];
     }
     sp.end();
 
@@ -563,7 +571,12 @@ export class Renderer {
     pass.setVertexBuffer(0, this.meshBuf);
     if (this.world) { const r = this.drawStatic(pass, frame.focusX, frame.focusZ, Math.max(2, Math.round((frame.reach || 10) * this.opts.reach)), frame.cull); draws += r[0]; inst += r[1]; }
     draws += this.drawDynamic(pass, frame);
+    if (this.plants) {
+      const [calls, patches] = this.plants.draw(pass, frame.focusX, frame.focusZ, false, this.samples === 1 || this.opts.reach < .75, frame.cull);
+      draws += calls; inst += patches;
+    }
     if (xrayCount > 0) {
+      pass.setVertexBuffer(0, this.meshBuf);
       pass.setPipeline(this.xrayPipe);
       pass.setVertexBuffer(1, this.dynBuf);
       pass.draw(this.meshRanges[0][1], xrayCount, this.meshRanges[0][0], xrayOff);

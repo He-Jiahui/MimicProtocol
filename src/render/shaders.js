@@ -1,5 +1,6 @@
 // WGSL shaders (doc 11: dark ambient, bright emissive accents, wet reflective
 // ground, depth haze, bloom), with material maps layered over procedural geometry.
+import { foliageLit, foliageShadow } from './vegetation.js';
 import { STYLE, SUB, SURF } from '../sim/emit.js';
 import { DETAIL_MATERIALS, SCENE_MATERIALS } from './assets.js';
 const detail = Object.fromEntries(DETAIL_MATERIALS.map((name, i) => [name, i * 2]));
@@ -144,6 +145,16 @@ fn zoneColor(z: f32) -> vec3f {
   return pal[u32(clamp(z, 0.0, 4.0))];
 }
 fn ign(p: vec2f) -> f32 { return fract(52.9829189 * fract(dot(p, vec2f(0.06711056, 0.00583715)))); }
+fn staticCutaway(wpos: vec3f, px: vec2f, radius: f32) -> bool {
+  if (wpos.y > G.focus.y + 2.6 && G.focus.w > 0.0) {
+    let rd = normalize(wpos - G.camPos.xyz);
+    if (rd.y < -0.03) {
+      let t = (G.focus.y + 1.0 - wpos.y) / rd.y;
+      return distance(wpos.xz + rd.xz*t, G.focus.xz) < radius*(0.8+0.2*ign(px));
+    }
+  }
+  return false;
+}
 // The ground itself is never cut away, but a terrace or quay edge between the tactical camera
 // and the operator would hide them completely. True where raised ground should be thinned
 // with a screen-door dither inside a small window round the line of sight to their chest:
@@ -376,15 +387,8 @@ fn glyphs(uv: vec2f, seed: f32) -> f32 {
   // Small lamps a storey up (lanterns over a market walk, lamp heads) stay lit: they hide
   // nothing and the street reads dark without them.
   let lamp = mat == 2u && max(in.size.x, max(in.size.y, in.size.z)) < 0.6 && in.wpos.y < G.focus.y + 6.0;
-  if ((mi & 80u) == 16u && !lamp && in.wpos.y > G.focus.y + 2.6 && G.focus.w > 0.0) {
-    let rd = normalize(in.wpos - G.camPos.xyz);
-    if (rd.y < -0.03) {
-      let t = (G.focus.y + 1.0 - in.wpos.y) / rd.y;
-      let g = in.wpos + rd * t;
-      let d = distance(g.xz, G.focus.xz);
-      if (d < G.focus.w * (0.8 + 0.2 * ign(in.pos.xy))) { discard; }
-    }
-  }
+  let cut = select(G.focus.w, min(2.0, G.focus.w), mat == 0u && in.params.x == ${SUB.BARK}.0);
+  if ((mi & 80u) == 16u && !lamp && staticCutaway(in.wpos, in.pos.xy, cut)) { discard; }
   if ((mi & 64u) != 0u && groundSeeThrough(in.wpos, in.pos.xy)) { discard; }
 
   var albedo = in.color.rgb;
@@ -625,8 +629,14 @@ fn glyphs(uv: vec2f, seed: f32) -> f32 {
     else if (px == ${SUB.QUAY}.0) { sceneLayer = ${district['quay-stone']}; }
     else if (px == ${SUB.APRON}.0) { sceneLayer = ${district.apron}; }
     else if (px == ${SUB.PLANTER}.0 && n.y > 0.5) {
-      sceneLayer = ${district['planting-soil']}; meters = 0.7;
-      albedo = vec3f(0.07, 0.051, 0.033); rough = 0.95; porous = 1.0;
+      // Leave a narrow stone lip around the recessed bed. Potted plants have round rims.
+      let halfSize = in.size.xz*.5;
+      let edge = select(min(halfSize.x-abs(in.lpos.x),halfSize.y-abs(in.lpos.z)),
+                        halfSize.x-length(in.lpos.xz), in.params.y > .5);
+      if (edge > min(.047,halfSize.x*.16)) {
+        sceneLayer = ${district['planting-soil']}; meters = 1.15;
+        albedo = vec3f(.116,.094,.067); rough = .91; porous = 1.;
+      }
     } else if ((px > 0.5 && px < 1.5) || px == ${SUB.PLANTER}.0) {
       // Wall: plaster with stains.
       albedo *= 0.75 + 0.5 * fbm(vec2f(in.wpos.x + in.wpos.z, in.wpos.y) * 0.7);
@@ -829,6 +839,9 @@ fn glyphs(uv: vec2f, seed: f32) -> f32 {
 }
 `;
 
+export const plantShader = common + foliageLit;
+export const plantShadowShader = globals + foliageShadow;
+
 // Depth-only pass from the key light.
 export const shadowShader = globals + instanceVs + /* wgsl */`
 @vertex fn vs(@location(0) p: vec3f, @location(1) n: vec3f, inst: Inst) -> @builtin(position) vec4f {
@@ -877,6 +890,7 @@ fn isRoad(id: u32) -> bool { return id == 1u || (id >= 7u && id <= 10u); }
   var albedo = vec3f(0.012, 0.014, 0.018);
   var emissive = vec3f(0.0);
   var wet = 0.0;
+  var planted = false;
   var water = 0.0;
   var pool = 0.0;      // standing water: puddle patches and the gutter along the kerb
   var shel = 0.0;      // shelter from the rain overhead
@@ -930,8 +944,9 @@ fn isRoad(id: u32) -> bool { return id == 1u || (id >= 7u && id <= 10u); }
         albedo = vec3f(0.006, 0.014, 0.02);
         wet = 1.0; water = 1.0;
       } else if (id == 11u) {
+        planted = true;
         // Planted ground.
-        albedo = vec3f(0.03, 0.055, 0.03) * (0.6 + 0.8 * nC);
+        albedo = mix(vec3f(.11,.088,.052),vec3f(.100,.165,.069),smoothstep(.30,.72,nA)) * (.92+.16*nB);
         wet = 0.1;
       } else {
         // Lot concrete: slabs and oil stains.
@@ -1015,14 +1030,14 @@ fn isRoad(id: u32) -> bool { return id == 1u || (id >= 7u && id <= 10u); }
     if ((packed & 128u) != 0u && hasSceneMaps()) { sceneLayer = ${district.apron}; }
     else if (!isRoad(id2) && hasSceneMaps()) {
       let region = districtAt(p);
-      if (id2 == ${SURF.GRASS}u) { sceneLayer = ${district['planting-soil']}; }
+      if (id2 == ${SURF.GRASS}u) { sceneLayer = ${district['vegetation/park-floor']}; }
       else if (id2 == ${SURF.WALK}u || id2 == ${SURF.PLAZA}u || id2 == ${SURF.FLOOR}u ||
                (region == ${STYLE.DOCK} && id2 == ${SURF.LOT}u) || (region == ${STYLE.NEON} && id2 == ${SURF.ALLEY}u)) {
         sceneLayer = districtFloor(region);
       }
     }
     if (sceneLayer >= 0) {
-      let tile = sceneMaps(p, sceneLayer, 2.0, distance(in.wpos, G.camPos.xyz));
+      let tile = sceneMaps(p, sceneLayer, select(2.0, 3.2, planted), distance(in.wpos, G.camPos.xyz));
       albedo *= tile.ink; texN = tile.xy; rough = tile.rough;
       low = smoothstep(0.95, 0.45, dot(tile.ink, vec3f(0.3333)));
     } else if (gain > 0.0) {
@@ -1075,7 +1090,8 @@ fn isRoad(id: u32) -> bool { return id == 1u || (id >= 7u && id <= 10u); }
   let nvg = max(dot(n, normalize(G.camPos.xyz - in.wpos)), 0.0);
   let above = smoothstep(0.2, 0.75, nvg);
   let haze = wet * mix(0.6, 0.3, still) * (1.0 - water) * above;
-  var col = lightingK(in.wpos, n, albedo, rough, vec3f(mix(0.04, 0.02, still)), 1.0 - 0.6 * shel, haze) * sh;
+  let env = (1.0 - 0.6 * shel) * select(1.0, .20, planted);
+  var col = lightingK(in.wpos, n, albedo, rough, vec3f(mix(0.04, 0.02, still)), env, haze) * sh;
   // Rain sheen: a rippled water film reflects the whole hazy, city-lit sky dome (the
   // hemisphere-average Fresnel of water is about 0.066). Under cover there is no film
   // and less sky; at grazing angles the sky reflection above already covers it.
@@ -1094,7 +1110,7 @@ fn isRoad(id: u32) -> bool { return id == 1u || (id >= 7u && id <= 10u); }
     let grid = 1.0 - smoothstep(0.0, 0.06, min(abs(fract(p.x / 2.0) - 0.5), abs(fract(p.y / 2.0) - 0.5)));
     col += vec3f(1.0, 0.2, 0.75) * (ring * 0.9 + wake * grid * 0.3) * G.scan.w;
   }
-  return FOut(vec4f(applyFog(col, in.wpos), depthA(in.wpos)), surfOut(in.wpos, n, rough, vec3f(mix(0.04, 0.02, still)), 1.0 - 0.6 * shel));
+  return FOut(vec4f(applyFog(col, in.wpos), depthA(in.wpos)), surfOut(in.wpos, n, rough, vec3f(mix(0.04, 0.02, still)), env));
 }
 `;
 
