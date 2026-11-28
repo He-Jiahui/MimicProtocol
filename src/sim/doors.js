@@ -67,6 +67,27 @@ export function openDoor(raid, d, by = 'player') {
   return true;
 }
 
+// A forced shutter stays up. A keyed leaf can be latched again without losing its key.
+const hinged = (d) => d.kind === 'closed' || d.kind === 'locked';
+function doorwayOccupied(raid, d) {
+  const inDoor = (b) => {
+    if (b.dead || (b.ay !== undefined && b.ay > raid.world.floorAt(d.x,d.z)+2.5) || !atLevel(raid,d,b)) return false;
+    const [dx,dz] = toDoor(d,b.x,b.z);
+    return Math.hypot(dx,dz) < (b.r || .35) + .08;
+  };
+  return inDoor(raid.player) || raid.enemies.some(inDoor) || raid.summons.some(inDoor);
+}
+export function closeDoor(raid, d) {
+  const st = raid.doors[d.id];
+  if (st.state !== 'open' || !hinged(d) || doorwayOccupied(raid,d)) return false;
+  st.state = 'closed'; st.closeT = raid.time; st.progress = st.push = 0;
+  writeCells(raid,d);
+  raid.doorVer++;
+  raid.sfx('door',d.x,d.z);
+  raid.emit({t:'door', id:d.id, x:d.x, z:d.z, by:'close'});
+  return true;
+}
+
 export function updateDoors(raid, dt) {
   const w = raid.world, p = raid.player, G = w.grid, D = w.doorCell, S = w.size;
   if (!p.dead && !p.hidden) {
@@ -125,7 +146,7 @@ export function doorInteract(raid) {
   const p = raid.player;
   let door = null, st = null, bd = 1.9;
   forDoorsNear(raid, p.x, p.z, 2.5, (d, s) => {
-    if (s.state === 'open' || !atLevel(raid, d, p)) return;
+    if ((s.state === 'open' && !hinged(d)) || !atLevel(raid, d, p)) return;
     const [dx, dz] = toDoor(d, p.x, p.z), l = Math.hypot(dx, dz);
     if (l < bd) { bd = l; door = d; st = s; }
   });
@@ -134,7 +155,9 @@ export function doorInteract(raid) {
   if (win && (!door || win.dist < bd)) return win;
   if (!door) return null;
   const it = { key: 'door' + door.id, type: 'door', door, st, need: 0.3, ok: true, dist: bd, label: 'Open door' };
-  if (st.state === 'locked') {
+  if (st.state === 'open') {
+    it.ok = !doorwayOccupied(raid,door); it.label = it.ok ? 'Close door' : 'Doorway occupied';
+  } else if (st.state === 'locked') {
     if (raid.keys.has(door.id)) { it.label = 'Unlock door with key'; it.need = 0.8; } else {
       it.ok = false;
       it.label = door.key >= 0 ? message('Locked: the key is kept in {ref}', { ref: keyRef(raid, door) }) : 'Locked door';
@@ -149,7 +172,8 @@ export function doorInteract(raid) {
 
 export function completeDoor(raid, it) {
   const d = it.door, st = it.st;
-  if (st.state === 'closed') openDoor(raid, d, 'player');
+  if (st.state === 'open') closeDoor(raid,d);
+  else if (st.state === 'closed') openDoor(raid, d, 'player');
   else if (st.state === 'locked' && raid.keys.has(d.id)) { openDoor(raid, d, 'key'); raid.toast('Door unlocked', '#9fe8ff', 'complete'); }
   else if (st.state === 'jammed') {
     openDoor(raid, d, 'force');

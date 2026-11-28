@@ -1,3 +1,4 @@
+import { initCabins, cabinOffer, setCabinPose, updateCabinPose } from './parked-cabin.js';
 // Raid simulation: fixed-step, renderer-free, seeded (doc 13, section 4).
 // HUD, audio and VFX read state and drain `events`; they never write here.
 
@@ -173,6 +174,7 @@ export class Raid {
     this.surveyed = new Set(world.pois.filter((p) => p.dispatched || this.sectorLevel(p.x, p.z) >= 1).map((p) => p.id));
     initDoors(this);
     initCars(this);
+    initCabins(this);
     initJobs(this);
     initEvents(this);
   }
@@ -1315,6 +1317,7 @@ export class Raid {
     this.time += dt;
     this.updateClock(dt);
     if (this.over) return;
+    updateCabinPose(this, input);
     this.updatePlayer(dt, input);
     this.useSkills(dt, input);
     this.fieldT -= dt;
@@ -2241,6 +2244,9 @@ export class Raid {
       const d = dist(k.x, k.z, p.x, p.z);
       if (d < 1.8 && (k.fy === undefined || this.sameLevel(k, p))) consider(d, k.kind === 'pack' ? this.swapOffer(k) : this.takeOffer('floor' + k.id, k, [k.item], k));
     }
+    const seat = cabinOffer(this);
+    if (seat && this.cabinPose) return seat;
+    if (seat && seat.dist < bd) { bd = seat.dist; best = seat; }
     const door = doorInteract(this);
     if (door && door.dist < bd) { bd = door.dist; best = door; }
     // A job is worked from beside a van or a mast, so it reaches a little further than a drawer.
@@ -2503,13 +2509,14 @@ export class Raid {
     if (p.dead || p.hidden) { this.prompt = null; return; }
     const it = this.findInteract();
     this.holding = false;
+    if (!input.interact) this.interactHold = false;
     if (!it) { this.prompt = null; this.resetInteract(); return; }
     if (this.interactKey !== it.key) { this.resetInteract(); this.interactKey = it.key; this.interactRef = it.st; }
     const can = it.ok !== false;
     // A take or a swap waits for a fresh press of E after the last interaction, so the
     // preview (what fits, the added weight, the loaded speed) is read first (doc 61).
     if (!input.interact) this.interactHold = false;
-    const fresh = !this.interactHold || (it.type !== 'take' && it.type !== 'swap' && it.type !== 'station' && it.type !== 'lift' && it.type !== 'car' && it.type !== 'strike');
+    const fresh = !this.interactHold || (it.type !== 'take' && it.type !== 'swap' && it.type !== 'station' && it.type !== 'lift' && it.type !== 'car' && it.type !== 'strike' && it.type !== 'door' && it.type !== 'cabin');
     if (input.interact && can && fresh) {
       // Reinforcements pause while the operator is committed to an interaction.
       this.holding = it.type !== 'strike';
@@ -2598,6 +2605,7 @@ export class Raid {
         if (this.world.circleFree(it.poi.to.x, it.poi.to.z, p.r)) { Object.assign(p, it.poi.to); this.world.place(p); }
         break;
       case 'deploy': this.emit({ t: 'deploy' }); break;
+      case 'cabin': setCabinPose(this, this.cabinPose ? null : it.st); break;
       case 'door': completeDoor(this, it); break;
       case 'window': breakWindow(this, it.win); break;
       default: break;

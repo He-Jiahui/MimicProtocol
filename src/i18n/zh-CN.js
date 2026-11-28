@@ -787,6 +787,10 @@ export default {
   'Search (HOST detected)': '搜索（检测到宿主）',
   'Pick lock and search': '开锁并搜索',
   // Doors and keys (src/sim/doors.js).
+  'Close door': '\u5173\u95e8',
+  'Doorway occupied': '\u95e8\u53e3\u6709\u4eba\uff0c\u65e0\u6cd5\u5173\u95e8',
+  'Sit in parked car': '\u5750\u8fdb\u505c\u9760\u7684\u8f66',
+  'Step out of parked car': '\u4e0b\u8f66',
   'Open door': '开门',
   'Unlock door with key': '用钥匙开锁',
   'Locked door': '门已上锁',

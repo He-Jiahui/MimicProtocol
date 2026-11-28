@@ -1,7 +1,9 @@
+import { vfxVertex, vfxFragment } from './vfx.js';
 // WGSL shaders (doc 11: dark ambient, bright emissive accents, wet reflective
 // ground, depth haze, bloom), with material maps layered over procedural geometry.
+import { foliageLit, foliageShadow } from './vegetation.js';
 import { STYLE, SUB, SURF } from '../sim/emit.js';
-import { DETAIL_MATERIALS, SCENE_MATERIALS } from './assets.js';
+import { FACE_LAYER, DETAIL_MATERIALS, SCENE_MATERIALS } from './assets.js';
 const detail = Object.fromEntries(DETAIL_MATERIALS.map((name, i) => [name, i * 2]));
 
 const district = Object.fromEntries(SCENE_MATERIALS.map((name, i) => [name, i * 2]));
@@ -144,6 +146,16 @@ fn zoneColor(z: f32) -> vec3f {
   return pal[u32(clamp(z, 0.0, 4.0))];
 }
 fn ign(p: vec2f) -> f32 { return fract(52.9829189 * fract(dot(p, vec2f(0.06711056, 0.00583715)))); }
+fn staticCutaway(wpos: vec3f, px: vec2f, radius: f32) -> bool {
+  if (wpos.y > G.focus.y + 2.6 && G.focus.w > 0.0) {
+    let rd = normalize(wpos - G.camPos.xyz);
+    if (rd.y < -0.03) {
+      let t = (G.focus.y + 1.0 - wpos.y) / rd.y;
+      return distance(wpos.xz + rd.xz*t, G.focus.xz) < radius*(0.8+0.2*ign(px));
+    }
+  }
+  return false;
+}
 // The ground itself is never cut away, but a terrace or quay edge between the tactical camera
 // and the operator would hide them completely. True where raised ground should be thinned
 // with a screen-door dither inside a small window round the line of sight to their chest:
@@ -376,15 +388,8 @@ fn glyphs(uv: vec2f, seed: f32) -> f32 {
   // Small lamps a storey up (lanterns over a market walk, lamp heads) stay lit: they hide
   // nothing and the street reads dark without them.
   let lamp = mat == 2u && max(in.size.x, max(in.size.y, in.size.z)) < 0.6 && in.wpos.y < G.focus.y + 6.0;
-  if ((mi & 80u) == 16u && !lamp && in.wpos.y > G.focus.y + 2.6 && G.focus.w > 0.0) {
-    let rd = normalize(in.wpos - G.camPos.xyz);
-    if (rd.y < -0.03) {
-      let t = (G.focus.y + 1.0 - in.wpos.y) / rd.y;
-      let g = in.wpos + rd * t;
-      let d = distance(g.xz, G.focus.xz);
-      if (d < G.focus.w * (0.8 + 0.2 * ign(in.pos.xy))) { discard; }
-    }
-  }
+  let cut = select(G.focus.w, min(2.0, G.focus.w), mat == 0u && in.params.x == ${SUB.BARK}.0);
+  if ((mi & 80u) == 16u && !lamp && staticCutaway(in.wpos, in.pos.xy, cut)) { discard; }
   if ((mi & 64u) != 0u && groundSeeThrough(in.wpos, in.pos.xy)) { discard; }
 
   var albedo = in.color.rgb;
@@ -625,8 +630,14 @@ fn glyphs(uv: vec2f, seed: f32) -> f32 {
     else if (px == ${SUB.QUAY}.0) { sceneLayer = ${district['quay-stone']}; }
     else if (px == ${SUB.APRON}.0) { sceneLayer = ${district.apron}; }
     else if (px == ${SUB.PLANTER}.0 && n.y > 0.5) {
-      sceneLayer = ${district['planting-soil']}; meters = 0.7;
-      albedo = vec3f(0.07, 0.051, 0.033); rough = 0.95; porous = 1.0;
+      // Leave a narrow stone lip around the recessed bed. Potted plants have round rims.
+      let halfSize = in.size.xz*.5;
+      let edge = select(min(halfSize.x-abs(in.lpos.x),halfSize.y-abs(in.lpos.z)),
+                        halfSize.x-length(in.lpos.xz), in.params.y > .5);
+      if (edge > min(.047,halfSize.x*.16)) {
+        sceneLayer = ${district['planting-soil']}; meters = 1.15;
+        albedo = vec3f(.116,.094,.067); rough = .91; porous = 1.;
+      }
     } else if ((px > 0.5 && px < 1.5) || px == ${SUB.PLANTER}.0) {
       // Wall: plaster with stains.
       albedo *= 0.75 + 0.5 * fbm(vec2f(in.wpos.x + in.wpos.z, in.wpos.y) * 0.7);
@@ -674,7 +685,17 @@ fn glyphs(uv: vec2f, seed: f32) -> f32 {
         // Painted plate and machined steel: scuffs are bare metal, seams collect grime.
         rough = mix(0.36, 0.6, seam); metal = 0.45 + 0.4 * scuff; porous = 0.0;
       }
-    } else if (px > 6.5 && px < 7.5) {
+    } else if (px == ${SUB.FACE}.0 || (px > 6.5 && px < 7.5)) {
+      if (px == ${SUB.FACE}.0 && G.misc.w > .5) {
+        let head=in.lpos/in.size;
+        let uv=clamp(vec2f(.5+head.x*1.14,.42-head.y*1.60),vec2f(.005),vec2f(.995));
+        let lod=log2(max(1.,dist*G.camFwd.w*256./.19));
+        let face=textureSampleLevel(detailTex,texSmp,uv,${FACE_LAYER},lod).rgb;
+        // Retain the person's own skin tone. Feather the facial detail into the temples,
+        // chin and hairline so the projected plate has no visible rectangular boundary.
+        let mask=smoothstep(.08,.33,head.z)*(1.-smoothstep(.30,.49,abs(head.x)));
+        albedo *= mix(vec3f(1.),pow(face/vec3f(.72,.49,.33),vec3f(1.65)),mask);
+      }
       // Skin: light scatters under the surface, so shadows stay warm.
       let V = normalize(G.camPos.xyz - in.wpos);
       let rim = pow(1.0 - max(dot(n, V), 0.0), 2.0);
@@ -814,7 +835,7 @@ fn glyphs(uv: vec2f, seed: f32) -> f32 {
   var col = lighting(in.wpos, n, albedo * (1.0 - metal), rough, F0, envK) * select(charAo, ao, isStatic) + emissive;
   if (G.scan.w > 0.0) {
     let sd = abs(distance(in.wpos.xz, G.scan.xy) - G.scan.z);
-    col += vec3f(1.0, 0.2, 0.75) * exp(-sd * sd * 0.6) * G.scan.w * 0.6;
+    col += vec3f(1.0, 0.2, 0.75) * exp(-sd * sd * 3.4) * G.scan.w * (.17+.19*smoothstep(.2,.9,cos(in.wpos.y*14.)));
   }
   return FOut(vec4f(applyFog(col, in.wpos), depthA(in.wpos)), surfOut(in.wpos, n, rough, F0, envK));
 }
@@ -828,6 +849,9 @@ fn glyphs(uv: vec2f, seed: f32) -> f32 {
   return vec4f(in.color.rgb * in.emis * (0.2 + rim * 0.9) * pulse, 1.0);
 }
 `;
+
+export const plantShader = common + foliageLit;
+export const plantShadowShader = globals + foliageShadow;
 
 // Depth-only pass from the key light.
 export const shadowShader = globals + instanceVs + /* wgsl */`
@@ -877,6 +901,7 @@ fn isRoad(id: u32) -> bool { return id == 1u || (id >= 7u && id <= 10u); }
   var albedo = vec3f(0.012, 0.014, 0.018);
   var emissive = vec3f(0.0);
   var wet = 0.0;
+  var planted = false;
   var water = 0.0;
   var pool = 0.0;      // standing water: puddle patches and the gutter along the kerb
   var shel = 0.0;      // shelter from the rain overhead
@@ -930,8 +955,9 @@ fn isRoad(id: u32) -> bool { return id == 1u || (id >= 7u && id <= 10u); }
         albedo = vec3f(0.006, 0.014, 0.02);
         wet = 1.0; water = 1.0;
       } else if (id == 11u) {
+        planted = true;
         // Planted ground.
-        albedo = vec3f(0.03, 0.055, 0.03) * (0.6 + 0.8 * nC);
+        albedo = mix(vec3f(.11,.088,.052),vec3f(.100,.165,.069),smoothstep(.30,.72,nA)) * (.92+.16*nB);
         wet = 0.1;
       } else {
         // Lot concrete: slabs and oil stains.
@@ -1015,14 +1041,14 @@ fn isRoad(id: u32) -> bool { return id == 1u || (id >= 7u && id <= 10u); }
     if ((packed & 128u) != 0u && hasSceneMaps()) { sceneLayer = ${district.apron}; }
     else if (!isRoad(id2) && hasSceneMaps()) {
       let region = districtAt(p);
-      if (id2 == ${SURF.GRASS}u) { sceneLayer = ${district['planting-soil']}; }
+      if (id2 == ${SURF.GRASS}u) { sceneLayer = ${district['vegetation/park-floor']}; }
       else if (id2 == ${SURF.WALK}u || id2 == ${SURF.PLAZA}u || id2 == ${SURF.FLOOR}u ||
                (region == ${STYLE.DOCK} && id2 == ${SURF.LOT}u) || (region == ${STYLE.NEON} && id2 == ${SURF.ALLEY}u)) {
         sceneLayer = districtFloor(region);
       }
     }
     if (sceneLayer >= 0) {
-      let tile = sceneMaps(p, sceneLayer, 2.0, distance(in.wpos, G.camPos.xyz));
+      let tile = sceneMaps(p, sceneLayer, select(2.0, 3.2, planted), distance(in.wpos, G.camPos.xyz));
       albedo *= tile.ink; texN = tile.xy; rough = tile.rough;
       low = smoothstep(0.95, 0.45, dot(tile.ink, vec3f(0.3333)));
     } else if (gain > 0.0) {
@@ -1075,7 +1101,8 @@ fn isRoad(id: u32) -> bool { return id == 1u || (id >= 7u && id <= 10u); }
   let nvg = max(dot(n, normalize(G.camPos.xyz - in.wpos)), 0.0);
   let above = smoothstep(0.2, 0.75, nvg);
   let haze = wet * mix(0.6, 0.3, still) * (1.0 - water) * above;
-  var col = lightingK(in.wpos, n, albedo, rough, vec3f(mix(0.04, 0.02, still)), 1.0 - 0.6 * shel, haze) * sh;
+  let env = (1.0 - 0.6 * shel) * select(1.0, .20, planted);
+  var col = lightingK(in.wpos, n, albedo, rough, vec3f(mix(0.04, 0.02, still)), env, haze) * sh;
   // Rain sheen: a rippled water film reflects the whole hazy, city-lit sky dome (the
   // hemisphere-average Fresnel of water is about 0.066). Under cover there is no film
   // and less sky; at grazing angles the sky reflection above already covers it.
@@ -1089,12 +1116,12 @@ fn isRoad(id: u32) -> bool { return id == 1u || (id >= 7u && id <= 10u); }
   if (G.scan.w > 0.0) {
     let r = distance(p, G.scan.xy);
     let sd = r - G.scan.z;
-    let ring = exp(-sd * sd * 0.9);
+    let ring = exp(-sd * sd * 5.8);
     let wake = smoothstep(-14.0, 0.0, sd) * step(sd, 0.0);
     let grid = 1.0 - smoothstep(0.0, 0.06, min(abs(fract(p.x / 2.0) - 0.5), abs(fract(p.y / 2.0) - 0.5)));
-    col += vec3f(1.0, 0.2, 0.75) * (ring * 0.9 + wake * grid * 0.3) * G.scan.w;
+    col += vec3f(1.0, 0.2, 0.75) * (ring * .27 + wake * grid * .12) * G.scan.w;
   }
-  return FOut(vec4f(applyFog(col, in.wpos), depthA(in.wpos)), surfOut(in.wpos, n, rough, vec3f(mix(0.04, 0.02, still)), 1.0 - 0.6 * shel));
+  return FOut(vec4f(applyFog(col, in.wpos), depthA(in.wpos)), surfOut(in.wpos, n, rough, vec3f(mix(0.04, 0.02, still)), env));
 }
 `;
 
@@ -1147,7 +1174,7 @@ struct VOut { @builtin(position) pos: vec4f, @location(0) ndc: vec2f }
 `;
 
 // ---- Additive sprites: glows, ground rings and telegraphs, streaks ----
-export const spriteShader = common + /* wgsl */`
+export const spriteShader = common + vfxFragment + /* wgsl */`
 struct VOut {
   @builtin(position) pos: vec4f,
   @location(0) uv: vec2f,
@@ -1160,7 +1187,7 @@ struct VOut {
   let uv = q[vi];
   let kind = b.w;
   var wp: vec3f;
-  if (kind < 0.5) {
+  if (kind >= 5.) { ${vfxVertex} } else if (kind < 0.5) {
     wp = a.xyz + (G.camRight.xyz * uv.x + G.camUp.xyz * uv.y) * a.w;
   } else if (kind < 1.5) {
     wp = a.xyz + vec3f(uv.x, 0.0, uv.y) * a.w;
@@ -1192,6 +1219,11 @@ struct VOut {
 }
 @fragment fn fs(in: VOut) -> @location(0) vec4f {
   let kind = in.color.w;
+  let edgeAA=clamp(fwidth(length(in.uv)),.005,.03);
+  if (kind >= 5.) {
+    let paint=fieldColor(kind,in.uv,in.extra,in.color.rgb,edgeAA);
+    return vec4f(paint.rgb*in.fog,paint.a*in.fog);
+  }
   var a = 0.0;
   if (kind < 0.5) {
     let r = length(in.uv);
@@ -1217,7 +1249,8 @@ struct VOut {
     let along = in.uv.y * 0.5 + 0.5;
     let edge = max(smoothstep(0.86, 0.94, abs(in.uv.x)), smoothstep(0.97, 0.995, abs(in.uv.y)));
     let sweep = 1.0 - step(in.extra.y, along);
-    a = edge + (0.1 + 0.28 * sweep) * (1.0 - edge);
+    let tread = smoothstep(.22,.78,cos(along*83. - abs(in.uv.x)*3.8));
+    a = edge + (.045 + .28 * sweep * tread) * (1.0 - edge);
   } else {
     // Safety glass whitened around a hit (doc 31): a crushed white centre, cracks
     // running out from it at uneven angles and lengths, and broken rings between them.
@@ -1235,7 +1268,7 @@ struct VOut {
     let crush = 1.0 - smoothstep(0.04, 0.16, r);
     a = max(max(spoke, ring * 0.7), crush) * (1.0 - smoothstep(0.9, 1.0, r));
   }
-  return vec4f(in.color.rgb * a * in.fog, 1.0);
+  return vec4f(in.color.rgb * a * in.fog, 0.0);
 }
 `;
 

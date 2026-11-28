@@ -5,6 +5,7 @@
 
 import { MAT, SHAPE, SURF, STYLE, SUB, prim, primR, box, cyl, ball, light } from './emit.js';
 import { parkStreetCar } from './cars.js';
+import { PLANT, patch, plantTree } from './planting.js';
 import { NEON } from './data.js';
 
 const { BOX, SPHERE, CYL, CONE, WEDGE } = SHAPE;
@@ -43,11 +44,16 @@ export function freeFrame(x, z, yaw) {
 // Emitter in a frame: sx runs along the wall, sz is depth out from it.
 // oy lifts everything it places (a prop on a terrace or down on the quay).
 function kit(w, F, oy = 0) {
-  return (shape, t, o, y, sx, sy, sz, mat, col, emis = 0, p0 = 0, p1 = 0, p2 = 0, p3 = 0, pitch = 0, roll = 0, turn = 0) => {
+  const put = (shape, t, o, y, sx, sy, sz, mat, col, emis = 0, p0 = 0, p1 = 0, p2 = 0, p3 = 0, pitch = 0, roll = 0, turn = 0) => {
     const [x, z] = F.P(t, o);
     const m = F.flip ? -1 : 1;
     primR(w, shape, x, y + oy, z, sx, sy, sz, mat, col, emis, p0, p1, p2, p3, F.yaw + turn * m, pitch, roll * m);
   };
+  put.patch = (kind, t, o, y, width, height, angle, tone) => {
+    const [x,z] = F.P(t,o);
+    patch(w,kind,x,y+oy,z,width,height,F.yaw+angle,tone);
+  };
+  return put;
 }
 
 const inReserved = (w, x, z, pad = 0) => w.reserved.some((c) => (x - c.x) ** 2 + (z - c.z) ** 2 < (c.r + pad) ** 2);
@@ -68,16 +74,20 @@ const occupy = (w, x, z) => w.fillRect(Math.floor(x), Math.floor(z), Math.floor(
 const PROPS = {
   planter(w, rng, put, t) {
     put(BOX, t, 0.45, 0.25, 1.5, 0.5, 0.55, P, CONCRETE, 0, SUB.PLANTER);
-    const g = [0.05 + rng.float() * 0.04, 0.14 + rng.float() * 0.08, 0.06];
-    for (let k = -1; k <= 1; k++) put(SPHERE, t + k * 0.45, 0.45, 0.62 + rng.float() * 0.14, 0.6, 0.55, 0.55, MAT.FOLIAGE, g, 0, rng.float());
-    if (rng.chance(0.4)) put(SPHERE, t + rng.range(-0.4, 0.4), 0.45, 0.95, 0.16, 0.16, 0.16, P, rng.pick([[0.7, 0.2, 0.3], [0.8, 0.7, 0.2], [0.8, 0.8, 0.85]]), 0.25);
+    for (const side of [-1,1]) {
+      put(BOX,t,.45+side*.25,.51,1.50,.085,.055,P,PALE,0,SUB.WALL);
+      put(BOX,t+side*.72,.45,.51,.055,.085,.45,P,PALE,0,SUB.WALL);
+    }
+    const tone = rng.range(.86,1.13), turn = rng.float()*6.283;
+    for (let k = -1; k <= 1; k++) put.patch(k ? PLANT.GRASS : PLANT.SHRUB, t+k*.45, .45, .5, k ? .44 : .58, rng.range(.32,.55), turn+rng.float(), tone);
+    if (rng.chance(0.4)) put.patch(PLANT.GRASS, t+rng.range(-.4,.4), .54, .5, .23, .22, rng.float()*6.283, 1.18);
   },
   pot(w, rng, put, t) {
     const n = rng.irange(1, 3);
     for (let k = 0; k < n; k++) {
       const tt = t + (k - (n - 1) / 2) * 0.5, r = rng.range(0.16, 0.24), tall = rng.chance(0.4);
-      put(CYL, tt, 0.4, r * 0.9, r * 2, r * 1.8, r * 2, P, rng.pick([[0.34, 0.16, 0.1], [0.2, 0.2, 0.22], [0.12, 0.16, 0.24]]));
-      put(tall ? CONE : SPHERE, tt, 0.4, r * 1.8 + (tall ? 0.45 : 0.22), tall ? 0.45 : 0.5, tall ? 0.95 : 0.5, tall ? 0.45 : 0.5, MAT.FOLIAGE, [0.05, 0.15 + rng.float() * 0.08, 0.06], 0, rng.float());
+      put(CYL, tt, 0.4, r * 0.9, r * 2, r * 1.8, r * 2, P, rng.pick([[0.34, 0.16, 0.1], [0.2, 0.2, 0.22], [0.12, 0.16, 0.24]]), 0, SUB.PLANTER, 1);
+      put.patch(tall ? PLANT.SHRUB : PLANT.GRASS, tt, .4, r*1.8, tall ? .66 : .50, tall ? .93 : .44, rng.float()*6.283, rng.range(.85,1.13));
     }
   },
   crates(w, rng, put, t) {
@@ -449,6 +459,29 @@ export function rearCompartment(w, rng, veh) {
   return w.addContainer(best[0], best[1], kind, false, { veh });
 }
 
+// A passenger shell has an open side, a painted roof and separate sloping panes.
+// The lower sill stays static; the front door above it is drawn at the hinge by cabin.js.
+export function sedanCab(w, x, z, yaw, W, L, col, oy=0) {
+  const put=kit(w,freeFrame(x,z,yaw),oy), glass=[.043,.071,.089];
+  put(SHAPE.COACH,0,0,.42,W,.23,L-.12,MAT.ENAMEL,col);
+  put(SHAPE.COACH,0,L*.340,.68,W,.43,L*.342,MAT.ENAMEL,col);
+  put(SHAPE.COACH,0,-L*.355,.69,W,.43,L*.295,MAT.ENAMEL,col,0,0,0,0,0,0,0,Math.PI);
+  put(SHAPE.COACH,0,-.18,1.49,W*.88,.13,1.62,MAT.ENAMEL,col);
+  put(BOX,0,.87,1.18,W*.84,.83,.055,MAT.GLOSS,glass,0,1,0,0,0,-.74);
+  put(BOX,0,-1.12,1.19,W*.84,.74,.058,MAT.GLOSS,glass,0,1,0,0,0,.61);
+  for(const k of [-1,1]) {
+    put(BOX,k*W*.477,-.66,.73,.095,.43,.97,MAT.ENAMEL,col);
+    put(BOX,k*W*.433,-.68,1.18,.042,.43,.66,MAT.GLOSS,glass,0,1);
+    put(BOX,k*W*.433,-.28,1.18,.059,.55,.088,P,DARK,0,SUB.RUBBER);
+    put(BOX,k*W*.43,.87,1.18,.058,.83,.068,MAT.ENAMEL,col,0,0,0,0,0,-.74);
+    put(BOX,k*.42,-.01,.48,.44,.14,.49,P,DARK,0,SUB.FABRIC);
+    put(BOX,k*.42,-.24,.73,.43,.46,.12,P,DARK,0,SUB.FABRIC,0,0,0,.12);
+    put(BOX,k*.42,-.27,1.02,.27,.15,.12,P,DARK,0,SUB.FABRIC);
+  }
+  put(BOX,W*.477,.31,.73,.095,.43,1.13,MAT.ENAMEL,col);
+  put(BOX,0,.77,.91,W*.83,.13,.25,P,DARK,0,SUB.RUBBER);
+}
+
 // oy: the floor it stands on (a van parked down in a court).
 function vehicle(w, rng, x, z, alongZ, kind, oy = 0) {
   const yaw = alongZ ? (rng.chance(0.5) ? 0 : Math.PI) : (rng.chance(0.5) ? HALF : -HALF);
@@ -476,9 +509,11 @@ function vehicle(w, rng, x, z, alongZ, kind, oy = 0) {
     else for (let k = 0; k < 3; k++) put(BOX, rng.range(-0.4, 0.4), -0.2 - k * 0.9, 1.15, 0.8, 0.6, 0.7, P, WOOD, 0, SUB.TIMBER);
     wheels([-1.9, 1.7], 0.4);
   } else {
-    put(BOX, 0, 0, 0.62, W, 0.62, L, MAT.ENAMEL, cc);
-    put(BOX, 0, -0.2, 1.18, W * 0.86, 0.52, L * 0.5, MAT.GLOSS, [0.02, 0.03, 0.05], 0, 1);
-    if (kind === 'taxi') { put(BOX, 0, -0.2, 1.52, 0.5, 0.18, 0.22, MAT.EMISSIVE, [1.0, 0.8, 0.2], 3); put(BOX, 0, 0, 0.62, W + 0.02, 0.2, L * 0.6, P, [0.5, 0.42, 0.05]); }
+    sedanCab(w,x,z,yaw,W,L,cc,oy);
+    if (kind === 'taxi') {
+      put(SHAPE.COACH,0,-.2,1.615,.51,.14,.23,P,[.82,.59,.15]);
+      put(BOX,0,-.082,1.62,.31,.053,.014,MAT.EMISSIVE,[1,.79,.25],1.65);
+    }
     wheels([-L * 0.32, L * 0.32]);
   }
   put(BOX, 0, -L / 2, 0.72, 1.5, 0.12, 0.06, MAT.EMISSIVE, [1, 0.1, 0.08], 2.5);
@@ -541,7 +576,7 @@ export function dressStreet(w, rng, vert, c, a, b, k, style, edge, half) {
       if (rng.chance(0.5)) put(BOX, 0, 0.06, 2.05, 0.9, 0.3, 0.04, MAT.SIGN, [0.3, 0.6, 1.0], 1.6, rng.float(), 0);
     } else if (r < 0.68) {
       PROPS.planter(w, rng, put, 0); occupy(w, x, z);
-      if (rng.chance(0.5)) { put(CYL, 0, 0, 1.4, 0.1, 1.9, 0.1, P, [0.09, 0.065, 0.045]); put(SPHERE, 0, 0, 2.6, 1.5, 1.3, 1.5, MAT.FOLIAGE, [0.05, 0.15, 0.06], 0, rng.float()); }
+      if (rng.chance(0.5)) { const [tx,tz] = F.P(0,.45); plantTree(w,tx,.5,tz,2.75,rng.float(),.25); }
     } else if (r < 0.8) {
       put(CYL, 0, 0, 0.55, 0.06, 1.1, 0.06, P, [0.3, 0.3, 0.31], 0, SUB.METAL); put(BOX, 0, 0, 1.2, 0.2, 0.3, 0.14, P, [0.12, 0.12, 0.13], 0, SUB.METAL);
       put(BOX, 0, 0.08, 1.24, 0.12, 0.08, 0.01, MAT.EMISSIVE, [0.3, 1, 0.5], 2);
@@ -834,7 +869,7 @@ export function dressInterior(w, rng, x0, z0, x1, z1, use, place) {
     box(w, x0 + 1.03, 1.8, z, 0.03, 0.9, 0.8, MAT.SIGN, [1, 1, 1], 0.5, rng.float(), 2);
   }
   // A plant in a corner and something particular to the use.
-  const plant = (x, z) => { if (place(x - 0.5, z - 0.5, 1, 1)) { cyl(w, x, 0, 0.45, z, 0.22, P, [0.2, 0.2, 0.22]); prim(w, CONE, x, 1.1, z, 0.8, 1.4, 0.8, MAT.FOLIAGE, [0.05, 0.17, 0.07], 0, rng.float()); } };
+  const plant = (x, z) => { if (place(x - 0.5, z - 0.5, 1, 1)) { cyl(w, x, 0, 0.45, z, 0.22, P, [0.2, 0.2, 0.22], 0, SUB.PLANTER, 1); patch(w,PLANT.SHRUB,x,.45,z,.85,1.25,rng.float()*6.283); } };
   plant(Math.floor(x1 - 2) + 0.5, Math.floor(z1 - 2) + 0.5);
   if (use === 'shop') {
     const x = Math.floor(x0 + 2), z = Math.floor(z1 - 3);

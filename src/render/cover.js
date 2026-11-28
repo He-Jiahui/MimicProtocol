@@ -67,6 +67,19 @@ export function buildCover(world) {
       }
     }
   }
+  for (const crown of world.treeCrowns || []) {
+    const { x, y, z, r } = crown;
+    if (y - (world.floorAt(x,z) || 0) < MIN_Y) continue;
+    for (let tz = Math.max(0, Math.floor((z-r)*R)); tz < Math.min(N, Math.ceil((z+r)*R)); tz++) {
+      for (let tx = Math.max(0, Math.floor((x-r)*R)); tx < Math.min(N, Math.ceil((x+r)*R)); tx++) {
+        const d = Math.hypot((tx+.5)/R-x, (tz+.5)/R-z) / r;
+        if (d >= 1) continue;
+        const i = tz*N+tx;
+        amt[i] = Math.max(amt[i], .55 * Math.min(1, (1-d)*3));
+        low[i] = Math.min(low[i], Math.max(0,y));
+      }
+    }
+  }
   // Soften the edge by one texel so the drip line is a band, not a step.
   const soft = new Float32Array(N * N);
   for (let z = 0; z < N; z++) {

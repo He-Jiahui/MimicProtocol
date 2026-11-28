@@ -1230,3 +1230,46 @@ test('route: the stretch ahead runs from the operator to the next turn', () => {
   const b = routeAhead(r, 10.4, 4, 3);
   assert.deepEqual([b.x0, b.z0, b.x1, b.z1, b.max, b.last, b.next], [10, 4, 10, 10, 3, true, null]);
 });
+
+test('hinged door: one hold opens, crossing is safe, closing restores shot and walk collision', () => {
+  const raid=sandbox(), d=doorOf('closed'), p=raid.player, out=outside(d), inside=outside(d,-1.6);
+  Object.assign(p,out); raid.world.place(p);
+  run(raid,1.3,{...idle,interact:true});
+  assert.equal(raid.doors[d.id].state,'open','holding past completion cannot toggle back');
+  run(raid,.5,{...idle,mx:-d.nx,mz:-d.nz});
+  assert.ok((p.x-d.x)*d.nx+(p.z-d.z)*d.nz < -.6,'walked through');
+  const civ=raid.spawnEnemy('walker',d.x,d.z,{state:'civ',isMimic:false});
+  Object.assign(p,inside); raid.world.place(p);
+  const wait=raid.findInteract(); assert.equal(wait.label,'Doorway occupied'); assert.equal(wait.ok,false);
+  // A late arrival while the latch is being worked must be checked at completion too.
+  raid.completeInteract(wait); assert.equal(raid.doors[d.id].state,'open');
+  civ.dead=true;
+  const ver=raid.doorVer;
+  run(raid,.8,{...idle,interact:true});
+  assert.equal(raid.doors[d.id].state,'closed'); assert.ok(raid.doorVer>ver);
+  assert.ok(d.cells.every(i=>raid.world.grid[i]===3));
+  assert.equal(raid.world.hasLos(out.x,out.z,inside.x,inside.z),false);
+});
+
+test('parked cabin: seat is a pose, never moves the car or the collision grid, and a boot remains searchable', () => {
+  const raid=sandbox(), p=raid.player,w=raid.world;
+  let seat;
+  for(const st of raid.cabins) {
+    if(st.reserved) continue;
+    const x=st.sill.x-1.15*Math.cos(st.v.yaw),z=st.sill.z+1.15*Math.sin(st.v.yaw);
+    if(!w.circleFree(x,z,p.r)) continue;
+    Object.assign(p,{x,z});w.place(p);
+    if(raid.findInteract()?.st===st){seat=st;break;}
+  }
+  assert.ok(seat);
+  const {x,z}=p, car=[seat.v.x,seat.v.z,seat.v.yaw], grid=w.grid.slice();
+  run(raid,.9,{...idle,interact:true}); assert.equal(raid.cabinPose,seat);
+  assert.deepEqual([p.x,p.z],[x,z]);assert.deepEqual(w.grid,grid);assert.equal(p.hidden,false);
+  run(raid,.1);run(raid,.5,{...idle,interact:true});assert.equal(raid.cabinPose,null);
+  run(raid,.1);run(raid,.5,{...idle,interact:true});assert.equal(raid.cabinPose,seat);
+  run(raid,.05,{...idle,mx:1});assert.equal(raid.cabinPose,null);
+  assert.deepEqual([seat.v.x,seat.v.z,seat.v.yaw],car);
+  const boot=w.containers.find(c=>c.kind==='boot'); assert.ok(raid.cabins.find(s=>s.v===boot.veh)?.reserved);
+  Object.assign(p,{x:boot.x,z:boot.z});w.resolveCircle(p,p.r);w.place(p);
+  assert.equal(raid.findInteract()?.c,boot);
+});

@@ -203,6 +203,7 @@ const game = {
     this.input.planCursor = { x: 0, y: 0.22 };
     this.useWorld(world);
     this.raid = raid;
+    this.scene.bindRaid(raid);
     this.minimap = new Minimap(world);
     this.hud.setRaid(raid, this.minimap);
     this.hud.root.classList.toggle('hubMode', raid.mode === 'hub');
