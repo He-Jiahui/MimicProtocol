@@ -6,7 +6,7 @@ import { clamp, angleDiff, dist } from '../core/math.js';
 import {
   ZONES, TIERS, BANDS, ENEMIES, ELITE_KINDS, SCAN_ELITE_CHANCE, HOSTILE_CAP, AFFIXES, AFFIX_IDS, CLASSES, ITEMS, RARITY, MIMIC_SHARE, stackStat, stackChance,
   CLOCK_START, CLOCK_HOURS, RAID_SECONDS, SCAN_RANGE, SCAN_TIME, SCAN_COOLDOWN, PASSIVE_RANGE, EXTRACT_TIME, SUMMON_CAP,
-  ENEMY_HP, ENEMY_DMG, ELITE_HP, ELITE_DMG, POCKETS, PACK_CHANCE, BROKER_SHARE, CREDIT_CASH, CARRY_FREE_KG, CHEST, LOW_TOP,
+  ENEMY_HP, ENEMY_DMG, ELITE_HP, ELITE_DMG, POCKETS, PACK_CHANCE, BROKER_SHARE, CREDIT_CASH, CARRY_FREE_KG, CHEST,
   LATENTS, DRONE_FIND,
 } from './data.js';
 import { gearStats, rollGear, rollRunItem, rollSellable, worth, publicView, issuePack, packItem, droneCase } from './loot.js';
@@ -17,7 +17,9 @@ import { compileSkills } from './skill-build.js';
 import { raidXp, NO_TRAINING } from './progress.js';
 import { startBoss, updateBoss, bossDamaged, bossKilled, sacBurst, arenaClamp } from './boss.js';
 import { updateHorde, hordeStrike, titanTick, updateRunItems, levelChoices } from './horde.js';
-import { flightPass, gunReaches, rosterStrike } from './roster.js';
+import { bodyEntry, clampElevation } from './gun.js';
+import { gunRaycast } from './gun-cover.js';
+import { flightPass, rosterStrike } from './roster.js';
 import { hunterBrain, assignRole, lurkerTick, flierTick, FLY, CHARGE_SPEED, CHARGE_TIME } from './behave.js';
 import { initDoors, updateDoors, doorInteract, completeDoor, takeKey, breakWindow, PASSABLE } from './doors.js';
 import { containerPrompt, kindContents } from './containers.js';
@@ -40,11 +42,8 @@ const ZONE_RATE = [0, 1.0, 1.3, 1.7, 2.2];
 export const GEAR_CAP = 1.5, CRIT_MUL = 1.75;
 const ORDER_COL = [1, 0.72, 0.18], FRAGMENT_COL = [1, 0.35, 0.5];
 const VENOM_DRAIN = 1.5; // health a second per stack of the Matron's venom on the operator (start)
-// Lines of fire (doc 33, doc 64 Package 9), all start values: a round holding a lower aim height
-// falls at most HOLD_DIVE per metre it flies; no line rises or falls more than MAX_SLOPE per
-// metre; a beam is traced in STEP_FIRE steps; a touch snap looks SNAP_LANE either side of the
-// bearing. CHEST, LOW_TOP and MELEE_UP live in data.js.
-const HOLD_DIVE = 1.5, MAX_SLOPE = 3, STEP_FIRE = 0.25, SNAP_LANE = 0.9;
+// Legacy ground-only inputs settle onto the floor below a terrace. Device aim is a straight ray.
+const HOLD_DIVE = 1.5, STEP_FIRE = 0.25;
 const NO_INPUT = { mx: 0, mz: 0, aimX: 0, aimZ: 0, m1: false, m2: false, dodge: false, ult: false, scan: false, interact: false, quick1: false };
 
 export class Raid {
@@ -286,10 +285,7 @@ export class Raid {
     if (rule === 'post') return false;
     return rule === 'escort' || !this.sentryCovers(e);
   }
-  droneCovers(e) {
-    for (const s of this.summons) if (s.kind === 'drone' && dist(s.x, s.z, e.x, e.z) < s.shot.shotRange && this.world.hasLos(s.x, s.z, e.x, e.z)) return true;
-    return false;
-  }
+  droneCovers(e) { return this.summons.some((s) => s.kind === 'drone' && this.summonCovers(s, e)); }
   // Full resource, for Twinned. Venom has no meter: full means a host carrying every stack under the cloud's aim.
   resourceFull(input) {
     const p = this.player;
@@ -542,29 +538,14 @@ export class Raid {
   around(e) { return this.aloft(e) ? { y: e.ay } : null; }
   // A clear 3D line from a point at height y to the body's aim height.
   seesBody(x, z, y, e) { return this.world.hasLos(x, z, e.x, e.z, y, this.aimHeightOf(e)); }
-  // The vertical path of a line of fire from (x, z) at height y0 (doc 33): k, the rise per metre
-  // of a straight line, or hold, a lower height it settles onto. `at` is a body that automatic
-  // fire chose; otherwise the operator's aim decides. In the shoulder view (aim.line) the camera
-  // pitch drives it: the straight line through the point under the crosshair, on past it. In the
-  // tactical view the aim takes the height of what is under the cursor; down onto lower ground it
-  // holds that height, level or up it is the straight line. Nothing here turns the bearing.
-  lineOfFire(x, z, y0, at = null) {
-    let ax, az, ay, line = false;
-    if (at) { ax = at.x; az = at.z; ay = this.aimHeightOf(at); line = true; }
-    else {
-      const inp = this.lastInput || NO_INPUT;
-      ax = inp.aimX; az = inp.aimZ; line = !!inp.aimLine;
-      if (Number.isFinite(inp.aimY)) ay = inp.aimY;
-      else {
-        // No height given (a script, a test): the body nearest the aim point, else the floor there.
-        const tgt = this.nearestTarget(ax, az, 2.2, null) || this.enemies.find((e) => !e.dead && dist(e.x, e.z, ax, az) < 1.2);
-        ay = tgt ? this.aimHeightOf(tgt) : this.world.floorAt(ax, az) + CHEST;
-      }
-    }
-    const ad = Math.hypot(ax - x, az - z);
-    if (!(ad > 1.5)) return { k: 0 };
-    if (!line && ay < y0 - 0.05 && this.world.hasHeight) return { k: 0, hold: ay };
-    return { k: clamp((ay - y0) / ad, -MAX_SLOPE, MAX_SLOPE) };
+  // A deliberate shot takes its elevation from the sight point. Only an explicitly
+  // automatic attack supplies a body. A ground coordinate alone never raises the gun.
+  lineOfFire(x, z, y0, at = null, inp = this.lastInput || NO_INPUT) {
+    const ax = at ? at.x : inp.aimX, az = at ? at.z : inp.aimZ;
+    const explicit = at || Number.isFinite(inp.aimY);
+    const ay = at ? this.aimHeightOf(at) : explicit ? inp.aimY : this.world.floorAt(ax, az) + CHEST;
+    if (!explicit && ay < y0 - 0.05 && this.world.hasHeight) return { k: 0, hold: ay };
+    return { k: Math.tan(clampElevation(Math.atan2(ay - y0, Math.hypot(ax - x, az - z)))) };
   }
   // The height after a step of ds to (nx, nz) along a line of fire: the straight line, or holding
   // a lower height (down toward it, never under chest height over the ground ahead, and never up
@@ -580,10 +561,11 @@ export class Raid {
   // and the heights along it (every STEP_FIRE metres from the muzzle).
   traceFire(x, z, y0, dx, dz, range, at = null) {
     const f = this.lineOfFire(x, z, y0, at), w = this.world, ys = [y0];
+    range /= Math.hypot(1, f.k); // steps below measure horizontal distance
     let y = y0, s = 0;
     while (s < range) {
       const ds = Math.min(STEP_FIRE, range - s), x0 = x + dx * s, z0 = z + dz * s, x1 = x0 + dx * ds, z1 = z0 + dz * ds, y1 = this.stepFire(f, y, ds, x1, z1, x0, z0);
-      const t = w.raycast(x0, z0, x1, z1, y, y1, true, LOW_TOP);
+      const t = gunRaycast(w, x0, z0, x1, z1, y, y1);
       if (t < 1) { s += ds * t; ys.push(y + (y1 - y) * t); return { L: s, ys }; }
       s += ds; y = y1; ys.push(y);
     }
@@ -591,19 +573,6 @@ export class Raid {
   }
   // Height of a traced line of fire at distance s from its muzzle.
   fireY(tr, s) { const i = Math.max(0, s) / STEP_FIRE, k = Math.min(tr.ys.length - 2, Math.floor(i)); return k < 0 ? tr.ys[0] : tr.ys[k] + (tr.ys[k + 1] - tr.ys[k]) * Math.min(1, i - k); }
-  // Touch aim (doc 64 Package 9): the height of the nearest valid target along the bearing the
-  // stick set, within a narrow lane of it and in sight. The bearing is the player's.
-  snapAlong(x, z, dx, dz, range = 32) {
-    const l = Math.hypot(dx, dz) || 1, ux = dx / l, uz = dz / l, y0 = this.bodyY(this.player) + CHEST;
-    let best = null, bd = range;
-    for (const e of this.enemies) {
-      if (!this.isTarget(e)) continue;
-      const along = (e.x - x) * ux + (e.z - z) * uz;
-      if (along < 0.5 || along >= bd || Math.abs((e.x - x) * uz - (e.z - z) * ux) > e.r + SNAP_LANE) continue;
-      if (this.seesBody(x, z, y0, e)) { bd = along; best = e; }
-    }
-    return best ? { e: best, along: bd } : null;
-  }
   // ---- height (doc 64 Package 8) ----
   // The floor a body stands on, in metres; and whether two things are within reach of each
   // other's level (a hand, a blade, a pickup: 1.5 m, about three steps of a stair).
@@ -1191,15 +1160,19 @@ export class Raid {
     if (i >= 0) this.summons.splice(i, 1);
     this.emit({ t: 'pickup', x: s.x, z: s.z, col: [0.6, 0.6, 0.7] });
   }
-  // A sentry covers a body inside its range and lane, in sight.
-  sentryCovers(e) {
-    for (const s of this.summons) {
-      if (s.kind !== 'sentry' || dist(s.x, s.z, e.x, e.z) >= s.shot.shotRange) continue;
-      if (Math.abs(angleDiff(s.lane, Math.atan2(e.z - s.z, e.x - s.x))) <= s.shot.halfArc && this.world.hasLos(s.x, s.z, e.x, e.z)) return true;
-    }
-    return false;
+  // Acquisition and Order coverage use the same muzzle, lane, elevation and cover.
+  summonLine(s, e) {
+    const y = this.summonGunY(s), dx = e.x - s.x, dz = e.z - s.z, dy = this.aimHeightOf(e) - y;
+    const bearing = Math.atan2(dz, dx), length = Math.hypot(dx, dy, dz);
+    if (length >= s.shot.shotRange || (s.lane !== null && Math.abs(angleDiff(s.lane, bearing)) > s.shot.halfArc)) return null;
+    const angle = clampElevation(Math.atan2(dy, Math.hypot(dx, dz))), reach = length * Math.cos(angle);
+    const vx = reach * Math.cos(bearing), vy = length * Math.sin(angle), vz = reach * Math.sin(bearing);
+    const [bottom, top] = this.bodySpan(e), end = bodyEntry(s.x, y, s.z, vx, vy, vz, e, e.r, bottom, top, 0, 1);
+    if (!Number.isFinite(end) || gunRaycast(this.world, s.x, s.z, s.x + vx * end, s.z + vz * end, y, y + vy * end) < 1) return null;
+    return { y, vx, vy, vz, end };
   }
-
+  summonCovers(s, e) { return !!this.summonLine(s, e); }
+  sentryCovers(e) { return this.summons.some((s) => s.kind === 'sentry' && this.summonCovers(s, e)); }
   // Loud events raise Awareness on nearby disguised Mimics and scare civilians.
   noise(x, z, r) {
     if (hasCurse(this, 'loud')) r *= 1.5;
@@ -1840,11 +1813,17 @@ export class Raid {
   // placed beyond a target down on the quay still meets it at chest height. o.at: the body an
   // automatic weapon chose. Range and speed are along the line, so a round fired up climbs.
   fireBullet(x, z, dx, dz, o) {
-    const sp = o.speed || 85, y = this.bodyY(this.player) + CHEST, f = this.lineOfFire(x, z, y, o.at || null), h = sp / Math.hypot(1, f.k);
+    const sp = o.speed || 85, breech = this.bodyY(this.player) + CHEST, f = this.lineOfFire(x, z, breech, o.at), h = sp / Math.hypot(1, f.k);
+    const reach = (o.barrel || 0) * h / sp;
+    // Pull the muzzle back if the barrel would protrude through nearby cover.
+    const tip = reach && reach * Math.max(0, gunRaycast(this.world, x, z, x + dx * reach, z + dz * reach, breech, breech + reach * f.k) - 0.001);
+    x += dx * tip; z += dz * tip;
+    const y = breech + tip * f.k;
+    if (o.flash) this.emit({ t: 'muzzle', x, y, z, elevation: Math.atan(f.k) });
     const pr = {
       id: this.nextId++, kind: o.kind || 'bullet', owner: 'player', x, z, y, vx: dx * h, vz: dz * h, vy: f.k * h, k: f.k, life: (o.range || 45) / sp,
       dmg: o.dmg, type: o.type || 'ballistic', r: o.r || 0.25, col: o.col || [1, 0.85, 0.55], size: o.size || 0.5, pierce: (o.pierce || 0) + (o.kind ? 0 : this.player.pierce + 1), onHit: o.onHit || null, hitIds: null,
-      muzzleY: y, aimed: o.aimed ?? true, // a deliberate aimed round unless the caller fires automatically
+      aimed: o.aimed ?? true, // a deliberate aimed round unless the caller fires automatically
     };
     if (f.hold !== undefined) pr.hold = f.hold;
     this.projectiles.push(pr);
@@ -1890,7 +1869,7 @@ export class Raid {
           pr.vx = Math.cos(na) * sp; pr.vz = Math.sin(na) * sp;
           if (w.hasHeight) pr.vy = clamp(this.bodyY(p) + 1.4 - pr.y, -3, 3) * 2;
         }
-        const nx = pr.x + pr.vx * dt, nz = pr.z + pr.vz * dt;
+        const travel = Math.min(dt, pr.life), nx = pr.x + pr.vx * travel, nz = pr.z + pr.vz * travel;
         // A round carries its height (doc 64 Package 8): the ground and a terrace face stop it.
         // The operator's rounds always do, on flat ground too (a flier is in the air), and a low
         // obstacle stops them below LOW_TOP: a parapet catches a low shot, a level one passes.
@@ -1898,21 +1877,20 @@ export class Raid {
         let ny = pr.y;
         if (mine) {
           ny = this.stepFire(pr, pr.y, Math.hypot(nx - pr.x, nz - pr.z), nx, nz, pr.x, pr.z);
-          pr.vy = (ny - pr.y) / dt; // drawn as it moves; the line of fire, not this, steers it
-        } else if (H) ny = pr.y + (pr.vy || 0) * dt;
-        const tWall = vert ? w.raycast(pr.x, pr.z, nx, nz, pr.y, ny, true, mine ? LOW_TOP : 0) : w.raycast(pr.x, pr.z, nx, nz);
+          pr.vy = (ny - pr.y) / (travel || dt); // drawn as it moves; the line of fire, not this, steers it
+        } else if (H) ny = pr.y + (pr.vy || 0) * travel;
+        const tWall = mine ? gunRaycast(w, pr.x, pr.z, nx, nz, pr.y, ny) : vert ? w.raycast(pr.x, pr.z, nx, nz, pr.y, ny) : w.raycast(pr.x, pr.z, nx, nz);
         const ex = pr.x + (nx - pr.x) * tWall, ez = pr.z + (nz - pr.z) * tWall, ey = pr.y + (ny - pr.y) * tWall;
         // Height of the round at fraction t of this step, and whether that is inside a body.
         const inBody = (b, t) => { if (!vert && b.ay === undefined) return true; const y = pr.y + (ey - pr.y) * t, s = this.bodySpan(b); return y >= s[0] && y <= s[1]; };
         if (pr.owner === 'player') {
           // Segment against every living body in the path, nearest first.
-          const sx = ex - pr.x, sz = ez - pr.z, sl2 = sx * sx + sz * sz || 1e-6;
           let hits = null;
           for (const e of this.enemies) {
-            if (e.dead || e.untargetable || !gunReaches(e, pr.muzzleY) || (pr.hitIds && pr.hitIds.has(e.id))) continue;
-            const t = clamp(((e.x - pr.x) * sx + (e.z - pr.z) * sz) / sl2, 0, 1);
-            const cx = pr.x + sx * t - e.x, cz = pr.z + sz * t - e.z, rr = e.r + pr.r;
-            if (cx * cx + cz * cz <= rr * rr && inBody(e, t)) (hits || (hits = [])).push([t, e]);
+            if (e.dead || e.untargetable || pr.hitIds?.has(e.id)) continue;
+            const span = this.bodySpan(e);
+            const t = bodyEntry(pr.x, pr.y, pr.z, nx - pr.x, ny - pr.y, nz - pr.z, e, e.r + pr.r, span[0], span[1], 0, tWall);
+            if (Number.isFinite(t) && (tWall === 1 || t < tWall)) (hits || (hits = [])).push([t, e]);
           }
           if (hits) {
             hits.sort((a, b) => a[0] - b[0]);
@@ -1997,20 +1975,26 @@ export class Raid {
       }
       // A sentry holds its lane: range 18 m, 0.9 rad either side of its facing. Drones have no lane,
       // and answer an Order only when no sentry covers it.
-      // They aim in three dimensions (doc 64 Package 9): a body aloft is in range by its true
-      // distance from the gun, and only with a clear line to its height. Ground bodies as before.
-      const gy = this.summonGunY(s);
-      const inLane = (e) => gunReaches(e, gy) && (s.lane === null || Math.abs(angleDiff(s.lane, Math.atan2(e.z - s.z, e.x - s.x))) <= s.shot.halfArc)
-        && (!this.aloft(e) || Math.hypot(e.x - s.x, this.aimHeightOf(e) - gy, e.z - s.z) < range);
+      const inLane = (e) => this.summonCovers(s, e);
       const answers = (e) => this.answersOrder(s, e);
       // Priority: an Order it answers, then a Mark, then the nearest (doc 18, Summoner kit).
-      const tgt = this.nearestTarget(s.x, s.z, range, (e) => inLane(e) && answers(e), true, gy)
-        || this.nearestTarget(s.x, s.z, range, (e) => inLane(e) && e.st.markT > 0, true, gy) || this.nearestTarget(s.x, s.z, range, inLane, true, gy);
+      let tgt = this.nearestTarget(s.x, s.z, range, (e) => answers(e) && inLane(e))
+        || this.nearestTarget(s.x, s.z, range, (e) => e.st.markT > 0 && inLane(e)) || this.nearestTarget(s.x, s.z, range, inLane);
       if (!tgt) { s.cd = 0.15; continue; }
-      s.face = Math.atan2(tgt.z - s.z, tgt.x - s.x);
+      const { y, vx, vy, vz, end } = this.summonLine(s, tgt);
+      s.face = Math.atan2(vz, vx); s.elevation = Math.atan2(vy, Math.hypot(vx, vz));
       s.cd = s.shot.shotInterval;
+      // The selected lane does not bend around another body. As with other automatic
+      // fire, figures that still look human never take the shot.
+      let contact = end;
+      for (const e of this.enemies) {
+        if (e === tgt || !this.isTarget(e)) continue;
+        const [bottom, top] = this.bodySpan(e);
+        const t = bodyEntry(s.x, y, s.z, vx, vy, vz, e, e.r, bottom, top, 0, contact);
+        if (t < contact) { contact = t; tgt = e; }
+      }
       const col = CLASSES[p.classId].color;
-      this.emit({ t: 'tracer', x: s.x, y: gy, z: s.z, x2: tgt.x, y2: this.aimHeightOf(tgt), z2: tgt.z, col, life: 0.06, w: 0.05, k: 4 });
+      this.emit({ t: 'tracer', x: s.x, y, z: s.z, x2: s.x + vx * contact, y2: y + vy * contact, z2: s.z + vz * contact, target: tgt.id, col, life: 0.06, w: 0.05, k: 4 });
       this.sfx('sentry', s.x, s.z);
       // A Mark or an answered Order gives +40%, read at contact. The Mark is a Brand and is consumed;
       // only the Order also bursts, and only for its first shot.

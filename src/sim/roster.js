@@ -5,9 +5,6 @@ import { ENEMIES, SHOT_BUDGET } from './data.js';
 
 const ARC = [0.72, 0.53, 1], RIME = [0.35, 0.85, 1], AMBER = [1, 0.6, 0.18];
 const JUMP = 8, ARC_RADIUS = 1.5, DROP_RADIUS = 2.8, DROP_TIME = 0.8;
-// Rise above the firing muzzle that ordinary rounds can reach against an airborne body.
-export const AIR_SHOT_RISE = 8;
-export const gunReaches = (e, muzzleY) => !e.flier || e.mode === 'grounded' || e.ay - 0.3 <= muzzleY + AIR_SHOT_RISE;
 
 function spark(raid, from, to, life, w) {
   raid.emit({ t: 'beam', x: from.x, z: from.z, y: raid.aimHeightOf(from), x2: to.x, z2: to.z, y2: raid.aimHeightOf(to), col: ARC, life, w });

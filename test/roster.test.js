@@ -142,14 +142,15 @@ test('Rime Pump locks a firing lane; a connecting pellet slows and a sidestep av
   }
 });
 
-test('Bellows Ray drops a real shell on the marked floor; an aimed round misses at cruise but kills on the low pass', () => {
+test('Bellows Ray drops a real shell on the marked floor; level fire misses at cruise but kills on the low pass', () => {
   const r = setup(yard, { warning: 1.8 }), p = r.player, e = r.spawnEnemy('bellows', 106, 100);
   const civ = r.spawnEnemy('walker', 110, 110, { state: 'civ', isMimic: false }); civ.waitT = 20;
   const hp = p.hp;
   until(r, () => e.windupT > 0);
   assert.equal(e.windupMax, ENEMIES.bellows.windup * 1.8);
   assert.ok(r.areas.some((a) => a.src === e && a.x === p.x && a.z === p.z));
-  assert.equal(shot(r, e, r.aimHeightOf(e)), 0, 'too high even when correctly aimed');
+  assert.equal(shot(r, e, 1.3), 0, 'level fire passes below the cruising body');
+  assert.ok(shot(r, e, r.aimHeightOf(e)) > 0, 'a deliberately raised shot reaches the same body');
   until(r, () => r.projectiles.some((pr) => pr.kind === 'lob'));
   place(r, civ, p.x, p.z); // inside the blast, clear of the preceding deliberate shot
   const shell = r.projectiles.find((pr) => pr.kind === 'lob');

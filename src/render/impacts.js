@@ -149,21 +149,17 @@ export class Impacts {
     const p = this.raid && this.raid.player;
     let dx = 1, dz = 0;
     if (p) { const l = Math.hypot(e.x - p.x, e.z - p.z) || 1; dx = (e.x - p.x) / l; dz = (e.z - p.z) / l; }
-    const col = e.col || [1, 0.72, 0.4], y = 1.35 + this.s.gy(e.x, e.z);
+    const col = e.col || [1, 0.72, 0.4], y = e.y ?? (1.35 + this.s.gy(e.x, e.z));
+    const pitch = e.elevation || 0; dx *= Math.cos(pitch); dz *= Math.cos(pitch);
     // A short, hot light at the barrel: it lights the operator, the wet street and the wall beside it.
     this.s.flash(e.x - dx * 0.05, y, e.z - dz * 0.05, col, 7, 3.2, 0.05);
-    if (this.muzzles.length < 12) this.muzzles.push({ x: e.x - dx * 0.05, y, z: e.z - dz * 0.05, dx, dz, col, life: 0.05, max: 0.05, seed: Math.random() * 6.283 });
+    if (this.muzzles.length < 12) this.muzzles.push({ x: e.x - dx * 0.05, y, z: e.z - dz * 0.05, dx, dy: Math.sin(pitch), dz, col, life: 0.05, max: 0.05, seed: Math.random() * 6.283 });
   }
   tracer(e) {
-    // Sentry rounds: end on the body's surface at its height, not at its centre.
-    const tgt = this.bodyAt(e.x2, e.z2), y0 = e.y ?? 1.05 + this.s.gy(e.x, e.z);
-    let x2 = e.x2, z2 = e.z2, y2 = e.y2 ?? BULLET_Y + this.s.gy(e.x2, e.z2);
-    if (tgt) {
-      const dx = e.x2 - e.x, dz = e.z2 - e.z, l = Math.hypot(dx, dz) || 1, r = Math.min(tgt.r || 0.5, l * 0.9);
-      x2 -= dx / l * r; z2 -= dz / l * r; y2 = this.bodyY(tgt, y0);
-      this.sentryShot = { x: e.x, z: e.z, y: y0, tx: e.x2, tz: e.z2 };
-    }
-    this.s.beam(e.x, y0, e.z, x2, y2, z2, e.col || [1, 0.9, 0.6], e.life || 0.06, e.w || 0.05, e.k || 4);
+    const y = e.y ?? 1.05 + this.s.gy(e.x, e.z), y2 = e.y2 ?? BULLET_Y + this.s.gy(e.x2, e.z2);
+    const tgt = this.raid?.enemies.find((b) => b.id === e.target);
+    if (tgt) this.sentryShot = { x: e.x, z: e.z, y, tx: tgt.x, tz: tgt.z };
+    this.s.beam(e.x, y, e.z, e.x2, y2, e.z2, e.col || [1, 0.9, 0.6], e.life || 0.06, e.w || 0.05, e.k || 4);
   }
   hit(e) {
     const tgt = this.bodyAt(e.x, e.z), p = this.raid && this.raid.player;
@@ -373,7 +369,7 @@ export class Impacts {
       // Core, a forward flame and two short side petals: a star that lasts a frame or two.
       const k = 2.6, c = m.col, px = -m.dz, pz = m.dx, j = 0.75 + 0.5 * Math.sin(m.seed);
       s.glow(m.x, m.y, m.z, 0.32, [1, 0.9, 0.7], k * 2);
-      s.streak(m.x, m.y, m.z, m.x + m.dx * 0.55 * j, m.y + 0.01, m.z + m.dz * 0.55 * j, 0.11, c, k * 1.6);
+      s.streak(m.x, m.y, m.z, m.x + m.dx * 0.55 * j, m.y + m.dy * 0.55 * j, m.z + m.dz * 0.55 * j, 0.11, c, k * 1.6);
       s.streak(m.x - px * 0.16, m.y, m.z - pz * 0.16, m.x + px * 0.16, m.y, m.z + pz * 0.16, 0.05, c, k);
     }
     for (let i = this.bits.length - 1; i >= 0; i--) {

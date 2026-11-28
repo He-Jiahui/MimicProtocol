@@ -11,7 +11,8 @@ import { gearStats, starterItem } from './sim/loot.js';
 import { SLOTS, CLASS_IDS } from './sim/data.js';
 import { opsForRaid } from './sim/contracts.js';
 import { newProfile, loadProfile, saveProfile, applyRaidResult, syncHubTutorial, hubReady, activePack, deployedDrone, deployment, PROFILE_KEY } from './sim/profile.js';
-import { Input, PITCH_UP } from './ui/input.js';
+import { clampElevation } from './sim/gun.js';
+import { Input } from './ui/input.js';
 import { Hud } from './ui/hud.js';
 import { Minimap } from './ui/minimap.js';
 import { AudioSys } from './ui/audio.js';
@@ -199,7 +200,7 @@ const game = {
   begin(raid, world, keepView = false) {
     clearScreen();
     this.input.touch.reset();
-    this.input.touch.direction = { x: 0, y: -1 };
+    this.input.planCursor = { x: 0, y: 0.22 };
     this.useWorld(world);
     this.raid = raid;
     this.minimap = new Minimap(world);
@@ -263,7 +264,7 @@ const game = {
     if (!Number.isFinite(s.aimY) || !(d > 1.5)) return 0.16;
     let a = 0.16;
     for (let k = 0; k < 4; k++) a = Math.atan2(py + 2.45 + Math.sin(a) * 6.8 - s.aimY, Math.cos(a) * 6.8 + d);
-    return Math.min(0.87, Math.max(PITCH_UP, a));
+    return -clampElevation(-a);
   },
   toggleCamera() {
     const c = this.scene.cam, p = this.raid.player;

@@ -545,6 +545,10 @@ canvas#gpu, canvas#overlay { height: 100dvh; }
   .stick { position: absolute; bottom: calc(var(--slot) + 6px); width: var(--stick); height: var(--stick); border-radius: 50%; padding: 0;
     background: #0c171bcc; border-color: var(--edge); }
   .stick[data-stick=move] { left: 0; } .stick[data-stick=aim] { right: 0; }
+  #touchFire { position: absolute; right: calc(var(--stick) + 8px); bottom: calc(var(--slot) + 8px);
+    width: 48px; height: 48px; padding: 2px; display: grid; justify-items: center; background: var(--panel); }
+  #touchFire i { width: 26px; height: 24px; } #touchFire span { font: 600 12px var(--sans); }
+  #touchFire > * { pointer-events: none; }
   .stick > i { position: absolute; inset: 30%; border: 1px solid var(--edge-hi); border-radius: 50%; background: #36515ba8; transform: translate(var(--dx,0px), var(--dy,0px)); }
   .stick > i { display: grid; place-items: center; font: bold 19px var(--display); }
   .stick span { position: absolute; inset: auto 0 7%; font: 600 12px var(--sans); letter-spacing: 0; }
@@ -566,6 +570,7 @@ canvas#gpu, canvas#overlay { height: 100dvh; }
     #xpRow { grid-column: 1; } #stats { grid-column: 2; }
     #skillBar { grid-column: 3; grid-row: 1 / 4; margin: 0 0 0 4px; align-self: end; width: min(100% - 4px, 340px); justify-self: end; }
     .stick { bottom: 0; }
+    #touchFire { right: 4px; bottom: calc(var(--stick) + 6px); }
     #prompt { bottom: calc(var(--stick) + 8px); }
     #toasts .toast:nth-child(n+2) { display: none; }
   }

@@ -9,6 +9,8 @@ import { mat4Perspective, mat4LookAt, mat4Mul, mat4Ortho, project, clamp, lerp, 
 import { SPRITE_FLOATS, MAX_SPRITES } from './gpu.js';
 import { MAX_LIGHTS, MAX_BLOBS, GO } from './shaders.js';
 import { INST_FLOATS, SHAPE, SHAPE_COUNT, MAT } from '../sim/world.js';
+import { bodyEntry } from '../sim/gun.js';
+import { gunRaycast } from '../sim/gun-cover.js';
 import { SUB } from '../sim/emit.js';
 import { routeAhead } from '../sim/route.js';
 import { exitInfo } from '../sim/jobs.js';
@@ -42,43 +44,19 @@ export const SHRIKE_SHADOW = { r: 1.35, k: 0.42, grow: 1.1, dark: 0.45 };
 const MAX_PARTICLES = 2200;
 // The top of a body as drawn, over its base (its floor, or its height aloft).
 export const bodyTop = (e) => (e.ay ?? e.fy ?? 0) + (BODY_TOP[e.kind] || 2.1) * (e.scale || 1);
-// Aim picking (doc 64 Package 9): how far along the crosshair's ray the shoulder view looks, and
-// how far round a flier its ground shadow counts as under the cursor.
-const SIGHT_FAR = 90, SHADOW_PAD = 0.45;
-const HUMAN = new Set(['civ', 'flee', 'disguised', 'suspicious']);
-// The first body a ray passes through, each taken as an upright cylinder a little wider than it
-// is, from its base to the top it is drawn to. Returns { e, t, tc }: where the ray enters it and
-// its point nearest the body's axis, or null.
-export function pickBody(scene, raid, ox, oy, oz, ux, uy, uz, tMin, tMax) {
-  let best = null;
-  const a = ux * ux + uz * uz;
+// Sight picking estimates depth along the exact screen ray. Never change its bearing
+// or borrow elevation from a shadow. The muzzle still has its own line through cover.
+const SIGHT_FAR = 90;
+function pickBody(scene, raid, x, y, z, dx, dy, dz, near, far) {
+  let picked = null;
   for (const e of raid.enemies) {
     if (e.dead || e.untargetable) continue;
-    const R = e.r + 0.15, cx = ox - e.x, cz = oz - e.z;
-    const base = e.ay !== undefined ? e.ay : scene.sfy(e.x, e.z, e.fy), top = base + (HUMAN.has(e.state) ? 1.9 : (BODY_TOP[e.kind] || 2.2) * (e.scale || 1));
-    let t1 = tMin, t2 = tMax, tc = null;
-    if (a > 1e-8) {
-      const b = 2 * (cx * ux + cz * uz), c2 = cx * cx + cz * cz - R * R, disc = b * b - 4 * a * c2;
-      if (disc < 0) continue;
-      const sq = Math.sqrt(disc);
-      t1 = Math.max(t1, (-b - sq) / (2 * a)); t2 = Math.min(t2, (-b + sq) / (2 * a)); tc = -b / (2 * a);
-    } else if (cx * cx + cz * cz > R * R) continue;
-    if (Math.abs(uy) > 1e-6) { const ta = (base - oy) / uy, tb = (top - oy) / uy; t1 = Math.max(t1, Math.min(ta, tb)); t2 = Math.min(t2, Math.max(ta, tb)); }
-    else if (oy < base || oy > top) continue;
-    if (t1 > t2 || (best && t1 >= best.t)) continue;
-    best = { e, t: t1, tc: clamp(tc ?? t1, t1, t2) };
+    const base = e.ay ?? scene.sfy(e.x, e.z, e.fy);
+    const top = e.ay !== undefined ? raid.bodySpan(e)[1] : base + (raid.humanLooking(e) ? 1.9 : (BODY_TOP[e.kind] || 2.2) * (e.scale || 1));
+    const t = bodyEntry(x, y, z, dx, dy, dz, e, e.r, base, top, near, far);
+    if (t < far) { far = t; picked = { e, t }; }
   }
-  return best;
-}
-// A body aloft whose ground shadow lies under (x, z): the nearest, or null.
-export function shadowUnder(raid, x, z, t) {
-  let best = null, bd = Infinity;
-  for (const e of raid.enemies) {
-    if (e.dead || e.untargetable || !raid.aloft(e)) continue;
-    const d = Math.hypot(e.x - x, e.z - z);
-    if (d <= e.r + SHADOW_PAD && d < bd) { bd = d; best = { e, t, shadow: true }; }
-  }
-  return best;
+  return picked;
 }
 // Door state lights: cyan opens to a push, green is open, red locked (amber once the key
 // is carried), orange a jammed shutter, a dim failing red a dead lift.
@@ -477,8 +455,8 @@ export class Scene {
     const back = 6.8;
     let sEx = px - dirx * back + rx * 1.05, sEy = 2.0 + py - diry * back + 0.45, sEz = pz - dirz * back + rz * 1.05;
     // Keep the shoulder camera out of walls, and out of a terrace face: pull it in along the arm.
-    const hit = w.hasHeight ? w.raycast(px, pz, sEx, sEz, py + 2.0, sEy) : w.raycast(px, pz, sEx, sEz);
-    if (hit < 1) { const t = Math.max(0.15, hit - 0.08); sEx = px + (sEx - px) * t; sEy = py + 2.0 + (sEy - py - 2.0) * t; sEz = pz + (sEz - pz) * t; }
+    const hit = w.raycast(px, pz, sEx, sEz, py + 2.0, sEy - 0.5);
+    if (hit < 1) { const t = Math.max(0, hit - 0.08); sEx = px + (sEx - px) * t; sEy = py + 2.0 + (sEy - py - 2.0) * t; sEz = pz + (sEz - pz) * t; }
     sEy = Math.max(0.5 + Math.max(py, w.hasHeight ? w.floorAt(sEx, sEz) : 0), sEy);
     const sTx = sEx + dirx * 20, sTy = sEy + diry * 20, sTz = sEz + dirz * 20;
     c.ex = lerp(tEx, sEx, b); c.ey = lerp(tEy, sEy, b); c.ez = lerp(tEz, sEz, b);
@@ -501,14 +479,8 @@ export class Scene {
     c.tanY = Math.tan(c.fov / 2); c.tanX = c.tanY * aspect;
   }
 
-  // The aim under a screen point (doc 04 section 2, doc 33, doc 64 Package 9). ndc in [-1, 1].
-  // Returns [x, z, y, body]: the aim point, the height the line of fire takes there, and the
-  // body that decided it (or null).
-  // Tactical view: the height of the body under the cursor, or of a flier whose ground shadow
-  // the cursor is on; otherwise the chest-height plane over the floor under the cursor (it
-  // starts at the operator's own floor and settles on the level the ray actually meets).
-  // Shoulder view: the first thing on the crosshair's ray (a body, a wall, the ground) or a far
-  // point along it, so the camera's pitch is the muzzle's: aiming up fires up.
+  // Return [x, z, y, body]. A sighted body contributes depth only; open plan ground
+  // uses the chest-height plane, and empty shoulder sky gives a distant convergence point.
   aimPoint(ndcX, ndcY, raid) {
     const c = this.cam, p = raid.player, w = raid.world;
     let dx = c.fwd[0] + c.right[0] * ndcX * c.tanX + c.up[0] * ndcY * c.tanY;
@@ -521,29 +493,21 @@ export class Scene {
       // Start where the ray passes the operator: nothing behind them is aimed at.
       const t0 = Math.max(0, (p.x - c.ex) * dx + (pf + 1.3 - c.ey) * dy + (p.z - c.ez) * dz), far = SIGHT_FAR;
       const x0 = c.ex + dx * t0, y0 = c.ey + dy * t0, z0 = c.ez + dz * t0;
-      let t = t0 + (far - t0) * w.raycast(x0, z0, c.ex + dx * far, c.ez + dz * far, y0, c.ey + dy * far);
+      let t = t0 + (far - t0) * gunRaycast(w, x0, z0, c.ex + dx * far, c.ez + dz * far, y0, c.ey + dy * far);
       const hit = pickBody(this, raid, c.ex, c.ey, c.ez, dx, dy, dz, t0, t);
-      if (hit) t = hit.tc;
+      if (hit) t = hit.t;
       return [c.ex + dx * t, c.ez + dz * t, c.ey + dy * t, hit ? hit.e : null];
     }
     if (dy < -0.02) {
-      let plane = 1.2 + pf, t = (plane - c.ey) / dy;
+      let plane = 1.3 + pf, t = (plane - c.ey) / dy;
       for (let k = 0; k < 3 && H; k++) {
-        const f = w.floorAt(c.ex + dx * t, c.ez + dz * t) + 1.2;
+        const f = w.floorAt(c.ex + dx * t, c.ez + dz * t) + 1.3;
         if (Math.abs(f - plane) < 0.01) break;
         plane = f; t = (plane - c.ey) / dy;
       }
-      // Where the ray meets the ground itself: a shadow there is under the cursor.
-      let tg = (pf - c.ey) / dy;
-      for (let k = 0; k < 3 && H; k++) { const f = w.floorAt(c.ex + dx * tg, c.ez + dz * tg); tg = (f - c.ey) / dy; }
-      const hit = pickBody(this, raid, c.ex, c.ey, c.ez, dx, dy, dz, 0, tg) || shadowUnder(raid, c.ex + dx * tg, c.ez + dz * tg, tg);
-      let x, z, y;
-      if (hit && hit.shadow) { x = c.ex + dx * tg; z = c.ez + dz * tg; y = raid.aimHeightOf(hit.e); }
-      else if (hit) { y = raid.aimHeightOf(hit.e); const ty = (y - c.ey) / dy; x = c.ex + dx * ty; z = c.ez + dz * ty; }
-      else { x = c.ex + dx * t; z = c.ez + dz * t; }
-      const dd = Math.hypot(x - p.x, z - p.z);
-      if (dd > 70) { x = p.x + (x - p.x) / dd * 70; z = p.z + (z - p.z) / dd * 70; }
-      return [x, z, y ?? w.floorAt(x, z) + 1.3, hit ? hit.e : null];
+      const hit = pickBody(this, raid, c.ex, c.ey, c.ez, dx, dy, dz, 0, t + 2 / -dy);
+      if (hit) return [c.ex + dx * hit.t, c.ez + dz * hit.t, c.ey + dy * hit.t, hit.e];
+      return [c.ex + dx * t, c.ez + dz * t, plane, null];
     }
     const l = Math.hypot(dx, dz) || 1;
     return [p.x + dx / l * 60, p.z + dz / l * 60, pf + 1.3, null];
@@ -560,7 +524,7 @@ export class Scene {
   }
 
   // ---- the operator ----
-  drawPlayer(raid, t) {
+  drawPlayer(raid, t, input) {
     const p = raid.player, cls = CLASSES[p.classId], cc = cls.color, id = p.classId;
     if (p.dead || p.hidden) return;
     const melee = id === 'blade', moving = p.moving ? 1 : 0, rec = this.recoil;
@@ -587,6 +551,12 @@ export class Scene {
       hl = p.swingT > 0 ? [-0.3, -0.2, -0.05] : [-0.24, -0.3, 0.16];
     } else if (dodging && id === 'rifleman') { hr = [0.16, -0.3, 0.2]; hl = [-0.1, -0.3, 0.26]; }
     else { hr = [0.15, -0.17, 0.24 - kick]; hl = [-0.03, -0.14, 0.56 - kick]; }
+    const lift = !melee && !dodging && Number.isFinite(input?.aimY) ? Math.atan(raid.lineOfFire(p.x, p.z, raid.bodyY(p) + 1.3, null, input).k) : 0;
+    if (lift) {
+      const up = hl[1] - hr[1], fwd = hl[2] - hr[2];
+      hl[1] = hr[1] + up * Math.cos(lift) + fwd * Math.sin(lift);
+      hl[2] = hr[2] - up * Math.sin(lift) + fwd * Math.cos(lift);
+    }
     const J = this.rig({ s: 1, a: p.animT, m: moving, crouch, lean, stance: moving || melee ? 0 : 0.8, hr, hl, nod: -0.05 });
     const armor = id === 'blade' ? [0.2, 0.18, 0.2] : id === 'toxic' ? [0.2, 0.23, 0.19] : id === 'summoner' ? [0.25, 0.22, 0.17] : [0.19, 0.22, 0.26];
     const cloth = id === 'blade' ? [0.09, 0.07, 0.09] : id === 'toxic' ? [0.11, 0.13, 0.1] : [0.08, 0.09, 0.11], dark = [0.05, 0.055, 0.065], em = flick;
@@ -643,13 +613,22 @@ export class Scene {
     }
 
     // Back kit and the weapon.
-    const bz = mz - 0.19, by = mx + 0.1, R = J.ha[1], Lh = J.ha[0];
+    const bz = mz - 0.19, by = mx + 0.1, R = J.ha[1];
+    // Rotate the gun about the grip after drawing the body and backpack.
+    const poseGun = () => {
+      if (!lift) return;
+      const [x, y, z] = this.L(...R);
+      this.begin(p.x, p.z, p.face, 0, -lift, roll);
+      const w = this.L(...R);
+      this.ox += x - w[0]; this.oy += y - w[1]; this.oz += z - w[2];
+    };
     if (id === 'rifleman') {
       this.part(BOX, 0, by, bz, 0.3, 0.42, 0.15, d[0], d[1], d[2], P, [0.1, 0.11, 0.13], em, ARM);
       this.part(BOX, 0, by + 0.12, bz - 0.08, 0.2, 0.12, 0.04, d[0], d[1], d[2], P, armor, em, ARM);
       this.seg(0.12, by + 0.2, bz, 0.14, by + 0.62, bz - 0.06, 0.008, P, dark, em, ARM, CYL);         // antenna
       this.blob(0.14, by + 0.63, bz - 0.06, 0.03, 0.03, 0.03, E, cc, 5);
       // Rifle: receiver, stock, barrel with shroud, magazine and optic, along the grip line.
+      poseGun();
       const gx = R[0], gy = R[1] + 0.02, gz = R[2];
       this.blob(gx - 0.03, gy + 0.03, gz + 0.16, 0.06, 0.1, 0.5, P, [0.07, 0.075, 0.085], em, ARM, BOX);
       this.blob(gx - 0.03, gy + 0.01, gz - 0.2, 0.05, 0.11, 0.24, P, [0.05, 0.05, 0.06], em, RUB, BOX);
@@ -674,6 +653,7 @@ export class Scene {
       for (const k of [-1, 1]) { this.seg(k * 0.1, by + 0.14, bz - 0.14, k * 0.1, by + 0.14, bz - 0.2, 0.07, P, dark, em, ARM, CYL); this.blob(k * 0.1, by + 0.14, bz - 0.21, 0.09, 0.09, 0.02, E, cc, 2.5 + Math.sin(t * 3 + k) * 1); }
       this.blob(0.27, c[1] + 0.07, c[2] - 0.02, 0.08, 0.08, 0.12, P, dark, em, ARM, BOX);
       this.blob(0.27, c[1] + 0.07, c[2] + 0.05, 0.06, 0.06, 0.02, E, [1, 0.95, 0.8], 5);
+      poseGun();
       const gx = R[0] - 0.03, gy = R[1] + 0.03, gz = R[2];
       this.seg(gx, gy, gz - 0.12, gx, gy, gz + 0.62, 0.062, P, [0.12, 0.12, 0.13], em, ARM, CYL);
       this.seg(gx, gy - 0.03, gz + 0.08, gx, gy - 0.03, gz + 0.3, 0.095, P, [0.2, 0.18, 0.13], em, ARM, CYL);
@@ -685,6 +665,7 @@ export class Scene {
         this.part(CAPSULE, k * 0.1, by, bz - 0.04, 0.15, 0.48, 0.15, d[0], d[1], d[2], P, [0.16, 0.19, 0.15], em, ARM);
         this.part(CAPSULE, k * 0.1, by, bz - 0.04, 0.11, 0.3, 0.16, d[0], d[1], d[2], E, cc, 1.4 + Math.sin(t * 2.2 + k) * 0.4);
       }
+      poseGun();
       const gx = R[0] - 0.03, gy = R[1] + 0.03, gz = R[2];
       this.seg(gx, gy, gz - 0.1, gx, gy, gz + 0.5, 0.04, P, [0.13, 0.15, 0.12], em, ARM, CYL);
       this.seg(gx, gy, gz + 0.5, gx, gy + 0.01, gz + 0.72, 0.045, P, dark, em, ARM, CONE);
@@ -692,7 +673,6 @@ export class Scene {
       this.seg(0.1, by - 0.15, bz, gx, gy - 0.02, gz - 0.1, 0.02, P, dark, em, RUB);
       this.blob(gx, gy - 0.12, gz, 0.04, 0.14, 0.06, P, dark, em, RUB, BOX);
     }
-    void Lh;
     this.glow(p.x, 1.3, p.z, 1.6, cc, 0.07);
     const barrier = p.barrier + p.shield;
     if (barrier > 0) this.ring(p.x, p.z, 0.95, [0.3, 0.8, 1], 0.9 * Math.min(1, barrier / 20), 0.8, 0.05, 0, 0, 0.1);
@@ -1948,7 +1928,7 @@ export class Scene {
     const pY = H ? this.sfy(p.x, p.z, p.fy) : 0, onFloor = (x, z) => { this.by = H ? this.gy(x, z) : 0; };
 
     this.by = pY;
-    this.drawPlayer(raid, t);
+    this.drawPlayer(raid, t, input);
     // Enemies in view get full models; the horde beyond it is skipped.
     const view = c.shoulder ? 110 : 62, view2 = view * view;
     this.player = p;   // creatures that circle keep their heads on the operator
@@ -1974,7 +1954,7 @@ export class Scene {
       if (s.kind === 'sentry') {
         for (let k = 0; k < 3; k++) { const an = k * 2.094; this.wseg(s.x, 0.6, s.z, s.x + Math.cos(an) * 0.55, 0, s.z + Math.sin(an) * 0.55, 0.04, P, [0.12, 0.13, 0.15], 0, ARM, CAPSULE, 0.02); }
         this.box(s.x, 0.75, s.z, 0.36, 0.34, 0.36, 0, P, [0.14, 0.15, 0.18], 0, ARM, CYL);
-        this.begin(s.x, s.z, s.face);
+        this.begin(s.x, s.z, s.face, 0, -(s.elevation || 0), 0, 1.05);
         this.blob(0, 1.05, 0.05, 0.3, 0.26, 0.5, P, [0.12, 0.13, 0.16], 0, ARM, BOX);
         this.seg(0, 1.05, 0.25, 0, 1.05, 0.85, 0.04, P, [0.06, 0.06, 0.07], 0, ARM, CYL);
         this.blob(0, 1.2, 0, 0.1, 0.06, 0.1, E, cc, 6 + (s.buffT > 0 ? 6 : 0));
@@ -2142,7 +2122,9 @@ export class Scene {
     this.by = pY;
     if (!p.dead && !p.hidden && !c.shoulder) {
       const dx = input.aimX - p.x, dz = input.aimZ - p.z, l = Math.hypot(dx, dz) || 1;
-      this.streak(p.x + dx / l * 1.2, 1.25, p.z + dz / l * 1.2, p.x + dx / l * Math.min(l, 9), 1.25, p.z + dz / l * Math.min(l, 9), 0.025, cc, 0.5);
+      const k = Number.isFinite(input.aimY) ? raid.lineOfFire(p.x, p.z, pY + 1.3, null, input).k : 0;
+      const end = Math.min(l, 9), start = Math.min(1.2, end);
+      this.streak(p.x + dx / l * start, 1.3 + start * k, p.z + dz / l * start, p.x + dx / l * end, 1.3 + end * k, p.z + dz / l * end, 0.025, cc, 0.5);
       // The sight mark (doc 33): where the chosen line of fire meets the height it holds, when
       // that is up in the air, with a faint plumb line to the ground under it.
       const ay = input.aimY, gy = this.gy(input.aimX, input.aimZ);
@@ -2275,8 +2257,8 @@ export class Scene {
     // A contact shadow packs the floor it lies on (4 x 0.25 m units) into its strength.
     const putBlob = (x, z, r, s, fy = 0) => { if (nblob >= MAX_BLOBS) return; const o = GO.blobs + nblob++ * 4; g[o] = x; g[o + 1] = z; g[o + 2] = r; g[o + 3] = s + 4 * Math.round(fy * 4); };
     if (!p.dead && !p.hidden) putBlob(p.x, p.z, 1.0, 0.6, H ? p.fy ?? 0 : 0);
-    // A Shrike's shadow on the ground comes first and reaches further: from above it is where to
-    // aim, and through a dive warning it is the warning, growing and darkening over its mark.
+    // A Shrike's shadow on the ground comes first and reaches further: it marks the ground beneath the body,
+    // growing and darkening during a dive warning.
     for (const e of raid.enemies) {
       if (e.dead || !e.flier || nblob >= MAX_BLOBS || (e.x - fx) ** 2 + (e.z - fz) ** 2 > 40 * 40) continue;
       const sh = this.shrikeShadow(e);

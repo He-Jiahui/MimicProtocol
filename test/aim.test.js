@@ -1,15 +1,13 @@
-// Aim height (doc 33, doc 64 Package 9): the line of fire has a bearing the player sets and a
-// height the aim takes. In the shoulder view the camera's pitch drives the muzzle; from above
-// the aim takes the height of what is under the cursor (a body, a flier's ground shadow) or chest
-// height over the floor there; a touch stick snaps only the height. Rounds, the Piercing Line,
-// grenades, blades, sentries and drones all meet bodies in three dimensions, and low obstacles
-// have a height. A body aloft here is a target dummy lifted to e.ay, as a flier will be.
+// Device sights, muzzle paths and cover, from the plan and over the shoulder.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { generateWorld } from '../src/sim/world.js';
 import { Raid, stepRaid } from '../src/sim/raid.js';
 import { castSkill } from '../src/sim/skills.js';
 import { LOW_TOP } from '../src/sim/data.js';
+import { Input } from '../src/ui/input.js';
+import { MIN_ELEVATION, MAX_ELEVATION } from '../src/sim/gun.js';
+import { SHAPE, MAT, INST_FLOATS } from '../src/sim/emit.js';
 import { Scene } from '../src/render/scene.js';
 
 const DT = 1 / 60;
@@ -72,48 +70,72 @@ test('aim: in the shoulder view the camera pitch drives the muzzle: aiming up fi
   assert.ok(!hurt(under), 'a level round goes under a body aloft');
 });
 
-test('aim: from above the aim takes the height under the cursor: a body aloft, its shadow, else the floor at chest height', () => {
-  const w = yard(), raid = sandbox(w), p = raid.player;
-  const flier = bag(raid, p.x + 4, p.z - 9, 6.5);
+test('aim: the plan sight distinguishes a projected body, its shadow and empty street', () => {
+  const raid = sandbox(yard()), p = raid.player, flier = bag(raid, p.x + 4, p.z - 9, 10.6);
   const scene = view(raid, 'top');
-  // On its body as drawn: its height.
-  const body = scene.aimPoint(...ndc(scene, flier.x, flier.ay + 0.6, flier.z), raid);
-  assert.equal(body[3], flier);
-  assert.ok(Math.abs(body[2] - raid.aimHeightOf(flier)) < 1e-6);
-  assert.ok(Math.hypot(body[0] - flier.x, body[1] - flier.z) < flier.r + 0.2, 'the aim point is on it, not on the ground beyond');
-  // On its shadow on the ground: its height too.
-  const shadow = scene.aimPoint(...ndc(scene, flier.x + 0.3, 0, flier.z), raid);
-  assert.equal(shadow[3], flier, 'the shadow is under the cursor');
-  assert.ok(Math.abs(shadow[2] - raid.aimHeightOf(flier)) < 1e-6);
-  // Open ground: chest height over the floor.
-  const open = scene.aimPoint(...ndc(scene, p.x - 6, 1.2, p.z - 8), raid);
-  assert.equal(open[3], null);
-  assert.ok(Math.abs(open[2] - 1.3) < 1e-6);
-  // Firing at the shadow puts the round into it; a pedestrian under the line is left alone.
+  const at = (y) => scene.aimPoint(...ndc(scene, flier.x, y, flier.z), raid);
+  const body = at(raid.aimHeightOf(flier)), shadow = at(0);
+  const fire = (a) => shot(raid, { aimX: a[0], aimZ: a[1], aimY: a[2] });
+  assert.equal(shadow[3], null); assert.equal(shadow[2], 1.3);
+  fire(shadow); assert.ok(!hurt(flier), 'clicking its shadow leaves the round at street height');
+  shot(raid, { aimX: flier.x, aimZ: flier.z }); assert.ok(!hurt(flier), 'ground-only coordinates cannot borrow its altitude');
   const civ = raid.spawnEnemy('walker', p.x + 2, p.z - 4.5, { state: 'civ', isMimic: false });
-  civ.hp = civ.maxHp = 40;
-  shot(raid, { aimX: shadow[0], aimZ: shadow[1], aimY: shadow[2] });
-  assert.ok(hurt(flier), 'held at the higher angle, the round meets it');
-  assert.equal(civ.hp, 40, 'and passes over the pedestrian under it');
-  // Lowering the aim onto the ground is a deliberate change: now the pedestrian is in the way.
-  shot(raid, { aimX: shadow[0], aimZ: shadow[1], aimY: 1.3 });
-  assert.ok(civ.hp < 40, 'a deliberate aimed round at chest height stops in the first body');
-  // Without a height given (a script) the body nearest the aim point decides, a shadow included.
-  const f2 = bag(raid, p.x - 5, p.z - 9, 6);
-  shot(raid, { aimX: f2.x, aimZ: f2.z });
-  assert.ok(hurt(f2));
+  const hp = civ.hp;
+  assert.equal(body[3], flier); assert.ok(body[2] >= flier.ay);
+  fire(body); assert.ok(hurt(flier)); assert.equal(civ.hp, hp, 'raised fire passes over a pedestrian');
+  shot(raid, { aimX: civ.x, aimZ: civ.z, aimY: 1.3 }); assert.ok(civ.hp < hp, 'a deliberate level round stops in them');
 });
 
-test('aim: a touch stick snaps the height to the nearest valid target on its bearing, never the bearing', () => {
-  const w = yard(), raid = sandbox(w), p = raid.player;
-  const civ = raid.spawnEnemy('walker', p.x + 5, p.z, { state: 'civ', isMimic: false });
-  const high = bag(raid, p.x + 11, p.z + 0.4, 6), far = bag(raid, p.x + 20, p.z);
-  const snap = raid.snapAlong(p.x, p.z, 1, 0);
-  assert.equal(snap.e, high, 'the pedestrian is not a valid target; the nearest one beyond it is');
-  assert.ok(Math.abs(snap.along - 11) < 1e-6, 'measured along the bearing');
-  assert.equal(raid.snapAlong(p.x, p.z, 0, 1), null, 'nothing off the bearing is taken');
-  assert.equal(raid.snapAlong(p.x, p.z, 1, 0.35), null, 'a target a few metres off the line is not snapped to');
-  void civ; void far;
+function controls(shoulder) {
+  const raid = sandbox(yard()), scene = view(raid, shoulder ? 'shoulder' : 'top');
+  const input = Object.assign(Object.create(Input.prototype), {
+    keys: new Set(), sim: {}, mouse: { x: 800, y: 450, l: false, r: false }, dyaw: 0, dpitch: 0, locked: true,
+    touch: { aim: { x: 0, y: 0 }, move: { x: 0, y: 0 }, active: () => false }, planCursor: { x: 0, y: 0.2 },
+  });
+  globalThis.innerWidth = 1600; globalThis.innerHeight = 900;
+  return { raid, scene, input, look: (dt = DT) => input.build(scene, raid, dt) };
+}
+
+test('aim: mouse, keyboard, touch and right stick can look to both pitch stops without pulling the trigger', () => {
+  for (const source of ['mouse', 'keyboard', 'touch', 'gamepad']) {
+    const { scene, input, look } = controls(true);
+    input.touchMode = source === 'touch'; input.locked = source === 'mouse';
+    for (const sign of [-1, 1]) {
+      if (source === 'gamepad') input.standardPad = () => ({ axes: [0, 0, 0, sign], buttons: [] });
+      if (source === 'mouse') input.dpitch = 1e4 * sign;
+      if (source === 'keyboard') input.keys = new Set([sign < 0 ? 'ArrowUp' : 'ArrowDown']);
+      if (source === 'touch') input.touch.aim.y = sign;
+      for (let i = 0; i < 100; i++) assert.equal(look().m1, false);
+      assert.equal(-scene.cam.pitch, sign < 0 ? MAX_ELEVATION : MIN_ELEVATION);
+    }
+  }
+});
+
+test('aim: plan stick places and leaves a cursor on screen; the bearing alone never acquires a flier', () => {
+  const { scene, raid, input, look } = controls(false), p = raid.player;
+  input.touchMode = true;
+  const e = bag(raid, p.x + 4, p.z + 1, 10.6);
+  const [x,y] = ndc(scene, e.x, 0, e.z); input.planCursor = { x, y };
+  assert.equal(look().aimPick, 0); assert.equal(look().aimY, 1.3);
+  input.touch.aim.x = 1; assert.equal(look().m1, false); assert.ok(input.ndcX > x);
+  const at = input.ndcX; input.touch.aim.x = 0; look(); assert.equal(input.ndcX, at);
+  const [bx,by] = ndc(scene, e.x, raid.aimHeightOf(e), e.z); input.planCursor = { x: bx, y: by };
+  assert.equal(look().aimPick, e.id); assert.equal(look().m1, false);
+  input.touch.active = (action) => action === 'm1'; assert.equal(look().m1, true);
+});
+
+test('aim: changing shoulder pitch allows the primary trigger to hit a Bellows during high cruise', () => {
+  const { raid, scene, input, look } = controls(true), p = raid.player;
+  scene.cam.pitch = 0; input.dpitch = -470; look(); input.dpitch = 0;
+  const c = scene.cam, base = 10.6, along = (base + 0.55 - c.ey) / c.fwd[1];
+  const ray = raid.spawnEnemy('bellows', c.ex + along * c.fwd[0], c.ez + along * c.fwd[2]);
+  ray.ay = base; ray.atkCd = 10;
+  const hp = ray.hp;
+  assert.equal(look().aimPick, ray.id); assert.equal(look().m1, false);
+  input.mouse.l = true;
+  for (let i = 0; i < 20 && ray.hp === hp; i++) stepRaid(raid, DT, look());
+  assert.ok(ray.hp < hp); assert.equal(ray.mode, 'circle'); assert.ok(ray.ay > 9.9);
+  assert.equal(p.moving, false);
 });
 
 test('aim: the Piercing Line, grenades and blades meet bodies in three dimensions', () => {
@@ -180,7 +202,7 @@ test('aim: sentries, drones and the Barrage aim in three dimensions', () => {
   for (let i = 0; i < 90; i++) { stepRaid(raid, DT, idle); for (const ev of raid.events) if (ev.t === 'tracer' && !tracer) tracer = ev; raid.events.length = 0; }
   assert.ok(hurt(near), 'the sentry shoots the body aloft in its lane');
   assert.ok(!hurt(high), 'one out of its true range is left alone');
-  assert.ok(tracer && Math.abs(tracer.y2 - raid.aimHeightOf(near)) < 1e-6 && tracer.y < 2, 'its tracer climbs from the gun to the body');
+  assert.ok(tracer && tracer.y2 >= raid.bodySpan(near)[0] && tracer.target === near.id && tracer.y < 2, 'its tracer climbs from the gun to the body');
   // Drones too.
   castSkill(raid, 'r', idle);
   const drone = raid.summons.find((k) => k.kind === 'drone'), d = bag(raid, p.x - 6, p.z + 6, 5);
@@ -191,4 +213,30 @@ test('aim: sentries, drones and the Barrage aim in three dimensions', () => {
   q.face = -Math.PI / 2;
   for (let i = 0; i < 30; i++) { stepRaid(rf, DT, { ...idle, aimX: q.x, aimZ: q.z - 10, ult: i === 0 }); rf.events.length = 0; }
   assert.ok(hurt(up));
+});
+
+test('aim: a canopy blocks raised player and sentry fire, but allows level fire below it', () => {
+  const w = yard(), data = new Float32Array(INST_FLOATS);
+  data.set([65, 5.6, 100, MAT.GLOSS + 16, 4, 0.12, 4, 0, 0, 0, 0, 1]);
+  w.shapes[SHAPE.BOX].data = data;
+  const raid = sandbox(w), e = bag(raid, 71, 100, 10.6), aim = { aimX: e.x, aimZ: e.z, aimY: raid.aimHeightOf(e) };
+  const post = raid.addSummon('sentry', 60, 100, 20, undefined, { lane: 0 });
+  const shotUp = shot(raid, aim); assert.ok(shotUp.wall); assert.ok(Math.abs(shotUp.wall.y - 5.54) < 0.01); assert.ok(!hurt(e));
+  assert.equal(raid.summonCovers(post, e), false);
+  e.ay = 0; shot(raid, { ...aim, aimY: 1.3 }); assert.ok(hurt(e));
+  e.hp = e.maxHp; e.ay = 10.6; e.z += 7; post.z += 7; post.cd = 0;
+  assert.equal(raid.summonCovers(post, e), true); raid.updateSummons(DT); assert.ok(hurt(e));
+  e.ay += 6; assert.equal(raid.summonCovers(post, e), false, 'outside true distance');
+});
+
+test('aim: a grazing, steep round enters the body before the closest point on its footprint', () => {
+  const raid = sandbox(yard()), p = raid.player;
+  const flier = bag(raid, p.x + 2.65, p.z, 8.4);
+  const k = Math.tan(MAX_ELEVATION);
+  raid.lastInput = { ...idle, aimX: p.x + 6, aimZ: p.z, aimY: 1.3 + 6 * k };
+  raid.fireBullet(p.x, p.z, 1, 0, { range: 12, dmg: 10 });
+  const pr = raid.projectiles[0];
+  raid.updateProjectiles(0.3);
+  assert.ok(hurt(flier), 'the near side was struck as the round climbed past');
+  assert.ok(pr.y < 1.3 + 12 && Math.abs(Math.hypot(pr.y - 1.3, pr.x - p.x) - 12) < 1e-7, 'flight stops at its true range even inside a long step');
 });

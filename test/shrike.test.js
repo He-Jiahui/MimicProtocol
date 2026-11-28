@@ -164,7 +164,7 @@ test('shrike: fire reaches it in the air only at its height; on the ground anyth
   hold(); e.ay = e.fy + 6.5;
   assert.equal(fire({ aimY: 1.3, aimLine: true }), 0, 'a chest-height round passes under it');
   assert.ok(fire({ aimY: raid.aimHeightOf(e), aimLine: true }) > 0, 'one raised to it meets it');
-  assert.ok(fire({}) > 0, 'with no height given, the aim on its shadow takes its height');
+  assert.equal(fire({}), 0, 'a ground coordinate alone does not choose a flight height');
   e.mode = 'grounded'; e.ay = e.fy;
   assert.ok(fire({ aimY: 1.3, aimLine: true }) > 0, 'grounded, a level round finds it');
   // Its health bar and marks follow it up.

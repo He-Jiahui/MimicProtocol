@@ -2,7 +2,6 @@
 // answering a pending choice through raid.pickChoice and the bag screen's raid.bag* actions.
 
 import { CLASSES, ZONES, BANDS, ITEMS, RARITY, ENEMIES, AFFIXES, TIERS, CHEST } from '../sim/data.js';
-import { gunReaches } from '../sim/roster.js';
 import { CLASS_RESOURCE } from '../sim/skill-data.js';
 import { HUD_ATLASES, icon, drawSignal } from './icons.js';
 import { assetUrl } from '../asset-source.js';
@@ -390,7 +389,7 @@ export class Hud {
       this.set('bossPoiseFill', 'width', `${B.e.staggerT > 0 ? 100 : (clamp(B.poise / (B.e.maxHp * 0.07), 0, 1) * 100).toFixed(0)}%`);
       this.set('bossHint', 'text', t(B.e.staggerT > 0 ? 'STAGGERED' : B.hint));
     }
-    this.set('camHint', 'text', t(raid.mode === 'hub' ? '[WASD] walk · [E] talk · [V] view · [Esc] settings' : cam.shoulder ? '[V] top-down view' : '[V] shoulder view · [wheel] zoom · [M] map · [Tab] bag'));
+    this.set('camHint', 'text', t(raid.mode === 'hub' ? '[WASD] walk · [E] talk · [V] view · [Esc] settings' : cam.shoulder ? '[V] top-down view · [arrows] look' : '[V] shoulder view · [wheel] zoom · [M] map · [Tab] bag'));
     // Minimap (10 Hz is plenty).
     this.miniT = (this.miniT || 0) - dt;
     if (this.miniT <= 0) { this.miniT = 0.1; this.minimap.draw(this.mini, 208, raid, raid.world.annex ? 80 : 110); if (this.mapOpen) this.minimap.drawFull(this.big, 640, raid); }
@@ -541,7 +540,14 @@ export class Hud {
         if (e.winded && e.mode === 'recover') { g.font = '700 11px ui-sans-serif, system-ui'; g.fillStyle = '#ffd76a'; g.fillText(upper('Overextended'), x, y - (e.elite ? 26 : 13)); }
         // A Shrike down on the paving after its dive: the opening to cut it.
         if (e.flier && e.mode === 'grounded') { g.font = '700 11px ui-sans-serif, system-ui'; g.fillStyle = '#ffd76a'; g.fillText(upper('Grounded'), x, y - (e.elite ? 26 : 13)); }
-        if (e.flier && !gunReaches(e, raid.bodyY(p) + CHEST)) { g.font = '600 10px ui-sans-serif, system-ui'; g.fillStyle = '#eac392'; g.fillText(upper('Above gun range'), x, y - (e.elite ? 26 : 13)); }
+        if (e.flier && e.mode !== 'grounded') {
+          const agl = Math.max(0, e.ay - raid.world.floorAt(e.x, e.z));
+          const label = `↥ ${agl.toFixed(1)} m`, yy = y - (e.elite ? 26 : 13);
+          g.font = '600 11px ui-monospace, monospace';
+          const width = g.measureText(label).width + 8;
+          g.fillStyle = 'rgba(8,14,18,0.82)'; g.fillRect(x - width / 2, yy - 7, width, 14);
+          g.fillStyle = e.kind === 'bellows' ? '#ffd09a' : '#b5e2ee'; g.fillText(label, x, yy);
+        }
         // Status pips: Suppression, Exposed, Mark, Order, Venom.
         const st = e.st; let px = x - 14;
         const pip = (n, col) => { for (let i = 0; i < n; i++) { g.fillStyle = col; g.fillRect(px, y + 5, 4, 4); px += 6; } };
@@ -695,6 +701,13 @@ export class Hud {
           g.stroke();
         }
         g.fillStyle = col; g.beginPath(); g.arc(rx, ry, 2, 0, 6.283); g.fill();
+        if (raid.mode !== 'hub' && Number.isFinite(input.sim.aimY)) {
+          const degrees = Math.round(Math.atan(raid.lineOfFire(p.x, p.z, raid.bodyY(p) + CHEST, null, input.sim).k) * 180 / Math.PI);
+          const label = `${degrees > 0 ? '+' : ''}${degrees}°`;
+          g.font = '600 11px ui-monospace, monospace'; g.textAlign = 'left';
+          g.strokeStyle = '#10181e'; g.lineWidth = 3; g.strokeText(label, rx + gap + len + 5, ry);
+          g.fillStyle = '#eef4f6'; g.fillText(label, rx + gap + len + 5, ry); g.textAlign = 'center';
+        }
         this.drawResourceCue(g, raid, rx, ry, gap + len + 6, col);
       } else {
         g.strokeStyle = 'rgba(0,0,0,0.6)'; g.lineWidth = 3.5; g.beginPath(); g.arc(rx, ry, rr, 0, 6.283); g.stroke();

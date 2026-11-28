@@ -21,7 +21,7 @@ export function makeTutorial() {
   const STAGES = [
     { id: 'A1', title: 'Move and aim', line: controlHint(
       'Relay: Comms check. WASD to move, mouse to aim. Reach the three markers, then press V to change camera.',
-      'Relay: Left stick to move, right stick to aim and fire. Reach three markers, then open the menu and toggle camera.') },
+      'Relay: Left stick to move, right stick to aim. Press Fire to shoot. Reach three markers, then open the menu and toggle camera.') },
     { id: 'A2', title: 'Search', line: controlHint(
       'Relay: Hold E to search. Open all three containers. Locked ones take longer.',
       'Relay: Hold Use to search all three containers.') },
