@@ -837,13 +837,27 @@ export class Scene {
     if (!E) return;
     const steel = [0.16, 0.18, 0.21], dark = [0.06, 0.07, 0.08];
     for (const e of E.list) {
-      if (e.state === 'hidden') continue;
+      if (e.state === 'hidden' || e.state === 'gone') continue;
       const x = e.x, z = e.z, live = e.state === 'known', on = e.state === 'active';
       if (Math.hypot(x - this.px, z - this.pz) > 140) continue;
       onFloor(x, z);
       const col = EVENT_COL[e.kind];
       if (live) { this.ring(x, z, 1.9, col, 1.0 + 0.4 * Math.sin(t * 3 + e.id), 0.9, 0.04); this.streak(x, 0, z, x, 20, z, 0.5, col, 0.32); }
       switch (e.kind) {
+        // The Margin Clerk (sim/clerk.js): a folding table, a lamp on a pole and a board of
+        // cancelled manifests. It has no cell in the grid: shots and bodies pass through it.
+        case 'clerk': {
+          if (e.state !== 'open') break;
+          this.ring(x, z, 1.6, col, 0.8 + 0.25 * Math.sin(t * 2), 0.92, 0.03);
+          this.box(x, 0.74, z, 1.5, 0.06, 0.7, 0, P, [0.2, 0.16, 0.1], 0, ARM);
+          for (const dx of [-0.65, 0.65]) this.box(x + dx, 0.37, z, 0.05, 0.74, 0.62, 0, P, dark, 0, ARM);
+          this.box(x - 0.3, 0.82, z, 0.42, 0.1, 0.36, 0.2, MAT.FREIGHT, [0.3, 0.26, 0.18]);
+          this.box(x + 0.35, 1.25, z - 0.3, 0.7, 0.9, 0.04, 0, E, col, 1.4);
+          this.box(x + 0.78, 1.2, z + 0.25, 0.05, 2.4, 0.05, 0, P, dark, 0, ARM, CYL);
+          this.glow(x + 0.78, 2.45, z + 0.25, 2.2, col, 0.7);
+          this.streak(x, 0, z, x, 14, z, 0.3, col, 0.25);
+          break;
+        }
         case 'siren': {
           this.box(x, 0.3, z, 0.9, 0.6, 0.9, 0, P, steel, 0, ARM);
           this.box(x, 2.2, z, 0.14, 3.2, 0.14, 0, P, dark, 0, ARM, CYL);

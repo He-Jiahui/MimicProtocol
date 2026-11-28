@@ -86,6 +86,7 @@ export class AudioSys {
       case 'wave': this.tone(98, 0.7, 'sawtooth', 0.1, 70); this.tone(196, 0.5, 'triangle', 0.06, 147, 0.1); break;
       case 'clean': this.tone(880, 0.09, 'sine', 0.12, 1760); this.tone(1320, 0.14, 'sine', 0.08, null, 0.07); break;
       case 'xp': this.tone(1320 + Math.random() * 300, 0.05, 'sine', 0.05, 1900); break;
+      case 'stall': this.tone(1800, 0.03, 'square', 0.025); break;   // the Clerk's counter: a quiet local click
       case 'coin': this.tone(1240, 0.07, 'square', 0.07); this.tone(1660, 0.12, 'square', 0.07, null, 0.07); break;
       case 'item': this.tone(520, 0.1, 'triangle', 0.14); this.tone(780, 0.1, 'triangle', 0.14, null, 0.09); this.tone(1040, 0.2, 'triangle', 0.14, null, 0.18); break;
       case 'level': this.tone(440, 0.12, 'square', 0.08); this.tone(660, 0.12, 'square', 0.08, null, 0.1); this.tone(880, 0.25, 'square', 0.08, null, 0.2); break;

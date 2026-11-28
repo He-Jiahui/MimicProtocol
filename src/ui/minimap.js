@@ -9,6 +9,8 @@ import { clamp } from '../core/math.js';
 import { t } from '../i18n/index.js';
 
 let RES = 4; // metres per map pixel (1 on a small map)
+const CUE_MS = 1600;   // the Margin Clerk's one radar pulse
+const stillMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 // Door ticks follow the state lights in the world (scene.js DOOR_COL).
 const DOOR_CSS = { closed: '#5ad8ff', open: '#3f9f62', locked: '#ff3d33', keyed: '#ffd040', jammed: '#ff8c1a', dead: '#9a6a64' };
 
@@ -143,14 +145,24 @@ export class Minimap {
       }
     }
     // Events (doc 20): a triangle in the kind's colour; hollow once it is running.
+    // A Margin Clerk stall is a filled triangle in its own tint with one deadline arc ("Leaves
+    // in"), drawn from its actual departure; it is gone from the map the moment it leaves.
     if (raid.evts) for (const e of raid.evts.list) {
-      if (e.state === 'hidden' || e.state === 'done' || e.state === 'failed') continue;
+      if (e.state === 'hidden' || e.state === 'done' || e.state === 'failed' || e.state === 'gone') continue;
       if (!full && (Math.abs(X(e.x) - size / 2) > size / 2 + 6 || Math.abs(Z(e.z) - size / 2) > size / 2 + 6)) continue;
-      const r = full ? 7 : 6, a = X(e.x), b = Z(e.z), c = EVENT_COL[e.kind];
+      const r = full ? 7 : 6, a = X(e.x), b = Z(e.z), c = EVENT_COL[e.kind], clerk = e.kind === 'clerk';
       ctx.beginPath(); ctx.moveTo(a, b - r); ctx.lineTo(a + r, b + r * 0.8); ctx.lineTo(a - r, b + r * 0.8); ctx.closePath();
       ctx.fillStyle = `rgb(${c.map((v) => Math.round(v * 255)).join(',')})`; ctx.strokeStyle = '#000'; ctx.lineWidth = 1;
-      if (e.state === 'known') ctx.fill(); else { ctx.lineWidth = 2; ctx.strokeStyle = ctx.fillStyle; }
+      if (e.state === 'known' || clerk) ctx.fill(); else { ctx.lineWidth = 2; ctx.strokeStyle = ctx.fillStyle; }
       ctx.stroke();
+      if (clerk) {
+        const left = Math.max(0, Math.min(1, (e.leaveAt - raid.time) / e.stay)), rr = r + 4;
+        ctx.save(); ctx.lineCap = 'butt';
+        ctx.strokeStyle = 'rgba(0,0,0,0.7)'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(a, b, rr, 0, 6.283); ctx.stroke();
+        ctx.strokeStyle = ctx.fillStyle = `rgb(${c.map((v) => Math.round(v * 255)).join(',')})`; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(a, b, rr, -Math.PI / 2, -Math.PI / 2 + 6.283 * left); ctx.stroke();
+        ctx.restore();
+      }
     }
     if (raid.jobs) for (const j of raid.jobs.list) {
       if (j.state === 'hidden' || j.state === 'failed' || (j.state === 'done' && !(j.kind === 'van' && !j.gone))) continue;
@@ -226,6 +238,29 @@ export class Minimap {
     ctx.imageSmoothingEnabled = true;
     ctx.drawImage(this.img, ox / RES, oz / RES, radius * 2 / RES, radius * 2 / RES, 0, 0, size, size);
     this.marks(ctx, raid, scale, ox, oz, size, false);
+    this.drawCue(ctx, size, raid, radius, scale, ox, oz);
+  }
+  // One radar cue when a Margin Clerk goes on air: in range, a pulse on its triangle; out of
+  // range, one flash of the rim on its bearing with the block reference. Nothing stays behind.
+  drawCue(ctx, size, raid, radius, scale, ox, oz) {
+    const c = this.cue;
+    if (!c) return;
+    const e = raid.evts && raid.evts.list[c.id], k = (performance.now() - c.at) / CUE_MS;
+    if (k >= 1 || !e || e.state !== 'open') { this.cue = null; return; }
+    const p = raid.player, still = stillMotion(), col = '#e9c46a';
+    const inside = Math.abs(c.x - p.x) <= radius && Math.abs(c.z - p.z) <= radius;
+    ctx.save();
+    ctx.strokeStyle = col; ctx.globalAlpha = still ? 0.9 : 1 - k;
+    if (inside) {
+      ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc((c.x - ox) * scale, (c.z - oz) * scale, still ? 14 : 8 + k * 26, 0, 6.283); ctx.stroke();
+    } else {
+      const ang = Math.atan2(c.z - p.z, c.x - p.x), R = size / 2 - 3;
+      ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(size / 2, size / 2, R, ang - 0.32, ang + 0.32); ctx.stroke();
+      ctx.globalAlpha = 1; ctx.font = '700 11px ui-monospace, monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      const tx = size / 2 + Math.cos(ang) * (R - 16), tz = size / 2 + Math.sin(ang) * (R - 16);
+      ctx.fillStyle = '#05070acc'; ctx.fillRect(tx - 14, tz - 8, 28, 16); ctx.fillStyle = col; ctx.fillText(c.ref, tx, tz);
+    }
+    ctx.restore();
   }
 
   drawFull(ctx, size, raid) {

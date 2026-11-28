@@ -10,7 +10,8 @@ import { cycleRoute, setRoute } from './sim/route.js';
 import { gearStats, starterItem } from './sim/loot.js';
 import { QUICK_CARGO, SLOTS, CLASS_IDS } from './sim/data.js';
 import { opsForRaid } from './sim/contracts.js';
-import { newProfile, loadProfile, saveProfile, applyRaidResult, syncHubTutorial, hubReady, raidLoadout, commitDeparture, deployment, PROFILE_KEY } from './sim/profile.js';
+import { newProfile, loadProfile, saveProfile, applyRaidResult, syncHubTutorial, hubReady, raidLoadout, commitDeparture, deployment, lenderFor, settleAbandoned, PROFILE_KEY } from './sim/profile.js';
+import { closeStall } from './sim/clerk.js';
 import { liftLabel } from './ui/loadout.js';
 import { Input, PITCH_UP } from './ui/input.js';
 import { Hud } from './ui/hud.js';
@@ -225,6 +226,8 @@ const game = {
     const p = this.profile;
     if (p.pendingLift || !hubReady(p)) { this.openHub(); return; }
     const seed = (Date.now() ^ (p.seq++ * 7919)) >>> 0;
+    // Each deployment has its own ID: a Margin Clerk loan is recorded and settled against it.
+    const deployId = `d${seed.toString(36)}-${p.seq}`;
     const classId = CLASS_IDS.includes(params.get('class')) ? params.get('class') : p.classId;
     // The class tree leaves as a snapshot of the validated allocation (doc 64, Package 7).
     const dep = deployment(p, classId);
@@ -233,6 +236,7 @@ const game = {
       clockScale: Number(params.get('clock')) || 1, firstBossKill: p.stats.bossKills === 0, signature: dep.signature, warning: this.settings.warning,
       // Sector Intel, the lair's gate and the contracts held, as committed at the hub (doc 21). ?lair opens the gate for testing.
       ...opsForRaid(p), ...(params.has('lair') ? { lair: true } : {}),
+      deployId, lender: lenderFor(p, localStorage, deployId), ...(params.has('clerk') ? { clerk: true } : {}),
     });
     if (params.has('tp')) { const [x, z] = params.get('tp').split(',').map(Number); raid.player.x = x; raid.player.z = z; this.city.resolveCircle(raid.player, 1); }
     if (params.has('god')) raid.noLethal = true;
@@ -255,6 +259,8 @@ const game = {
 
   setPaused(on) {
     if (this.state !== 'raid' && this.state !== 'tutorial') return;
+    // A paused screen dismisses the Margin Clerk's counter; it cannot commit a trade.
+    if (on && this.raid) closeStall(this.raid, 'paused');
     this.paused = on;
     this.settingsOnly = false;
     if (on) { this.input.touch.reset(); this.hitStop.reset(); this.buildSettingsUI(); }
@@ -339,8 +345,9 @@ const game = {
     if (this.state === 'hub' && this.raid) this.tickHub(dt, aspect);
     else if (this.state === 'raid' || this.state === 'tutorial') {
       const raid = this.raid;
-      // UI keys.
-      if (input.take('Escape')) this.setPaused(!this.paused);
+      // UI keys. With the Margin Clerk's counter open, Escape leaves the counter instead.
+      if (input.take('Escape')) { if (raid.stall && !this.paused) closeStall(raid, 'closed'); else this.setPaused(!this.paused); }
+      if (raid.stall && !this.paused) this.hud.stallKeys(input);
       // Level-up and cache choices: number keys pick a card.
       const choosing = !!raid.choice;
       if (choosing) for (let k = 0; k < raid.choice.ids.length; k++) if (input.take(`Digit${k + 1}`)) { document.getElementById('choice').classList.add('hidden'); raid.pickChoice(k); break; }
@@ -348,9 +355,10 @@ const game = {
         if (input.take('KeyV')) this.toggleCamera();
         // Left Alt (hold) is the temporary Aim view: start it looking where the operator faces.
         if (input.take('AltLeft') && scene.cam.mode === 'top') { const f = raid.player.face; scene.cam.yaw = Math.atan2(Math.cos(f), -Math.sin(f)); scene.cam.pitch = this.aimPitch(); }
-        if (input.take('KeyM')) this.hud.toggleMap();
+        if (input.take('KeyM')) { closeStall(raid, 'paused'); this.hud.toggleMap(); }
         if (!choosing && !this.hud.mapOpen) {
           if (input.take('Tab')) {
+            closeStall(raid, 'paused');
             this.hud.toggleInv();
             if (this.hud.invOpen) input.releaseLock(); else if (scene.cam.mode === 'shoulder') input.requestLock();
           }
@@ -358,6 +366,7 @@ const game = {
             const piece = raid.quickSlots()[i];
             if (!piece) break;
             input.releaseLock();
+            closeStall(raid, 'paused');
             if (!this.hud.invOpen) this.hud.toggleInv();
             this.hud.bag.select(piece.uid, 'inv'); this.hud.bag.render(); break;
           }
@@ -453,12 +462,14 @@ async function boot() {
   game.scene.px = mid.x; game.scene.pz = mid.z;
 
   game.profile = loadProfile(localStorage) || newProfile();
+  // A Margin Clerk draw whose raid never reported (the tab closed) is settled now, once.
+  if (settleAbandoned(game.profile).length) game.save();
 
   $('touchMenu').onclick = () => game.setPaused(true);
   $('touchView').onclick = () => { game.setPaused(false); game.toggleCamera(); };
-  $('touchMap').onclick = () => { game.setPaused(false); game.hud.toggleMap(); };
-  $('touchInv').onclick = () => { game.setPaused(false); game.hud.toggleInv(); };
-  $('openMap').onclick = () => game.hud.toggleMap();
+  $('touchMap').onclick = () => { game.setPaused(false); if (game.raid) closeStall(game.raid, 'paused'); game.hud.toggleMap(); };
+  $('touchInv').onclick = () => { game.setPaused(false); if (game.raid) closeStall(game.raid, 'paused'); game.hud.toggleInv(); };
+  $('openMap').onclick = () => { if (game.raid) closeStall(game.raid, 'paused'); game.hud.toggleMap(); };
   $('closeMap').onclick = () => game.hud.toggleMap();
   $('closeInv').onclick = () => game.hud.toggleInv();
   $('resumeBtn').onclick = () => { if (game.settingsOnly) { game.settingsOnly = false; $('pause').classList.add('hidden'); } else game.setPaused(false); };

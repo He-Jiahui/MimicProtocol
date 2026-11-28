@@ -14,6 +14,7 @@ import { orderLines } from '../sim/contracts.js';
 import { BagScreen } from './bag.js';
 import { itemName, message, t, upper } from '../i18n/index.js';
 import { routeTargets, setRoute } from '../sim/route.js';
+import { stallView, stallPick, stallAmount, stallBorrow, stallConfirm, stallBack, closeStall, loanText, clerkClock, CLERK } from '../sim/clerk.js';
 
 const inputHint = (hint, touch) => touch && hint?.touch ? t(hint.touch, hint.values) : t(hint);
 
@@ -65,6 +66,9 @@ export class Hud {
     // Route choice on the map screen: the list under the map, or a click near a marker.
     $('bigMap').addEventListener('click', (e) => this.mapPick(e));
     $('mapRoutes').onclick = (e) => this.pickRoute(e);
+    // The Margin Clerk's counter: live, never modal. Pointer, touch and keys share one handler.
+    $('stall').onclick = (e) => { const b = e.target.closest('button[data-stall]'); if (b) { this.stallAct(b.dataset.stall); b.blur(); } };
+    this.stallSel = 0;
   }
 
   set(id, prop, value) {
@@ -91,7 +95,8 @@ export class Hud {
   setRaid(raid, minimap) {
     this.raid = raid; this.minimap = minimap;
     this.cache = {}; this.nums.length = 0; this.arcs.length = 0; this.toastQ.length = 0; this.relayQ.length = 0; this.relayT = 0; this.bannerT = 0;
-    this.bannerEvent = null; this.relayLine = null;
+    this.bannerEvent = null; this.relayLine = null; this.radarCue = null; this.stallKey = null;
+    $('stall').classList.add('hidden');
     $('banner').classList.add('hidden'); $('relay').classList.add('hidden');
     $('touchSkills').open = false;
     $('toasts').innerHTML = ''; $('itemRow').innerHTML = '';
@@ -219,6 +224,8 @@ export class Hud {
         case 'choice': this.openChoice(); break;
         case 'cell': this.gainT = 0.4; break;
         case 'wave': this.toast('#ff8a80', () => `${icon('warning')} ${t('Wave {wave}: {count} hostiles inbound', { wave: e.n, count: e.size })}`); break;
+        case 'radar': this.radarCue = { id: e.id, x: e.x, z: e.z, ref: e.ref, at: performance.now() }; this.minimap.cue = this.radarCue; break;
+        case 'stall': this.stallSel = 0; this.stallKey = null; break;
         case 'route': if (!e.quiet) { const tg = e.target; this.toast('#4ff2d8', () => `${icon('link')} ${t(tg ? message('Route: {name}', { name: tg.label }) : 'Route cleared')}`); } break;
         default: break;
       }
@@ -354,7 +361,7 @@ export class Hud {
     // Hub contracts carried into this raid (doc 21): what is done here, counted on extraction.
     this.set('orders', 'html', orderLines(raid).map((o) => `<div class="c op${o.done ? ' done' : ''}"><span>${t(o.title)}${o.note ? ` <small>${t(o.note)}</small>` : ''}</span><span>${o.have}/${o.need}</span></div>`).join(''));
     // Events that are running (doc 20): the same tracker, one block each.
-    this.set('events', 'html', eventLines(raid).map((e) => `<div class="job active"><div class="jh"><b>${t(e.name)}</b></div><div class="jl">${t(e.line)}</div>${e.meter !== null ? `<div class="jm"><i style="width:${Math.round(e.meter * 100)}%"></i></div>` : ''}<div class="jt">${t(e.terms[0])}</div></div>`).join(''));
+    this.set('events', 'html', eventLines(raid).map((e) => `<div class="job active${e.deadline ? ' clerk' : ''}"><div class="jh"><b>${t(e.name)}</b></div><div class="jl">${t(e.line)}</div>${e.meter !== null ? `<div class="jm"><i style="width:${Math.round(e.meter * 100)}%"></i></div>` : ''}<div class="jt">${t(e.terms[0])}</div></div>`).join(''));
     this.set('linkText', 'text', raid.links > 0 ? t('{count} RESONANCE LINK{plural} OPEN', { count: raid.links, plural: raid.links > 1 ? 'S' : '' }) : '');
     this.set('links', 'class', raid.links > 0 ? '' : 'hidden');
     // Route guidance: the walk to the followed activity, or to where it stops and why.
@@ -391,6 +398,7 @@ export class Hud {
         return `<div class="item" data-tip="item-${id}" style="border-color:${c};color:${c}">${icon(id)}${n > 1 ? `<u>${n}</u>` : ''}</div>`;
       }).join('');
     }
+    this.renderStall(raid);
     // Prompt.
     const pr = raid.prompt;
     this.set('prompt', 'class', pr ? (pr.ok ? '' : 'bad') : 'hidden');
@@ -423,6 +431,91 @@ export class Hud {
     if (this.miniT <= 0) { this.miniT = 0.1; this.minimap.draw(this.mini, 208, raid, raid.world.annex ? 80 : 110); if (this.mapOpen) this.minimap.drawFull(this.big, 640, raid); }
 
     this.drawOverlay(raid, scene, dt, input);
+  }
+
+  // ---- the Margin Clerk's counter (sim/clerk.js) ----
+  // Rows are rebuilt only when what they say changes, so a press is never lost to a redraw;
+  // the clock, health and threat line updates on its own.
+  stallRowsOf(v) {
+    const rows = v.rows.map((r) => ({ act: `pick:${r.id}`, row: r }));
+    rows.push({ act: 'loan' });
+    return rows;
+  }
+  renderStall(raid) {
+    const v = raid.stall ? stallView(raid) : null;
+    if (!v) { if (this.stallKey !== '') { this.stallKey = ''; $('stall').classList.add('hidden'); $('stall').innerHTML = ''; } return; }
+    const list = this.stallRowsOf(v);
+    this.stallSel = clamp(this.stallSel, 0, list.length - 1);
+    const L = v.loan, P = v.pending;
+    const key = JSON.stringify([v.id, v.rows.map((r) => [r.id, r.left, r.price]), P, v.note, v.amount, L.ok, L.max, L.why, v.busy, v.armed, this.stallSel, this.touchMode]);
+    const el = $('stall');
+    if (key !== this.stallKey) {
+      this.stallKey = key;
+      const btn = (act, label, cls = '', dis = false) => `<button data-stall="${act}" class="${cls}"${dis ? ' disabled' : ''}>${label}</button>`;
+      const rowHtml = list.map(({ act, row }, i) => {
+        const on = i === this.stallSel ? ' sel' : '';
+        if (!row) {
+          const amt = v.amount ?? 0;
+          const body = L.ok
+            ? `<div class="sd">${t('Cap {cap} this visit · bank {cash} Cash · you qualify for up to {max} (100 Cash banked per Credit)', { cap: L.cap, cash: L.cash, max: L.max })}</div>
+              <div class="sLoan">${btn('amt:-1', '−', 'small', !L.ok)}<b>${amt}</b>${btn('amt:+1', '+', 'small', !L.ok)}${btn('borrow', t('Borrow'), 'small primary', !L.ok || v.amount == null)}</div>`
+            : `<div class="sd bad">${t(L.why)}</div>`;
+          return `<div class="sRow loan${on}"><div class="sh"><span>${t('Credit advance')}</span><span>${L.ok ? t('{due} Cash due', { due: (v.amount || 0) * CLERK.REPAY }) : ''}</span></div>${body}</div>`;
+        }
+        const view = row.view, detail = view
+          ? `${t(RARITY[view.rarity].name)} · ${t('Item Power {power}', { power: view.ilvl })} · ${view.w}×${view.h} · ${view.kg} kg · ${t('Sealed bid')} ${view.bid}¤`
+          : t(row.detail);
+        const out = row.left <= 0;
+        return `<button data-stall="${act}" class="sRow${on}${out ? ' out' : ''}"${out ? ' disabled' : ''}><div class="sh"><span>${t(row.name)}</span><span class="sPrice">${out ? t('Sold out') : t('{credits} Credits', { credits: row.price })}${row.left > 1 ? ` · ×${row.left}` : ''}</span></div><div class="sd">${detail}</div></button>`;
+      }).join('');
+      let confirmHtml = '';
+      if (P) {
+        const what = P.row === 'loan' ? `${t(loanText(P.amount))} ${t('If the tab closes during the raid, the same Cash is taken at the next load, with no raid rewards.')}`
+          : t('Pay {credits} Credits for: {item}', { credits: P.price, item: t(v.rows.find((r) => r.id === P.row)?.name || '') });
+        confirmHtml = `<div class="sConfirm"><div>${what}</div><div class="sBtns">${btn('confirm', t(P.row === 'loan' ? 'Confirm loan' : 'Confirm'), 'primary', !v.armed || v.busy)}${btn('back', t('Back'))}</div>${!v.armed ? `<small>${t('Release Interact to confirm')}</small>` : ''}</div>`;
+      }
+      el.innerHTML = `<div class="sHead"><div class="sTop"><b>${t('MARGIN CLERK')} · ${v.ref}</b><span id="stallClock"></span>${btn('close', t('Close'), 'small sX')}</div><div id="stallLive"></div></div>
+        <div class="sTerms">${t('Sells for raid Credits only. Never buys back. Credits do not leave with you unless you extract.')}</div>
+        <div class="sRows">${rowHtml}</div>${confirmHtml}${v.note ? `<div class="sNote">${t(v.note)}</div>` : ''}
+        <div class="sFoot">${btn('close', `${t('Leave the counter')}<span class="keyDesktop"> · Esc</span>`)}<span class="keyDesktop">${t('↑↓ choose · Enter select · Backspace back')}</span></div>`;
+      el.classList.remove('hidden');
+      // A question waiting for its answer is always in view.
+      const ask = el.querySelector('.sConfirm') || el.querySelector('.sNote');
+      if (ask) el.scrollTop = Math.max(el.scrollTop, ask.offsetTop + ask.offsetHeight - el.clientHeight + 8);
+    }
+    $('stallClock').textContent = t('Leaves in {time}', { time: clerkClock(v.leaves) });
+    $('stallLive').textContent = t('HP {hp}/{max} · {threats} hostile within 20 m · {credits} Credits', { hp: Math.ceil(v.hp), max: Math.ceil(v.maxHp), threats: v.threats, credits: v.credits });
+  }
+  stallAct(act) {
+    const raid = this.raid;
+    if (!raid || !raid.stall) return;
+    const v = stallView(raid);
+    if (!v) return;
+    if (act.startsWith('pick:')) { const id = act.slice(5); this.stallSel = Math.max(0, v.rows.findIndex((r) => r.id === id)); stallPick(raid, id); }
+    else if (act.startsWith('amt:')) stallAmount(raid, (v.amount ?? 0) + Number(act.slice(4)));
+    else if (act === 'borrow') stallBorrow(raid);
+    else if (act === 'confirm') stallConfirm(raid);
+    else if (act === 'back') stallBack(raid);
+    else if (act === 'close') closeStall(raid, 'closed');
+    else if (act === 'loan') { this.stallSel = v.rows.length; if (v.amount == null) stallAmount(raid, 1); }
+    this.stallKey = null;
+  }
+  // Desktop keys at the counter: arrows choose a row, Enter selects or confirms, Backspace goes back.
+  stallKeys(input) {
+    const raid = this.raid, v = raid && raid.stall && stallView(raid);
+    if (!v) return;
+    const list = this.stallRowsOf(v);
+    if (input.take('ArrowUp')) { this.stallSel = (this.stallSel + list.length - 1) % list.length; this.stallKey = null; }
+    if (input.take('ArrowDown')) { this.stallSel = (this.stallSel + 1) % list.length; this.stallKey = null; }
+    const loanRow = this.stallSel === list.length - 1;
+    if (loanRow && input.take('ArrowLeft')) this.stallAct('amt:-1');
+    if (loanRow && input.take('ArrowRight')) this.stallAct('amt:+1');
+    if (input.take('Backspace')) this.stallAct('back');
+    if (input.take('Enter') || input.take('NumpadEnter')) {
+      if (v.pending) this.stallAct('confirm');
+      else if (loanRow) this.stallAct(v.amount == null ? 'loan' : 'borrow');
+      else this.stallAct(list[this.stallSel].act);
+    }
   }
 
   // Right instrument: the class resource (doc 64, Package 2). Cells fill a three-part bar with a pip

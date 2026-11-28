@@ -24,6 +24,7 @@ import { CONTAINER_KINDS, containerPrompt, kindContents, searchNoise } from './c
 import { updateRoute } from './route.js';
 import { OPS, initOrders, updateOrders, ordersOnScan, ordersOnKill, ordersOnOpen, orderInteract, completeOrderInteract, ordersResult } from './contracts.js';
 import { initEvents, updateEvents, eventInteract, completeEventInteract, hasCurse } from './events.js';
+import { initClerk, updateClerk, clerkInteract, openStall, closeStall } from './clerk.js';
 import { JOB_REACH, initJobs, updateJobs, patientTick, jobInteract, completeJobInteract, exitInfo, flareInteract, fireFlare, radioIn, revealJobs } from './jobs.js';
 import { STEP, FLOOR_UNIT, FALL_HURT, FALL_SERIOUS, FALL_SHARE } from './world.js';
 import { controlHint, message } from '../i18n/index.js';
@@ -46,7 +47,7 @@ const HOLD_DIVE = 1.5, MAX_SLOPE = 3, STEP_FIRE = 0.25, SNAP_LANE = 0.9;
 const NO_INPUT = { mx: 0, mz: 0, aimX: 0, aimZ: 0, m1: false, m2: false, dodge: false, ult: false, scan: false, interact: false, quick1: false };
 
 export class Raid {
-  constructor({ world, seed = 1, classId = 'rifleman', tier = 1, gear = null, tree = {}, training = null, mode = 'raid', clockScale = 1, firstBossKill = true, signature = null, script = null, pack = null, paidMeds = [], drone = null, warning = 1, sectors = null, orders = null, lair = true }) {
+  constructor({ world, seed = 1, classId = 'rifleman', tier = 1, gear = null, tree = {}, training = null, mode = 'raid', clockScale = 1, firstBossKill = true, signature = null, script = null, pack = null, paidMeds = [], drone = null, warning = 1, sectors = null, orders = null, lair = true, clerk = null, deployId = null, lender = null }) {
     this.world = world.overlay();   // own grid: doors open in this raid only
     // Warning length (doc 64, Package 3): Normal 1.0, Longer 1.35, Longest 1.8.
     this.warnScale = warning;
@@ -57,6 +58,12 @@ export class Raid {
     const root = new Rng(seed).fork('raid');
     this.rSpawn = root.fork('spawn'); this.rLoot = root.fork('loot'); this.rAi = root.fork('ai'); this.rCombat = root.fork('combat');
     this.rEvent = root.fork('events'); this.rMeds = root.fork('medkits');
+    // The Margin Clerk's own stream (clerk.js): forks never advance the streams above.
+    this.rClerk = root.fork('clerk');
+    // The deployment this raid belongs to, and the hub account a Clerk's loan is written to
+    // ({ cash(), owed(), drawn(id), commit(record) }); both null outside a hub deployment.
+    this.deployId = deployId; this.lender = lender;
+    this.hits = 0;            // damage taken so far, counted: a hit closes the Clerk's counter
     // Sector Intel as committed at the hub (doc 21): fixed for this raid. No profile, no Intel.
     this.sectors = sectors || {};
     this.lair = lair;          // false until Command has opened the Reliquary (doc 21's gate)
@@ -111,6 +118,7 @@ export class Raid {
     };
     this.initPack(pack, paidMeds);
     initOrders(this, this.pendingOrders);
+    initClerk(this, clerk);
     this.drone = drone;       // insurance drone type assigned at the hub, or null (doc 62)
     this.taken = 0;           // health lost to hits: it wears the body piece (doc 63)
     this.kills = 0; this.elites = 0; this.civKills = 0; this.searched = 0; this.intel = 0;
@@ -151,7 +159,7 @@ export class Raid {
 
   // ---- events ----
   emit(e) { this.events.push(e); }
-  banner(title, sub = '', col = '#fff') { this.emit({ t: 'banner', title, sub, col }); }
+  banner(title, sub = '', col = '#fff') { this.bannerAt = this.time; this.emit({ t: 'banner', title, sub, col }); }
   relay(text) { this.emit({ t: 'relay', text }); }
   toast(text, col = '#cfe', icon = '') { this.emit({ t: 'toast', text, col, icon }); }
   sfx(name, x, z) { this.emit({ t: 'sfx', name, x, z }); }
@@ -502,6 +510,7 @@ export class Raid {
     const p = this.player;
     if (p.dead || p.invuln || this.over || amount <= 0) return;
     if (this.noLethal) amount = Math.min(amount, Math.max(0, p.hp - 1));
+    this.hits++;
     p.hp -= amount;
     if (p.hp <= 0) { p.hp = 0; this.finish('dead'); }
   }
@@ -965,6 +974,7 @@ export class Raid {
       }
       return false;
     }
+    this.hits++;
     // Venom susceptibility: a fresh hit (not a pool or the drain) lands 25% harder (start).
     if (p.vSusT > 0 && !o.area) amount *= 1.25;
     amount *= 1 - p.dr;
@@ -1289,6 +1299,7 @@ export class Raid {
     if (this.script) this.script.update(this, dt, input);
     updateJobs(this, dt);
     updateEvents(this, dt);
+    updateClerk(this, dt, input);
     updateOrders(this, dt);
     updateRoute(this, dt);
     if (this.scanFx) this.scanFx.t += dt;
@@ -2102,6 +2113,8 @@ export class Raid {
     if (job && job.dist - JOB_REACH < bd) { bd = Math.max(0, job.dist - JOB_REACH); best = job; }
     const ev = eventInteract(this);
     if (ev && ev.dist - 0.6 < bd) { bd = Math.max(0, ev.dist - 0.6); best = ev; }
+    const clerk = clerkInteract(this);
+    if (clerk && clerk.dist - 0.6 < bd) { bd = Math.max(0, clerk.dist - 0.6); best = clerk; }
     const node = orderInteract(this);
     if (node && node.dist - 0.6 < bd) { bd = Math.max(0, node.dist - 0.6); best = node; }
     for (const bi of near) for (const poi of w.blocks[bi].pois) {
@@ -2441,8 +2454,9 @@ export class Raid {
     if (!input.interact) this.interactHold = false;
     const fresh = !this.interactHold || (it.type !== 'take' && it.type !== 'swap' && it.type !== 'station');
     if (input.interact && can && fresh) {
-      // Reinforcements pause while the operator is committed to an interaction.
-      this.holding = true;
+      // Reinforcements pause while the operator is committed to an interaction; browsing the
+      // Margin Clerk's counter never pauses them.
+      this.holding = it.type !== 'clerk';
       this.interactT += dt;
       if (it.type === 'container' && it.st.locked && this.interactT - dt <= 0) { this.noise(it.c.x, it.c.z, searchNoise(it.c, it.st)); this.sfx('open', it.c.x, it.c.z); }
       if (it.type === 'terminal' && Math.floor(this.interactT) !== Math.floor(this.interactT - dt)) this.noise(p.x, p.z, 22);
@@ -2505,6 +2519,7 @@ export class Raid {
       case 'extract': this.jobs.exit = it.poi.name; this.finish('extracted'); break;
       case 'job': completeJobInteract(this, it); break;
       case 'event': completeEventInteract(this, it); break;
+      case 'clerk': openStall(this, it.ev); break;
       case 'order': completeOrderInteract(this, it); break;
       case 'flare': fireFlare(this); break;
       case 'boss': it.st.used = true; startBoss(this); break;
@@ -2600,6 +2615,8 @@ export class Raid {
   // { name, desc, tag, col, glyph }.
   offerChoice(title, ids, onPick, cards = null) {
     if (!ids.length) return;
+    // A card choice holds the simulation still: it dismisses the Clerk's counter first.
+    closeStall(this, 'paused');
     this.choice = { title, ids, onPick, cards };
     this.emit({ t: 'choice' });
   }
@@ -2614,6 +2631,7 @@ export class Raid {
   finish(outcome) {
     if (this.over) return;
     const p = this.player;
+    closeStall(this, 'over');
     this.over = true;
     p.dead = outcome !== 'extracted';
     const value = this.carryValue();
@@ -2643,6 +2661,9 @@ export class Raid {
       zmax: this.zmax, nl: this.nl, clock: this.clock, seconds: this.time, searched: this.searched,
       contracts: this.contracts.map((c) => ({ label: c.label, done: c.have >= c.need })),
       orders: done.orders, events: this.evts.done,
+      // A Margin Clerk loan is settled by the profile once for this deployment, on any ending.
+      deployId: this.deployId, loan: this.clerk && this.clerk.loan ? { ...this.clerk.loan } : null,
+      clerk: this.clerk ? { on: this.clerk.on, shown: this.clerk.shown, log: this.clerk.log.slice() } : null,
     };
     this.emit({ t: 'over', outcome });
     this.sfx(extracted ? 'win' : 'lose');

@@ -33,6 +33,10 @@ export function newProfile() {
     medStock: {}, medOrder: [],
     drones: { courier: 0, hauler: 0 }, drone: null,   // owned insurance drones and the one assigned
     pendingLift: null,     // a death's frozen cargo waiting for the player to pack the drone bay
+    // Margin Clerk loans (clerk.js): each draw recorded before its Credits are spent, settled
+    // once per deployment. cashOwed is an unpaid remainder that later Cash clears first; settled
+    // lists recent deployments whose result has been applied, so none is applied twice.
+    loans: [], cashOwed: 0, settled: [],
     stats: { raids: 0, extractions: 0, deaths: 0, kills: 0, elites: 0, bossKills: 0, bestValue: 0 },
     tutorial: { annex: false, sold: 0, processed: false, equipped: false, enhanced: false, rerolled: false, classPicked: false, tierPicked: false, done: false },
     lastDebrief: null,
@@ -63,6 +67,9 @@ function withDefaults(p) {
   if (!p.drones) p.drones = { courier: 0, hauler: 0 };
   if (!('drone' in p)) p.drone = null;
   if (!('pendingLift' in p)) p.pendingLift = null;
+  if (!Array.isArray(p.loans)) p.loans = [];
+  if (!Number.isInteger(p.cashOwed) || p.cashOwed < 0) p.cashOwed = 0;
+  if (!Array.isArray(p.settled)) p.settled = [];
   // A save from before class levels opens with every class at level 1; records are checked on load.
   p.classes = cleanClasses(p.classes);
   return withOps(p);
@@ -128,8 +135,9 @@ export function sellItem(p, uid) {
   if (p.pack === uid) p.pack = null;
   if (it.kind === 'pack') delete p.packNotice;
   p.cash += cash;
+  const cleared = payOwed(p);
   if (it.tutorial && it.kind === 'loot') p.tutorial.sold++;
-  return { ok: true, cash };
+  return cleared ? { ok: true, cash, cleared } : { ok: true, cash };
 }
 
 // Process = appraise plus decontaminate in one action (doc 15, overrides).
@@ -303,7 +311,7 @@ export function raidLoadout(p) {
 export function commitDeparture(p, storage) {
   const { pack, paidMeds } = raidLoadout(p), medStock = { ...p.medStock };
   for (const id of paidMeds) if (--medStock[id] === 0) delete medStock[id];
-  const changes = { medStock, medOrder: [], pack: null, packNotice: null, stash: pack ? p.stash.filter((it) => it !== pack) : p.stash };
+  const changes = { medStock, medOrder: [], pack: null, packNotice: null, loanNotice: null, stash: pack ? p.stash.filter((it) => it !== pack) : p.stash };
   saveProfile(storage, { ...p, ...changes });
   Object.assign(p, changes);
 }
@@ -531,6 +539,8 @@ export function syncHubTutorial(p) {
 // cargo, `choose` leaves the lift to the player (p.pendingLift, settled by resolveLift);
 // otherwise the headless default lifts at once.
 export function applyRaidResult(p, res, { choose = false } = {}) {
+  // A deployment's ending is applied once: a replayed end callback changes nothing.
+  if (res.deployId && p.settled?.includes(res.deployId)) return p.lastDebrief;
   const before = totalRating(p);
   if (res.mode === 'tutorial') {
     p.tutorial.annex = true;
@@ -581,7 +591,89 @@ export function applyRaidResult(p, res, { choose = false } = {}) {
   for (const it of res.inv) p.stash.push(it);
   const packStatus = settlePack(p, res);
   const wear = applyWear(p, res);
-  p.lastDebrief = { ...res, packStatus, inv: undefined, cargo: undefined, kept: res.inv.length, lifted: [], droneCredits, cashGain, wear, classXp, ops, ratingBefore: before, ratingAfter: totalRating(p) };
+  // The ordinary result first; then an earlier remainder, then this deployment's Clerk loan.
+  const owedCleared = payOwed(p);
+  const loan = res.deployId ? settleLoans(p, res.deployId, res.outcome === 'extracted' ? 'extracted' : 'death') : null;
+  markSettled(p, res.deployId);
+  p.lastDebrief = { ...res, packStatus, inv: undefined, cargo: undefined, kept: res.inv.length, lifted: [], droneCredits, cashGain, owedCleared, loan, wear, classXp, ops, ratingBefore: before, ratingAfter: totalRating(p) };
   if (p.pendingLift && !choose) resolveLift(p);
   return p.lastDebrief;
+}
+
+// ---- Margin Clerk loans (clerk.js; DESIGN-MYSTERY-MERCHANT) ----
+// Owner's ratios: a draw of L Credits needs 100 x L banked Cash and costs 10 x L Cash. The record
+// is written before the raid may spend the Credits; settlement debits once per deployment.
+export const LOAN_GATE = 100, LOAN_REPAY = 10;
+const SETTLED_KEEP = 40;
+// Unpaid Clerk Cash is cleared by the next Cash that arrives, before anything else spends it.
+export function payOwed(p) {
+  if (!(p.cashOwed > 0) || !(p.cash > 0)) return 0;
+  const paid = Math.min(p.cash, p.cashOwed);
+  p.cash -= paid; p.cashOwed -= paid;
+  return paid;
+}
+function markSettled(p, deployId) {
+  if (!deployId) return;
+  p.settled ??= [];
+  if (!p.settled.includes(deployId)) p.settled.push(deployId);
+  if (p.settled.length > SETTLED_KEEP) p.settled.splice(0, p.settled.length - SETTLED_KEEP);
+}
+export const deploymentLoan = (p, deployId) => (p.loans || []).find((l) => l.deployment === deployId) || null;
+// Check a draw against the bank as it stands. Nothing is written.
+export function loanIssue(p, rec) {
+  if (!rec || !rec.deployment || !rec.draw || !Number.isInteger(rec.principal) || rec.principal < 1) return 'Not a loan';
+  if (rec.due !== LOAN_REPAY * rec.principal || rec.credits !== rec.principal) return 'Terms do not match';
+  if (deploymentLoan(p, rec.deployment) || (p.settled || []).includes(rec.deployment)) return 'One draw per raid';
+  if (p.cashOwed > 0) return 'Cash is still owed';
+  if (p.cash < LOAN_GATE * rec.principal) return 'Not enough Cash in the bank';
+  return null;
+}
+// Add the draw to the profile and save it. On a failed write the profile is left as it was and
+// the raid must not release the Credits.
+export function recordLoan(p, rec, storage) {
+  if (loanIssue(p, rec)) return false;
+  const loans = [...(p.loans || []), { ...rec, settled: null }];
+  try { saveProfile(storage, { ...p, loans }); } catch { return false; }
+  p.loans = loans;
+  return true;
+}
+// The hub account a raid borrows against: read-only views of the bank and one write.
+export function lenderFor(p, storage, deployId) {
+  return {
+    deployId,
+    cash: () => p.cash, owed: () => p.cashOwed || 0,
+    drawn: (id) => !!deploymentLoan(p, id),
+    commit: (rec) => rec.deployment === deployId && recordLoan(p, rec, storage),
+  };
+}
+// Debit what this deployment owes from the Cash there is; any remainder is stored as Cash owed.
+export function settleLoans(p, deployId, how) {
+  const L = (p.loans || []).find((l) => l.deployment === deployId && !l.settled);
+  if (!L) return null;
+  const paid = Math.min(Math.max(0, p.cash), L.due), outstanding = L.due - paid;
+  p.cash -= paid;
+  p.cashOwed = (p.cashOwed || 0) + outstanding;
+  L.settled = { how, paid, outstanding };
+  return { principal: L.principal, due: L.due, paid, outstanding, how };
+}
+// At profile load: a recorded draw whose raid never reported (a closed tab) is an abandoned raid.
+// The same debt is settled, with no raid rewards and no second grant of Credits.
+export function settleAbandoned(p) {
+  const out = [];
+  for (const L of p.loans || []) {
+    if (L.settled) continue;
+    payOwed(p);
+    const r = settleLoans(p, L.deployment, 'abandoned');
+    markSettled(p, L.deployment);
+    if (r) out.push(r);
+  }
+  if (out.length) {
+    const r = out[out.length - 1];
+    p.loanNotice = r.outstanding
+      ? message('Margin Clerk: an abandoned raid was settled. {paid} Cash paid, {outstanding} outstanding.', r)
+      : message('Margin Clerk: an abandoned raid was settled. {paid} Cash paid.', r);
+  }
+  // Old settled records are trimmed so the profile does not grow without end.
+  if (p.loans.length > SETTLED_KEEP) p.loans = p.loans.filter((l) => !l.settled).concat(p.loans.filter((l) => l.settled).slice(-SETTLED_KEEP));
+  return out;
 }

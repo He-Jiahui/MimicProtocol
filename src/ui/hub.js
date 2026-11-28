@@ -302,7 +302,9 @@ export function nextStation(p) {
 }
 const balances = (p) => {
   const guided = hubTutorialActive(p), b = (v, sym) => `${guided ? '∞' : v}${sym}`;
-  return `<span class="res">${t('Cash')} <b>${b(p.cash, '¤')}</b></span><span class="res">${t('Lab Samples')} <b>${b(p.samples, '⬢')}</b></span><span class="res">${t('Boss Cores')} <b>${b(p.cores, '◆')}</b></span>`;
+  // Cash still owed to the Margin Clerk is cleared by the next Cash received.
+  const owed = p.cashOwed > 0 ? `<span class="res" style="color:#ff9a8f">${t('Cash owed')} <b>${p.cashOwed}¤</b></span>` : '';
+  return `<span class="res">${t('Cash')} <b>${b(p.cash, '¤')}</b></span>${owed}<span class="res">${t('Lab Samples')} <b>${b(p.samples, '⬢')}</b></span><span class="res">${t('Boss Cores')} <b>${b(p.cores, '◆')}</b></span>`;
 };
 // The strip shown while walking the hall: stock, the operator, and where the checklist points.
 export function hubBar(game) {
@@ -310,7 +312,7 @@ export function hubBar(game) {
   return `<div class="frameTitle">${t('COMMAND HUB')}</div><div class="hubRes">${balances(p)}</div>
     <div class="hubWho">${upper(CLASSES[p.classId].name)} · ${t('Tier {tier}', { tier: p.tier })} · ${t('Gear Rating')} ${totalRating(p)}</div>
     <div class="hubNext">${next ? `▶ ${t(next.label)}` : t(hubReady(p) ? 'Ready. The Deployment Lift is in the north wall.' : 'Speak to Relay.')}</div>
-    ${next ? '' : `<div class="hubOp">${pinnedLine(p)}</div>`}`;
+    ${next ? '' : `<div class="hubOp">${pinnedLine(p)}</div>`}${p.loanNotice ? `<div class="hubOp" style="color:#ff9a8f">${t(p.loanNotice)}</div>` : ''}`;
 }
 
 const statLine = (a, b) => `<div class="statline"><span>${t(a)}</span><span>${b}</span></div>`;
@@ -695,6 +697,19 @@ function ending(d, line) {
   return out.join('');
 }
 
+// A Margin Clerk loan is repaid apart from the raid's own payout, and shown apart from it.
+const netCash = (d) => d.cashGain - (d.loan ? d.loan.paid : 0) - (d.owedCleared || 0);
+function clerkLines(d, line) {
+  if (!d.loan && !d.owedCleared) return '';
+  const out = [line('Raid payout', `${d.cashGain >= 0 ? '+' : ''}${d.cashGain}¤`)];
+  if (d.owedCleared) out.push(line('Earlier Cash owed, cleared', `-${d.owedCleared}¤`, '#e0453f'));
+  if (d.loan) {
+    out.push(line(t('Margin Clerk loan: {credits} Credits, repaid ×10', { credits: d.loan.principal }), `-${d.loan.paid}¤`, '#e0453f'));
+    if (d.loan.outstanding) out.push(line('Margin Clerk', t('{paid} paid, {outstanding} outstanding', d.loan), '#e0453f'));
+  }
+  return out.join('');
+}
+
 // Class experience is kept on any ending: what this raid paid and any level it reached.
 function classXpLines(d, line) {
   const x = d.classXp;
@@ -736,7 +751,8 @@ export function showDebrief(game, d) {
       ${d.bossCash ? line('Matron bounty', `+${d.bossCash}¤`, '#6fe08a') : ''}
       ${d.penalty ? line(`${t('Civilian penalty')} (${d.civKills})`, `-${d.penalty}¤`, '#e0453f') : ''}
       ${win && (d.samples || d.cores) ? line('Lab Samples / Boss Cores', `+${d.samples}⬢  +${d.cores}◆`) : ''}
-      <div style="margin:10px 0 2px" class="statline"><span>${t('Cash change')}</span><span class="big">${d.cashGain >= 0 ? '+' : ''}${d.cashGain}¤</span></div>
+      ${clerkLines(d, line)}
+      <div style="margin:10px 0 2px" class="statline"><span>${t('Cash change')}</span><span class="big">${netCash(d) >= 0 ? '+' : ''}${netCash(d)}¤</span></div>
       ${(d.wear || []).map((w) => line(t('Wear: {slot}', { slot: t(SLOT_LABEL[w.slot]) }), `${w.from} → ${w.to}${wearNote({ cond: w.to }) ? ` · ${wearNote({ cond: w.to })}` : ''}`, w.to <= 25 ? '#e0453f' : '')).join('')}
       ${line('Gear Rating', `${d.ratingAfter}${p.stash.some((i) => i.kind === 'gear') ? ` · ${t('new gear is waiting in the stash')}` : ''}`)}
       ${classXpLines(d, line)}
