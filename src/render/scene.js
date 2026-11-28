@@ -11,6 +11,7 @@ import { MAX_LIGHTS, MAX_BLOBS, GO } from './shaders.js';
 import { INST_FLOATS, SHAPE, SHAPE_COUNT, MAT } from '../sim/world.js';
 import { SUB } from '../sim/emit.js';
 import { routeAhead } from '../sim/route.js';
+import { BROOD, webVisible } from '../sim/brood.js';
 import { exitInfo } from '../sim/jobs.js';
 import { EVENT, EVENT_COL } from '../sim/events.js';
 import { OPS } from '../sim/contracts.js';
@@ -767,6 +768,15 @@ export class Scene {
     const J = raid.jobs;
     if (!J) return;
     const amber = [1.0, 0.72, 0.25], green = [0.3, 1.0, 0.55];
+    if (raid.nest) for (const s of raid.nest.sites) {
+      if (Math.hypot(s.x - this.px, s.z - this.pz) > 90) continue;
+      onFloor(s.x, s.z);
+      const a = s.sweep?.angle ?? s.bearing ?? 0, col = [0.42, 0.85, 0.95];
+      this.box(s.x, 0.6, s.z, 1.1, 1.2, 0.85, 0, P, [0.18, 0.21, 0.23], 0, ARM);
+      this.box(s.x, 1.32, s.z, 1.5, 0.18, 0.28, -a, P, col, 0.55);
+      if (!s.taken) this.box(s.x, 0.85, s.z + 0.48, 0.24, 0.32, 0.18, 0, P, amber, 0.6);
+      if (s.sweep || s.bearing !== null) this.ring(s.x, s.z, 11, col, 1.5, 0.9, 0.2, Math.PI / 14, a);
+    }
     for (const j of J.list) {
       if (j.state === 'hidden') continue;
       onFloor(j.x, j.z);
@@ -1352,8 +1362,10 @@ export class Scene {
       }
       case 'sac': {
         // Brood sac: a low swollen bladder on the paving, veined and slowly pulsing, held by threads.
-        const pulse = 1 + Math.sin(t * 2.6 + e.id) * 0.08;
+        const pulse = 1 + Math.sin(t * (e.silk === 'egg' ? 3 + 18 / (1 + e.hatch) : 2.6) + e.id) * 0.08;
+        if (e.silk === 'hanger') this.wseg(e.x, 0.6, e.z, e.x, (this.raidRef.bossArena?.railY || 8) - this.by, e.z, 0.06, P, [0.82, 0.76, 0.65], 0.7, FAB, CYL);
         this.begin(e.x, e.z, e.id);
+        if (e.silk === 'egg') for (const side of [-1, 1]) this.blob(side * 0.48, 1.0, 0, 0.52, 1.25 * pulse, 0.52, O, [0.93, 0.72, 0.42], 1.1);
         this.blob(0, 0.45 * pulse, 0, 1.5 * pulse, 0.95 * pulse, 1.3 * pulse, O, col, 1.2 + hf, sd);
         this.blob(0, 0.5 * pulse, 0, 0.9 * pulse, 0.6 * pulse, 0.8 * pulse, E, col, 1.4 + Math.sin(t * 2.6 + e.id) * 0.6);
         for (let k = 0; k < 4; k++) this.seg(Math.cos(k * 1.57) * 0.5, 0.3, Math.sin(k * 1.57) * 0.5, Math.cos(k * 1.57) * 1.3, 0, Math.sin(k * 1.57) * 1.3, 0.08, O, dark, 0.6, sd + k * 0.1, CAPSULE, 0.03);
@@ -1959,6 +1971,7 @@ export class Scene {
       // A body aloft is drawn at its height; a flier draws its own height over its shadow.
       this.by = e.ay !== undefined && !e.flier ? e.ay : H ? this.sfy(e.x, e.z, e.fy) : 0;
       this.drawEnemy(e, t);
+      if (e.broodLink && !e.broodLink.dead) this.wseg(e.x, 1.1, e.z, e.broodLink.x, 0.9, e.broodLink.z, 0.055, E, [0.95, 0.7, 0.32], 1.6, FAB, CYL);
     }
     // The freshly dead: they buckle, topple and sink.
     for (let i = this.ghosts.length - 1; i >= 0; i--) {
@@ -2133,8 +2146,17 @@ export class Scene {
       }
     }
     this.by = 0;
-    if (raid.bossArena && raid.bossArena.sealed) {
-      const A = raid.bossArena; onFloor(A.x, A.z);
+    for (const w of raid.boss?.webs || []) {
+      if (!webVisible(w)) continue;
+      onFloor(w.x, w.z);
+      const col = w.seen > 0 ? [0.25, 0.92, 1] : [0.72, 0.8, 0.85], r = BROOD.webR;
+      this.ring(w.x, w.z, r, col, 1.4, 0.93, 0.12);
+      for (let k = 0; k < 3; k++) { const dx = Math.cos(k * Math.PI / 3) * r, dz = Math.sin(k * Math.PI / 3) * r;
+        this.streak(w.x - dx, 0.12, w.z - dz, w.x + dx, 0.12, w.z + dz, 0.065, col, 0.9); }
+      this.by = 0;
+    }
+    if (raid.bossArena?.sealed || (raid.nest && !raid.nest.opened)) {
+      const A = raid.bossArena || raid.world.boss; onFloor(A.x, A.z);
       // The works' gate webs over: a curtain of lit strands from lintel to floor. (A bare arena keeps its ring.)
       if (A.gate) for (let k = -3; k <= 3; k++) { const gx = A.gate.x + k * A.gate.w / 3.4; this.streak(gx, 0, A.gate.z + 0.4, gx + Math.sin(k * 2.3 + t) * 0.5, 5.2, A.gate.z + 0.4, 0.3, [1, 0.3, 0.2], 0.7 + 0.25 * Math.sin(t * 5 + k)); }
       else this.ring(A.x, A.z, A.r, [1, 0.3, 0.2], 1.6 + 0.4 * Math.sin(t * 5), 0.985, 0);

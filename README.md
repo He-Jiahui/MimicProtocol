@@ -138,18 +138,20 @@ or bag, or pause. Menus scroll in either orientation.
 - **Field jobs and exits** (note 34, `src/sim/jobs.js`): a clinic escort, an evacuation van and
   a relay to hold on the quay, each paid in stars; a clean finish moves the horde's timer
   forward. The Dock Boat needs the relay, the Rail Platform keeps a timetable, the Rooftop
-  Dropship answers a flare; the Shelter Gate is always open.
+  Dropship answers a flare; dispatch clears exits after one field job or contract (hacking an Intel Terminal counts).
 - **Events** (note 20, `src/sim/events.js`): six anchors seeded for each raid, so the streets ask
   something different every night: a Swarm Siren, a Cursed Cache (five curses that last the
   raid), a Wager Terminal, a Reprinter, a Compactor and two shrines, plus a Supply Drop and a
   late Debris Fall. At most two run at once.
 - **Contracts and sectors** (note 21, `src/sim/contracts.js`): the district's five quarters each
   hold an Intel level that changes the next raid. Relay's board offers Survey, Instrument,
-  Purge and Hunt contracts that span raids and count only on extraction. The Matron's lair
-  stays dark until Old Town is surveyed and three Power Cells are home.
+  Purge and Hunt contracts that span raids and count only on extraction. Surveying Old Town
+  and banking three Power Cells powers the cable works and speeds the rite.
+  Each raid, bring three fittings to the works or scan three Null Spindles to open the inner entrance.
 - **The Matron's home** (note 45, `src/sim/works.js`): the Reliquary cable works, a 60 m winding
   hall with drum stands for cover and a bare strip down the middle. She swings between marked
-  landings on a strand from the crane rails and is out of reach while she hangs.
+  landings on a strand from the crane rails. Cut a hanging Yoke Sac to stagger her, scan hidden silk,
+  and break Bridle Eggs before they hatch or strengthen her brood.
 - **Command Hub** (`src/sim/hubworld.js`, `src/ui/hub.js`): a roofed hall walked in the raid's
   own views. Relay, the Threat Console, the Armory, the Containment Lab, the Quartermaster and
   the Barracks are staffed counters; talking to one opens that station's panel. The Deployment

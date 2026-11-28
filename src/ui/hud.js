@@ -8,6 +8,7 @@ import { HUD_ATLASES, icon, drawSignal } from './icons.js';
 import { assetUrl } from '../asset-source.js';
 import { clamp } from '../core/math.js';
 import { bodyTop } from '../render/scene.js';
+import { lateStreet, TRACE_SECONDS } from '../sim/pressure.js';
 import { jobLines } from '../sim/jobs.js';
 import { eventLines, CURSES } from '../sim/events.js';
 import { orderLines } from '../sim/contracts.js';
@@ -249,7 +250,7 @@ export class Hud {
     const x = (e.clientX - r.left) / r.width * w.size, z = (e.clientY - r.top) / r.height * w.size;
     const Z = ZONES[w.zoneAt(x, z)], T = TIERS[this.raid.tier];
     $('mapTip').textContent = t('{zone} {name}: health x{hp}  elite share {elite}%  loot x{loot}', {
-      zone: Z.label, name: t(Z.name), hp: (Z.hp * T.hp).toFixed(2), elite: Math.round((Z.elite + 0.12 * this.raid.nl + T.elite) * 100), loot: Z.loot.toFixed(1),
+      zone: Z.label, name: t(Z.name), hp: (Z.hp * T.hp).toFixed(2), elite: Math.round(this.raid.eliteShare(w.zoneAt(x, z)) * 100), loot: Z.loot.toFixed(1),
     });
   }
   toggleInv() {
@@ -292,7 +293,8 @@ export class Hud {
       const label = th.zone === 0 ? t('SHELTER · no pressure') : th.paused
         ? t('REINFORCEMENTS PAUSED · {alive} hostile', { alive: th.alive })
         : t('WAVE {wave} · next {seconds}s · {alive}/{target} hostile', { wave: th.wave, seconds: Math.ceil(th.nextWave), alive: th.alive, target: th.target });
-      this.set('threatLabel', 'text', label);
+      const trace = raid.traces.size ? t('Backtrace +{s}s', { s: raid.traces.size * TRACE_SECONDS }) : '';
+      this.set('threatLabel', 'text', [trace, lateStreet(raid) ? t('Elite watch') : '', label].filter(Boolean).join(' · '));
       this.set('threatFill', 'width', `${(clamp(th.target ? th.alive / th.target : 0, 0, 1) * 100).toFixed(0)}%`);
       this.set('threat', 'class', (th.nextWave < 3 || th.surgeIn < 6) && th.zone > 0 && !th.paused ? 'warn' : '');
     } else this.set('threat', 'class', 'hidden');
@@ -318,14 +320,14 @@ export class Hud {
     } else {
       this.show('objective', false); this.show('contracts', raid.contracts.length > 0);
       this.set('questTitle', 'text', t('CONTRACTS'));
-      this.set('contracts', 'html', raid.contracts.map((c) => `<div class="c${c.have >= c.need ? ' done' : ''}"><span>${t(c.label)}</span><span>${c.have}/${c.need}</span></div>`).join(''));
+      this.set('contracts', 'html', raid.contracts.map((c) => `<div class="c${c.have >= c.need ? ' done' : ''}"><span>${c.stars ? '★★★ ' : ''}${t(c.label)}</span><span>${c.have}/${c.need}</span></div>`).join(''));
     }
     // Field jobs: what each one asks, its state, and its meter while it runs (doc 34).
     const jobs = jobLines(raid);
     this.set('jobs', 'html', jobs.map((j) => `<div class="job ${j.state}"><div class="jh"><b>${t(j.name)}</b>${j.state === 'done' ? `<span class="stars">${'★'.repeat(j.stars)}${'☆'.repeat(3 - j.stars)}</span>` : j.state === 'failed' ? `<span class="stars bad">${t('FAILED')}</span>` : ''}</div>
-      <div class="jl">${t(j.line)}</div>${j.meter !== null ? `<div class="jm"><i style="width:${Math.round(j.meter * 100)}%"></i></div>` : ''}${j.state === 'known' ? `<div class="jt">${t(j.terms[0])}<br>${t(j.terms[1])}<br>${t('A clean finish brings the horde forward.')}</div>` : ''}</div>`).join(''));
+      <div class="jl">${t(j.line)}</div>${j.meter !== null ? `<div class="jm"><i style="width:${Math.round(j.meter * 100)}%"></i></div>` : ''}${j.state === 'known' ? `<div class="jt">${t(j.terms[0])}<br>${t(j.terms[1])}<br>${t('Three stars: Backtrace Levy +75s.')}</div>` : ''}</div>`).join(''));
     // Hub contracts carried into this raid (doc 21): what is done here, counted on extraction.
-    this.set('orders', 'html', orderLines(raid).map((o) => `<div class="c op${o.done ? ' done' : ''}"><span>${t(o.title)}${o.note ? ` <small>${t(o.note)}</small>` : ''}</span><span>${o.have}/${o.need}</span></div>`).join(''));
+    this.set('orders', 'html', orderLines(raid).map((o) => `<div class="c op${o.done ? ' done' : ''}"><span>${o.stars ? '★★★ ' : ''}${t(o.title)}${o.note ? ` <small>${t(o.note)}</small>` : ''}</span><span>${o.have}/${o.need}</span></div>`).join(''));
     // Events that are running (doc 20): the same tracker, one block each.
     this.set('events', 'html', eventLines(raid).map((e) => `<div class="job active"><div class="jh"><b>${t(e.name)}</b></div><div class="jl">${t(e.line)}</div>${e.meter !== null ? `<div class="jm"><i style="width:${Math.round(e.meter * 100)}%"></i></div>` : ''}<div class="jt">${t(e.terms[0])}</div></div>`).join(''));
     this.set('linkText', 'text', raid.links > 0 ? t('{count} RESONANCE LINK{plural} OPEN', { count: raid.links, plural: raid.links > 1 ? 'S' : '' }) : '');
@@ -388,7 +390,7 @@ export class Hud {
       this.set('bossName', 'text', `${upper(ENEMIES[B.e.kind].name)}  ·  ${t('PHASE {phase}', { phase: B.phase })}`);
       this.set('bossFill', 'width', `${(clamp(B.e.hp / B.e.maxHp, 0, 1) * 100).toFixed(1)}%`);
       this.set('bossPoiseFill', 'width', `${B.e.staggerT > 0 ? 100 : (clamp(B.poise / (B.e.maxHp * 0.07), 0, 1) * 100).toFixed(0)}%`);
-      this.set('bossHint', 'text', t(B.e.staggerT > 0 ? 'STAGGERED' : B.hint));
+      this.set('bossHint', 'text', t(B.e.staggerT > 0 ? 'STAGGERED' : B.swing ? 'Cut the Yoke Sac to drop her.' : B.rush ? 'Reel Run: step out of the amber lane.' : B.hint));
     }
     this.set('camHint', 'text', t(raid.mode === 'hub' ? '[WASD] walk · [E] talk · [V] view · [Esc] settings' : cam.shoulder ? '[V] top-down view' : '[V] shoulder view · [wheel] zoom · [M] map · [Tab] bag'));
     // Minimap (10 Hz is plenty).
@@ -436,6 +438,8 @@ export class Hud {
   // Matron's venom as three separate statuses: drain, slowed movement, susceptibility.
   statusChips(raid) {
     const p = raid.player, out = [];
+    if (p.webT > 0) out.push(['SILKBOUND', '#a6e1ff']);
+    if (p.vNumbT > 0) out.push(['NUMB GRIP', '#e6ad75']);
     if (p.sapT > 0) out.push(['SAPPED', '#b9a6ff']);
     if (p.vDrainT > 0) out.push([{ source: 'VENOM DRAIN x{count}', values: { count: p.vDrain } }, '#8dff5a']);
     if (p.vSlowT > 0) out.push(['SLOWED', '#7ad7ff']);
@@ -527,6 +531,7 @@ export class Hud {
       const x = s[0], y = s[1];
       if (x < -40 || x > W + 40 || y < -40 || y > H + 40) continue;
       if (hostile) {
+        if (e.silk) { g.font = '600 11px ui-monospace, monospace'; g.fillStyle = '#ffe5a3'; g.fillText(e.silk === 'egg' ? t('Bridle Egg · {s}s', { s: Math.ceil(e.hatch) }) : t('Yoke Sac'), x, y - 14); }
         if (e.hp < e.maxHp || e.elite) {
           const bw = e.elite ? 58 : e.kind === 'brute' ? 48 : 34;
           g.fillStyle = 'rgba(0,0,0,0.65)'; g.fillRect(x - bw / 2 - 1, y - 4, bw + 2, 6);

@@ -9,6 +9,7 @@ import { PUSH_OPEN, FORCE_TIME } from '../src/sim/doors.js';
 import { CONTAINER_KINDS, containerPrompt } from '../src/sim/containers.js';
 import { findRoute, routeTargets, setRoute, cycleRoute, routeAhead, ROUTE_EVERY } from '../src/sim/route.js';
 import { t } from '../src/i18n/index.js';
+import { openNest } from '../src/sim/nest.js';
 import { makeTutorial } from '../src/sim/tutorial.js';
 import { Rng } from '../src/core/rng.js';
 import { ZONES, ITEMS, ITEM_IDS, ENEMIES, ASPECTS, SLOTS, AUTO_CAP, ENEMY_HP, ENEMY_DMG, GEAR_AFFIX_IDS, stackStat, itemRarityWeights, enhanceCost, HOSTILE_CAP, SUMMON_CAP, RAID_SECONDS } from '../src/sim/data.js';
@@ -356,6 +357,7 @@ test('tutorial: a scripted operator clears stages A1 to A8', () => {
 test('boss: the Matron runs three phases and drops her package (22, 23 section 4)', () => {
   const raid = new Raid({ world: city, seed: 77, classId: 'rifleman', tier: 1, gear: gearStats(Object.fromEntries(SLOTS.map((s) => [s, starterItem(s)]))) });
   const p = raid.player, gate = city.pois.find((k) => k.type === 'boss');
+  openNest(raid, 'fix');
   p.x = gate.x; p.z = gate.z;
   raid.noLethal = true;
   run(raid, 3.3, { ...idle, interact: true });
@@ -386,6 +388,7 @@ test('boss: the Matron runs three phases and drops her package (22, 23 section 4
 test('boss: leaving before phase 2 resets the fight (22 commit rule)', () => {
   const raid = new Raid({ world: city, seed: 78 });
   const p = raid.player, gate = city.pois.find((k) => k.type === 'boss');
+  openNest(raid, 'fix');
   p.x = gate.x; p.z = gate.z; raid.noLethal = true;
   run(raid, 3.3, { ...idle, interact: true });
   assert.ok(raid.boss);
@@ -511,6 +514,7 @@ test('horde: waves start 8 s after leaving the Shelter and come at least 14 s ap
 
 test('interaction: a hit does not reset progress, and holding E pauses reinforcements', () => {
   const raid = new Raid({ world: city, seed: 14 });
+  raid.progress('intel');
   const p = raid.player, ex = city.extractions[0];
   p.x = ex.x + 1; p.z = ex.z; raid.zone = city.zoneAt(p.x, p.z);
   const hold = { ...idle, interact: true };

@@ -129,7 +129,7 @@ export class Minimap {
     // Contract work (doc 21): survey marks, sensor nodes and broods as diamonds; a known Power Cell as a dot.
     if (raid.ops) {
       ctx.strokeStyle = '#000'; ctx.lineWidth = 1;
-      for (const m of raid.ops.marks) {
+      for (const m of raid.ops.marks.concat(raid.nest && !raid.nest.opened ? raid.nest.sites.filter((s) => !s.taken || s.bearing === null) : [])) {
         if (m.done) continue;
         const a = X(m.x), b = Z(m.z), r = full ? 6 : 5;
         if (!full && (Math.abs(a - size / 2) > size / 2 + 6 || Math.abs(b - size / 2) > size / 2 + 6)) continue;
@@ -153,7 +153,7 @@ export class Minimap {
       ctx.stroke();
     }
     if (raid.jobs) for (const j of raid.jobs.list) {
-      if (j.state === 'hidden' || j.state === 'failed' || (j.state === 'done' && !(j.kind === 'van' && !j.gone))) continue;
+      if (j.state === 'failed' || (j.state === 'done' && !(j.kind === 'van' && !j.gone))) continue;
       if (!full && (Math.abs(X(j.x) - size / 2) > size / 2 + 6 || Math.abs(Z(j.z) - size / 2) > size / 2 + 6)) continue;
       const r = full ? 6 : 5, a = X(j.x), b = Z(j.z);
       ctx.fillStyle = j.state === 'done' ? '#52f08a' : '#ffd76a'; ctx.strokeStyle = '#000'; ctx.lineWidth = 1;

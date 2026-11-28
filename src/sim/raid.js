@@ -4,7 +4,7 @@
 import { Rng } from '../core/rng.js';
 import { clamp, angleDiff, dist } from '../core/math.js';
 import {
-  ZONES, TIERS, BANDS, ENEMIES, ELITE_KINDS, SCAN_ELITE_CHANCE, HOSTILE_CAP, AFFIXES, AFFIX_IDS, CLASSES, ITEMS, RARITY, MIMIC_SHARE, stackStat, stackChance,
+  ZONES, TIERS, BANDS, ENEMIES, ELITE_KINDS, SCAN_ELITE_CHANCE, AUTO_CAP, HOSTILE_CAP, AFFIXES, AFFIX_IDS, CLASSES, ITEMS, RARITY, MIMIC_SHARE, stackStat, stackChance,
   CLOCK_START, CLOCK_HOURS, RAID_SECONDS, SCAN_RANGE, SCAN_TIME, SCAN_COOLDOWN, PASSIVE_RANGE, EXTRACT_TIME, SUMMON_CAP,
   ENEMY_HP, ENEMY_DMG, ELITE_HP, ELITE_DMG, POCKETS, PACK_CHANCE, BROKER_SHARE, CREDIT_CASH, CARRY_FREE_KG, CHEST, LOW_TOP,
   LATENTS, DRONE_FIND,
@@ -15,6 +15,9 @@ import { castSkill, tickBarrage, witherCloudArea } from './skills.js';
 import { SUMMON_SHOTS, CLASS_RESOURCE, DODGE_REFUND, VENOM_DPS } from './skill-data.js';
 import { compileSkills } from './skill-build.js';
 import { raidXp, NO_TRAINING } from './progress.js';
+import { brokenBrood, scanWebs } from './brood.js';
+import { initNest, nestInteract, takeFitting, startSweep, updateSpindles, gateOffer, gatePoint, openNest, NEST_BRIEF } from './nest.js';
+import { recordTrace, lateStreet } from './pressure.js';
 import { startBoss, updateBoss, bossDamaged, bossKilled, sacBurst, arenaClamp } from './boss.js';
 import { updateHorde, hordeStrike, titanTick, updateRunItems, levelChoices } from './horde.js';
 import { flightPass, gunReaches, rosterStrike } from './roster.js';
@@ -61,7 +64,7 @@ export class Raid {
     this.rEvent = root.fork('events');
     // Sector Intel as committed at the hub (doc 21): fixed for this raid. No profile, no Intel.
     this.sectors = sectors || {};
-    this.lair = lair;          // false until Command has opened the Reliquary (doc 21's gate)
+    this.lair = lair;          // Command power speeds the rite; neither route needs a prior raid.
     this.time = 0;            // simulated seconds
     this.raidTime = 0;        // seconds of raid clock (scaled)
     this.clockScale = clockScale;
@@ -113,6 +116,7 @@ export class Raid {
     };
     this.initPack(pack);
     initOrders(this, this.pendingOrders);
+    this.nest = initNest(this);
     this.drone = drone;       // insurance drone type assigned at the hub, or null (doc 62)
     this.taken = 0;           // health lost to hits: it wears the body piece (doc 63)
     this.kills = 0; this.elites = 0; this.civKills = 0; this.searched = 0; this.intel = 0;
@@ -120,12 +124,12 @@ export class Raid {
     this.zone = world.zoneAt(this.player.x, this.player.z);
     this.cachePrice = 25;
     this.contracts = mode === 'raid' ? [
-      { id: 'elites', label: 'Kill 2 elites', need: 2, have: 0 },
+      { id: 'elites', stars: 3, label: 'Kill 2 elites', need: 2, have: 0 },
       { id: 'intel', label: 'Hack 1 Intel Terminal', need: 1, have: 0 },
       { id: 'search', label: 'Search 8 containers', need: 8, have: 0 },
     ] : [];
     // Horde director state.
-    this.pressT = 0; this.spawnAcc = 0; this.surgeT = 60; this.eliteT = 150; this.titanT = 300; this.aliveHostile = 0; this.aliveAmbient = 0;
+    this.traces = new Set(); this.pressT = 0; this.spawnAcc = 0; this.surgeT = 60; this.eliteT = 150; this.titanT = 300; this.aliveHostile = 0; this.aliveAmbient = 0;
     this.waveT = 8; this.waveN = 0; this.holding = false; this.pouncers = 0; this.enemyShots = 0; this.chargingMotes = 0;
     this.attackers = 0; this.divers = 0; this.pendingLevels = 0; this.autoPick = false; this.threat = { heat: 0, alive: 0, target: 0, surgeIn: 60, zone: 0 };
     this.budget = 12; this.dirT = 0; this.fieldT = 0; this.dotT = 0; this.links = 0; this.passive = 0;
@@ -148,6 +152,7 @@ export class Raid {
     this.computeField();
     if (mode === 'raid') {
       this.relay(controlHint('Relay: You are on the ground at the Shelter. Press C to scan. Mimics only turn when they sense you.', 'Relay: You are on the ground at the Shelter. Tap Scan. Mimics only turn when they sense you.'));
+      this.relay(NEST_BRIEF);
       this.banner('MERIDIAN SOUTH SECTOR', 'Dusk, 18:30. Curfew at 02:00.', ZONES[0].css);
     }
     if (script) script.start(this);
@@ -468,9 +473,10 @@ export class Raid {
   // A tick in a venom pool (doc 64, Package 3): three separate statuses, each with its own job
   // and none multiplying another. The drain stacks up to 5 and runs 4 s; the slow (to 70%) lasts
   // 2 s; the susceptibility (+25% from fresh hits) 3 s. All start values.
-  envenom() {
+  envenom(direct = false) {
     const p = this.player;
     p.vDrain = Math.min(5, p.vDrain + 1); p.vDrainT = 4;
+    if (direct) p.vNumbT = 3;
     p.vSlowT = 2; p.vSusT = 3;
   }
   // Harm that goes straight to health: no barrier, no reduction, no clean dodge.
@@ -794,7 +800,7 @@ export class Raid {
     amount *= (e.stagger || 1) * (1 + (e.vuln || 0) + (bonus && this.branded(e, o.spend) ? bonus : 0));
     // Mitigation: a facing plate takes most of a hit (the remainder is never zero).
     const guard = o.dot ? 0 : this.frontGuard(e, amount, o);
-    amount *= 1 - guard;
+    amount *= (1 - guard) * (e.broodLink && !e.broodLink.dead ? 0.75 : 1);
     // Armored: the plate takes half of a hit, never more than it has left; it regrows after 8 s.
     if (e.plate > 0) {
       const ab = Math.min(e.plate, amount * 0.5);
@@ -870,6 +876,7 @@ export class Raid {
     this.emit({ t: 'kill', x: e.x, z: e.z, y: e.ay, big, elite: !!e.elite || e.kind === 'matron', col: e.kind === 'spitter' ? [0.4, 1, 0.2] : e.kind === 'hollow' ? [1, 0.5, 0.1] : e.flier ? [0.75, 0.25, 1] : [1, 0.15, 0.55], body: { id: e.id, kind: e.kind, face: e.face, scale: e.scale, look: e.look, animT: e.animT, r: e.r, ay: e.ay, mode: e.mode } });
     this.sfx(big ? 'killbig' : 'kill', e.x, e.z);
     if (e.group && this.groups[e.group]) this.groups[e.group].alive--;
+    if (e.silk || e.kind === 'cyst') brokenBrood(this, e);
     if (e.noDrop) return;
     this.kills++;
     // Kills drop XP shards to collect (in a raid); elsewhere XP is granted at once.
@@ -896,8 +903,8 @@ export class Raid {
       // Blazing: fire burst on death, telegraphed.
       if (e.elite.includes('blazing')) this.enemyBlast(e.x, e.z, 4.2, this.warn(0.7), e.dmg * 1.2, AFFIXES.blazing.color);
     } else if (e.kind === 'titan') {
-      this.toast('Titan down', '#ffd76a', 'elite');
-      this.dropPickup('item', e.x, e.z, { id: rollRunItem(this.rLoot, this.quality(zone), 3) });
+      this.toast('Titan salvage: three stars. Collecting it adds 75s of Backtrace.', '#ffd76a', 'elite');
+      this.dropPickup('item', e.x, e.z, { id: rollRunItem(this.rLoot, this.quality(zone), 3), prize: 'titan:' + e.id });
       this.dropPickup('gear', e.x + 1, e.z, { item: rollGear(this.rLoot, { tier: this.tier, zone, nl: this.nl, source: 'elite' }) });
       this.dropPickup('med', e.x - 1, e.z);
     } else if (!ENEMIES[e.kind].structure && e.kind !== 'matron') {
@@ -961,9 +968,9 @@ export class Raid {
 
   // Telegraphed enemy area attack: a warning ring, then damage if the player is inside.
   enemyBlast(x, z, r, delay, dmg, col = [1, 0.15, 0.1], o = {}) {
-    const a = this.addArea({ kind: 'tele', x, z, r, life: delay, col, half: o.half || 0, angle: o.angle || 0 });
+    const a = this.addArea({ kind: 'tele', x, z, r, life: delay, col, cancel: o.cancel, encounter: o.encounter, half: o.half || 0, angle: o.angle || 0 });
     a.end = () => {
-      if (o.cancel && o.cancel()) return;
+      if ((o.encounter && (this.boss !== o.encounter || !o.encounter.active)) || (o.cancel && o.cancel())) return;
       const p = this.player;
       this.emit({ t: 'explode', x, z, r, col, shake: o.shake ?? 0.2 });
       this.sfx('blast', x, z);
@@ -972,7 +979,7 @@ export class Raid {
       // A blast on one level does not reach a terrace above it or a quay below.
       if (inside && this.world.hasHeight) inside = Math.abs(this.world.floorAt(x, z) - this.bodyY(p)) <= 2;
       if (inside) { const hit = this.damagePlayer(dmg, x, z); if (hit && o.onHit) o.onHit(); }
-      if (o.pool) this.addArea({ kind: 'pool', x, z, r: r * 0.8, life: o.pool, col: [0.5, 1, 0.2], owner: 'enemy', dps: dmg * 0.25, venom: !!o.venom });
+      if (o.pool) this.addArea({ kind: 'pool', x, z, r: r * 0.8, life: o.pool, encounter: o.encounter, col: [0.5, 1, 0.2], owner: 'enemy', dps: dmg * 0.25, venom: !!o.venom });
       if (o.after) o.after();
     };
     return a;
@@ -1057,7 +1064,7 @@ export class Raid {
   }
   // Roosts (doc 33): from the Hot zone on, after three minutes under pressure, the director seats
   // a Shrike or two on roosts 24 to 50 m out (start values).
-  roost() {
+  roost(room = 2) {
     const p = this.player, w = this.world, n = w.n;
     let alive = 0;
     for (const e of this.enemies) if (!e.dead && e.kind === 'shrike') alive++;
@@ -1072,11 +1079,11 @@ export class Raid {
       }
     }
     let made = 0;
-    const want = Math.min(cands.length, 3 - alive, this.rSpawn.chance(0.5) ? 2 : 1);
+    const want = Math.min(room, cands.length, 3 - alive, this.rSpawn.chance(0.5) ? 2 : 1);
     for (let i = 0; i < want; i++) {
       const k = cands.splice(this.rSpawn.int(cands.length), 1)[0];
       const elite = this.rSpawn.chance(this.eliteShare(w.zoneAt(k.x, k.z)) * 0.5) ? this.rollAffixes(false, k) : null;
-      this.spawnEnemy('shrike', k.x, k.z, { perch: k, elite });
+      this.spawnEnemy('shrike', k.x, k.z, { perch: k, elite }).fromWave = true;
       made++;
     }
     return made;
@@ -1097,7 +1104,7 @@ export class Raid {
     if (affixes.includes('armored')) e.plate = e.maxHp * 0.2;
     e.affT = this.rAi.range(2, 5); e.hiveT = e.affT;
   }
-  eliteShare(zone) { return ZONES[zone].elite + 0.12 * this.nl + this.T.elite; }
+  eliteShare(zone) { return ZONES[zone].elite + 0.12 * this.nl + this.T.elite + (lateStreet(this) ? 0.10 : 0); }
 
   spawnPack(cx, cz, kinds, o = {}) {
     const out = [];
@@ -1270,6 +1277,7 @@ export class Raid {
     if (this.boss) updateBoss(this, dt);
     if (this.script) this.script.update(this, dt, input);
     updateJobs(this, dt);
+    updateSpindles(this, dt);
     updateEvents(this, dt);
     updateOrders(this, dt);
     updateRoute(this, dt);
@@ -1315,14 +1323,16 @@ export class Raid {
   // ---- player ----
   updatePlayer(dt, input) {
     const p = this.player, w = this.world;
-    for (const k in p.cd) if (p.cd[k] > 0) p.cd[k] = Math.max(0, p.cd[k] - dt);
+    for (const k in p.cd) if (p.cd[k] > 0) p.cd[k] = Math.max(0, p.cd[k] - dt * (k === 'm1' && p.vNumbT > 0 ? 0.7 : 1));
     p.iframes = Math.max(0, p.iframes - dt); p.hurtT = Math.max(0, p.hurtT - dt); p.dodgeT = Math.max(0, p.dodgeT - dt);
     p.swingT = Math.max(0, p.swingT - dt); p.slowT = Math.max(0, p.slowT - dt); p.comboT = Math.max(0, p.comboT - dt);
     if (p.comboT <= 0) p.combo = 0;
     if (!p.hidden) p.face = Math.atan2(input.aimZ - p.z, input.aimX - p.x);
     // Slows never multiply each other: the strongest one applies (acid 0.6, venom 0.7, a lurker's sap 0.8).
+    if (p.webT > 0) p.webT = Math.max(0, p.webT - dt);
+    if (p.vNumbT > 0) p.vNumbT = Math.max(0, p.vNumbT - dt);
     if (p.sapT > 0) p.sapT = Math.max(0, p.sapT - dt);
-    let speed = p.speed * p.loadMul * Math.min(p.slowT > 0 ? 0.6 : 1, p.sapT > 0 ? 0.8 : 1, p.vSlowT > 0 ? 0.7 : 1) * (p.channel ? p.channel.moveMul : 1);
+    let speed = (p.webT > 0 ? 0 : p.speed) * p.loadMul * Math.min(p.slowT > 0 ? 0.6 : 1, p.sapT > 0 ? 0.8 : 1, p.vSlowT > 0 ? 0.7 : 1) * (p.channel ? p.channel.moveMul : 1);
     if (p.dash) {
       const d = p.dash;
       const step = Math.min(dt, d.t);
@@ -1416,7 +1426,7 @@ export class Raid {
     if (p.dead) return;
     if (p.channel) tickBarrage(this, p, dt);
     if (p.hidden) return;
-    if (input.dodge && p.cd.s <= 0 && !p.dash) { castSkill(this, 's', input); this.emit({ t: 'skill', slot: 's' }); }
+    if (input.dodge && !(p.webT > 0) && p.cd.s <= 0 && !p.dash) { castSkill(this, 's', input); this.emit({ t: 'skill', slot: 's' }); }
     if (p.dash) return;
     this.lastInput = input;
     // A fresh M2 press (not a held button) is what spends a Rifleman cell.
@@ -1444,6 +1454,7 @@ export class Raid {
     this.scanFx = { x: p.x, z: p.z, t: 0 };
     this.sfx('scan');
     ordersOnScan(this);
+    startSweep(this); scanWebs(this);
     let links = 0, humans = 0, promoted = 0;
     for (const e of this.enemies) {
       if (e.dead || dist(e.x, e.z, p.x, p.z) > SCAN_RANGE) continue;
@@ -1821,7 +1832,7 @@ export class Raid {
     // A three-affix elite can have both clocks: firing orbs must not starve its brood.
     e.hiveT -= dt;
     if (e.hiveT <= 0 && e.elite.includes('hivebound') && e.hiveKids < 6) {
-      const count = Math.min(2, 6 - e.hiveKids, HOSTILE_CAP - this.hostileCount());
+      const count = Math.min(2, 6 - e.hiveKids, (e.fromWave ? AUTO_CAP : HOSTILE_CAP) - this.hostileCount());
       if (count <= 0) { e.hiveT = 1; return; }
       for (let k = 0; k < count; k++) {
         const s = this.world.randomFree(this.rSpawn, e.x, e.z, 1, 3, 0.6) || e;
@@ -1957,6 +1968,7 @@ export class Raid {
     const p = this.player, list = this.areas;
     for (let i = list.length - 1; i >= 0; i--) {
       const a = list[i];
+      if (a.cancel && a.cancel()) { list.splice(i, 1); continue; }
       a.t += dt;
       if (a.follow && !a.follow.dead) { a.x = a.follow.x; a.z = a.follow.z; if (a.fy !== undefined) a.fy = this.bodyY(a.follow); }
       if (a.kind !== 'tele') {
@@ -2049,7 +2061,7 @@ export class Raid {
       if (k.kind === 'xp') { this.fireSkillEvent('shard'); this.addXp(k.amount); this.emit({ t: 'pickup', x: k.x, z: k.z, col: k.col, small: true }); this.sfx('xp'); continue; }
       this.emit({ t: 'pickup', x: k.x, z: k.z, col: k.col || RARITY[k.rarity].color });
       this.sfx('pickup');
-      if (k.kind === 'item') this.giveItem(k.id);
+      if (k.kind === 'item') { this.giveItem(k.id); if (k.prize) recordTrace(this, k.prize, message('Titan salvage')); }
       else if (k.kind === 'med') this.stowMedkit();
       else if (k.kind === 'sample') { this.samples++; this.toast('Lab Sample +1', '#c79bff', 'sample'); }
       else if (k.kind === 'core') { this.cores++; this.toast('Boss Core +1', '#ff9a4a', 'core'); }
@@ -2079,7 +2091,11 @@ export class Raid {
     const c = this.contracts.find((k) => k.id === id);
     if (!c || c.have >= c.need) return;
     c.have = Math.min(c.need, c.have + n);
-    if (c.have >= c.need) { this.toast(message('Contract ready: {contract} (pays on extraction)', { contract: message(c.label) }), '#8fffb0', 'complete'); this.sfx('contract'); }
+    if (c.have >= c.need) {
+      this.jobs.cleared = true;
+      if (c.stars === 3) recordTrace(this, 'contract:' + c.id, message(c.label));
+      this.toast(message('Contract ready: {contract} (pays on extraction)', { contract: message(c.label) }), '#8fffb0', 'complete'); this.sfx('contract');
+    }
   }
 
   findInteract() {
@@ -2110,6 +2126,8 @@ export class Raid {
     const door = doorInteract(this);
     if (door && door.dist < bd) { bd = door.dist; best = door; }
     // A job is worked from beside a van or a mast, so it reaches a little further than a drawer.
+    const fitting = nestInteract(this);
+    if (fitting && fitting.dist - 1 < bd) { bd = Math.max(0, fitting.dist - 1); best = fitting; }
     const job = jobInteract(this);
     if (job && job.dist - JOB_REACH < bd) { bd = Math.max(0, job.dist - JOB_REACH); best = job; }
     const ev = eventInteract(this);
@@ -2118,7 +2136,7 @@ export class Raid {
     if (node && node.dist - 0.6 < bd) { bd = Math.max(0, node.dist - 0.6); best = node; }
     for (const bi of near) for (const poi of w.blocks[bi].pois) {
       const st = this.poi[poi.id];
-      const d = dist(poi.x, poi.z, p.x, p.z);
+      const target = gatePoint(this, poi), d = dist(target.x, target.z, p.x, p.z);
       const reach = poi.type === 'extract' || poi.type === 'boss' || poi.type === 'deploy' ? poi.r : poi.type === 'broker' ? 3.2 : 2.3;
       if (d > reach || (st.used && poi.type !== 'broker') || poi.type === 'nest' || !level(poi.x, poi.z)) continue;
       if (d >= bd && poi.type !== 'extract' && poi.type !== 'boss' && poi.type !== 'deploy') continue;
@@ -2146,8 +2164,7 @@ export class Raid {
           }
           label = this.boss && this.boss.active ? 'Extraction blocked during the fight' : message('Extract: {name}', { name: message(poi.name) }); need = EXTRACT_TIME; ok = !(this.boss && this.boss.active) && !(this.script && this.script.blockExtract); break;
         }
-        // Finding the lair is not opening it (docs 21, 35): the gate answers only once Command has powered it.
-        case 'boss': ok = this.lair; label = ok ? message('Awaken: {name}', { name: message(poi.name) }) : 'The Reliquary is dark: Command has not powered its gate'; need = 3; break;
+        case 'boss': ({ ok, need, label } = gateOffer(this)); break;
         // The Command Hub (hubworld.js): staff answer at once, the lift takes a held second.
         case 'station': label = message('Talk: {name}', { name: message(poi.name) }); need = 0.12; break;
         case 'deploy': ok = !this.deployBlock; label = ok ? message('Deploy: {where}', { where: message(this.deployLabel || 'Meridian South Sector') }) : message(this.deployBlock); need = 1.4; break;
@@ -2383,7 +2400,8 @@ export class Raid {
         p.credits -= this.cachePrice;
         this.cachePrice = Math.round(this.cachePrice * 1.35);
         it.st.used = true;
-        this.giveItem(rollRunItem(rl, this.quality(it.poi.zone)));
+        // Early supply-cache stock is slightly plainer; quantity and guaranteed reward tiers stay intact.
+        this.giveItem(rollRunItem(rl, this.quality(it.poi.zone) * (this.pressT < 180 ? 0.85 : 1)));
         this.emit({ t: 'pickup', x: it.poi.x, z: it.poi.z, col: [0.2, 0.9, 1] });
         break;
       }
@@ -2422,7 +2440,12 @@ export class Raid {
       case 'event': completeEventInteract(this, it); break;
       case 'order': completeOrderInteract(this, it); break;
       case 'flare': fireFlare(this); break;
-      case 'boss': it.st.used = true; startBoss(this); break;
+      case 'fitting': takeFitting(this, it.site); break;
+      case 'boss':
+        if (!gateOffer(this).ok) break;
+        if (this.nest && !this.nest.opened) { openNest(this, 'rite'); this.banner('THREEFOLD RETURN', 'The inner entrance answers at the cable works.', '#9fe8ff'); }
+        else { it.st.used = true; startBoss(this); }
+        break;
       case 'station': this.emit({ t: 'station', id: it.poi.station }); break;
       case 'deploy': this.emit({ t: 'deploy' }); break;
       case 'door': completeDoor(this, it); break;
