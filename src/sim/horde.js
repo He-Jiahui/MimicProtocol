@@ -4,16 +4,20 @@
 // Titan every five minutes. Also home to the horde monsters and auto-firing items.
 
 import { dist, angleDiff, clamp } from '../core/math.js';
-import { ZONES, ENEMIES, AUTO_CAP, MIMIC_SHARE, ITEMS, ITEM_IDS, stackStat, MELEE_UP } from './data.js';
-import { SHOT_BUDGET, LURKER_KINDS } from './behave.js';
+import { ZONES, ENEMIES, ELITE_KINDS, AUTO_CAP, MIMIC_SHARE, ITEMS, ITEM_IDS, stackStat, MELEE_UP } from './data.js';
+import { LURKER_KINDS } from './behave.js';
 import { rollRunItem } from './loot.js';
 
+// Street roster tuning: night pressure 0.50 -> 0.52; wave growth 1.50 -> 1.60 bodies/minute before rounding.
+const NIGHT_PRESSURE = 0.52, WAVE_GROWTH = 1.6;
 const ZONE_RATE = [0, 1.0, 1.2, 1.45, 1.75];
 // [kind, weight, minutes of pressure before it appears, minimum zone, minutes of pressure it
 // needs in any zone]. The Shrike flies in waves only from the Hot zone on and never in the first
 // minutes of a raid (doc 64 Package 9, start values).
 const ROSTER = [
   ['mite', 46, 0, 1], ['walker', 30, 0, 1], ['spitter', 8, 1.0, 1], ['skitter', 9, 1.5, 1], ['mote', 7, 2.0, 1],
+  ['coilwick', 7, 0.8, 1], ['slabback', 5, 1.7, 1], ['buffer', 5, 1.1, 2], ['rimepump', 5, 1.8, 2],
+  ['spindle', 5, 2, 2], ['bellows', 5, 3, 3],
   ['lobber', 5, 3.0, 1], ['hollow', 6, 3.5, 1], ['brute', 3, 4.0, 1], ['shrike', 6, 4.5, 3, 3],
 ];
 // Roosts: every ROOST_GAP seconds of pressure in the Hot zone or worse, once three minutes have passed.
@@ -45,7 +49,7 @@ function spawnGroup(raid, kinds, angle, rmin, rmax, o = {}) {
     const s = ringSpot(raid, angle + raid.rSpawn.range(-0.25, 0.25), rmin, rmax);
     if (!s) continue;
     const share = raid.eliteShare(raid.world.zoneAt(s.x, s.z)) * 0.35;
-    const elite = o.elite && n === 0 ? o.elite : (!o.noElite && ['walker', 'spitter', 'skitter', 'brute', 'shrike'].includes(k) && raid.rSpawn.chance(share) ? raid.rollAffixes() : null);
+    const elite = o.wanted && n === 0 ? raid.rollAffixes(true, s) : (!o.noElite && ELITE_KINDS.has(k) && raid.rSpawn.chance(share) ? raid.rollAffixes(false, s) : null);
     const e = raid.spawnEnemy(k, s.x, s.z, { state: 'revealing', elite });
     // They claw up out of the street: a short rise, then the hunt.
     e.revealT = 0.6 + raid.rSpawn.float() * 0.3;
@@ -78,7 +82,7 @@ export function updateHorde(raid, dt) {
   // Waves, not a trickle: the first arrives eight seconds after leaving the Shelter,
   // later ones at least fourteen seconds apart. Holding E on an interaction pauses them,
   // and nothing more is sent while 32 hostiles are already active.
-  const scale = ZONE_RATE[zone] * (1 + 0.5 * raid.nl) * (1 + 0.15 * (raid.tier - 1));
+  const scale = ZONE_RATE[zone] * (1 + NIGHT_PRESSURE * raid.nl) * (1 + 0.15 * (raid.tier - 1));
   const active = zone > 0 && !bossOn, paused = raid.holding || !!raid.relayHold;
   if (zone === 0) raid.waveT = Math.max(raid.waveT, FIRST_WAVE);
   else if (active && !paused) raid.waveT -= dt;
@@ -90,7 +94,7 @@ export function updateHorde(raid, dt) {
       const room = AUTO_CAP - hostile;
       if (room > 0) {
         raid.waveN++;
-        const size = Math.min(room, 14, Math.round((4 + 1.5 * heat) * Math.sqrt(scale)));
+        const size = Math.min(room, 14, Math.round((4 + WAVE_GROWTH * heat) * Math.sqrt(scale)));
         // One or two approach directions, favouring the direction of travel.
         const ahead = Math.atan2(p.lastMz || 0, p.lastMx || 0);
         const a0 = p.moving && raid.rSpawn.chance(0.45) ? ahead + raid.rSpawn.range(-0.8, 0.8) : raid.rSpawn.range(0, 6.283);
@@ -120,7 +124,7 @@ export function updateHorde(raid, dt) {
       if (raid.aliveHostile < AUTO_CAP) {
         raid.banner('ALPHA HUNT', 'A marked elite has your scent.', '#ffd76a');
         raid.sfx('banner');
-        raid.aliveHostile += spawnGroup(raid, [heat > 5 ? 'brute' : 'walker', 'skitter', 'walker'], raid.rSpawn.range(0, 6.283), 26, 30, { elite: raid.rollAffixes(true), wanted: true });
+        raid.aliveHostile += spawnGroup(raid, [heat > 5 ? 'brute' : 'walker', 'skitter', 'walker'], raid.rSpawn.range(0, 6.283), 26, 30, { wanted: true });
       }
     }
     // Roosts: a Shrike or two settles on roosts out of the way, to take wing when the operator comes.
@@ -158,7 +162,7 @@ export function updateHorde(raid, dt) {
         // A disguise walks the street: never a flier (none is listed, and none would be taken).
         kind = raid.rSpawn.pick(ZONES[z].mimics);
         if (ENEMIES[kind].flier) kind = 'walker';
-        if (kind !== 'hollow' && raid.rSpawn.chance(raid.eliteShare(z))) elite = raid.rollAffixes();
+        if (ELITE_KINDS.has(kind) && raid.rSpawn.chance(raid.eliteShare(z))) elite = raid.rollAffixes(false, pos);
       }
       const e = raid.spawnEnemy(kind, pos.x, pos.z, { state: mimic ? 'disguised' : 'civ', isMimic: mimic, elite });
       // A disguised elite is a lurker, with one behaviour of its own (doc 64, Package 3).
@@ -276,6 +280,6 @@ export function levelChoices(raid) {
     if (!out.includes(id)) out.push(id);
   }
   while (out.length < 3) { const id = raid.rLoot.pick(ITEM_IDS); if (!out.includes(id)) out.push(id); }
-  void ITEMS; void SHOT_BUDGET; void ENEMIES; void angleDiff;
+  void ITEMS; void ENEMIES; void angleDiff;
   return out;
 }

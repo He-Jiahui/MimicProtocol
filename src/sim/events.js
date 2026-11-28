@@ -185,7 +185,7 @@ function sirenTick(raid, e, dt) {
     // Late in the night the last wave is led (doc 20).
     if (e.wave === waves.length && raid.nl >= 0.5 && room(raid, 1)) {
       const s = raid.hiddenSpot(e.x, e.z, 16, 26);
-      raid.aliveHostile += raid.spawnPack(s.x, s.z, ['walker'], { state: 'hunt', group: e.g, elite: raid.rollAffixes() }).length;
+      raid.aliveHostile += raid.spawnPack(s.x, s.z, ['walker'], { state: 'hunt', group: e.g, elite: true }).length;
     }
     raid.banner(message('SIREN WAVE {n} OF {total}', { n: e.wave, total: waves.length }), 'They are answering the siren.', '#ffd76a');
     raid.sfx('wave');
@@ -333,7 +333,7 @@ export function completeEventInteract(raid, it) {
       e.state = 'active'; e.t = 0; e.g = `ev${e.id}`;
       raid.groups[e.g] = { alive: 0 };
       raid.spawnPack(e.x, e.z + 5, ['walker', 'skitter', 'skitter'], { state: 'revealing', spread: 6, group: e.g, noElite: true });
-      raid.spawnPack(e.x, e.z - 5, [raid.nl >= 0.5 ? 'brute' : 'walker'], { state: 'revealing', spread: 3, group: e.g, elite: raid.rollAffixes(true), wanted: true });
+      raid.spawnPack(e.x, e.z - 5, [raid.nl >= 0.5 ? 'brute' : 'walker'], { state: 'revealing', spread: 3, group: e.g, elite: true, twoAffixes: true, wanted: true });
       raid.banner('WANTED PACK', 'The shrine has been heard.', '#ffd76a');
       raid.emit({ t: 'event', id: e.id, state: 'active' });
       raid.sfx('banner');

@@ -15,6 +15,7 @@ import { exitInfo } from '../sim/jobs.js';
 import { EVENT, EVENT_COL } from '../sim/events.js';
 import { OPS } from '../sim/contracts.js';
 import { CLASSES, AFFIXES, RARITY, SCAN_RANGE, ENEMIES } from '../sim/data.js';
+import { drawRoster, rosterInk, rosterTop } from './enemies.js';
 import { Impacts } from './impacts.js';
 import { rampSlabs, RAMP_SLAB } from './ramps.js';
 import { coverOf, shelterAt } from './cover.js';
@@ -24,6 +25,7 @@ const COATS = [[0.2, 0.21, 0.25], [0.26, 0.17, 0.14], [0.14, 0.22, 0.25], [0.3, 
 const SKIN = [[0.58, 0.42, 0.33], [0.4, 0.27, 0.2], [0.68, 0.54, 0.44], [0.3, 0.2, 0.15], [0.62, 0.47, 0.36]];
 const HAIR = [[0.04, 0.035, 0.03], [0.1, 0.07, 0.04], [0.22, 0.2, 0.2], [0.3, 0.1, 0.08], [0.06, 0.05, 0.08]];
 const MIMIC_COL = {
+  ...rosterInk,
   walker: [0.75, 0.08, 0.4], mite: [0.9, 0.25, 0.5], spitter: [0.35, 0.8, 0.15], skitter: [0.7, 0.2, 0.8], brute: [0.8, 0.12, 0.2], hollow: [1.0, 0.45, 0.1],
   mote: [0.3, 0.85, 1.0], lobber: [0.95, 0.75, 0.15], titan: [1.0, 0.25, 0.1], matron: [0.85, 0.1, 0.45], cyst: [0.7, 0.9, 0.2], sac: [0.55, 1.0, 0.25], dummy: [0.3, 0.6, 0.8],
   shrike: [0.62, 0.18, 0.85],
@@ -33,7 +35,7 @@ const SHELLED = new Set(['mite', 'skitter', 'brute', 'titan', 'matron']);
 const ORDER_COL = [1, 0.72, 0.18], FRAGMENT_COL = [1, 0.35, 0.5];
 // Height just above each revealed body (metres before scale), for markers that hang over it. A
 // Shrike's is over its base in the air (e.ay), so its bar and marks follow it up (bodyTop).
-export const BODY_TOP = { walker: 2.25, mite: 1.0, spitter: 2.6, skitter: 1.95, brute: 3.25, titan: 5.6, hollow: 2.2, mote: 3.45, lobber: 2.65, matron: 6.6, cyst: 3.3, dummy: 2.4, shrike: 1.6 };
+export const BODY_TOP = { ...rosterTop, walker: 2.25, mite: 1.0, spitter: 2.6, skitter: 1.95, brute: 3.25, titan: 5.6, hollow: 2.2, mote: 3.45, lobber: 2.65, matron: 6.6, cyst: 3.3, dummy: 2.4, shrike: 1.6 };
 // A Shrike's ground shadow (doc 33): its radius and darkness as it circles, and how far they grow
 // through the dive warning, so the shadow is the warning even where a roof hides the body.
 export const SHRIKE_SHADOW = { r: 1.35, k: 0.42, grow: 1.1, dark: 0.45 };
@@ -1295,6 +1297,8 @@ export class Scene {
         for (const sx of [-1, 1]) this.blob(sx * 0.16 * s, by + 0.06 * s, 0.46 * s, 0.08 * s, 0.08 * s, 0.06 * s, E, col, 3);
         break;
       }
+      case 'coilwick': case 'slabback': case 'buffer': case 'rimepump': case 'bellows': case 'spindle':
+        drawRoster(this, e, t, rise, fall, side, wind, hf); break;
       case 'shrike': this.drawShrike(e, t, fall, side, col, dark, bone, O, hf, veins, sd, wind); break;
       case 'matron': {
         // On the strand (doc 45): the line to the crane rail draws taut while she gathers, then
@@ -1370,7 +1374,7 @@ export class Scene {
     }
     if (e.elite && !fall) {
       for (let k = 0; k < e.elite.length; k++) {
-        const ac = AFFIXES[e.elite[k]].color, a = t * 2 + k * 3.14;
+        const ac = AFFIXES[e.elite[k]].color, a = t * 2 + k * Math.PI * 2 / e.elite.length;
         this.ring(e.x, e.z, e.r * 1.9 + 0.5 + k * 0.4, ac, 0.75, 0.93);
         this.box(e.x + Math.cos(a) * 0.5, e.flier ? Math.max(0, (e.ay ?? this.by) - this.by) + 1.95 * sc : 2.6 * sc + (e.kind === 'brute' ? 1.2 : 0), e.z + Math.sin(a) * 0.5, 0.2, 0.3, 0.2, a, E, ac, 6, 0, CONE);
       }
@@ -2070,7 +2074,7 @@ export class Scene {
       if (e.flier && e.mode !== 'grounded') {
         const sh = this.shrikeShadow(e), gY = H ? this.gy(e.x, e.z) : 0;
         this.by = 0;
-        this.ring(e.x, e.z, sh.r * 0.85, MIMIC_COL.shrike, 0.25 + sh.warn * 1.6, 0.86, sh.warn * 0.08, 0, 0, gY + 0.06);
+        this.ring(e.x, e.z, sh.r * 0.85, MIMIC_COL[e.kind], 0.25 + sh.warn * 1.6, 0.86, sh.warn * 0.08, 0, 0, gY + 0.06);
       }
       // Lines between two bodies run between their own heights.
       this.by = 0;

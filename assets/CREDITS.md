@@ -92,3 +92,7 @@ Surface pairs are 256 × 256 repeating tiles. Colour maps modulate the mesh tint
 ## Interface icons drawn for this project
 
 `ui/gear.svg` is an original vector sheet drawn by hand for this project (worn slots, field pack, insurance drones, aptitudes, key, descent line, repair, sealed parcel). It derives from no other work and needs no attribution.
+
+## Meridian street enemies
+
+The six enemy silhouettes, moving parts and attack cues are original procedural geometry. The Slabback carries [Seaworn Stone Tiles](https://polyhaven.com/a/seaworn_stone_tiles) by Dimitrios Savva on its shell; the Buffer Ram carries [Hangar Concrete Floor](https://polyhaven.com/a/hangar_concrete_floor) by Dimitrios Savva on its impact shoe. Both reuse the shipped `quay-stone` and `apron` colour/normal/roughness pairs documented above ([Poly Haven CC0 1.0](https://polyhaven.com/license)). The other surfaces use the game's existing materials. No new downloads or generated images.

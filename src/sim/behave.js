@@ -4,10 +4,11 @@
 // budget caps how many enemy projectiles are in the air.
 
 import { angleDiff, dist } from '../core/math.js';
-import { ENEMIES } from './data.js';
+import { coilBrain } from './roster.js';
+import { ENEMIES, SHOT_BUDGET } from './data.js';
 
+export { SHOT_BUDGET };
 export const MELEE_TOKENS = (heat) => Math.min(4, 2 + Math.floor(heat / 3));
-export const SHOT_BUDGET = 5;      // enemy projectiles and pending shells in play
 const CHARGING_MOTES = 2;
 
 // Lurkers (doc 64, Package 3; doc 37): the disguised elite the director rolls. While it still
@@ -195,6 +196,7 @@ function land(raid, e) {
 export function assignRole(raid, e) {
   const r = raid.rAi.float();
   if (e.kind === 'walker') e.role = r < 0.45 ? 'rusher' : r < 0.8 ? 'flanker' : 'stalker';
+  else if (e.kind === 'slabback' || e.kind === 'buffer') e.role = 'rusher';
   else if (e.kind === 'mite') e.role = r < 0.5 ? 'weaver' : 'rusher';
   else e.role = 'default';
   e.mode = 'approach'; e.modeT = 0; e.orbit = raid.rAi.chance(0.5) ? 1 : -1;
@@ -251,7 +253,8 @@ export function hunterBrain(raid, e, dt, dx, dz, d, nx, nz) {
   }
 
   switch (e.kind) {
-    case 'walker': {
+    case 'coilwick': coilBrain(raid, e, dt, d); break;
+    case 'slabback': case 'buffer': case 'walker': {
       const range = base.range * (e.scale || 1);
       if (d > range) {
         if (!e.los || e.role === 'rusher' || e.mode === 'commit') chase(raid, e, e.speed, dt);
@@ -298,7 +301,7 @@ export function hunterBrain(raid, e, dt, dx, dz, d, nx, nz) {
       } else raid.moveEnemy(e, px, pz, e.speed * 0.6, dt, false);
       break;
     }
-    case 'spitter': {
+    case 'rimepump': case 'spitter': {
       // Find a firing spot with a clear line, shoot once, then move somewhere new.
       if (d < 6) { raid.moveEnemy(e, -nx, -nz, e.speed, dt, false); faceP(); e.mode = 'approach'; break; }
       if (!e.los || d > 15) { chase(raid, e, e.speed, dt); break; }
@@ -307,7 +310,11 @@ export function hunterBrain(raid, e, dt, dx, dz, d, nx, nz) {
       if (e.atkCd <= 0 && raid.enemyShots < SHOT_BUDGET) {
         raid.enemyShots++;
         e.windupT = e.windupMax = raid.warn(base.windup);
-        raid.sfx('warn', e.x, e.z);
+        if (e.kind === 'rimepump') {
+          e.atkAngle = Math.atan2(dz, dx);
+          e.aimVy = raid.aimVy(raid.bodyY(e) + 1.3, e.x, e.z, raid.bodyY(p) + 1.3, p.x, p.z, 10);
+          tele(raid, e, base.range, 0.07, e.atkAngle, e.windupT, [0.35, 0.85, 1]);
+        } else raid.sfx('warn', e.x, e.z);
       }
       break;
     }
