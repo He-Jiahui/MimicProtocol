@@ -35,8 +35,8 @@ export function makeTutorial() {
       'Relay: Every 24 rounds that land load a rifle cell: the pips under your reticle. While Piercing Line cools, right mouse again spends a cell to fire at once. R: the Barrage takes every cell.',
       'Relay: Every 24 rounds that land load a rifle cell: the pips under your reticle. While Skill cools, tap it again to spend a cell. Ultimate: the Barrage takes every cell.') },
     { id: 'A6', title: 'Scan and first kills', line: controlHint(
-      'Relay: Mimics look human. Press C to scan. The link works both ways: they will turn. Kill three.',
-      'Relay: Tap Scan in the east bay to reveal the Mimics, then kill three.') },
+      'Relay: Press C to trace the crowd in the east bay. Aim at the traced contacts and finish three.',
+      'Relay: Tap Scan to trace the crowd in the east bay. Aim at the traced contacts and finish three.') },
     { id: 'A7', title: 'Elite', line: 'Relay: Elite. Armored plate soaks half your damage until it breaks. Burst it down.' },
     { id: 'A8', title: 'Extraction', line: controlHint(
       'Relay: Good. Stand in the green ring and hold E for six seconds. Damage interrupts the channel.',
@@ -147,9 +147,9 @@ export function makeTutorial() {
         }
         case 5: {
           // The step needs a scan that actually opens links: the pulse reaches 35 m.
-          if (S.sub === 0 && S.mimics.some((m) => m.linkT > 0 || m.state !== 'disguised')) { S.sub = 1; S.idle = 0; raid.relay('Relay: Three contacts. Civilians read as HUMAN: do not shoot them.'); }
+          if (S.sub === 0 && S.mimics.some((m) => m.linkT > 0)) { S.sub = 1; S.idle = 0; raid.relay('Relay: Three contacts. Civilians read as HUMAN: do not shoot them.'); }
           else if (S.sub === 0 && raid.scanFx && raid.scanFx !== S.scanBase) { S.scanBase = raid.scanFx; raid.relay('Relay: Nothing in range. The pulse reaches 35 metres: move into the east bay and scan again.'); }
-          S.n = S.mimics.filter((m) => m.dead).length;
+          S.n = S.mimics.filter((m) => m.wasDisguised).length;
           if (S.n >= 3) begin(raid, 6);
           break;
         }

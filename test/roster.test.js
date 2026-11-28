@@ -63,7 +63,7 @@ test('Scan Pulse promotes two in three eligible catches, preserves wounds and ne
   assert.ok(skip.every((e) => !e.elite)); assert.equal(skip[0].outlineT, 0);
   assert.deepEqual([elite.hp, elite.maxHp, elite.dmg, elite.plate, elite.xp], original);
   assert.ok(lurkers.some((e) => e.elite));
-  assert.ok(lurkers.every((e) => r.damageEnemy(e, 200) === 0 && e.state === 'disguised' && e.cover === 40 && e.linkT > 0));
+  assert.ok(lurkers.every((e) => r.damageEnemy(e, 200) === 0 && e.state === 'disguised' && e.hp === e.maxHp && e.linkT > 0));
   const scan = r.events.find((e) => e.t === 'scan');
   assert.equal(scan.promoted, promoted.length + lurkers.filter((e) => e.elite).length);
 });

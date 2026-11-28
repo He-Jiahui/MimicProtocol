@@ -18,7 +18,8 @@ import { raidXp, NO_TRAINING } from './progress.js';
 import { startBoss, updateBoss, bossDamaged, bossKilled, sacBurst, arenaClamp } from './boss.js';
 import { updateHorde, hordeStrike, titanTick, updateRunItems, levelChoices } from './horde.js';
 import { flightPass, gunReaches, rosterStrike } from './roster.js';
-import { hunterBrain, assignRole, lurkerTick, flierTick, FLY, CHARGE_SPEED, CHARGE_TIME } from './behave.js';
+import { hunterBrain, assignRole, flierTick, FLY, CHARGE_SPEED, CHARGE_TIME } from './behave.js';
+import { LURK, alertLurker, breakAway, fleeDisguised, frighten, helpRun, followCaller, lurkerTick } from './lurkers.js';
 import { initDoors, updateDoors, doorInteract, completeDoor, takeKey, breakWindow, PASSABLE } from './doors.js';
 import { containerPrompt, kindContents } from './containers.js';
 import { updateRoute } from './route.js';
@@ -147,7 +148,7 @@ export class Raid {
     this.fireSkillEvent('start');
     this.computeField();
     if (mode === 'raid') {
-      this.relay(controlHint('Relay: You are on the ground at the Shelter. Press C to scan. Mimics only turn when they sense you.', 'Relay: You are on the ground at the Shelter. Tap Scan. Mimics only turn when they sense you.'));
+      this.relay(controlHint('Relay: You are on the ground at the Shelter. Press C to scan. A pulse traces disguises. Finish one with aimed hits to expose it.', 'Relay: You are on the ground at the Shelter. Tap Scan. A pulse traces disguises. Finish one with aimed hits to expose it.'));
       this.banner('MERIDIAN SOUTH SECTOR', 'Dusk, 18:30. Curfew at 02:00.', ZONES[0].css);
     }
     if (script) script.start(this);
@@ -660,7 +661,7 @@ export class Raid {
     if (e.dead) return 0;
     const p = this.player, dot = type === 'dot';
     // A deliberate aimed hit: never a tick, a copy, a sentry, an arc or any other follow-up.
-    const aimed = !!o.aimed && !dot && !this.copying && !o.noProc;
+    const aimed = !!o.aimed && !dot && type !== 'summon' && !o.area && !this.copying && !o.noProc;
     // Raid items answer only such a hit on a revealed hostile (judged before this hit can reveal it).
     const procs = aimed && this.isTarget(e);
     // Hands Aspects (doc 63) are pool lines that a deliberate weapon hit earns: never M2, never a skill.
@@ -683,7 +684,7 @@ export class Raid {
     }
     // A kill by this hit counts as a deliberate kill for the on-kill items (see killEnemy).
     this.aimedBlow = procs;
-    const dealt = this.damageEnemy(e, d, { crit, dot, nonLethal: o.nonLethal, spend: o.spend, fx: o.fx, fz: o.fz, aimed: !!o.aimed && !dot && !this.copying });
+    const dealt = this.damageEnemy(e, d, { crit, dot, nonLethal: o.nonLethal, spend: o.spend, fx: o.fx, fz: o.fz, aimed });
     this.aimedBlow = false;
     // Hollow Heart (doc 23): a deliberate weapon kill may burst the body. Its own kills never do.
     if (e.dead && weapon && procs && this.latent.has('hollow_heart') && this.rCombat.chance(LATENTS.hollow_heart.chance)) this.hollowBurst(e);
@@ -759,17 +760,24 @@ export class Raid {
   }
 
   // Civilians and disguised Mimics (doc 64 section 1, doc 37). Anything that looks human has
-  // 40 health and answers only a deliberate aimed hit; splash, chains, pools, sentries and item
-  // effects pass it by. A lesser wound sends it fleeing for 6 s, a disguise still a disguise.
-  // The hit that finishes a disguise exposes the living Mimic: no kill and no drop for the shape.
+  // one body. Only a deliberate aimed hit can wound it; death exposes the elite corpse.
   humanLooking(e) { return e.state === 'civ' || e.state === 'flee' || e.state === 'disguised' || e.state === 'suspicious' || e.state === 'patient'; }
   hitHuman(e, amount, o) {
-    if (!o.aimed) return 0;
+    if (!o.aimed || o.area || o.dot) return 0;
     e.hitFlash = 0.15;
     if (e.isMimic) {
-      e.cover -= amount;
-      if (e.cover <= 0) { this.reveal(e, true); return amount; }
-      e.state = 'flee'; e.fleeT = 6;
+      this.engageLurker(e);
+      this.armLurker(e); // an aimed engagement fights the actual elite HP pool, right from the first hit.
+      // Scan-hardened and natural elites keep the same plate and health fraction.
+      const absorbed = Math.min(e.plate, amount * 0.5);
+      e.plate -= absorbed; amount -= absorbed;
+      if (absorbed && !e.plate) e.plateT = 8;
+      if (o.nonLethal) amount = Math.min(amount, Math.max(0, e.hp - 1));
+      e.hp = Math.max(0, e.hp - amount);
+      if (e.hp > 0) { breakAway(this, e); return amount; }
+      e.state = 'unmasked'; e.wasDisguised = true; e.scale = 1.25; e.r = ENEMIES[e.kind].r * 1.2;
+      this.emit({ t: 'reveal', x: e.x, z: e.z }); this.sfx('reveal', e.x, e.z);
+      this.killEnemy(e);
       return amount;
     }
     e.hp -= amount;
@@ -778,7 +786,11 @@ export class Raid {
       e.dead = true;
       this.civKills++;
       this.emit({ t: 'kill', x: e.x, z: e.z, col: [0.7, 0.1, 0.1], body: { id: e.id, kind: 'civ', face: e.face, scale: 1, look: e.look, animT: e.animT, r: e.r } });
-      this.toast('Civilian killed: Command penalty -50 Cash', '#ff6a6a', 'penalty');
+      const p = this.player;
+      // Emergency traffic holds the scan channel. Overlapping calls refresh, never stack.
+      p.cd.scan += LURK.traffic - (p.trafficT || 0); p.trafficT = LURK.traffic;
+      p.cdMax.scan = Math.max(p.cdMax.scan, p.cd.scan);
+      this.toast('Civilian killed: emergency traffic holds Scan. Command fine: 50 Cash.', '#ff6a6a', 'penalty');
     }
     return amount;
   }
@@ -867,7 +879,7 @@ export class Raid {
     // On-kill items answer only a kill by a deliberate aimed hit (doc 59): never a tick, sentry or copy.
     const aimedKill = this.aimedBlow;
     const p = this.player, big = !!e.elite || e.kind === 'brute' || e.kind === 'matron' || e.kind === 'titan';
-    this.emit({ t: 'kill', x: e.x, z: e.z, y: e.ay, big, elite: !!e.elite || e.kind === 'matron', col: e.kind === 'spitter' ? [0.4, 1, 0.2] : e.kind === 'hollow' ? [1, 0.5, 0.1] : e.flier ? [0.75, 0.25, 1] : [1, 0.15, 0.55], body: { id: e.id, kind: e.kind, face: e.face, scale: e.scale, look: e.look, animT: e.animT, r: e.r, ay: e.ay, mode: e.mode } });
+    this.emit({ t: 'kill', x: e.x, z: e.z, y: e.ay, big, elite: !!e.elite || e.kind === 'matron', col: e.kind === 'spitter' ? [0.4, 1, 0.2] : e.kind === 'hollow' ? [1, 0.5, 0.1] : e.flier ? [0.75, 0.25, 1] : [1, 0.15, 0.55], body: { id: e.id, kind: e.kind, face: e.face, scale: e.scale, look: e.look, animT: e.animT, r: e.r, ay: e.ay, mode: e.mode, fy: e.fy, unmasked: e.wasDisguised, affixes: e.elite } });
     this.sfx(big ? 'killbig' : 'kill', e.x, e.z);
     if (e.group && this.groups[e.group]) this.groups[e.group].alive--;
     if (e.noDrop) return;
@@ -888,7 +900,7 @@ export class Raid {
       const affixes = e.elite.map((a) => message(AFFIXES[a].name));
       this.toast(message('Elite down: {affixes} {enemy}', { affixes, enemy: message(ENEMIES[e.kind].name) }), '#ffd76a', 'elite');
       // A hunted alpha or an unmasked lurker always pays: an Enhanced-or-better item and gear.
-      const sure = e.wanted || e.lurker;
+      const sure = e.wanted || e.wasDisguised;
       if (this.rLoot.chance(0.35) || sure) this.dropPickup('item', e.x, e.z, { id: rollRunItem(this.rLoot, this.quality(zone), sure ? 1 : 0) });
       if (this.rLoot.chance(0.6) || sure) this.dropPickup('gear', e.x + 0.8, e.z, { item: rollGear(this.rLoot, { tier: this.tier, zone, nl: this.nl, source: 'elite' }) });
       if (e.radio) { this.stow({ uid: `radio${e.id}`, kind: 'loot', name: 'Dispatch Radio', value: Math.round(140 * (1 + 0.1 * zone)) }, e.x, e.z); this.toast('Dispatch Radio recovered', '#ffd76a', 'loot'); }
@@ -1002,13 +1014,15 @@ export class Raid {
       aware: 0, linkT: 0, flip: this.rAi.range(2, 5), outlineT: 0, humanT: 0, shimmer: 0, revealT: 0, noiseT: 0,
       animT: this.rAi.range(0, 6), moving: false, look: this.rAi.int(64), scale: 1,
       atkCd: this.rAi.range(0.6, 1.6), windupT: 0, windupMax: 0, hitFlash: 0, losT: this.rAi.range(0, 0.2), los: false,
-      elite: null, plate: 0, plateT: 0, phaseHits: 0, affT: 0, hiveKids: 0, trailT: 0, cover: 40, // a disguise's apparent body
+      elite: null, plate: 0, plateT: 0, phaseHits: 0, affT: 0, hiveKids: 0, trailT: 0,
       st: { supp: 0, suppT: 0, exposedT: 0, markT: 0, orderT: 0, venom: 0, venomT: 0, slowT: 0, plagueT: 0, plagueDps: 0, bleedT: 0, bleedDps: 0 },
       node: null, tx: x, tz: z, waitT: 0, fleeT: 0, strafe: this.rAi.chance(0.5) ? 1 : -1, leap: null,
       xp: base.xp, credits: base.credits, group: o.group || null, dead: false, age: 0, farT: 0,
     };
     if (this.world.hasHeight) this.world.place(e);
     assignRole(this, e);
+    if (e.state === 'civ' && !e.isMimic) { e.hp = e.maxHp = 40; e.xp = e.credits = 0; }
+    if (!base.flier && this.humanLooking(e)) e.r = ENEMIES.walker.r;
     if (base.flier) this.launch(e, o);
     if (o.elite) this.makeElite(e, o.elite);
     if (e.group && this.groups[e.group]) this.groups[e.group].alive++;
@@ -1082,18 +1096,19 @@ export class Raid {
     return made;
   }
 
-  rollAffixes(two = false, at = this.player) {
+  rollAffixes(two = false, at = this.player, pressure = 0) {
     const zone = this.world.zoneAt(at.x, at.z), sector = this.sectorLevel(at.x, at.z);
     // Guaranteed second in Hot and Core. Fractional pressure is the chance of one more
     // distinct affix; higher pressure never reduces the count for the same roll.
-    const weight = (zone >= 3 ? 1 : 0) + (zone === 4 ? 0.35 : 0) + (sector >= 3 ? 0.4 : 0) + (this.nl >= 0.5 ? 0.5 : 0);
+    const weight = pressure + (zone >= 3 ? 1 : 0) + (zone === 4 ? 0.35 : 0) + (sector >= 3 ? 0.4 : 0) + (this.nl >= 0.5 ? 0.5 : 0);
     const extra = Math.floor(weight) + (this.rSpawn.chance(weight % 1) ? 1 : 0);
     const n = Math.min(3, Math.max(two ? 2 : 1, 1 + extra));
     return this.rSpawn.shuffle(AFFIX_IDS.slice()).slice(0, n);
   }
   makeElite(e, affixes) {
     e.elite = affixes;
-    e.maxHp *= ELITE_HP; e.hp *= ELITE_HP; e.dmg *= ELITE_DMG; e.scale = 1.25; e.r *= 1.2; e.xp *= 4; e.credits *= 4;
+    e.maxHp *= ELITE_HP; e.hp *= ELITE_HP; e.dmg *= ELITE_DMG; e.xp *= 4; e.credits *= 4;
+    if (!this.humanLooking(e)) { e.scale = 1.25; e.r *= 1.2; }
     if (affixes.includes('armored')) e.plate = e.maxHp * 0.2;
     e.affT = this.rAi.range(2, 5); e.hiveT = e.affT;
   }
@@ -1207,32 +1222,29 @@ export class Raid {
       if (e.dead) continue;
       const d2 = (e.x - x) * (e.x - x) + (e.z - z) * (e.z - z);
       if (d2 > r * r) continue;
-      if (e.state === 'civ') { e.state = 'flee'; e.fleeT = 5; } else if ((e.state === 'disguised' || e.state === 'suspicious') && e.noiseT <= 0) { e.aware += 0.34; e.noiseT = 1.2; }
+      if (e.state === 'civ') frighten(this, e); else if ((e.state === 'disguised' || e.state === 'suspicious') && e.noiseT <= 0) { e.aware = Math.min(1, e.aware + 0.34); e.noiseT = 1.2; }
       else if (e.mode === 'perch') e.woken = true; // gunfire under a roost puts it up
     }
   }
 
-  reveal(e, fast = false) {
-    if (!e.isMimic || (e.state !== 'disguised' && e.state !== 'suspicious' && e.state !== 'flee')) return;
-    e.state = 'revealing';
-    e.wasDisguised = true;
-    e.revealT = fast ? 0.35 : 1.0;
-    e.aware = 1;
-    // A lurker comes out as an elite of this zone and hour, not of the moment it was rolled.
-    if (e.lurker) {
-      const base = ENEMIES[e.kind], { hpMul, dmgMul } = this.scaleAt(e.kind, e.x, e.z);
-      e.maxHp = e.hp = base.hp * hpMul * ELITE_HP; e.dmg = base.dmg * dmgMul * ELITE_DMG;
-      if (e.elite.includes('armored')) e.plate = e.maxHp * 0.2;
-      e.lurkT = 0;
-    }
-    this.emit({ t: 'reveal', x: e.x, z: e.z });
-    this.sfx('reveal', e.x, e.z);
-    // Shared alarm: nearby Mimics gain partial Awareness (doc 03, section 1).
-    for (const o of this.enemies) {
-      if (o === e || o.dead || (o.state !== 'disguised' && o.state !== 'suspicious')) continue;
-      if (dist(o.x, o.z, e.x, e.z) < 10) o.aware += 0.3;
+  // Snapshot the engagement at the contact's own position and the current raid pressure.
+  // Existing natural/scan affixes survive: later pressure may add affixes, never replace one.
+  engageLurker(e) {
+    if (e.alertAt !== undefined) return;
+    alertLurker(this, e);
+    const share = e.hp / e.maxHp, base = ENEMIES[e.kind], { hpMul, dmgMul } = this.scaleAt(e.kind, e.x, e.z);
+    const plateShare = e.plate / e.maxHp;
+    e.maxHp = base.hp * hpMul * (e.elite ? ELITE_HP : 1); e.hp = share * e.maxHp;
+    e.dmg = base.dmg * dmgMul * (e.elite ? ELITE_DMG : 1);
+    e.lurkerAffixes = this.rollAffixes(false, e, Math.min(2, this.threat.heat / 8));
+    if (e.elite) {
+      e.elite = e.elite.slice();
+      const armored = e.elite.includes('armored');
+      for (const a of e.lurkerAffixes) if (e.elite.length < e.lurkerAffixes.length && !e.elite.includes(a)) e.elite.push(a);
+      e.plate = (armored ? plateShare : e.elite.includes('armored') ? 0.2 : 0) * e.maxHp;
     }
   }
+  armLurker(e) { if (!e.elite) this.makeElite(e, e.lurkerAffixes); }
 
   // ---- main step ----
   step(dt, input = NO_INPUT) {
@@ -1315,6 +1327,7 @@ export class Raid {
   // ---- player ----
   updatePlayer(dt, input) {
     const p = this.player, w = this.world;
+    if (p.trafficT > 0) p.trafficT = Math.max(0, p.trafficT - dt);
     for (const k in p.cd) if (p.cd[k] > 0) p.cd[k] = Math.max(0, p.cd[k] - dt);
     p.iframes = Math.max(0, p.iframes - dt); p.hurtT = Math.max(0, p.hurtT - dt); p.dodgeT = Math.max(0, p.dodgeT - dt);
     p.swingT = Math.max(0, p.swingT - dt); p.slowT = Math.max(0, p.slowT - dt); p.comboT = Math.max(0, p.comboT - dt);
@@ -1375,7 +1388,8 @@ export class Raid {
       this.useMedkit(); p.medT = medTime; p.cd.med = 2;
       this.emit({ t: 'heal' }); this.sfx('heal');
     }
-    if (input.scan && p.cd.scan <= 0) this.doScan();
+    if (input.scan && !this.scanHeld) this.doScan();
+    this.scanHeld = !!input.scan;
     // Class resources: momentum ebbs after 2 s without a hit, the radio recovers, recalled sentries return.
     const B = CLASS_RESOURCE.blade;
     if (p.momentum > 0 && this.time - p.momT > B.decayDelay) p.momentum = Math.max(0, p.momentum - B.decay * dt);
@@ -1436,9 +1450,10 @@ export class Raid {
     p.cdMax[slot] = seconds;
   }
 
-  // Scan Pulse: reveals Mimics through walls and opens a Resonance Link to each (doc 03).
+  // Scan Pulse: traces Mimics through walls and opens a Resonance Link to each (doc 03).
   doScan() {
     const p = this.player;
+    if (p.cd.scan > 0) return false;
     const tracer = this.asp.has('tracer');   // a longer trace, a slower next scan (doc 63)
     p.cd.scan = p.cdMax.scan = SCAN_COOLDOWN + (tracer ? 2 : 0);
     this.scanFx = { x: p.x, z: p.z, t: 0 };
@@ -1448,14 +1463,22 @@ export class Raid {
     for (const e of this.enemies) {
       if (e.dead || dist(e.x, e.z, p.x, p.z) > SCAN_RANGE) continue;
       if (e.isMimic) {
+        const contact = this.humanLooking(e) && !e.untargetable && e.decoyT === undefined;
+        if (contact && e.alertAt === undefined) {
+          this.engageLurker(e);
+          e.reactAt = this.time + e.flip * (1 - 0.3 * this.nl) * p.flipMul;
+        }
         // An outlined hostile Mimic can harden under its disguise; the pulse never breaks its cover.
         if (!e.elite && !e.untargetable && e.decoyT === undefined && ELITE_KINDS.has(e.kind) &&
             (this.isHostile(e) || e.state === 'disguised' || e.state === 'suspicious' || e.state === 'flee') && this.rSpawn.chance(SCAN_ELITE_CHANCE)) {
-          this.makeElite(e, this.rollAffixes(false, e)); promoted++;
+          this.makeElite(e, contact ? e.lurkerAffixes : this.rollAffixes(false, e)); promoted++;
         }
         e.outlineT = SCAN_TIME + (tracer ? 4 : 0);
-        if (e.state === 'disguised' || e.state === 'suspicious') { e.linkT = SCAN_TIME; links++; }
-      } else { e.humanT = SCAN_TIME; humans++; }
+        if (contact) { e.linkT = SCAN_TIME; links++; }
+      } else {
+        e.humanT = SCAN_TIME; humans++;
+        if (e.state === 'civ' && dist(e.x, e.z, p.x, p.z) <= LURK.approach) frighten(this, e, false);
+      }
     }
     const w = this.world, n = w.n, bx = Math.floor(p.x / 100), bz = Math.floor(p.z / 100);
     let hosts = 0;
@@ -1469,6 +1492,7 @@ export class Raid {
     }
     this.emit({ t: 'scan', links, humans, hosts, promoted });
     if (this.boss) this.boss.scanned = true;
+    return true;
   }
 
   // ---- enemies ----
@@ -1581,28 +1605,26 @@ export class Raid {
       if (e.decoyT !== undefined && (e.decoyT -= dt) <= 0) { e.dead = true; this.emit({ t: 'blink', x: e.x, z: e.z }); continue; }
       const dx = p.x - e.x, dz = p.z - e.z, d = Math.hypot(dx, dz);
 
+      if (e.linkT > 0) {
+        e.linkT = d > SCAN_RANGE * 1.3 ? 0 : Math.max(0, e.linkT - dt);
+        if (e.linkT > 0) { links++; e.aware = Math.min(1, e.aware + dt / (e.flip * (1 - 0.3 * this.nl) * p.flipMul)); }
+      }
       switch (e.state) {
         case 'civ': case 'disguised': case 'suspicious': {
           if (e.isMimic) {
             // Passive sense: shimmer inside 12 m, no identification.
             e.shimmer = d < PASSIVE_RANGE ? 1 - d / PASSIVE_RANGE : 0;
             if (e.shimmer > 0) passive = Math.max(passive, e.shimmer);
-            if (e.linkT > 0) {
-              e.linkT -= dt;
-              links++;
-              // The link is two-way: Awareness climbs while it is open.
-              e.aware += dt / (e.flip * (1 - 0.3 * this.nl) * p.flipMul);
-              if (d > SCAN_RANGE * 1.3) e.linkT = 0;
-            } else if (d < 5.5 && !p.dead) {
+            if (e.linkT <= 0 && d < 5.5 && !p.dead) {
               e.losT -= dt;
               if (e.losT <= 0) { e.losT = 0.25; e.los = w.hasLos(e.x, e.z, p.x, p.z); }
-              if (e.los) e.aware += dt * 0.085;
-            } else e.aware = Math.max(0, e.aware - dt * 0.05);
-            if (e.aware >= 1) { this.reveal(e); break; }
+              if (e.los) e.aware = Math.min(1, e.aware + dt * 0.085);
+            } else if (e.linkT <= 0) e.aware = Math.max(0, e.aware - dt * 0.05);
             e.state = e.aware > 0.55 ? 'suspicious' : 'disguised';
             // A lurker works the street while it still looks human (doc 64, Package 3).
-            if (e.lurker && lurkerTick(this, e, dt, d)) break;
-          }
+            if (d > 140) { e.escaped = e.dead = true; break; }
+            if (e.lurker && (e.lurker === 'aura' || !(e.reactAt > this.time)) && lurkerTick(this, e, dt, d)) break;
+          } else if (helpRun(this, e, dt) || followCaller(this, e, dt)) break;
           if (e.state === 'suspicious') {
             // Stops and tracks the operator with its head.
             e.face += angleDiff(e.face, Math.atan2(dz, dx)) * Math.min(1, dt * 4);
@@ -1627,6 +1649,7 @@ export class Raid {
         }
         case 'patient': patientTick(this, e, dt, d); break;
         case 'flee': {
+          if (e.isMimic && e.refuge) { fleeDisguised(this, e, dt); break; }
           e.fleeT -= dt;
           if (d > 0.1) this.moveEnemy(e, -dx / d, -dz / d, 4.6, dt);
           // A wounded disguise that got away is still a disguise.
@@ -2156,6 +2179,18 @@ export class Raid {
       bd = Math.min(bd, d);
       best = { key: poi.type + poi.id, type: poi.type, poi, st, need, label, ok };
     }
+    // The Summoner has no aimed round. After a scan, a separate held interaction can
+    // strike the traced figure on the aim line; firing M1 always throws a grenade that spares human-looking bodies.
+    if (!best && p.classId === 'summoner') {
+      const dx = Math.cos(p.face), dz = Math.sin(p.face);
+      for (const e of this.enemies) {
+        if (e.dead || !this.humanLooking(e)) continue;
+        const x = e.x - p.x, z = e.z - p.z, along = x * dx + z * dz;
+        if (along <= 0 || Math.hypot(x, z) > 2 || along >= bd || Math.abs(x * dz - z * dx) > 0.35 || !level(e.x, e.z) || !w.hasLos(p.x, p.z, e.x, e.z)) continue;
+        bd = along; // an intervening untraced body blocks the contact, too
+        best = e.outlineT > 0 && e.isMimic ? { key: 'strike' + e.id, type: 'strike', st: e, need: 0.4, ok: true, label: 'Breech Knock: strike traced contact' } : null;
+      }
+    }
     return best;
   }
   // Command's own pieces (a Power Cell, a Sensor Probe) are not the broker's to buy.
@@ -2355,10 +2390,10 @@ export class Raid {
     // A take or a swap waits for a fresh press of E after the last interaction, so the
     // preview (what fits, the added weight, the loaded speed) is read first (doc 61).
     if (!input.interact) this.interactHold = false;
-    const fresh = !this.interactHold || (it.type !== 'take' && it.type !== 'swap' && it.type !== 'station');
+    const fresh = !this.interactHold || (it.type !== 'take' && it.type !== 'swap' && it.type !== 'station' && it.type !== 'strike');
     if (input.interact && can && fresh) {
       // Reinforcements pause while the operator is committed to an interaction.
-      this.holding = true;
+      this.holding = it.type !== 'strike';
       this.interactT += dt;
       if (it.type === 'terminal' && Math.floor(this.interactT) !== Math.floor(this.interactT - dt)) this.noise(p.x, p.z, 22);
       if (it.onHold) it.onHold(dt, this.interactT);
@@ -2376,6 +2411,10 @@ export class Raid {
   completeInteract(it) {
     const p = this.player, rl = this.rLoot;
     switch (it.type) {
+      case 'strike':
+        this.playerHit(it.st, this.skillBuild.slots.m1.params.damage, 'melee', { aimed: true });
+        this.emit({ t: 'slash', x: p.x, z: p.z, angle: p.face, r: 1.6, half: 0.4, col: [1, 0.8, 0.3] });
+        this.sfx('thump', p.x, p.z); break;
       case 'container': this.openContainer(it.c, it.st); break;
       case 'take': this.take(it.items, it.pickup); break;
       case 'swap': this.swapPack(it.pickup); break;

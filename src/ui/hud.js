@@ -1,7 +1,8 @@
 // Raid HUD (doc 12). Reads simulation state and events; never writes them, except for
 // answering a pending choice through raid.pickChoice and the bag screen's raid.bag* actions.
 
-import { CLASSES, ZONES, BANDS, ITEMS, RARITY, ENEMIES, AFFIXES, TIERS, CHEST } from '../sim/data.js';
+import { CLASSES, ZONES, BANDS, ITEMS, RARITY, ENEMIES, AFFIXES, TIERS, CHEST, SCAN_COOLDOWN } from '../sim/data.js';
+import { PLAYS } from '../sim/lurkers.js';
 import { gunReaches } from '../sim/roster.js';
 import { CLASS_RESOURCE } from '../sim/skill-data.js';
 import { HUD_ATLASES, icon, drawSignal } from './icons.js';
@@ -118,7 +119,7 @@ export class Hud {
     const cls = CLASSES[this.raid.player.classId];
     this.tipBuild = this.raid.skillBuild;
     this.skillDefs.forEach((d, i) => {
-      const sk = cls.skills[i] || { name: 'Scan Pulse', desc: 'Outlines Mimics through walls for 4 s. Linked disguises sense you back. Each eligible Mimic caught has a two-in-three chance to become elite.', cd: 8 };
+      const sk = cls.skills[i] || { name: 'Scan Pulse', desc: 'Traces contacts through walls within 35 m. Each eligible Mimic has a two-in-three chance to harden. Aim to finish a disguise.', cd: SCAN_COOLDOWN + (this.raid.asp.has('tracer') ? 2 : 0) };
       const params = this.tipBuild.slots[d.slot]?.params || sk;
       const cooldown = params.cd ? ` · ${t('{seconds}s cooldown', { seconds: Number(params.cd.toFixed(2)) })}` : '';
       this.tips[`skill-${d.slot}`] = `<div class="tipName" style="color:${d.slot === 'scan' ? 'var(--sense)' : cls.css}">${t(sk.name)}</div><div class="tipType">${t(['Basic', 'Core', 'Evade', 'Ultimate', 'Sense Rig'][i])}<span class="keyDesktop"> · ${d.k}</span>${cooldown}</div><div class="tipBody">${t(sk.desc)}</div>`;
@@ -436,6 +437,8 @@ export class Hud {
   // Matron's venom as three separate statuses: drain, slowed movement, susceptibility.
   statusChips(raid) {
     const p = raid.player, out = [];
+    if (p.trafficT > 0) out.push([message('EMERGENCY TRAFFIC · {s}s', { s: Math.ceil(p.trafficT) }), '#ff987c']);
+    if (raid.enemies.some(e => !e.dead && e.stamp)) out.push(['HEELPRINT · STAY IN RING', '#eab763']);
     if (p.sapT > 0) out.push(['SAPPED', '#b9a6ff']);
     if (p.vDrainT > 0) out.push([{ source: 'VENOM DRAIN x{count}', values: { count: p.vDrain } }, '#8dff5a']);
     if (p.vSlowT > 0) out.push(['SLOWED', '#7ad7ff']);
@@ -519,10 +522,10 @@ export class Hud {
     for (const e of raid.enemies) {
       if (e.dead || e.untargetable) continue;
       const hostile = e.state === 'hunt' || e.state === 'revealing' || e.state === 'static';
-      const linked = e.isMimic && (e.state === 'disguised' || e.state === 'suspicious') && (e.linkT > 0 || e.outlineT > 0 || e.aware > 0.08);
+      const linked = e.isMimic && raid.humanLooking(e) && (e.linkT > 0 || e.outlineT > 0);
       if (!hostile && !linked && !(e.humanT > 0)) continue;
       // Bars hang just over each creature's real height, the same table the Order cone uses.
-      const top = bodyTop(e) + 0.25;
+      const top = (hostile ? bodyTop(e) : (e.fy || 0) + 1.9) + 0.25;
       if (!scene.toScreen(e.x, top, e.z, W, H, s)) continue;
       const x = s[0], y = s[1];
       if (x < -40 || x > W + 40 || y < -40 || y > H + 40) continue;
@@ -565,6 +568,11 @@ export class Hud {
           const label = `${upper(ENEMIES[e.kind].name)} ${Math.round(e.aware * 100)}%`;
           if (e.elite) drawSignal(g, this.signals, 'elite', x - g.measureText(label).width / 2 - 13, y - 32, 12);
           g.fillText(label, x, y - 22);
+          if (PLAYS[e.lurker]) g.fillText(upper(PLAYS[e.lurker]), x, y + 16);
+          if (e.hp < e.maxHp) {
+            g.fillStyle = 'rgba(0,0,0,0.7)'; g.fillRect(x - 19, y + 20, 38, 4);
+            g.fillStyle = '#ff8ac6'; g.fillRect(x - 18, y + 21, 36 * e.hp / e.maxHp, 2);
+          }
         }
       } else {
         g.font = '600 10px ui-sans-serif, system-ui'; g.fillStyle = '#b8c8d6';

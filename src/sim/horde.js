@@ -5,7 +5,6 @@
 
 import { dist, angleDiff, clamp } from '../core/math.js';
 import { ZONES, ENEMIES, ELITE_KINDS, AUTO_CAP, MIMIC_SHARE, ITEMS, ITEM_IDS, stackStat, MELEE_UP } from './data.js';
-import { LURKER_KINDS } from './behave.js';
 import { rollRunItem } from './loot.js';
 
 // Street roster tuning: night pressure 0.50 -> 0.52; wave growth 1.50 -> 1.60 bodies/minute before rounding.
@@ -165,9 +164,8 @@ export function updateHorde(raid, dt) {
         if (ELITE_KINDS.has(kind) && raid.rSpawn.chance(raid.eliteShare(z))) elite = raid.rollAffixes(false, pos);
       }
       const e = raid.spawnEnemy(kind, pos.x, pos.z, { state: mimic ? 'disguised' : 'civ', isMimic: mimic, elite });
-      // A disguised elite is a lurker, with one behaviour of its own (doc 64, Package 3).
-      if (elite) { e.lurker = raid.rSpawn.pick(LURKER_KINDS); e.radio = e.lurker === 'thief'; }
-      if (!mimic) { e.hp = e.maxHp = 40; e.xp = 0; e.credits = 0; }
+      // Some natural elites sap the street quietly even before anyone alerts them.
+      if (elite && raid.rSpawn.chance(1 / 6)) e.lurker = 'aura';
       e.tx = pos.x; e.tz = pos.z;
       break;
     }

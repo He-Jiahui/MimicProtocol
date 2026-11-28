@@ -279,8 +279,8 @@ test('scan: Mimics are outlined and linked, civilians read as human (03-A-01, 03
   for (const c of civs) assert.ok(c.humanT > 0 && c.linkT === 0);
   assert.equal(raid.links, 3);
   run(raid, 3.5);
-  for (const m of mimics) assert.equal(m.state, 'hunt', 'the link stayed open for the full flip time');
-  for (const c of civs) assert.equal(c.state, 'civ');
+  for (const m of mimics) assert.ok(raid.humanLooking(m) && !m.dead, 'a full link can alert, never unmask');
+  for (const c of civs) assert.ok(raid.humanLooking(c) && !c.isMimic);
 });
 
 test('director: hostile count never passes the cap (03-A-05)', () => {
@@ -334,7 +334,7 @@ test('tutorial: a scripted operator clears stages A1 to A8', () => {
   script.note('camera');
   for (let i = 0; i < 60 * 240 && !raid.over; i++) {
     Object.assign(inp, idle);
-    const tgt = raid.nearestTarget(p.x, p.z, 40);
+    const tgt = raid.nearestTarget(p.x, p.z, 40) || (script.stage === 5 && script.mimics.find(m => !m.dead && m.alertAt !== undefined));
     for (const a of raid.areas) if (a.kind === 'tele' && a.life - a.t < 0.2) inp.dodge = true;
     switch (script.stage) {
       case 0: if (raid.markers.length) goto(raid.markers[0].x, raid.markers[0].z); break;
@@ -342,7 +342,7 @@ test('tutorial: a scripted operator clears stages A1 to A8', () => {
       case 2: { goto(102, 112); const d = script.dummies.find((k) => k.hp >= k.maxHp) || script.dummies[0]; inp.aimX = d.x; inp.aimZ = d.z; inp.m1 = script.sub === 0; inp.m2 = script.sub === 1; break; }
       case 3: goto(A.strike.x, A.strike.z); break;
       case 4: inp.ult = true; break;
-      case 5: case 6: goto(128, 100); inp.scan = script.stage === 5 && script.sub === 0; if (tgt) { inp.aimX = tgt.x; inp.aimZ = tgt.z; inp.m1 = inp.m2 = true; } break;
+      case 5: case 6: if (tgt && Math.hypot(tgt.x - p.x, tgt.z - p.z) > 12) goto(tgt.x, tgt.z); else if (!tgt) goto(128, 100); inp.scan = script.stage === 5 && script.sub === 0 && p.cd.scan <= 0; if (tgt) { inp.aimX = tgt.x; inp.aimZ = tgt.z; inp.m1 = inp.m2 = true; } break;
       default: if (goto(A.extract.x, A.extract.z)) inp.interact = true; break;
     }
     stepRaid(raid, DT, inp);
@@ -662,7 +662,7 @@ test('blade: a fresh opening knocks one plate fragment loose; its barrier refres
   d.hp = d.maxHp = 1e6; d.waitT = 1e9;
   q.face = 0; q.combo = 2;
   castSkill(r2, 'm1', { ...idle, aimX: q.x + 5, aimZ: q.z });
-  assert.equal(d.state, 'flee', 'a 36 cut does not finish a 40-health disguise: it flees, still disguised');
+  assert.equal(d.state, 'flee', 'a 36 cut wounds the disguised walker: it flees, still disguised');
   assert.deepEqual([r2.fragments.length, q.momentum], [0, 0]);
 });
 

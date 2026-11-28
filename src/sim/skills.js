@@ -96,7 +96,8 @@ function piercingLine(raid, p, _input, params) {
     if (e.dead || e.untargetable) continue;
     const proj = (e.x - p.x) * dx + (e.z - p.z) * dz;
     if (proj < 0 || proj > L) continue;
-    if (Math.abs((e.x - p.x) * dz - (e.z - p.z) * dx) > e.r + params.width) continue;
+    const width = raid.humanLooking(e) ? e.r : e.r + params.width;
+    if (Math.abs((e.x - p.x) * dz - (e.z - p.z) * dx) > width) continue;
     const y = raid.fireY(tr, proj), sp = raid.bodySpan(e);
     if (y >= sp[0] - params.width / 2 && y <= sp[1] + params.width / 2) hits.push(e);
   }
@@ -198,6 +199,10 @@ function threeStrike(raid, p, _input, params) {
   let aimed = null, best = Infinity;
   raid.forRadius(p.x, p.z, range, (e) => {
     const d = dist(e.x, e.z, p.x, p.z), off = Math.abs(angleDiff(a, Math.atan2(e.z - p.z, e.x - p.x))) + d * 0.01;
+    if (raid.humanLooking(e)) {
+      const ex = e.x - p.x, ez = e.z - p.z;
+      if (ex * Math.cos(a) + ez * Math.sin(a) <= 0 || Math.abs(ex * Math.sin(a) - ez * Math.cos(a)) > e.r || !raid.world.hasLos(p.x, p.z, e.x, e.z)) return;
+    }
     if (inSwing(e, d) && off < best) { best = off; aimed = e; }
   }, REACH);
   raid.forRadius(p.x, p.z, range, (e) => {
@@ -265,12 +270,17 @@ function whirlSlash(raid, p, input, params) {
 function lunge(raid, p, _input, params) {
   const [dx, dz] = aimDir(p);
   const hit = new Set();
-  let opened = false;
+  let opened = false, humanContact = false;
   // Clean Exit (tree): a Lunge that struck no body is ready again after missMul of its cooldown.
   const onEnd = params.missMul < 1 ? () => { if (!hit.size) p.cd.s = Math.max(0, p.cd.s - params.cd * (1 - params.missMul)); } : null;
   raid.startDash(dx, dz, params.distance, params.duration, params.iframes, onEnd, () => {
     raid.forRadius(p.x, p.z, params.radius, (e) => {
       if (hit.has(e.id)) return;
+      if (raid.humanLooking(e)) {
+        const ex = e.x - p.x, ez = e.z - p.z;
+        if (humanContact || ex * dx + ez * dz < 0 || Math.abs(ex * dz - ez * dx) > e.r || !raid.world.hasLos(p.x, p.z, e.x, e.z)) return;
+        humanContact = true;
+      }
       hit.add(e.id);
       const valid = raid.isTarget(e);
       if (valid) p.momT = raid.time; // a landed hit holds momentum
@@ -355,10 +365,11 @@ function markerGrenade(raid, p, input, params) {
     raid.noise(x, z, params.noise);
     let marked = 0, struck = null, sd = Infinity;
     const near = [];
-    // Only a body the grenade lands on is struck deliberately; the burst round it never wounds anyone who looks human.
+    // Direct impact can trigger weapon effects on an exposed hostile.
     raid.forRadius(x, z, 0.2, (e) => { const d = dist(e.x, e.z, x, z); if (d < sd) { sd = d; struck = e; } }, air);
     raid.forRadius(x, z, params.radius, (e) => {
       const valid = raid.isTarget(e);
+      if (!valid) return; // Even a grenade centered on a disguise is splash.
       raid.playerHit(e, params.damage, 'ballistic', { aimed: e === struck, fx: x, fz: z });
       // Marks up to 5 enemies for 5 s.
       if (raid.isTarget(e) && marked < params.targets) { e.st.markT = params.brandTime; marked++; }

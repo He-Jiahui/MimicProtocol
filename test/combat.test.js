@@ -192,13 +192,13 @@ const OUT = city.resolveCircle({ x: city.insertion.x, z: city.insertion.z - 60 }
 const street = (o = {}) => { const r = sandbox(o); r.player.x = OUT.x; r.player.z = OUT.z; return r; };
 const castSkillAt = (raid, x, z) => { raid.player.cd.m1 = 0; castSkill(raid, 'm1', { ...idle, aimX: x, aimZ: z }); };
 
-test('reveal: anything that looks human has 40 health and only a deliberate aimed hit wounds it (64 section 1)', () => {
+test('reveal: only a deliberate aimed contact wounds a human-looking body (64 section 1)', () => {
   const raid = sandbox({ classId: 'blade' }), p = raid.player;
   const d = disguise(raid, 2, 0), c = civ(raid, -2, 0);
-  assert.deepEqual([d.cover, c.hp], [40, 40]);
+  const hp = d.hp; assert.equal(c.hp, 40);
   run(raid, 1 / 60, { ...idle, aimX: p.x, aimZ: p.z - 5, m2: true }); // Whirl: an area
-  assert.deepEqual([d.cover, d.state, c.hp], [40, 'disguised', 40], 'a spin touches nobody who looks human (the noise still scares a civilian off)');
-  // A grenade burst never wounds a bystander; one that lands on the body does.
+  assert.deepEqual([d.hp, d.state, c.hp], [hp, 'disguised', 40], 'a spin touches nobody who looks human (the noise still scares a civilian off)');
+  // A grenade burst never wounds a bystander; even one that lands on the body passes it by.
   const g = street({ classId: 'summoner' }), near = civ(g, 8, 0);
   castSkillAt(g, near.x + 2, near.z);
   run(g, 0.6);
@@ -206,7 +206,7 @@ test('reveal: anything that looks human has 40 health and only a deliberate aime
   const h = street({ classId: 'summoner' }), hit = civ(h, 8, 0);
   castSkillAt(h, hit.x, hit.z);
   run(h, 0.6);
-  assert.deepEqual([hit.hp, hit.state], [40 - 26, 'flee'], 'a grenade landing on the body is deliberate');
+  assert.equal(hit.hp, 40, 'even a centered blast is splash');
 });
 
 test('reveal: aimed rounds stop in the first human-looking body; automatic fire passes it (64 section 1)', () => {
@@ -223,11 +223,12 @@ test('reveal: aimed rounds stop in the first human-looking body; automatic fire 
   assert.equal(behind.maxHp - behind.hp, 10, 'and hits what is behind');
   // Piercing Line is a piercing round too: it finishes a disguise in its way and stops.
   const line = sandbox(), q = line.player;
-  const d = disguise(line, 3, 0), far = dummy(line, 6);
+  const d = disguise(line, 3, 0, { elite: ['leeching'] }), far = dummy(line, 6);
+  d.hp = 20; // a wounded elite, directly on the aim line
   run(line, 1 / 60, { ...idle, aimX: far.x, aimZ: far.z, m2: true });
-  assert.equal(d.state, 'revealing', '46 finishes a 40-health disguise');
+  assert.ok(d.dead && d.elite && d.hp === 0, '46 finishes the wounded contact');
   assert.equal(far.hp, far.maxHp);
-  assert.equal(line.kills, 0, 'the discarded shape is no kill');
+  assert.equal(line.kills, 1, 'one body, one kill');
   void q;
 });
 
@@ -246,18 +247,17 @@ test('reveal: a melee swing can wound only the body nearest the aim line (64 sec
 
 test('reveal: a lesser hit sends a disguise fleeing, still disguised; the finishing hit exposes the Mimic (64 section 1)', () => {
   const raid = sandbox(), p = raid.player;
-  const d = disguise(raid, 6, 0), hp = d.hp;
+  const d = disguise(raid, 6, 0, { elite: ['leeching'] }), hp = d.hp;
   raid.fireBullet(p.x + 1, p.z, 1, 0, { dmg: 30 });
   run(raid, 0.2);
-  assert.deepEqual([d.cover, d.state, d.isMimic], [10, 'flee', true]);
-  run(raid, 6.1);
-  assert.equal(d.state, 'disguised', 'after 6 s it is back in the crowd');
-  raid.fireBullet(p.x + 1, p.z, (d.x - p.x - 1) / Math.hypot(d.x - p.x - 1, d.z - p.z), (d.z - p.z) / Math.hypot(d.x - p.x - 1, d.z - p.z), { dmg: 30, range: 200 });
+  near(d.hp, hp - 30); assert.equal(d.state, 'flee');
+  run(raid, 4.6);
+  assert.ok(raid.humanLooking(d) && !d.dead && !d.wasDisguised);
+  assert.ok(Math.hypot(d.x - (p.x + 6), d.z - p.z) <= 8.1, 'bounded escape sprint');
+  raid.fireBullet(p.x + 1, p.z, (d.x - p.x - 1) / Math.hypot(d.x - p.x - 1, d.z - p.z), (d.z - p.z) / Math.hypot(d.x - p.x - 1, d.z - p.z), { dmg: 200, range: 200 });
   run(raid, 1);
-  assert.equal(d.wasDisguised, true);
-  assert.ok(d.state === 'revealing' || d.state === 'hunt');
-  assert.equal(d.hp, hp, 'the Mimic inside is whole');
-  assert.deepEqual([raid.kills, raid.pickups.length], [0, 0], 'no kill and no drop for the shape');
+  assert.ok(d.wasDisguised && d.elite && d.dead); assert.equal(d.hp, 0);
+  assert.deepEqual([raid.kills, raid.elites, raid.civKills], [1, 1, 0]);
   // The Husk role once called "lurker" is now the stalker.
   const roles = new Set();
   for (let i = 0; i < 60; i++) roles.add(raid.spawnEnemy('walker', p.x + 30, p.z).role);
@@ -270,52 +270,15 @@ test('lurkers: revealed, an elite of this zone and hour with a sure drop (64 Pac
   const l = disguise(raid, 6, 0, { elite: ['armored'] });
   l.lurker = 'aura';
   raid.nl = 1;
-  raid.fireBullet(p.x + 1, p.z, 1, 0, { dmg: 50 });
+  raid.fireBullet(p.x + 1, p.z, 1, 0, { dmg: 10000 });
   run(raid, 0.2);
   const { hpMul, dmgMul } = raid.scaleAt('walker', l.x, l.z);
   near(l.maxHp, 48 * hpMul * 3, 'health of the hour');
   near(l.dmg, 9 * dmgMul * 1.15, 'damage of the hour');
-  near(l.plate, l.maxHp * 0.2);
-  raid.killEnemy(l);
+  assert.ok(l.dead && l.hp === 0 && l.elite.includes('armored'));
   const kinds = raid.pickups.map((k) => k.kind);
   assert.ok(kinds.includes('item') && kinds.includes('gear'), kinds.join());
   assert.ok(raid.pickups.find((k) => k.kind === 'item').rarity >= 1, 'an Enhanced-or-better item');
-});
-
-test('lurkers: aura, assimilation, ambush and the radio thief each work the street (64 Package 3)', () => {
-  // Aura: the operator's legs drag within 9 m; the HUD shows the status, not the source.
-  const a = street(), p = a.player;
-  assert.ok(city.zoneAt(p.x, p.z) > 0);
-  disguise(a, 6, 0, { elite: ['blazing'] }).lurker = 'aura';
-  run(a, 0.1);
-  assert.ok(p.sapT > 0);
-  assert.deepEqual(Hud.prototype.statusChips.call({}, a).map(([k]) => k), ['SAPPED']);
-  const x0 = p.x;
-  run(a, 0.3, { ...idle, mx: -1 });
-  assert.ok(Math.abs(x0 - p.x - p.speed * 0.8 * 0.3) < 0.05, `slowed to 80%: ${x0 - p.x}`);
-  // Assimilation: a civilian drawn close for 2.5 s rises as a hostile Husk.
-  const s = street(), q = s.player;
-  q.invuln = true;
-  const lure = disguise(s, 10, 0, { elite: ['blazing'] }); lure.lurker = 'assimilate';
-  const victim = civ(s, 16, 0);
-  run(s, 9);
-  assert.equal(victim.isMimic, true);
-  assert.ok(victim.state === 'revealing' || victim.state === 'hunt', victim.state);
-  assert.equal(lure.taken, 1);
-  // Ambush: it comes up like anyone else; within 3.5 m the disguise drops and it strikes.
-  const m = street(), r = m.player, hp = r.hp;
-  const amb = disguise(m, 10, 0, { elite: ['blazing'] }); amb.lurker = 'ambush'; amb.waitT = 0;
-  run(m, 6);
-  assert.ok(amb.state === 'revealing' || amb.state === 'hunt', amb.state);
-  assert.ok(r.hp < hp, 'the strike lands on an operator who did not move');
-  // The thief hurries off with a stolen radio; bring it down to get the radio back.
-  const th = street(), u = th.player;
-  const thief = disguise(th, 8, 0, { elite: ['blazing'] }); thief.lurker = 'thief'; thief.radio = true;
-  const d0 = Math.hypot(thief.x - u.x, thief.z - u.z);
-  run(th, 2);
-  assert.ok(Math.hypot(thief.x - u.x, thief.z - u.z) > d0 + 3, 'it runs');
-  th.reveal(thief, true); th.killEnemy(thief);
-  assert.ok(u.inv.some((i) => i.name === 'Dispatch Radio'));
 });
 
 // ---- the Matron ----

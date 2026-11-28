@@ -62,7 +62,7 @@ export function tutorial() {
     const S = raid.script, p = raid.player, i = game.input, A = raid.world.annexData;
     for (const k of ['KeyE', 'KeyR', 'KeyC', 'ShiftLeft']) i.keys.delete(k);
     i.mouse.l = i.mouse.r = false;
-    const tgt = raid.nearestTarget(p.x, p.z, 40);
+    const tgt = raid.nearestTarget(p.x, p.z, 40) || (S.stage === 5 && S.mimics.find(m => !m.dead && m.alertAt !== undefined));
     if (S.stage > 0 && game.scene.cam.mode !== 'top') game.toggleCamera();
     switch (S.stage) {
       case 0:
@@ -88,8 +88,9 @@ export function tutorial() {
       }
       case 4: aim(game, 102, 126); i.keys.add('KeyR'); break;
       case 5: case 6: {
-        if (!annexWalk(game, 128, 100, 2)) break;
-        if (S.stage === 5 && S.sub === 0) i.keys.add('KeyC');
+        if (!tgt && !annexWalk(game, 128, 100, 2)) break;
+        if (tgt) annexWalk(game, tgt.x, tgt.z, 10);
+        if (S.stage === 5 && S.sub === 0 && p.cd.scan <= 0) i.keys.add('KeyC');
         if (tgt) { aim(game, tgt.x, tgt.z); i.mouse.l = true; i.mouse.r = true; if (raid.hostileCount() > 1) i.keys.add('KeyR'); }
         for (const a of raid.areas) if (a.kind === 'tele' && a.life - a.t < 0.2) i.keys.add('ShiftLeft');
         break;

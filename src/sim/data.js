@@ -11,7 +11,7 @@ export const CLOCK_HOURS = 7.5;    // until 02:00
 export const RAID_SECONDS = 30 * 60;
 export const SCAN_RANGE = 35;
 export const SCAN_TIME = 4;
-export const SCAN_COOLDOWN = 8;
+export const SCAN_COOLDOWN = 15; // Starting guess: several uses in a fight, with time to act between pulses.
 export const PASSIVE_RANGE = 12;
 export const EXTRACT_TIME = 6;
 export const HOSTILE_CAP = 48;      // hard cap on hostile enemies
@@ -124,7 +124,7 @@ export const ITEMS = {
   hardlight: { name: 'Hardlight Barrier', rarity: 1, tag: 'Defense', desc: 'Barrier of 10% max health, returns after 8 s' },
   hive_core: { name: 'Hive Core', rarity: 3, tag: 'Summon', desc: '6% when a deliberate hit kills: a drone for 10 s' },
   mimic_heart: { name: 'Mimic Heart', rarity: 3, tag: 'Sustain', desc: 'A kill by a deliberate hit heals 1% and adds +0.5% damage (max +10%)' },
-  ghost_signal: { name: 'Ghost Signal', rarity: 3, tag: 'Sense', desc: 'Resonance Link flip time +25%' },
+  ghost_signal: { name: 'Ghost Signal', rarity: 3, tag: 'Sense', desc: 'Linked disguises take 25% longer to act on a scan' },
   piercer: { name: 'Tungsten Core', rarity: 0, tag: 'Ballistic', desc: 'Shots pierce +1 enemy' },
   magnet: { name: 'Salvage Magnet', rarity: 0, tag: 'Utility', desc: '+40% pickup range' },
   frag_rounds: { name: 'Frag Rounds', rarity: 1, tag: 'Explosive', desc: 'A kill by a deliberate hit has a 20% chance to burst for 40' },
