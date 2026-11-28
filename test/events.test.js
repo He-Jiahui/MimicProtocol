@@ -253,6 +253,24 @@ test('greed shrine: a Wanted pack with a two-affix leader; the Prototype comes w
   assert.ok(Object.keys(p.items).some((id) => ITEMS[id].rarity === 3));
 });
 
+test('supply drop: the first kit fills the last pocket and the second waits at the crate', () => {
+  const raid = quiet(11), p = raid.player;
+  p.x = city.extractions[0].x - 30; p.z = city.extractions[0].z;
+  raid.world.resolveCircle(p, 1);
+  raid.evts.dropAt = 0; run(raid, 1);
+  const e = eventsOf(raid, 'drop')[0];
+  Object.assign(e, { state: 'landed', progress: 1, waveT: 10 });
+  p.x = e.x + 1.5; p.z = e.z;
+  raid.stowMedkit();
+  for (let i = 0; i < 12; i++) assert.ok(raid.addInv({ kind: 'loot', uid: `r${i}`, name: 'Ration Pack' }));
+  run(raid, DT);
+  assert.equal(e.state, 'done');
+  assert.equal(p.medkits, 4);
+  const floor = raid.pickups.filter((k) => k.kind === 'med');
+  assert.equal(floor.length, 1);
+  assert.ok(floor[0].item.quality);
+});
+
 test('supply drop: marked, lands after 20 s, opens to whoever stands by it for 30 s, recalled after 4 min', () => {
   const raid = quiet(11), p = raid.player, E = raid.evts;
   p.x = city.extractions[0].x - 30; p.z = city.extractions[0].z;

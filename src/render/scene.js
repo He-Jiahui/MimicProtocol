@@ -27,6 +27,7 @@ import { CLASSES, AFFIXES, RARITY, SCAN_RANGE, ENEMIES } from '../sim/data.js';
 import { drawRoster, rosterInk, rosterTop } from './enemies.js';
 import { Impacts } from './impacts.js';
 import { rampSlabs, RAMP_SLAB } from './ramps.js';
+import { drawFixture, hasFixture } from './fixtures.js';
 import { coverOf, shelterAt } from './cover.js';
 import { drawCars, vehicleCaps } from './vehicles.js';
 
@@ -898,13 +899,27 @@ export class Scene {
     if (!E) return;
     const steel = [0.16, 0.18, 0.21], dark = [0.06, 0.07, 0.08];
     for (const e of E.list) {
-      if (e.state === 'hidden') continue;
+      if (e.state === 'hidden' || e.state === 'gone') continue;
       const x = e.x, z = e.z, live = e.state === 'known', on = e.state === 'active';
       if (Math.hypot(x - this.px, z - this.pz) > 140) continue;
       onFloor(x, z);
       const col = EVENT_COL[e.kind];
       if (live) { this.ring(x, z, 1.9, col, 1.0 + 0.4 * Math.sin(t * 3 + e.id), 0.9, 0.04); this.streak(x, 0, z, x, 20, z, 0.5, col, 0.32); }
       switch (e.kind) {
+        // The Margin Clerk (sim/clerk.js): a folding table, a lamp on a pole and a board of
+        // cancelled manifests. It has no cell in the grid: shots and bodies pass through it.
+        case 'clerk': {
+          if (e.state !== 'open') break;
+          this.ring(x, z, 1.6, col, 0.8 + 0.25 * Math.sin(t * 2), 0.92, 0.03);
+          this.box(x, 0.74, z, 1.5, 0.06, 0.7, 0, P, [0.2, 0.16, 0.1], 0, ARM);
+          for (const dx of [-0.65, 0.65]) this.box(x + dx, 0.37, z, 0.05, 0.74, 0.62, 0, P, dark, 0, ARM);
+          this.box(x - 0.3, 0.82, z, 0.42, 0.1, 0.36, 0.2, MAT.FREIGHT, [0.3, 0.26, 0.18]);
+          this.box(x + 0.35, 1.25, z - 0.3, 0.7, 0.9, 0.04, 0, E, col, 1.4);
+          this.box(x + 0.78, 1.2, z + 0.25, 0.05, 2.4, 0.05, 0, P, dark, 0, ARM, CYL);
+          this.glow(x + 0.78, 2.45, z + 0.25, 2.2, col, 0.7);
+          this.streak(x, 0, z, x, 14, z, 0.3, col, 0.25);
+          break;
+        }
         case 'siren': {
           this.box(x, 0.3, z, 0.9, 0.6, 0.9, 0, P, steel, 0, ARM);
           this.box(x, 2.2, z, 0.14, 3.2, 0.14, 0, P, dark, 0, ARM, CYL);
@@ -1559,7 +1574,7 @@ export class Scene {
   // ---- props and points of interest ----
   // k: how far the opening animation has run, 0 shut to 1 open (the newer kinds use it).
   drawContainer(c, st, t, k = st.opened ? 1 : 0) {
-    if (c.veh || c.kind === 'tin' || c.kind === 'basket') { this.drawCompartment(c, st, t, k); return; }
+    if (c.veh || c.kind === 'tin' || c.kind === 'basket' || hasFixture(c.kind)) { this.drawCompartment(c, st, t, k); return; }
     const opened = st.opened;
     const col = st.hostKnown ? [0.55, 1.0, 0.35] : [0.2, 0.85, 1.0];
     let top = 0.8;
@@ -1606,14 +1621,15 @@ export class Scene {
   // scan changes it, as on every other container.
   drawCompartment(c, st, t, k) {
     const col = st.hostKnown ? [0.55, 1.0, 0.35] : [0.2, 0.85, 1.0], e = smoothstep(0, 1, k);
-    const tag = c.veh ? this.drawRear(c, e) : this.drawSmall(c, e, k);
+    const tag = c.veh ? this.drawRear(c, e) : hasFixture(c.kind) ? drawFixture(this, c, e) : this.drawSmall(c, e, k);
     if (st.opened) return;
     const [tx, ty, tz, yaw] = tag;
-    this.box(tx, ty, tz, 0.26, 0.035, 0.06, yaw, E, col, 3.5);
+    const pulse = st.progress > 0 ? 1 + 0.45 * Math.sin(t * 14) : 1;
+    this.box(tx, ty, tz, c.kind === 'recess' ? 0.12 : 0.26, 0.035, 0.06, yaw, E, col, (c.kind === 'recess' && !st.hostKnown ? 0.65 : 3.5) * pulse);
     if (st.hostKnown) {
       this.glow(tx, ty - 0.2, tz, 1.6, [0.6, 0.3, 0.9], 0.5 + 0.2 * Math.sin(t * 5 + c.id));
       for (let q = 0; q < 3; q++) this.box(tx + Math.cos(q * 2.1) * 0.22, ty + 0.1, tz + Math.sin(q * 2.1) * 0.22, 0.28, 0.26, 0.28, 0, O, [0.5, 0.9, 0.3], 1.6, 0.3 + q * 0.2, SPHERE);
-    } else this.glow(tx, ty + 0.12, tz, 0.6, col, 0.2);
+    } else if (c.kind !== 'recess') this.glow(tx, ty + 0.12, tz, 0.6, col, 0.2);
   }
   // A tin or basket, on a little side cabinet indoors or on a stall counter (c.y).
   // Returns where its search light sits.

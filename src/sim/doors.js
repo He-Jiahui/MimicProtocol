@@ -7,7 +7,8 @@
 //   jammed  grid 1: a shutter that can be forced by holding E, which is loud
 //   dead    grid 1: a lift out of service; never opens, shows its notice
 //   open    grid 0
-// Keys are kept in raid.keys (door ids), not in the pack, until the pack grid exists.
+// Keys are kept in raid.keys (door ids), never in the pack: they stay with this raid. A key cut by
+// the Margin Clerk (clerk.js) is the same kind of key and is held the same way.
 
 import { clamp } from '../core/math.js';
 import { BLOCK } from './data.js';
@@ -32,6 +33,9 @@ export function initDoors(raid) {
   // Breakable windows (doc 32): whole until someone breaks one, then a one-way drop.
   raid.windows = (w.windows || []).map(() => ({ broken: false, progress: 0, brokenT: -1 }));
   raid.keys = new Set();
+  // Where each key came from: 'found' in its drawer, or 'bought' from the Margin Clerk. A bought
+  // tag names its door, never the drawer the original is kept in.
+  raid.keySource = new Map();
   raid.doorVer = 0;          // bumped whenever a door or key changes what a route may cross
   raid.doorSeeT = 0;
   raid.pushing = new Set();
@@ -226,6 +230,7 @@ export function breakWindow(raid, win) {
 export function takeKey(raid, c) {
   if (!(c.key >= 0) || raid.keys.has(c.key)) return;
   raid.keys.add(c.key);
+  raid.keySource.set(c.key, 'found');
   raid.doorVer++;
   raid.toast(message('Key found: it fits {door}', { door: doorPlace(raid.world.doors[c.key]) }), '#ffd76a', 'loot');
   raid.emit({ t: 'key', id: c.key });

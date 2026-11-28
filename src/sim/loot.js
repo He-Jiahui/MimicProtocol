@@ -48,8 +48,8 @@ export function floorGrade(height, { office = false, secure = false } = {}) {
 }
 
 // source: 'container' | 'mimic' | 'elite' | 'boss'
-export function rollGear(rng, { tier = 1, zone = 1, nl = 0, source = 'container', slot = null, rarity = null, boss = false, grade = 0 } = {}) {
-  const ilvl = 10 * tier + 2 * zone + Math.floor(5 * nl) + (boss ? 3 : 0) + grade * 2;
+export function rollGear(rng, { tier = 1, zone = 1, nl = 0, source = 'container', slot = null, rarity = null, boss = false, grade = 0, powerBonus = 0 } = {}) {
+  const ilvl = 10 * tier + 2 * zone + Math.floor(5 * nl) + powerBonus + (boss ? 3 : 0) + grade * 2;
   if (rarity === null) {
     const w = DROP_TABLES[source].slice();
     const rare = TIERS[tier].rare;
@@ -136,6 +136,7 @@ export const issuePack = () => {
 // Aggregate the stats of the worn items into percentages.
 export function gearStats(equipped) {
   const s = { dmg: 0, hp: 0, skill: 0, credits: 0, aspd: 0, crit: 0, dr: 0, cdr: 0, move: 0, regen: 0, dot: 0, summon: 0, charge: 0, cgain: 0, spend: 0, rating: 0, aspects: [], latents: [] };
+  s.waistRarity = equipped?.waist?.rarity ?? null;
   for (const slot of SLOTS) {
     const it = equipped && equipped[slot];
     if (!it) continue;

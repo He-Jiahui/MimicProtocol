@@ -27,10 +27,10 @@ export const EVENT = {
 };
 export const EVENT_NAMES = {
   siren: 'Swarm Siren', cursed: 'Cursed Cache', wager: 'Wager Terminal', reprinter: 'Reprinter', compactor: 'Compactor',
-  static: 'Static Shrine', greed: 'Greed Shrine', drop: 'Supply Drop', debris: 'Debris Fall',
+  static: 'Static Shrine', greed: 'Greed Shrine', drop: 'Supply Drop', debris: 'Debris Fall', clerk: 'Margin Clerk',
 };
 // One colour a kind: the same on the ground, on the map and in the tracker.
-export const EVENT_COL = { siren: [1.0, 0.82, 0.25], cursed: [0.78, 0.5, 1.0], wager: [0.45, 0.9, 1.0], reprinter: [0.4, 1.0, 0.75], compactor: [1.0, 0.62, 0.2], static: [0.5, 0.7, 1.0], greed: [1.0, 0.78, 0.2], drop: [0.5, 0.9, 1.0], debris: [1.0, 0.5, 0.15] };
+export const EVENT_COL = { siren: [1.0, 0.82, 0.25], cursed: [0.78, 0.5, 1.0], wager: [0.45, 0.9, 1.0], reprinter: [0.4, 1.0, 0.75], compactor: [1.0, 0.62, 0.2], static: [0.5, 0.7, 1.0], greed: [1.0, 0.78, 0.2], drop: [0.5, 0.9, 1.0], debris: [1.0, 0.5, 0.15], clerk: [0.91, 0.77, 0.42] };
 // What each asks and pays, said before the operator commits.
 export const EVENT_TERMS = {
   siren: 'Sound it and hold within 30 m through three waves. The cache pays one item of three.',
@@ -42,6 +42,7 @@ export const EVENT_TERMS = {
   greed: 'A Wanted pack answers. Kill it for a Prototype item.',
   drop: 'Stand by the crate for 30 s while they converge. It is recalled after 4 minutes.',
   debris: 'Stand clear of the impact, then stay by the core for 30 s. Lab Samples and a sealed Rare piece.',
+  clerk: 'Sells for raid Credits only, then leaves. Ignoring it costs nothing.',
 };
 // Zones each anchored kind may stand in, and how often it is picked.
 const KINDS = {
@@ -101,13 +102,17 @@ export function initEvents(raid) {
     w.fillRect(c.x - 0.5, c.z - 0.5, c.x + 0.5, c.z + 0.5, 2);     // the device stands on its cell, in this raid's grid
   }
 }
+export function addEvent(raid, kind, x, z, extra = {}) { return add(raid, kind, x, z, extra); }
 function add(raid, kind, x, z, extra = {}) {
   const E = raid.evts, e = { id: E.list.length, kind, name: EVENT_NAMES[kind], x, z, zone: Math.max(1, raid.world.zoneAt(x, z)), state: 'hidden', t: 0, uses: 0, progress: 0, ...extra };
   E.list.push(e);
   return e;
 }
 export const eventsOf = (raid, kind) => (raid.evts ? raid.evts.list.filter((e) => e.kind === kind) : []);
-const running = (e) => e.state === 'active' || e.state === 'falling' || e.state === 'landed';
+// A broadcasting Margin Clerk (clerk.js) holds one of the two running slots while it is open.
+const running = (e) => e.state === 'active' || e.state === 'falling' || e.state === 'landed' || e.state === 'open';
+const gone = (e) => e.state === 'hidden' || e.state === 'done' || e.state === 'failed' || e.state === 'gone';
+const openClerk = (raid) => raid.evts && raid.evts.list.find((e) => e.kind === 'clerk' && e.state === 'open');
 export const activeEvents = (raid) => (raid.evts ? raid.evts.list.filter(running).length : 0);
 const room = (raid, want) => Math.max(0, Math.min(want, AUTO_CAP - raid.aliveHostile));
 
@@ -125,6 +130,8 @@ export function updateEvents(raid, dt) {
     }
     if (!running(e)) continue;
     e.t += dt;
+    // The stall has its own clock (clerk.js): no hold, no wave, no completion credit.
+    if (e.kind === 'clerk') continue;
     if (e.kind === 'siren') sirenTick(raid, e, dt);
     else if (e.kind === 'greed') { if (raid.groups[e.g].alive <= 0) { raid.giveItem(rollRunItem(raid.rLoot, raid.quality(e.zone), 3)); finish(raid, e, 'The pack is dead: the shrine pays'); } }
     else fallTick(raid, e, dt);
@@ -144,8 +151,10 @@ function timed(raid, E) {
   const zone = raid.zone, fight = raid.boss && raid.boss.active;
   if (fight || activeEvents(raid) >= EVENT.MAX_ACTIVE) return;
   const fall = (kind) => {
-    const p = raid.player, s = raid.hiddenSpot(p.x, p.z, 26, 42);
+    const p = raid.player, s = raid.hiddenSpot(p.x, p.z, 26, 42), stall = openClerk(raid);
     if (!s || dist(s.x, s.z, p.x, p.z) < 12 || raid.world.zoneAt(s.x, s.z) < 1) return null;
+    // The anchors' spacing holds for an open stall too.
+    if (stall && dist(s.x, s.z, stall.x, stall.z) < EVENT.APART) return null;
     const e = add(raid, kind, s.x, s.z, { state: 'falling', waveT: 0, life: 0 });
     raid.emit({ t: 'event', id: e.id, state: 'falling' });
     return e;
@@ -171,6 +180,14 @@ function timed(raid, E) {
       raid.sfx('boss');
     }
   }
+}
+
+// A Supply Drop or Debris Fall whose time has come: it goes before a Margin Clerk visit.
+export function timedDue(raid) {
+  const E = raid.evts;
+  if (!E || raid.mode !== 'raid') return false;
+  if (!E.dropped && raid.pressT >= E.dropAt) return true;
+  return !E.fallen && raid.nl >= EVENT.DEBRIS_NL && E.debrisFrom !== undefined && raid.pressT - E.debrisFrom >= E.debrisAt;
 }
 
 function sirenTick(raid, e, dt) {
@@ -226,7 +243,7 @@ function fallTick(raid, e, dt) {
   if (e.progress >= 1) {
     raid.world.fillRect(e.x - 0.5, e.z - 0.5, e.x + 0.5, e.z + 0.5, 0);
     if (drop) {
-      for (let k = 0; k < 2; k++) if (raid.medRoom()) raid.addInv(raid.medkit());
+      for (let k = 0; k < 2; k++) raid.stow(raid.medkit(), e.x, e.z);
       finish(raid, e, 'opened · 2 medkits');
       raid.offerChoice('SUPPLY DROP: choose one', pickItems(raid, 2, 1, e.zone), (id) => raid.giveItem(id));
     } else {
@@ -399,7 +416,8 @@ export function eventLines(raid) {
   for (const e of raid.evts.list) {
     if (!running(e)) continue;
     const o = { id: e.id, kind: e.kind, name: e.name, state: e.state, meter: e.progress, terms: [EVENT_TERMS[e.kind]], line: null };
-    if (e.kind === 'siren') o.line = message('Wave {n}/{total} · {left} left', { n: e.wave, total: EVENT.SIREN_WAVES.length, left: Math.max(0, raid.groups[e.g].alive) });
+    if (e.kind === 'clerk') { o.line = message('{ref} · Leaves in {time} · raid Credits only', { ref: e.ref, time: clock(e.leaveAt - raid.time) }); o.meter = Math.max(0, (e.leaveAt - raid.time) / e.stay); o.deadline = true; }
+    else if (e.kind === 'siren') o.line = message('Wave {n}/{total} · {left} left', { n: e.wave, total: EVENT.SIREN_WAVES.length, left: Math.max(0, raid.groups[e.g].alive) });
     else if (e.kind === 'greed') { o.line = message('Wanted pack: {left} left', { left: Math.max(0, raid.groups[e.g].alive) }); o.meter = null; }
     else if (e.state === 'falling') o.line = message('Lands in {s} s at {ref}', { s: Math.ceil((e.kind === 'drop' ? EVENT.DROP_FALL : EVENT.DEBRIS_FALL) - e.t), ref: raid.world.refAt(e.x, e.z) });
     else if (e.kind === 'drop') o.line = message('Hold by the crate · recalled in {s} s', { s: Math.ceil(EVENT.DROP_LIFE - e.life) });
@@ -413,12 +431,14 @@ export function eventTargets(raid) {
   const out = [];
   if (!raid.evts) return out;
   for (const e of raid.evts.list) {
-    if (e.state === 'hidden' || e.state === 'done' || e.state === 'failed') continue;
-    out.push({ kind: 'event', id: e.id, x: e.x, z: e.z, reach: 2.4, los: false, label: message('{name}, {ref}', { name: message(e.name), ref: raid.world.refAt(e.x, e.z) }) });
+    if (gone(e)) continue;
+    const label = e.kind === 'clerk' ? message('{name}, {ref} · leaves in {time}', { name: message(e.name), ref: e.ref, time: clock(e.leaveAt - raid.time) }) : message('{name}, {ref}', { name: message(e.name), ref: raid.world.refAt(e.x, e.z) });
+    out.push({ kind: 'event', id: e.id, x: e.x, z: e.z, reach: e.kind === 'clerk' ? 2 : 2.4, los: e.kind === 'clerk', label });
   }
   return out;
 }
 export function eventTargetOn(raid, T) {
   const e = raid.evts && raid.evts.list[T.id];
-  return !!e && e.state !== 'done' && e.state !== 'failed';
+  return !!e && !gone(e);
 }
+const clock = (s) => { s = Math.max(0, Math.ceil(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };

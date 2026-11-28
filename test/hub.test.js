@@ -7,6 +7,8 @@ import { generateWorld } from '../src/sim/world.js';
 import { Raid, stepRaid } from '../src/sim/raid.js';
 import { STATION_IDS, HUB } from '../src/sim/hubworld.js';
 import * as P from '../src/sim/profile.js';
+import { liftLabel } from '../src/ui/loadout.js';
+import { t } from '../src/i18n/index.js';
 
 const el = { innerHTML: '', classList: { add() {}, remove() {}, toggle() {} } };
 globalThis.document ??= { getElementById: () => el, querySelectorAll: () => [] };
@@ -190,4 +192,38 @@ test('Quartermaster: right-click and the counter show a cancellable offer and pa
     click('acceptOffer');
     assert.ok(!p.stash.includes(gear) && p.cash === cash + appraised);
   } finally { delete el.querySelector; }
+});
+
+test('Armory: remove and refit a belt, updating live pockets and keeping an empty waist on reload', () => {
+  const { p, game } = setup(), waist = p.equipped.waist;
+  game.raid = new Raid({ world: hub, mode: 'hub', gear: P.profileStats(p) });
+  assert.equal(game.raid.player.pockets.length, 8);
+  showStation(game, 'armory');
+  click('select', { uid: waist.uid });
+  assert.ok(acts().includes('unbelt'));
+  click('unbelt', { uid: waist.uid });
+  assert.equal(game.raid.player.pockets.length, 4);
+  assert.equal(p.equipped.waist, null);
+  assert.ok(p.stash.includes(waist));
+  assert.equal(P.loadProfile({ getItem: () => JSON.stringify(p) }).equipped.waist, null);
+  click('equip', { uid: waist.uid });
+  assert.equal(game.raid.player.pockets.length, 8);
+  assert.equal(game.raid.player.medkits, 2);
+  assert.ok(!p.stash.includes(waist));
+});
+
+test('the counter, dispatch and walk-on lift show the same assignment; leaving the panel keeps stock untouched', () => {
+  const { game, p } = setup(); p.tutorial.done = true; p.tierUnlocked = 3; p.cash = 600;
+  showStation(game, 'quartermaster'); assert.ok(text().includes('even on extraction'));
+  click('buypack', { id: 'patrol' }); const pk = p.stash.find((it) => it.kind === 'pack');
+  assert.ok(pk && !p.pack); click('buymed', { id: 'field' }); click('buymed', { id: 'field' });
+  assert.equal(p.cash, 392); assert.deepEqual(p.medOrder, []);
+  click('order', { id: 'field', i: '1' }); click('order', { id: 'field', i: '1' }); click('leave');
+  showStation(game, 'dispatch'); click('tier', { id: '2' }); showStation(game, 'quartermaster'); click('pack', { uid: pk.uid });
+  showStation(game, 'dispatch'); assert.match(text(), /Patrol Pack · 16 cells/); assert.ok(text().includes('2 issued + 2 Field paid = 4/8; 4 empty.'));
+  click('tier', { id: '1' }); assert.match(text(), /Tier I: Issue Field Pack\. Patrol stays in stash\./); click('leave');
+  const r = new Raid({ world: hub, mode: 'hub' }), gate = hub.pois.find((q) => q.type === 'deploy');
+  Object.assign(r.player, { x: gate.x, z: gate.z }); r.deployLabel = liftLabel(p);
+  assert.match(t(r.findInteract().label), /Issue Field Pack · 8 cells · Medkits 4\/8 · Drone: none assigned/);
+  assert.equal(p.medStock.field, 2); assert.equal(p.medOrder.length, 2);
 });

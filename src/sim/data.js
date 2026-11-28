@@ -239,8 +239,8 @@ export const ASPECTS = {
   // Hands change a deliberate weapon hit: never a tick, a sentry shot or a copied cast.
   braced: { slot: 'hands', name: 'Braced Grip', desc: 'After standing still for 0.6 s, aimed weapon hits deal +25%' },
   longshot: { slot: 'hands', name: 'Long Sight', desc: 'Aimed weapon hits from 18 m or more deal +20%' },
-  // Waist changes how a medkit is used, never how many there are.
-  quickdraw: { slot: 'waist', name: 'Quick Webbing', desc: 'A medkit applies in 0.9 s instead of 1.5 s' },
+  // Waist rarity adds pockets; waist Aspects change the application, not capacity.
+  quickdraw: { slot: 'waist', name: 'Quick Webbing', desc: 'Medkits take 40% less time to apply' },
   steadfast: { slot: 'waist', name: 'Field Dressing', desc: 'While a medkit is being applied you take 30% less damage' },
   // Shoe Aspects apply only while worn.
   sillweave: { slot: 'shoes', name: 'Sillweave Soles', desc: 'Landing damage reduced by 30%' },
@@ -271,11 +271,16 @@ export const GEAR_NAMES = {
 };
 // Field packs (docs 61, 64): one is active, carried rather than worn, with no rating or
 // affixes. The issue pack is always available, so losing a found pack never blocks a search.
+// Initial cargo tuning: 8/16/20 backpack cells and four separate one-piece quick slots.
+export const QUICK_CARGO = 4;
 export const PACKS = {
-  issue: { name: 'Issue Field Pack', w: 4, h: 4, kg: 1, value: 0 },
-  patrol: { name: 'Patrol Pack', w: 4, h: 5, kg: 1.4, value: 80 },
-  ranger: { name: 'Long-Range Pack', w: 5, h: 5, kg: 1.8, value: 160 },
+  issue: { name: 'Issue Field Pack', w: 4, h: 2, kg: 1, value: 0, tier: 1 },
+  patrol: { name: 'Patrol Pack', w: 4, h: 4, kg: 1.4, value: 80, tier: 2, cash: 160 },
+  ranger: { name: 'Long-Range Pack', w: 4, h: 5, kg: 1.8, value: 160, tier: 3 },
 };
+export const packAllowed = (type, tier) => tier >= PACKS[type]?.tier;
+export const packCells = (pack) => pack.w * pack.h;
+export const tierNumeral = (tier) => ['I', 'II', 'III'][tier - 1];
 export const GEAR_PREFIX = ['Standard', 'Tuned', 'Resonant', 'Anomalous', 'Lantern-Touched'];
 export const SIGNAL_CLASS = ['Dull', 'Faint', 'Strong', 'Intense', 'Anomalous'];
 
@@ -321,7 +326,7 @@ export const SELLABLES = [
 export const OTHER_CARGO = { 'Intel Shard': { w: 1, h: 1, kg: 0.2 }, 'Dispatch Radio': { w: 1, h: 2, kg: 1.2 }, 'Power Cell': { w: 1, h: 2, kg: 3 }, 'Sensor Probe': { w: 1, h: 1, kg: 1.5 } };
 export const MEDKIT = { w: 1, h: 1, kg: 0.4 };
 export const FOLDED_PACK = { w: 2, h: 2 };   // a spare pack rides folded, adding weight and no cells
-export const POCKETS = 2;                    // quick pockets: a medkit there is ready on key 1
+export const POCKETS = 4;                    // beltless quick pockets: key 1 uses the first filled pocket
 export const CARRY_FREE_KG = 10, CARRY_SLOW_PER_KG = 0.025, CARRY_MIN_SPEED = 0.75;
 export const PACK_CHANCE = 0.035;            // a found pack in a searched container (start)
 
