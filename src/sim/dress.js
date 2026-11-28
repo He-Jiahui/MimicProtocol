@@ -4,6 +4,7 @@
 // Pure data, like the generator: it only writes instances, lights and grid cells.
 
 import { MAT, SHAPE, SURF, STYLE, SUB, prim, primR, box, cyl, ball, light } from './emit.js';
+import { parkStreetCar } from './cars.js';
 import { NEON } from './data.js';
 
 const { BOX, SPHERE, CYL, CONE, WEDGE } = SHAPE;
@@ -427,6 +428,10 @@ export function dressGap(w, rng, a, b, c, d, horiz, style) {
 // the half extents of the blocked rectangle. Its own stream leaves the street's random
 // sequence, and so the layout, unchanged.
 const REAR_SHARE = { van: 0.2, truck: 0.2, taxi: 0.1, car: 0.05, wreck: 1 };
+// Leave every car selected for a searchable boot on its original container path.
+export function parkPassenger(w, rng, veh) {
+  return !rng.fork('rear').chance(REAR_SHARE[veh.kind]) && parkStreetCar(w, veh);
+}
 export function rearCompartment(w, rng, veh) {
   w.vehicles.push(veh);
   if (!rng.fork('rear').chance(REAR_SHARE[veh.kind])) return null;
@@ -450,8 +455,9 @@ function vehicle(w, rng, x, z, alongZ, kind, oy = 0) {
   const F = freeFrame(x, z, yaw), put = kit(w, F, oy);
   const L = kind === 'van' ? 4.9 : kind === 'truck' ? 5.6 : 4.3, W = kind === 'car' ? 1.85 : 2.0, cw = alongZ ? W : L, cd = alongZ ? L : W;
   if (!w.circleFree(x, z, L / 2 + 0.2) || w.floorAt(x, z) !== oy) return false;
-  w.fillRect(x - cw / 2, z - cd / 2, x + cw / 2, z + cd / 2, 2);
   const cc = rng.pick([[0.16, 0.18, 0.22], [0.3, 0.06, 0.07], [0.2, 0.2, 0.2], [0.05, 0.12, 0.16], [0.4, 0.38, 0.32], [0.04, 0.04, 0.05], [0.42, 0.42, 0.44]]);
+  if ((kind === 'car' || kind === 'taxi') && parkPassenger(w, rng, { kind, x, z, yaw, L, W, col: cc })) return true;
+  w.fillRect(x - cw / 2, z - cd / 2, x + cw / 2, z + cd / 2, 2);
   let boxed = false, cargo = cc;
   // Local +z is the nose.
   const wheels = (zs, r = 0.34) => { for (const a of [-1, 1]) for (const zz of zs) put(CYL, a * (W / 2 - 0.12), zz, r, r * 2, 0.24, r * 2, P, RUBBER, 0, SUB.RUBBER, 0, 0, 0, 0, HALF); };

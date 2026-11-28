@@ -7,6 +7,8 @@ import { boxShader, shadowShader, groundShader, skyShader, spriteShader, bloomSh
 import { INST_FLOATS, SHAPE_COUNT, SURF } from '../sim/world.js';
 import { loadDetail, loadSceneMaterials, loadMaterials, loadSky, makeSignAtlas, placeholders } from './assets.js';
 import { requestGraphicsDevice } from './device.js';
+import { assetUrl } from '../asset-source.js';
+import { appendCarMeshes, VEHICLE_PATH } from './vehicles.js';
 import { coverOf } from './cover.js';
 import { lowerRampTreads } from './ramps.js';
 
@@ -19,7 +21,7 @@ export const MAX_SPRITES = 16000;
 export const SPRITE_FLOATS = 12;
 
 // ---- unit meshes, all inside [-0.5, 0.5]^3: position + normal ----
-function buildMeshes() {
+function buildMeshes(vehicles) {
   const out = [], ranges = [];
   const tri = (a, b, c, na, nb, nc) => { out.push(...a, ...na, ...b, ...nb, ...c, ...nc); };
   const begin = () => out.length / 6;
@@ -81,6 +83,7 @@ function buildMeshes() {
   tri(E, D, C, sn, sn, sn); tri(E, C, F, sn, sn, sn);
   tri(A, D, E, [-1, 0, 0], [-1, 0, 0], [-1, 0, 0]); tri(B, F, C, [1, 0, 0], [1, 0, 0], [1, 0, 0]);
   end(s);
+  appendCarMeshes(vehicles, out, ranges);
   return { data: new Float32Array(out), ranges };
 }
 
@@ -140,7 +143,9 @@ export class Renderer {
       for (const msg of info.messages) if (msg.type === 'error') throw new Error(await describeError(m, { message: `line ${msg.lineNum}: ${msg.message}` }));
     }
 
-    const meshes = buildMeshes();
+    const vehicleFile = await fetch(assetUrl(VEHICLE_PATH));
+    if (!vehicleFile.ok) throw new Error(`Vehicle mesh: ${vehicleFile.status}`);
+    const meshes = buildMeshes(await vehicleFile.arrayBuffer());
     this.meshRanges = meshes.ranges;
     this.meshBuf = d.createBuffer({ size: meshes.data.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
     d.queue.writeBuffer(this.meshBuf, 0, meshes.data);
@@ -492,7 +497,7 @@ export class Renderer {
   drawDynamic(pass, frame) {
     let draws = 0;
     pass.setVertexBuffer(1, this.dynBuf);
-    for (let s = 0; s < SHAPE_COUNT; s++) {
+    for (let s = 0; s < frame.counts.length; s++) {
       const n = frame.counts[s];
       if (!n) continue;
       const [first, count] = this.meshRanges[s];
@@ -516,8 +521,8 @@ export class Renderer {
     q.writeBuffer(this.fxBuf, 0, fx);
     // Pack the per-shape buckets and the x-ray list into one buffer.
     let off = 0, total = 0;
-    frame.offsets = frame.offsets || new Array(SHAPE_COUNT).fill(0);
-    for (let s = 0; s < SHAPE_COUNT; s++) {
+    frame.offsets = frame.offsets || new Array(frame.counts.length).fill(0);
+    for (let s = 0; s < frame.counts.length; s++) {
       const n = Math.min(frame.counts[s], MAX_DYN - off - 64);
       frame.counts[s] = Math.max(0, n);
       frame.offsets[s] = off;

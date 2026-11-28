@@ -4,7 +4,7 @@ const embedded = data ? JSON.parse(data.textContent) : null;
 const paths = globalThis.document?.getElementById('asset-paths');
 const manifest = paths ? JSON.parse(paths.textContent) : null;
 const filePath = path => manifest?.[path] ?? path;
-const mime = (path) => path.endsWith('.webp') ? 'image/webp' : path.endsWith('.svg') ? 'image/svg+xml' : 'image/jpeg';
+const mime = (path) => path.endsWith('.bin') ? 'application/octet-stream' : path.endsWith('.webp') ? 'image/webp' : path.endsWith('.svg') ? 'image/svg+xml' : 'image/jpeg';
 function encoded(path) {
   if (!embedded[path]) throw new Error(`Missing embedded asset: ${path}`);
   return embedded[path];

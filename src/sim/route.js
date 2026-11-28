@@ -9,6 +9,7 @@
 // raid.route: { target, result, t, ver }. The search reruns every ROUTE_EVERY seconds,
 // at once when the target changes, and when a door or a key changes (raid.doorVer).
 
+import { OCCUPIED } from './cars.js';
 import { jobTargets, jobTargetOn, exitInfo } from './jobs.js';
 import { eventTargets, eventTargetOn } from './events.js';
 import { orderTargets, orderTargetOn } from './contracts.js';
@@ -42,7 +43,7 @@ function passMap(raid) {
   const G = raid.world.grid, D = raid.world.doorCell, n = G.length;
   for (let i = 0; i < n; i++) {
     const v = G[i];
-    if (v === 0 || v === 3) { pass[i] = OPEN; continue; }
+    if (v === 0 || v === 3 || v === OCCUPIED) { pass[i] = OPEN; continue; }
     pass[i] = 0;
     if (v !== 1 || !D[i]) continue;
     const d = D[i] - 1, st = raid.doors[d];

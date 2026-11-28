@@ -89,6 +89,7 @@ export class Input {
     const s = this.sim, k = this.keys, c = scene.cam;
     const shoulder = c.blend > 0.5;
     const f = -this.touch.move.y + (k.has('KeyW') ? 1 : 0) - (k.has('KeyS') ? 1 : 0), r = this.touch.move.x + (k.has('KeyD') ? 1 : 0) - (k.has('KeyA') ? 1 : 0);
+    s.throttle = clamp(f, -1, 1); s.steer = clamp(r, -1, 1);
     if (shoulder) {
       const sy = Math.sin(c.yaw), cy = Math.cos(c.yaw);
       s.mx = sy * f + cy * r; s.mz = -cy * f + sy * r;
@@ -124,7 +125,7 @@ export class Input {
     s.aimX = a[0]; s.aimZ = a[1]; s.aimY = a[2]; s.aimLine = shoulder; s.aimPick = a[3] ? a[3].id : 0;
     // The touch aim stick (doc 64 Package 9): its bearing is the player's, and the height snaps
     // to the nearest valid target along it. Nothing else is assisted.
-    if (!shoulder && this.touchMode && raid.snapAlong) {
+    if (!shoulder && this.touchMode && !raid.driving && raid.snapAlong) {
       const p = raid.player, snap = raid.snapAlong(p.x, p.z, a[0] - p.x, a[1] - p.z);
       if (snap) {
         const l = Math.hypot(a[0] - p.x, a[1] - p.z) || 1;
@@ -136,6 +137,10 @@ export class Input {
     s.dodge = k.has('ShiftLeft') || k.has('ShiftRight');
     s.ult = k.has('KeyR'); s.scan = k.has('KeyC'); s.interact = k.has('KeyE'); s.quick1 = k.has('Digit1');
     for (const action of ['m1', 'm2', 'dodge', 'ult', 'scan', 'interact', 'quick1']) s[action] ||= this.touch.active(action);
+    // The look stick doubles as Fire on foot. Dismounting while looking must not shoot
+    // a bystander: require a fresh press after the driver releases that stick or button.
+    if (!s.m1) this.releaseFire = false;
+    else if (raid.driving || this.releaseFire) { this.releaseFire = true; s.m1 = false; }
     this.ndcX = ndcX; this.ndcY = ndcY;
     return s;
   }
