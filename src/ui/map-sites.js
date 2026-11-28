@@ -7,7 +7,7 @@ import { siteTimers } from './site-timers.js';
 export function knownSites(raid) {
   const sites = routeTargets(raid);
   for (const o of sites.slice()) {
-    if (o.kind !== 'door' || !raid.keys.has(o.id)) continue;
+    if (o.kind !== 'door' || !raid.keys.has(o.id) || raid.keySource.get(o.id) === 'bought') continue;
     const c = raid.world.containers[raid.world.doors[o.id].key];
     if (c && raid.cont[c.id].opened) sites.push({ key: `foundkey:${o.id}`, kind: 'foundkey', id: o.id, x: c.x, z: c.z, label: 'Key recovered', linkTo: o.key });
   }

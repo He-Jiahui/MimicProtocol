@@ -73,6 +73,8 @@ You are a lone military operative infiltrating a rain-soaked future city after a
 | [62](62-what-the-insurance-drone-brings-home.md) | What the Insurance Drone Brings Home | One drone per deployment: the cargo and Credits it can lift after a death |
 | [63](63-what-the-operator-wears.md) | What the Operator Wears | Sealed finds, five worn slots, wear and repair, and who owns a power |
 | [64](64-implementation-plan.md) | Implementation Plan for Notes 25 to 63 | Decisions taken on review, older statements replaced, nine work packages with starting numbers |
+| [65](65-raid-loadout-costs.md) | Raid loadout costs: backpacks and medkits | Backpack and medkit prices, the free issue loadout and what to test |
+| [66](66-the-margin-clerk.md) | The Margin Clerk: an occasional trade in Meridian | An optional raid merchant, the cost of a detour and the terms of trade |
 
 Suggested reading order: 00, 01, 02, 03, then 08 and 07, then the rest by role. Designers start with 02 to 08. Engineers start with 09, 10, 11 and 13. Artists start with 01, 10 and 11.
 
