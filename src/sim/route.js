@@ -1,5 +1,6 @@
 // Walking guidance to an activity from the same reveal list as the map and tracker.
 import { DISTRICTS } from './districts.js';
+import { nestTargets, gatePoint } from './nest.js';
 import { jobTargets, jobTargetOn, exitInfo } from './jobs.js';
 import { eventTargets, eventTargetOn } from './events.js';
 import { orderTargets, orderTargetOn } from './contracts.js';
@@ -81,7 +82,7 @@ export function routeTargets(raid) {
     const st = raid.poi[poi.id], ref = w.refAt(poi.x, poi.z);
     if (poi.type === 'extract' && st.known) out.push({ kind: 'extract', id: poi.id, x: poi.x, z: poi.z, reach: Math.max(2, (poi.r || 6) - 1.5), label: extractLabel(raid, poi) });
     else if (poi.type === 'passage') out.push({ kind: 'passage', id: poi.id, x: poi.x, z: poi.z, reach: 1.8, label: message('{gate} to {district}', { gate: message(poi.name), district: message(DISTRICTS[w.nextDistrict].name) }) });
-    else if (poi.type === 'boss' && st.known && !st.used && !raid.bossKilled) out.push({ kind: 'boss', id: poi.id, x: poi.x, z: poi.z, reach: 2.5, label: message('{name} (lair gate)', { name: message(poi.name) }) });
+    else if (poi.type === 'boss' && st.known && !st.used && !raid.bossKilled) { const g = gatePoint(raid, poi); out.push({ kind: 'boss', id: poi.id, x: g.x, z: g.z, reach: 2.5, label: message('{name} (lair gate)', { name: message(poi.name) }) }); }
     else if (poi.type === 'broker' && st.known) out.push({ kind: 'broker', id: poi.id, x: poi.x, z: poi.z, reach: 2.6, label: message('{name}, {ref}', { name: message(poi.name), ref }) });
     else if (!st.used && seen.has(poi.id)) {
       const name = { terminal: 'Intel Terminal', shrine: 'Signal Shrine', cache: 'Supply Cache', nest: 'Nest' }[poi.type];
@@ -95,7 +96,7 @@ export function routeTargets(raid) {
     if (st.seen || st.lead || raid.keys.has(d.id)) out.push(doorTarget(raid, d));
     if (!raid.keys.has(d.id) && st.lead && d.key >= 0) out.push(leadTarget(raid, d));
   }
-  out.push(...jobTargets(raid));
+  out.push(...jobTargets(raid), ...nestTargets(raid));
   out.push(...eventTargets(raid));
   out.push(...orderTargets(raid));
   for (const o of out) o.key = `${o.kind}:${o.id}`;
@@ -123,7 +124,8 @@ function stillOn(raid, T) {
     case 'container': return raid.cont[T.id].hostKnown && !raid.cont[T.id].opened;
     case 'door': return raid.doors[T.id].state === 'locked';
     case 'lead': return raid.doors[T.id].state === 'locked';
-    case 'job': case 'jobradio': case 'jobramp': case 'jobshelter': return jobTargetOn(raid, T);
+    case 'spindle': return nestTargets(raid).some((s) => s.id === T.id);
+    case 'patients': case 'job': case 'jobradio': case 'jobramp': case 'jobshelter': return jobTargetOn(raid, T);
     case 'event': return eventTargetOn(raid, T) && raid.evts.list[T.id].state !== 'hidden';
     case 'order': case 'cell': return orderTargetOn(raid, T);
     default: return true;

@@ -5,8 +5,9 @@
 // particular class. Finishing one well brings the later raid closer (the horde's pressure
 // timer, never the clock) and what it pays is information, transport or a way out, not
 // combat power. A marked exit is a destination, not permission to leave: each one states
-// its boarding condition after Command clears extraction.
+// its boarding condition after Command clears extraction, and dispatch still needs one finished assignment.
 
+import { recordTrace } from './pressure.js';
 import { Rng } from '../core/rng.js';
 import { ZONES, EXTRACT_TIME, AUTO_CAP, SCAN_RANGE } from './data.js';
 import { SURF } from './emit.js';
@@ -14,20 +15,20 @@ import { rollGear, rollSellable } from './loot.js';
 import { message } from '../i18n/index.js';
 
 export const JOB = {
-  PRESS_PER_STAR: 20,     // seconds of horde pressure per star above the first
+  SECOND_STAR: 20, ESCORT_FAST: 170, VAN_LIMIT: 240,
   FIND_RANGE: 45,         // a job is noticed from this far, or by a scan that reaches it
   PATIENTS: 4, ESCORT_TIME: 240, PATIENT_HP: 40, PATIENT_SPEED: 3.6, FOLLOW: 22, MAUL: 12,
-  VAN_WAIT: 90, VAN_INTRO: 60, VAN_FAST: 150, VAN_CLEAN: 0.25, RAMP_PACK: 6,
+  VAN_WAIT: 90, VAN_INTRO: 60, VAN_FAST: 125, VAN_CLEAN: 0.20, RAMP_PACK: 6,
   RELAY_HOLD: 60, RELAY_R: 9, RELAY_HP: 300, RELAY_WAVES: 3, RELAY_BITE: 20,
   FLARE: 60, FLARE_WAIT: 20, RAIL_CYCLE: 180, RAIL_OPEN: 45,
 };
 const RELAY_PACK = ['walker', 'walker', 'mite', 'mite', 'skitter'];
-export const JOB_NAMES = { escort: 'Clinic escort', van: 'Evacuation van', relay: 'Field relay' };
+export const JOB_NAMES = { escort: 'Lantern Roster', van: 'Cold Axle Dispatch', relay: 'Lowwater Carrier' };
 // Star conditions are told before the job is taken.
 export const JOB_TERMS = {
-  escort: ['Lead the patients to the Shelter before the clinic lights go out.', '3 stars: all four arrive. 2 stars: two or three. 1 star: one.'],
-  van: ['Clear the loading ramp and bring the driver the dispatch radio; the van then waits for you.', '3 stars: ready inside 2:30 and hurt for less than a quarter of your health. 2 stars: one of those.'],
-  relay: ['Stand the relay on the quay and hold it through three waves; the Dock Boat answers.', '3 stars: mast above 70% and never more than 5 s away. 2 stars: mast above 35%.'],
+  escort: ['Lead the patients to the Shelter before the clinic lights go out.', '3 stars: at least three safe within 2:50. 2 stars: at least two safe.'],
+  van: ['Recover the stranded van: clear the ramp and return the radio before its battery dies in 4:00.', '3 stars: ready within 2:05 with less than 20% health lost. 2 stars: one of those.'],
+  relay: ['Stand the relay on the quay and hold it through three waves; the Dock Boat answers.', '3 stars: mast at 85% or better and under 3 s away. 2 stars: mast above 35%.'],
 };
 
 export const JOB_REACH = 1.4;   // extra reach of a job interaction over an ordinary one
@@ -124,7 +125,7 @@ function relaySite(raid) {
 }
 
 export function initJobs(raid) {
-  raid.jobs = { list: [], xp: 0, flare: 0, flareT: 0, exit: null };
+  raid.jobs = { list: [], cleared: false, xp: 0, flare: 0, flareT: 0, exit: null };
   if (raid.mode !== 'raid') return;
   const rng = new Rng(raid.seed).fork('raid').fork('jobs'), w = raid.world, J = raid.jobs;
   const add = (kind, site, extra) => { if (site) J.list.push({ id: J.list.length, kind, name: JOB_NAMES[kind], x: site.x, z: site.z, zone: w.zoneAt(site.x, site.z), state: 'hidden', stars: 0, t: 0, why: null, ...extra }); };
@@ -141,11 +142,12 @@ export function initJobs(raid) {
 export const jobOf = (raid, kind) => raid.jobs.list.find((j) => j.kind === kind);
 
 // ---------------------------------------------------------------- conditional exits
-// Clearance applies to every ordinary exit before its individual boarding condition.
+// Clearance applies to every ordinary exit first; dispatch and each vehicle still have their own conditions.
 export function exitInfo(raid, poi) {
   if (raid.mode !== 'raid' || !poi) return { open: true, cond: null };
   if (!raid.extractUnlocked) return { open: false, cond: 'Locked: hack an Intel Terminal or finish a field contract' };
   const J = raid.jobs;
+  if (!J.cleared) return { open: false, cond: 'Dispatch needs one field job or a finished contract. An Intel Terminal counts.' };
   switch (poi.idx) {
     case 1: {
       const j = jobOf(raid, 'relay');
@@ -207,14 +209,14 @@ function escortTick(raid, j, dt) {
   let alive = 0;
   for (const e of j.patients) {
     if (e.dead) continue;
-    if (w.zoneAt(e.x, e.z) === 0 && dist(e.x, e.z, ins.x, ins.z) < 24) { e.dead = true; e.arrived = true; j.arrived++; raid.toast(message('Patient safe: {n} of {total}', { n: j.arrived, total: JOB.PATIENTS }), '#7dffa0', 'complete'); continue; }
+    if (w.zoneAt(e.x, e.z) === 0 && dist(e.x, e.z, ins.x, ins.z) < 24) { e.dead = true; e.arrived = true; j.arrived++; if (j.arrived === 3) j.thirdArrival = j.t; raid.toast(message('Patient safe: {n} of {total}', { n: j.arrived, total: JOB.PATIENTS }), '#7dffa0', 'complete'); continue; }
     alive++;
   }
   j.lost = JOB.PATIENTS - alive - j.arrived;
   if (alive === 0 || j.t >= JOB.ESCORT_TIME) {
     for (const e of j.patients) if (!e.dead) e.dead = true;   // those still out turn back for the clinic
     if (j.arrived === 0) failJob(raid, j, alive === 0 ? 'No patient reached the Shelter' : 'The clinic lights went out');
-    else completeJob(raid, j, j.arrived >= JOB.PATIENTS ? 3 : j.arrived >= 2 ? 2 : 1);
+    else completeJob(raid, j, j.arrived >= 3 && j.thirdArrival <= JOB.ESCORT_FAST ? 3 : j.arrived >= 2 ? 2 : 1);
   }
 }
 // A patient keeps close behind the operator and has no fight in them. Called from the
@@ -224,14 +226,15 @@ export function patientTick(raid, e, dt, d) {
   e.losT -= dt;
   if (e.losT <= 0) { e.losT = 0.3; e.los = raid.world.hasLos(e.x, e.z, p.x, p.z); }
   e.moving = false;
-  if (d > 2.6 && d < JOB.FOLLOW && !p.dead) { raid.chaseDir(e); raid.moveEnemy(e, raid.dirX, raid.dirZ, JOB.PATIENT_SPEED, dt); }
+  e.panic = Math.max(0, (e.panic || 0) - dt);
+  if (!e.panic && d > 2.6 && d < JOB.FOLLOW && !p.dead) { raid.chaseDir(e); raid.moveEnemy(e, raid.dirX, raid.dirZ, JOB.PATIENT_SPEED, dt); }
   // Anything hunting that reaches them mauls them: the operator has to hold the crossing.
   e.biteT = (e.biteT || 0) - dt;
   if (e.biteT > 0) return;
   e.biteT = 0.8;
   for (const h of raid.enemies) {
     if (h === e || !raid.isHostile(h) || h.airborne || dist(h.x, h.z, e.x, e.z) > 1.3 + h.r) continue;
-    e.hp -= JOB.MAUL; e.hitFlash = 0.15;
+    e.panic = 1.1; e.hp -= JOB.MAUL; e.hitFlash = 0.15;
     raid.emit({ t: 'hit', x: e.x, z: e.z, col: [1, 0.3, 0.3], big: false });
     if (e.hp <= 0) {
       e.dead = true;
@@ -243,15 +246,19 @@ export function patientTick(raid, e, dt, d) {
 }
 
 function vanTick(raid, j, dt) {
+  if (j.t >= JOB.VAN_LIMIT) { failJob(raid, j, 'The starter battery went cold'); return; }
   const g = raid.groups[j.group];
   if (!j.cleared && g && g.alive <= 0) { j.cleared = true; raid.toast('Loading ramp clear', '#7dffa0', 'complete'); }
-  if (j.cleared && j.delivered) {
+}
+
+function handOffVan(raid, j) {
+  if (j.state === 'active' && j.cleared && j.delivered && j.t < JOB.VAN_LIMIT) {
     const p = raid.player, fast = j.t <= JOB.VAN_FAST, clean = raid.taken - j.hurt0 < p.maxHp * JOB.VAN_CLEAN;
     const intro = jobOf(raid, 'escort');
     j.ready = true;
     j.waitT = j.boardWindow = JOB.VAN_WAIT + (intro && intro.state === 'done' && intro.stars >= 2 ? JOB.VAN_INTRO : 0);
-    completeJob(raid, j, fast && clean ? 3 : fast || clean ? 2 : 1);
     raid.banner('VAN READY', message('It leaves in {time}. Board it to extract.', { time: fmt(j.waitT) }), '#55e88a');
+    completeJob(raid, j, fast && clean ? 3 : fast || clean ? 2 : 1);
   }
 }
 // The seat does not wait for ever. Missing it is not a death: the exit simply closes.
@@ -289,9 +296,9 @@ function relayTick(raid, j, dt) {
   if (j.hp <= 0) { j.hp = 0; failJob(raid, j, 'The relay was destroyed'); raid.emit({ t: 'explode', x: j.x, z: j.z, r: 3, col: [1, 0.6, 0.2], shake: 0.3 }); return; }
   if (j.meter >= 1) {
     const f = j.hp / JOB.RELAY_HP;
-    completeJob(raid, j, f >= 0.7 && j.away < 5 ? 3 : f >= 0.35 ? 2 : 1);
     for (const ex of raid.world.extractions) if (ex) raid.poi[ex.id].known = true;
     raid.banner('BOAT ANSWERING', 'The Dock Boat is on its way to the quay.', '#55e88a');
+    completeJob(raid, j, f >= 0.85 && j.away < 3 ? 3 : f >= 0.35 ? 2 : 1);
   }
 }
 
@@ -304,7 +311,8 @@ function failJob(raid, j, why) {
 
 // What a finished job pays, and what it costs the rest of the night.
 export function completeJob(raid, j, stars) {
-  j.state = 'done'; j.stars = stars; raid.unlockExtraction();
+  if (j.state !== 'active') return;
+  j.state = 'done'; j.stars = stars; raid.jobs.cleared = true; raid.unlockExtraction();
   const zone = Math.max(j.zone, 1), rl = raid.rLoot;
   const credits = raid.addCredits(Math.round(40 * stars * (1 + 0.3 * zone)));
   raid.jobs.xp += 25 * stars;
@@ -315,7 +323,8 @@ export function completeJob(raid, j, stars) {
   if (j.kind === 'escort' && stars >= 2) revealJobs(raid, 'van');      // an introduction to the driver
   raid.emit({ t: 'job', id: j.id, state: 'done', stars });
   raid.sfx('win');
-  if (stars >= 2) advancePressure(raid, JOB.PRESS_PER_STAR * (stars - 1));
+  if (stars === 3) recordTrace(raid, 'job:' + j.id, message(j.name));
+  else if (stars === 2) advancePressure(raid, JOB.SECOND_STAR);
 }
 // An exceptional clear is evidence the present opposition is mastered: the horde's own
 // timer moves on, and the operator is told what is now closer. The clock does not move.
@@ -343,6 +352,8 @@ export function jobInteract(raid) {
       else if (j.state === 'active' && !j.delivered) {
         const has = p.inv.some((i) => i.name === 'Dispatch Radio');
         offer(j, d, { act: 'radio', need: 1, ok: has, label: has ? 'Hand over the dispatch radio' : 'Driver: "No radio, no dispatch. Find it."' });
+      } else if (j.state === 'active' && j.cleared && j.delivered) {
+        offer(j, d, { act: 'starter', need: 2.4, label: 'Bridge the starter and hand off the van' });
       } else if (j.ready && !j.gone) {
         const fight = raid.boss && raid.boss.active;
         offer(j, d, { act: 'board', need: EXTRACT_TIME, ok: !fight, label: fight ? 'Extraction blocked during the fight' : message('Extract: Evacuation Van ({time} left)', { time: fmt(j.waitT) }) });
@@ -354,10 +365,11 @@ export function jobInteract(raid) {
 export function completeJobInteract(raid, it) {
   const j = it.job, p = raid.player;
   if (it.act === 'board') { raid.jobs.exit = 'Evacuation Van'; j.boarded = true; raid.finish('extracted'); return; }
+  if (it.act === 'starter') { handOffVan(raid, j); return; }
   if (it.act === 'radio') {
     const i = p.inv.findIndex((k) => k.name === 'Dispatch Radio');
     if (i < 0) return;
-    p.inv.splice(i, 1);
+    p.inv.splice(i, 1); raid.reweigh();
     j.delivered = true;
     raid.toast('Dispatch radio handed over', '#7dffa0', 'complete');
     return;
@@ -373,9 +385,11 @@ export function completeJobInteract(raid, it) {
       e.patient = true; e.hp = e.maxHp = JOB.PATIENT_HP; e.speed = JOB.PATIENT_SPEED; e.xp = 0; e.credits = 0;
       j.patients.push(e);
     }
-    raid.banner('CLINIC ESCORT', message('Four patients. {time} to reach the Shelter.', { time: fmt(JOB.ESCORT_TIME) }), '#7dffa0');
+    raid.banner(j.name, message('Four patients. {time} to reach the Shelter.', { time: fmt(JOB.ESCORT_TIME) }), '#7dffa0');
   } else if (j.kind === 'van') {
     j.hurt0 = raid.taken;
+    // A previously searched drawer can still receive the driver's radio.
+    if (j.radio >= 0 && raid.cont[j.radio].opened) radioIn(raid, raid.world.containers[j.radio], raid.cont[j.radio]);
     raid.groups[j.group] = { alive: 0 };
     const zm = ZONES[Math.max(1, j.zone)].mimics, kinds = [];
     for (let k = 0; k < JOB.RAMP_PACK; k++) kinds.push(raid.rSpawn.pick(zm.filter((m) => m !== 'shrike')));
@@ -383,11 +397,11 @@ export function completeJobInteract(raid, it) {
     const at = rampSite(j);
     raid.spawnPack(at.x, at.z, kinds, { state: 'revealing', spread: 6, group: j.group, noElite: true });
     const c = raid.world.containers[j.radio];
-    raid.banner('EVACUATION VAN', 'Clear the ramp. Find the dispatch radio.', '#ffd76a');
+    raid.banner(j.name, 'Clear the ramp. Find the dispatch radio.', '#ffd76a');
     if (c) raid.relay(message('Relay: The driver says the radio was left in {ref}. It is marked for you.', { ref: raid.world.refAt(c.x, c.z) }));
     else { j.delivered = true; raid.relay('Relay: The driver still has his radio. Just clear the ramp.'); }
   } else {
-    raid.banner('FIELD RELAY', 'Stay inside the ring. Three waves will come.', '#ffd76a');
+    raid.banner(j.name, 'Stay inside the ring. Three waves will come.', '#ffd76a');
   }
 }
 // The Rooftop Dropship answers a flare.
@@ -425,7 +439,8 @@ export function jobLines(raid) {
       if (j.state === 'active') { e.line = message('{safe} safe · {lost} lost · {time}', { safe: j.arrived, lost: j.lost, time: fmt(JOB.ESCORT_TIME - j.t) }); e.meter = j.arrived / JOB.PATIENTS; }
       else e.line = message('{safe} of {total} reached the Shelter', { safe: j.arrived, total: JOB.PATIENTS });
     } else if (j.kind === 'van') {
-      if (j.state === 'active') e.line = message('Ramp {ramp} · radio {radio}', { ramp: message(j.cleared ? 'clear' : 'held'), radio: message(j.delivered ? 'delivered' : 'missing') });
+      if (j.state === 'active' && j.cleared && j.delivered) e.line = message('Bridge the starter · battery {time}', { time: fmt(JOB.VAN_LIMIT - j.t) });
+      else if (j.state === 'active') e.line = message('Ramp {ramp} · radio {radio} · battery {time}', { time: fmt(JOB.VAN_LIMIT - j.t), ramp: message(j.cleared ? 'clear' : 'held'), radio: message(j.delivered ? 'delivered' : 'missing') });
       else e.line = j.gone ? 'The van has left' : message('Board within {time}', { time: fmt(j.waitT) });
     } else if (j.state === 'active') { e.line = message('Wave {n}/{total} · mast {hp}%', { n: j.wave, total: JOB.RELAY_WAVES, hp: Math.round(100 * j.hp / JOB.RELAY_HP) }); e.meter = j.meter; }
     else e.line = 'The Dock Boat is answering';

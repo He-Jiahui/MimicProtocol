@@ -20,7 +20,7 @@ export function markerStyle(raid, o) {
   else if (o.kind === 'extract') { shape = 'extract'; if (!exitInfo(raid, raid.world.pois[o.id]).open) color = '#ffa53a'; }
   else if (o.kind === 'door') { shape = 'door'; if (raid.keys.has(o.id)) color = '#ffd040'; }
   else if (o.kind === 'lead' || o.kind === 'foundkey') shape = 'key';
-  else color = { boss: '#ff2e9a', broker: '#ffc23d', nest: '#ff5aa8', shrine: '#ff788b', terminal: '#acbdff', passage: '#ff9230', cache: '#58d8ff' }[o.kind];
+  else color = { boss: '#ff2e9a', broker: '#ffc23d', nest: '#ff5aa8', shrine: '#ff788b', terminal: '#acbdff', passage: '#ff9230', cache: '#58d8ff', spindle: '#9fe8ff' }[o.kind];
   return { shape, color: color || symbols[shape].color };
 }
 

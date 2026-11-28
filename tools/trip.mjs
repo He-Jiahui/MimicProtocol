@@ -11,6 +11,7 @@
 
 import { generateWorld } from '../src/sim/world.js';
 import { Raid, stepRaid } from '../src/sim/raid.js';
+import { openNest } from '../src/sim/nest.js';
 import { setRoute } from '../src/sim/route.js';
 import { CLASS_IDS, CLASSES, SLOTS } from '../src/sim/data.js';
 import { gearStats, starterItem, rollGear } from '../src/sim/loot.js';
@@ -34,7 +35,10 @@ function trip(classId, seed) {
   let full = false, tried = new Set(), lastHurt = 'none';
   for (let t = 0; t < 900 && !raid.over; t += DT) {
     if (!full) full = cells(p) >= (p.pack.w * p.pack.h * 2) / 3 || p.kg > p.freeKg || t > 480;
-    if (full) follow(raid, { kind: 'extract', id: gate.id, key: `extract:${gate.id}`, x: gate.x, z: gate.z, reach: 4, los: false });
+    if (full && !raid.jobs.cleared) {
+      const term = city.pois.filter((q) => q.type === 'terminal' && !raid.poi[q.id].used).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0];
+      if (term) follow(raid, { ...term, kind: 'terminal', key: `terminal:${term.id}`, reach: 2 });
+    } else if (full) follow(raid, { kind: 'extract', id: gate.id, key: `extract:${gate.id}`, x: gate.x, z: gate.z, reach: 4, los: false });
     else {
       // Nearest unopened container out in the district that has not been given up on.
       let best = null, bd = Infinity;
@@ -62,6 +66,7 @@ function matron(classId, gear, seed) {
   const raid = new Raid({ world: city, seed, classId, gear: gearStats(gear) });
   raid.autoPick = true;
   const bot = makeBot({ scanEvery: 0 }), p = raid.player, gate = city.pois.find((k) => k.type === 'boss');
+  openNest(raid, 'fix'); // isolated fight measurement after locating the nest
   p.x = gate.x; p.z = gate.z; if (city.hasHeight) city.place(p);
   for (let i = 0; i < 4 * 60 && !raid.boss; i++) stepRaid(raid, DT, { mx: 0, mz: 0, aimX: 0, aimZ: 0, interact: true });
   const t0 = raid.time;

@@ -158,7 +158,7 @@ test('station panels: Relay\'s board shows what is held and offered; accept and 
   // The Threat Console says what the next raid will be like and why the lair is shut.
   showStation(game, 'dispatch');
   s = text();
-  assert.ok(s.includes('CONTRACTS HELD') && s.includes('Old Town Unknown') && s.includes('The Reliquary is dark'));
+  assert.ok(s.includes('CONTRACTS HELD') && s.includes('Old Town Unknown') && s.includes('inner seal still needs fittings'));
   assert.ok(hubBar(game).includes('Power for the Reliquary gate · 0/3'), 'the hall\'s strip names the pinned contract');
   assert.ok(!text().includes('[object'));
 });

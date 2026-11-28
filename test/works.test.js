@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { generateWorld } from '../src/sim/world.js';
 import { Raid, stepRaid } from '../src/sim/raid.js';
 import { WORKS } from '../src/sim/works.js';
+import { openNest } from '../src/sim/nest.js';
 import { swing, SWING, arenaClamp, arenaOutside, arenaSpot } from '../src/sim/boss.js';
 
 const city = generateWorld(20261125), A = city.boss, DT = 1 / 60;
@@ -12,6 +13,7 @@ const run = (raid, s, input = idle) => { for (let i = 0; i < Math.round(s / DT);
 function fight() {
   const raid = new Raid({ world: city, seed: 5, classId: 'rifleman' }), p = raid.player, gate = city.pois.find((q) => q.type === 'boss');
   raid.noLethal = true; raid.autoPick = true;
+  openNest(raid, 'fix');
   p.x = gate.x; p.z = gate.z;
   run(raid, 3.3, { ...idle, interact: true });
   assert.ok(raid.boss && raid.boss.active);

@@ -70,7 +70,9 @@ test('jobs: found by walking near, with the terms told before the job is taken (
 
 test('exits: after clearance, the Shelter Gate is open; the others state their condition (34)', () => {
   const raid = quiet(), ex = city.extractions;
+  for (const e of ex) assert.equal(exitInfo(raid, e).open, false);
   raid.unlockExtraction();
+  raid.jobs.cleared = true;
   for (let t = 0; t < 400; t += 37) { raid.time = t; assert.equal(exitInfo(raid, ex[0]).open, true, 'the cleared Shelter Gate has no timetable'); }
   raid.time = 0;
   assert.equal(exitInfo(raid, ex[1]).open, false);
@@ -127,12 +129,12 @@ test('relay: three waves while the operator holds the ring, then the Dock Boat a
   assert.equal(j.stars, 3);
   assert.equal(exitInfo(raid, dock).open, true, 'the boat answers');
   assert.ok(raid.poi[city.extractions[3].id].known, 'and Command plots the other exits');
-  // A three-star clear moves the horde's timer on by 40 s and leaves the clock alone.
+  // A three-star clear moves the horde's timer on by 75 s and leaves the clock alone.
   // The horde's own clock stood still while the ring was held, so nothing fell overdue.
   const stepped = raid.pressT - press0;
-  assert.ok(Math.abs(stepped - 2 * JOB.PRESS_PER_STAR) < 1.5, `pressure moved ${stepped.toFixed(1)} s`);
+  assert.ok(Math.abs(stepped - 75) < 1.5, `pressure moved ${stepped.toFixed(1)} s`);
   assert.ok(raid.raidTime - clock0 > JOB.RELAY_HOLD - 1, 'the raid clock kept running');
-  assert.ok(banners.includes('PRESSURE ADVANCED'));
+  assert.ok(banners.includes('BACKTRACE LEVY'));
   assert.equal(raid.jobs.xp, 75);
 });
 
@@ -152,7 +154,7 @@ test('relay: the meter waits while the operator is away, and a mast torn down fa
   run(raid, 1.2);
   assert.equal(j.state, 'failed');
   assert.equal(exitInfo(raid, city.extractions[1]).open, false, 'no relay, no boat');
-  assert.equal(exitInfo(raid, city.extractions[0]).open, false, 'a failed job does not grant clearance');
+  assert.equal(exitInfo(raid, city.extractions[0]).open, false, 'a failed job does not grant clearance or dispatch');
 });
 
 test('escort: patients follow, die to what reaches them, and stars count who arrives (34)', () => {
@@ -177,12 +179,15 @@ test('escort: patients follow, die to what reaches them, and stars count who arr
   run(raid, 0.8 * Math.ceil(JOB.PATIENT_HP / JOB.MAUL) + 1);
   assert.equal(victim.dead, true);
   h.dead = true;
-  // Three safe: two stars, the driver is introduced, pressure moves 20 s.
+  // The other three reach the Shelter: three stars for a fast arrival, the driver is introduced, pressure moves 75 s.
+  at(raid, ins.x, ins.z);
+  for (const e of j.patients) if (!e.dead) { e.x = ins.x + 2; e.z = ins.z + 2; }
+  run(raid, 0.5);
   assert.equal(j.state, 'done');
   assert.equal(j.arrived, 3);
-  assert.equal(j.stars, 2);
+  assert.equal(j.stars, 3);
   assert.equal(jobOf(raid, 'van').state, 'known', 'an introduction to the driver');
-  assert.ok(raid.pressT - press0 >= JOB.PRESS_PER_STAR && raid.pressT - press0 < JOB.PRESS_PER_STAR + (raid.time - t0) + 0.1);
+  assert.ok(raid.pressT - press0 >= 75 && raid.pressT - press0 < 75 + (raid.time - t0) + 0.1);
   assert.ok(raid.player.credits > 0);
 });
 
@@ -223,6 +228,8 @@ test('van: clear the ramp, bring the radio, then ride it out or miss it (34, 31)
   assert.equal(j.ready, false, 'the ramp is still held');
   for (const e of pack) raid.killEnemy(e);
   run(raid, 0.2);
+  assert.equal(j.ready, false, 'dispatch waits for the operator to bridge the starter');
+  run(raid, 2.5, hold);
   assert.equal(j.ready, true);
   assert.equal(j.state, 'done');
   assert.equal(j.stars, 3, 'quick and clean');
@@ -233,7 +240,7 @@ test('van: clear the ramp, bring the radio, then ride it out or miss it (34, 31)
   assert.equal(raid.result.outcome, 'extracted');
   assert.equal(raid.result.exit, 'Evacuation Van');
   assert.equal(raid.result.inv.length, cargo);
-  assert.deepEqual(raid.result.jobs, [{ name: 'Evacuation van', stars: 3, failed: false }]);
+  assert.deepEqual(raid.result.jobs, [{ name: 'Cold Axle Dispatch', stars: 3, failed: false }]);
   assert.equal(raid.result.classXp.jobs, 75);
   assert.equal(raid.result.classXp.total, raidXp({ level: raid.player.level, kills: raid.kills, elites: raid.elites, extracted: true, jobs: 75 }).total);
 
@@ -242,7 +249,7 @@ test('van: clear the ramp, bring the radio, then ride it out or miss it (34, 31)
   at(r2, v.x - v.dz * 2.6, v.z + v.dx * 2.6); run(r2, 0.3); run(r2, 1.3, hold);
   v.delivered = true;
   for (const e of r2.enemies) if (e.group === v.group) r2.killEnemy(e);
-  run(r2, 0.2);
+  run(r2, 2.6, hold);
   at(r2, v.x + 40, v.z + 40);
   for (const e of r2.enemies) e.dead = true;
   v.waitT = 0.3;
@@ -290,5 +297,5 @@ test('bot: raises the relay on the quay, holds it and leaves by the Dock Boat (3
   assert.ok(raid.over, `still out after ${t.toFixed(0)} s at ${p.x.toFixed(0)},${p.z.toFixed(0)}`);
   assert.equal(raid.result.outcome, 'extracted');
   assert.equal(raid.result.exit, 'Dock Boat');
-  assert.ok(raid.result.jobs.some((k) => k.name === 'Field relay' && k.stars >= 1));
+  assert.ok(raid.result.jobs.some((k) => k.name === 'Lowwater Carrier' && k.stars >= 1));
 });

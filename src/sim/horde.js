@@ -8,8 +8,8 @@ import { ZONES, ENEMIES, ELITE_KINDS, AUTO_CAP, MIMIC_SHARE, ITEMS, ITEM_IDS, st
 import { LURKER_KINDS } from './behave.js';
 import { rollRunItem } from './loot.js';
 
-// Street roster tuning: night pressure 0.50 -> 0.52; wave growth 1.50 -> 1.60 bodies/minute before rounding.
-const NIGHT_PRESSURE = 0.52, WAVE_GROWTH = 1.6;
+// Playtest starts: opening two minutes retain their old slope; extra growth begins after that.
+const NIGHT_PRESSURE = 0.52, WAVE_GROWTH = 1.95;
 const ZONE_RATE = [0, 1.0, 1.2, 1.45, 1.75];
 // [kind, weight, minutes of pressure before it appears, minimum zone, minutes of pressure it
 // needs in any zone]. The Shrike flies in waves only from the Hot zone on and never in the first
@@ -52,6 +52,7 @@ function spawnGroup(raid, kinds, angle, rmin, rmax, o = {}) {
     const elite = o.wanted && n === 0 ? raid.rollAffixes(true, s) : (!o.noElite && ELITE_KINDS.has(k) && raid.rSpawn.chance(share) ? raid.rollAffixes(false, s) : null);
     const e = raid.spawnEnemy(k, s.x, s.z, { state: 'revealing', elite });
     // They claw up out of the street: a short rise, then the hunt.
+    e.fromWave = true;
     e.revealT = 0.6 + raid.rSpawn.float() * 0.3;
     if (o.wanted && n === 0) e.wanted = true;
     raid.emit({ t: 'spawnfx', x: s.x, z: s.z });
@@ -97,7 +98,7 @@ export function updateHorde(raid, dt) {
       const room = AUTO_CAP - hostile;
       if (room > 0) {
         raid.waveN++;
-        const size = Math.min(room, 14, Math.round((4 + WAVE_GROWTH * heat) * Math.sqrt(scale)));
+        const size = Math.min(room, 14, Math.round((4 + 1.6 * Math.min(2, heat) + WAVE_GROWTH * Math.max(0, heat - 2)) * Math.sqrt(scale)));
         // One or two approach directions, favouring the direction of travel.
         const ahead = Math.atan2(p.lastMz || 0, p.lastMx || 0);
         const a0 = p.moving && raid.rSpawn.chance(0.45) ? ahead + raid.rSpawn.range(-0.8, 0.8) : raid.rSpawn.range(0, 6.283);
@@ -127,19 +128,19 @@ export function updateHorde(raid, dt) {
       if (raid.aliveHostile < AUTO_CAP) {
         raid.banner('ALPHA HUNT', 'A marked elite has your scent.', '#ffd76a');
         raid.sfx('banner');
-        raid.aliveHostile += spawnGroup(raid, [heat > 5 ? 'brute' : 'walker', 'skitter', 'walker'], raid.rSpawn.range(0, 6.283), 26, 30, { wanted: true });
+        raid.aliveHostile += spawnGroup(raid, [heat > 5 ? 'brute' : 'walker', 'skitter', 'walker'].slice(0, AUTO_CAP - raid.aliveHostile), raid.rSpawn.range(0, 6.283), 26, 30, { wanted: true });
       }
     }
     // Roosts: a Shrike or two settles on roosts out of the way, to take wing when the operator comes.
     if (zone >= 3 && heat >= ROOST_AFTER) {
       raid.roostT = (raid.roostT ?? 0) - dt;
-      if (raid.roostT <= 0) { raid.roostT = ROOST_GAP; if (raid.aliveHostile < AUTO_CAP) raid.aliveHostile += raid.roost(); }
+      if (raid.roostT <= 0) { raid.roostT = ROOST_GAP; if (raid.aliveHostile < AUTO_CAP) raid.aliveHostile += raid.roost(AUTO_CAP - raid.aliveHostile); }
     }
     // Titan: a walking wall every five minutes.
     if (raid.pressT >= raid.titanT) {
       raid.titanT += 300;
       const s = ringSpot(raid, raid.rSpawn.range(0, 6.283), 26, 30);
-      if (s) {
+      if (s && raid.hostileCount() < AUTO_CAP) {
         const e = raid.spawnEnemy('titan', s.x, s.z, { state: 'revealing' });
         e.revealT = 1.2; e.scale = 1; e.affT = 4;
         raid.banner('TITAN', 'Stay out of its shockwave.', '#ff5a3a');

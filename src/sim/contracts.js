@@ -2,12 +2,13 @@
 // district is five sectors, its five quarters. Each has an Intel level from 0 to 3 that is
 // fixed when a raid is generated and changes what that raid is like. Contracts taken at the
 // hub span raids: their progress counts only when the operator extracts, and a death loses
-// what that raid added. One story contract is always pinned: Command will not open the
-// Reliquary until Old Town is surveyed and three Power Cells have come home.
+// what that raid added. The pinned work restores Command power to the
+// Reliquary. Finding the hidden entrance itself is per-raid work (nest.js).
 //
 // Pure data and rules. The first half is the profile's side (board, accept, commit); the
 // second is what a raid does with the contracts it was sent out with.
 
+import { recordTrace } from './pressure.js';
 import { Rng } from '../core/rng.js';
 import { dist } from '../core/math.js';
 import { ZONES, AUTO_CAP } from './data.js';
@@ -33,10 +34,10 @@ export const OPS = {
 export const CONTRACTS = {
   survey: { title: 'Survey {sector}', task: 'Pulse the scan within 12 m of each survey mark in {sector}.', need: 3, cash: 250, samples: 1, intel: 1 },
   sensor: { title: 'Instrument {sector}', task: 'Set Sensor Probes on the marked nodes in {sector}: 20 s each, loud, and a wave answers.', need: 2, cash: 400, samples: 2, intel: 2 },
-  purge: { title: 'Purge {sector}', task: 'Destroy the marked broods in {sector}.', need: 2, samples: 3, gear: 1, intel: 3 },
-  hunt: { title: 'Hunt in {sector}', task: 'Kill elites in {sector}.', need: 3, cash: 350, gear: 0 },
+  purge: { stars: 3, title: 'Purge {sector}', task: 'Destroy the marked broods in {sector}.', need: 2, samples: 3, gear: 1, intel: 3 },
+  hunt: { stars: 3, title: 'Hunt in {sector}', task: 'Kill elites in {sector}.', need: 3, cash: 350, gear: 0 },
   deliver: { title: 'Power for the Reliquary gate', task: 'Bring Power Cells home from containers in {sector}.', need: 3, cash: 400, pinned: true },
-  boss: { title: 'The Matron of Hollows', task: 'Kill her in the Reliquary works.', need: 1, samples: 2, intel: 3, pinned: true },
+  boss: { stars: 3, title: 'The Matron of Hollows', task: 'Kill her in the Reliquary works.', need: 1, samples: 2, intel: 3, pinned: true },
 };
 export const contractTitle = (c) => message(CONTRACTS[c.type].title, { sector: message(SECTORS[c.sector].name) });
 export const contractTask = (c) => message(CONTRACTS[c.type].task, { sector: message(SECTORS[c.sector].name) });
@@ -213,6 +214,7 @@ export function updateOrders(raid, dt) {
       raid.emit({ t: 'order', id: m.order.id });
     } else if (raid.groups[m.g].alive <= 0) credit(raid, m);
   }
+  for (const c of of(raid, 'deliver')) if (carried(raid, 'cell') >= c.left) raid.jobs.cleared = true;
   for (const c of of(raid, 'boss')) if (raid.bossKilled && !c.gained) { c.gained = 1; note(raid, c); }
 }
 function credit(raid, m) {
@@ -226,7 +228,12 @@ function note(raid, c) {
   const full = c.gained >= c.left;
   raid.toast(message(full ? '{title}: done here. It counts when you extract.' : '{title}: {have} of {need}', { title: message(c.name, { sector: message(SECTORS[c.sector].name) }), have: c.gained, need: c.left }), '#9fe8ff', full ? 'complete' : undefined);
   raid.emit({ t: 'order', id: c.id });
-  if (full) { raid.unlockExtraction(); raid.sfx('level'); }
+  if (full) {
+    raid.unlockExtraction();
+    raid.jobs.cleared = true;
+    if (CONTRACTS[c.type].stars === 3) recordTrace(raid, 'order:' + c.id, contractTitle(c));
+    raid.sfx('level');
+  }
 }
 // A Scan Pulse reaches every survey mark within 12 m.
 export function ordersOnScan(raid) {
@@ -298,7 +305,7 @@ export function orderLines(raid) {
   if (!raid.ops) return out;
   for (const c of raid.ops.list) {
     const have = c.type === 'deliver' ? Math.min(c.left, carried(raid, 'cell')) : c.gained;
-    out.push({ id: c.id, type: c.type, title: message(c.name, { sector: message(SECTORS[c.sector].name) }), have, need: c.left, done: have >= c.left,
+    out.push({ id: c.id, type: c.type, stars: CONTRACTS[c.type].stars, title: message(c.name, { sector: message(SECTORS[c.sector].name) }), have, need: c.left, done: have >= c.left,
       note: c.type === 'deliver' ? 'carried' : c.type === 'sensor' ? message('{count} probe{plural} in the pack', { count: carried(raid, 'probe'), plural: carried(raid, 'probe') === 1 ? '' : 's' }) : null });
   }
   return out;

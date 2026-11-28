@@ -175,11 +175,11 @@ test('gate: the lair stays dark until Old Town is surveyed and three cells are h
   const p = P.newProfile(), O = p.ops;
   assert.equal(opsForRaid(p).lair, false);
   const dark = quiet({ ...opsForRaid(p) }), gate = city.pois.find((q) => q.type === 'boss');
-  dark.player.x = gate.x; dark.player.z = gate.z;
+  dark.player.x = dark.nest.threshold.x; dark.player.z = dark.nest.threshold.z;
   run(dark, 4, { ...idle, interact: true });
   assert.equal(dark.boss, null, 'finding it does not wake her');
   assert.equal(dark.prompt.ok, false);
-  assert.match(dark.prompt.label.source || dark.prompt.label, /Command has not powered/);
+  assert.match(dark.prompt.label.source || dark.prompt.label, /three Null Spindles/);
   const deliver = O.active.find((c) => c.type === 'deliver'), survey = O.active.find((c) => c.type === 'survey');
   commitOrders(p, { outcome: 'extracted', tier: 1, orders: [{ id: deliver.id, gained: 3 }] });
   assert.equal(O.lair, false, 'cells alone are not enough');
@@ -188,6 +188,8 @@ test('gate: the lair stays dark until Old Town is surveyed and three cells are h
   assert.ok(lines.some((l) => /Reliquary gate/.test(l.title.source || l.title)));
   assert.deepEqual(O.active.filter((c) => c.pinned).map((c) => c.type), ['boss']);
   const open = quiet({ ...opsForRaid(p) });
+  assert.equal(open.nest.opened, null, 'campaign power alone does not wake the brood');
+  for (const s of open.nest.sites) { open.player.x = s.x; open.player.z = s.z; open.doScan(); run(open, 2.1); }
   open.player.x = gate.x; open.player.z = gate.z;
   run(open, 3.3, { ...idle, interact: true });
   assert.ok(open.boss && open.boss.active);

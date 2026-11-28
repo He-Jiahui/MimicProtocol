@@ -433,7 +433,7 @@ function stationBody(game, id) {
           <h3 class="sub">${t('KIT CONDITION')}</h3>${kitCondition(p)}
           <h3 class="sub">${t('CONTRACTS HELD')}</h3>${ensureOps(p).active.map((c) => statLine(contractTitle(c), `${c.have}/${c.need}`)).join('') || `<div class="empty">${t('No contract held.')}</div>`}
           <h3 class="sub">${t('SECTOR INTEL')}</h3>${sectorEffects(p).map((S) => statLine(S.name, t(S.intel))).join('')}
-          ${ensureOps(p).lair ? '' : `<div class="empty" style="margin-top:6px">${t('The Reliquary is dark until Old Town is surveyed and three Power Cells are home.')}</div>`}
+          ${ensureOps(p).lair ? '' : `<div class="empty" style="margin-top:6px">${t('Survey Old Town and bank three Power Cells to speed the Threefold Return. The inner seal still needs fittings or a spindle fix.')}</div>`}
           <div class="acts"><button class="primary deploy${ready ? ' pulse' : ''}" data-act="deploy" ${ready ? '' : 'disabled'}>${t('DEPLOY')}</button></div>
           <div class="empty" style="margin-top:7px">${t(ready ? 'Or walk onto the Deployment Lift and hold the interact key.' : 'Finish the checklist to unlock the first raid.')}</div>`);
     }
