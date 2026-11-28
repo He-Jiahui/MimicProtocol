@@ -11,6 +11,14 @@ const symbols = {
   key: { label: 'Key search', color: '#ffe894', paths: [[-6,-3, -3,-6, 0,-3, -3,0, -6,-3], [-2,-2, 5,5, 7,3], [2,2, 4,0]] },
   door: { label: 'Locked door', color: '#ff887d', paths: [[-5,6, -5,-6, 5,-6, 5,6], [1,0, 3,0]] },
   task: { label: 'Task site', color: '#a2e8ff', paths: [[0,-6, 6,0, 0,6, -6,0, 0,-6]] },
+  // The operator's own pin: a flag on a staff.
+  pin: { label: 'Your pin', color: '#f4fbff', paths: [[-4,7, -4,-7], [-4,-7, 6,-4, -4,-1]] },
+  // The surveyed base map (sim/landmarks.js): a named place, a way underground, a lift plate
+  // and a mall tower, whose storey count is written under its mark.
+  scene: { label: 'Named place', color: '#c9a2ff', fill: true, paths: [[-4.5,-4.5, 4.5,-4.5, 4.5,4.5, -4.5,4.5, -4.5,-4.5]] },
+  underground: { label: 'Underground entrance', color: '#c9a2ff', paths: [[-6,6, -6,-2, -2,-6, 2,-6, 6,-2, 6,6], [0,-2, 0,5], [-3,2, 0,5, 3,2]] },
+  lift: { label: 'Lift', color: '#9fd6e6', paths: [[-4,-6, 4,-6, 4,6, -4,6, -4,-6], [-2,-1, 0,-3.5, 2,-1], [-2,1, 0,3.5, 2,1]] },
+  tower: { label: 'Tower floors', color: '#7fe9ff', paths: [[-5,6, -5,-6, 5,-6, 5,6, -5,6], [-5,-2, 5,-2], [-5,2, 5,2]] },
 };
 export function markerStyle(raid, o) {
   let shape = 'task', color;
@@ -20,13 +28,14 @@ export function markerStyle(raid, o) {
   else if (o.kind === 'extract') { shape = 'extract'; if (!exitInfo(raid, raid.world.pois[o.id]).open) color = '#ffa53a'; }
   else if (o.kind === 'door') { shape = 'door'; if (raid.keys.has(o.id)) color = '#ffd040'; }
   else if (o.kind === 'lead' || o.kind === 'foundkey') shape = 'key';
+  else if (['pin', 'scene', 'underground', 'lift', 'tower'].includes(o.kind)) shape = o.kind;
   else color = { boss: '#ff2e9a', broker: '#ffc23d', nest: '#ff5aa8', shrine: '#ff788b', terminal: '#acbdff', passage: '#ff9230', cache: '#58d8ff', spindle: '#9fe8ff' }[o.kind];
   return { shape, color: color || symbols[shape].color };
 }
 
 export function symbolHTML({ shape, color }) {
   const d = symbols[shape].paths.map((path) => `M${path.slice(0, 2)}L${path.slice(2)}`).join('');
-  return `<svg class="siteSymbol" aria-hidden="true" viewBox="-10 -10 20 20" fill="none" stroke="${color}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"><path d="${d}"/></svg>`;
+  return `<svg class="siteSymbol" aria-hidden="true" viewBox="-10 -10 20 20" fill="${symbols[shape].fill ? color : 'none'}" stroke="${color}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"><path d="${d}"/></svg>`;
 }
 export const legendHTML = () => Object.entries(symbols).map(([shape, { color, label }]) => `<span>${symbolHTML({ shape, color })}${t(label)}</span>`).join('');
 export function clocksHTML(clocks) {
@@ -41,5 +50,9 @@ export function drawSymbol(ctx, m) {
     for (let i = 2; i < path.length; i += 2) ctx.lineTo(path[i], path[i + 1]);
   }
   ctx.strokeStyle = '#081219'; ctx.lineWidth = 5; ctx.stroke();
-  ctx.strokeStyle = m.color; ctx.lineWidth = 2.4; ctx.stroke(); ctx.restore();
+  if (symbols[m.shape].fill) { ctx.fillStyle = m.color; ctx.fill(); ctx.lineWidth = 1; ctx.stroke(); }
+  else { ctx.strokeStyle = m.color; ctx.lineWidth = 2.4; ctx.stroke(); }
+  ctx.restore();
 }
+// Every marker kind the maps draw has a symbol and a legend name.
+export const symbolOf = (shape) => symbols[shape];

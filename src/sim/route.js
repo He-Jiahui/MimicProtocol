@@ -9,6 +9,7 @@ import { doorPlace } from './doors.js';
 import { message } from '../i18n/index.js';
 import { arenaOutside } from './boss.js';
 import { navMesh, traversable, corridor, walkingPath } from './navmesh.js';
+import { landmarkTargets, pinTargets, addPin, removePin } from './landmarks.js';
 
 export const ROUTE_EVERY = 0.5; // tuning guess: maximum delay to re-anchor a moving route
 const SURVEY = 110;
@@ -99,8 +100,25 @@ export function routeTargets(raid) {
   out.push(...jobTargets(raid), ...nestTargets(raid));
   out.push(...eventTargets(raid));
   out.push(...orderTargets(raid));
+  // The operator's own pins are ordinary targets: listed, cycled and followed like the rest.
+  out.push(...pinTargets(raid));
   for (const o of out) o.key = `${o.kind}:${o.id}`;
   return out.sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z));
+}
+// Everything on the map that can be followed: the known activities and pins above, and the
+// surveyed landmarks (named places, ways underground, lifts, mall towers). The landmarks are
+// chosen on the map; they stay out of the activity list and the G cycle.
+export const mapTargets = (raid) => [...routeTargets(raid), ...landmarkTargets(raid)];
+// Drop a pin at a point of the map and follow it; take one away, and the route with it.
+export function placePin(raid, x, z) {
+  const pin = addPin(raid, x, z);
+  if (!pin.refused) setRoute(raid, { key: `pin:${pin.id}` });
+  return pin;
+}
+export function dropPin(raid, id) {
+  if (!removePin(raid, id)) return false;
+  if (raid.route?.target?.key === `pin:${id}`) setRoute(raid, null);
+  return true;
 }
 // With a key, track its unopened door. With only the notice, track the key's block. A lead marks the
 // approach to that area, never the drawer the key is in (doc 36).
@@ -128,6 +146,7 @@ function stillOn(raid, T) {
     case 'patients': case 'job': case 'jobradio': case 'jobramp': case 'jobshelter': return jobTargetOn(raid, T);
     case 'event': return eventTargetOn(raid, T) && raid.evts.list[T.id].state !== 'hidden';
     case 'order': case 'cell': return orderTargetOn(raid, T);
+    case 'pin': return (raid.pins || []).some((p) => p.id === T.id);
     default: return true;
   }
 }
@@ -140,7 +159,7 @@ export function setRoute(raid, target, quiet = false) {
   const R = routeState(raid);
   // Resolve stale map buttons and external site providers by known key, never by
   // caller-supplied coordinates. Hidden, finished or expired pins cannot be tracked.
-  R.target = target ? routeTargets(raid).find(t => t.key === target.key) || null : null;
+  R.target = target ? mapTargets(raid).find(t => t.key === target.key) || null : null;
   R.result = null; R.t = 0; R.ver = -1;
   if (R.target) refresh(raid, R);
   raid.emit({ t: 'route', target: R.target, quiet });
@@ -191,7 +210,7 @@ export function updateRoute(raid, dt) {
   R.t -= dt;
   if (R.t > 0 && R.ver === raid.doorVer && R.sealed === !!raid.bossArena?.sealed && R.parked === parked) return;
   // Also handles new known-site kinds and moving anchors without a second registry.
-  const live = routeTargets(raid).find(t => t.key === R.target.key);
+  const live = mapTargets(raid).find(t => t.key === R.target.key);
   if (!live) { setRoute(raid, null, true); return; }
   R.target = live;
   refresh(raid, R);

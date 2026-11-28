@@ -4,6 +4,7 @@ import { MEDS, ISSUED_MEDS } from '../sim/meds.js';
 import { issuePack } from '../sim/loot.js';
 import { medCapacity, raidLoadout, hubTutorialActive } from '../sim/profile.js';
 import { t, itemName } from '../i18n/index.js';
+import { DISTRICTS, cleanItinerary } from '../sim/districts.js';
 
 export function loadoutSummary(p) {
   const { pack, paidMeds, drone } = raidLoadout(p), pk = pack || issuePack();
@@ -20,10 +21,16 @@ export function loadoutSummary(p) {
     ready, cap, drone: drone ? t(DRONES[drone].name) : t('none assigned'),
   };
 }
+// Where the lift is going: the districts named at the Threat Console, or the sector when the
+// itinerary is left to Command's draw.
+export function itineraryLabel(p) {
+  const { first, far } = cleanItinerary(p.itinerary), name = (id) => t(id ? DISTRICTS[id].name : 'Meridian South Sector');
+  return far ? t('{first}, then {far}', { first: name(first), far: name(far) }) : name(first);
+}
 export function liftLabel(p) {
   const { pack, ready, cap, drone } = loadoutSummary(p);
   const label = t('{sector} · Tier {tier} · {pack} · Medkits {ready}/{cap} · Drone: {drone}', {
-    sector: t('Meridian South Sector'), tier: tierNumeral(p.tier), pack, ready, cap, drone,
+    sector: itineraryLabel(p), tier: tierNumeral(p.tier), pack, ready, cap, drone,
   });
   return p.packNotice ? `${label} · ${t(p.packNotice)}` : label;
 }

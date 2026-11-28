@@ -91,9 +91,12 @@ blocked, move to a clear spot. Parking lasts only for this raid.
 | Left Alt (hold) | Aim view |
 | 1 | Medkit |
 | M / Tab | Map / carried items |
-| G | Follow the next known activity (route guidance; also chosen on the map) |
+| G | Follow the next known activity or pin (route guidance; also chosen on the map) |
 | X | Clear the route |
-| Esc | Pause |
+| Map: hover | Names the marker under the pointer (the minimap does the same) |
+| Map: click | Follow that marker; on open ground, drop a pin and follow it |
+| Map: right-click a pin | Remove the pin (or use × beside it in the list) |
+| Esc | Close the layer on top (Margin Clerk counter, map, bag, station panel); otherwise pause |
 | Mouse wheel | Zoom (top-down) |
 
 ## What is in the game
@@ -222,7 +225,9 @@ browser and in the tests.
 
 Add to the URL: `?raid` (straight into a raid), `?tutorial`, `?hub`, `?debug` (frame stats),
 `?class=blade`, `?clock=6` (clock speed), `?tp=250,388` (start position, in metres), `?god` (no lethal damage),
-`?lair` (the Matron's gate powered without the contracts).
+`?lair` (the Matron's gate powered without the contracts), `?seed=2` (a repeatable raid),
+`?map=city` and `?far=harbor` (name the first district and the far bank, as the Threat Console does:
+`city`, `homes`, `fringe`, `harbor`, `yards`), `?storey=6` (with `?tp=` inside a mall tower: start on that storey).
 
 The profile is stored in `localStorage` under `mimicprotocol.profile.v1`.
 

@@ -227,3 +227,34 @@ test('the counter, dispatch and walk-on lift show the same assignment; leaving t
   assert.match(t(r.findInteract().label), /Issue Field Pack · 8 cells · Medkits 4\/8 · Drone: none assigned/);
   assert.equal(p.medStock.field, 2); assert.equal(p.medOrder.length, 2);
 });
+
+test('Threat Console: naming a district is optional, shows on the console and the lift, and never repeats a bank', () => {
+  const { game, p } = setup(); p.tutorial.done = true;
+  showStation(game, 'dispatch');
+  assert.ok(acts().includes('leg') && acts().includes('deploy')); assert.match(text(), /ITINERARY/);
+  for (const name of ['Spindle Ward', 'Lintel Courts', 'Alder Spillbank', 'Sounding Basin', 'Clinker Yards']) assert.ok(text().includes(name.toUpperCase()), name);
+  // Nothing named: the seeded draw, and the lift says only the sector.
+  assert.deepEqual(p.itinerary, { first: null, far: null });
+  assert.match(liftLabel(p), /^Meridian South Sector · Tier I · /);
+  click('leg', { id: 'first', i: 'harbor' });
+  assert.deepEqual(p.itinerary, { first: 'harbor', far: null }); assert.ok(game.saved > 0);
+  assert.match(liftLabel(p), /^Sounding Basin · Tier I · /); assert.match(text(), /Sector Sounding Basin/);
+  click('leg', { id: 'far', i: 'harbor' });
+  assert.equal(p.itinerary.far, null, 'the far bank cannot be the first district'); assert.match(text(), /must be a different district/);
+  click('leg', { id: 'far', i: 'yards' });
+  assert.match(liftLabel(p), /^Sounding Basin, then Clinker Yards · Tier I · /);
+  click('leg', { id: 'first', i: 'nowhere' }); assert.equal(p.itinerary.first, 'harbor', 'an unknown district is refused');
+  // The walk-on lift reads the same preview.
+  const r = new Raid({ world: hub, mode: 'hub' }), gate = hub.pois.find((q) => q.type === 'deploy');
+  Object.assign(r.player, { x: gate.x, z: gate.z }); r.deployLabel = liftLabel(p);
+  assert.match(t(r.findInteract().label), /^Deploy: Sounding Basin, then Clinker Yards · /);
+  // The pick is kept with the profile; a record with a bad or repeated name loads as the draw.
+  const saved = new Map(), storage = { getItem: (k) => saved.get(k) ?? null, setItem: (k, v) => saved.set(k, v), removeItem: (k) => saved.delete(k) };
+  P.saveProfile(storage, p); assert.deepEqual(P.loadProfile(storage).itinerary, { first: 'harbor', far: 'yards' });
+  P.saveProfile(storage, { ...p, itinerary: { first: 'city', far: 'city' } }); assert.deepEqual(P.loadProfile(storage).itinerary, { first: 'city', far: null });
+  const old = { ...p }; delete old.itinerary; P.saveProfile(storage, old); assert.deepEqual(P.loadProfile(storage).itinerary, { first: null, far: null });
+  // Back to the draw, one leg at a time.
+  click('leg', { id: 'first', i: '' }); assert.match(liftLabel(p), /^Meridian South Sector, then Clinker Yards · /);
+  click('leg', { id: 'far', i: '' }); assert.deepEqual(p.itinerary, { first: null, far: null });
+  assert.match(liftLabel(p), /^Meridian South Sector · /);
+});

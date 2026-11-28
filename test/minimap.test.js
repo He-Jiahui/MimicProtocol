@@ -2,9 +2,13 @@
 // it, so the door ticks and the route line are checked without a browser.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { generateWorld } from '../src/sim/world.js';
+import { generateWorld, generateDistrict } from '../src/sim/world.js';
 import { Raid } from '../src/sim/raid.js';
-import { routeTargets, setRoute } from '../src/sim/route.js';
+import { routeTargets, setRoute, dropPin } from '../src/sim/route.js';
+import { inFoot } from '../src/sim/towers.js';
+import { jumpStorey, storeyInfo } from '../src/sim/stacks.js';
+import { hitSite, pickSite } from '../src/ui/map-sites.js';
+import { t } from '../src/i18n/index.js';
 
 // A context that records every stroke with the style it was drawn in.
 function recorder() {
@@ -98,4 +102,95 @@ test('a timed pin draws a half ring on both maps; the dashed link follows hover 
   assert.equal(draw(true).dashes.length, 0);
   setRoute(r, routeTargets(r).find((o) => o.key === lock.key));
   assert.equal(draw(true).dashes.length, 1);
+});
+
+// ---- the surveyed base map: storey counts, hover names and click-to-follow ----
+const ward = generateDistrict(2);   // Spindle Ward
+// Every text a map writes, with where it was written.
+function texts(map, raid, full) {
+  const ctx = recorder(), out = [];
+  ctx.fillText = (text, x, y) => out.push({ text, x, y });
+  if (full) map.drawFull(ctx, 640, raid); else map.draw(ctx, 208, raid);
+  return out;
+}
+
+test('both maps write a mall tower\'s storey count on its footprint, and the count follows the climb', () => {
+  const raid = new Raid({ world: ward, seed: 2, mode: 'sandbox' }), map = new Minimap(raid.world), w = raid.world, p = raid.player;
+  const scale = 640 / w.size, tw = w.towers.find((q) => q.name === 'Halyard Exchange');
+  assert.deepEqual(w.towers.map((q) => q.name).sort(), ['Bobbin Court', 'Gimbal House', 'Halyard Exchange', 'Thimble Galleria']);
+  // The full map: every tower's count, inside its own footprint.
+  const full = texts(map, raid, true);
+  for (const q of w.towers) {
+    const hit = full.filter((s) => s.text === `${q.storeys}F` && inFoot(q, s.x / scale, s.y / scale));
+    assert.equal(hit.length, 1, `${q.name}: ${q.storeys}F on its footprint`);
+    const mark = map.fullSites.find((m) => m.key === `tower:${q.id}`);
+    assert.match(t(mark.label), new RegExp(`^${q.name}: ${q.storeys} floors, roof at \\+${q.storeys * 5} m$`));
+    assert.equal(hitSite(map.fullSites, mark.px, mark.py, 0).key, mark.key, 'and hovering it says so');
+  }
+  // The minimap: the count is there once the tower is in range, not from across the district.
+  assert.ok(!texts(map, raid, false).some((s) => /^\d+F$/.test(s.text)), 'no tower near the landing');
+  Object.assign(p, { x: tw.entry.x, z: tw.entry.z + 3 }); w.place(p);
+  assert.ok(texts(map, raid, false).some((s) => s.text === '20F'));
+  assert.ok(map.miniSites.some((m) => m.key === `tower:${tw.id}`) && map.miniSites.some((m) => m.kind === 'lift'));
+  // Inside, as with ?storey=: the HUD readout is unchanged and both maps show the floor stood on.
+  Object.assign(p, { x: tw.layers[0].anchor.x, z: tw.layers[0].anchor.z }); w.place(p);
+  assert.ok(jumpStorey(raid, 6)); map.syncStoreys();
+  assert.deepEqual(storeyInfo(raid), { name: 'Halyard Exchange', storey: 6, storeys: 20, y: 30, roof: false });
+  for (const big of [true, false]) assert.ok(texts(map, raid, big).some((s) => s.text === '7/20F'), big ? 'full map' : 'minimap');
+  assert.match(t(map.fullSites.find((m) => m.key === `tower:${tw.id}`).label), /^Halyard Exchange: floor 7 of 20, roof at \+100 m$/);
+  assert.ok(texts(map, raid, true).some((s) => s.text === '20F'), 'its twin still shows the whole count');
+  // The express plate marked is the one on this storey, if the car stops here at all.
+  assert.ok(!map.fullSites.some((m) => m.kind === 'lift' && w.pois[m.id].tower === tw.id));
+  assert.ok(jumpStorey(raid, tw.mid)); map.syncStoreys(); texts(map, raid, true);
+  assert.equal(w.pois[map.fullSites.find((m) => m.kind === 'lift' && w.pois[m.id].tower === tw.id).id].storey, tw.mid);
+  assert.ok(jumpStorey(raid, tw.storeys)); map.syncStoreys();
+  assert.ok(storeyInfo(raid).roof && texts(map, raid, true).some((s) => s.text === 'ROOF'));
+  assert.match(t(map.fullSites.find((m) => m.key === `tower:${tw.id}`).label), /^Halyard Exchange: on the roof, \+100 m$/);
+});
+
+test('a click on any marker follows it; a click on open ground drops a pin; both maps name what the pointer is over', () => {
+  const raid = new Raid({ world: ward, seed: 2, mode: 'sandbox' }), map = new Minimap(raid.world), w = raid.world;
+  const world = (x, y) => ({ x: x / 640 * w.size, z: y / 640 * w.size }), draw = () => map.drawFull(recorder(), 640, raid);
+  for (const poi of w.pois) raid.surveyed.add(poi.id);
+  draw();
+  const kinds = ['scene', 'underground', 'lift', 'tower', 'extract', 'passage', 'broker', 'cache'];
+  for (const kind of kinds) {
+    const m = map.fullSites.find((s) => s.kind === kind);
+    assert.ok(m, `${kind} is drawn on the full map`);
+    const over = hitSite(map.fullSites, m.px, m.py, 0);
+    assert.ok(over && t(over.label).length > 3, `${kind}: hover names it`);
+    const res = pickSite(raid, map.fullSites, m.px, m.py, 3, world);
+    assert.equal(res.target.key, over.key); assert.equal(raid.route.target.key, over.key, `${kind}: a click follows it`);
+    assert.ok(raid.route.result && raid.pins.length === 0, 'and drops no pin');
+  }
+  // A tower's storey mark leads to its street door; an actionable pin wins over the base map under it.
+  const plain = new Raid({ world: ward, seed: 2, mode: 'sandbox' }), sheet = new Minimap(plain.world), tw = w.towers[0];
+  sheet.drawFull(recorder(), 640, plain);
+  const mark = sheet.fullSites.find((s) => s.key === `tower:${tw.id}`);
+  assert.equal(pickSite(plain, sheet.fullSites, mark.px, mark.py, 3, world).target.key, mark.key);
+  assert.deepEqual([plain.route.target.x, plain.route.target.z], [tw.entry.x, tw.entry.z]); assert.ok(plain.route.result.ok);
+  const lair = { key: 'boss:9', kind: 'boss', px: mark.px + 2, py: mark.py, radius: 8 };
+  assert.equal(hitSite([mark, lair], mark.px, mark.py, 0), lair); assert.equal(hitSite([lair, mark], mark.px, mark.py, 0), lair);
+  // Open ground: the landing square, clear of every marker.
+  const at = { x: w.insertion.x * 640 / w.size, y: (w.insertion.z - 30) * 640 / w.size };
+  assert.equal(hitSite(map.fullSites, at.x, at.y, 3), null);
+  const drop = pickSite(raid, map.fullSites, at.x, at.y, 3, world);
+  assert.ok(drop.pin && raid.pins.length === 1 && raid.route.target.key === `pin:${drop.pin.id}` && raid.route.result.ok);
+  draw();
+  const pin = map.fullSites.find((s) => s.kind === 'pin');
+  assert.ok(Math.hypot(pin.x0 - at.x, pin.y0 - at.y) < 14, 'the pin stands where the click was');
+  assert.match(t(hitSite(map.fullSites, pin.px, pin.py, 0).label), /^Pin 1, /);
+  // A second click on the pin follows it again and places nothing.
+  setRoute(raid, null, true);
+  assert.equal(pickSite(raid, map.fullSites, pin.px, pin.py, 3, world).target.key, 'pin:1'); assert.equal(raid.pins.length, 1);
+  // The minimap carries the same markers near the operator, each with its label.
+  map.draw(recorder(), 208, raid);
+  assert.ok(map.miniSites.some((s) => s.kind === 'pin'));
+  for (const s of map.miniSites) assert.ok(t(s.label).length > 3 && hitSite(map.miniSites, s.px, s.py, 0), `${s.key} on the minimap`);
+  // Removed: gone from the map and the route.
+  dropPin(raid, 1); draw();
+  assert.ok(!map.fullSites.some((s) => s.kind === 'pin')); assert.equal(raid.route.target, null);
+  // A click the district has no ground for is refused with a reason, and places nothing.
+  const none = pickSite({ ...raid, world: Object.create(w, { circleFree: { value: () => false } }), pins: [] }, [], 5, 5, 3, world);
+  assert.match(t(none.refused), /No open ground/);
 });

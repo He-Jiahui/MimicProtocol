@@ -2,10 +2,9 @@
 // the canal and building footprints are all visible. The zone field is known from
 // the start (Command satellite data) and tints the map (doc 17).
 
-import { drawSites } from './map-sites.js';
+import { drawSites, drawLandmarks } from './map-sites.js';
 import { CLASSES, ZONES } from '../sim/data.js';
 import { clamp } from '../core/math.js';
-import { t } from '../i18n/index.js';
 
 let RES = 4; // metres per map pixel (1 on a small map)
 const CUE_MS = 1600;   // the Margin Clerk's one radar pulse
@@ -18,7 +17,7 @@ function hex(css) { const n = parseInt(css.slice(1), 16); return [(n >> 16) & 25
 export class Minimap {
   constructor(world) {
     this.world = world;
-    this.fullSites = []; this.hover = {};
+    this.fullSites = []; this.miniSites = []; this.hover = {};
     RES = world.size <= 800 ? 1 : 4;
     this.res = RES;
     const S = world.size, N = Math.ceil(S / RES), c = this.img = document.createElement('canvas');
@@ -145,15 +144,10 @@ export class Minimap {
       }
     }
     // Landmarks remain part of the base map; actionable pins are drawn above the route.
-    for (const poi of w.pois) {
-      if (!inView(poi.x, poi.z) || poi.storey > 0) continue;
-      if (poi.type === 'scene') {
-        const a = X(poi.x), b = Z(poi.z), r = full ? 4.8 : 4.4;
-        ctx.fillStyle = '#c9a2ff'; ctx.strokeStyle = '#000'; ctx.lineWidth = 1;
-        ctx.fillRect(a - r, b - r, r * 2, r * 2); ctx.strokeRect(a - r, b - r, r * 2, r * 2);
-        if (full) { ctx.font = '11px ui-monospace, monospace'; ctx.fillStyle = '#e6d6ff'; ctx.fillText(t(poi.name), a + r + 3, b + 4); }
-      } else if (poi.type === 'boss' && raid.boss?.active) dot(w.boss.x, w.boss.z, 7, '#ff2e9a');
-    }
+    // Named places, ways underground, lifts and tower storey counts (sim/landmarks.js).
+    const pixelScale = size / (ctx.canvas?.clientWidth || size);
+    const base = drawLandmarks(ctx, raid, X, Z, size, full, pixelScale);
+    if (raid.boss?.active && w.boss && inView(w.boss.x, w.boss.z)) dot(w.boss.x, w.boss.z, 7, '#ff2e9a');
     if (!full) {
       for (const e of raid.enemies) {
         if (e.dead) continue;
@@ -179,10 +173,10 @@ export class Minimap {
       }
       ctx.restore();
     }
-    const pixelScale = size / (ctx.canvas?.clientWidth || size);
     const s = Math.max(full ? 7 : 6, pixelScale * (full ? 5.5 : 4.5));
-    const sites = drawSites(ctx, raid, X, Z, size, full, this.hover[full ? 'full' : 'mini'], pixelScale, s);
-    if (full) this.fullSites = sites;
+    const sites = drawSites(ctx, raid, X, Z, size, full, this.hover[full ? 'full' : 'mini'], pixelScale, s, base.filter((m) => m.kind === 'tower'));
+    // Everything a pointer can land on, for the hover label and the click.
+    this[full ? 'fullSites' : 'miniSites'] = sites.concat(base);
     ctx.save();
     ctx.translate(X(p.x), Z(p.z));
     ctx.rotate(p.face + Math.PI / 2);

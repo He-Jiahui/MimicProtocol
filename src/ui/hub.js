@@ -11,13 +11,14 @@ import {
 } from '../sim/data.js';
 import { pocketCapacity } from '../sim/meds.js';
 import { packAll, dims } from '../sim/pack.js';
-import { loadoutSummary, supplyCounter } from './loadout.js';
+import { loadoutSummary, supplyCounter, itineraryLabel } from './loadout.js';
+import { DISTRICTS } from '../sim/districts.js';
 import { pieceFacts } from './bag.js';
 import { slotBaseValue, gearStats, sealedBid, sealedView, issuePack, worth, condition, wearMul, repairCost } from '../sim/loot.js';
 import { compareGear } from '../sim/compare.js';
 import { itemName, t, upper } from '../i18n/index.js';
 import {
-  totalRating, saveLoadout, useLoadout, sellItem, processItem, equipItem, removeWaist, enhanceItem, rerollAffix, setClass, setTier, choosePack, activePack, buyPack, buyMed, orderMed,
+  totalRating, saveLoadout, useLoadout, sellItem, processItem, equipItem, removeWaist, enhanceItem, rerollAffix, setClass, setTier, setItinerary, choosePack, activePack, buyPack, buyMed, orderMed,
   buyDrone, assignDrone, deployedDrone, resolveLift, salePrice, repairItem,
   hubChecklist, hubReady, hubTutorialActive, syncHubTutorial, setTree, trainingState, trainPoint, resetTraining, deployment,
 } from '../sim/profile.js';
@@ -430,8 +431,16 @@ function stationBody(game, id) {
         return `<div class="tier${p.tier === tier && p.tutorial.tierPicked ? ' sel' : ''}${locked ? ' locked' : ''}" data-act="tier" data-id="${tier}"><span>${t('TIER {tier}', { tier: tierNumeral(tier) })} ${locked ? '🔒' : ''}</span><small>${t('hp x{hp} · dmg x{damage} · rare x{rare}', { hp: T.hp.toFixed(2), damage: T.dmg.toFixed(2), rare: T.rare.toFixed(2) })}</small></div>`;
       }).join('');
       const cls = CLASSES[p.classId];
+      // Optional: name the district the raid starts in, and the far bank. Unnamed legs stay
+      // Command's seeded draw; the district already named for the other leg is not offered.
+      const legs = [['first', 'FIRST DISTRICT'], ['far', 'FAR BANK']].map(([leg, title]) => {
+        const other = p.itinerary[leg === 'first' ? 'far' : 'first'];
+        const row = (id, name, note) => `<div class="tier${p.itinerary[leg] === id ? ' sel' : ''}${id && id === other ? ' locked' : ''}" data-act="leg" data-id="${leg}" data-i="${id || ''}"><span>${upper(name)}</span><small>${note}</small></div>`;
+        return `<h3 class="sub">${t(title)}</h3>${row(null, "Command's draw", t('seeded'))}${Object.entries(DISTRICTS).map(([id, d]) => row(id, d.name, id === other ? t('other bank') : '')).join('')}`;
+      }).join('');
       return col('THREAT TIER', `${tiers}<div class="empty" style="margin-top:6px">${t('Each tier opens after an extraction on the one before.')}</div>`)
-        + col('DEPLOYMENT', `${statLine('Sector', t('Meridian South Sector'))}${statLine('Operator', t(cls.name))}${statLine('Field pack', load.pack)}${p.packNotice ? `<p>${t(p.packNotice)}</p>` : ''}${statLine('Ready medkits', load.meds)}${statLine('Insurance drone', load.drone)}
+        + col('ITINERARY', `<div class="empty">${t('Optional. A raid is two districts, 500 m each, joined by the one-way Ledger Crossing. Name either one, or leave it to the draw.')}</div>${legs}`, 'narrow legs')
+        + col('DEPLOYMENT', `${statLine('Sector', itineraryLabel(p))}${statLine('Operator', t(cls.name))}${statLine('Field pack', load.pack)}${p.packNotice ? `<p>${t(p.packNotice)}</p>` : ''}${statLine('Ready medkits', load.meds)}${statLine('Insurance drone', load.drone)}
           <h3 class="sub">${t('KIT CONDITION')}</h3>${kitCondition(p)}
           <h3 class="sub">${t('CONTRACTS HELD')}</h3>${ensureOps(p).active.map((c) => statLine(contractTitle(c), `${c.have}/${c.need}`)).join('') || `<div class="empty">${t('No contract held.')}</div>`}
           <h3 class="sub">${t('SECTOR INTEL')}</h3>${sectorEffects(p).map((S) => statLine(S.name, t(S.intel))).join('')}
@@ -518,6 +527,7 @@ export function showStation(game, id, note = '') {
       case 'buydrone': res = buyDrone(p, id2); if (res.ok) game.audio.play('coin'); break;
       case 'drone': res = assignDrone(p, id2 || null); break;
       case 'tier': res = setTier(p, Number(id2)); break;
+      case 'leg': res = setItinerary(p, id2, i || null); break;
       case 'accept': res = acceptContract(p, id2); if (res.ok) game.audio.play('item'); break;
       case 'abandon': res = abandonContract(p, id2); break;
       case 'sell': {

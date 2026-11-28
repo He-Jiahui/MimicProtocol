@@ -34,10 +34,23 @@ export const CROSSING_SECONDS = 60;
 // separate roll sends one raid in five through Clinker Yards on each leg, so every ordered
 // pair of the five presets is equally likely.
 const FOUNDING = ['city', 'homes', 'fringe', 'harbor'];
-export function districtPlan(seed) {
+// The operator may name the first district at the Threat Console, and the far bank too
+// (profile.itinerary). A leg that is not named keeps the seeded draw, and the two legs
+// always differ: a name that is unknown, or the same as the first, counts as not given.
+export function cleanItinerary(pick) {
+  const first = Object.hasOwn(DISTRICTS, pick?.first ?? '') ? pick.first : null;
+  const far = Object.hasOwn(DISTRICTS, pick?.far ?? '') && pick.far !== first ? pick.far : null;
+  return { first, far };
+}
+export function districtPlan(seed, pick) {
   const order = new Rng(seed).fork('district itinerary').shuffle(FOUNDING.slice()), roll = new Rng(seed).fork('yard turn').int(5);
   if (roll < 2) order[roll] = 'yards';
-  return [{ preset: order[0], seed }, { preset: order[1], seed: new Rng(seed).fork('far bank').s }];
+  const { first, far } = cleanItinerary(pick);
+  let [a, b] = order;
+  // A named leg displaces the draw; if the draw had it on the other bank, the banks trade.
+  if (first) { if (b === first) b = a; a = first; }
+  if (far) { if (a === far) a = b; b = far; }
+  return [{ preset: a, seed }, { preset: b, seed: new Rng(seed).fork('far bank').s }];
 }
 
 export function parcelStyle(preset, base) {

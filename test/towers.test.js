@@ -501,3 +501,30 @@ test('a traced disguise in plain view still draws (the scene keeps its set of hu
   e.outlineT = 5;
   assert.doesNotThrow(() => { for (let i = 0; i < 3; i++) scene.build(raid, { aimX: p.x, aimZ: p.z - 4, aimHeld: false }, 1 / 60, 16 / 9); });
 });
+
+import { landmarkTargets } from '../src/sim/landmarks.js';
+import { storeyInfo } from '../src/sim/stacks.js';
+
+test('the map carries every tower\'s storey count, and the tower the operator climbs reports the floor stood on', () => {
+  const mark = (raid, t) => landmarkTargets(raid).find((m) => m.key === `tower:${t.id}`);
+  const raid = sandbox(core, A.entry);
+  // From the street: the whole count on each footprint, and the walk ends at the street door.
+  for (const t of core.towers) {
+    const m = mark(raid, t);
+    assert.equal(say(m.count), `${t.storeys}F`); assert.match(say(m.label), new RegExp(`^${t.name}: ${t.storeys} floors, roof at \\+${t.h} m$`));
+    assert.ok(inFoot(t, m.mx, m.mz), 'drawn on the footprint'); assert.deepEqual([m.x, m.z], [t.entry.x, t.entry.z]);
+    assert.ok(findRoute(raid, raid.player.x, raid.player.z, m).ok, `${t.name}: its door can be walked to`);
+  }
+  assert.equal(storeyInfo(raid), null, 'no HUD readout in the street');
+  // An ordinary climb: the count on the map follows it, floor by floor, with the HUD readout.
+  enter(raid, A); climb(raid, A, 0, 2);
+  assert.deepEqual(storeyInfo(raid), { name: A.name, storey: 2, storeys: A.storeys, y: 2 * TOWER.STOREY, roof: false });
+  assert.equal(say(mark(raid, A).count), `3/${A.storeys}F`); assert.match(say(mark(raid, A).label), new RegExp(`floor 3 of ${A.storeys}`));
+  assert.equal(say(mark(raid, B).count), `${B.storeys}F`, 'the twin is still seen from outside');
+  // The ?storey= switch lands on the same readouts, the roof included.
+  const top = onStorey(A, A.storeys);
+  assert.ok(storeyInfo(top).roof); assert.equal(say(mark(top, A).count), 'ROOF');
+  const mid = onStorey(A, A.mid), plate = landmarkTargets(mid).find((m) => m.kind === 'lift' && core.pois[m.id].tower === A.id);
+  assert.equal(core.pois[plate.id].storey, A.mid, 'the express plate marked is the one on this storey');
+  assert.ok(!landmarkTargets(onStorey(A, A.mid + 1)).some((m) => m.kind === 'lift' && core.pois[m.id].tower === A.id), 'none where the car does not stop');
+});
