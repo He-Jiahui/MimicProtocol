@@ -84,6 +84,28 @@ export function bagHtml(raid, sel = null, note = '', tips = {}) {
     <div class="bagSide"><h3>${t('WITHIN REACH')}</h3>${near}<h3>${t('RUN ITEMS')}</h3>${items}</div>`;
 }
 
+// The bag as it leaves the lift (loadout.js departureBag), drawn with the raid screen's own
+// plates. Read-only: no cell, clip or pocket takes a move, and nothing here can be packed.
+export function departureBagHtml(bag, tips = {}) {
+  const pk = bag.pack, kits = bag.pockets.filter(Boolean).length;
+  const cells = Array.from({ length: pk.w * pk.h }, () => '<div class="slot"></div>').join('');
+  const kit = (m) => {
+    const F = pieceFacts(m);
+    tips[`dep-${m.uid}`] = `<div class="tipName" style="color:${F.col}">${F.name}</div><div class="tipType">${F.facts}</div><div class="tipFoot"><span></span><span>${F.value}</span></div>`;
+    return `<div class="piece" data-tip="dep-${m.uid}" aria-label="${F.name}" style="--rar:${F.col};--x:0;--y:0;--pw:1;--ph:1">${glyph(F.v)}</div>`;
+  };
+  const clips = Array.from({ length: bag.quick }, (_, i) => `<div class="clip"><small>${i + 2}</small></div>`).join('');
+  const load = t('{kg} kg · {speed} m/s ({pct}% of base)', { kg: bag.kg.toFixed(1), speed: bag.speed.toFixed(1), pct: Math.round(bag.loadMul * 100) });
+  return `<div class="bagMain bagPreview">
+      <h3>${t('RAID BACKPACK')} <small>${t('{used}/{total} cells', { used: 0, total: pk.w * pk.h })}</small></h3>
+      <div class="bagLoad">${itemName(pk)} · ${load}</div>
+      <div class="packGrid" style="--w:${pk.w};--h:${pk.h}">${cells}</div>
+      <div class="pockets clips"><span>${t('CARGO QUICK BAR')}</span>${clips}</div>
+      <div class="pockets"><span>${t('MEDKIT POCKETS')} ${kits}/${bag.pockets.length}</span>${bag.pockets.map((m) => `<div class="pocket">${m ? kit(m) : ''}</div>`).join('')}</div>
+      <h3>${t('RUN ITEMS')}</h3><div class="empty">${t('No run items yet. Buy from Supply Caches.')}</div>
+    </div>`;
+}
+
 export class BagScreen {
   constructor(hud) {
     this.hud = hud; this.sel = null; this.note = ''; this.drag = null; this.dragged = false;

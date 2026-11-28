@@ -820,6 +820,24 @@ html:not(.touchUI) .mission :is(#questPanel, #links, #routeChip) { position: sta
 .supplyRow small { display: block; color: var(--dim); }
 .supplyRow > div { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 4px; }
 .stationBox[data-station="dispatch"] .statline span:last-child { white-space: normal; }
+/* Quartermaster: the stash stands on the left, the tab strip on the right; the selected piece
+   is inspected and sold under the shelf. Threat Console: the raid loadout beside a read-only
+   bag drawn as it leaves the lift. */
+.qmStash .stashDetail { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--edge-lo); }
+.qmTabs .tabs { margin-bottom: 8px; } .qmTabs .tab { color: var(--edge-hi); }
+.ware b .art { width: 1.4em; height: 1.4em; margin-right: 6px; vertical-align: -0.3em; color: var(--amber); }
+.supplyRow.on b { color: var(--amber); }
+.ware { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 10px; }
+.ware > b, .ware > small { grid-column: 1; }
+.ware > div { grid-column: 2; grid-row: 1 / span 2; margin-top: 0; justify-content: flex-end; }
+.qmTabs p, .deployKit p { margin: 6px 0; font-size: 12px; line-height: 1.45; color: var(--dim); }
+.deployKit { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 10px; align-items: flex-start; }
+.deployKit > div:first-child { flex: 1 1 240px; min-width: 0; }
+.bagPreview { flex: 0 1 auto; min-width: 0; padding: 10px; border: 1px solid var(--edge-lo); background: rgba(0, 0, 0, 0.22); }
+.bagPreview .packGrid, .bagPreview .pockets { --cell: 38px; }
+.bagPreview h3 { margin: 0 0 6px; font: 700 11px var(--sans); letter-spacing: .18em; color: var(--edge-hi); }
+.bagPreview h3:not(:first-child) { margin-top: 12px; }
+.bagPreview .piece { cursor: default; }
 
 /* The Margin Clerk's counter (src/sim/clerk.js): a live side plate, never a modal. The world, the
    operator's health and the threats around stay in view; every row and button is labelled. */

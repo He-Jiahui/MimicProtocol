@@ -11,15 +11,15 @@ import {
 } from '../sim/data.js';
 import { pocketCapacity } from '../sim/meds.js';
 import { packAll, dims } from '../sim/pack.js';
-import { loadoutSummary, supplyCounter, itineraryLabel } from './loadout.js';
+import { loadoutSummary, counterWares, deploymentChoices, departureBag, itineraryLabel } from './loadout.js';
 import { DISTRICTS } from '../sim/districts.js';
-import { pieceFacts } from './bag.js';
+import { pieceFacts, departureBagHtml } from './bag.js';
 import { slotBaseValue, gearStats, sealedBid, sealedView, issuePack, worth, condition, wearMul, repairCost } from '../sim/loot.js';
 import { compareGear } from '../sim/compare.js';
 import { itemName, t, upper } from '../i18n/index.js';
 import {
   totalRating, saveLoadout, useLoadout, sellItem, processItem, equipItem, removeWaist, enhanceItem, rerollAffix, setClass, setTier, setItinerary, choosePack, activePack, buyPack, buyMed, orderMed,
-  buyDrone, assignDrone, deployedDrone, resolveLift, salePrice, repairItem,
+  buyDrone, assignDrone, resolveLift, salePrice, repairItem,
   hubChecklist, hubReady, hubTutorialActive, syncHubTutorial, setTree, trainingState, trainPoint, resetTraining, deployment,
 } from '../sim/profile.js';
 import {
@@ -247,16 +247,13 @@ function detail(game, station = null) {
     ${station === 'lab' ? elsewhere('Identified. The Armory will fit it; the Quartermaster will buy it.') : station === 'quartermaster' ? elsewhere('The Armory fits, enhances and repairs gear.') : ''}</div>`;
 }
 
-// The counter stocks packs, single medical doses and insurance drones.
-function quartermaster(game) {
-  const p = game.profile, on = deployedDrone(p), guided = hubTutorialActive(p);
-  const drones = Object.entries(DRONES).map(([id, D]) => {
-    const have = p.drones?.[id] || 0;
-    return `<div class="drone${on === id ? ' sel' : ''}"><div><b>${icon('drone_' + id)}${t(D.name)}</b> ×${have}<small>${t('Bay {w}x{h} · returns up to {credits} Credits', { w: D.w, h: D.h, credits: D.credits })}</small></div>
-      <span><button class="small" data-act="buydrone" data-id="${id}" ${!guided && p.cash >= D.cash ? '' : 'disabled'}>${t('BUY')} ${D.cash}¤</button>${have ? `<button class="small" data-act="drone" data-id="${on === id ? '' : id}">${t(on === id ? 'UNASSIGN' : 'ASSIGN')}</button>` : ''}</span></div>`;
-  }).join('');
-  return `${supplyCounter(p)}<h3 class="sub">${t('Insurance drone')}</h3>
-    ${drones}<div class="empty" style="margin-top:6px">${t(guided ? 'Drones are sold after the training checklist.' : 'One drone per deployment. If you die it lifts what fits its bay and is spent; after an extraction it comes back unused.')}</div>`;
+// The Quartermaster: the stash stands on the left; the right is a tab strip. COUNTER is the
+// one tab today; a later tab adds an entry here and the strip shows it.
+const QM_TABS = { counter: { title: 'COUNTER', body: (game) => counterWares(game.profile) } };
+function quartermasterTabs(game) {
+  if (!QM_TABS[game.qmTab]) game.qmTab = 'counter';
+  const tabs = Object.entries(QM_TABS).map(([tab, T]) => `<button class="small tab${tab === game.qmTab ? ' on' : ''}" role="tab" aria-selected="${tab === game.qmTab}" data-act="qmtab" data-id="${tab}">${t(T.title)}</button>`).join('');
+  return `<div class="stCol narrow qmTabs"><div class="tabs" role="tablist">${tabs}</div><div class="box" role="tabpanel">${QM_TABS[game.qmTab].body(game)}</div></div>`;
 }
 
 // After a death with a drone: pack whole pieces into its bay, seeing only what a sealed piece
@@ -307,14 +304,15 @@ export function showLift(game, note = '') {
 // ---- Command Hub stations (hubworld.js) ----
 // The hub is a hall the operator walks; each member of staff opens one plain panel with that
 // station's own verbs. The Armory wears, enhances, rerolls and repairs; the Lab processes
-// what is sealed; the Quartermaster buys, issues packs and sells drones; the Barracks picks
-// the class; the Threat Console sets the tier and sends the lift; Relay keeps the checklist.
+// what is sealed; the Quartermaster buys from the stash and sells packs, doses and drones at
+// the COUNTER; the Barracks picks the class; the Threat Console sets the tier and the route,
+// assigns the raid loadout and sends the lift; Relay keeps the checklist.
 const PANEL = {
   liaison: { title: 'RELAY', steps: [] },
   dispatch: { title: 'THREAT CONSOLE', steps: ['tier'] },
   armory: { title: 'ARMORY', steps: ['equip', 'enhance', 'reroll'], verbs: ['equip', 'enhance', 'reroll', 'repair'], quick: 'equip', lists: (it) => it.kind === 'gear' && !it.unid },
   lab: { title: 'CONTAINMENT LAB', steps: ['process'], verbs: ['process'], quick: 'process', lists: (it) => (it.kind === 'gear' && it.unid) || it.kind === 'drone' },
-  quartermaster: { title: 'QUARTERMASTER', steps: ['sell'], verbs: ['sell', 'pack'], quick: 'sell', lists: () => true },
+  quartermaster: { title: 'QUARTERMASTER', steps: ['sell'], verbs: ['sell'], quick: 'sell', lists: () => true },
   barracks: { title: 'BARRACKS', steps: ['class'] },
 };
 // The station the first-visit checklist sends the operator to next, or null.
@@ -410,7 +408,8 @@ function stationBody(game, id) {
   switch (id) {
     case 'armory': return col('OPERATOR', operatorSheet(game), 'narrow') + col('IDENTIFIED GEAR', shelf(game, id), 'gearShelf') + col('WORKBENCH', detail(game, id), 'narrow');
     case 'lab': return col('SEALED', shelf(game, id)) + col('ANALYSIS', detail(game, id), 'narrow');
-    case 'quartermaster': return col('STASH', shelf(game, id)) + col('COUNTER', detail(game, id), 'narrow') + col('Raid loadout', quartermaster(game), 'narrow');
+    // The selected stash piece is inspected and sold under the shelf, so the tabs stay the shop.
+    case 'quartermaster': return col('STASH', `${shelf(game, id)}<div class="stashDetail">${detail(game, id)}</div>`, 'qmStash') + quartermasterTabs(game);
     case 'barracks': {
       game.hud.tips = game.hud.tips || {};
       const classes = CLASS_IDS.map((cid) => {
@@ -438,9 +437,10 @@ function stationBody(game, id) {
         const row = (id, name, note) => `<div class="tier${p.itinerary[leg] === id ? ' sel' : ''}${id && id === other ? ' locked' : ''}" data-act="leg" data-id="${leg}" data-i="${id || ''}"><span>${upper(name)}</span><small>${note}</small></div>`;
         return `<h3 class="sub">${t(title)}</h3>${row(null, "Command's draw", t('seeded'))}${Object.entries(DISTRICTS).map(([id, d]) => row(id, d.name, id === other ? t('other bank') : '')).join('')}`;
       }).join('');
-      return col('THREAT TIER', `${tiers}<div class="empty" style="margin-top:6px">${t('Each tier opens after an extraction on the one before.')}</div>`)
+      return col('THREAT TIER', `${tiers}<div class="empty" style="margin-top:6px">${t('Each tier opens after an extraction on the one before.')}</div>`, 'narrow')
         + col('ITINERARY', `<div class="empty">${t('Optional. A raid is two districts, 500 m each, joined by the one-way Ledger Crossing. Name either one, or leave it to the draw.')}</div>${legs}`, 'narrow legs')
-        + col('DEPLOYMENT', `${statLine('Sector', itineraryLabel(p))}${statLine('Operator', t(cls.name))}${statLine('Field pack', load.pack)}${p.packNotice ? `<p>${t(p.packNotice)}</p>` : ''}${statLine('Ready medkits', load.meds)}${statLine('Insurance drone', load.drone)}
+        + col('DEPLOYMENT', `${statLine('Sector', itineraryLabel(p))}${statLine('Operator', t(cls.name))}${statLine('Field pack', load.pack)}${statLine('Ready medkits', load.meds)}${statLine('Insurance drone', load.drone)}
+          <div class="deployKit"><div><h3 class="sub">${t('Raid loadout')}</h3>${deploymentChoices(p)}</div>${departureBagHtml(departureBag(p), game.hud.tips)}</div>
           <h3 class="sub">${t('KIT CONDITION')}</h3>${kitCondition(p)}
           <h3 class="sub">${t('CONTRACTS HELD')}</h3>${ensureOps(p).active.map((c) => statLine(contractTitle(c), `${c.have}/${c.need}`)).join('') || `<div class="empty">${t('No contract held.')}</div>`}
           <h3 class="sub">${t('SECTOR INTEL')}</h3>${sectorEffects(p).map((S) => statLine(S.name, t(S.intel))).join('')}
@@ -520,6 +520,7 @@ export function showStation(game, id, note = '') {
       case 'storeLoadout': res = saveLoadout(p, Number(i)); break;
       case 'useLoadout': res = useLoadout(p, Number(i)); break;
       case 'class': res = setClass(p, id2); break;
+      case 'qmtab': game.qmTab = id2; showStation(game, id); return;
       case 'pack': res = choosePack(p, uid || null); break;
       case 'buypack': res = buyPack(p, id2); if (res.ok) game.audio.play('coin'); break;
       case 'buymed': res = buyMed(p, id2); if (res.ok) game.audio.play('coin'); break;
@@ -578,7 +579,7 @@ export function showStation(game, id, note = '') {
     document.getElementById('tooltip').classList.add('hidden');
     if (res.ok) syncHubTutorial(p);
     game.save();
-    const scroll = id === 'quartermaster' && screen().querySelector?.('.stationBox')?.scrollTop;
+    const scroll = (id === 'quartermaster' || id === 'dispatch') && screen().querySelector?.('.stationBox')?.scrollTop;
     const trimmed = res.trimmed && t('Waist capacity changed. Excess doses stay in stock. {order}', { order: loadoutSummary(p).meds });
     showStation(game, id, !res.ok ? res.reason || res.why : trimmed || (name === 'acceptOffer' ? { source: 'Sold for {cash} Cash.', values: res } : ''));
     if (scroll && !trimmed && res.ok) screen().querySelector('.stationBox').scrollTop = scroll;
