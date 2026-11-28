@@ -70,6 +70,11 @@ in top-down view or turn the shoulder camera. The skill slots show cooldowns and
 When a search or extraction prompt appears, hold the prompt itself until the bar fills. Open the menu (☰) to change camera, view the map
 or bag, or pause. Menus scroll in either orientation.
 
+In a raid, approach a parked passenger car or taxi and hold **E** or **Hold Use** to get in.
+**W/S** drive forward or brake into reverse; **A/D** steer. On touch, use the left stick for both.
+The camera controls still work. Hold Use again to park and get out before fighting. If the exit is
+blocked, move to a clear spot. Parking lasts only for this raid.
+
 | Input | Action |
 | --- | --- |
 | WASD | Move |

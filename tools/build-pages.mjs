@@ -3,6 +3,7 @@ import { copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
+import { VEHICLE_PATH } from '../src/render/vehicles.js';
 import { TEXTURE_PATHS } from '../src/render/assets.js';
 import { HUD_ATLASES } from '../src/ui/icons.js';
 
@@ -29,7 +30,7 @@ async function emit(path, bytes) {
 }
 
 const bundle = await build({ absWorkingDir: root, entryPoints: [entry], bundle: true, format: 'esm', minify: true, write: false });
-const paths = [...TEXTURE_PATHS, ...Object.values(HUD_ATLASES)];
+const paths = [VEHICLE_PATH, ...TEXTURE_PATHS, ...Object.values(HUD_ATLASES)];
 const [js, css, assets] = await Promise.all([
   emit('assets/main.js', bundle.outputFiles[0].contents),
   readFile(join(root, stylesheet)).then(bytes => emit('assets/style.css', bytes)),
@@ -42,4 +43,4 @@ const html = template
   .replace(scriptTag, () => `<!-- Asset credits: assets/CREDITS.md -->\n<script type="application/json" id="asset-paths">${manifest}</script>\n<script type="module" src="${js}"></script>`);
 await copyFile(join(root, 'assets/CREDITS.md'), join(dist, 'assets/CREDITS.md'));
 await writeFile(join(dist, 'index.html'), html);
-console.log(`Built dist/index.html (${Buffer.byteLength(html)} bytes), JS, CSS and ${assets.length} image files.`);
+console.log(`Built dist/index.html (${Buffer.byteLength(html)} bytes), JS, CSS and ${assets.length} assets.`);

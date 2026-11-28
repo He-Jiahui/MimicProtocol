@@ -268,6 +268,9 @@ export class Hud {
       for (const el of $('toasts').children) el.innerHTML = this.toastRenderers.get(el)();
     }
     // ---- DOM ----
+    this.root.classList.toggle('driving', !!raid.driving);
+    this.set('moveStickLabel', 'text', t(raid.driving ? 'Drive' : 'Move'));
+    this.set('lookStickLabel', 'text', t(raid.driving ? 'Look' : 'Aim / Fire'));
     this.set('clockTime', 'text', raid.mode === 'raid' ? fmtClock(raid.clock) : t('TRAINING'));
     this.set('clockBand', 'text', raid.mode === 'raid' ? upper(BANDS[raid.band].name) : t('ANNEX'));
     this.set('nightFill', 'width', `${(raid.nl * 100).toFixed(1)}%`);
@@ -283,8 +286,8 @@ export class Hud {
     this.set('creditsValue', 'text', String(p.credits));
     this.set('carryValue', 'text', String(raid.carryValue()));
     // Loaded walking speed: the pack's weight is felt on the way out (doc 61).
-    this.set('loadValue', 'text', t('{speed} m/s', { speed: (p.speed * p.loadMul).toFixed(1) }));
-    this.set('load', 'class', p.loadMul < 1 ? 'slow' : '');
+    this.set('loadValue', 'text', t('{speed} m/s', { speed: (raid.driving ? Math.abs(raid.driving.speed) : p.speed * p.loadMul).toFixed(1) }));
+    this.set('load', 'class', !raid.driving && p.loadMul < 1 ? 'slow' : '');
     this.set('levelText', 'text', String(p.level));
     this.set('xpFill', 'width', `${(clamp(p.xp / raid.xpNeed(p.level), 0, 1) * 100).toFixed(1)}%`);
     // Pressure meter: how hard the horde is leaning on the operator.
@@ -682,7 +685,7 @@ export class Hud {
     // Reticle: a spread ring that widens while firing and moving (doc 04, section 2).
     this.spread = Math.max(0, this.spread - dt * 2.2);
     if (this.hitT > 0) this.hitT -= dt;
-    if (!p.dead) {
+    if (!p.dead && !raid.driving) {
       const rx = (1 + input.ndcX) * W / 2, ry = (1 - input.ndcY) * H / 2;
       const rr = 9 + this.spread * 9 + (p.moving ? 3 : 0);
       const col = CLASSES[p.classId].css;

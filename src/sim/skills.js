@@ -46,7 +46,7 @@ function burstRifle(raid, p, _input, params) {
   p.cd.m1 = params.interval;
   for (let i = 0; i < params.shots; i++) {
     raid.after(i * params.spacing, () => {
-      if (p.dead || p.hidden) return;
+      if (p.dead || p.hidden || raid.driving) return;
       const a = p.face + raid.rCombat.range(-params.spread, params.spread);
       const dx = Math.cos(a), dz = Math.sin(a);
       let landed = false; // a round counts once toward a cell, however many bodies it passes through

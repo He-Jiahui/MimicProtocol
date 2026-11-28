@@ -18,6 +18,7 @@ import { raidXp, NO_TRAINING } from './progress.js';
 import { startBoss, updateBoss, bossDamaged, bossKilled, sacBurst, arenaClamp } from './boss.js';
 import { updateHorde, hordeStrike, titanTick, updateRunItems, levelChoices } from './horde.js';
 import { hunterBrain, assignRole, lurkerTick, flierTick, FLY, CHARGE_SPEED, CHARGE_TIME } from './behave.js';
+import { initCars, drive, carInteract, useCar, DRIVER_FIELD } from './cars.js';
 import { initDoors, updateDoors, doorInteract, completeDoor, takeKey, breakWindow, PASSABLE } from './doors.js';
 import { containerPrompt, kindContents } from './containers.js';
 import { updateRoute } from './route.js';
@@ -155,6 +156,7 @@ export class Raid {
     // A Surveyed sector's fixed activities are on the map before the operator has seen them.
     this.surveyed = new Set(world.pois.filter((p) => p.dispatched || this.sectorLevel(p.x, p.z) >= 1).map((p) => p.id));
     initDoors(this);
+    initCars(this);
     initJobs(this);
     initEvents(this);
   }
@@ -470,7 +472,7 @@ export class Raid {
     // Bulwark: each M2 gives a barrier of 6% of maximum health, up to 30%, for 8 s (start).
     if (this.asp.has('bulwark')) this.grantShield(p.maxHp * 0.06, 8, p.maxHp * 0.3);
     if (full) this.after(0.3, () => {
-      if (p.dead || this.over) return;
+      if (p.dead || this.over || this.driving) return;
       const cd2 = p.cd.m2, cdm2 = p.cdMax.m2;
       this.powerMul = 0.4; this.copyCrits = crits; this.copying = true;
       castSkill(this, 'm2', this.lastInput || input);
@@ -1306,7 +1308,7 @@ export class Raid {
     this.updatePickups(dt);
     this.updateFragments(dt);
     this.updateDots(dt);
-    updateRunItems(this, dt);
+    if (!this.driving) updateRunItems(this, dt);
     for (let i = this.timers.length - 1; i >= 0; i--) {
       const tm = this.timers[i];
       tm.t -= dt;
@@ -1370,7 +1372,8 @@ export class Raid {
     // Slows never multiply each other: the strongest one applies (acid 0.6, venom 0.7, a lurker's sap 0.8).
     if (p.sapT > 0) p.sapT = Math.max(0, p.sapT - dt);
     let speed = p.speed * p.loadMul * Math.min(p.slowT > 0 ? 0.6 : 1, p.sapT > 0 ? 0.8 : 1, p.vSlowT > 0 ? 0.7 : 1) * (p.channel ? p.channel.moveMul : 1);
-    if (p.dash) {
+    if (this.driving) drive(this, dt, input);
+    else if (p.dash) {
       const d = p.dash;
       const step = Math.min(dt, d.t);
       p.x += d.vx * step; p.z += d.vz * step;
@@ -1388,9 +1391,9 @@ export class Raid {
       } else p.moving = false;
       p.stillT = p.moving || p.dash ? 0 : (p.stillT || 0) + dt;   // Braced Grip reads how long the operator has stood
     }
-    w.resolveCircle(p, p.r);
+    if (!this.driving) w.resolveCircle(p, p.r);
     // Stepping off a drop cell (doc 64 Package 8): the landing costs health.
-    if (p.fell > 0) this.fall(p.fell);
+    if (!this.driving && p.fell > 0) this.fall(p.fell);
     // Sealed boss arena.
     const A = this.bossArena;
     if (A && A.sealed) arenaClamp(A, p, 0.6);
@@ -1417,7 +1420,7 @@ export class Raid {
       this.useMedkit(); p.medT = medTime; p.cd.med = 2;
       this.emit({ t: 'heal' }); this.sfx('heal');
     }
-    if (input.scan && p.cd.scan <= 0) this.doScan();
+    if (!this.driving && input.scan && p.cd.scan <= 0) this.doScan();
     // Class resources: momentum ebbs after 2 s without a hit, the radio recovers, recalled sentries return.
     const B = CLASS_RESOURCE.blade;
     if (p.momentum > 0 && this.time - p.momT > B.decayDelay) p.momentum = Math.max(0, p.momentum - B.decay * dt);
@@ -1455,7 +1458,7 @@ export class Raid {
 
   useSkills(dt, input) {
     const p = this.player;
-    if (p.dead) return;
+    if (p.dead || this.driving) return;
     if (p.channel) tickBarrage(this, p, dt);
     if (p.hidden) return;
     if (input.dodge && p.cd.s <= 0 && !p.dash) { castSkill(this, 's', input); this.emit({ t: 'skill', slot: 's' }); }
@@ -1518,7 +1521,7 @@ export class Raid {
     const start = (FIELD / 2) * FIELD + FIELD / 2;
     F[start] = 0; Q[tail++] = start;
     // Closed doors carry the field: a pursuer walks up to one and shoves it open (doors.js).
-    const W = PASSABLE;
+    const W = this.driving ? DRIVER_FIELD : PASSABLE;
     if (w.hasHeight) {
       // The same search with the step rule, run from the operator backwards: a cell joins
       // when a hostile there could walk to the cell it was reached from, or drop to it off an
@@ -2109,6 +2112,7 @@ export class Raid {
   }
 
   findInteract() {
+    if (this.driving) return carInteract(this);
     const p = this.player, w = this.world;
     let best = null, bd = 2.3;
     // Every block within reach, not only the one the operator stands in: a container or an
@@ -2189,7 +2193,7 @@ export class Raid {
       bd = Math.min(bd, d);
       best = { key: poi.type + poi.id, type: poi.type, poi, st, need, label, ok };
     }
-    return best;
+    return best || carInteract(this);
   }
   // Command's own pieces (a Power Cell, a Sensor Probe) are not the broker's to buy.
   sellableValue() { let v = 0; for (const i of this.player.inv) if (i.kind === 'loot' && !i.key) v += i.value; return v; }
@@ -2388,7 +2392,7 @@ export class Raid {
     // A take or a swap waits for a fresh press of E after the last interaction, so the
     // preview (what fits, the added weight, the loaded speed) is read first (doc 61).
     if (!input.interact) this.interactHold = false;
-    const fresh = !this.interactHold || (it.type !== 'take' && it.type !== 'swap' && it.type !== 'station' && it.type !== 'lift');
+    const fresh = !this.interactHold || (it.type !== 'take' && it.type !== 'swap' && it.type !== 'station' && it.type !== 'lift' && it.type !== 'car');
     if (input.interact && can && fresh) {
       // Reinforcements pause while the operator is committed to an interaction.
       this.holding = true;
@@ -2409,6 +2413,7 @@ export class Raid {
   completeInteract(it) {
     const p = this.player, rl = this.rLoot;
     switch (it.type) {
+      case 'car': useCar(this, it); break;
       case 'container': this.openContainer(it.c, it.st); break;
       case 'take': this.take(it.items, it.pickup); break;
       case 'swap': this.swapPack(it.pickup); break;

@@ -8,7 +8,7 @@
 import { mat4Perspective, mat4LookAt, mat4Mul, mat4Ortho, project, clamp, lerp, smoothstep, hash2 } from '../core/math.js';
 import { SPRITE_FLOATS, MAX_SPRITES } from './gpu.js';
 import { MAX_LIGHTS, MAX_BLOBS, GO } from './shaders.js';
-import { INST_FLOATS, SHAPE, SHAPE_COUNT, MAT } from '../sim/world.js';
+import { INST_FLOATS, SHAPE, MAT } from '../sim/world.js';
 import { SUB } from '../sim/emit.js';
 import { routeAhead } from '../sim/route.js';
 import { exitInfo } from '../sim/jobs.js';
@@ -18,8 +18,9 @@ import { CLASSES, AFFIXES, RARITY, SCAN_RANGE, ENEMIES } from '../sim/data.js';
 import { Impacts } from './impacts.js';
 import { rampSlabs, RAMP_SLAB } from './ramps.js';
 import { coverOf, shelterAt } from './cover.js';
+import { drawCars, vehicleCaps } from './vehicles.js';
 
-const CAP = [6000, 6000, 3000, 9000, 4000, 1200]; // per-shape instance capacity (wedges also skin Shrike wings, 32 each)
+const CAP = [6000, 6000, 3000, 9000, 4000, 1200, ...vehicleCaps]; // per-shape instance capacity (wedges also skin Shrike wings, 32 each)
 const COATS = [[0.2, 0.21, 0.25], [0.26, 0.17, 0.14], [0.14, 0.22, 0.25], [0.3, 0.27, 0.2], [0.11, 0.12, 0.18], [0.32, 0.12, 0.17], [0.16, 0.25, 0.18], [0.3, 0.3, 0.32], [0.08, 0.08, 0.09], [0.36, 0.3, 0.12], [0.42, 0.4, 0.36], [0.1, 0.16, 0.3]];
 const SKIN = [[0.58, 0.42, 0.33], [0.4, 0.27, 0.2], [0.68, 0.54, 0.44], [0.3, 0.2, 0.15], [0.62, 0.47, 0.36]];
 const HAIR = [[0.04, 0.035, 0.03], [0.1, 0.07, 0.04], [0.22, 0.2, 0.2], [0.3, 0.1, 0.08], [0.06, 0.05, 0.08]];
@@ -96,7 +97,7 @@ export class Scene {
   constructor(renderer) {
     this.r = renderer;
     this.dyn = CAP.map((n) => new Float32Array(n * INST_FLOATS));
-    this.counts = new Array(SHAPE_COUNT).fill(0);
+    this.counts = new Array(CAP.length).fill(0);
     this.xray = new Float32Array(400 * INST_FLOATS);
     this.nx = 0;
     this.sprites = new Float32Array(MAX_SPRITES * SPRITE_FLOATS);
@@ -458,6 +459,13 @@ export class Scene {
   // ---- camera ----
   updateCamera(raid, input, dt, aspect) {
     const c = this.cam, p = raid.player, w = this.world = raid.world;
+    const car = raid.driving;
+    if (car) {
+      // Follow turns while keeping any look offset the operator adds with mouse or stick.
+      c.yaw = this.followCar === car ? c.yaw + this.carYaw - car.yaw : Math.PI - car.yaw;
+      this.carYaw = car.yaw;
+    }
+    this.followCar = car;
     const wantShoulder = c.mode === 'shoulder' || input.aimHeld;
     c.blend = clamp(c.blend + (wantShoulder ? 1 : -1) * dt / 0.3, 0, 1);
     const b = smoothstep(0, 1, c.blend);
@@ -479,7 +487,7 @@ export class Scene {
     const dirx = fx * cp, diry = -sp, dirz = fz * cp;
     const rx = -fz, rz = fx;
     // Pulled back far enough to see what is closing in from the sides.
-    const back = 6.8;
+    const back = car ? 9 : 6.8;
     let sEx = px - dirx * back + rx * 1.05, sEy = 2.0 + py - diry * back + 0.45, sEz = pz - dirz * back + rz * 1.05;
     // Keep the shoulder camera out of walls, and out of a terrace face: pull it in along the arm.
     const hit = w.hasHeight ? w.raycast(px, pz, sEx, sEz, py + 2.0, sEy) : w.raycast(px, pz, sEx, sEz);
@@ -1950,8 +1958,9 @@ export class Scene {
     // Height (doc 64 Package 8): each thing below is drawn over the floor it stands on.
     const pY = H ? this.sfy(p.x, p.z, p.fy) : 0, onFloor = (x, z) => { this.by = H ? this.gy(x, z) : 0; };
 
+    drawCars(this, raid);
     this.by = pY;
-    this.drawPlayer(raid, t);
+    if (!raid.driving) this.drawPlayer(raid, t);
     // Enemies in view get full models; the horde beyond it is skipped.
     const view = c.shoulder ? 110 : 62, view2 = view * view;
     this.player = p;   // creatures that circle keep their heads on the operator
@@ -2143,7 +2152,7 @@ export class Scene {
       else this.ring(A.x, A.z, A.r, [1, 0.3, 0.2], 1.6 + 0.4 * Math.sin(t * 5), 0.985, 0);
     }
     this.by = pY;
-    if (!p.dead && !p.hidden && !c.shoulder) {
+    if (!p.dead && !p.hidden && !raid.driving && !c.shoulder) {
       const dx = input.aimX - p.x, dz = input.aimZ - p.z, l = Math.hypot(dx, dz) || 1;
       this.streak(p.x + dx / l * 1.2, 1.25, p.z + dz / l * 1.2, p.x + dx / l * Math.min(l, 9), 1.25, p.z + dz / l * Math.min(l, 9), 0.025, cc, 0.5);
       // The sight mark (doc 33): where the chosen line of fire meets the height it holds, when
@@ -2280,7 +2289,7 @@ export class Scene {
     let nblob = 0;
     // A contact shadow packs the floor it lies on (4 x 0.25 m units) into its strength.
     const putBlob = (x, z, r, s, fy = 0) => { if (nblob >= MAX_BLOBS) return; const o = GO.blobs + nblob++ * 4; g[o] = x; g[o + 1] = z; g[o + 2] = r; g[o + 3] = s + 4 * Math.round(fy * 4); };
-    if (!p.dead && !p.hidden) putBlob(p.x, p.z, 1.0, 0.6, H ? p.fy ?? 0 : 0);
+    if (!p.dead && !p.hidden && !raid.driving) putBlob(p.x, p.z, 1.0, 0.6, H ? p.fy ?? 0 : 0);
     // A Shrike's shadow on the ground comes first and reaches further: from above it is where to
     // aim, and through a dive warning it is the warning, growing and darkening over its mark.
     for (const e of raid.enemies) {

@@ -12,6 +12,7 @@ import { valueNoise, clamp } from '../core/math.js';
 import { BLOCK, BLOCKS, NEON, ZONES } from './data.js';
 
 import { INST_FLOATS, SHAPE, SHAPE_COUNT, MAT, STYLE, SURF, SUB, prim, primR, box, boxMM, cyl, ball, light } from './emit.js';
+import { PARKED, OCCUPIED } from './cars.js';
 import * as D from './dress.js';
 import { FLOOR_UNIT, STEP, FLOOR_MIN, FLOOR_MAX, EYE, emitHeight, heightTestYard } from './height.js';
 import * as HT from './height.js';
@@ -99,7 +100,8 @@ class World {
   cell(x, z) {
     const xi = Math.floor(x), zi = Math.floor(z);
     if (xi < 0 || zi < 0 || xi >= this.size || zi >= this.size) return 1;
-    return this.grid[zi * this.size + xi];
+    const raw = this.grid[zi * this.size + xi];
+    return raw === PARKED || raw === OCCUPIED ? 2 : raw;
   }
   surf(x, z) {
     const xi = Math.floor(x), zi = Math.floor(z);
@@ -1011,6 +1013,8 @@ function car(w, rng, x, z, alongZ) {
   const L = 4.3, W = 1.85, cw = alongZ ? W : L, cd = alongZ ? L : W;
   if (!w.circleFree(x, z, 2.4) || w.floorAt(x, z) !== 0) return;
   const cc = rng.pick([[0.16, 0.18, 0.22], [0.3, 0.06, 0.07], [0.2, 0.2, 0.2], [0.05, 0.12, 0.16], [0.4, 0.38, 0.32], [0.04, 0.04, 0.05]]);
+  const yaw = alongZ ? Math.PI : -Math.PI / 2;
+  if (D.parkPassenger(w, rng, { kind: 'car', x, z, yaw, L, W, col: cc })) return;
   w.fillRect(x - cw / 2, z - cd / 2, x + cw / 2, z + cd / 2, 2);
   box(w, x, 0.62, z, cw, 0.62, cd, MAT.ENAMEL, cc, 0);
   box(w, x, 1.18, z, alongZ ? W * 0.86 : L * 0.5, 0.52, alongZ ? L * 0.5 : W * 0.86, MAT.GLOSS, [0.02, 0.03, 0.05], 0, 1);
@@ -1021,7 +1025,7 @@ function car(w, rng, x, z, alongZ) {
   const e = alongZ ? [0, cd / 2] : [cw / 2, 0];
   box(w, x + e[0], 0.72, z + e[1], alongZ ? 1.5 : 0.06, 0.12, alongZ ? 0.06 : 1.5, MAT.EMISSIVE, [1, 0.1, 0.08], 2.5);
   // The tail light marks the back: the nose points the other way.
-  D.rearCompartment(w, rng, { kind: 'car', x, z, yaw: alongZ ? Math.PI : -Math.PI / 2, L, W, hx: cw / 2 - 0.05, hz: cd / 2 - 0.05, col: cc });
+  D.rearCompartment(w, rng, { kind: 'car', x, z, yaw, L, W, hx: cw / 2 - 0.05, hz: cd / 2 - 0.05, col: cc });
 }
 
 // Dockside container yard: stacked boxes in rows with lanes between them, floodlit.
