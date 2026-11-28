@@ -98,13 +98,12 @@ test('scene: route chevrons run along the stretch ahead, and a bar marks where i
   for (const mode of ['top', 'shoulder']) {
     scene.cam.mode = mode;
     for (let i = 0; i < 25; i++) frame(scene, raid);
-    const marks = litAt(frame(scene, raid), ROUTE_COL), a = routeAhead(raid.route.result, p.x, p.z, 26);
+    const marks = litAt(frame(scene, raid), ROUTE_COL);
     assert.ok(marks.length >= 6, `${marks.length} chevron strips in ${mode} view`);
-    // Every strip lies along the stretch from the operator to the next turn, or is the turn's chevron.
-    const ux = (a.x1 - a.x0) / a.len, uz = (a.z1 - a.z0) / a.len;
+    // Strips continue through short turns; all remain on the walking line, nearby.
     for (const [x, z] of marks) {
-      const along = (x - a.x0) * ux + (z - a.z0) * uz, off = Math.abs((x - a.x0) * uz - (z - a.z0) * ux);
-      assert.ok((along > 0.5 && along < Math.min(26, a.len) + 0.5 && off < 0.6) || Math.hypot(x - a.x1, z - a.z1) < 1.6, `strip at ${x.toFixed(1)}, ${z.toFixed(1)}`);
+      const near = routeAhead(raid.route.result, x, z);
+      assert.ok(Math.hypot(x - near.x0, z - near.z0) < 0.6 && Math.hypot(x - p.x, z - p.z) <= 26.5);
     }
   }
   // A seen locked door in the way: the line turns amber and a bar stands in front of it.
@@ -117,7 +116,7 @@ test('scene: route chevrons run along the stretch ahead, and a bar marks where i
   assert.ok(d, 'a locked room with no second entrance');
   Object.assign(p, outside(d, 4));
   raid.doors[d.id].seen = true; raid.doorVer++;
-  setRoute(raid, { kind: 'test', key: 'test', x: d.x - d.nx * 2.5, z: d.z - d.nz * 2.5, reach: 1, label: 'test' });
+  setRoute(raid, routeTargets(raid).find(t => t.key === `door:${d.id}`));
   assert.ok(raid.route.result.blocked, 'the route stops at the door');
   for (let i = 0; i < 5; i++) frame(scene, raid);
   assert.ok(litAt(frame(scene, raid), ROUTE_STOP).some(([x, z]) => Math.hypot(x - d.x, z - d.z) < 1.5), 'a bar in front of the door');

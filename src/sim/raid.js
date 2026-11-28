@@ -21,7 +21,7 @@ import { hunterBrain, assignRole, lurkerTick, flierTick, FLY, CHARGE_SPEED, CHAR
 import { initCars, drive, carInteract, useCar, DRIVER_FIELD } from './cars.js';
 import { initDoors, updateDoors, doorInteract, completeDoor, takeKey, breakWindow, PASSABLE } from './doors.js';
 import { containerPrompt, kindContents } from './containers.js';
-import { updateRoute } from './route.js';
+import { extractLabel, updateRoute } from './route.js';
 import { OPS, initOrders, updateOrders, ordersOnScan, ordersOnKill, ordersOnOpen, orderInteract, completeOrderInteract, ordersResult } from './contracts.js';
 import { initEvents, updateEvents, eventInteract, completeEventInteract, hasCurse } from './events.js';
 import { JOB_REACH, initJobs, updateJobs, patientTick, jobInteract, completeJobInteract, exitInfo, flareInteract, fireFlare, radioIn, revealJobs } from './jobs.js';
@@ -2176,7 +2176,7 @@ export class Raid {
           const ex = exitInfo(this, poi);
           if (!ex.open) {
             if (ex.flare && d < 3.5) { bd = Math.min(bd, d); best = flareInteract(this, poi); continue; }
-            label = message('{name}: {cond}', { name: message(poi.name), cond: typeof ex.cond === 'string' ? message(ex.cond) : ex.cond }); need = EXTRACT_TIME; ok = false; break;
+            label = extractLabel(this, poi, ex); need = EXTRACT_TIME; ok = false; break;
           }
           label = this.boss && this.boss.active ? 'Extraction blocked during the fight' : message('Extract: {name}', { name: message(poi.name) }); need = EXTRACT_TIME; ok = !(this.boss && this.boss.active) && !(this.script && this.script.blockExtract); break;
         }
@@ -2402,7 +2402,7 @@ export class Raid {
       if (it.type === 'extract' && this.interactT - dt <= 0) this.sfx('extract');
     } else this.interactT = Math.max(0, this.interactT - dt * 2);
     it.st.progress = clamp(this.interactT / it.need, 0, 1);
-    this.prompt = { label: it.label, progress: it.st.progress, ok: can, type: it.type, want: it.want || 0, uids: it.items ? it.items.map((i) => i.uid) : null };
+    this.prompt = { label: it.label, need: it.need, progress: it.st.progress, ok: can, type: it.type, want: it.want || 0, uids: it.items ? it.items.map((i) => i.uid) : null };
     if (this.interactT >= it.need) { this.completeInteract(it); this.resetInteract(); this.interactHold = true; }
   }
   resetInteract() {

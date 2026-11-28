@@ -2,8 +2,7 @@
 // the canal and building footprints are all visible. The zone field is known from
 // the start (Command satellite data) and tints the map (doc 17).
 
-import { exitInfo } from '../sim/jobs.js';
-import { EVENT_COL } from '../sim/events.js';
+import { drawSites } from './map-sites.js';
 import { CLASSES, ZONES } from '../sim/data.js';
 import { clamp } from '../core/math.js';
 import { t } from '../i18n/index.js';
@@ -17,7 +16,7 @@ function hex(css) { const n = parseInt(css.slice(1), 16); return [(n >> 16) & 25
 export class Minimap {
   constructor(world) {
     this.world = world;
-    this.seen = new Set();
+    this.fullSites = []; this.hover = {};
     RES = world.size <= 800 ? 1 : 4;
     this.res = RES;
     const S = world.size, N = Math.ceil(S / RES), c = this.img = document.createElement('canvas');
@@ -111,7 +110,6 @@ export class Minimap {
       ctx.fillStyle = '#ffa030'; ctx.beginPath();
       ctx.moveTo(a + dr.dx * r * 1.4, b + dr.dz * r * 1.4); ctx.lineTo(a - dr.dz * r, b + dr.dx * r); ctx.lineTo(a + dr.dz * r, b - dr.dx * r); ctx.fill();
     }
-    const diamond = (x, z, r, col) => { const a = X(x), b = Z(z); ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(a, b - r); ctx.lineTo(a + r, b); ctx.lineTo(a, b + r); ctx.lineTo(a - r, b); ctx.fill(); ctx.strokeStyle = '#000'; ctx.lineWidth = 1; ctx.stroke(); };
     // Doors the operator has seen: a tick across the doorway in the colour of its state.
     if (raid.doors) {
       const half = Math.max(1.6, scale * 1.2);
@@ -126,65 +124,15 @@ export class Minimap {
         }
       }
     }
-    // Contract work (doc 21): survey marks, sensor nodes and broods as diamonds; a known Power Cell as a dot.
-    if (raid.ops) {
-      ctx.strokeStyle = '#000'; ctx.lineWidth = 1;
-      for (const m of raid.ops.marks) {
-        if (m.done) continue;
-        const a = X(m.x), b = Z(m.z), r = full ? 6 : 5;
-        if (!full && (Math.abs(a - size / 2) > size / 2 + 6 || Math.abs(b - size / 2) > size / 2 + 6)) continue;
-        ctx.fillStyle = m.kind === 'purge' ? '#ff6a9a' : '#9fe8ff';
-        ctx.beginPath(); ctx.moveTo(a, b - r); ctx.lineTo(a + r, b); ctx.lineTo(a, b + r); ctx.lineTo(a - r, b); ctx.closePath(); ctx.fill(); ctx.stroke();
-      }
-      for (const c of w.containers) {
-        const st = raid.cont[c.id];
-        if (!st.cell || !st.cellKnown || st.opened) continue;
-        ctx.fillStyle = '#9fe8ff'; ctx.beginPath(); ctx.arc(X(c.x), Z(c.z), full ? 4 : 3, 0, 6.283); ctx.fill(); ctx.stroke();
-      }
-    }
-    // Events (doc 20): a triangle in the kind's colour; hollow once it is running.
-    if (raid.evts) for (const e of raid.evts.list) {
-      if (e.state === 'hidden' || e.state === 'done' || e.state === 'failed') continue;
-      if (!full && (Math.abs(X(e.x) - size / 2) > size / 2 + 6 || Math.abs(Z(e.z) - size / 2) > size / 2 + 6)) continue;
-      const r = full ? 7 : 6, a = X(e.x), b = Z(e.z), c = EVENT_COL[e.kind];
-      ctx.beginPath(); ctx.moveTo(a, b - r); ctx.lineTo(a + r, b + r * 0.8); ctx.lineTo(a - r, b + r * 0.8); ctx.closePath();
-      ctx.fillStyle = `rgb(${c.map((v) => Math.round(v * 255)).join(',')})`; ctx.strokeStyle = '#000'; ctx.lineWidth = 1;
-      if (e.state === 'known') ctx.fill(); else { ctx.lineWidth = 2; ctx.strokeStyle = ctx.fillStyle; }
-      ctx.stroke();
-    }
-    if (raid.jobs) for (const j of raid.jobs.list) {
-      if (j.state === 'hidden' || j.state === 'failed' || (j.state === 'done' && !(j.kind === 'van' && !j.gone))) continue;
-      if (!full && (Math.abs(X(j.x) - size / 2) > size / 2 + 6 || Math.abs(Z(j.z) - size / 2) > size / 2 + 6)) continue;
-      const r = full ? 6 : 5, a = X(j.x), b = Z(j.z);
-      ctx.fillStyle = j.state === 'done' ? '#52f08a' : '#ffd76a'; ctx.strokeStyle = '#000'; ctx.lineWidth = 1;
-      ctx.fillRect(a - r, b - r, r * 2, r * 2); ctx.strokeRect(a - r, b - r, r * 2, r * 2);
-    }
+    // Landmarks remain part of the base map; actionable pins are drawn above the route.
     for (const poi of w.pois) {
-      const st = raid.poi[poi.id];
-      if (Math.abs(poi.x - p.x) < 110 && Math.abs(poi.z - p.z) < 110) this.seen.add(poi.id);
-      const known = poi.type === 'extract' ? st.known : (poi.dispatched || poi.type === 'passage' || poi.type === 'broker' || poi.type === 'boss' || poi.type === 'scene' || this.seen.has(poi.id));
-      if (!known) continue;
-      if (!full && (Math.abs(X(poi.x) - size / 2) > size / 2 + 6 || Math.abs(Z(poi.z) - size / 2) > size / 2 + 6)) continue;
-      const big = full ? 1.2 : 1.1;
-      switch (poi.type) {
-        case 'extract': diamond(poi.x, poi.z, 6 * big, exitInfo(raid, poi).open ? '#52f08a' : '#ffa53a'); break;
-        case 'broker': diamond(poi.x, poi.z, 5 * big, '#ffc23d'); break;
-        case 'boss': if (!st.used || (raid.boss && raid.boss.active)) diamond(w.boss.x, w.boss.z, 7 * big, '#ff2e9a'); break;
-        case 'nest': if (!st.used) dot(poi.x, poi.z, 4.5 * big, '#ff5aa8'); break;
-        case 'cache': if (!st.used) dot(poi.x, poi.z, 3 * big, '#58d8ff'); break;
-        case 'shrine': if (!st.used) dot(poi.x, poi.z, 3 * big, '#ff5a6a'); break;
-        case 'terminal': if (!st.used) dot(poi.x, poi.z, 3 * big, '#8ea2ff'); break;
-        case 'passage':
-        case 'scene': {
-          // A place worth the climb or the descent (doc 64 Package 8): a lilac square, named on the full map.
-          const a = X(poi.x), b = Z(poi.z), r = 4 * big;
-          ctx.fillStyle = poi.type === 'passage' ? '#ff9230' : '#c9a2ff'; ctx.strokeStyle = '#000'; ctx.lineWidth = 1;
-          ctx.fillRect(a - r, b - r, r * 2, r * 2); ctx.strokeRect(a - r, b - r, r * 2, r * 2);
-          if (full) { ctx.font = '11px ui-monospace, monospace'; ctx.fillStyle = '#e6d6ff'; ctx.fillText(t(poi.name), a + r + 3, b + 4); }
-          break;
-        }
-        default: break;
-      }
+      if (!inView(poi.x, poi.z)) continue;
+      if (poi.type === 'scene') {
+        const a = X(poi.x), b = Z(poi.z), r = full ? 4.8 : 4.4;
+        ctx.fillStyle = '#c9a2ff'; ctx.strokeStyle = '#000'; ctx.lineWidth = 1;
+        ctx.fillRect(a - r, b - r, r * 2, r * 2); ctx.strokeRect(a - r, b - r, r * 2, r * 2);
+        if (full) { ctx.font = '11px ui-monospace, monospace'; ctx.fillStyle = '#e6d6ff'; ctx.fillText(t(poi.name), a + r + 3, b + 4); }
+      } else if (poi.type === 'boss' && raid.boss?.active) dot(w.boss.x, w.boss.z, 7, '#ff2e9a');
     }
     if (!full) {
       for (const e of raid.enemies) {
@@ -211,11 +159,14 @@ export class Minimap {
       }
       ctx.restore();
     }
+    const pixelScale = size / (ctx.canvas?.clientWidth || size);
+    const s = Math.max(full ? 7 : 6, pixelScale * (full ? 5.5 : 4.5));
+    const sites = drawSites(ctx, raid, X, Z, size, full, this.hover[full ? 'full' : 'mini'], pixelScale, s);
+    if (full) this.fullSites = sites;
     ctx.save();
     ctx.translate(X(p.x), Z(p.z));
     ctx.rotate(p.face + Math.PI / 2);
     ctx.fillStyle = CLASSES[p.classId].css; ctx.strokeStyle = '#061015'; ctx.lineWidth = 1;
-    const s = full ? 7 : 6;
     ctx.beginPath(); ctx.moveTo(0, -s); ctx.lineTo(s * 0.7, s * 0.8); ctx.lineTo(0, s * 0.35); ctx.lineTo(-s * 0.7, s * 0.8); ctx.closePath(); ctx.fill(); ctx.stroke();
     ctx.restore();
   }

@@ -24,7 +24,7 @@
       </div>
       <div id="hubBar" class="frame"></div>
       <div id="links" class="hidden"><span id="linkIcon"></span> <span id="linkText"></span></div>
-      <div id="routeChip" class="hidden"><div id="routeHead"><span id="routeName"></span><span id="routeDist"></span></div><div id="routeWhy"></div></div>
+      <div id="routeChip" class="hidden"><div id="routeHead"><span id="routeSymbol"></span><span id="routeName"></span><span id="routeDist"></span></div><div id="routeClocks"></div><div id="routeWhy"></div></div>
     </div>
     <button id="touchMenu" class="touchOnly" aria-label="Pause game"></button>
     <div id="mapWrap">
@@ -41,7 +41,7 @@
       <div id="toasts"></div>
     </div>
   </div>
-  <div id="prompt" class="hidden"><span class="key"><span class="keyDesktop">E</span><span id="holdUse" class="touchOnly">Hold Use</span></span><span id="promptText"></span><div id="promptBar"><i id="promptFill"></i></div><button class="slotTrigger touchOnly" data-action="interact" aria-labelledby="holdUse promptText"></button></div>
+  <div id="prompt" class="hidden"><span class="key"><span class="keyDesktop">E</span><span id="holdUse" class="touchOnly">Hold Use</span></span><span id="promptText"></span><span id="promptClocks"></span><div id="promptBar"><i id="promptFill"></i></div><button class="slotTrigger touchOnly" data-action="interact" aria-labelledby="holdUse promptText"></button></div>
 
   <div id="actionBar">
     <div id="statusRow"></div>
@@ -90,7 +90,7 @@
   <div id="combatOpts"></div>
   <div class="row"><button id="resumeBtn" class="primary">Resume</button><button id="abandonBtn" class="danger">Abandon raid</button></div>
 </div></div>
-<div id="mapModal" class="modal hidden"><div class="modalBox wide"><h2><span id="mapDistrict" data-i18n="MERIDIAN SOUTH SECTOR">MERIDIAN SOUTH SECTOR</span> <small data-i18n="M to close">M to close</small></h2><canvas id="bigMap" width="640" height="640"></canvas><div id="mapZoneDetail" class="touchOnly"></div><div id="mapTip"></div><div id="mapRoutes"></div><button class="modalClose touchOnly" id="closeMap" data-i18n="Close">Close</button></div></div>
+<div id="mapModal" class="modal hidden"><div class="modalBox wide"><h2><span id="mapDistrict" data-i18n="MERIDIAN SOUTH SECTOR">MERIDIAN SOUTH SECTOR</span> <small data-i18n="M to close">M to close</small></h2><div id="mapWalk" role="status"></div><canvas id="bigMap" width="640" height="640"></canvas><div id="mapLegend"></div><div id="mapZoneDetail" class="touchOnly"></div><div id="mapTip"></div><div id="mapRoutes"></div><button class="modalClose touchOnly" id="closeMap" data-i18n="Close">Close</button></div></div>
 <div id="invModal" class="modal hidden"><div class="modalBox wide"><h2><span data-i18n="CARRIED">CARRIED</span> <small data-i18n="Tab to close">Tab to close</small></h2><div id="invBody"></div><button class="modalClose touchOnly" id="closeInv" data-i18n="Close">Close</button></div></div>
 
 <div id="screen"></div>

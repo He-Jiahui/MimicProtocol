@@ -13,11 +13,21 @@ import { orderLines } from '../sim/contracts.js';
 import { BagScreen } from './bag.js';
 import { itemName, message, t, upper } from '../i18n/index.js';
 import { DISTRICTS } from '../sim/districts.js';
-import { routeTargets, setRoute } from '../sim/route.js';
+import { hitSite } from './map-sites.js';
+import { clocksHTML, legendHTML, markerStyle, symbolHTML } from './map-symbols.js';
+import { siteTimers } from './site-timers.js';
+import { extractLabel, routeAhead, routeTargets, setRoute } from '../sim/route.js';
 
+function canvasPoint(canvas, clientX, clientY) {
+  const r = canvas.getBoundingClientRect();
+  return { x: (clientX - r.left) * canvas.width / r.width, y: (clientY - r.top) * canvas.height / r.height };
+}
 const inputHint = (hint, touch) => touch && hint?.touch ? t(hint.touch, hint.values) : t(hint);
 
 const $ = (id) => document.getElementById(id);
+const routeDistance = r => !r?.path.length || r.parked ? '' : r.arrived ? t('here') :
+  t(r.blocked ? '{m} m to door' : '{m} m on foot', { m: Math.round(r.length) });
+const routeReason = r => r?.parked ? t('Route paused until back on foot') : t(r?.reason);
 const SLOT_KEYS = ['LMB', 'RMB', 'SHIFT', 'R'];
 const SLOT_IDS = ['m1', 'm2', 's', 'r'];
 const fmtClock = (h) => {
@@ -54,6 +64,12 @@ export class Hud {
     document.addEventListener('mouseout', (e) => { if (e.target.closest && e.target.closest('[data-tip]')) this.tip.classList.add('hidden'); });
     $('bigMap').addEventListener('pointermove', (e) => this.mapHover(e));
     $('bigMap').addEventListener('pointerdown', (e) => this.mapHover(e));
+    const clearHover = () => { if (this.mapOpen) this.setMapHover(null); $('mapTip').textContent = ''; };
+    $('bigMap').addEventListener('pointerleave', clearHover);
+    $('bigMap').addEventListener('pointercancel', clearHover);
+    new ResizeObserver(() => {
+      if (this.mapOpen) { this.minimap.hover.full = null; this.hoverKey = null; this.minimap.drawFull(this.big, 640, this.raid); }
+    }).observe(this.big.canvas);
     this.bag = new BagScreen(this);
     // Route choice on the map screen: the list under the map, or a click near a marker.
     $('bigMap').addEventListener('click', (e) => this.mapPick(e));
@@ -215,14 +231,18 @@ export class Hud {
     $('choice').classList.remove('hidden');
   }
 
-  toggleMap() { this.mapOpen = !this.mapOpen; $('mapModal').classList.toggle('hidden', !this.mapOpen); if (this.mapOpen) { this.minimap.drawFull(this.big, 640, this.raid); this.renderRoutes(); } }
+  toggleMap() { this.hoverKey = null; this.minimap.hover.full = null; $('mapTip').textContent = ''; this.mapOpen = !this.mapOpen; $('mapModal').classList.toggle('hidden', !this.mapOpen); if (this.mapOpen) { this.minimap.drawFull(this.big, 640, this.raid); this.renderRoutes(); } }
   // The known activities the operator can follow, nearest first (doc 36).
   renderRoutes() {
     const raid = this.raid, p = raid.player, cur = raid.route && raid.route.target;
     $('mapDistrict').textContent = t(DISTRICTS[raid.world.preset]?.name || 'MERIDIAN SOUTH SECTOR');
     this.routeList = routeTargets(raid);
     this.routeShown = cur ? cur.key : '';
-    const items = this.routeList.map((o, i) => `<button data-i="${i}" class="${cur && cur.key === o.key ? 'on' : ''}">${t(o.label)}<small>${Math.round(Math.hypot(o.x - p.x, o.z - p.z))} m</small></button>`).join('');
+    const r = raid.route?.result;
+    $('mapWalk').textContent = cur ? [t(cur.label), routeDistance(r), routeReason(r)].filter(Boolean).join(' · ') : '';
+    $('mapWalk').classList.toggle('blocked', !!r && (!r.ok || r.parked));
+    $('mapLegend').innerHTML = legendHTML() + `<span><i class="walk"></i>${t('Walking route')}</span><span><i></i>${t('Linked sites')}</span>`;
+    const items = this.routeList.map((o, i) => `<button data-i="${i}" class="${cur && cur.key === o.key ? 'on' : ''}"><span>${symbolHTML(markerStyle(raid, o))}${t(o.label)}${clocksHTML(siteTimers(raid, o.kind, o.id))}</span><small>${cur?.key === o.key ? routeDistance(r) : `${Math.round(Math.hypot(o.x - p.x, o.z - p.z))} m`}</small></button>`).join('');
     $('mapRoutes').innerHTML = `<div class="rtTitle">${t('FOLLOW A ROUTE')}<span class="keyDesktop"> · ${t('G next · X clear')}</span></div>${items}<button data-i="-1" class="${cur ? '' : 'on'}">${t('No route')}</button>`;
   }
   pickRoute(e) {
@@ -236,18 +256,33 @@ export class Hud {
   // A click on the full map follows the known activity nearest to it.
   mapPick(e) {
     if (!this.raid) return;
-    const r = e.target.getBoundingClientRect(), w = this.raid.world;
-    const x = (e.clientX - r.left) / r.width * w.size, z = (e.clientY - r.top) / r.height * w.size;
-    let best = null, bd = 14;
-    for (const o of routeTargets(this.raid)) { const d = Math.hypot(o.x - x, o.z - z); if (d < bd) { bd = d; best = o; } }
-    if (!best) return;
-    setRoute(this.raid, best);
+    const canvas = this.big.canvas, { x, y } = canvasPoint(canvas, e.clientX, e.clientY);
+    const pad = (this.touchMode ? 8 : 3) * canvas.width / canvas.clientWidth;
+    const hit = hitSite(this.minimap.fullSites, x, y, pad);
+    if (!hit) return;
+    const target = this.routeList.find((o) => o.key === (hit.kind === 'foundkey' ? hit.linkTo : hit.key));
+    if (!target) return;
+    setRoute(this.raid, target);
     this.renderRoutes();
     this.minimap.drawFull(this.big, 640, this.raid);
   }
+  setMapHover(at) {
+    const hit = at && hitSite(this.minimap.fullSites, at.x, at.y, 0);
+    this.minimap.hover.full = at;
+    if (this.hoverKey !== hit?.key) {
+      this.hoverKey = hit?.key;
+      // The map pauses the simulation, so no animation tick will repaint a hover.
+      this.minimap.drawFull(this.big, 640, this.raid);
+    }
+    return hit;
+  }
   mapHover(e) {
-    const r = e.target.getBoundingClientRect(), w = this.raid.world;
-    const x = (e.clientX - r.left) / r.width * w.size, z = (e.clientY - r.top) / r.height * w.size;
+    if (!this.mapOpen) return;
+    const canvas = this.big.canvas, w = this.raid.world;
+    const at = canvasPoint(canvas, e.clientX, e.clientY);
+    const site = this.setMapHover(at);
+    if (site) { $('mapTip').textContent = t(site.label); return; }
+    const x = at.x / canvas.width * w.size, z = at.y / canvas.height * w.size;
     const Z = ZONES[w.zoneAt(x, z)], T = TIERS[this.raid.tier];
     $('mapTip').textContent = t('{zone} {name}: health x{hp}  elite share {elite}%  loot x{loot}', {
       zone: Z.label, name: t(Z.name), hp: (Z.hp * T.hp).toFixed(2), elite: Math.round((Z.elite + 0.12 * this.raid.nl + T.elite) * 100), loot: Z.loot.toFixed(1),
@@ -327,20 +362,23 @@ export class Hud {
     // Field jobs: what each one asks, its state, and its meter while it runs (doc 34).
     const jobs = jobLines(raid);
     this.set('jobs', 'html', jobs.map((j) => `<div class="job ${j.state}"><div class="jh"><b>${t(j.name)}</b>${j.state === 'done' ? `<span class="stars">${'★'.repeat(j.stars)}${'☆'.repeat(3 - j.stars)}</span>` : j.state === 'failed' ? `<span class="stars bad">${t('FAILED')}</span>` : ''}</div>
-      <div class="jl">${t(j.line)}</div>${j.meter !== null ? `<div class="jm"><i style="width:${Math.round(j.meter * 100)}%"></i></div>` : ''}${j.state === 'known' ? `<div class="jt">${t(j.terms[0])}<br>${t(j.terms[1])}<br>${t('A clean finish brings the horde forward.')}</div>` : ''}</div>`).join(''));
+      <div class="jl">${j.kind === 'van' && j.state === 'done' && !raid.jobs.list[j.id].gone ? '' : t(j.line)}</div>${clocksHTML(siteTimers(raid, 'job', j.id))}${j.meter !== null && j.kind !== 'relay' ? `<div class="jm"><i style="width:${Math.round(j.meter * 100)}%"></i></div>` : ''}${j.state === 'known' ? `<div class="jt">${t(j.terms[0])}<br>${t(j.terms[1])}<br>${t('A clean finish brings the horde forward.')}</div>` : ''}</div>`).join(''));
     // Hub contracts carried into this raid (doc 21): what is done here, counted on extraction.
     this.set('orders', 'html', orderLines(raid).map((o) => `<div class="c op${o.done ? ' done' : ''}"><span>${t(o.title)}${o.note ? ` <small>${t(o.note)}</small>` : ''}</span><span>${o.have}/${o.need}</span></div>`).join(''));
     // Events that are running (doc 20): the same tracker, one block each.
-    this.set('events', 'html', eventLines(raid).map((e) => `<div class="job active"><div class="jh"><b>${t(e.name)}</b></div><div class="jl">${t(e.line)}</div>${e.meter !== null ? `<div class="jm"><i style="width:${Math.round(e.meter * 100)}%"></i></div>` : ''}<div class="jt">${t(e.terms[0])}</div></div>`).join(''));
+    this.set('events', 'html', eventLines(raid).map((e) => `<div class="job active"><div class="jh"><b>${t(e.name)}</b><span>${raid.world.refAt(raid.evts.list[e.id].x, raid.evts.list[e.id].z)}</span></div><div class="jl">${e.state === 'active' ? t(e.line) : ''}</div>${clocksHTML(siteTimers(raid, 'event', e.id))}${e.meter !== null && e.state === 'active' ? `<div class="jm"><i style="width:${Math.round(e.meter * 100)}%"></i></div>` : ''}<div class="jt">${t(e.terms[0])}</div></div>`).join(''));
     this.set('linkText', 'text', raid.links > 0 ? t('{count} RESONANCE LINK{plural} OPEN', { count: raid.links, plural: raid.links > 1 ? 'S' : '' }) : '');
     this.set('links', 'class', raid.links > 0 ? '' : 'hidden');
     // Route guidance: the walk to the followed activity, or to where it stops and why.
     const R = raid.route, rr = R && R.target ? R.result : null;
-    this.set('routeChip', 'class', R && R.target ? (rr && !rr.ok ? 'blocked' : '') : 'hidden');
+    this.set('routeChip', 'class', R && R.target ? (rr && (!rr.ok || rr.parked) ? 'blocked' : '') : 'hidden');
     if (R && R.target) {
-      this.set('routeName', 'text', t(R.target.label));
-      this.set('routeDist', 'text', !rr ? '' : rr.arrived ? t('here') : t('{m} m on foot', { m: Math.round(rr.length) }));
-      this.set('routeWhy', 'text', rr && rr.reason ? t(rr.reason) : '');
+      const target = R.target;
+      this.set('routeSymbol', 'html', symbolHTML(markerStyle(raid, target)));
+      this.set('routeName', 'text', t(target.kind === 'extract' ? extractLabel(raid, raid.world.pois[target.id]) : target.label));
+      this.set('routeClocks', 'html', clocksHTML(siteTimers(raid, target.kind, target.id)));
+      this.set('routeDist', 'text', routeDistance(rr));
+      this.set('routeWhy', 'text', routeReason(rr));
     }
     // The map stays still while it is open, so a new route redraws it here.
     if (this.mapOpen && (R && R.target ? R.target.key : '') !== this.routeShown) { this.renderRoutes(); this.minimap.drawFull(this.big, 640, raid); }
@@ -371,7 +409,13 @@ export class Hud {
     // Prompt.
     const pr = raid.prompt;
     this.set('prompt', 'class', pr ? (pr.ok ? '' : 'bad') : 'hidden');
-    if (pr) { this.set('promptText', 'text', t(pr.label)); this.set('promptFill', 'width', `${(pr.progress * 100).toFixed(0)}%`); }
+    if (pr) {
+      this.set('promptText', 'text', t(pr.label));
+      this.set('promptFill', 'width', `${(pr.progress * 100).toFixed(0)}%`);
+      const ex = pr.type === 'extract' && raid.world.extractions.find((e) => e && raid.poi[e.id] === raid.interactRef);
+      const van = pr.type === 'job' && raid.interactRef?.ready && raid.interactRef;
+      this.set('promptClocks', 'html', ex ? clocksHTML(siteTimers(raid, 'extract', ex.id)) : van ? clocksHTML(siteTimers(raid, 'job', van.id)) : '');
+    }
     // Banner and Relay.
     if (this.bannerT > 0 && (this.bannerT -= dt) <= 0) $('banner').classList.add('hidden');
     if (this.relayT > 0) this.relayT -= dt;
@@ -397,7 +441,13 @@ export class Hud {
     this.set('camHint', 'text', t(raid.mode === 'hub' ? '[WASD] walk · [E] talk · [V] view · [Esc] settings' : cam.shoulder ? '[V] top-down view' : '[V] shoulder view · [wheel] zoom · [M] map · [Tab] bag'));
     // Minimap (10 Hz is plenty).
     this.miniT = (this.miniT || 0) - dt;
-    if (this.miniT <= 0) { this.miniT = 0.1; this.minimap.draw(this.mini, 208, raid, raid.world.annex ? 80 : 110); if (this.mapOpen) this.minimap.drawFull(this.big, 640, raid); }
+    if (this.miniT <= 0) {
+      this.miniT = 0.1;
+      const at = !this.touchMode && !input.locked && !this.mapOpen && !this.invOpen && canvasPoint(this.mini.canvas, input.mouse.x, input.mouse.y);
+      this.minimap.hover.mini = at && Math.hypot(at.x - 104, at.y - 104) < 104 ? at : null;
+      this.minimap.draw(this.mini, 208, raid, raid.world.annex ? 80 : 110);
+      if (this.mapOpen) this.minimap.drawFull(this.big, 640, raid);
+    }
 
     this.drawOverlay(raid, scene, dt, input);
   }
@@ -606,6 +656,18 @@ export class Hud {
     // Damage direction ring around the operator.
     if (scene.toScreen(p.x, 1.2 + (p.fy || 0), p.z, W, H, s)) {
       const cx = cam.shoulder ? W / 2 : s[0], cyy = cam.shoulder ? H / 2 : s[1];
+      // A short bearing tick points along the walk, even when the site itself is
+      // behind a wall. No route (or a parked one) has no walking bearing.
+      const r = raid.route?.result;
+      const a = r && !r.parked && !r.arrived && routeAhead(r, p.x, p.z);
+      if (a) {
+        const next = a.len > 0.1 ? { x: a.x1, z: a.z1 } : a.next;
+        if (next) {
+          const d = toDir(next.x - a.x0, next.z - a.z0), angle = Math.atan2(d[1], d[0]);
+          g.strokeStyle = r.ok ? '#4ff2d8' : '#ffa040'; g.lineWidth = 3;
+          g.beginPath(); g.arc(cx, cyy, 48, angle - 0.09, angle + 0.09); g.stroke();
+        }
+      }
       for (let i = this.arcs.length - 1; i >= 0; i--) {
         const a = this.arcs[i];
         a.t += dt;
@@ -617,8 +679,8 @@ export class Hud {
       }
     }
 
-    // Edge arrow to the nearest known extraction point.
-    if (raid.mode === 'raid') {
+    // Restore the nearest-exit bearing when the operator clears their route.
+    if (raid.mode === 'raid' && !raid.route?.target) {
       const ex = raid.nearestExtraction();
       const dx = ex.x - p.x, dz = ex.z - p.z, dd = Math.hypot(dx, dz);
       const on = scene.toScreen(ex.x, 1 + scene.gy(ex.x, ex.z), ex.z, W, H, s) && s[0] > 60 && s[0] < W - 60 && s[1] > 60 && s[1] < H - 60;

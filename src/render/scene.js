@@ -87,6 +87,8 @@ export function shadowUnder(raid, x, z, t) {
 const NOTICE_BOARD = 0.1185;
 export const DOOR_COL = { closed: [0.35, 0.85, 1.0], open: [0.3, 1.0, 0.5], locked: [1.0, 0.16, 0.12], keyed: [1.0, 0.82, 0.25], jammed: [1.0, 0.55, 0.1], dead: [0.7, 0.1, 0.08] };
 // Route chevrons: a quiet teal on the way, amber where the route stops at a blocker.
+// Presentation tuning guess: clear the decorative 5 cm lobby finish.
+const ROUTE_LIFT = 0.07;
 export const ROUTE_COL = [0.3, 0.95, 0.85], ROUTE_STOP = [1.0, 0.55, 0.15];
 // Plain-material sub types (see the shader): fabric, armour, skin, hair, rubber.
 const FAB = 5, ARM = 6, SKN = 7, HAR = 8, RUB = 9;
@@ -1808,35 +1810,36 @@ export class Scene {
     put(0, 0.36, y0 + 0.1, 0.9, 0.03, 0.22, E, [1.0, 0.52, 0.12], 2.6 + 0.6 * Math.sin(t * 4));
   }
 
-  // Route guidance on the ground: chevrons along the stretch ahead to the next turn, one
-  // more at the turn pointing the new way, and a bar where the route stops at a blocker.
-  // Flat emissive strips, so they read from above and over the shoulder alike.
+  // Carry the spacing across corners, including short stair treads; every chevron
+  // takes its height from the local floor. A parked route stays on the map only.
   drawRoute(raid, t) {
-    const R = raid.route, r = R && R.target && R.result, p = raid.player;
-    if (!r || r.arrived || p.dead || p.hidden) return;
-    const a = routeAhead(r, p.x, p.z, 26);
-    if (!a || a.len < 0.5) return;
-    const col = r.ok ? ROUTE_COL : ROUTE_STOP, ux = (a.x1 - a.x0) / a.len, uz = (a.z1 - a.z0) / a.len;
-    // A pulse runs forward along the chevrons, toward the turn.
-    for (let s = 1.4; s < a.max - 0.6; s += 1.8) this.chevron(a.x0 + ux * s, a.z0 + uz * s, ux, uz, col, 0.7 + 1.3 * Math.max(0, Math.sin(t * 4 - s * 0.6)));
-    if (a.len > 26) return;
-    if (a.next) {
-      const nx = a.next.x - a.x1, nz = a.next.z - a.z1, nl = Math.hypot(nx, nz) || 1;
-      this.chevron(a.x1 + nx / nl * 0.7, a.z1 + nz / nl * 0.7, nx / nl, nz / nl, col, 2.2);
-    } else if (r.blocked) {
-      // The blocker: a stop bar across the way with its ends turned back toward the
-      // operator, set clear of the door's own threshold light so the two never merge.
-      const bx = a.x1 - ux * 1.6, bz = a.z1 - uz * 1.6, yaw = Math.atan2(-ux, -uz), px = -uz, pz = ux;
-      this.by = this.gy(bx, bz);
-      this.box(bx, 0.035, bz, 2.2, 0.025, 0.22, yaw, E, ROUTE_STOP, 3.2);
-      for (const e2 of [-1, 1]) this.box(bx + px * e2 * 1.0 - ux * 0.28, 0.035, bz + pz * e2 * 1.0 - uz * 0.28, 0.16, 0.025, 0.56, yaw, E, ROUTE_STOP, 3.2);
-      this.glow(bx, 0.6, bz, 1.4, ROUTE_STOP, 0.45 + 0.2 * Math.sin(t * 6));
-    } else if (R.target.kind !== 'lead') { this.by = this.gy(a.x1, a.z1); this.ring(a.x1, a.z1, 1.1, col, 1.0 + 0.4 * Math.sin(t * 3), 0.85, 0.05); }
+    const r = raid.route?.result, p = raid.player;
+    if (!r || r.arrived || r.parked || p.dead || p.hidden) return;
+    const a = routeAhead(r, p.x, p.z);
+    if (!a) return;
+    const col = r.ok ? ROUTE_COL : ROUTE_STOP;
+    let x = a.x0, z = a.z0, walked = 0, at = 1.4;
+    for (let i = a.index + 1; i < r.path.length && walked < 26; i++) {
+      const end = r.path[i], dx = end.x - x, dz = end.z - z, len = Math.hypot(dx, dz);
+      if (!len) continue;
+      const ux = dx / len, uz = dz / len;
+      for (; at <= Math.min(walked + len, 26); at += 1.8) {
+        const s = at - walked;
+        this.chevron(x + ux * s, z + uz * s, ux, uz, col, 0.7 + 1.3 * Math.max(0, Math.sin(t * 4 - at * 0.6)));
+      }
+      x = end.x; z = end.z; walked += len;
+      if (i !== r.path.length - 1 || walked > 26) continue;
+      this.by = this.gy(x, z) + ROUTE_LIFT;
+      if (r.blocked) {
+        this.box(x, 0.035, z, 1.3, 0.025, 0.22, Math.atan2(-ux, -uz), E, ROUTE_STOP, 3.2);
+        this.glow(x, 0.6, z, 1.4, ROUTE_STOP, 0.45 + 0.2 * Math.sin(t * 6));
+      } else if (r.target.kind !== 'lead') this.ring(x, z, 1.1, col, 1.0 + 0.4 * Math.sin(t * 3), 0.85, 0.05);
+    }
     this.by = 0;
   }
   // One ground chevron with its tip at (x, z), pointing along (ux, uz), on the floor there.
   chevron(x, z, ux, uz, col, k) {
-    this.by = this.gy(x, z);
+    this.by = this.gy(x, z) + ROUTE_LIFT;
     for (const s of [-0.65, 0.65]) {
       const c = Math.cos(s), sn = Math.sin(s), ax = -ux * c + uz * sn, az = -uz * c - ux * sn;
       this.box(x + ax * 0.36, 0.035, z + az * 0.36, 0.74, 0.02, 0.15, Math.atan2(-az, ax), E, col, k);
