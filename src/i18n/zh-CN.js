@@ -1,4 +1,11 @@
 export default {
+  // Walking guidance.
+  'Tracked site is no longer available': '\u8ddf\u8e2a\u7684\u5730\u70b9\u5df2\u5931\u6548',
+  'Walking route': '\u6b65\u884c\u8def\u7ebf',
+  '{m} m to door': '\u8ddd\u95e8 {m} \u7c73',
+  'Route paused until back on foot': '\u6062\u590d\u6b65\u884c\u540e\u7ee7\u7eed\u5bfc\u822a',
+  'No walking route while the arena is sealed': '\u573a\u5730\u5c01\u9501\u671f\u95f4\u65e0\u6cd5\u901a\u884c',
+  'Locked door: use your key to open it': '\u95e8\u5df2\u4e0a\u9501\uff1a\u7528\u94a5\u5319\u5f00\u95e8',
   // Raid map symbols and phase clocks.
   'Event': '\u7a81\u53d1\u4e8b\u4ef6',
   'Field job': '\u73b0\u573a\u5dee\u4e8b',

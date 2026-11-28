@@ -715,6 +715,10 @@ canvas#gpu, canvas#overlay { height: 100dvh; }
 #mapLegend span, .siteClock { display: inline-flex; align-items: center; gap: 3px; }
 #mapLegend i { width: 16px; border-top: 2px dashed #fff1b6; }
 .siteSymbol { width: 18px; height: 18px; vertical-align: middle; flex: none; }
+#mapLegend i.walk { border-top: 2px solid #4ff2d8; }
+#mapWalk { margin: 0 auto 6px; text-align: center; font: 12px var(--mono); color: #4ff2d8; }
+#mapWalk.blocked { color: #ffb86a; }
+#mapWalk:empty { display: none; }
 #mapRoutes .siteSymbol { margin-right: 4px; }
 #routeHead { align-items: center; gap: 4px; }
 #routeName { flex: 1; }

@@ -15,7 +15,7 @@ import { itemName, message, t, upper } from '../i18n/index.js';
 import { hitSite } from './map-sites.js';
 import { clocksHTML, legendHTML, markerStyle, symbolHTML } from './map-symbols.js';
 import { siteTimers } from './site-timers.js';
-import { extractLabel, routeTargets, setRoute } from '../sim/route.js';
+import { extractLabel, routeAhead, routeTargets, setRoute } from '../sim/route.js';
 
 function canvasPoint(canvas, clientX, clientY) {
   const r = canvas.getBoundingClientRect();
@@ -24,6 +24,9 @@ function canvasPoint(canvas, clientX, clientY) {
 const inputHint = (hint, touch) => touch && hint?.touch ? t(hint.touch, hint.values) : t(hint);
 
 const $ = (id) => document.getElementById(id);
+const routeDistance = r => !r?.path.length || r.parked ? '' : r.arrived ? t('here') :
+  t(r.blocked ? '{m} m to door' : '{m} m on foot', { m: Math.round(r.length) });
+const routeReason = r => r?.parked ? t('Route paused until back on foot') : t(r?.reason);
 const SLOT_KEYS = ['LMB', 'RMB', 'SHIFT', 'R'];
 const SLOT_IDS = ['m1', 'm2', 's', 'r'];
 const fmtClock = (h) => {
@@ -233,8 +236,11 @@ export class Hud {
     const raid = this.raid, p = raid.player, cur = raid.route && raid.route.target;
     this.routeList = routeTargets(raid);
     this.routeShown = cur ? cur.key : '';
-    $('mapLegend').innerHTML = legendHTML() + `<span><i></i>${t('Linked sites')}</span>`;
-    const items = this.routeList.map((o, i) => `<button data-i="${i}" class="${cur && cur.key === o.key ? 'on' : ''}"><span>${symbolHTML(markerStyle(raid, o))}${t(o.label)}${clocksHTML(siteTimers(raid, o.kind, o.id))}</span><small>${Math.round(Math.hypot(o.x - p.x, o.z - p.z))} m</small></button>`).join('');
+    const r = raid.route?.result;
+    $('mapWalk').textContent = cur ? [t(cur.label), routeDistance(r), routeReason(r)].filter(Boolean).join(' · ') : '';
+    $('mapWalk').classList.toggle('blocked', !!r && (!r.ok || r.parked));
+    $('mapLegend').innerHTML = legendHTML() + `<span><i class="walk"></i>${t('Walking route')}</span><span><i></i>${t('Linked sites')}</span>`;
+    const items = this.routeList.map((o, i) => `<button data-i="${i}" class="${cur && cur.key === o.key ? 'on' : ''}"><span>${symbolHTML(markerStyle(raid, o))}${t(o.label)}${clocksHTML(siteTimers(raid, o.kind, o.id))}</span><small>${cur?.key === o.key ? routeDistance(r) : `${Math.round(Math.hypot(o.x - p.x, o.z - p.z))} m`}</small></button>`).join('');
     $('mapRoutes').innerHTML = `<div class="rtTitle">${t('FOLLOW A ROUTE')}<span class="keyDesktop"> · ${t('G next · X clear')}</span></div>${items}<button data-i="-1" class="${cur ? '' : 'on'}">${t('No route')}</button>`;
   }
   pickRoute(e) {
@@ -360,14 +366,14 @@ export class Hud {
     this.set('links', 'class', raid.links > 0 ? '' : 'hidden');
     // Route guidance: the walk to the followed activity, or to where it stops and why.
     const R = raid.route, rr = R && R.target ? R.result : null;
-    this.set('routeChip', 'class', R && R.target ? (rr && !rr.ok ? 'blocked' : '') : 'hidden');
+    this.set('routeChip', 'class', R && R.target ? (rr && (!rr.ok || rr.parked) ? 'blocked' : '') : 'hidden');
     if (R && R.target) {
       const target = R.target;
       this.set('routeSymbol', 'html', symbolHTML(markerStyle(raid, target)));
       this.set('routeName', 'text', t(target.kind === 'extract' ? extractLabel(raid, raid.world.pois[target.id]) : target.label));
       this.set('routeClocks', 'html', clocksHTML(siteTimers(raid, target.kind, target.id)));
-      this.set('routeDist', 'text', !rr ? '' : rr.arrived ? t('here') : t('{m} m on foot', { m: Math.round(rr.length) }));
-      this.set('routeWhy', 'text', rr && rr.reason ? t(rr.reason) : '');
+      this.set('routeDist', 'text', routeDistance(rr));
+      this.set('routeWhy', 'text', routeReason(rr));
     }
     // The map stays still while it is open, so a new route redraws it here.
     if (this.mapOpen && (R && R.target ? R.target.key : '') !== this.routeShown) { this.renderRoutes(); this.minimap.drawFull(this.big, 640, raid); }
@@ -645,6 +651,18 @@ export class Hud {
     // Damage direction ring around the operator.
     if (scene.toScreen(p.x, 1.2 + (p.fy || 0), p.z, W, H, s)) {
       const cx = cam.shoulder ? W / 2 : s[0], cyy = cam.shoulder ? H / 2 : s[1];
+      // A short bearing tick points along the walk, even when the site itself is
+      // behind a wall. No route (or a parked one) has no walking bearing.
+      const r = raid.route?.result;
+      const a = r && !r.parked && !r.arrived && routeAhead(r, p.x, p.z);
+      if (a) {
+        const next = a.len > 0.1 ? { x: a.x1, z: a.z1 } : a.next;
+        if (next) {
+          const d = toDir(next.x - a.x0, next.z - a.z0), angle = Math.atan2(d[1], d[0]);
+          g.strokeStyle = r.ok ? '#4ff2d8' : '#ffa040'; g.lineWidth = 3;
+          g.beginPath(); g.arc(cx, cyy, 48, angle - 0.09, angle + 0.09); g.stroke();
+        }
+      }
       for (let i = this.arcs.length - 1; i >= 0; i--) {
         const a = this.arcs[i];
         a.t += dt;
@@ -656,8 +674,8 @@ export class Hud {
       }
     }
 
-    // Edge arrow to the nearest known extraction point.
-    if (raid.mode === 'raid') {
+    // Restore the nearest-exit bearing when the operator clears their route.
+    if (raid.mode === 'raid' && !raid.route?.target) {
       const ex = raid.nearestExtraction();
       const dx = ex.x - p.x, dz = ex.z - p.z, dd = Math.hypot(dx, dz);
       const on = scene.toScreen(ex.x, 1 + scene.gy(ex.x, ex.z), ex.z, W, H, s) && s[0] > 60 && s[0] < W - 60 && s[1] > 60 && s[1] < H - 60;

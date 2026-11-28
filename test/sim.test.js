@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { generateWorld, reachable, reachNear, requiredPlaces } from '../src/sim/world.js';
 import { Raid, stepRaid } from '../src/sim/raid.js';
-import { PUSH_OPEN, FORCE_TIME } from '../src/sim/doors.js';
+import { PUSH_OPEN, FORCE_TIME, openDoor } from '../src/sim/doors.js';
 import { CONTAINER_KINDS, containerPrompt } from '../src/sim/containers.js';
 import { findRoute, routeTargets, setRoute, cycleRoute, routeAhead, ROUTE_EVERY } from '../src/sim/route.js';
 import { t } from '../src/i18n/index.js';
@@ -1089,20 +1089,15 @@ test('containers: the new kinds can be Hosts like any other', () => {
   assert.ok(st.items.length >= 1, 'and still pays out');
 });
 
-// Every leg of a route crosses only floor and doorways the route may use (closed, keyed
-// or not yet known to be hard), sampled every 0.25 m.
+// Allow the automatic bump-open doors, but no exceptions for the last leg or keys.
 function walkable(raid, r) {
-  const P = r.path, G = raid.world.grid;
-  for (let k = 1; k < P.length; k++) {
-    const n = Math.ceil(Math.hypot(P[k].x - P[k - 1].x, P[k].z - P[k - 1].z) / 0.25);
-    for (let s = 1; s < n; s++) {
-      const x = P[k - 1].x + (P[k].x - P[k - 1].x) * s / n, z = P[k - 1].z + (P[k].z - P[k - 1].z) * s / n;
-      if (k === P.length - 1 && Math.hypot(x - P[k].x, z - P[k].z) < 0.8) continue; // the activity's own cell
-      const v = G[Math.floor(z) * raid.world.size + Math.floor(x)], d = raid.world.doorCell[Math.floor(z) * raid.world.size + Math.floor(x)];
-      if (v !== 0 && v !== 3 && !(d && (raid.keys.has(d - 1) || !raid.doors[d - 1].seen))) return false;
-    }
-  }
-  return true;
+  const w = raid.world.overlay();
+  for (const d of w.doors) if (raid.doors[d.id].state === 'closed') for (const i of d.cells) w.grid[i] = 0;
+  return r.path.every((b, i, path) => {
+    const a = path[i - 1] || b, n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.1));
+    for (let j = 0; j <= n; j++) if (!w.circleFree(a.x + (b.x - a.x) * j / n, a.z + (b.z - a.z) * j / n, raid.player.r - 1e-7)) return false;
+    return true;
+  });
 }
 // Does any leg of a route pass through the doorway's cells?
 const crosses = (r, d) => r.path.some((q, k) => {
@@ -1137,43 +1132,45 @@ test('route: a locked door on the only short path re-routes or reports the door'
   for (const d of cases) {
     const inn = outside(d, -2.5), goal = { x: inn.x, z: inn.z, reach: 1 };
     Object.assign(p, outside(d, 3));
-    // Not yet seen, the door is taken for an ordinary one: the short way is through it.
     const blind = findRoute(raid, p.x, p.z, goal);
-    assert.ok(blind.ok && crosses(blind, d) && blind.length < 8, 'an unseen door is not known to be locked');
+    assert.ok(!crosses(blind, d), 'unseen locks are never a shortcut');
+    assert.equal(blind.blocked, null, 'no disclosure of the unseen door');
+    if (!blind.ok) assert.deepEqual(blind.path, [], 'no hint at its location');
     raid.doors[d.id].seen = true; raid.doorVer++;
     const r = findRoute(raid, p.x, p.z, goal);
+    assert.ok(!crosses(r, d) && walkable(raid, r));
     if (r.ok) {
       rerouted++;
-      assert.ok(!crosses(r, d) && r.length > blind.length + 2, `door ${d.id}: around to another way in`);
-      assert.ok(walkable(raid, r));
+      assert.ok(blind.ok && r.length > 7, 'an open alternate entrance');
     } else {
       reported++;
-      assert.equal(r.blocked && r.blocked.door, d.id, 'the route stops at the door');
+      assert.equal(r.blocked?.door, d.id);
       assert.match(t(r.reason), /^Locked door/);
-      const end = r.path[r.path.length - 1];
-      assert.deepEqual([end.x, end.z], [d.x, d.z]);
-      assert.ok(r.length < 4, 'right in front of it');
-      // With its key in hand the door is no blocker.
+      assert.ok(r.length < 4 && r.path.length, 'walk up to the near side');
       raid.keys.add(d.id); raid.doorVer++;
-      const k = findRoute(raid, p.x, p.z, goal);
-      assert.ok(k.ok && crosses(k, d));
-      raid.keys.delete(d.id); raid.doorVer++;
+      const keyed = findRoute(raid, p.x, p.z, goal);
+      assert.equal(keyed.ok, false); assert.match(t(keyed.reason), /use your key/);
+      openDoor(raid, d, 'key');
+      const opened = findRoute(raid, p.x, p.z, goal);
+      assert.ok(opened.ok && crosses(opened, d) && walkable(raid, opened));
     }
   }
   assert.ok(reported > 0, `reported ${reported}, rerouted ${rerouted}`);
 });
 
-test('route: recomputed every half second, at once for a new target, and when a door changes', () => {
+test('route: idle tracking reuses the result; movement and a changed door refresh it', () => {
   const raid = sandbox(), p = raid.player;
   Object.assign(p, OUT);
-  const target = { kind: 'test', key: 'test', x: city.extractions[0].x, z: city.extractions[0].z, reach: 4, label: 'test' };
+  const target = routeTargets(raid).find(t => t.kind === 'extract');
   setRoute(raid, target);
   const first = raid.route.result;
   assert.ok(first && first.ok, 'searched as soon as it is chosen');
-  run(raid, ROUTE_EVERY - 0.1);
-  assert.equal(raid.route.result, first, 'kept between updates');
-  run(raid, 0.15);
-  assert.notEqual(raid.route.result, first, 'and searched again after half a second');
+  run(raid, ROUTE_EVERY + 0.1);
+  assert.equal(raid.route.result, first, 'no new search while stationary');
+  Object.assign(p, city.insertion);
+  run(raid, ROUTE_EVERY + 0.1);
+  assert.notEqual(raid.route.result, first, 're-anchored after leaving the old route');
+  assert.deepEqual(raid.route.result.path[0], { x: p.x, z: p.z });
   const second = raid.route.result;
   raid.doorVer++;
   stepRaid(raid, DT, idle);
