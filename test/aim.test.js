@@ -111,6 +111,23 @@ test('aim: mouse, keyboard, touch and right stick can look to both pitch stops w
   }
 });
 
+test('aim: a fresh touch input projects the operator on its first plan frame', (t) => {
+  const canvas = new EventTarget();
+  const stubs = { innerWidth: 800, innerHeight: 600, matchMedia: () => ({ matches: true }), addEventListener() {},
+    document: Object.assign(new EventTarget(), { getElementById: () => canvas, documentElement: { classList: { toggle() {} } } }) };
+  for (const [key, value] of Object.entries(stubs)) {
+    const old = Object.getOwnPropertyDescriptor(globalThis, key);
+    t.after(() => { if (old) Object.defineProperty(globalThis, key, old); else delete globalThis[key]; });
+    globalThis[key] = value;
+  }
+  const input = new Input(canvas);
+  const scene = { cam: { blend: 0 }, toScreen(x, y, z, w, h, out) { out[0] = w / 2; out[1] = h / 2; out[2] = 1; return true; },
+    aimPoint: (x, y) => [x, y, 0, null] };
+  const frame = input.build(scene, { player: { x: 1, z: 2 } }, DT);
+  assert.deepEqual(input.playerScreen, [400, 300, 1]);
+  assert.ok(frame.aimZ > 0, 'the default touch bearing projects above the operator');
+});
+
 test('aim: plan stick places and leaves a cursor on screen; the bearing alone never acquires a flier', () => {
   const { scene, raid, input, look } = controls(false), p = raid.player;
   input.touchMode = true;

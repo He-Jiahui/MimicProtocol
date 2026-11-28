@@ -17,6 +17,7 @@ export class Input {
     this.touch = new TouchControls(document.getElementById('hud'));
     this.setTouchMode(matchMedia('(pointer: coarse)').matches);
     this.planCursor = { x: 0, y: 0.22 }; // normalized screen coordinates, retained on stick release
+    this.playerScreen = [0, 0, 0];
     this.stickLook = false;
     document.addEventListener('pointerdown', (e) => { this.setTouchMode(e.pointerType !== 'mouse'); }, true);
     this.onLockLost = null;
