@@ -106,7 +106,7 @@ test('clerk: on air with one target, one radar cue and one banner; it holds a ru
   assert.equal(raid.evts.list.filter((x) => x.kind === 'clerk').length, 1, 'at most one present');
   const banners = raid.events.filter((x) => x.t === 'banner'), radar = raid.events.filter((x) => x.t === 'radar');
   assert.equal(banners.length, 1); assert.equal(radar.length, 1);
-  assert.equal(banners[0].title, 'MARGIN CLERK ON AIR');
+  assert.equal(t(banners[0].title), 'MARGIN CLERK ON AIR');
   assert.match(t(banners[0].sub), new RegExp(`^${e.ref} · Leaves in [12]:\\d\\d · Trades in raid Credits\\.$`));
   assert.equal(raid.events.filter((x) => x.t === 'sfx' && x.name === 'banner').length, 1);
   assert.ok(e.stay >= 90 && e.stay <= 120 && e.leaveAt - e.openAt === e.stay);

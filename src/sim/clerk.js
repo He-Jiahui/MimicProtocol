@@ -123,7 +123,7 @@ function reveal(raid, site, stay) {
   C.tryFrom = null; C.why = null;
   C.log.push({ attempt: k, t: raid.time, shown: true, ref });
   // One known target, one radar cue, one banner and its sound. No noise, no scan needed.
-  raid.banner('MARGIN CLERK ON AIR', message('{ref} · Leaves in {time} · Trades in raid Credits.', { ref, time: clerkClock(stay) }), CLERK_CSS);
+  raid.banner(message('MARGIN CLERK ON AIR'), message('{ref} · Leaves in {time} · Trades in raid Credits.', { ref, time: clerkClock(stay) }), CLERK_CSS);
   raid.sfx('banner');
   raid.emit({ t: 'event', id: e.id, state: 'open' });
   raid.emit({ t: 'radar', id: e.id, x: e.x, z: e.z, ref });
@@ -137,7 +137,7 @@ function depart(raid, e) {
   e.state = 'gone'; e.goneAt = raid.time;
   C.cur = null;
   if (tracked) setRoute(raid, null, true);
-  if (shopping || tracked) raid.toast('Margin Clerk off air', '#98adb3');
+  if (shopping || tracked) raid.toast(message('Margin Clerk off air'), '#98adb3');
   raid.emit({ t: 'event', id: e.id, state: 'gone' });
   nextGap(raid);
 }
@@ -265,7 +265,7 @@ export function clerkInteract(raid) {
   const e = raid.clerk && raid.clerk.cur, p = raid.player;
   if (!e || e.state !== 'open' || p.dead || !stallReach(raid, e)) return null;
   const d = dist(e.x, e.z, p.x, p.z), left = clerkClock(e.leaveAt - raid.time);
-  if (raid.stall) return { key: 'clerk' + e.id, type: 'clerk', ev: e, st: e, dist: d, need: CLERK.HOLD, ok: false, label: 'Margin Clerk: counter open' };
+  if (raid.stall) return { key: 'clerk' + e.id, type: 'clerk', ev: e, st: e, dist: d, need: CLERK.HOLD, ok: false, label: message('Margin Clerk: counter open') };
   return { key: 'clerk' + e.id, type: 'clerk', ev: e, st: e, dist: d, need: CLERK.HOLD, ok: true, label: message('Margin Clerk: browse the counter (leaves in {time})', { time: left }) };
 }
 export function openStall(raid, e) {
@@ -279,7 +279,7 @@ export function closeStall(raid, why = 'closed') {
   const S = raid.stall;
   if (!S) return false;
   raid.stall = null;
-  if (S.pending && why !== 'closed' && why !== 'expired') raid.toast('Margin Clerk: counter closed, nothing was traded', '#98adb3');
+  if (S.pending && why !== 'closed' && why !== 'expired') raid.toast(message('Margin Clerk: counter closed, nothing was traded'), '#98adb3');
   raid.emit({ t: 'stall', open: false, why });
   return true;
 }
@@ -299,10 +299,10 @@ export function stallView(raid) {
   if (!e || e.state !== 'open') return null;
   const st = e.stock, p = raid.player, K = st.key, place = K ? doorPlace(raid.world.doors[K.door]) : null;
   const rows = [
-    { id: 'parcel', name: 'Sealed parcel', view: sealedView(st.parcel.item), price: st.parcel.price, left: st.parcel.left },
-    ...(K ? [{ id: 'key', name: 'Cut door key', detail: message('Fits {door}. Kept for this raid only.', { door: place }), price: K.price, left: keyLive(raid, K) ? K.left : 0 }] : []),
-    { id: 'med', name: MEDS[MED_GRADE].name, detail: 'Quick pocket first, then the pack.', price: st.med.price, left: st.med.left },
-    { id: 'line', name: 'Clip-on descent line', detail: 'Your next drop of up to 12 m costs nothing.', price: st.line.price, left: st.line.left },
+    { id: 'parcel', name: message('Sealed parcel'), view: sealedView(st.parcel.item), price: st.parcel.price, left: st.parcel.left },
+    ...(K ? [{ id: 'key', name: message('Cut door key'), detail: message('Fits {door}. Kept for this raid only.', { door: place }), price: K.price, left: keyLive(raid, K) ? K.left : 0 }] : []),
+    { id: 'med', name: message(MEDS[MED_GRADE].name), detail: message('Quick pocket first, then the pack.'), price: st.med.price, left: st.med.left },
+    { id: 'line', name: message('Clip-on descent line'), detail: message('Your next drop of up to 12 m costs nothing.'), price: st.line.price, left: st.line.left },
   ];
   const threats = raid.enemies.filter((m) => raid.isHostile(m) && dist(m.x, m.z, p.x, p.z) < 20).length;
   return { id: e.id, ref: e.ref, leaves: e.leaveAt - raid.time, credits: p.credits, hp: p.hp, maxHp: p.maxHp, threats, rows, pending: S.pending, note: S.note, armed: S.armed, loan: loanTerms(raid, e), amount: S.amount, busy: S.busy };
@@ -314,7 +314,7 @@ export function stallPick(raid, id) {
   if (!e || e.state !== 'open') return false;
   const row = stallView(raid).rows.find((r) => r.id === id);
   S.note = null;
-  if (!row || row.left <= 0) { S.pending = null; S.note = 'Sold out'; return false; }
+  if (!row || row.left <= 0) { S.pending = null; S.note = message('Sold out'); return false; }
   const short = row.price - raid.player.credits;
   if (short > 0) {
     S.pending = null;
@@ -338,7 +338,7 @@ export function stallBorrow(raid) {
   const S = raid.stall, e = S && raid.evts.list[S.id];
   if (!e) return false;
   const T = loanTerms(raid, e), L = S.amount;
-  if (!T.ok || !Number.isInteger(L) || L < 1 || L > T.max) { S.pending = null; S.note = T.ok ? 'Choose an amount first' : T.why; return false; }
+  if (!T.ok || !Number.isInteger(L) || L < 1 || L > T.max) { S.pending = null; S.note = T.ok ? message('Choose an amount first') : T.why; return false; }
   S.pending = { row: 'loan', amount: L, due: CLERK.REPAY * L, need: CLERK.GATE * L };
   S.note = null;
   return true;
@@ -365,12 +365,12 @@ function confirm(raid, e) {
 function buy(raid, e, id, quoted) {
   const p = raid.player, st = e.stock;
   const rec = id === 'parcel' ? st.parcel : id === 'key' ? st.key : id === 'med' ? st.med : id === 'line' ? st.line : null;
-  if (!rec || rec.left <= 0 || (id === 'key' && !keyLive(raid, rec))) return { ok: false, why: 'Sold out' };
-  if (rec.price !== quoted) return { ok: false, why: 'The price changed: choose again' };
+  if (!rec || rec.left <= 0 || (id === 'key' && !keyLive(raid, rec))) return { ok: false, why: message('Sold out') };
+  if (rec.price !== quoted) return { ok: false, why: message('The price changed: choose again') };
   if (p.credits < rec.price) return { ok: false, why: message('Short by {credits} Credits', { credits: rec.price - p.credits }) };
   switch (id) {
     case 'parcel': {
-      if (!raid.addInv(rec.item)) return { ok: false, why: 'No room in the pack for a 2x2 parcel' };
+      if (!raid.addInv(rec.item)) return { ok: false, why: message('No room in the pack for a 2x2 parcel') };
       raid.toast(message('Margin Clerk: {item} bought for {credits} Credits', { item: raid.cargoName(rec.item), credits: rec.price }), '#e9c46a', 'loot');
       break;
     }
@@ -384,17 +384,17 @@ function buy(raid, e, id, quoted) {
       break;
     }
     case 'med': {
-      if (!raid.medRoom()) return { ok: false, why: 'No free pocket or pack cell for a medkit' };
-      if (!raid.stowMedkit(raid.medkit(MED_GRADE))) return { ok: false, why: 'No free pocket or pack cell for a medkit' };
+      if (!raid.medRoom()) return { ok: false, why: message('No free pocket or pack cell for a medkit') };
+      if (!raid.stowMedkit(raid.medkit(MED_GRADE))) return { ok: false, why: message('No free pocket or pack cell for a medkit') };
       break;
     }
     case 'line': {
       p.descentLines = (p.descentLines || 0) + 1;
-      raid.toast('Clip-on descent line: your next drop of up to 12 m costs nothing', '#9fe8ff', 'complete');
+      raid.toast(message('Clip-on descent line: your next drop of up to 12 m costs nothing'), '#9fe8ff', 'complete');
       raid.emit({ t: 'line' });
       break;
     }
-    default: return { ok: false, why: 'Sold out' };
+    default: return { ok: false, why: message('Sold out') };
   }
   p.credits -= rec.price;
   rec.left--;
@@ -407,8 +407,8 @@ function buy(raid, e, id, quoted) {
 // bounty are not banked Cash and never count.
 export function loanTerms(raid, e) {
   const L = raid.lender, C = raid.clerk, cap = e.cap;
-  if (!L || !raid.deployId) return { ok: false, cap, max: 0, why: 'No hub account on this deployment' };
-  if (C.loan || (L.drawn && L.drawn(raid.deployId))) return { ok: false, cap, max: 0, why: 'One draw per raid: already borrowed' };
+  if (!L || !raid.deployId) return { ok: false, cap, max: 0, why: message('No hub account on this deployment') };
+  if (C.loan || (L.drawn && L.drawn(raid.deployId))) return { ok: false, cap, max: 0, why: message('One draw per raid: already borrowed') };
   const owed = L.owed();
   if (owed > 0) return { ok: false, cap, max: 0, owed, why: message('Clear {owed} Cash owed before borrowing again', { owed }) };
   const cash = L.cash(), max = Math.min(cap, Math.floor(cash / CLERK.GATE));
@@ -419,13 +419,13 @@ export function loanTerms(raid, e) {
 function borrow(raid, e, L) {
   const T = loanTerms(raid, e), S = raid.stall;
   if (!T.ok) return { ok: false, why: T.why };
-  if (!Number.isInteger(L) || L < 1 || L > T.max) return { ok: false, why: 'That amount is not available' };
+  if (!Number.isInteger(L) || L < 1 || L > T.max) return { ok: false, why: message('That amount is not available') };
   const rec = { deployment: raid.deployId, draw: `${raid.deployId}/clerk${e.visit}`, instance: e.uid, principal: L, due: CLERK.REPAY * L, credits: L, at: Math.round(raid.time) };
   S.busy = true;
   let saved = false;
   try { saved = raid.lender.commit({ ...rec }) === true; } catch { saved = false; }
   S.busy = false;
-  if (!saved) { raid.toast('Margin Clerk: the loan could not be recorded. No Credits issued.', '#ff9a8f', 'warning'); return { ok: false, why: 'Loan not recorded: no Credits issued' }; }
+  if (!saved) { raid.toast(message('Margin Clerk: the loan could not be recorded. No Credits issued.'), '#ff9a8f', 'warning'); return { ok: false, why: message('Loan not recorded: no Credits issued') }; }
   raid.clerk.loan = rec;
   raid.player.credits += L;
   raid.toast(message('Margin Clerk advanced {credits} Credits · {due} Cash due on extraction or death', { credits: L, due: rec.due }), '#e9c46a', 'credits');

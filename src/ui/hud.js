@@ -162,6 +162,7 @@ export class Hud {
   }
   refreshLanguage() {
     this.cache = {};
+    this.stallKey = null;
     this.updateTouchLabels();
     this.buildSkillTips();
     this.updateMedSlot();
@@ -463,7 +464,7 @@ export class Hud {
           return `<div class="sRow loan${on}"><div class="sh"><span>${t('Credit advance')}</span><span>${L.ok ? t('{due} Cash due', { due: (v.amount || 0) * CLERK.REPAY }) : ''}</span></div>${body}</div>`;
         }
         const view = row.view, detail = view
-          ? `${t(RARITY[view.rarity].name)} · ${t('Item Power {power}', { power: view.ilvl })} · ${view.w}×${view.h} · ${view.kg} kg · ${t('Sealed bid')} ${view.bid}¤`
+          ? `${t(RARITY[view.rarity].name)} · ${t('Item Power {power}', { power: view.ilvl })} · ${view.w}×${view.h} · ${t('{kg} kg', { kg: view.kg })} · ${t('Sealed bid')} ${view.bid}¤`
           : t(row.detail);
         const out = row.left <= 0;
         return `<button data-stall="${act}" class="sRow${on}${out ? ' out' : ''}"${out ? ' disabled' : ''}><div class="sh"><span>${t(row.name)}</span><span class="sPrice">${out ? t('Sold out') : t('{credits} Credits', { credits: row.price })}${row.left > 1 ? ` · ×${row.left}` : ''}</span></div><div class="sd">${detail}</div></button>`;
