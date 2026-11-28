@@ -4,7 +4,8 @@
 import { CLASSES, ZONES, BANDS, ITEMS, RARITY, ENEMIES, AFFIXES, TIERS, CHEST, SCAN_COOLDOWN } from '../sim/data.js';
 import { PLAYS } from '../sim/lurkers.js';
 import { gunReaches } from '../sim/roster.js';
-import { CLASS_RESOURCE } from '../sim/skill-data.js';
+import { activeWing, signalLinks } from '../sim/switchyard.js';
+import { CLASS_TREES, CLASS_RESOURCE } from '../sim/skill-data.js';
 import { HUD_ATLASES, icon, drawSignal } from './icons.js';
 import { assetUrl } from '../asset-source.js';
 import { clamp } from '../core/math.js';
@@ -140,7 +141,10 @@ export class Hud {
       const sk = cls.skills[i] || { name: 'Scan Pulse', desc: 'Traces contacts through walls within 35 m. Each eligible Mimic has a two-in-three chance to harden. Aim to finish a disguise.', cd: SCAN_COOLDOWN + (this.raid.asp.has('tracer') ? 2 : 0) };
       const params = this.tipBuild.slots[d.slot]?.params || sk;
       const cooldown = params.cd ? ` · ${t('{seconds}s cooldown', { seconds: Number(params.cd.toFixed(2)) })}` : '';
-      this.tips[`skill-${d.slot}`] = `<div class="tipName" style="color:${d.slot === 'scan' ? 'var(--sense)' : cls.css}">${t(sk.name)}</div><div class="tipType">${t(['Basic', 'Core', 'Evade', 'Ultimate', 'Sense Rig'][i])}<span class="keyDesktop"> · ${d.k}</span>${cooldown}</div><div class="tipBody">${t(sk.desc)}</div>`;
+      const branch = CLASS_TREES[this.raid.player.classId].find((b) => b.slot === d.slot);
+      const mods = [...(branch?.tactics || []), ...(branch?.pair || []), branch?.enh].filter(n => n && !n.desc.includes('{'));
+      const applied = mods.filter((n) => this.raid.tree?.[n.id]).map((n) => `<div class="tipCmp"><b>${t(n.name)}</b> · ${t(n.desc)}</div>`).join('');
+      this.tips[`skill-${d.slot}`] = `<div class="tipName" style="color:${d.slot === 'scan' ? 'var(--sense)' : cls.css}">${t(sk.name)}</div><div class="tipType">${t(['Basic', 'Core', 'Evade', 'Ultimate', 'Sense Rig'][i])}<span class="keyDesktop"> · ${d.k}</span>${cooldown}</div><div class="tipBody">${t(sk.desc)}</div>${applied}`;
     });
     this.tips['skill-med'] = `<div class="tipName" style="color:#ff5a6a">${t('Medkit')}</div><div class="tipType">${t('Consumable')}<span class="keyDesktop"> · 1</span></div><div class="tipBody">${t('Restores 45% of maximum health over 1.5 seconds.')}</div>`;
   }
@@ -396,7 +400,9 @@ export class Hud {
       }
       const deg = Math.round(frac * 360);
       if (deg !== s.deg) { s.deg = deg; s.cdm.style.background = deg ? `conic-gradient(rgba(0,0,0,0.78) ${deg}deg, transparent 0)` : 'none'; }
-      const ready = frac === 0;
+      const empty = (s.slot === 'm2' && ((p.classId === 'seamwright' && !p.ferrules) || (p.classId === 'blade' && p.momentum < raid.skillBuild.slots.m2.params.cost) || (p.classId === 'summoner' && p.reserve < raid.skillBuild.slots.m2.params.cost))) || (s.slot === 'r' && p.classId === 'summoner' && p.radio < raid.skillBuild.slots.r.params.launch);
+      s.el.classList.toggle('emptyTool', empty);
+      const ready = frac === 0 && !empty;
       // A Rifleman's M2 still fires while it cools when a cell is loaded.
       if (s.slot === 'm2') { const armed = !ready && p.cells > 0 && p.classId === 'rifleman'; if (armed !== s.armed) { s.armed = armed; s.el.classList.toggle('armed', armed); } }
       if (ready !== s.ready) { s.ready = ready; s.el.classList.toggle('ready', ready); }
@@ -456,9 +462,7 @@ export class Hud {
     this.drawOverlay(raid, scene, dt, input);
   }
 
-  // Right instrument: the class resource (doc 64, Package 2). Cells fill a three-part bar with a pip
-  // each; momentum is a plain bar; the Summoner shows carried sentries and a radio light. Venom
-  // lives on its hosts, so the Handler's panel only counts them.
+  // Class instrument. Venom lives on its hosts; the Handler counts infected bodies.
   updateResource(raid, dt) {
     const p = raid.player, R = CLASS_RESOURCE[p.classId], pip = (cls) => `<i class="pip${cls ? ' ' + cls : ''}"></i>`;
     let fill = 0, text = '', cap = '', pips = '', ready = false;
@@ -468,14 +472,13 @@ export class Hud {
     } else if (p.classId === 'blade') {
       fill = p.momentum / R.max; text = String(Math.floor(p.momentum)); cap = 'MOMENTUM'; ready = p.momentum >= R.max;
     } else if (p.classId === 'summoner') {
-      // Filled: carried. Blinking: on its way back. Hollow: posted in the room.
-      const posted = raid.summons.filter((s) => s.post).length;
-      for (let i = 0; i < p.carried; i++) pips += pip('on');
-      for (let i = 0; i < p.recalls.length; i++) pips += pip('back');
-      for (let i = 0; i < posted; i++) pips += pip('out');
-      ready = p.radioT <= 0;
-      pips += pip(`radio${ready ? ' on' : ''}`);
-      fill = ready ? 1 : 1 - p.radioT / p.radioMax; cap = 'SENTRIES'; text = ready ? t('RADIO') : p.radioT.toFixed(1);
+      const { m2, r } = raid.skillBuild.slots, price = activeWing(raid) ? r.params.bomb : r.params.launch;
+      const links = signalLinks(raid).map(rate => `<i class="linkStroke" style="height:${Math.ceil(rate * 3)}px"></i>`).join('');
+      const bar = (name, value, max, cost, slot, strokes = '') => `<div class="yardMeter"><span>${t(name)} ${strokes}</span><small>${slot} ${cost}</small><b>${Math.floor(value)}/${max}</b><i class="track" style="--level:${Math.floor(100*value/max)}%;--price:${100*cost/max}%"></i></div>`;
+      pips = bar('Reserve Power',p.reserve,R.reserveMax,m2.params.cost,'M2') + bar('Radio',p.radio,R.radioMax,price,activeWing(raid) ? 'M1' : 'R',links);
+    } else if (R.meter) {
+      const n = p[R.meter]; fill = n / R.max; text = `${n}/${R.max}`; cap = R.label; ready = n > 0;
+      for (let i = 0; i < R.max; i++) pips += pip(i < n ? 'on' : '');
     } else {
       let n = 0;
       for (const e of raid.enemies) if (e.st.venom > 0 && raid.isTarget(e)) n++;
@@ -536,18 +539,13 @@ export class Hud {
       g.fillStyle = 'rgba(0,0,0,0.6)'; g.fillRect(px - 1, y + r + 2, 7, 7);
       if (on) { g.fillStyle = col; g.fillRect(px, y + r + 3, 5, 5); } else { g.strokeStyle = hollow ? col : dim; g.lineWidth = 1; g.strokeRect(px + 0.5, y + r + 3.5, 4, 4); }
     };
-    if (p.classId === 'rifleman') {
-      // Cells: three pips under the reticle, with a hairline for the next one.
-      for (let i = 0; i < R.cells; i++) sq(x - 13 + i * 9, i < p.cells, false);
-      if (p.cells < R.cells && p.cellProg > 0) { g.fillStyle = col; g.fillRect(x - 13, y + r + 11, 23 * p.cellProg / raid.skillBuild.slots.m1.params.roundsPerCell, 1.5); }
-    } else if (p.classId === 'summoner') {
-      // Carried sentries as pips, posted ones hollow, and the radio as a dot that turns green when ready.
-      const posted = raid.summons.filter((s) => s.post).length, n = p.carried + p.recalls.length + posted;
-      let px = x - (n * 9 + 8) / 2;
-      for (let i = 0; i < n; i++, px += 9) sq(px, i < p.carried, i >= p.carried + p.recalls.length);
-      const ready = p.radioT <= 0;
-      g.fillStyle = ready ? '#7dff9a' : 'rgba(255,184,61,0.5)'; g.beginPath(); g.arc(px + 3, y + r + 5.5, 3, 0, 6.283); g.fill();
-      if (!ready) { g.strokeStyle = '#ffb83d'; g.lineWidth = 1.5; g.beginPath(); g.arc(px + 3, y + r + 5.5, 4.5, -Math.PI / 2, -Math.PI / 2 + 6.283 * (1 - p.radioT / p.radioMax)); g.stroke(); }
+    if (R.meter) {
+      for (let i = 0; i < R.max; i++) sq(x - 13 + i * 9, i < p[R.meter], false);
+    } else if (p.classId === 'rifleman') {
+      // Cells: six pips under the reticle, with a hairline for the next one.
+      for (let i = 0; i < R.cells; i++) sq(x - 25 + i * 9, i < p.cells, false);
+      if (p.cells < R.cells && p.cellProg > 0) { g.fillStyle = col; g.fillRect(x - 25, y + r + 11, 50 * p.cellProg / raid.skillBuild.slots.m1.params.roundsPerCell, 1.5); }
+
     }
   }
 
@@ -587,12 +585,19 @@ export class Hud {
       g.fillStyle = gr; g.fillRect(0, 0, W, H);
     }
 
+    for (const gun of raid.summons) {
+      if (!gun.post || !scene.toScreen(gun.x,raid.bodyY(gun)+1.9,gun.z,W,H,s)) continue;
+      const [x,y] = s;
+      g.fillStyle = '#091318'; g.fillRect(x-20,y-2,40,5);
+      g.fillStyle = '#ffcf4a'; g.fillRect(x-19,y-1,38*gun.hp/gun.maxHp,3);
+      g.font = '600 10px ui-monospace, Menlo'; g.fillText(t('{hp} HP · {time}s',{hp:Math.ceil(gun.hp),time:Math.ceil(gun.t)}),x,y-8);
+    }
     for (const e of raid.enemies) {
       if (e.dead || e.untargetable) continue;
       const hostile = e.state === 'hunt' || e.state === 'revealing' || e.state === 'static';
       const linked = e.isMimic && raid.humanLooking(e) && (e.linkT > 0 || e.outlineT > 0);
       if (!hostile && !linked && !(e.humanT > 0)) continue;
-      // Bars hang just over each creature's real height, the same table the Order cone uses.
+      // Bars hang just over each creature's real height, including a flying target and the Order cone.
       const top = (hostile ? bodyTop(e) : (e.fy || 0) + 1.9) + 0.25;
       if (!scene.toScreen(e.x, top, e.z, W, H, s)) continue;
       const x = s[0], y = s[1];
@@ -621,15 +626,15 @@ export class Hud {
           g.fillStyle = 'rgba(8,14,18,0.82)'; g.fillRect(x - width / 2, yy - 7, width, 14);
           g.fillStyle = e.kind === 'bellows' ? '#ffd09a' : '#b5e2ee'; g.fillText(label, x, yy);
         }
-        // Status pips: Suppression, Exposed, Mark, Order, Venom.
+        // Status pips: Suppression, Exposed, Mark, Order, Venom and bleeding.
         const st = e.st; let px = x - 14;
         const pip = (n, col) => { for (let i = 0; i < n; i++) { g.fillStyle = col; g.fillRect(px, y + 5, 4, 4); px += 6; } };
         if (st.supp > 0) pip(st.supp, '#5cd0ff');
         if (st.exposedT > 0) pip(1, '#ff5c84');
         if (st.markT > 0) pip(1, '#ffcf4a');
-        if (st.orderT > 0) { g.fillStyle = '#ffb83d'; g.beginPath(); g.moveTo(px, y + 4); g.lineTo(px + 6, y + 4); g.lineTo(px + 3, y + 10); g.fill(); px += 8; }
         if (st.venom > 0) pip(st.venom, '#8dff5a');
         if (st.plagueT > 0) pip(1, '#d966ff');
+        if (st.fray) pip(1, '#ff859b');
         if (st.bleedT > 0) pip(1, '#ff3b3b');
         // What a Wither Cloud would rupture from this host now.
         if (st.venom > 0 && p.classId === 'toxic') { g.font = '600 10px ui-monospace, Menlo'; g.fillStyle = '#c8ff9a'; g.textAlign = 'left'; g.fillText(String(Math.round(raid.rupturePreview(e))), px + 1, y + 7); g.textAlign = 'center'; }

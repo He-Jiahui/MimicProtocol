@@ -2,7 +2,7 @@
 // on death. Pure functions of the profile record; nothing here reads a raid in progress.
 
 import { CLASS_IDS, stackStat } from './data.js';
-import { CLASS_TREES, TREE_GATES } from './skill-data.js';
+import { CLASS_TREES, FIELD_PATTERNS, branchGate } from './skill-data.js';
 import { message } from '../i18n/index.js';
 
 export const CLASS_MAX_LEVEL = 20; // the demo's cap
@@ -31,11 +31,33 @@ export function raidXp({ level = 1, kills = 0, elites = 0, boss = false, extract
   return { ...parts, total: parts.level + parts.kills + parts.elites + parts.boss + parts.extract + parts.jobs };
 }
 
+// Operator service counts successful returns across classes. Derive it from the banked
+// extraction counter: old saves qualify and no second XP ledger can diverge from it.
+export const SERVICE_XP = 100;
+const SERVICE_EXTRACTS = [0, 1, 2, 4, 6, 9, 12, 16, 20, 25]; // starting curve
+export function operatorLevel(profile) {
+  const raw = profile.stats.extractions;
+  const count = Number.isFinite(raw) ? Math.max(0, Math.floor(raw)) : 0;
+  const next = SERVICE_EXTRACTS.findIndex((n) => n > count), max = next < 0;
+  const level = max ? SERVICE_EXTRACTS.length : next, base = SERVICE_EXTRACTS[level - 1];
+  return { level, max, total: Math.min(count, SERVICE_EXTRACTS.at(-1)) * SERVICE_XP,
+    xp: max ? 0 : (count - base) * SERVICE_XP, need: max ? 0 : (SERVICE_EXTRACTS[next] - base) * SERVICE_XP,
+    slots: Math.floor(level / 2) };
+}
+
 // ---- the class tree (doc 27 structure, doc 64 Package 7) ----
-// One point per level gained, up to level 17: 16 points, exactly enough for every branch with one
-// side of each pair. Knowing what a node does (the compiler) is kept apart from who may take it (here).
+// The established kits earn 16 points through class level 17. A trial kit earns one point
+// per level until all four optional slot modifications are affordable.
 export const TREE_LAST_LEVEL = 17;
-export const treePoints = (level) => Math.max(0, Math.min(level, TREE_LAST_LEVEL) - 1);
+export function treeLastLevel(id) {
+  const branches = CLASS_TREES[id];
+  if (!branches) return TREE_LAST_LEVEL;
+  // A retired branch cannot leave the operator earning points with nothing to buy.
+  const available = branches.reduce((n,b) => n + (b.enh ? 1 : 0) + (b.passive?.ranks || 0)
+    + (b.pair ? 1 : 0) + (b.tactics?.length || 0), 0);
+  return Math.min(TREE_LAST_LEVEL, 1 + available);
+}
+export const treePoints = (level, classId) => Math.max(0, Math.min(level, treeLastLevel(classId)) - 1);
 
 // Every node by its stable id, with its place: class, branch, kind, ranks, parent and pair sibling.
 export const TREE_NODES = {};
@@ -45,14 +67,15 @@ for (const [classId, branches] of Object.entries(CLASS_TREES)) {
       if (TREE_NODES[n.id]) throw new Error(`Duplicate tree node id: ${n.id}`);
       TREE_NODES[n.id] = { ...n, classId, branch, slot: b.slot, kind, ranks: n.ranks || 1, parent: null, sibling: null, ...extra };
     };
-    add(b.enh, 'enh');
-    b.pair.forEach((n, i) => add(n, 'pair', { parent: b.enh.id, sibling: b.pair[1 - i].id }));
-    add(b.passive, 'passive');
+    if (b.enh) add(b.enh, 'enh');
+    b.pair?.forEach((n, i) => add(n, 'pair', { parent: b.enh?.id || null, sibling: b.pair[1 - i].id }));
+    if (b.passive) add(b.passive, 'passive');
+    for (const n of b.tactics || []) add(n, 'tactic');
   });
 }
 // Canonical order: branch by branch, Enhancement, the pair, the passive. Taking nodes in this order
 // never needs a node that comes later.
-export const treeOrder = (classId) => CLASS_TREES[classId].flatMap((b) => [b.enh.id, ...b.pair.map((n) => n.id), b.passive.id]);
+export const treeOrder = (classId) => CLASS_TREES[classId].flatMap((b) => [b.enh, ...(b.pair || []), b.passive, ...(b.tactics || [])].filter(Boolean).map((n) => n.id));
 export const treeSpent = (alloc) => Object.values(alloc || {}).reduce((a, r) => a + r, 0);
 export function branchSpent(alloc) {
   const s = [0, 0, 0, 0];
@@ -76,7 +99,7 @@ export function treeIssue(classId, alloc, points = Infinity) {
   }
   const spent = branchSpent(alloc);
   for (let b = 1, earlier = spent[0]; b < spent.length; earlier += spent[b++]) {
-    if (spent[b] > 0 && earlier < TREE_GATES[b]) return { code: 'gate', branch: b, need: TREE_GATES[b], have: earlier };
+    if (spent[b] > 0 && earlier < branchGate(classId, b)) return { code: 'gate', branch: b, need: branchGate(classId, b), have: earlier };
   }
   const total = treeSpent(alloc);
   if (total > points) return { code: 'points', need: total, have: points };
@@ -123,6 +146,23 @@ export function treeRefund(classId, alloc, id, points) {
   if (cur > 1) next[id] = cur - 1; else delete next[id];
   return verdict(classId, next, points);
 }
+// Translate only known retired choices. Existing field-kit presets keep their allocation unchanged.
+export function migrateLoopTree(classId, tree) {
+  if (!tree || (classId !== 'summoner' && classId !== 'blade')) return tree;
+  const old = classId === 'summoner'
+    ? { quickRadio:'pinInk', twinOrder:'forkInk', post:'forwardSwap', escort:'rearSwap', longRelay:'partingSignal',
+        wideMarker:null, longToss:null, wideLane:null, fastRecall:null, overclock:null, packHop:null, longHop:null,
+        longPatrol:null, picket:null, closeWing:null, quickCall:null, secondPrint:null, benchTest:null }
+    : { carriedSpin:null, lastingPlates:null, longSentence:null, massSentence:null, withdraw:null, swiftSentence:null };
+  if (!Object.keys(tree).some(id => Object.hasOwn(old,id))) return tree;
+  if (classId === 'summoner' && Object.keys(tree).length === 4 && ['secondPrint','wideLane','post','benchTest'].every(id => tree[id] === 1)) return { ...FIELD_PATTERNS.summoner.tree };
+  const migrated = { ...tree };
+  for (const [id,to] of Object.entries(old)) if (Object.hasOwn(migrated,id)) {
+    if (to && migrated[id] > 0) migrated[to] = 1;
+    delete migrated[id];
+  }
+  return migrated;
+}
 // On load or after a level change: unknown or removed nodes, broken prerequisites, both sides of a
 // pair and points beyond the budget are dropped, which returns their points. What is kept is re-taken
 // in canonical order, so the result always validates.
@@ -146,7 +186,7 @@ export function cleanTree(classId, alloc, points) {
 // point at class levels 3, 6, 9, 12, 15 and 18, re-assignable in the hub. Only the free points are
 // stored; the starting split is the class's own.
 export const APTITUDES = ['handling', 'conditioning', 'systems'];
-export const PRIMARY = { rifleman: 'handling', blade: 'conditioning', summoner: 'systems', toxic: 'systems' };
+export const PRIMARY = { rifleman: 'handling', blade: 'conditioning', summoner: 'systems', toxic: 'systems', seamwright: 'conditioning', surveyor: 'handling' };
 export const TRAIN_LEVELS = [3, 6, 9, 12, 15, 18];
 export const trainingFree = (level) => TRAIN_LEVELS.filter((l) => level >= l).length;
 export const trainingBase = (classId) => Object.fromEntries(APTITUDES.map((a) => [a, a === PRIMARY[classId] ? 6 : 3]));
@@ -184,7 +224,7 @@ export function cleanClassRecord(classId, rec) {
   const base = rec && typeof rec === 'object' ? rec : {};
   const xp = Number.isFinite(base.xp) ? Math.min(XP_CAP, Math.max(0, Math.floor(base.xp))) : 0;
   const level = classLevel(xp).level;
-  return { ...base, xp, tree: cleanTree(classId, base.tree, treePoints(level)), train: cleanTrain(base.train, trainingFree(level)) };
+  return { ...base, xp, tree: cleanTree(classId, migrateLoopTree(classId,base.tree), treePoints(level, classId)), train: cleanTrain(base.train, trainingFree(level)) };
 }
 export function cleanClasses(classes) {
   const out = {};
@@ -192,8 +232,8 @@ export function cleanClasses(classes) {
   return out;
 }
 // What a class may spend: earned from its level, spent by its validated allocation.
-export function treeBudget(rec) {
-  const level = classLevel(rec.xp).level, earned = treePoints(level), spent = treeSpent(rec.tree);
+export function treeBudget(rec, classId) {
+  const level = classLevel(rec.xp).level, earned = treePoints(level, classId), spent = treeSpent(rec.tree);
   return { level, earned, spent, left: earned - spent };
 }
 

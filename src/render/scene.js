@@ -17,6 +17,7 @@ import { INST_FLOATS, SHAPE, SHAPE_COUNT, MAT } from '../sim/world.js';
 import { bodyEntry } from '../sim/gun.js';
 import { gunRaycast } from '../sim/gun-cover.js';
 import { SUB } from '../sim/emit.js';
+import { activeWing, aircraft, grenadePreview, sentrySite } from '../sim/switchyard.js';
 import { routeAhead } from '../sim/route.js';
 import { BROOD, webVisible } from '../sim/brood.js';
 import { exitInfo } from '../sim/jobs.js';
@@ -41,7 +42,7 @@ const MIMIC_COL = {
 };
 const SHELLED = new Set(['mite', 'skitter', 'brute', 'titan', 'matron']);
 // Combat remnants and calls (doc 64, Package 2): never in a loot colour.
-const ORDER_COL = [1, 0.72, 0.18], FRAGMENT_COL = [1, 0.35, 0.5];
+const FRAGMENT_COL = [1, 0.35, 0.5];
 // Height just above each revealed body (metres before scale), for markers that hang over it. A
 // Shrike's is over its base in the air (e.ay), so its bar and marks follow it up (bodyTop).
 export const BODY_TOP = { ...rosterTop, walker: 2.25, mite: 1.0, spitter: 2.6, skitter: 1.95, brute: 3.25, titan: 5.6, hollow: 2.2, mote: 3.45, lobber: 2.65, matron: 6.6, cyst: 3.3, dummy: 2.4, shrike: 1.6 };
@@ -557,6 +558,10 @@ export class Scene {
     if (p.dodgeT > this.dodgeMax || p.dodgeT <= 0) this.dodgeMax = Math.max(0.12, p.dodgeT);
     const dg = p.dodgeT > 0 ? 1 - p.dodgeT / this.dodgeMax : 0, dodging = p.dodgeT > 0 && this.dodgeMax > 0.1;
     let pitch = 0, roll = Math.sin(t * 45) * 0.12 * p.hurtT * 4, y = 0, crouch = 0.03, lean = moving ? 0.24 : 0.07 + Math.sin(t * 1.7) * 0.012, pivot = 0;
+    if (p.chain?.target) {
+      const phase = clamp(1 - (p.chain.due - raid.time) / p.chain.k.spacing, 0, 1);
+      y += Math.sin(phase * Math.PI) * 0.55; lean += 0.15;
+    }
     if (dodging) {
       if (id === 'rifleman') { pitch = dg * 6.283; pivot = 0.75; crouch = 0.3; lean = 0.9; y = -0.15 * Math.sin(dg * 3.14); }
       else if (id === 'blade') { pitch = 0.55; lean = 0.5; crouch = 0.12; }
@@ -708,6 +713,17 @@ export class Scene {
       this.seg(gx, gy - 0.03, gz + 0.08, gx, gy - 0.03, gz + 0.3, 0.095, P, [0.2, 0.18, 0.13], em, ARM, CYL);
       this.blob(gx, gy, gz + 0.63, 0.1, 0.1, 0.03, E, cc, 4);
       this.blob(gx, gy - 0.12, gz - 0.02, 0.04, 0.14, 0.06, P, dark, em, RUB, BOX);
+    } else if (id === 'seamwright' || id === 'surveyor') {
+      const field = id === 'seamwright', gx = R[0], gy = R[1], gz = R[2];
+      // Flat spool case or folding survey staff; a short driver or a long optical rail.
+      this.blob(0, by, bz - 0.07, field ? 0.38 : 0.19, field ? 0.30 : 0.48, 0.16, P, armor, em, ARM, BOX);
+      for (const k of [-1, 1]) {
+        if (field) this.seg(k * 0.10, by, bz - 0.15, k * 0.10, by, bz - 0.21, 0.075, P, dark, em, ARM, CYL);
+        else this.seg(k * 0.08, by - 0.37, bz - 0.14, k * 0.04, by + 0.36, bz - 0.14, 0.02, P, dark, em, ARM, CYL);
+      }
+      this.blob(gx, gy, gz + 0.13, 0.095, 0.10, field ? 0.30 : 0.46, P, dark, em, ARM, BOX);
+      this.seg(gx, gy, gz + 0.18, gx, gy, gz + (field ? 0.41 : 0.80), field ? 0.048 : 0.025, P, armor, em, ARM, CYL);
+      this.blob(gx, gy + 0.065, gz + 0.15, 0.036, 0.035, 0.12, E, cc, 2, 0, BOX);
     } else {
       // Twin tanks on the back, hoses to a sprayer with a glowing reservoir.
       for (const k of [-1, 1]) {
@@ -2037,6 +2053,32 @@ export class Scene {
       this.drawEnemy(g.e, t, smoothstep(0, 1, Math.min(1, g.t / Math.min(0.55, g.life * 0.6))) * (1 + Math.max(0, g.t - g.life * 0.6) * 0.8), g.side);
     }
     const cc = CLASSES[p.classId].color;
+    if (p.classId === 'summoner' && raid.mode !== 'hub' && raid.skillBuild && Number.isFinite(input.aimX + input.aimZ)) {
+      const site = sentrySite(raid,input), wing = activeWing(raid);
+      if (site) {
+        onFloor(site.x,site.z); this.ring(site.x,site.z,0.65,cc,1.6,0.86);
+        if (site.outgoing) { const g=site.outgoing; onFloor(g.x,g.z); this.ring(g.x,g.z,1.4,[1,0.42,0.17],2.8,0.8); }
+      }
+      const { x, z, paid, radius } = grenadePreview(raid,input);
+      onFloor(x,z);
+      if (paid) this.ring(x,z,radius,cc,1.8,0.97);
+      else for (let i=0;i<16;i++) this.ring(x,z,radius,cc,1.2,0.96,0,0.09,i*Math.PI/8);
+      if (wing) {
+        onFloor(wing.x,wing.z);
+        for (let i=0;i<wing.k.count;i++) {
+          const b=aircraft(wing,i,raid.time); this.begin(b.x,b.z,b.face);
+          this.blob(0,6,0,0.4,0.24,1.3,P,[0.21,0.26,0.3],0,ARM,SPHERE);
+          this.blob(0,6,0,1.5,0.09,0.35,P,[0.38,0.42,0.44],0,ARM,BOX);
+          this.blob(0,6,-0.8,0.13,0.12,0.2,E,cc,4);
+        }
+      }
+      for (const b of raid.bombs || []) {
+        const f=clamp((raid.time-b.start)/(b.end-b.start),0,1); this.by=0;
+        this.box(lerp(b.origin.x,b.x,f),lerp(b.fy+6,this.gy(b.x,b.z)+0.1,f*f),lerp(b.origin.z,b.z,f),0.25,0.5,0.25,0,E,cc,4,0,SPHERE);
+        onFloor(b.x,b.z); this.ring(b.x,b.z,b.k.radius,cc,2,0.95);
+      }
+    }
+    if (p.storm) { this.by=pY; this.ring(p.x,p.z,p.storm.k.radius,cc,1,0.96); }
     for (const s of raid.summons) {
       this.by = H ? s.fy ?? this.gy(s.x, s.z) : 0;
       if (s.kind === 'sentry') {
@@ -2047,16 +2089,7 @@ export class Scene {
         this.seg(0, 1.05, 0.25, 0, 1.05, 0.85, 0.04, P, [0.06, 0.06, 0.07], 0, ARM, CYL);
         this.blob(0, 1.2, 0, 0.1, 0.06, 0.1, E, cc, 6 + (s.buffT > 0 ? 6 : 0));
         this.ring(s.x, s.z, 0.9, cc, 0.9, 0.8, 0.04);
-        // The lane it holds: a faint sector out to its range and a chevron on the floor along the facing.
-        if (s.lane !== null) {
-          const ux = Math.cos(s.lane), uz = Math.sin(s.lane), k = s.post ? 1 : 0.55;
-          // The sector reads from above by its two edges and its far arc; the floor inside stays clear.
-          const R = s.shot.shotRange, h = s.shot.halfArc;
-          this.ring(s.x, s.z, R, cc, 0.5 * k, 0.975, 0.045 * k, h, s.lane);
-          for (const e2 of [-1, 1]) { const ex = Math.cos(s.lane + e2 * h), ez = Math.sin(s.lane + e2 * h); this.streak(s.x + ex * 1.2, 0.06, s.z + ez * 1.2, s.x + ex * R, 0.06, s.z + ez * R, 0.05, cc, 0.45 * k); }
-          this.streak(s.x + ux * 1.1, 0.08, s.z + uz * 1.1, s.x + ux * 3.2, 0.08, s.z + uz * 3.2, 0.07, cc, 1.4 * k);
-          for (const side of [-1, 1]) this.streak(s.x + ux * 3.2, 0.08, s.z + uz * 3.2, s.x + ux * 2.6 - uz * 0.45 * side, 0.08, s.z + uz * 2.6 + ux * 0.45 * side, 0.06, cc, 1.4 * k);
-        }
+
       } else {
         const y = 2.3 + Math.sin(t * 4 + s.id) * 0.15;
         this.box(s.x, y, s.z, 0.34, 0.16, 0.34, 0, P, [0.14, 0.15, 0.18], 0, ARM, SPHERE);
@@ -2202,6 +2235,14 @@ export class Scene {
         const gain = 2.2 + last;
         this.sprite(a.x,.085,a.z,a.r,(col[0]+last)*gain,(col[1]+last)*gain,(col[2]+last)*gain,FX.tell,life,0,a.angle || 0,a.half || 0);
         if (steady) this.ring(a.x, a.z, a.r, [1, 1, 1], 2.4, 0.95, 0, a.half || 0, a.angle || 0, 0.09);
+      } else if (a.kind === 'stitch' || a.kind === 'shelter' || a.kind === 'sightpost') {
+        const col = a.col, fade = Math.max(0, Math.min(1, a.life - a.t));
+        this.ring(a.x, a.z, a.r, col, (a.armed === false ? 0.5 : 1.4) * fade, 0.97, 0.09);
+        if (a.kind === 'sightpost') this.streak(a.x, 0, a.z, a.x, 1.4, a.z, 0.055, col, 2 * fade);
+        else for (let i = 0; i < 4; i++) { const an = i * Math.PI / 2;
+          const dx = Math.cos(an) * a.r, dz = Math.sin(an) * a.r;
+          this.streak(a.x + dx * 0.77, 0.06, a.z + dz * 0.77, a.x + dx, 0.06, a.z + dz, 0.05, col, 2 * fade);
+        }
       } else if (a.kind === 'cloud') {
         const col = a.col, fade = Math.min(1, (a.life - a.t) * 2, a.t * 4);
         this.ring(a.x, a.z, a.r, col, 0.8 * fade, 0.93, 0.1);

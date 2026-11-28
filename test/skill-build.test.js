@@ -14,21 +14,21 @@ const near = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-8,
 
 test('default kit timing and the M2 cooldowns of the class resources (doc 64 Package 2)', () => {
   const base = {
-    rifleman: [0.42, 5, 5, 40], blade: [0.3, 4, 4, 45],
-    summoner: [0.62, 3, 5, 40], toxic: [0.3, 5, 5, 45],
+    rifleman: [0.42, 5, 5, 24], blade: [0.3, 0, 4, 22],
+    summoner: [0.62, 3, 5, 26], toxic: [0.3, 5, 5, 20],
   };
   for (const [id, expected] of Object.entries(base)) {
     const { m1, m2, s, r } = compileSkills(id).slots;
     assert.deepEqual([m1.params.interval, m2.params.cd, s.params.cd, r.params.cd], expected);
-    assert.equal(m2.params.cost, undefined, `${id}: no M2 costs a resource`);
+    assert.equal(m2.params.cost, ({blade:20,summoner:40})[id]);
   }
   // Rates divide: gear's cooldown rate stops at +100%, Coolant resolves through stackStat.
   const inputs = { gear: { cdr: 120, aspd: 20 }, items: { coolant: 2, hair_trigger: 1 } };
   const blade = compileSkills('blade', inputs);
   near(blade.slots.m1.params.finisherInterval, 0.5 / 1.28);
-  near(blade.slots.m2.params.cd, 4 / (1 + 1 + stackStat(0.06, 2)));
-  blade.slots.m2.params.cd = 0;
-  near(compileSkills('blade', inputs).slots.m2.params.cd, 4 / (1 + 1 + stackStat(0.06, 2)));
+  near(blade.slots.s.params.cd, 4 / (1 + 1 + stackStat(0.06, 2)));
+  blade.slots.s.params.cd = 0;
+  near(compileSkills('blade', inputs).slots.s.params.cd, 4 / (1 + 1 + stackStat(0.06, 2)));
 });
 
 test('rail nodes: Broad Aperture widens the live shot once, Long Rail adds range a rank (doc 64 Package 7)', () => {
@@ -67,8 +67,8 @@ test('stacked items, distinct Aspects and event conditions pay the restated rule
   // An old profile piece with Max Charge and the retired Scavenger still loads.
   const gear = { ...gearStats(null), charge: 5, aspects: ['primed', 'primed', 'siphoning', 'second_wind', 'scavenger', 'overclocked'] };
   const raid = sandbox({ gear }), p = raid.player;
-  assert.equal(p.cells, 3, 'Primed starts the raid with every cell');
-  near(p.cdMax.r, 40 * 0.85); // Overclocked: -15% R cooldown
+  assert.equal(p.cells, 6, 'Primed starts the raid with every cell');
+  near(p.cdMax.r, 24 * 0.85); // Overclocked: -15% R cooldown
   p.cells = 1;
   raid.giveItem('hair_trigger', true);
   assert.equal(p.cells, 1, 'Primed does not refill on rebuild');
@@ -95,8 +95,8 @@ test('raid skill tooltip uses the same cooldown as the next cast and names no Ch
 
 test('doc 18 B variants are catalog entries, never executable tree choices', () => {
   const variants = {
-    rifleman: ['Rail Slug', 'Overwatch Mark'], blade: ['Blade Cyclone', 'Phantom Blades'],
-    summoner: ['Arc Pylon', 'Repair Swarm'], toxic: ['Rot Mines', 'Epidemic Bloom'],
+    rifleman: ['Rail Slug', 'Overwatch Mark'],
+    toxic: ['Rot Mines', 'Epidemic Bloom'],
   };
   for (const [id, names] of Object.entries(variants)) {
     assert.deepEqual(['m2', 'r'].map((slot) => PLANNED_VARIANTS[id][slot].name), names);
@@ -104,6 +104,7 @@ test('doc 18 B variants are catalog entries, never executable tree choices', () 
       assert.throws(() => compileSkills(id, { tree: { [variant.name]: 1 } }), /Invalid tree/);
     }
   }
+  assert.equal(PLANNED_VARIANTS.summoner,undefined); assert.equal(PLANNED_VARIANTS.blade,undefined);
   assert.deepEqual(PLANNED_VARIANTS.rifleman.m2.params, { windup: 0.6, weakSpotMul: 2 });
   assert.deepEqual(PLANNED_VARIANTS.toxic.r.params, { radius: 8, duration: 6 });
 });

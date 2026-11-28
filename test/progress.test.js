@@ -6,7 +6,7 @@ import { Raid } from '../src/sim/raid.js';
 import { makeTutorial } from '../src/sim/tutorial.js';
 import { CLASS_IDS } from '../src/sim/data.js';
 import * as P from '../src/sim/profile.js';
-import { CLASS_MAX_LEVEL, XP_CAP, xpToNext, xpForLevel, classLevel, raidXp } from '../src/sim/progress.js';
+import { CLASS_MAX_LEVEL, XP_CAP, operatorLevel, xpToNext, xpForLevel, classLevel, raidXp } from '../src/sim/progress.js';
 
 const city = generateWorld(20261125);
 const annex = generateWorld(20261125, { annex: true });
@@ -73,5 +73,38 @@ test('profile: a save from before class levels opens with every class at level 1
   // A damaged record is repaired on load rather than trusted.
   storage.store.set(P.PROFILE_KEY, JSON.stringify({ ...p, classes: { blade: { xp: -40 }, toxic: { xp: 'lots' } } }));
   const q = P.loadProfile(storage);
-  assert.deepEqual(CLASS_IDS.map((id) => q.classes[id].xp), [0, 0, 0, 0]);
+  assert.deepEqual(CLASS_IDS.map((id) => q.classes[id].xp), CLASS_IDS.map(() => 0));
+});
+
+test('operator levels follow only banked extractions, including old saves; loadouts never grant stats or unearned nodes', () => {
+  const p = P.newProfile(), storage = memory();
+  for (const outcome of ['dead', 'curfew']) {
+    const raid = new Raid({ world: city, classId: 'seamwright' });
+    raid.kills = 80; raid.player.credits = 200; raid.finish(outcome);
+    const d = P.applyRaidResult(p, raid.result);
+    assert.equal(d.operatorXp.gain, 0); assert.ok(d.classXp.gain > 0);
+  }
+  P.applyRaidResult(p, result({ mode: 'tutorial', outcome: 'extracted' }));
+  assert.equal(operatorLevel(p).total, 0);
+  assert.equal(P.saveLoadout(p, 0).ok, false);
+  const dep = P.deployment(p, 'seamwright');
+  const win = P.applyRaidResult(p, result({ classId: 'surveyor', outcome: 'extracted' }));
+  assert.deepEqual([win.operatorXp.from, win.operatorXp.level, win.operatorXp.gain, win.operatorXp.newSlot], [1, 2, 100, true]);
+  assert.deepEqual(P.deployment(p, 'seamwright'), dep, 'account level never enters the kit or stats');
+  P.setClass(p, 'seamwright'); P.takeNode(p, p.classId, 'trailSeam');
+  assert.ok(P.saveLoadout(p, 0).ok); P.resetTree(p, p.classId); P.setClass(p, 'blade');
+  P.saveProfile(storage, p); const restored = P.loadProfile(storage);
+  assert.ok(P.useLoadout(restored, 0).ok); assert.equal(restored.classId, 'seamwright');
+  assert.deepEqual(P.deployment(restored).tree, { trailSeam: 1 });
+  restored.loadouts[0].tree = { trailSeam: 99 }; assert.equal(P.useLoadout(restored, 0).ok, false);
+  assert.equal(P.saveLoadout(p, 1).ok, false);
+  const milestones = [0, 1, 2, 4, 6, 9, 12, 16, 20, 25];
+  for (const [i, extractions] of milestones.entries()) {
+    const level = operatorLevel({ stats: { extractions } });
+    assert.deepEqual([level.level, level.slots, level.total], [i + 1, Math.floor((i + 1) / 2), extractions * 100]);
+  }
+  assert.deepEqual(operatorLevel({ stats: { extractions: 26 } }), operatorLevel({ stats: { extractions: 25 } }));
+  const old = { ...p, stats: { ...p.stats, extractions: 16 } }; delete old.loadouts;
+  storage.setItem(P.PROFILE_KEY, JSON.stringify(old)); const migrated = P.loadProfile(storage);
+  assert.deepEqual([operatorLevel(migrated).level, operatorLevel(migrated).slots, migrated.loadouts], [8, 4, []]);
 });

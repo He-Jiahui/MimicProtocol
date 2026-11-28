@@ -1,0 +1,117 @@
+import { angleDiff, dist } from '../core/math.js';
+import { MELEE_UP, LOW_TOP } from './data.js';
+import { clearRoute } from './skill-movement.js';
+
+const pink = [1, 0.35, 0.5];
+const distance = (a,b) => dist(a.x,a.z,b.x,b.z);
+const visible = (raid,p,e) => raid.world.raycast(p.x,p.z,e.x,e.z,raid.bodyY(p)+1,raid.aimHeightOf(e),true,LOW_TOP) >= 1;
+const reachable = (raid,p,e,k) => raid.isTarget(e) && distance(p,e) <= k.range && raid.inReachY(e,raid.bodyY(p),MELEE_UP) && visible(raid,p,e);
+// Use the target's front, not a return point saved at cast. Repeated visits must change footing.
+function foothold(raid,p,e) {
+  const r = e.r + p.r + 0.12;
+  for (const off of [0, 0.75, -0.75, 1.3, -1.3]) {
+    const a = e.face + off, x = e.x + Math.cos(a)*r, z = e.z + Math.sin(a)*r;
+    if (dist(p.x,p.z,x,z) < p.r / 2 || !raid.sameLevel({x,z},e) || !clearRoute(raid.world,p,x,z,p.r)) continue;
+    return {x,z};
+  }
+  return null;
+}
+function firstTarget(raid,p,input,k) {
+  const dx = input.aimX-p.x, dz = input.aimZ-p.z, l = Math.hypot(dx,dz);
+  if (!l) return null;
+  const hits = raid.enemies.filter(e => {
+    if (e.dead || e.untargetable || !raid.inReachY(e,raid.bodyY(p),MELEE_UP)) return false;
+    const x = e.x-p.x, z = e.z-p.z, along = (x*dx+z*dz)/l;
+    return along >= 0 && distance(p,e) <= k.range && Math.abs(x*dz-z*dx)/l <= e.r && visible(raid,p,e);
+  }).sort((a,b) => distance(p,a)-distance(p,b));
+  const e = hits[0];
+  return e && raid.isTarget(e) && foothold(raid,p,e) ? e : null;
+}
+function nextTarget(raid,p,c) {
+  const heading = e => Math.abs(angleDiff(p.face, Math.atan2(e.z-p.z,e.x-p.x)));
+  return raid.enemies.filter(e => reachable(raid,p,e,c.k) && foothold(raid,p,e)).sort((a,b) =>
+    (c.visits.get(a.id) || 0) - (c.visits.get(b.id) || 0) || Number(b.st.exposedT > 0) - Number(a.st.exposedT > 0) || distance(p,a)-distance(p,b) || heading(a)-heading(b))[0];
+}
+function cue(raid,c,target) {
+  const p = raid.player;
+  c.from = { x:p.x, z:p.z, fy:raid.bodyY(p), r:p.r };
+  c.target = target; c.due = raid.time + c.k.spacing;
+  raid.emit({t:'ring', x:target.x,z:target.z,r:target.r+0.4,col:pink,life:c.k.spacing,k:3});
+}
+export function latchcut(raid,p,input,k) {
+  if (p.chain || p.momentum < k.cost) return false;
+  const target = firstTarget(raid,p,input,k);
+  if (!target) return false;
+  const c = p.chain = { k, left: Math.floor(p.momentum/k.cost), visits:new Map(), landings:0, echo:raid.asp.has('twinned') && p.momentum >= 100 };
+  cue(raid,c,target);
+}
+function pulse(raid,p,k) {
+  let hit = false;
+  raid.emit({t:'ring',x:p.x,z:p.z,r:k.radius,col:pink,life:0.22,k:3});
+  raid.forRadius(p.x,p.z,k.radius,e => {
+    if (!raid.isTarget(e) || !visible(raid,p,e)) return;
+    hit = true; raid.playerHit(e,k.damage,'skill',{melee:true});
+    if (e.dead) return;
+    if (!e.st.fray) e.st.fray = { next:raid.time + k.frayBeat };
+    e.st.fray.end = raid.time + k.frayTime;
+  },{up:MELEE_UP});
+  if (hit) raid.addMomentum(k.gain);
+}
+export function shearwake(raid,p,_input,k) {
+  p.storm = { k, next:raid.time + k.beat, end:raid.time + k.duration };
+  raid.setCd('r',k.cd); raid.sfx('ult'); pulse(raid,p,k);
+}
+function landCut(raid,p,c,e,site) {
+  const sx=c.from.x, sz=c.from.z, base=c.k.damage + c.k.perPoint*p.momentum, exposed=e.st.exposedT>0;
+  p.momentum -= c.k.cost; p.momT=raid.time;
+  p.x=site.x; p.z=site.z; raid.world.place(p); p.face=Math.atan2(e.z-p.z,e.x-p.x); p.swingT=0.2;
+  raid.emit({t:'beam',x:sx,z:sz,x2:p.x,z2:p.z,col:pink,life:0.18,w:0.22,k:4});
+  raid.emit({t:'slash',x:p.x,z:p.z,r:e.r+1.5,half:1.2,angle:p.face,col:pink}); raid.sfx('slash3');
+  const crits = c.echo ? new Map() : null;
+  raid.castCrits=crits;
+  raid.playerHit(e,base,'skill',{melee:true,m2:true,spend:exposed?'exposed':null});
+  raid.castCrits=null;
+  if (exposed) {
+    e.st.exposedT=0; raid.consume(e);
+    if (!c.fragment && raid.skillBuild.rules.fragment === 'ahead') { c.fragment=true; raid.dropFragment(e,e.x-p.x,e.z-p.z); }
+  }
+  if (c.echo) raid.after(0.3,() => {
+    if (!raid.isTarget(e) || p.dead) return;
+    raid.copyCrits=crits; raid.copying=true;
+    raid.playerHit(e,base*0.4,'skill',{melee:true,m2:true,spend:'exposed'});
+    raid.copying=false; raid.copyCrits=null;
+  });
+  c.visits.set(e.id,++c.landings); c.left--;
+  if (p.storm && raid.time < p.storm.end-1e-9) pulse(raid,p,p.storm.k);
+}
+export function tickBlade(raid,p) {
+  const c=p.chain, s=p.storm, now=raid.time+1e-9;
+  if (c && !c.target && !p.breakChain) {
+    const next = nextTarget(raid,p,c);
+    if (next) cue(raid,c,next); else p.chain = null;
+  } else if (c?.target) {
+    const e = c.target, site = reachable(raid,c.from,e,c.k) && foothold(raid,c.from,e);
+    if (!site || p.momentum < c.k.cost) {
+      // Return to the last paid footprint. A body moving or dying mid-leap cannot buy a slash.
+      if (raid.world.circleFree(c.from.x,c.from.z,p.r)) { p.x=c.from.x; p.z=c.from.z; raid.world.place(p); }
+      c.target = null;
+      if (!c.landings || p.momentum < c.k.cost) p.chain = null;
+    } else if (now >= c.due) {
+      landCut(raid,p,c,e,site); c.target = null;
+      if (!c.left || p.momentum < c.k.cost) p.chain = null;
+    } else {
+      const t = 1 - (c.due - raid.time) / c.k.spacing;
+      p.x = c.from.x + (site.x-c.from.x)*t; p.z = c.from.z + (site.z-c.from.z)*t;
+      raid.world.place(p); p.moving = true;
+    }
+  }
+  if (s) {
+    while (s.next < s.end-1e-9 && s.next <= now) { s.next += s.k.beat; pulse(raid,p,s.k); }
+    if (now >= s.end) p.storm=null;
+  }
+}
+export function tickFray(raid,e) {
+  const f=e.st.fray, k=raid.skillBuild.slots.r.params, now=raid.time+1e-9;
+  while (!e.dead && f.next <= now && f.next <= f.end+1e-9) { f.next+=k.frayBeat; raid.playerHit(e,k.frayDamage,'dot',{melee:true}); }
+  if (now >= f.end) e.st.fray=null;
+}

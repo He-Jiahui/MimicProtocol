@@ -120,7 +120,7 @@ export const ITEMS = {
   // looks human. The effects live in Raid.itemsOnHit, killEnemy and updateRunItems.
   static_coil: { name: 'Static Coil', rarity: 1, tag: 'Elemental', desc: '8% on a deliberate hit: lightning arcs to another revealed hostile in sight for 20' },
   venom_sac: { name: 'Venom Sac', rarity: 1, tag: 'DoT', desc: '+15% damage over time' },
-  overwatch: { name: 'Overwatch Node', rarity: 1, tag: 'Summon', desc: 'Summons last +15% longer, deal +10% damage' },
+  overwatch: { name: 'Overwatch Node', rarity: 1, tag: 'Summon', desc: 'Summon shots deal +10% damage. Item drones last +15% longer.' },
   hardlight: { name: 'Hardlight Barrier', rarity: 1, tag: 'Defense', desc: 'Barrier of 10% max health, returns after 8 s' },
   hive_core: { name: 'Hive Core', rarity: 3, tag: 'Summon', desc: '6% when a deliberate hit kills: a drone for 10 s' },
   mimic_heart: { name: 'Mimic Heart', rarity: 3, tag: 'Sustain', desc: 'A kill by a deliberate hit heals 1% and adds +0.5% damage (max +10%)' },
@@ -159,18 +159,26 @@ export const CLASSES = {
   },
   blade: {
     name: 'Blade', role: 'Melee blade', color: [1.0, 0.35, 0.5], css: '#ff5c84', hp: 135, speed: 6.9, dr: 0.2,
-    blurb: 'Cut to build momentum, open guards for plate fragments, and whirl through the pack.',
+    blurb: 'Cut to build momentum, open guards for plate fragments, and spend momentum on Latchcut landings inside Shearwake.',
     skills: SKILL_KITS.blade,
   },
   summoner: {
     name: 'Summoner', role: 'Summoner', color: [1.0, 0.8, 0.3], css: '#ffcf4a', hp: 100, speed: 6.1, dr: 0,
-    blurb: 'Post carried sentries on lanes, call radio Orders with grenades, hop to turn the guns.',
+    blurb: 'Walk to recover Reserve Power. Post guns to build Radio, then call bombing passes to fund the next gun.',
     skills: SKILL_KITS.summoner,
   },
   toxic: {
     name: 'Toxic Handler', role: 'Damage over time', color: [0.55, 1.0, 0.35], css: '#8dff5a', hp: 105, speed: 6.2, dr: 0,
     blurb: 'Spit Venom on a host, rupture it with Wither Cloud, or move it through the pack with Plague Burst.',
     skills: SKILL_KITS.toxic,
+  },
+  seamwright: {
+    name: 'Seamwright', role: 'Close trap setter', color: [0.37, 0.91, 0.78], css: '#60e8c7', hp: 122, speed: 6.2, dr: 0,
+    blurb: 'Recover ferrules with close shots. Stitch a doorway, retrieve unused traps, or turn the line into shelter.', skills: SKILL_KITS.seamwright,
+  },
+  surveyor: {
+    name: 'Offset Reader', role: 'Mobile survey specialist', color: [0.79, 0.66, 1], css: '#c9a8ff', hp: 104, speed: 6.6, dr: 0,
+    blurb: 'Move between sightlines to log bearings. Spend them on a rolling volley and set up a second firing position.', skills: SKILL_KITS.surveyor,
   },
 };
 export const CLASS_IDS = Object.keys(CLASSES);
@@ -205,7 +213,7 @@ export const GEAR_AFFIXES = {
   credits: { label: 'Credits', lo: 5, hi: 12, unit: '%' },
   // Retired with Charge: never rolled again; old pieces still show it and it does nothing.
   charge: { label: 'Max Charge (no effect)', lo: 5, hi: 12, unit: '', retired: true },
-  // Cells, momentum, radio recovery or Venom duration, by class (doc 64, Package 2).
+  // Cells, momentum, Reserve Power or Venom duration, by class (doc 64, Package 2).
   cgain: { label: 'Class resource gain', lo: 6, hi: 14, unit: '%' },
   spend: { label: 'M2 damage', lo: 5, hi: 11, unit: '%' },
 };
@@ -214,7 +222,7 @@ export const AFFIX_COUNT = [0, 1, 2, 3, 3];
 // Aspects: one fixed rule on Rare or better gear, by slot, restated against the class
 // resources (doc 64, Package 2). Old pieces keep their Aspect and get the new rule.
 export const ASPECTS = {
-  twinned: { slot: 'weapon', name: 'Twinned', desc: 'An M2 cast at full class resource repeats at 40% power' },
+  twinned: { slot: 'weapon', name: 'Twinned', desc: 'At full M2 resource, repeat the cast at 40% power. Latchcut echoes its slashes; a sentry echoes its first shot without adding a gun.' },
   siphoning: { slot: 'weapon', name: 'Siphoning', desc: 'Kills pay a small class resource tick',
     effects: [{ type: 'trigger', event: 'kill', action: 'resource', value: 1 }] },
   rending: { slot: 'weapon', name: 'Rending', desc: 'Each Consume deals 25 damage to enemies within 2.5 m' },
@@ -224,7 +232,7 @@ export const ASPECTS = {
   // -15% R cooldown, entered as a rate: base / (1 + 0.15 / 0.85) = 0.85 x base on its own.
   overclocked: { slot: 'head', name: 'Overclocked', desc: '-15% R cooldown',
     effects: [{ type: 'stat', key: 'rRate', add: 0.15 / 0.85 }] },
-  primed: { slot: 'head', name: 'Primed', desc: 'Start the raid with the class resource full',
+  primed: { slot: 'head', name: 'Primed', desc: 'Start with your M2 resource full. For a Summoner this fills Reserve Power only.',
     effects: [{ type: 'trigger', event: 'start', action: 'fill' }] },
   // Sensor headgear (doc 63): a longer trace from a scan already made, paid for with a slower next one.
   tracer: { slot: 'head', name: 'Tracer', desc: 'A scan outlines contacts for 4 s longer; the next scan takes 2 s longer to ready' },

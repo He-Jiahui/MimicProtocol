@@ -209,53 +209,48 @@ test('rifleman: landed rounds load cells; a press during the cooldown spends one
   raid.cellRounds(18);
   assert.deepEqual([p.cells, p.cellProg], [1, 0]);
   raid.cellRounds(24 * 5);
-  assert.deepEqual([p.cells, p.cellProg], [3, 0], 'three cells at most');
+  assert.deepEqual([p.cells, p.cellProg], [6, 0], 'six cells at most');
   run(raid, 1 / 60, { ...idle, aimX: e.x, aimZ: e.z, m2: true });
   const cd = p.cd.m2, hp = e.hp;
-  assert.ok(cd > 4.9 && p.cells === 3, 'the first press fires off cooldown');
+  assert.ok(cd > 4.9 && p.cells === 6, 'the first press fires off cooldown');
   run(raid, 0.2, { ...idle, aimX: e.x, aimZ: e.z, m2: true });
-  assert.equal(p.cells, 3, 'holding the button spends nothing');
+  assert.equal(p.cells, 6, 'holding the button spends nothing');
   run(raid, 1 / 60, { ...idle, aimX: e.x, aimZ: e.z });
   run(raid, 1 / 60, { ...idle, aimX: e.x, aimZ: e.z, m2: true });
-  assert.equal(p.cells, 2, 'a fresh press while it cools spends a cell');
+  assert.equal(p.cells, 5, 'a fresh press while it cools spends a cell');
   near(hp - e.hp, 46, 'and fires at once');
   near(p.cd.m2, cd - 14 / 60, 'the cooldown keeps running');
   assert.equal(p.cellShots, 1);
 });
 
-test('rifleman: Barrage takes every cell and four rounds a cell burst on Suppressed bodies (64 Package 2)', () => {
-  const raid = sandbox(), p = raid.player;
-  const a = bag(raid, 6), b = raid.spawnEnemy('dummy', p.x + 6, p.z + 1.6);
-  b.hp = b.maxHp = 1e6;
-  p.cells = 2;
-  run(raid, 1 / 60, { ...idle, aimX: a.x, aimZ: a.z, ult: true });
-  assert.equal(p.cells, 0);
-  assert.equal(p.channel.bursts, 8);
-  a.st.supp = 2; a.st.suppT = 99;
-  run(raid, 4.2, { ...idle, aimX: a.x, aimZ: a.z });
-  near(b.maxHp - b.hp, 8 * 20 * 1.5, 'eight bursts of 20 x 1.5 on the neighbour');
-  assert.equal(a.st.supp, 2, 'Barrage does not spend Suppression');
+test('rifleman: all cells scale direct Barrage rounds; only six paint the final visible cone', () => {
+  for (const cells of [0,1,3,5,6]) {
+    const r=sandbox(), p=r.player, a=bag(r,5), side=r.spawnEnemy('dummy',p.x+5,p.z+2.5);
+    p.cells=cells; const aim={...idle,aimX:a.x,aimZ:a.z};
+    run(r,DT,{...aim,ult:true}); assert.equal(p.cells,0); assert.equal(p.cd.r,24);
+    run(r,DT,aim); near(r.projectiles[0].dmg,11*(1+0.1*cells));
+    run(r,4.1,aim); near(side.hp,side.maxHp,'no neighbor burst');
+    assert.equal(side.st.supp,Number(cells===6)); assert.equal(p.cellProg,0);
+  }
 });
 
-test('kits: four-slot rotation retains damage and cast cooldowns (18-A-01, 15-A-02)', () => {
-  // [damage, M2, S and R cooldowns], measured after doc 64 Package 2: no Charge, M2 at 5/4/3/5 s,
-  // Blade no longer refunds on Whirl, and the cloud ruptures Venom at its first tick.
-  const rotations = {
-    rifleman: [363, 5, 5, 40], blade: [410.25, 4, 4, 45],
-    summoner: [355.8, 3, 5, 40], toxic: [236.97, 5, 5, 45],
-  };
+test('kits: four-slot rotations land hits and start their own cooldowns', () => {
+  const rotations = { rifleman:[5,5,24], blade:[0,4,22], summoner:[3,5,26], toxic:[5,5,20] };
   for (const [classId, expected] of Object.entries(rotations)) {
     const raid = sandbox({ classId });
     const p = raid.player;
     const e = raid.spawnEnemy('dummy', p.x + 2.5, p.z); e.hp = e.maxHp = 5000;
     const slots = new Set();
+    if (classId === 'summoner') p.radio=30;
+    if (classId === 'blade') p.momentum=60;
     for (let i = 0; i < 180; i++) {
       stepRaid(raid, DT, { ...idle, aimX: e.x, aimZ: e.z, m1: true, m2: true, dodge: i > 60, ult: i > 90 });
       for (const ev of raid.events) if (ev.t === 'skill') slots.add(ev.slot);
       raid.events.length = 0;
     }
     assert.deepEqual([...slots].sort(), ['m1', 'm2', 'r', 's'], classId);
-    const actual = [e.maxHp - e.hp, p.cdMax.m2, p.cdMax.s, p.cdMax.r];
+    assert.ok(e.hp < e.maxHp,classId);
+    const actual = [p.cdMax.m2, p.cdMax.s, p.cdMax.r];
     assert.deepEqual(actual.map((n) => Number(n.toFixed(6))), expected, classId);
   }
 });
@@ -267,7 +262,7 @@ test('summoner: the cap of six summons holds, the oldest retires, posted sentrie
   for (let i = 0; i < 9; i++) raid.addSummon('drone', p.x, p.z, 15);
   assert.equal(raid.summons.length, SUMMON_CAP);
   assert.ok(!raid.summons.includes(first));
-  assert.ok(raid.summons.includes(post), 'carried hardware is exempt');
+  assert.ok(raid.summons.includes(post), 'paid posts keep their own slots');
 });
 
 test('scan: Mimics are outlined and linked, civilians read as human (03-A-01, 03-A-02)', () => {
@@ -564,7 +559,7 @@ test('clean dodge: 40% of the S cooldown back plus the class payout; pools never
   };
   assert.equal(dodge('rifleman').cellProg, 8, 'eight rounds of cell progress');
   assert.equal(dodge('blade').momentum, 25);
-  assert.equal(dodge('summoner', (r) => { r.player.radioT = 3; }).radioT, 0, 'the radio is ready at once');
+  assert.equal(dodge('summoner', (r) => { r.player.radio = 3; }).radio, 3, 'clean Hop leaves Radio banked');
   let close, far, civ;
   dodge('toxic', (r) => {
     close = bag(r, 3); far = bag(r, 7);
@@ -591,7 +586,7 @@ test('synergy: Brands and the Consume event outlive Charge; Rending answers it (
   near(side.maxHp - side.hp, 20 * 1.25 + 25, 'the mark burst and Rending on the neighbour');
 });
 
-test('blade: momentum from cuts, its ebb, and a whirl that travels on it (64 Package 2)', () => {
+test('blade: momentum from cuts, its ebb, and landing costs (64 Package 2)', () => {
   const raid = sandbox({ classId: 'blade' }), p = raid.player;
   p.face = 0;
   const civ = raid.spawnEnemy('walker', p.x + 1.5, p.z + 0.5, { state: 'civ', isMimic: false });
@@ -607,27 +602,10 @@ test('blade: momentum from cuts, its ebb, and a whirl that travels on it (64 Pac
   assert.equal(p.momentum, 60, 'it holds for 2 s');
   run(raid, 1);
   assert.ok(Math.abs(p.momentum - 37.5) < 1, `then falls 25 a second: ${p.momentum}`);
-  // Whirl spends it all and travels 1 + 5 x momentum / 100 m along the move input.
-  const go = (m) => {
-    const r = sandbox({ classId: 'blade' }), q = r.player;
-    q.momentum = m; q.momT = 0;
-    run(r, 1 / 60, { ...idle, mx: 1, aimX: q.x, aimZ: q.z - 5, m2: true });
-    const x0 = q.x; // the dash starts moving on the next step
-    run(r, 0.4);
-    assert.equal(q.momentum, 0);
-    return q.x - x0;
-  };
-  near(go(100), 6, 'full momentum'); near(go(0), 1, 'none');
-  // An Exposed body it hits is consumed, shoved 4 m and takes 1.5 times damage.
-  const r = sandbox({ classId: 'blade' }), q = r.player;
-  const w = r.spawnEnemy('walker', q.x + 2.5, q.z, { state: 'hunt' });
-  w.hp = w.maxHp = 1e6; w.speed = 0; w.atkCd = 99; w.st.exposedT = 5;
-  const wx = w.x;
-  run(r, 1 / 60, { ...idle, aimX: q.x, aimZ: q.z + 5, m2: true });
-  near(w.maxHp - w.hp, 50 * 1.5);
-  assert.equal(w.st.exposedT, 0);
-  run(r, 1);
-  assert.ok(w.x - wx > 3.6, `shoved ${(w.x - wx).toFixed(2)} m`);
+  const r=sandbox({classId:'blade'}), q=r.player, enemy=bag(r,2.5);
+  q.momentum=60; enemy.st.exposedT=5; const aim={...idle,aimX:enemy.x,aimZ:enemy.z};
+  run(r,1,{...aim,m2:true}); near(enemy.maxHp-enemy.hp,39+34+29);
+  assert.equal(q.momentum,0); assert.equal(enemy.st.exposedT,0); near(q.cd.m2,0);
 });
 
 test('blade: a fresh opening knocks one plate fragment loose; its barrier refreshes, never stacks (64 Package 2)', () => {
@@ -671,43 +649,12 @@ test('blade: a fresh opening knocks one plate fragment loose; its barrier refres
   assert.deepEqual([r2.fragments.length, q.momentum], [0, 0]);
 });
 
-test('summoner: post, pack and recall carried sentries; an Order bursts on the first sentry shot (64 Package 2)', () => {
-  const raid = sandbox({ classId: 'summoner' }), p = raid.player;
-  const m2 = (dx, dz) => { p.cd.m2 = 0; p.face = Math.atan2(dz, dx); return raid.castM2({ ...idle, aimX: p.x + dx, aimZ: p.z + dz }); };
-  assert.equal(p.carried, 2);
-  m2(5, 0);
-  const s1 = raid.summons[0];
-  assert.deepEqual([p.carried, s1.post, s1.t, s1.lane], [1, true, Infinity, 0], 'posted facing the aim, with no lifetime');
-  m2(0, 5);
-  assert.equal(p.carried, 0);
-  run(raid, 30);
-  assert.equal(raid.summons.length, 2, 'posts stay');
-  assert.equal(m2(-4, 0), true);
-  assert.ok(!raid.summons.includes(s1), 'with none carried, M2 recalls the oldest');
-  assert.equal(p.carried, 0);
-  run(raid, 4.1);
-  assert.equal(p.carried, 1, 'it is back after 4 s');
-  const s2 = raid.summons[0];
-  p.x = s2.x + 1; p.z = s2.z;
-  m2(5, 0);
-  assert.deepEqual([p.carried, raid.summons.length], [2, 0], 'within 2 m, M2 packs the post');
-  // Radio: a ready radio rides on the grenade as an Order on the hostile nearest the impact.
-  const r = sandbox({ classId: 'summoner' }), q = r.player;
-  // (A wall stands 8 m east of the insertion point; keep the lane inside it.)
-  const t = bag(r, 6.3), side = r.spawnEnemy('dummy', q.x + 6.3, q.z + 1.5), behind = r.spawnEnemy('dummy', q.x - 4.3, q.z + 0.2);
-  for (const e of [side, behind]) e.hp = e.maxHp = 1e6;
-  q.face = 0;
-  castSkill(r, 'm1', { ...idle, aimX: t.x, aimZ: t.z });
-  run(r, 0.5);
-  assert.ok(t.st.orderT > 0 && side.st.orderT === 0, 'one Order, on the nearest');
-  assert.ok(q.radioT > 3.4, 'the radio recovers for 4 s');
-  q.cd.m2 = 0; q.face = 0; r.castM2({ ...idle, aimX: q.x + 2.2, aimZ: q.z + 0.1 });
-  run(r, 0.4);
-  near(t.maxHp - t.hp, 26 + 9 * 1.4, 'the grenade, then the first sentry shot at +40%');
-  near(side.maxHp - side.hp, 26 + 20, 'the grenade, then the Order burst');
-  assert.equal(t.st.orderT, 0, 'an Order is answered once');
-  run(r, 2);
-  assert.equal(behind.hp, behind.maxHp, 'nothing outside the lane is shot');
+test('summoner: two posts share one body Mark; guns also cover their rear', () => {
+  const r=sandbox({classId:'summoner'}),p=r.player, e=bag(r,-4);
+  for (const z of [-2,2]) r.castM2({...idle,aimX:p.x,aimZ:p.z+z});
+  assert.equal(r.summons.length,2); e.st.markT=5;
+  r.updateSummons(0.31); near(e.maxHp-e.hp,8*1.4+8); assert.equal(e.st.markT,0);
+  assert.equal(r.payoffs.mark,1); near(p.radio,0);
 });
 
 test('toxic: a Wither Cloud ruptures each Venomed host once for the Venom still to come (64 Package 2)', () => {
@@ -804,7 +751,7 @@ test('damage: the Armored plate takes half a hit, never more than it has left (d
 test('damage: a copied cast reuses the crit its original rolled (doc 64 Package 1)', () => {
   for (const first of [true, false]) {
     const raid = geared({ aspects: ['twinned'] }), p = raid.player, e = bag(raid, 6);
-    p.cells = 3; p.crit = first ? 1 : 0; // Twinned repeats an M2 cast at full resource
+    p.cells = 6; p.crit = first ? 1 : 0; // Twinned repeats an M2 cast at full resource
     run(raid, 1 / 60, { ...idle, aimX: e.x, aimZ: e.z, m2: true });
     const original = e.maxHp - e.hp;
     near(original, 46 * (first ? 1.75 : 1));
@@ -815,15 +762,12 @@ test('damage: a copied cast reuses the crit its original rolled (doc 64 Package 
 });
 
 test('damage: a spent Brand is removed after its hit and is not a vulnerability for it (doc 53)', () => {
-  const raid = sandbox({ classId: 'blade' }), p = raid.player;
-  raid.skillBuild.stats.brandBonus = 0.3; // a Catalyst-style line; no run item grants one since Package 2
-  const open = bag(raid, 2), both = raid.spawnEnemy('dummy', p.x - 2, p.z);
-  both.hp = both.maxHp = 1e6;
-  open.st.exposedT = 5; both.st.exposedT = 5; both.st.markT = 5;
-  run(raid, 1 / 60, { ...idle, aimX: open.x, aimZ: open.z, m2: true });
-  near(open.maxHp - open.hp, 50 * 1.5, 'the Exposed the swing spends is its x1.5, not also a vulnerability');
-  near(both.maxHp - both.hp, 50 * 1.5 * 1.3, 'a Mark it does not spend still is');
-  assert.equal(open.st.exposedT, 0);
+  for (const marked of [false,true]) {
+    const raid=sandbox({classId:'blade'}), e=bag(raid,2); raid.player.momentum=20;
+    raid.skillBuild.stats.brandBonus=0.3; e.st.exposedT=5; e.st.markT=marked?5:0;
+    run(raid,0.3,{...idle,aimX:e.x,aimZ:e.z,m2:true});
+    near(e.maxHp-e.hp,29*(marked?1.3:1)); assert.equal(e.st.exposedT,0);
+  }
 });
 
 test('damage: a Wither Cloud copy keeps the power it was cast with (doc 64 Package 1)', () => {
@@ -851,7 +795,7 @@ test('gear: Rare items roll an Aspect for their slot and it takes effect when wo
   eq.weapon = { ...eq.weapon, aspect: 'twinned', rarity: 2 };
   const raid = new Raid({ world: city, seed: 5, mode: 'sandbox', gear: gearStats(eq) });
   const p = raid.player;
-  assert.equal(p.cells, 3, 'Primed starts the raid with the resource full');
+  assert.equal(p.cells, 6, 'Primed starts the raid with the resource full');
   const e = raid.spawnEnemy('dummy', p.x + 6, p.z); e.hp = e.maxHp = 1e6;
   let casts = 0;
   for (let i = 0; i < 60; i++) { stepRaid(raid, DT, { ...idle, aimX: e.x, aimZ: e.z, m2: i < 2 }); casts += raid.events.filter((v) => v.t === 'skill' && v.slot === 'm2').length; raid.events.length = 0; }

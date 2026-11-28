@@ -135,7 +135,13 @@ const game = {
     this.buildSettingsUI();
     $('tooltip').classList.add('hidden');
     if (this.state === 'title') showTitle(this);
-    if (this.state === 'hub') { if (this.profile.pendingLift) showLift(this); else if (this.hubView === 'barracks' && this.hubPanel) showBarracks(this); else if (this.hubPanel && this.hubPanel !== 'lift') showStation(this, this.hubPanel); this.refreshHub(); }
+    if (this.state === 'hub') {
+      // Restoring a different kit rebuilds the hall and clears the screen; reopen its panel afterward.
+      this.refreshHub();
+      if (this.profile.pendingLift) showLift(this);
+      else if (this.hubView === 'barracks' && this.hubPanel) showBarracks(this);
+      else if (this.hubPanel && this.hubPanel !== 'lift') showStation(this, this.hubPanel);
+    }
     if (this.raid) this.hud.refreshLanguage();
   },
   resetProfile() {

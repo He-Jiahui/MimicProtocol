@@ -177,22 +177,25 @@ export function updateHorde(raid, dt) {
 }
 
 export function hordeStrike(raid, e) {
-  const p = raid.player;
+  const p = e.postTarget || raid.player;
   if (e.kind === 'mote') {
     // Beam along the line locked at the start of the charge: sidestep it.
     const ax = e.aimX - e.x, az = e.aimZ - e.z, l2 = ax * ax + az * az;
-    const t = clamp(((p.x - e.x) * ax + (p.z - e.z) * az) / l2, 0, 1);
-    let hit = Math.hypot(e.x + ax * t - p.x, e.z + az * t - p.z) < 0.9;
-    const w = raid.world;
-    if (w.hasHeight) {
-      // The beam runs from the Mote's eye toward the floor at its aim point; the ground cuts it
-      // short (walls never did, and still do not).
-      const y0 = raid.bodyY(e) + 2.3, y1 = w.floorAt(e.aimX, e.aimZ) + 1.2, cut = w.raycast(e.x, e.z, e.aimX, e.aimZ, y0, y1, false), y = y0 + (y1 - y0) * t, f = raid.bodyY(p);
-      hit = hit && t <= cut && y >= f - 0.4 && y <= f + 2.4;
-      raid.emit({ t: 'beam', x: e.x, y: y0, z: e.z, x2: e.x + ax * cut, y2: y0 + (y1 - y0) * cut, z2: e.z + az * cut, col: [0.4, 0.9, 1], life: 0.25, w: 0.3, k: 7 });
-    } else raid.emit({ t: 'beam', x: e.x, y: 2.3, z: e.z, x2: e.aimX, z2: e.aimZ, col: [0.4, 0.9, 1], life: 0.25, w: 0.3, k: 7 });
+    const w = raid.world, y0 = raid.bodyY(e) + 2.3, y1 = w.floorAt(e.aimX,e.aimZ) + 1.2;
+    const cut = w.hasHeight ? w.raycast(e.x,e.z,e.aimX,e.aimZ,y0,y1,false) : 1;
+    const hit = body => {
+      const t = clamp(((body.x-e.x)*ax + (body.z-e.z)*az) / l2, 0, 1);
+      const y = y0 + (y1-y0)*t, floor = raid.bodyY(body);
+      return t <= cut && Math.hypot(e.x+ax*t-body.x,e.z+az*t-body.z) < 0.9
+        && (!w.hasHeight || (y >= floor-0.4 && y <= floor+2.4));
+    };
+    raid.emit({ t: 'beam', x: e.x, y: y0, z: e.z, x2: e.x + ax*cut, y2: y0 + (y1-y0)*cut, z2: e.z + az*cut, col: [0.4, 0.9, 1], life: 0.25, w: 0.3, k: 7 });
     raid.sfx('rail', e.x, e.z);
-    if (hit) raid.damagePlayer(e.dmg, e.x, e.z);
+    if (hit(raid.player)) raid.damagePlayer(e.dmg,e.x,e.z);
+    for (let i = raid.summons.length - 1; i >= 0; i--) {
+      const gun = raid.summons[i];
+      if (gun.post && hit(gun)) raid.damagePost(gun,e.dmg);
+    }
     return true;
   }
   if (e.kind === 'lobber') {

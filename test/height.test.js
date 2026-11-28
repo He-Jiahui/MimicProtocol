@@ -232,36 +232,16 @@ test('height: a cursor placed well beyond a target on lower ground still meets i
   for (let i = 0; i < 20; i++) { stepRaid(raid, DT, aim); for (const pr of raid.projectiles) if (pr.z < Z + 15) assert.ok(pr.y >= w.floorAt(pr.x, pr.z) + 1.29, `above the ground at ${pr.z.toFixed(1)}`); }
 });
 
-test('height: Execution blinks only where a walk could go; a drop it takes costs the fall', () => {
-  const { w, Y } = yard();
-  const execute = (px, pz, ex, ez) => {
-    const raid = new Raid({ world: w, seed: 3, mode: 'sandbox', classId: 'blade' }), p = raid.player;
-    p.x = px; p.z = pz; raid.world.place(p); p.crit = 0;
-    const e = raid.spawnEnemy('dummy', ex, ez); e.hp = e.maxHp = 1e6; e.st.exposedT = 5;
-    const hp = p.hp;
-    castSkill(raid, 'r', idle);
-    run(raid, 1);
-    return { p, struck: e.hp < 1e6, lost: (hp - p.hp) / p.maxHp };
-  };
-  // From the street at the foot of the face, a Husk up on the terrace: no blink up the face.
-  const up = execute(X + 3.5, Z + 20.5, X + 3.5, Z + 12.5);
-  assert.equal(up.p.fy, 0, 'still in the street');
-  assert.ok(up.p.z > Z + 16, `held below the face (${up.p.z.toFixed(1)})`);
-  assert.equal(up.struck, false, 'and the cut falls short');
-  // From the terrace over a plain edge to the street below: refused too.
-  const off = execute(X + 12.5, Z + 13.5, X + 12.5, Z + 20.5);
-  assert.equal(off.p.fy, 4);
-  assert.equal(off.struck, false);
-  // Across the east drop cell it goes, and lands 4 m down with the usual 15%.
-  const drop = execute(Y.drop.x - 3, Y.drop.z, Y.drop.x + 4, Y.drop.z);
-  assert.equal(drop.p.fy, 0, 'down in the street');
-  assert.equal(drop.struck, true);
-  assert.ok(Math.abs(drop.lost - 0.15) < 1e-9, `a 4 m drop (${drop.lost})`);
-  // On one level nothing changes: it reaches and strikes.
-  const flat = execute(X + 10.5, Z + 12.5, X + 10.5, Z + 5.5);
-  assert.equal(flat.p.fy, 4);
-  assert.ok(flat.p.z < Z + 8, 'it blinked across the terrace');
-  assert.equal(flat.struck, true);
+test('height: Latchcut refuses a terrace face or unsafe drop without paying; a level approach lands', () => {
+  const { w } = yard();
+  for (const [from,to,ok] of [[16.8,14.3,false],[14.3,16.8,false],[11.5,9,true]]) {
+    const r = new Raid({world:w,mode:'sandbox',classId:'blade'}), p=r.player;
+    p.x=X+10.5; p.z=Z+from; w.place(p); p.momentum=20;
+    const e=r.spawnEnemy('dummy',p.x,Z+to); e.hp=e.maxHp=1000;
+    assert.equal(r.castM2({...idle,aimX:e.x,aimZ:e.z}),ok);
+    run(r,0.3);
+    assert.equal(e.hp<1000,ok); assert.equal(p.momentum,ok?0:20); assert.equal(p.hp,p.maxHp);
+  }
 });
 
 test('height: a blast does not reach a terrace; what lies on another level is not worked from below', () => {

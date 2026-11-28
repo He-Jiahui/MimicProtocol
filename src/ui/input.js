@@ -125,21 +125,35 @@ export class Input {
       c.yaw += turn; c.pitch = -clampElevation(-c.pitch - tilt);
       // Shoot using this frame's look, even when the trigger and stick moved together.
       if (c.yaw !== oldYaw || c.pitch !== oldPitch) scene.updateCamera(raid, s, 0, innerWidth / innerHeight);
-    } else {
-      if (this.wheel) c.dist = clamp(c.dist + this.wheel * 3, 24, 54);
-      if (this.touchMode || this.stickLook) {
-        const speed = 1.5 * Math.min(innerWidth, innerHeight) * dt;
-        ndcX = this.planCursor.x = clamp(this.planCursor.x + lx * speed / innerWidth, -0.98, 0.98);
-        ndcY = this.planCursor.y = clamp(this.planCursor.y - ly * speed / innerHeight, -0.98, 0.98);
-      } else { this.planCursor.x = ndcX; this.planCursor.y = ndcY; }
-    }
+    } else if (this.wheel) c.dist = clamp(c.dist + this.wheel * 3, 24, 54);
+    const manual = ['summoner','blade','toxic','rifleman'].includes(raid.player.classId);
+    if (!shoulder && this.touchMode && manual && raid.skillBuild && !raid.driving) {
+      // Project the chosen ground point under the stick. Short deflections can rebuild a near
+      // footprint; long ones can lead a runner without snapping onto the runner's body.
+      const p = raid.player, d = this.touch.direction, slots = raid.skillBuild.slots;
+      const range = (slots.r.params.range || slots.m1.params.range) * d.reach;
+      const x = p.x + d.x * range, z = p.z + d.y * range, point = this.playerScreen;
+      if (scene.toScreen(x,raid.world.floorAt(x,z)+1.2,z,innerWidth,innerHeight,point)) {
+        ndcX = point[0] * 2 / innerWidth - 1; ndcY = 1 - point[1] * 2 / innerHeight;
+      }
+    } else if (!shoulder && this.touchMode) {
+      // Aim from the operator's projected position, even while the camera follows.
+      const p = this.playerScreen, d = this.touch.direction, reach = Math.min(innerWidth, innerHeight) * 0.19;
+      if (!scene.toScreen(raid.player.x, 1.2, raid.player.z, innerWidth, innerHeight, p)) { p[0] = innerWidth / 2; p[1] = innerHeight / 2; }
+      ndcX = (p[0] + reach * d.x) * 2 / innerWidth - 1;
+      ndcY = 1 - (p[1] + reach * d.y) * 2 / innerHeight;
+    } else if (!shoulder && this.stickLook) {
+      const speed = 1.5 * Math.min(innerWidth, innerHeight) * dt;
+      ndcX = this.planCursor.x = clamp(this.planCursor.x + lx * speed / innerWidth, -0.98, 0.98);
+      ndcY = this.planCursor.y = clamp(this.planCursor.y - ly * speed / innerHeight, -0.98, 0.98);
+    } else if (!shoulder) { this.planCursor.x = ndcX; this.planCursor.y = ndcY; }
     const a = scene.aimPoint(ndcX, ndcY, raid);
     // A bad camera frame must not poison the aim (and through it, the next camera).
     if (!Number.isFinite(a[0]) || !Number.isFinite(a[1])) { a[0] = raid.player.x; a[1] = raid.player.z - 1; a[2] = NaN; a[3] = null; }
     s.aimX = a[0]; s.aimZ = a[1]; s.aimY = a[2]; s.aimLine = shoulder; s.aimPick = a[3] ? a[3].id : 0;
     // The touch aim stick (doc 64 Package 9): its bearing is the player's, and the height snaps
     // to the nearest valid target along it. Nothing else is assisted.
-    if (!shoulder && this.touchMode && !raid.driving && raid.snapAlong) {
+    if (!manual && !shoulder && this.touchMode && !raid.driving && raid.snapAlong) {
       const p = raid.player, snap = raid.snapAlong(p.x, p.z, a[0] - p.x, a[1] - p.z);
       if (snap) {
         const l = Math.hypot(a[0] - p.x, a[1] - p.z) || 1;
