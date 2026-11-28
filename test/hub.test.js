@@ -162,3 +162,21 @@ test('station panels: Relay\'s board shows what is held and offered; accept and 
   assert.ok(hubBar(game).includes('Power for the Reliquary gate · 0/3'), 'the hall\'s strip names the pinned contract');
   assert.ok(!text().includes('[object'));
 });
+
+test('Armory: remove and refit a belt, updating live pockets and keeping an empty waist on reload', () => {
+  const { p, game } = setup(), waist = p.equipped.waist;
+  game.raid = new Raid({ world: hub, mode: 'hub', gear: P.profileStats(p) });
+  assert.equal(game.raid.player.pockets.length, 8);
+  showStation(game, 'armory');
+  click('select', { uid: waist.uid });
+  assert.ok(acts().includes('unbelt'));
+  click('unbelt', { uid: waist.uid });
+  assert.equal(game.raid.player.pockets.length, 4);
+  assert.equal(p.equipped.waist, null);
+  assert.ok(p.stash.includes(waist));
+  assert.equal(P.loadProfile({ getItem: () => JSON.stringify(p) }).equipped.waist, null);
+  click('equip', { uid: waist.uid });
+  assert.equal(game.raid.player.pockets.length, 8);
+  assert.equal(game.raid.player.medkits, 2);
+  assert.ok(!p.stash.includes(waist));
+});

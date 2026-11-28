@@ -6,11 +6,12 @@ import { clamp, angleDiff, dist } from '../core/math.js';
 import {
   ZONES, TIERS, BANDS, ENEMIES, AFFIXES, AFFIX_IDS, CLASSES, ITEMS, RARITY, MIMIC_SHARE, stackStat, stackChance,
   CLOCK_START, CLOCK_HOURS, RAID_SECONDS, SCAN_RANGE, SCAN_TIME, SCAN_COOLDOWN, PASSIVE_RANGE, EXTRACT_TIME, SUMMON_CAP,
-  ENEMY_HP, ENEMY_DMG, ELITE_HP, ELITE_DMG, POCKETS, PACK_CHANCE, BROKER_SHARE, CREDIT_CASH, CARRY_FREE_KG, CHEST, LOW_TOP,
+  ENEMY_HP, ENEMY_DMG, ELITE_HP, ELITE_DMG, PACK_CHANCE, BROKER_SHARE, CREDIT_CASH, CARRY_FREE_KG, CHEST, LOW_TOP,
   LATENTS, DRONE_FIND,
 } from './data.js';
 import { gearStats, rollGear, rollRunItem, rollSellable, worth, publicView, issuePack, packItem, droneCase } from './loot.js';
 import { footprint, weight, occupancy, mark, fitsAt, findSpot, planFit, loadKg, speedMul } from './pack.js';
+import { MEDS, rollMedQuality, medSpec, medSeconds, nextMedkit, pocketCapacity, syncPockets } from './meds.js';
 import { castSkill, tickBarrage, witherCloudArea } from './skills.js';
 import { SUMMON_SHOTS, CLASS_RESOURCE, DODGE_REFUND, VENOM_DPS } from './skill-data.js';
 import { compileSkills } from './skill-build.js';
@@ -55,7 +56,7 @@ export class Raid {
     this.seed = seed;
     const root = new Rng(seed).fork('raid');
     this.rSpawn = root.fork('spawn'); this.rLoot = root.fork('loot'); this.rAi = root.fork('ai'); this.rCombat = root.fork('combat');
-    this.rEvent = root.fork('events');
+    this.rEvent = root.fork('events'); this.rMeds = root.fork('medkits');
     // Sector Intel as committed at the hub (doc 21): fixed for this raid. No profile, no Intel.
     this.sectors = sectors || {};
     this.lair = lair;          // false until Command has opened the Reliquary (doc 21's gate)
@@ -102,7 +103,7 @@ export class Raid {
       cd: { m1: 0, m2: 0, s: 0, r: 0, scan: 0, med: 0 }, cdMax: { scan: SCAN_COOLDOWN },
       iframes: 0, hurtT: 0, dodgeT: 0, swingT: 0, slowT: 0, animT: 0, moving: false, dead: false, hidden: false, invuln: false,
       dash: null, channel: null, combo: 0, comboT: 0,
-      level: 1, xp: 0, credits: 0, items: {}, itemCount: 0, heart: 0, medkits: 2, medT: 0,
+      level: 1, xp: 0, credits: 0, items: {}, itemCount: 0, heart: 0, medkits: 0, medT: 0, medRate: 0,
       // Class resources (doc 64, Package 2): Rifleman cells, Blade momentum, Summoner hardware and radio.
       cells: 0, cellProg: 0, cellShots: 0, momentum: 0, momT: 0,
       carried: CLASS_RESOURCE.summoner.carried, recalls: [], radioT: 0, radioMax: 1,
@@ -134,11 +135,9 @@ export class Raid {
     this.groups = {};
     this.over = false; this.result = null;
     this.noLethal = mode === 'tutorial' || mode === 'hub';
-    this.asp = new Set(this.gear.aspects || []);
-    this.latent = new Set(this.gear.latents || []);
     this.signature = signature; this.signatureDropped = false; this.payoffs = {};
     this.powerMul = 1; this.copying = false; this.cleanT = 0; this.m2Down = false; this.itemT = {}; this.aimedBlow = false;
-    this.recalc();
+    this.setGear(this.gear);
     this.player.hp = this.player.maxHp;
     for (const slot of ['m2', 's', 'r']) this.player.cdMax[slot] = this.skillBuild.slots[slot].params.cd;
     this.fireSkillEvent('start');
@@ -163,6 +162,12 @@ export class Raid {
   warn(seconds) { return seconds * this.warnScale; }
 
   // ---- derived player stats ----
+  setGear(gear) {
+    this.gear = gear;
+    this.asp = new Set(gear.aspects || []);
+    this.latent = new Set(gear.latents || []);
+    this.recalc();
+  }
   recalc() {
     const p = this.player, g = this.gear, cls = CLASSES[p.classId], it = p.items, T = this.training;
     const n = (id) => it[id] || 0;
@@ -450,9 +455,19 @@ export class Raid {
   }
   // Sealed pieces count for their public bid, never their hidden roll (doc 63).
   carryValue() { let v = 0; for (const i of this.player.inv) v += worth(i); return v; }
-  // Pack a piece into the active grid; false when it does not fit (it then stays where it was).
-  addInv(item, at = null) {
-    const p = this.player, g = occupancy(p.pack, p.inv);
+  // Take a piece, preferring a pocket for medkits. A failed take leaves it at the source.
+  addInv(item, at = null, pocket = null) {
+    const p = this.player;
+    if (item.kind === 'med') {
+      const i = pocket ?? p.pockets.indexOf(null);
+      if (i >= 0 && p.pockets[i] === null) {
+        delete item.at;
+        p.pockets[i] = item;
+        this.reweigh();
+        return true;
+      }
+    }
+    const g = occupancy(p.pack, p.inv);
     if (!at || !fitsAt(p.pack, g, item, at.x, at.y, at.r)) at = findSpot(p.pack, g, item);
     if (!at) return false;
     item.at = { x: at.x, y: at.y, r: at.r };
@@ -478,11 +493,11 @@ export class Raid {
     p.hp -= amount;
     if (p.hp <= 0) { p.hp = 0; this.finish('dead'); }
   }
+  healingFactor() { return hasCurse(this, 'brittle') ? 0.6 : 1; }
   heal(n) {
     const p = this.player;
     if (p.dead) return;
-    if (hasCurse(this, 'brittle')) n *= 0.6;
-    p.hp = Math.min(p.maxHp, p.hp + n);
+    p.hp = Math.min(p.maxHp, p.hp + n * this.healingFactor());
   }
 
   // ---- queries ----
@@ -1132,6 +1147,7 @@ export class Raid {
     const rarity = kind === 'gear' ? data.item.rarity : kind === 'item' ? ITEMS[data.id].rarity : 0;
     const col = kind === 'med' ? [0.3, 1, 0.5] : kind === 'sample' ? [0.7, 0.4, 1] : kind === 'core' ? [1, 0.5, 0.2] : kind === 'loot' ? [0.75, 0.7, 0.6] : kind === 'pack' ? [1, 0.75, 0.35] : null;
     const k = { id: this.nextId++, kind, x: spot.x, z: spot.z, rarity, col, t: 0, ...data };
+    if (kind === 'med') k.item ??= this.medkit();
     if (this.world.hasHeight) k.fy = this.world.floorAt(k.x, k.z);
     this.pickups.push(k);
     return k;
@@ -1352,13 +1368,12 @@ export class Raid {
     }
     if (p.vSlowT > 0) p.vSlowT = Math.max(0, p.vSlowT - dt);
     if (p.vSusT > 0) p.vSusT = Math.max(0, p.vSusT - dt);
-    // The same heal over a shorter application with Quick Webbing: less time exposed, not more health.
-    const medTime = this.asp.has('quickdraw') ? 0.9 : 1.5;
-    if (p.medT > 0) { const step = Math.min(dt, p.medT); p.medT -= dt; this.heal(p.maxHp * 0.45 * step / medTime); }
-    if (input.quick1 && p.cd.med <= 0 && p.medkits > 0 && p.hp < p.maxHp) {
-      this.useMedkit(); p.medT = medTime; p.cd.med = 2;
-      this.emit({ t: 'heal' }); this.sfx('heal');
+    if (p.medT > 0) {
+      const step = Math.min(dt, p.medT);
+      p.medT -= step;
+      this.heal(p.medRate * step);
     }
+    if (input.quick1) this.useMedkit();
     if (input.scan && p.cd.scan <= 0) this.doScan();
     // Class resources: momentum ebbs after 2 s without a hit, the radio recovers, recalled sentries return.
     const B = CLASS_RESOURCE.blade;
@@ -1996,7 +2011,7 @@ export class Raid {
       const k = list[i];
       k.t += dt;
       // Cargo on the floor is taken by hand, after a fit preview (findInteract).
-      if (k.item) continue;
+      if (k.item && k.kind !== 'med') continue;
       // A medkit with nowhere to go stays put.
       const room = k.kind !== 'med' || this.medRoom();
       const d = dist(k.x, k.z, p.x, p.z);
@@ -2013,7 +2028,7 @@ export class Raid {
       this.emit({ t: 'pickup', x: k.x, z: k.z, col: k.col || RARITY[k.rarity].color });
       this.sfx('pickup');
       if (k.kind === 'item') this.giveItem(k.id);
-      else if (k.kind === 'med') this.stowMedkit();
+      else if (k.kind === 'med') this.stowMedkit(k.item);
       else if (k.kind === 'sample') { this.samples++; this.toast('Lab Sample +1', '#c79bff', 'sample'); }
       else if (k.kind === 'core') { this.cores++; this.toast('Boss Core +1', '#ff9a4a', 'core'); }
     }
@@ -2066,7 +2081,7 @@ export class Raid {
       else if (st.items && st.items.length) consider(d, this.takeOffer('take' + c.id, st, st.items));
     }
     for (const k of this.pickups) {
-      if (!k.item) continue;
+      if (!k.item || k.kind === 'med') continue;
       const d = dist(k.x, k.z, p.x, p.z);
       if (d < 1.8 && (k.fy === undefined || this.sameLevel(k, p))) consider(d, k.kind === 'pack' ? this.swapOffer(k) : this.takeOffer('floor' + k.id, k, [k.item], k));
     }
@@ -2130,13 +2145,15 @@ export class Raid {
     p.pack = pack ? { ...pack } : issuePack();
     this.packOut = p.pack.starter ? null : p.pack.uid;   // the pack that left the hub
     this.cargoSeq = 0;
-    p.pockets = [];
-    for (let i = 0; i < POCKETS; i++) p.pockets.push(i < p.medkits ? this.medkit() : null);
+    p.pockets = [this.medkit('standard'), this.medkit('standard')];
     this.reweigh();
   }
-  medkit() { return { uid: `med${this.cargoSeq++}`, kind: 'med', name: 'Medkit' }; }
+  medkit(quality = rollMedQuality(this.rMeds)) {
+    return { uid: `med${this.cargoSeq++}`, kind: 'med', name: MEDS[quality].name, quality };
+  }
   reweigh() {
     const p = this.player;
+    syncPockets(p, pocketCapacity(this.gear.waistRarity));
     p.kg = loadKg(p.pack, p.inv, p.pockets);
     p.loadMul = speedMul(p.kg, p.freeKg);
     p.medkits = p.pockets.filter((m) => m && m.kind === 'med').length;
@@ -2144,23 +2161,28 @@ export class Raid {
   // Walking speed with this much extra weight: what a take or a swap would leave.
   loadedSpeed(extraKg = 0) { const p = this.player; return p.speed * speedMul(p.kg + extraKg, p.freeKg); }
   medRoom() { const p = this.player; return p.pockets.includes(null) || !!findSpot(p.pack, occupancy(p.pack, p.inv), { kind: 'med' }); }
-  // A medkit goes to a free quick pocket, or deep in the pack where it must be moved before use.
   stowMedkit(med = this.medkit()) {
-    const p = this.player, i = p.pockets.indexOf(null);
-    if (i >= 0) { p.pockets[i] = med; this.reweigh(); this.toast(controlHint('Medkit +1 (press 1)', 'Medkit +1'), '#7dffa0', 'medkit'); return true; }
     if (!this.addInv(med)) return false;
-    this.toast('Medkit packed: move it to a quick pocket to use it', '#7dffa0', 'medkit');
+    this.toast(message(med.at ? '{kit} packed as a spare' : '{kit} pocketed', { kit: message(med.name) }), '#7dffa0', 'medkit');
     return true;
   }
   useMedkit() {
-    const p = this.player, i = p.pockets.findIndex((m) => m && m.kind === 'med');
-    if (i >= 0) p.pockets[i] = null;
+    const p = this.player;
+    if (p.cd.med > 0 || p.medT > 0 || p.hp >= p.maxHp) return false;
+    const kit = nextMedkit(p.pockets);
+    if (!kit) return false;
+    p.medT = medSeconds(kit, this.asp.has('quickdraw'));
+    p.medRate = p.maxHp * medSpec(kit).heal / p.medT;
+    p.pockets[p.pockets.indexOf(kit)] = null;
     this.reweigh();
+    p.cd.med = 2;
+    this.emit({ t: 'heal' }); this.sfx('heal');
+    return true;
   }
   cargoName(it) {
     return it.kind === 'gear' && it.unid ? message('Sealed {quality} equipment', { quality: message(RARITY[it.rarity].name) }) : message(it.name);
   }
-  floorKind(it) { return it.kind === 'gear' ? 'gear' : it.kind === 'pack' ? 'pack' : 'loot'; }
+  floorKind(it) { return ['gear', 'pack', 'med'].includes(it.kind) ? it.kind : 'loot'; }
   // Pack a piece or leave it on the floor where it stood; the prompt then says why.
   stow(item, x, z) {
     if (this.addInv(item)) return true;
@@ -2171,7 +2193,13 @@ export class Raid {
   // Fit preview for taking pieces, most valuable first by public worth.
   takePlan(items) {
     const p = this.player, list = items.filter((i) => i.kind !== 'pack').sort((a, b) => worth(b) - worth(a));
-    const plan = planFit(p.pack, p.inv, list), fit = plan.filter((e) => e.at);
+    let free = p.pockets.length - p.medkits;
+    const ready = [], grid = [];
+    for (const item of list) {
+      if (item.kind === 'med' && free > 0) { ready.push({ item, pocket: true }); free--; }
+      else grid.push(item);
+    }
+    const plan = [...ready, ...planFit(p.pack, p.inv, grid)], fit = plan.filter((e) => e.pocket || e.at);
     const kg = fit.reduce((a, e) => a + weight(e.item), 0);
     return { plan, fit, kg, speed: this.loadedSpeed(kg) };
   }
@@ -2184,7 +2212,7 @@ export class Raid {
       : n === m ? message('Take {count} pieces · +{kg} kg · {speed} m/s', { count: n, kg, speed })
       : message('Take {count} of {total} · +{kg} kg · {speed} m/s · no room for the rest', { count: n, total: m, kg, speed });
     // `want` is the best public worth that does not fit: a reason to make room.
-    const want = P.plan.filter((e) => !e.at).reduce((a, e) => Math.max(a, worth(e.item)), 0);
+    const want = P.plan.filter((e) => !e.pocket && !e.at).reduce((a, e) => Math.max(a, worth(e.item)), 0);
     return { key, type: 'take', st, need: 0.35, label, ok: n > 0, items, pickup, want };
   }
   // Swapping packs: pieces keep their place where the new grid allows, then take the first
@@ -2209,17 +2237,17 @@ export class Raid {
   removePickup(k) { const i = this.pickups.indexOf(k); if (i >= 0) this.pickups.splice(i, 1); }
   // Take pieces from a searched container or the floor. `only` limits it to one piece and
   // `at` asks for a place (the bag screen); otherwise the take plan decides.
-  take(items, pickup = null, only = null, at = null) {
-    let taken = 0;
-    if (only) { if (this.addInv(only, at)) taken = 1; }
-    else for (const e of this.takePlan(items).fit) if (this.addInv(e.item, e.at)) taken++;
-    if (!taken) return 0;
-    for (let i = items.length - 1; i >= 0; i--) if (items[i].at) items.splice(i, 1);
+  take(items, pickup = null, only = null, at = null, pocket = null) {
+    const taken = new Set();
+    const plan = only ? [{ item: only, at }] : this.takePlan(items).fit;
+    for (const e of plan) if (this.addInv(e.item, e.at, pocket)) taken.add(e.item);
+    if (!taken.size) return 0;
+    for (let i = items.length - 1; i >= 0; i--) if (taken.has(items[i])) items.splice(i, 1);
     if (pickup && !items.length) this.removePickup(pickup);
     this.sfx('pickup');
     const left = items.filter((i) => i.kind !== 'pack').length;
     if (left && !only) this.toast(message('No room for {count} more: left here', { count: left }), '#ffb86a', 'warning');
-    return taken;
+    return taken.size;
   }
   swapPack(k) {
     const p = this.player, old = p.pack, S = this.swapPlan(k.item);
@@ -2254,8 +2282,13 @@ export class Raid {
   // Quick pockets hold medkits only: that is what key 1 reaches for.
   bagPocket(uid, slot) {
     const p = this.player, f = this.findCargo(uid);
-    if (!f || f.item.kind !== 'med' || slot < 0 || slot >= POCKETS || p.pockets[slot]) return false;
-    if (f.where === 'inv') { p.inv.splice(f.i, 1); delete f.item.at; } else p.pockets[f.i] = null;
+    if (!f || f.item.kind !== 'med' || !Number.isInteger(slot) || slot < 0 || slot >= p.pockets.length) return false;
+    const other = p.pockets[slot];
+    if (f.where === 'inv') {
+      if (other) { other.at = f.item.at; p.inv[f.i] = other; }
+      else p.inv.splice(f.i, 1);
+      delete f.item.at;
+    } else p.pockets[f.i] = other;
     p.pockets[slot] = f.item;
     this.reweigh();
     return true;
@@ -2265,8 +2298,7 @@ export class Raid {
     if (!f) return false;
     if (f.where === 'inv') p.inv.splice(f.i, 1); else p.pockets[f.i] = null;
     delete f.item.at;
-    if (f.item.kind === 'med') this.dropPickup('med', p.x, p.z);
-    else this.dropPickup(this.floorKind(f.item), p.x, p.z, { item: f.item });
+    this.dropPickup(this.floorKind(f.item), p.x, p.z, { item: f.item });
     this.reweigh();
     return true;
   }
@@ -2280,14 +2312,15 @@ export class Raid {
     for (const k of this.pickups) if (k.item && dist(k.x, k.z, p.x, p.z) < 2.3) out.push({ ref: 'f' + k.id, item: k.item, items: [k.item], pickup: k });
     return out;
   }
-  bagTake(ref, uid, at = null) {
+  bagTake(ref, uid, at = null, pocket = null) {
     const n = this.nearby().find((e) => e.ref === ref && e.item.uid === uid);
-    if (!n) return false;
+    if (!n || (pocket !== null && (n.item.kind !== 'med' || this.player.pockets[pocket] !== null))) return false;
     if (n.item.kind === 'pack') { this.swapPack(n.pickup); return true; }
     // A chosen cell is a request, not a hint: refuse rather than pack it somewhere else.
     const p = this.player;
-    if (at && !fitsAt(p.pack, occupancy(p.pack, p.inv), n.item, at.x, at.y, at.r)) return false;
-    return this.take(n.items, n.pickup, n.item, at) > 0;
+    const pocketFirst = n.item.kind === 'med' && p.pockets.includes(null);
+    if (at && !pocketFirst && !fitsAt(p.pack, occupancy(p.pack, p.inv), n.item, at.x, at.y, at.r)) return false;
+    return this.take(n.items, n.pickup, n.item, at, pocket) > 0;
   }
   cheapestCargo() { let best = null; for (const it of this.player.inv) if (!best || worth(it) < worth(best)) best = it; return best; }
   atBroker() {

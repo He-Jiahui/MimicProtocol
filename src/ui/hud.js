@@ -2,6 +2,7 @@
 // answering a pending choice through raid.pickChoice and the bag screen's raid.bag* actions.
 
 import { CLASSES, ZONES, BANDS, ITEMS, RARITY, ENEMIES, AFFIXES, TIERS } from '../sim/data.js';
+import { nextMedkit, medSpec, medSeconds } from '../sim/meds.js';
 import { CLASS_RESOURCE } from '../sim/skill-data.js';
 import { HUD_ATLASES, icon, drawSignal } from './icons.js';
 import { assetUrl } from '../asset-source.js';
@@ -98,10 +99,11 @@ export class Hud {
     const touchTarget = (action, label) => `<button class="slotTrigger touchOnly" data-action="${action}" data-label="${label}"><span></span></button>`;
     const actions = { m2: ['m2', 'Skill'], s: ['dodge', 'Dodge'], r: ['ult', 'Ultimate'], scan: ['scan', 'Scan'] };
     bar.innerHTML = this.skillDefs.map((d) => `<div class="skill" data-slot="${d.slot}" data-tip="skill-${d.slot}"><span class="g">${icon(d.art)}</span><div class="cdm"></div><div class="cdt"></div><span class="k">${d.k}</span>${actions[d.slot] ? touchTarget(...actions[d.slot]) : ''}</div>`).join('')
-      + `<div class="skill potion" data-tip="skill-med"><span class="g">${icon('medkit')}</span><div class="cdm"></div><div class="cdt" id="medCount"></div><span class="k">1</span>${touchTarget('quick1', 'Medkit')}</div>`;
+      + `<div class="skill potion" data-tip="skill-med"><span class="g">${icon('medkit')}</span><div class="cdm"></div><div class="cdt" id="medCount"></div><span id="medQuality"></span><span class="k">1</span>${touchTarget('quick1', 'Medkit')}</div>`;
     this.updateTouchLabels();
     $('aimGlyph').innerHTML = icon(cls.skills[0].behavior);
     this.buildSkillTips();
+    this.updateMedSlot();
     this.skillEls = [...bar.children].slice(0, 5).map((el) => ({ el, slot: el.dataset.slot, cdm: el.querySelector('.cdm'), cdt: el.querySelector('.cdt'), last: -1, ready: null }));
     this.root.classList.remove('hidden');
     this.closeModals();
@@ -122,9 +124,27 @@ export class Hud {
       const cooldown = params.cd ? ` · ${t('{seconds}s cooldown', { seconds: Number(params.cd.toFixed(2)) })}` : '';
       this.tips[`skill-${d.slot}`] = `<div class="tipName" style="color:${d.slot === 'scan' ? 'var(--sense)' : cls.css}">${t(sk.name)}</div><div class="tipType">${t(['Basic', 'Core', 'Evade', 'Ultimate', 'Sense Rig'][i])}<span class="keyDesktop"> · ${d.k}</span>${cooldown}</div><div class="tipBody">${t(sk.desc)}</div>`;
     });
-    this.tips['skill-med'] = `<div class="tipName" style="color:#ff5a6a">${t('Medkit')}</div><div class="tipType">${t('Consumable')}<span class="keyDesktop"> · 1</span></div><div class="tipBody">${t('Restores 45% of maximum health over 1.5 seconds.')}</div>`;
   }
 
+  updateMedSlot() {
+    const raid = this.raid, p = raid.player, kit = nextMedkit(p.pockets);
+    const quick = raid.asp.has('quickdraw'), factor = raid.healingFactor();
+    const count = `${p.medkits}/${p.pockets.length}`;
+    const key = `${count}:${kit?.quality}:${quick}:${factor}`;
+    if (this.cache.medSlot === key && this.tips['skill-med']) return;
+    this.cache.medSlot = key;
+    this.set('medCount', 'text', count);
+    this.set('medQuality', 'text', t(kit ? medSpec(kit).label : 'Empty'));
+    const name = kit ? itemName(kit) : t('Medkit');
+    const effect = kit ? t('Restores {pct}% of maximum health over {seconds} s.', {
+      pct: Math.round(medSpec(kit).heal * factor * 100), seconds: Number(medSeconds(kit, quick).toFixed(2)),
+    }) : '';
+    this.tips['skill-med'] = `<div class="tipName" style="color:#ff5a6a">${name}</div><div class="tipType">${t('QUICK POCKETS')} ${count}<span class="keyDesktop"> · 1</span></div><div class="tipBody">${effect} ${t('Packed medkits refill empty pockets automatically.')}</div>`;
+    const slot = $('medCount').parentElement;
+    slot.querySelector('button').setAttribute('aria-label', `${name} · ${count}`);
+    if (!this.tip.classList.contains('hidden') && slot.matches(':hover')) this.showTip(slot, this.tips['skill-med']);
+    if ($('touchSkills').open) this.renderSkillGuide();
+  }
   renderSkillGuide() {
     $('touchSkillGuide').innerHTML = [...this.skillDefs.map((d) => d.slot), 'med'].map((slot) => this.tips[`skill-${slot}`]).join('');
   }
@@ -132,6 +152,7 @@ export class Hud {
     this.cache = {};
     this.updateTouchLabels();
     this.buildSkillTips();
+    this.updateMedSlot();
     for (const el of $('toasts').children) el.innerHTML = this.toastRenderers.get(el)();
     if (this.bannerEvent) this.updateBannerText(this.bannerEvent);
     if ($('touchSkills').open) this.renderSkillGuide();
@@ -275,7 +296,7 @@ export class Hud {
     const barrier = p.barrier + p.shield;
     this.set('hpOrb', 'class', `orb${hpf < 0.3 ? ' low' : ''}${barrier > 0 ? ' shield' : ''}`);
     this.updateResource(raid, dt);
-    this.set('medCount', 'text', String(p.medkits));
+    this.updateMedSlot();
     this.set('hpText', 'text', `${Math.ceil(p.hp)}${barrier > 0 ? ` +${Math.ceil(barrier)}` : ''}`);
     this.set('medkits', 'text', '');
     this.set('creditsValue', 'text', String(p.credits));

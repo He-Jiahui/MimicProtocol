@@ -9,13 +9,14 @@ import {
   CLASSES, CLASS_IDS, RARITY, SLOTS, SLOT_LABEL, SLOT_BASE, GEAR_AFFIXES, TIERS, ZONES, enhanceCost, REROLL_CASH, REROLL_SAMPLES,
   PROCESS_SAMPLES, gearRating, ASPECTS, DRONES, CREDIT_CASH, CARRY_FREE_KG, LATENTS,
 } from '../sim/data.js';
+import { pocketCapacity } from '../sim/meds.js';
 import { packAll, dims } from '../sim/pack.js';
 import { pieceFacts } from './bag.js';
 import { slotBaseValue, gearStats, sealedBid, sealedView, issuePack, worth, condition, wearMul, repairCost } from '../sim/loot.js';
 import { compareGear } from '../sim/compare.js';
 import { itemName, t, upper } from '../i18n/index.js';
 import {
-  totalRating, sellItem, processItem, equipItem, enhanceItem, rerollAffix, setClass, setTier, choosePack, activePack,
+  totalRating, sellItem, processItem, equipItem, removeWaist, enhanceItem, rerollAffix, setClass, setTier, choosePack, activePack,
   buyDrone, assignDrone, deployedDrone, resolveLift, salePrice, repairItem,
   hubChecklist, hubReady, hubTutorialActive, syncHubTutorial, setTree, trainingState, trainPoint, resetTraining, deployment,
 } from '../sim/profile.js';
@@ -155,7 +156,8 @@ function packInfo(it) {
 }
 
 function gearInfo(it) {
-  return t('{rarity} {slot} · Item Power {power}', { rarity: t(RARITY[it.rarity].name), slot: t(SLOT_LABEL[it.slot]), power: it.ilvl });
+  const info = t('{rarity} {slot} · Item Power {power}', { rarity: t(RARITY[it.rarity].name), slot: t(SLOT_LABEL[it.slot]), power: it.ilvl });
+  return it.slot === 'waist' ? `${info} · ${t('{count} quick pockets', { count: pocketCapacity(it.rarity) })}` : info;
 }
 
 function cell(game, it, opts = {}) {
@@ -212,6 +214,7 @@ function detail(game, station = null) {
     ${it.affixes.map((a, i) => `<div class="aff"><span>◆ ${fmtAffix(a)}</span>${can('reroll') ? `<button class="small" data-act="reroll" data-uid="${it.uid}" data-i="${i}" ${canRe ? '' : 'disabled'}>${t('REROLL')} · ${fee(`${REROLL_CASH}¤ ${REROLL_SAMPLES}⬢`)}</button>` : ''}</div>`).join('')}
     ${equipped ? '' : compareHtml(p, it)}
     <div class="acts">
+      ${equipped && it.slot === 'waist' && can('equip') ? `<button data-act="unbelt" data-uid="${it.uid}">${t('REMOVE BELT')}</button>` : ''}
       ${equipped || !can('equip') ? '' : `<button class="primary" data-act="equip" data-uid="${it.uid}">${t('EQUIP')}</button>`}
       ${can('enhance') ? `<button data-act="enhance" data-uid="${it.uid}" ${canEnh ? '' : 'disabled'}>${lvl >= 8 ? t('MAX LEVEL') : `${t('ENHANCE')} +${lvl + 1} · ${fee(`${cost}¤${needCore ? ' ◆' : ''}`)}`}</button>` : ''}
       ${can('repair') && !it.starter && condition(it) < 100 ? `<button data-act="repair" data-uid="${it.uid}" ${p.cash >= repairCost(it) ? '' : 'disabled'}>${t('REPAIR')} · ${repairCost(it)}¤</button>` : ''}
@@ -462,7 +465,14 @@ export function showStation(game, id, note = '') {
       case 'sellall': for (const it of p.stash.filter((s) => s.kind === 'loot')) sellItem(p, it.uid); game.audio.play('coin'); res = { ok: true }; break;
       // Process keeps the piece selected: the Lab shows what it turned out to be (doc 63).
       case 'process': res = processItem(p, uid); if (res.ok) { game.audio.play('scan'); game.hubSel = res.drone ? null : uid; } break;
-      case 'equip': res = equipItem(p, uid); if (res.ok) game.audio.play('deploy'); break;
+      case 'equip':
+        res = equipItem(p, uid);
+        if (res.ok) {
+          game.audio.play('deploy');
+          if (p.equipped.waist?.uid === uid) game.raid?.setGear(gearStats(p.equipped));
+        }
+        break;
+      case 'unbelt': res = removeWaist(p, uid); if (res.ok) game.raid?.setGear(gearStats(p.equipped)); break;
       case 'enhance': res = enhanceItem(p, uid); if (res.ok) game.audio.play('level'); break;
       case 'reroll': res = rerollAffix(p, uid, Number(i)); if (res.ok) game.audio.play('item'); break;
       case 'repair': res = repairItem(p, uid); if (res.ok) game.audio.play('level'); break;

@@ -52,7 +52,7 @@ export function loadProfile(storage) {
 
 // Fields added after a record was written default here, so older v2 saves still load.
 function withDefaults(p) {
-  for (const s of SLOTS) if (!p.equipped[s]) p.equipped[s] = starterItem(s);
+  for (const s of SLOTS) if (!p.equipped[s] && !(s === 'waist' && p.equipped[s] === null)) p.equipped[s] = starterItem(s);
   if (!('pack' in p)) p.pack = null;
   if (!p.drones) p.drones = { courier: 0, hauler: 0 };
   if (!('drone' in p)) p.drone = null;
@@ -159,7 +159,16 @@ export function equipItem(p, uid) {
   p.stash.splice(i, 1);
   p.equipped[it.slot] = it;
   if (old && !old.starter) p.stash.push(old);
-  p.tutorial.equipped = true;
+  if (!it.starter) p.tutorial.equipped = true;
+  return { ok: true };
+}
+
+// Only a waist item can be taken off without a replacement.
+export function removeWaist(p, uid) {
+  const it = p.equipped.waist;
+  if (!it || it.uid !== uid) return { ok: false, why: 'Item not found' };
+  p.stash.push(it);
+  p.equipped.waist = null;
   return { ok: true };
 }
 

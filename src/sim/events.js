@@ -226,7 +226,7 @@ function fallTick(raid, e, dt) {
   if (e.progress >= 1) {
     raid.world.fillRect(e.x - 0.5, e.z - 0.5, e.x + 0.5, e.z + 0.5, 0);
     if (drop) {
-      for (let k = 0; k < 2; k++) if (raid.medRoom()) raid.addInv(raid.medkit());
+      for (let k = 0; k < 2; k++) raid.stow(raid.medkit(), e.x, e.z);
       finish(raid, e, 'opened · 2 medkits');
       raid.offerChoice('SUPPLY DROP: choose one', pickItems(raid, 2, 1, e.zone), (id) => raid.giveItem(id));
     } else {

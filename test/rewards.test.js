@@ -65,7 +65,7 @@ test('waist: a medkit goes on faster or under cover, with the same heal and no f
   };
   const plain = heal(null), quick = heal('quickdraw');
   assert.equal(plain.used, 1); assert.equal(quick.used, 1);
-  assert.ok(Math.abs(plain.t - 1.5) < 0.05 && Math.abs(quick.t - 0.9) < 0.05);
+  assert.ok(Math.abs(plain.t - 2.0) < 0.05 && Math.abs(quick.t - 1.2) < 0.05);
   assert.ok(Math.abs(plain.gained - quick.gained) < plain.max * 0.02, 'the same health over less time');
   const raid = sandbox(kit({ waist: worn('waist', 'steadfast') })), p = raid.player;
   p.hp = p.maxHp; raid.damagePlayer(20, p.x + 1, p.z);

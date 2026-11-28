@@ -37,6 +37,8 @@ export function bagHtml(raid, sel = null, note = '', tips = {}) {
   for (let y = 0; y < pk.h; y++) for (let x = 0; x < pk.w; x++) cells.push(`<div class="slot" data-cell="${x},${y}"></div>`);
   const placed = p.inv.filter((it) => it.at).map((it) => piece(it, 'inv', it.at.x, it.at.y)).join('');
   const pockets = p.pockets.map((m, i) => `<div class="pocket" data-pocket="${i}">${m ? piece(m, 'pocket', 0, 0) : ''}</div>`).join('');
+  const spares = p.inv.filter((it) => it.kind === 'med' && !it.at);
+  const overflow = spares.length ? `<div class="pockets"><span>${t('PACKED SPARES')}</span>${spares.map((it) => `<div class="pocket">${piece(it, 'inv', 0, 0)}</div>`).join('')}</div>` : '';
   const speed = raid.loadedSpeed(0);
   const load = t('{kg} kg · {speed} m/s ({pct}% of base)', { kg: p.kg.toFixed(1), speed: speed.toFixed(1), pct: Math.round(p.loadMul * 100) });
   // The selection line repeats the tooltip for touch, where there is no hover.
@@ -66,7 +68,7 @@ export function bagHtml(raid, sel = null, note = '', tips = {}) {
   return `<div class="bagMain">
       <h3>${t('FIELD PACK {w}x{h}', { w: pk.w, h: pk.h })} <small>${load}</small></h3>
       <div class="packGrid" style="--w:${pk.w};--h:${pk.h}">${cells.join('')}${placed}</div>
-      <div class="pockets"><span>${t('QUICK POCKETS')}</span>${pockets}</div>
+      <div class="pockets"><span>${t('QUICK POCKETS')} ${p.medkits}/${p.pockets.length}</span>${pockets}</div>${overflow}
       <div class="bagTools"><button class="small" data-bag="rotate" ${sel ? '' : 'disabled'}>${t('ROTATE')}</button><button class="small" data-bag="drop" ${carried ? '' : 'disabled'}>${t('DROP')}</button>${sale}<span class="bagValue">${t('Carried value {value}', { value: raid.carryValue() })}</span></div>
       <div class="bagInfo">${info}</div>
       <div class="bagNote">${note}</div>
@@ -112,6 +114,9 @@ export class BagScreen {
     const btn = e.target.closest('[data-bag]');
     if (btn) { if (!btn.disabled) this.action(btn.dataset.bag, btn.dataset); return; }
     const pc = e.target.closest('.piece[data-uid], .near[data-uid]');
+    if (pc?.dataset.src === 'pocket' && this.sel && this.sel.uid !== pc.dataset.uid && this.carried() && this.item(this.sel.uid)?.kind === 'med') {
+      this.pocket(Number(pc.closest('[data-pocket]').dataset.pocket)); return;
+    }
     if (pc) { if (this.sel?.uid === pc.dataset.uid) this.sel = null; else this.select(pc.dataset.uid, pc.dataset.src); this.note = ''; this.render(); return; }
     const cell = e.target.closest('[data-cell]');
     if (cell) { const [x, y] = cell.dataset.cell.split(',').map(Number); this.place(x, y); return; }
@@ -129,9 +134,7 @@ export class BagScreen {
   pocket(slot) {
     const s = this.sel, r = this.raid;
     if (!s) return;
-    // A medkit within reach goes into the pack first, then into the pocket.
-    if (!this.carried(s) && this.item(s.uid)?.kind === 'med') r.bagTake(s.src, s.uid);
-    const ok = r.bagPocket(s.uid, slot);
+    const ok = this.carried(s) ? r.bagPocket(s.uid, slot) : r.bagTake(s.src, s.uid, null, slot);
     this.note = ok ? '' : t('Quick pockets hold medkits only');
     if (ok) this.sel = null;
     this.render();
@@ -145,7 +148,7 @@ export class BagScreen {
       s.r = 1 - s.r;
       const f = r.findCargo(s.uid);
       // Turn in place when the turned piece fits there; otherwise carry the turn to the next cell chosen.
-      this.note = f && f.where === 'inv' && r.bagMove(s.uid, f.item.at.x, f.item.at.y, s.r) ? '' : t('Turned: choose a cell where it fits');
+      this.note = f?.item.at && r.bagMove(s.uid, f.item.at.x, f.item.at.y, s.r) ? '' : t('Turned: choose a cell where it fits');
     }
     this.render();
   }

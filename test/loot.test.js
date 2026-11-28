@@ -173,7 +173,7 @@ test('pack: Package 4 footprints and weights; every sellable and consumable weig
   assert.ok(weight({ kind: 'med' }) > 0 && weight({ kind: 'loot', name: 'Intel Shard' }) > 0);
   const raid = sandbox();
   assert.deepEqual([raid.player.pack.w, raid.player.pack.h], [4, 4], 'the starter pack is 4 by 4');
-  assert.deepEqual(raid.player.pockets.map((m) => m && m.kind), ['med', 'med'], 'two quick pockets, both stocked');
+  assert.deepEqual(raid.player.pockets.map((m) => m?.quality ?? null), ['standard', 'standard', null, null], 'two Standard kits, four beltless pockets');
   assert.deepEqual([PACKS.patrol.w, PACKS.patrol.h, PACKS.ranger.w, PACKS.ranger.h], [4, 5, 5, 5]);
   const found = packItem(new Rng(1), 'ranger');
   assert.equal(found.kind, 'pack');
@@ -256,20 +256,19 @@ test('pack: weight slows walking: 10 kg free, 2.5% a kilogram, never below 75% (
   assert.ok(heavy.raid.loadedSpeed() > ENEMIES.walker.speed, 'a full load still outpaces a Husk');
 });
 
-test('pack: quick pockets hold the medkits key 1 uses; one deep in the pack must be moved first (38, 61)', () => {
+test('pack: a searched medkit fits an empty pocket even with a full grid', () => {
   const raid = sandbox(), p = raid.player;
-  p.hp = p.maxHp * 0.5;
-  raid.updatePlayer(1 / 60, { mx: 0, mz: 0, aimX: p.x, aimZ: p.z - 1, quick1: true });
-  assert.equal(p.medkits, 1);
-  raid.stowMedkit();
-  raid.stowMedkit();
-  assert.equal(p.medkits, 2, 'the free pocket fills first');
-  const deep = p.inv.find((i) => i.kind === 'med');
-  assert.ok(deep, 'with both pockets full the third medkit goes deep in the pack');
-  p.pockets[0] = null; raid.reweigh();
-  assert.equal(p.medkits, 1, 'a medkit in cargo is not ready');
-  assert.ok(raid.bagPocket(deep.uid, 0) && p.medkits === 2 && !p.inv.includes(deep));
-  assert.equal(raid.bagPocket(p.inv[0]?.uid, 0), false);
+  for (let i = 0; i < 16; i++) assert.ok(raid.addInv(sell('Ration Pack')));
+  const a = raid.medkit('field'), b = raid.medkit('trauma'), c = raid.medkit('stabilizer');
+  const st = near(raid, [a, b, c]), ref = 'c' + city.containers.find((k) => k.zone === 1).id;
+  assert.match(t(raid.takeOffer(ref, st, st.items).label), /Take 2 of 3/);
+  assert.ok(!raid.bagTake(ref, a.uid, null, 0), 'drag to an occupied pocket leaves the container alone');
+  assert.ok(raid.bagTake(ref, c.uid, null, 3), 'take directly into the chosen free pocket');
+  assert.equal(p.pockets[3], c);
+  assert.equal(raid.take(st.items), 1);
+  assert.deepEqual(st.items, [b], 'the last kit stays; a pocketed kit cannot be taken twice');
+  assert.equal(p.pockets[2], a);
+  assert.equal(raid.bagPocket(p.inv[0].uid, 0), false, 'cargo cannot go in a pocket');
 });
 
 test('pack: a found pack is swapped in the street; the old one and leftovers stay on the floor (61)', () => {
@@ -428,7 +427,7 @@ test('bag screen: a sealed piece shows only its public facts in the raid grid (6
   const tips = {}, html = bagHtml(raid, { uid: it.uid, src: 'inv', r: 0 }, '', tips) + Object.values(tips).join('');
   for (const word of [SLOT_LABEL.weapon, 'Launcher', 'Sidearm', 'Prime', ASPECTS.twinned.name, GEAR_AFFIXES.crit.label, '4321']) assert.ok(!html.includes(word), `bag leaks ${word}`);
   assert.ok(html.includes('Sealed Prototype equipment') && html.includes(`${sealedBid(it)}`));
-  assert.ok(html.includes('data-cell="3,3"') && html.includes('data-pocket="1"'), 'a 4 by 4 grid and two pockets');
+  assert.ok(html.includes('data-cell="3,3"') && html.includes('data-pocket="3"'), 'a 4 by 4 grid and four pockets');
   assert.ok(html.includes('--pw:2;--ph:2'), 'the parcel covers 2 by 2 cells');
 });
 

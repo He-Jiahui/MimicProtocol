@@ -126,6 +126,7 @@ export const issuePack = () => {
 // Aggregate the stats of the worn items into percentages.
 export function gearStats(equipped) {
   const s = { dmg: 0, hp: 0, skill: 0, credits: 0, aspd: 0, crit: 0, dr: 0, cdr: 0, move: 0, regen: 0, dot: 0, summon: 0, charge: 0, cgain: 0, spend: 0, rating: 0, aspects: [], latents: [] };
+  s.waistRarity = equipped?.waist?.rarity ?? null;
   for (const slot of SLOTS) {
     const it = equipped && equipped[slot];
     if (!it) continue;

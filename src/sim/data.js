@@ -220,8 +220,8 @@ export const ASPECTS = {
   // Hands change a deliberate weapon hit: never a tick, a sentry shot or a copied cast.
   braced: { slot: 'hands', name: 'Braced Grip', desc: 'After standing still for 0.6 s, aimed weapon hits deal +25%' },
   longshot: { slot: 'hands', name: 'Long Sight', desc: 'Aimed weapon hits from 18 m or more deal +20%' },
-  // Waist changes how a medkit is used, never how many there are.
-  quickdraw: { slot: 'waist', name: 'Quick Webbing', desc: 'A medkit applies in 0.9 s instead of 1.5 s' },
+  // Waist rarity adds pockets; waist Aspects change the application, not capacity.
+  quickdraw: { slot: 'waist', name: 'Quick Webbing', desc: 'Medkits take 40% less time to apply' },
   steadfast: { slot: 'waist', name: 'Field Dressing', desc: 'While a medkit is being applied you take 30% less damage' },
   // Shoes change loaded pace or where a dash ends: no protection, charges or cooldown.
   loadbearer: { slot: 'shoes', name: 'Load Bearers', desc: '+4 kg carried before the load slows you' },
@@ -301,7 +301,7 @@ export const SELLABLES = [
 export const OTHER_CARGO = { 'Intel Shard': { w: 1, h: 1, kg: 0.2 }, 'Dispatch Radio': { w: 1, h: 2, kg: 1.2 }, 'Power Cell': { w: 1, h: 2, kg: 3 }, 'Sensor Probe': { w: 1, h: 1, kg: 1.5 } };
 export const MEDKIT = { w: 1, h: 1, kg: 0.4 };
 export const FOLDED_PACK = { w: 2, h: 2 };   // a spare pack rides folded, adding weight and no cells
-export const POCKETS = 2;                    // quick pockets: a medkit there is ready on key 1
+export const POCKETS = 4;                    // beltless quick pockets: key 1 uses the first filled pocket
 export const CARRY_FREE_KG = 10, CARRY_SLOW_PER_KG = 0.025, CARRY_MIN_SPEED = 0.75;
 export const PACK_CHANCE = 0.035;            // a found pack in a searched container (start)
 
