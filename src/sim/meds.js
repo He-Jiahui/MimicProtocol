@@ -4,11 +4,12 @@ import { occupancy, findSpot, mark } from './pack.js';
 
 const BELT_BONUS = [4, 8, 8, 12, 12]; // Common through Legendary; no waist item has no bonus.
 export const pocketCapacity = (waistRarity) => POCKETS + (BELT_BONUS[waistRarity] ?? 0);
+export const ISSUED_MEDS = 2;
 export const MEDS = {
-  standard:   { label: 'Standard',   name: 'Standard Medkit',   heal: 0.35, time: 2.0, weight: 55 },
-  field:      { label: 'Field',      name: 'Field Medkit',      heal: 0.45, time: 1.5, weight: 30 },
-  trauma:     { label: 'Trauma',     name: 'Trauma Medkit',     heal: 0.60, time: 1.2, weight: 12 },
-  stabilizer: { label: 'Stabilizer', name: 'Stabilizer Medkit', heal: 0.80, time: 0.9, weight: 3 },
+  standard:   { label: 'Standard',   name: 'Standard Medkit',   heal: 0.35, time: 2.0, weight: 55, cash: 12 },
+  field:      { label: 'Field',      name: 'Field Medkit',      heal: 0.45, time: 1.5, weight: 30, cash: 24 },
+  trauma:     { label: 'Trauma',     name: 'Trauma Medkit',     heal: 0.60, time: 1.2, weight: 12, cash: 45 },
+  stabilizer: { label: 'Stabilizer', name: 'Stabilizer Medkit', heal: 0.80, time: 0.9, weight: 3, cash: 75 },
 };
 const tiers = Object.keys(MEDS), weights = tiers.map((id) => MEDS[id].weight);
 export const rollMedQuality = (rng) => tiers[rng.weighted(weights)];

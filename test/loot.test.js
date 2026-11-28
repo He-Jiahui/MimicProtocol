@@ -162,7 +162,7 @@ const near = (raid, items) => {
 
 // The geometry fixtures below use a Patrol Pack with all four cargo quick slots occupied.
 function gridFixture() {
-  const raid = sandbox({ pack: packItem(new Rng(1), 'patrol') });
+  const raid = sandbox({ tier: 2, pack: packItem(new Rng(1), 'patrol') });
   for (const _ of raid.quickSlots()) assert.ok(raid.addInv(sell('Ration Pack')));
   return raid;
 }
@@ -279,13 +279,13 @@ test('pack: a searched medkit fits an empty pocket even with a full grid', () =>
 });
 
 test('pack: a found pack is swapped in the street; the old one and leftovers stay on the floor (61)', () => {
-  const raid = sandbox(), p = raid.player;
+  const raid = sandbox({ tier: 3 }), p = raid.player;
   for (const it of [loud(), loud(), loud(), loud()]) assert.ok(raid.addInv(it));
   const big = packItem(new Rng(2), 'ranger');
   const k = raid.dropPickup('pack', p.x, p.z, { item: big });
   const offer = raid.findInteract();
   assert.equal(offer.type, 'swap');
-  assert.match(t(offer.label), /Swap to the 4x5 pack · 4 of 4 pieces move/);
+  assert.match(t(offer.label), /Take and fit: Long-Range Pack · 8 → 20 cells/);
   raid.completeInteract(offer);
   assert.equal(p.pack.uid, big.uid);
   assert.equal(p.inv.length, 4, 'everything moved across');
@@ -294,12 +294,13 @@ test('pack: a found pack is swapped in the street; the old one and leftovers sta
   assert.equal(raid.result.pack.uid, big.uid);
   // At home: the found pack joins the stash and is chosen for next time.
   const prof = P.newProfile();
-  prof.tutorial.done = true;
+  prof.tier = prof.tierUnlocked = 3; prof.tutorial.done = true;
   P.applyRaidResult(prof, raid.result);
   assert.ok(prof.stash.some((i) => i.uid === big.uid) && prof.pack === big.uid);
   assert.equal(P.activePack(prof).uid, big.uid);
   // Deployed again and lost: the stash copy goes with it.
-  const again = new Raid({ world: city, seed: 6, mode: 'sandbox', pack: P.activePack(prof) });
+  const again = new Raid({ world: city, seed: 6, mode: 'sandbox', tier: prof.tier, ...P.raidLoadout(prof) });
+  P.commitDeparture(prof, memory());
   assert.deepEqual([again.player.pack.w, again.player.pack.h], [4, 5]);
   again.finish('dead');
   P.applyRaidResult(prof, again.result);

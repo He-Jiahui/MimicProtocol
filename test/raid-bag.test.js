@@ -90,11 +90,15 @@ test('packed cargo swaps with clips atomically and both follow the same extracti
 });
 
 test('pack downsizing leaves only unplaced backpack cargo on the ground; quick bar and med pockets survive', () => {
-  const r = raid(), p = r.player, pockets = p.pockets.slice(), big = packItem(new Rng(3), 'ranger');
+  const r = raid(10, { tier: 3 }), p = r.player, pockets = p.pockets.slice(), big = packItem(new Rng(3), 'ranger');
   r.swapPack(r.dropPickup('pack', p.x, p.z, { item: big }));
   for (let i = 0; i < 24; i++) assert.ok(r.addInv(small('cell' + i)));
   const clips = r.quickSlots(), issue = r.pickups.find((k) => k.item?.starter);
-  assert.equal(r.swapPlan(issue.item).left.length, 12); r.swapPack(issue);
+  assert.equal(r.swapPlan(issue.item).left.length, 12);
+  assert.ok(!r.bagTake('f' + issue.id, issue.item.uid));
+  assert.ok(!r.swapPack(issue, 'change'));
+  assert.match(t(r.swapOffer(issue).label), /Confirm spill.*Leave here: Power Cell/);
+  assert.ok(r.swapPack(issue, 'confirm'));
   assert.deepEqual(r.quickSlots(), clips); assert.deepEqual(p.pockets, pockets); assert.equal(p.inv.length, 12);
   const left = r.pickups.filter((k) => k.kind === 'loot'); assert.equal(left.length, 12);
   assert.equal(new Set([...left.map((k) => k.item), ...p.inv]).size, 24); assert.ok(!r.bagTake('f' + left[0].id, left[0].item.uid));
@@ -112,7 +116,7 @@ test('a full kitbox leaves its medkit inside; freeing a pocket accepts the same 
 
 test('old saved packs adopt current dimensions without changing identity or the selected pack', () => {
   const data = new Map(), store = { setItem: (k, v) => data.set(k, v), getItem: (k) => data.get(k), removeItem: (k) => data.delete(k) };
-  const p = newProfile(), bag = { ...packItem(new Rng(5), 'ranger'), w: 5, h: 5 }; p.stash.push(bag); p.pack = bag.uid;
+  const p = newProfile(), bag = { ...packItem(new Rng(5), 'ranger'), w: 5, h: 5 }; p.tier = p.tierUnlocked = 3; p.stash.push(bag); p.pack = bag.uid;
   saveProfile(store, p); const loaded = loadProfile(store); assert.equal(loaded.pack, bag.uid); assert.deepEqual(loaded.stash[0], { ...bag, w: 4, h: 5 });
 });
 

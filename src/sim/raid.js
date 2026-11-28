@@ -7,11 +7,11 @@ import {
   ZONES, TIERS, BANDS, ENEMIES, AFFIXES, AFFIX_IDS, CLASSES, ITEMS, RARITY, MIMIC_SHARE, stackStat, stackChance,
   CLOCK_START, CLOCK_HOURS, RAID_SECONDS, SCAN_RANGE, SCAN_TIME, SCAN_COOLDOWN, PASSIVE_RANGE, EXTRACT_TIME, SUMMON_CAP,
   ENEMY_HP, ENEMY_DMG, ELITE_HP, ELITE_DMG, PACK_CHANCE, BROKER_SHARE, CREDIT_CASH, CARRY_FREE_KG, CHEST, LOW_TOP,
-  LATENTS, DRONE_FIND, QUICK_CARGO,
+  LATENTS, DRONE_FIND, QUICK_CARGO, packAllowed, packCells,
 } from './data.js';
 import { gearStats, rollGear, rollRunItem, rollSellable, worth, publicView, issuePack, packItem, droneCase } from './loot.js';
 import { footprint, weight, occupancy, mark, fitsAt, findSpot, planFit, loadKg, speedMul } from './pack.js';
-import { MEDS, rollMedQuality, medSpec, medSeconds, nextMedkit, pocketCapacity, syncPockets } from './meds.js';
+import { MEDS, ISSUED_MEDS, rollMedQuality, medSpec, medSeconds, nextMedkit, pocketCapacity, syncPockets } from './meds.js';
 import { castSkill, tickBarrage, witherCloudArea } from './skills.js';
 import { SUMMON_SHOTS, CLASS_RESOURCE, DODGE_REFUND, VENOM_DPS } from './skill-data.js';
 import { compileSkills } from './skill-build.js';
@@ -46,7 +46,7 @@ const HOLD_DIVE = 1.5, MAX_SLOPE = 3, STEP_FIRE = 0.25, SNAP_LANE = 0.9;
 const NO_INPUT = { mx: 0, mz: 0, aimX: 0, aimZ: 0, m1: false, m2: false, dodge: false, ult: false, scan: false, interact: false, quick1: false };
 
 export class Raid {
-  constructor({ world, seed = 1, classId = 'rifleman', tier = 1, gear = null, tree = {}, training = null, mode = 'raid', clockScale = 1, firstBossKill = true, signature = null, script = null, pack = null, drone = null, warning = 1, sectors = null, orders = null, lair = true }) {
+  constructor({ world, seed = 1, classId = 'rifleman', tier = 1, gear = null, tree = {}, training = null, mode = 'raid', clockScale = 1, firstBossKill = true, signature = null, script = null, pack = null, paidMeds = [], drone = null, warning = 1, sectors = null, orders = null, lair = true }) {
     this.world = world.overlay();   // own grid: doors open in this raid only
     // Warning length (doc 64, Package 3): Normal 1.0, Longer 1.35, Longest 1.8.
     this.warnScale = warning;
@@ -109,7 +109,7 @@ export class Raid {
       carried: CLASS_RESOURCE.summoner.carried, recalls: [], radioT: 0, radioMax: 1,
       inv: [],
     };
-    this.initPack(pack);
+    this.initPack(pack, paidMeds);
     initOrders(this, this.pendingOrders);
     this.drone = drone;       // insurance drone type assigned at the hub, or null (doc 62)
     this.taken = 0;           // health lost to hits: it wears the body piece (doc 63)
@@ -463,7 +463,8 @@ export class Raid {
   // Automatic takes prefer a med pocket or cargo clip, then a pack cell.
   addInv(item, at = null, pocket = null, quickSlot = null) {
     const p = this.player;
-    if (quickSlot !== null && (!Number.isInteger(quickSlot) || ['med', 'pack'].includes(item.kind) || this.quickSlots()[quickSlot] !== null)) return false;
+    if (item.kind === 'pack') return false; // a pack can only be fitted, never taken as cargo
+    if (quickSlot !== null && (!Number.isInteger(quickSlot) || item.kind === 'med' || this.quickSlots()[quickSlot] !== null)) return false;
     if (item.kind === 'med') {
       const i = pocket ?? p.pockets.indexOf(null);
       if (i >= 0 && p.pockets[i] === null) {
@@ -473,7 +474,7 @@ export class Raid {
         return true;
       }
     }
-    const quick = quickSlot ?? (!at && item.kind !== 'med' && item.kind !== 'pack' ? this.quickSlots().indexOf(null) : -1);
+    const quick = quickSlot ?? (!at && item.kind !== 'med' ? this.quickSlots().indexOf(null) : -1);
     if (quick >= 0) { item.quick = quick; delete item.at; }
     else {
       const g = occupancy(p.pack, p.inv);
@@ -2149,12 +2150,14 @@ export class Raid {
   sellableValue() { let v = 0; for (const i of this.player.inv) if (i.kind === 'loot' && !i.key) v += i.value; return v; }
 
   // ---- field pack (docs 61, 64 package 4) ----
-  initPack(pack) {
+  initPack(pack, paidMeds) {
     const p = this.player;
-    p.pack = pack ? { ...pack } : issuePack();
+    p.pack = pack && packAllowed(pack.pack, this.tier) ? { ...pack } : issuePack();
+    this.startPack = p.pack;
     this.packOut = p.pack.starter ? null : p.pack.uid;   // the pack that left the hub
     this.cargoSeq = 0;
-    p.pockets = [this.medkit('standard'), this.medkit('standard')];
+    p.pockets = Array.from({ length: ISSUED_MEDS }, () => this.medkit('standard'));
+    for (const id of paidMeds.slice(0, pocketCapacity(this.gear.waistRarity) - ISSUED_MEDS)) p.pockets.push(this.medkit(id));
     this.reweigh();
   }
   medkit(quality = rollMedQuality(this.rMeds)) {
@@ -2245,10 +2248,27 @@ export class Raid {
     const left = all.filter((e) => !e.at && e.quick == null), kg = loadKg(pack, all.filter((e) => e.at || e.quick != null).map((e) => e.item), p.pockets);
     return { all, left, kg, speed: p.speed * speedMul(kg, p.freeKg) };
   }
+  packTerms(it) {
+    if (it.pack === 'issue') return 'Free issue';
+    if (it.uid === this.packOut) return 'Owned copy';
+    return it.pack === 'patrol' ? 'Field use only · returned at exit' : 'Yours if extracted.';
+  }
   swapOffer(k) {
-    const S = this.swapPlan(k.item), total = this.player.inv.length;
-    const label = message('Swap to the {w}x{h} pack · {moved} of {total} pieces move · {speed} m/s', { w: k.item.w, h: k.item.h, moved: total - S.left.length, total, speed: S.speed.toFixed(1) });
-    return { key: 'swap' + k.id, type: 'swap', st: k, need: 1.0, label, ok: true, pickup: k };
+    const old = this.player.pack, next = k.item, plan = this.swapPlan(next);
+    const ok = packAllowed(next.pack, this.tier), upgrade = packCells(next) > packCells(old);
+    // Bind confirmation to the physical pickup, displaced UID and exact spill. A changed
+    // fit must be previewed again; holding interact cannot answer the second prompt.
+    const spill = plan.left.map((e) => e.item);
+    const signature = spill.length ? JSON.stringify([k.id, old.uid, ...spill.map((it) => it.uid)]) : null;
+    const confirm = signature && signature === this.pendingPackSwap;
+    const action = confirm ? 'confirm' : upgrade ? 'take' : 'change';
+    const verb = confirm ? 'Confirm spill' : upgrade ? 'Take and fit' : 'Swap back / Change pack';
+    const preview = message('{action}: {pack} · {from} → {to} cells · {speed} m/s · drop {old} · {terms}', {
+      action: message(verb), pack: this.cargoName(next), from: packCells(old), to: packCells(next), speed: plan.speed.toFixed(1), old: this.cargoName(old), terms: message(this.packTerms(next)),
+    });
+    const label = !ok ? message('{pack}: not allowed at this tier', { pack: this.cargoName(next) })
+      : spill.length ? message('{preview} · Leave here: {pieces}', { preview, pieces: spill.map((it) => this.cargoName(it)) }) : preview;
+    return { key: 'swap' + k.id, type: 'swap', st: k, need: 1.0, ok, label, pickup: k, verb, action, plan, signature };
   }
   removePickup(k) { const i = this.pickups.indexOf(k); if (i >= 0) this.pickups.splice(i, 1); }
   // Take pieces from a searched container or the floor. `only` limits it to one piece and
@@ -2265,8 +2285,13 @@ export class Raid {
     if (left && !only) this.toast(message('No room for {count} more: left here', { count: left }), '#ffb86a', 'warning');
     return taken.size;
   }
-  swapPack(k) {
-    const p = this.player, old = p.pack, S = this.swapPlan(k.item);
+  swapPack(k, action = 'take') {
+    const p = this.player, old = p.pack;
+    if (!k || k.kind !== 'pack' || !this.pickups.includes(k) || dist(k.x, k.z, p.x, p.z) >= 1.8 || !this.cargoReachable(k)) return false;
+    const { ok, plan: S, signature, action: expected } = this.swapOffer(k);
+    if (!ok || action !== expected) return false;
+    if (signature && action !== 'confirm') { this.pendingPackSwap = signature; return false; }
+    this.pendingPackSwap = null;
     this.removePickup(k);
     p.pack = { ...k.item };
     p.inv = S.all.filter((e) => e.at || e.quick != null).map((e) => { if (e.at) e.item.at = { ...e.at }; return e.item; });
@@ -2275,6 +2300,7 @@ export class Raid {
     this.reweigh();
     this.sfx('pickup');
     this.toast(message('Now carrying the {w}x{h} pack', { w: p.pack.w, h: p.pack.h }), '#ffd76a', 'carry');
+    return true;
   }
 
   // ---- bag screen actions: the HUD calls these between steps; all deterministic ----
@@ -2376,7 +2402,7 @@ export class Raid {
     const n = this.nearby().find((e) => e.ref === ref && e.item.uid === uid);
     if (!n || (pocket !== null && (n.item.kind !== 'med' || this.player.pockets[pocket] !== null))) return false;
     if (quickSlot !== null && n.item.kind === 'pack') return false;
-    if (n.item.kind === 'pack') { this.swapPack(n.pickup); return true; }
+    if (n.item.kind === 'pack') return this.swapPack(n.pickup);
     // A chosen cell is a request, not a hint: refuse rather than pack it somewhere else.
     const p = this.player;
     const pocketFirst = n.item.kind === 'med' && p.pockets.includes(null);
@@ -2405,6 +2431,7 @@ export class Raid {
     const p = this.player;
     if (p.dead || p.hidden) { this.prompt = null; return; }
     const it = this.findInteract();
+    if (it?.signature !== this.pendingPackSwap) this.pendingPackSwap = null;
     this.holding = false;
     if (!it) { this.prompt = null; this.resetInteract(); return; }
     if (this.interactKey !== it.key) { this.resetInteract(); this.interactKey = it.key; this.interactRef = it.st; }
@@ -2436,7 +2463,7 @@ export class Raid {
     switch (it.type) {
       case 'container': this.openContainer(it.c, it.st); break;
       case 'take': this.take(it.items, it.pickup); break;
-      case 'swap': this.swapPack(it.pickup); break;
+      case 'swap': this.swapPack(it.pickup, it.action); break;
       case 'cache': {
         p.credits -= this.cachePrice;
         this.cachePrice = Math.round(this.cachePrice * 1.35);
@@ -2533,7 +2560,10 @@ export class Raid {
     if (st.host && rl.chance(0.6)) { st.items.push(this.resource('sample')); }
     // A found pack sets down beside the container, its grid and weight in plain view.
     if (rl.chance(DRONE_FIND * (1 + 0.3 * c.zone))) st.items.push(droneCase(rl));
-    if (rl.chance(PACK_CHANCE)) this.dropPickup('pack', c.x, c.z, { item: packItem(rl, rl.chance(0.25 + 0.1 * c.zone) ? 'ranger' : 'patrol') });
+    if (this.tier >= 2 && rl.chance(PACK_CHANCE)) {
+      const type = this.tier === 3 && rl.chance(0.25 + 0.1 * c.zone) ? 'ranger' : 'patrol';
+      this.dropPickup('pack', c.x, c.z, { item: packItem(rl, type) });
+    }
     if (st.items.length) this.toast(message('Searched: {count} pieces inside', { count: st.items.length }), '#cfd8e0', 'loot');
   }
 
@@ -2603,7 +2633,8 @@ export class Raid {
       value, bonus, contractPay, bossCash: extracted ? this.bossCash : 0,
       credits: p.credits, creditCash: extracted ? Math.floor(p.credits * CREDIT_CASH) : 0, drone: this.drone, taken: Math.round(this.taken),
       penalty: this.civKills * 50, inv: extracted ? cargo : [], cargo: extracted ? [] : cargo, lost: extracted ? 0 : cargo.length,
-      pack: extracted ? { ...p.pack } : null, packOut: this.packOut,
+      pack: extracted ? { ...p.pack } : null, packOut: this.packOut, packName: p.pack.name,
+      abandonedPack: this.packOut && this.packOut !== p.pack.uid ? this.startPack.name : null,
       samples: extracted ? this.samples : 0, cores: extracted ? this.cores : 0, bossKilled: extracted && this.bossKilled,
       kills: this.kills, elites: this.elites, civKills: this.civKills, items: p.itemCount, level: p.level,
       // Class experience is earned on any ending, a boss killed before dying included (doc 64, Package 7).

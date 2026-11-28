@@ -6,17 +6,18 @@
 
 import { icon } from './icons.js';
 import {
-  CLASSES, CLASS_IDS, RARITY, SLOTS, SLOT_LABEL, SLOT_BASE, GEAR_AFFIXES, TIERS, ZONES, enhanceCost, REROLL_CASH, REROLL_SAMPLES,
+  CLASSES, CLASS_IDS, RARITY, SLOTS, SLOT_LABEL, SLOT_BASE, GEAR_AFFIXES, packAllowed, tierNumeral, TIERS, ZONES, enhanceCost, REROLL_CASH, REROLL_SAMPLES,
   PROCESS_SAMPLES, gearRating, ASPECTS, DRONES, CREDIT_CASH, CARRY_FREE_KG, LATENTS,
 } from '../sim/data.js';
 import { pocketCapacity } from '../sim/meds.js';
 import { packAll, dims } from '../sim/pack.js';
+import { loadoutSummary, supplyCounter } from './loadout.js';
 import { pieceFacts } from './bag.js';
-import { slotBaseValue, gearStats, sealedBid, sealedView, issuePack, worth, condition, wearMul, repairCost } from '../sim/loot.js';
+import { slotBaseValue, gearStats, sealedBid, sealedView, worth, condition, wearMul, repairCost } from '../sim/loot.js';
 import { compareGear } from '../sim/compare.js';
 import { itemName, t, upper } from '../i18n/index.js';
 import {
-  totalRating, sellItem, processItem, equipItem, removeWaist, enhanceItem, rerollAffix, setClass, setTier, choosePack, activePack,
+  totalRating, sellItem, processItem, equipItem, removeWaist, enhanceItem, rerollAffix, setClass, setTier, choosePack, buyPack, buyMed, orderMed,
   buyDrone, assignDrone, deployedDrone, resolveLift, salePrice, repairItem,
   hubChecklist, hubReady, hubTutorialActive, syncHubTutorial, setTree, trainingState, trainPoint, resetTraining, deployment,
 } from '../sim/profile.js';
@@ -190,7 +191,7 @@ function detail(game, station = null) {
   if (it.kind === 'pack') {
     const on = p.pack === it.uid;
     return `<div class="detail"><div class="nm">${itemName(it)}</div><div class="meta">${packInfo(it)}${on ? ` · ${t('deploying')}` : ''}</div>
-      <div class="acts">${!can('pack') ? '' : on ? `<button data-act="pack" data-uid="">${t('USE THE ISSUE PACK')}</button>` : `<button class="primary" data-act="pack" data-uid="${it.uid}">${t('TAKE ON NEXT DEPLOYMENT')}</button>`}
+      <div class="acts">${!can('pack') ? '' : on ? `<button data-act="pack" data-uid="">${t('USE THE ISSUE PACK')}</button>` : `<button class="primary" data-act="pack" data-uid="${it.uid}" ${packAllowed(it.pack, p.tier) ? '' : 'disabled'}>${t('Take on next deployment')}</button>`}
       ${can('sell') ? `<button data-act="sell" data-uid="${it.uid}">${t('SELL')} ${it.value || 0}¤</button>` : ''}</div></div>`;
   }
   const col = RARITY[it.rarity].css;
@@ -223,18 +224,15 @@ function detail(game, station = null) {
     ${station === 'lab' ? elsewhere('Identified. The Armory will fit it; the Quartermaster will buy it.') : station === 'quartermaster' ? elsewhere('The Armory fits, enhances and repairs gear.') : ''}</div>`;
 }
 
-// What leaves the hub with the operator besides the worn kit: the field pack and at most one
-// insurance drone (docs 61, 62).
+// The counter stocks packs, single medical doses and insurance drones.
 function quartermaster(game) {
-  const p = game.profile, pk = activePack(p) || issuePack(), on = deployedDrone(p), guided = hubTutorialActive(p);
-  const stat = (a, b) => `<div class="statline"><span>${t(a)}</span><span>${b}</span></div>`;
+  const p = game.profile, on = deployedDrone(p), guided = hubTutorialActive(p);
   const drones = Object.entries(DRONES).map(([id, D]) => {
     const have = p.drones?.[id] || 0;
     return `<div class="drone${on === id ? ' sel' : ''}"><div><b>${icon('drone_' + id)}${t(D.name)}</b> ×${have}<small>${t('Bay {w}x{h} · returns up to {credits} Credits', { w: D.w, h: D.h, credits: D.credits })}</small></div>
       <span><button class="small" data-act="buydrone" data-id="${id}" ${!guided && p.cash >= D.cash ? '' : 'disabled'}>${t('BUY')} ${D.cash}¤</button>${have ? `<button class="small" data-act="drone" data-id="${on === id ? '' : id}">${t(on === id ? 'UNASSIGN' : 'ASSIGN')}</button>` : ''}</span></div>`;
   }).join('');
-  return `${stat('Field pack', `${itemName(pk)} · ${pk.w}x${pk.h}`)}${stat('Insurance drone', on ? t(DRONES[on].name) : t('none assigned'))}
-    <div class="empty" style="margin:6px 0 8px">${t('Pick a found pack in the stash to deploy with it. It drops on death; the issue pack is always free.')}</div>
+  return `${supplyCounter(p)}<h3 class="sub">${t('Insurance drone')}</h3>
     ${drones}<div class="empty" style="margin-top:6px">${t(guided ? 'Drones are sold after the training checklist.' : 'One drone per deployment. If you die it lifts what fits its bay and is spent; after an extraction it comes back unused.')}</div>`;
 }
 
@@ -380,7 +378,7 @@ function stationBody(game, id) {
   switch (id) {
     case 'armory': return col('OPERATOR', operatorSheet(game), 'narrow') + col('IDENTIFIED GEAR', shelf(game, id)) + col('WORKBENCH', detail(game, id), 'narrow');
     case 'lab': return col('SEALED', shelf(game, id)) + col('ANALYSIS', detail(game, id), 'narrow');
-    case 'quartermaster': return col('STASH', shelf(game, id)) + col('COUNTER', detail(game, id), 'narrow') + col('PACK AND DRONES', quartermaster(game), 'narrow');
+    case 'quartermaster': return col('STASH', shelf(game, id)) + col('COUNTER', detail(game, id), 'narrow') + col('Raid loadout', quartermaster(game), 'narrow');
     case 'barracks': {
       game.hud.tips = game.hud.tips || {};
       const classes = CLASS_IDS.map((cid) => {
@@ -395,14 +393,14 @@ function stationBody(game, id) {
         ${barracksSummary(p)}<div class="acts"><button data-act="training">${t('REPLAY TRAINING')}</button></div>`);
     }
     case 'dispatch': {
-      const ready = hubReady(p);
+      const ready = hubReady(p), load = loadoutSummary(p);
       const tiers = [1, 2, 3].map((tier) => {
         const T = TIERS[tier], locked = tier > p.tierUnlocked;
-        return `<div class="tier${p.tier === tier && p.tutorial.tierPicked ? ' sel' : ''}${locked ? ' locked' : ''}" data-act="tier" data-id="${tier}"><span>${t('TIER {tier}', { tier: ['I', 'II', 'III'][tier - 1] })} ${locked ? '🔒' : ''}</span><small>${t('hp x{hp} · dmg x{damage} · rare x{rare}', { hp: T.hp.toFixed(2), damage: T.dmg.toFixed(2), rare: T.rare.toFixed(2) })}</small></div>`;
+        return `<div class="tier${p.tier === tier && p.tutorial.tierPicked ? ' sel' : ''}${locked ? ' locked' : ''}" data-act="tier" data-id="${tier}"><span>${t('TIER {tier}', { tier: tierNumeral(tier) })} ${locked ? '🔒' : ''}</span><small>${t('hp x{hp} · dmg x{damage} · rare x{rare}', { hp: T.hp.toFixed(2), damage: T.dmg.toFixed(2), rare: T.rare.toFixed(2) })}</small></div>`;
       }).join('');
       const cls = CLASSES[p.classId];
       return col('THREAT TIER', `${tiers}<div class="empty" style="margin-top:6px">${t('Each tier opens after an extraction on the one before.')}</div>`)
-        + col('DEPLOYMENT', `${statLine('Sector', t('Meridian South Sector'))}${statLine('Operator', t(cls.name))}${statLine('Field pack', itemName(activePack(p) || issuePack()))}${statLine('Insurance drone', deployedDrone(p) ? t(DRONES[deployedDrone(p)].name) : t('none assigned'))}
+        + col('DEPLOYMENT', `${statLine('Sector', t('Meridian South Sector'))}${statLine('Operator', t(cls.name))}${statLine('Field pack', load.pack)}${p.packNotice ? `<p>${t(p.packNotice)}</p>` : ''}${statLine('Ready medkits', load.meds)}${statLine('Insurance drone', load.drone)}
           <h3 class="sub">${t('KIT CONDITION')}</h3>${kitCondition(p)}
           <h3 class="sub">${t('CONTRACTS HELD')}</h3>${ensureOps(p).active.map((c) => statLine(contractTitle(c), `${c.have}/${c.need}`)).join('') || `<div class="empty">${t('No contract held.')}</div>`}
           <h3 class="sub">${t('SECTOR INTEL')}</h3>${sectorEffects(p).map((S) => statLine(S.name, t(S.intel))).join('')}
@@ -456,6 +454,9 @@ export function showStation(game, id, note = '') {
       case 'page': game.hubPage = (game.hubPage || 0) + Number(id2); res = { ok: true }; break;
       case 'class': res = setClass(p, id2); break;
       case 'pack': res = choosePack(p, uid || null); break;
+      case 'buypack': res = buyPack(p, id2); if (res.ok) game.audio.play('coin'); break;
+      case 'buymed': res = buyMed(p, id2); if (res.ok) game.audio.play('coin'); break;
+      case 'order': res = orderMed(p, id2, Number(i)); break;
       case 'buydrone': res = buyDrone(p, id2); if (res.ok) game.audio.play('coin'); break;
       case 'drone': res = assignDrone(p, id2 || null); break;
       case 'tier': res = setTier(p, Number(id2)); break;
@@ -487,7 +488,10 @@ export function showStation(game, id, note = '') {
     document.getElementById('tooltip').classList.add('hidden');
     if (res.ok) syncHubTutorial(p);
     game.save();
-    showStation(game, id, res && !res.ok ? res.reason || res.why : '');
+    const scroll = id === 'quartermaster' && screen().querySelector?.('.stationBox')?.scrollTop;
+    const trimmed = res.trimmed && t('Waist capacity changed. Excess doses stay in stock. {order}', { order: loadoutSummary(p).meds });
+    showStation(game, id, !res.ok ? res.reason || res.why : trimmed || '');
+    if (scroll && !trimmed && res.ok) screen().querySelector('.stationBox').scrollTop = scroll;
   };
   screen().onclick = (e) => {
     const el = e.target.closest('[data-act]');
@@ -683,7 +687,7 @@ function suggestGoals(p, d) {
 
 // Death or curfew: what was kept, what the drone brought home and what was lost (doc 62).
 function ending(d, line) {
-  const out = [line('Worn kit', t('kept')), line('Lost', t('the pack and {count} carried piece{plural}', { count: d.lost, plural: d.lost === 1 ? '' : 's' }), '#e0453f')];
+  const out = [line('Worn kit', t('kept')), line('Cargo lost', d.lost, '#e0453f')];
   if (d.drone && DRONES[d.drone]) {
     out.push(line(t('{drone} lifted', { drone: t(DRONES[d.drone].name) }), (d.lifted || []).map((i) => itemName(i)).join(', ') || t('nothing'), '#6fe08a'));
     out.push(line('Credits recovered by the drone', `${d.droneCredits} → +${Math.floor(d.droneCredits * CREDIT_CASH)}¤`, '#6fe08a'));
@@ -720,6 +724,9 @@ export function showDebrief(game, d) {
       ${line('Level / run items', `${d.level} / ${d.items}`)}
       ${line('Carried value', `${d.value}`, '#ffc23d')}
       ${win ? line(`${t('Extraction Bonus')}  V x (0.05 x ${d.zmax} + 0.25 x ${d.nl.toFixed(2)})`, `+${d.bonus}¤`, '#6fe08a') : ending(d, line)}
+      ${d.packName ? line(d.packStatus, t(d.packName)) : ''}
+      ${d.abandonedPack ? line('Starting pack left behind', t(d.abandonedPack), '#e0453f') : ''}
+      ${win ? line('Cargo kept', d.kept) : ''}
       ${win ? line(t('Raid Credits converted ({pct}%)', { pct: CREDIT_CASH * 100 }), `${d.credits} → +${d.creditCash}¤`, '#6fe08a') : ''}
       ${d.contracts.map((c) => line(t('Contract: {name}', { name: t(c.label) }), t(c.done ? (win ? 'paid' : 'forfeit') : 'not done'), c.done && win ? '#6fe08a' : '#98adb3')).join('')}
       ${win && d.contractPay ? line('Contract payouts', `+${d.contractPay}¤`, '#6fe08a') : ''}

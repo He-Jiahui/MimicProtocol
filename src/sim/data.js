@@ -254,10 +254,13 @@ export const GEAR_NAMES = {
 // Initial cargo tuning: 8/16/20 backpack cells and four separate one-piece quick slots.
 export const QUICK_CARGO = 4;
 export const PACKS = {
-  issue: { name: 'Issue Field Pack', w: 4, h: 2, kg: 1, value: 0 },
-  patrol: { name: 'Patrol Pack', w: 4, h: 4, kg: 1.4, value: 80 },
-  ranger: { name: 'Long-Range Pack', w: 4, h: 5, kg: 1.8, value: 160 },
+  issue: { name: 'Issue Field Pack', w: 4, h: 2, kg: 1, value: 0, tier: 1 },
+  patrol: { name: 'Patrol Pack', w: 4, h: 4, kg: 1.4, value: 80, tier: 2, cash: 160 },
+  ranger: { name: 'Long-Range Pack', w: 4, h: 5, kg: 1.8, value: 160, tier: 3 },
 };
+export const packAllowed = (type, tier) => tier >= PACKS[type]?.tier;
+export const packCells = (pack) => pack.w * pack.h;
+export const tierNumeral = (tier) => ['I', 'II', 'III'][tier - 1];
 export const GEAR_PREFIX = ['Standard', 'Tuned', 'Resonant', 'Anomalous', 'Lantern-Touched'];
 export const SIGNAL_CLASS = ['Dull', 'Faint', 'Strong', 'Intense', 'Anomalous'];
 

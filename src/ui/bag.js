@@ -22,7 +22,7 @@ export function pieceFacts(it) {
   const facts = v.kind === 'gear' && v.unid ? t('Item Power {power} · {w}x{h} cells · {kg} kg', { power: v.ilvl, w: v.w, h: v.h, kg: v.kg })
     : v.kind === 'pack' ? t('Field pack · {w}x{h} cells · {kg} kg empty', { w: v.w, h: v.h, kg: v.kg })
     : t('{w}x{h} cells · {kg} kg', { w: f.w, h: f.h, kg: f.kg });
-  const value = v.kind === 'gear' && v.unid ? `${t('Sealed bid')} ${v.bid}` : v.kind === 'resource' ? t('Banked on extraction') : v.kind === 'med' ? t('Raid supply') : `${worth(v)}`;
+  const value = v.kind === 'gear' && v.unid ? `${t('Sealed bid')} ${v.bid}` : v.kind === 'resource' ? t('Banked on extraction') : v.kind === 'med' ? t('Raid supply') : v.kind === 'pack' ? '' : `${worth(v)}`;
   return { name: itemName(v), facts, value, col: colour(v), v };
 }
 
@@ -46,7 +46,7 @@ export function bagHtml(raid, sel = null, note = '', tips = {}) {
   const load = t('{kg} kg · {speed} m/s ({pct}% of base)', { kg: p.kg.toFixed(1), speed: speed.toFixed(1), pct: Math.round(p.loadMul * 100) });
   // The selection line repeats the tooltip for touch, where there is no hover.
   const chosen = sel && (raid.findCargo(sel.uid)?.item || raid.nearby().find((n) => n.item.uid === sel.uid)?.item);
-  const info = chosen ? (() => { const F = pieceFacts(chosen); return `<b style="color:${F.col}">${F.name}</b> · ${F.facts} · ${F.value}`; })() : '';
+  const info = chosen ? (() => { const F = pieceFacts(chosen); return `<b style="color:${F.col}">${F.name}</b> · ${F.facts}${F.value ? ' · ' + F.value : ''}`; })() : '';
   const carried = sel && raid.findCargo(sel.uid);
   // At the street broker a carried piece sells for 80% of its public bid, in raid Credits.
   const sale = carried && carried.where === 'inv' && !['med', 'resource'].includes(carried.item.kind) && !carried.item.key && raid.atBroker()
@@ -57,12 +57,10 @@ export function bagHtml(raid, sel = null, note = '', tips = {}) {
     const heading = key === lastSource ? '' : `<h4>${t(n.container ? CONTAINER_KINDS[n.container.kind]?.name || 'Opened container' : 'On the floor')}</h4>`;
     lastSource = key;
     const F = pieceFacts(n.item);
-    let preview, ok, btn;
+    let preview, ok, btn, action = 'take';
     if (n.item.kind === 'pack') {
-      const S = raid.swapPlan(n.item), total = p.inv.length;
-      ok = true;
-      preview = t('Swap: {moved} of {total} pieces move · {speed} m/s', { moved: total - S.left.length, total, speed: S.speed.toFixed(1) });
-      btn = t('SWAP PACK');
+      const offer = raid.swapOffer(n.pickup);
+      action = offer.action; ok = offer.ok; preview = t(offer.label); btn = t(offer.verb);
     } else {
       const P = raid.takePlan([n.item]);
       ok = P.fit.length > 0;
@@ -70,7 +68,7 @@ export function bagHtml(raid, sel = null, note = '', tips = {}) {
       btn = t('TAKE');
     }
     const prize = n.container && raid.cont[n.container.id].prize === n.item.uid;
-    return `${heading}<div class="near${sel?.uid === n.item.uid ? ' sel' : ''}" data-uid="${n.item.uid}" data-src="${n.ref}" style="--rar:${F.col}"><span>${prize ? `<b class="findFlag">${t('High-value find')}</b>` : ''}${glyph(F.v)} ${F.name}<small>${F.facts} · ${F.value}</small><small class="${ok ? 'up' : 'down'}">${preview}</small></span><button class="small" data-bag="take" data-ref="${n.ref}" data-uid="${n.item.uid}" ${ok ? '' : 'disabled'}>${btn}</button></div>`;
+    return `${heading}<div class="near${sel?.uid === n.item.uid ? ' sel' : ''}" data-uid="${n.item.uid}" data-src="${n.ref}" style="--rar:${F.col}"><span>${prize ? `<b class="findFlag">${t('High-value find')}</b>` : ''}${glyph(F.v)} ${F.name}<small>${F.facts}${F.value ? ' · ' + F.value : ''}</small><small class="${ok ? 'up' : 'down'}">${preview}</small></span><button class="small" data-bag="${action}" data-ref="${n.ref}" data-uid="${n.item.uid}" ${ok ? '' : 'disabled'}>${btn}</button></div>`;
   }).join('') || `<div class="empty">${t('Nothing within reach. Search a container or stand by cargo on the floor.')}</div>`;
   const items = Object.entries(p.items).map(([id, n]) => `<div class="rowItem" style="border-color:${RARITY[ITEMS[id].rarity].css}"><span>${icon(id)} ${t(ITEMS[id].name)} x${n}<small>${t(ITEMS[id].desc)}</small></span></div>`).join('') || `<div class="empty">${t('No run items yet. Buy from Supply Caches.')}</div>`;
   return `<div class="bagMain">
@@ -100,6 +98,7 @@ export class BagScreen {
   get raid() { return this.hud.raid; }
   open() {
     this.sel = null;
+    this.raid.pendingPackSwap = null;
     this.note = document.documentElement.classList.contains('touchUI')
       ? t('Tap a piece, then a cell to move it there. You can also drag it; Rotate turns it.')
       : t('Select a piece, then a cell to move it there. Drag with the mouse; right-click or Rotate turns it.');
@@ -170,7 +169,12 @@ export class BagScreen {
   }
   action(name, ds = {}) {
     const r = this.raid, s = this.sel;
-    if (name === 'take') { const ok = r.bagTake(ds.ref, ds.uid); this.note = ok ? '' : t('No room in the pack'); if (ok && s?.uid === ds.uid) this.sel = null; }
+    if (['take', 'change', 'confirm'].includes(name)) {
+      const n = r.nearby().find((n) => n.ref === ds.ref && n.item.uid === ds.uid);
+      const ok = n?.item.kind === 'pack' ? r.swapPack(n.pickup, name) : r.bagTake(ds.ref, ds.uid);
+      this.note = ok ? '' : n?.item.kind === 'pack' ? t(r.swapOffer(n.pickup).label) : t('No room in the pack');
+      if (ok && s?.uid === ds.uid) this.sel = null;
+    }
     if (name === 'drop' && this.carried(s)) { r.bagDrop(s.uid); this.sel = null; this.note = ''; }
     if (name === 'sell' && this.carried(s)) { if (r.brokerSell(s.uid)) this.sel = null; this.note = ''; }
     if (name === 'rotate' && s) {

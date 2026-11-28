@@ -10,7 +10,8 @@ import { cycleRoute, setRoute } from './sim/route.js';
 import { gearStats, starterItem } from './sim/loot.js';
 import { QUICK_CARGO, SLOTS, CLASS_IDS } from './sim/data.js';
 import { opsForRaid } from './sim/contracts.js';
-import { newProfile, loadProfile, saveProfile, applyRaidResult, syncHubTutorial, hubReady, activePack, deployedDrone, deployment, PROFILE_KEY } from './sim/profile.js';
+import { newProfile, loadProfile, saveProfile, applyRaidResult, syncHubTutorial, hubReady, raidLoadout, commitDeparture, deployment, PROFILE_KEY } from './sim/profile.js';
+import { liftLabel } from './ui/loadout.js';
 import { Input, PITCH_UP } from './ui/input.js';
 import { Hud } from './ui/hud.js';
 import { Minimap } from './ui/minimap.js';
@@ -185,7 +186,7 @@ const game = {
     if (this.state !== 'hub' || !raid || raid.mode !== 'hub') return;
     if (raid.player.classId !== p.classId) { const q = raid.player; this.enterHub({ x: q.x, z: q.z, face: q.face }); return; }
     raid.deployBlock = hubReady(p) ? null : 'Deployment Lift: finish the checklist with Relay first';
-    raid.deployLabel = t('{sector} · Tier {tier}', { sector: t('Meridian South Sector'), tier: p.tier });
+    raid.deployLabel = liftLabel(p);
     raid.hubNext = nextStation(p);
     $('hubBar').innerHTML = hubBar(this);
   },
@@ -222,18 +223,24 @@ const game = {
   },
   startRaid() {
     const p = this.profile;
+    if (p.pendingLift || !hubReady(p)) { this.openHub(); return; }
     const seed = (Date.now() ^ (p.seq++ * 7919)) >>> 0;
     const classId = CLASS_IDS.includes(params.get('class')) ? params.get('class') : p.classId;
     // The class tree leaves as a snapshot of the validated allocation (doc 64, Package 7).
     const dep = deployment(p, classId);
     const raid = new Raid({
-      world: this.city, seed, classId, tier: p.tier, gear: gearStats(p.equipped), tree: dep.tree, training: dep.training, mode: 'raid', pack: activePack(p), drone: deployedDrone(p),
+      world: this.city, seed, classId, tier: p.tier, gear: gearStats(p.equipped), tree: dep.tree, training: dep.training, mode: 'raid', ...raidLoadout(p),
       clockScale: Number(params.get('clock')) || 1, firstBossKill: p.stats.bossKills === 0, signature: dep.signature, warning: this.settings.warning,
       // Sector Intel, the lair's gate and the contracts held, as committed at the hub (doc 21). ?lair opens the gate for testing.
       ...opsForRaid(p), ...(params.has('lair') ? { lair: true } : {}),
     });
     if (params.has('tp')) { const [x, z] = params.get('tp').split(',').map(Number); raid.player.x = x; raid.player.z = z; this.city.resolveCircle(raid.player, 1); }
     if (params.has('god')) raid.noLethal = true;
+    try { commitDeparture(p, localStorage); } catch {
+      this.openHub();
+      showStation(this, 'dispatch', 'Could not save departure. Your loadout is still at the hub.');
+      return;
+    }
     this.state = 'raid';
     this.begin(raid, this.city);
   },

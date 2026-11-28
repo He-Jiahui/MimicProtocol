@@ -3,8 +3,9 @@
 
 import { ensureOps, commitOrders } from './contracts.js';
 import { Rng } from '../core/rng.js';
-import { SLOTS, GEAR_AFFIX_IDS, enhanceCost, REROLL_CASH, REROLL_SAMPLES, PROCESS_SAMPLES, gearRating, CLASS_IDS, PACKS, DRONES, CREDIT_CASH, WEAR } from './data.js';
-import { starterItem, rollAffix, gearValue, gearStats, worth, publicView, sealedBid, condition, repairCost } from './loot.js';
+import { SLOTS, GEAR_AFFIX_IDS, enhanceCost, REROLL_CASH, REROLL_SAMPLES, PROCESS_SAMPLES, gearRating, CLASS_IDS, PACKS, packAllowed, tierNumeral, DRONES, CREDIT_CASH, WEAR } from './data.js';
+import { starterItem, packItem, rollAffix, gearValue, gearStats, worth, publicView, sealedBid, condition, repairCost } from './loot.js';
+import { MEDS, ISSUED_MEDS, pocketCapacity } from './meds.js';
 import { packAll } from './pack.js';
 import { trainingContainerItem } from './tutorial.js';
 import {
@@ -29,6 +30,7 @@ export function newProfile() {
     classes: cleanClasses({}),   // per-class experience, kept on death (doc 64, Package 7)
     equipped, stash: [],
     pack: null,            // uid of the stash pack chosen for the next deployment; null = issue pack
+    medStock: {}, medOrder: [],
     drones: { courier: 0, hauler: 0 }, drone: null,   // owned insurance drones and the one assigned
     pendingLift: null,     // a death's frozen cargo waiting for the player to pack the drone bay
     stats: { raids: 0, extractions: 0, deaths: 0, kills: 0, elites: 0, bossKills: 0, bestValue: 0 },
@@ -54,7 +56,10 @@ export function loadProfile(storage) {
 function withDefaults(p) {
   for (const s of SLOTS) if (!p.equipped[s] && !(s === 'waist' && p.equipped[s] === null)) p.equipped[s] = starterItem(s);
   for (const it of p.stash) if (it.kind === 'pack' && PACKS[it.pack]) { it.w = PACKS[it.pack].w; it.h = PACKS[it.pack].h; }
-  if (!('pack' in p)) p.pack = null;
+  p.pack ??= null;
+  validatePackSelection(p);
+  p.medStock ??= {};
+  p.medOrder = readyMeds(p);
   if (!p.drones) p.drones = { courier: 0, hauler: 0 };
   if (!('drone' in p)) p.drone = null;
   if (!('pendingLift' in p)) p.pendingLift = null;
@@ -121,6 +126,7 @@ export function sellItem(p, uid) {
   const it = p.stash[i], cash = salePrice(it);
   p.stash.splice(i, 1);
   if (p.pack === uid) p.pack = null;
+  if (it.kind === 'pack') delete p.packNotice;
   p.cash += cash;
   if (it.tutorial && it.kind === 'loot') p.tutorial.sold++;
   return { ok: true, cash };
@@ -161,7 +167,7 @@ export function equipItem(p, uid) {
   p.equipped[it.slot] = it;
   if (old && !old.starter) p.stash.push(old);
   if (!it.starter) p.tutorial.equipped = true;
-  return { ok: true };
+  return it.slot === 'waist' ? trimMedOrder(p) : { ok: true };
 }
 
 // Only a waist item can be taken off without a replacement.
@@ -170,7 +176,7 @@ export function removeWaist(p, uid) {
   if (!it || it.uid !== uid) return { ok: false, why: 'Item not found' };
   p.stash.push(it);
   p.equipped.waist = null;
-  return { ok: true };
+  return trimMedOrder(p);
 }
 
 const ownedItem = (p, uid) => {
@@ -222,20 +228,94 @@ export function rerollAffix(p, uid, index) {
   return { ok: true, affix: it.affixes[index] };
 }
 
-// The field pack for the next deployment: a found pack from the stash, or null for the issue pack.
-export const activePack = (p) => (p.pack && p.stash.find((i) => i.uid === p.pack && i.kind === 'pack')) || null;
+// Ownership is per UID. Unlocks permit a purchase; the selected raid tier permits use.
+const selectedPack = (p) => p.stash.find((it) => it.kind === 'pack' && it.uid === p.pack);
+export function activePack(p) {
+  const it = p.pack && selectedPack(p);
+  return it && packAllowed(it.pack, p.tier) ? it : null;
+}
+function validatePackSelection(p) {
+  if (!p.pack || activePack(p)) return;
+  const it = selectedPack(p);
+  p.packNotice = it ? message('Tier {tier}: Issue Field Pack. {pack} stays in stash.', {
+    tier: tierNumeral(p.tier), pack: message(it.pack === 'ranger' ? 'Long-Range' : 'Patrol'),
+  }) : message('Issue Field Pack selected: the assigned copy is missing.');
+  p.pack = null;
+}
 export function choosePack(p, uid = null) {
-  if (uid && !p.stash.some((i) => i.uid === uid && i.kind === 'pack')) return { ok: false, why: 'Not a field pack' };
+  if (uid) {
+    const it = p.stash.find((i) => i.uid === uid && i.kind === 'pack');
+    if (!it) return { ok: false, why: 'Not a field pack' };
+    if (!packAllowed(it.pack, p.tier)) return { ok: false, why: 'Not allowed at the selected tier' };
+  }
   p.pack = uid;
+  delete p.packNotice;
   return { ok: true };
 }
-// The deployed pack comes home on extraction, unless it was swapped in the street for the one
-// carried out; any other ending loses it. The issue pack costs nothing to lose.
+function payCounter(p, cash) {
+  if (hubTutorialActive(p)) return { ok: false, why: 'Finish the checklist first' };
+  if (p.cash < cash) return { ok: false, why: message('Needs {cost} Cash', { cost: cash }) };
+  p.cash -= cash;
+  return { ok: true };
+}
+export function buyPack(p, type) {
+  const spec = PACKS[type];
+  if (!spec?.cash) return { ok: false, why: 'Not sold' };
+  if (!packAllowed(type, p.tierUnlocked)) return { ok: false, why: 'Unlock Tier II to buy' };
+  const res = payCounter(p, spec.cash);
+  if (res.ok) p.stash.push(packItem(rngFor(p, 'pack'), type));
+  return res;
+}
+export function buyMed(p, quality) {
+  if (!Object.hasOwn(MEDS, quality)) return { ok: false, why: 'Unknown medkit' };
+  const res = payCounter(p, MEDS[quality].cash);
+  if (res.ok) p.medStock[quality] = (p.medStock[quality] || 0) + 1;
+  return res;
+}
+export const medCapacity = (p) => pocketCapacity(p.equipped.waist?.rarity);
+// Keep the displayed order, taking only stocked doses that fit after the issued pair.
+function readyMeds(p) {
+  const remaining = { ...p.medStock }, order = [], limit = medCapacity(p) - ISSUED_MEDS;
+  for (const id of Array.isArray(p.medOrder) ? p.medOrder : []) {
+    if (order.length >= limit) break;
+    if (Object.hasOwn(MEDS, id) && remaining[id] > 0) { order.push(id); remaining[id]--; }
+  }
+  return order;
+}
+function trimMedOrder(p) {
+  const before = p.medOrder.length;
+  p.medOrder = readyMeds(p);
+  return { ok: true, trimmed: before - p.medOrder.length };
+}
+export function orderMed(p, quality, delta) {
+  if (!Object.hasOwn(MEDS, quality)) return { ok: false, why: 'Unknown medkit' };
+  if (delta === -1 && p.medOrder.includes(quality)) p.medOrder.splice(p.medOrder.lastIndexOf(quality), 1);
+  else if (delta === 1 && p.medOrder.length < medCapacity(p) - ISSUED_MEDS &&
+      p.medOrder.filter((id) => id === quality).length < (p.medStock[quality] || 0)) p.medOrder.push(quality);
+  else return { ok: false, why: 'No available dose or pocket' };
+  return { ok: true };
+}
+export function raidLoadout(p) {
+  return { pack: activePack(p), paidMeds: readyMeds(p), drone: deployedDrone(p) };
+}
+// Commit only after the raid was prepared. A cancelled launch or failed write keeps the
+// entire order at the counter; a reopened save cannot deploy the same doses or UID twice.
+export function commitDeparture(p, storage) {
+  const { pack, paidMeds } = raidLoadout(p), medStock = { ...p.medStock };
+  for (const id of paidMeds) if (--medStock[id] === 0) delete medStock[id];
+  const changes = { medStock, medOrder: [], pack: null, packNotice: null, stash: pack ? p.stash.filter((it) => it !== pack) : p.stash };
+  saveProfile(storage, { ...p, ...changes });
+  Object.assign(p, changes);
+}
+// Only the pack in hand can return. The starting UID distinguishes an owned Patrol
+// picked back up in the street from every temporary Patrol, even at the same size.
 function settlePack(p, res) {
-  const home = res.pack && !res.pack.starter ? res.pack : null;
-  if (res.packOut && (!home || home.uid !== res.packOut)) { const i = findStash(p, res.packOut); if (i >= 0) p.stash.splice(i, 1); }
-  if (home && home.uid !== res.packOut) p.stash.push(home);
-  p.pack = home ? home.uid : null;
+  const it = res.pack;
+  const keep = res.outcome === 'extracted' && it && (it.pack === 'ranger' || (it.pack === 'patrol' && it.uid === res.packOut));
+  if (keep && findStash(p, it.uid) < 0) p.stash.push(it);
+  p.pack = keep ? it.uid : null;
+  validatePackSelection(p);
+  return res.outcome !== 'extracted' ? 'Pack lost' : keep ? 'Pack kept' : 'Pack returned';
 }
 
 // ---- insurance drones (doc 62) ----
@@ -387,7 +467,9 @@ export function deployment(p, classId = p.classId) {
 export function setTier(p, tier) {
   if (tier < 1 || tier > 3) return { ok: false, why: 'Not in the demo' };
   if (tier > p.tierUnlocked) return { ok: false, why: 'Locked' };
+  if (p.tier !== tier) delete p.packNotice;
   p.tier = tier;
+  validatePackSelection(p);
   p.tutorial.tierPicked = true;
   return { ok: true };
 }
@@ -497,9 +579,9 @@ export function applyRaidResult(p, res, { choose = false } = {}) {
   const cashBefore = p.cash, ops = commitOrders(p, res);
   cashGain += p.cash - cashBefore;
   for (const it of res.inv) p.stash.push(it);
-  settlePack(p, res);
+  const packStatus = settlePack(p, res);
   const wear = applyWear(p, res);
-  p.lastDebrief = { ...res, inv: undefined, cargo: undefined, kept: res.inv.length, lifted: [], droneCredits, cashGain, wear, classXp, ops, ratingBefore: before, ratingAfter: totalRating(p) };
+  p.lastDebrief = { ...res, packStatus, inv: undefined, cargo: undefined, kept: res.inv.length, lifted: [], droneCredits, cashGain, wear, classXp, ops, ratingBefore: before, ratingAfter: totalRating(p) };
   if (p.pendingLift && !choose) resolveLift(p);
   return p.lastDebrief;
 }
