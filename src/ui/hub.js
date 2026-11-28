@@ -11,7 +11,7 @@ import {
 } from '../sim/data.js';
 import { packAll, dims } from '../sim/pack.js';
 import { pieceFacts } from './bag.js';
-import { slotBaseValue, gearStats, sealedBid, sealedView, issuePack, worth, condition, wearMul, repairCost } from '../sim/loot.js';
+import { slotBaseValue, gearStats, sealedBid, sealedView, issuePack, condition, wearMul, repairCost } from '../sim/loot.js';
 import { compareGear } from '../sim/compare.js';
 import { itemName, t, upper } from '../i18n/index.js';
 import {
@@ -36,7 +36,8 @@ const fmtNum = (v, unit) => v.toFixed(unit === '/s' ? 2 : 1);
 const fmtBase = (it, v = slotBaseValue(it)) => `+${fmtNum(v, SLOT_BASE[it.slot].unit)}${SLOT_BASE[it.slot].unit} ${t(SLOT_BASE[it.slot].label)}`;
 const fmtClock = (h) => `${String(Math.floor(h) % 24).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`;
 const fmtRow = (v, unit) => unit === '%' ? `${v.toFixed(1)}%` : unit === 's' ? `${v.toFixed(2)} s` : unit ? `${v.toFixed(2)} ${unit}` : `${Math.round(v)}`;
-export const STASH_PAGE = 40;
+// Starting layout: four rows of five at the counter.
+export const STASH_PAGE = 20;
 // Class level and its progress (doc 64, Package 7).
 const levelText = (L) => (L.max ? t('Level {level} (max)', { level: L.level }) : t('Level {level} · {xp}/{need} XP', { level: L.level, xp: L.xp, need: L.need }));
 
@@ -59,19 +60,21 @@ export function kitCondition(p) {
     + `<div class="empty" style="margin-top:4px">${t('Each deployment wears worn pieces; dying wears them more. Repair at the Armory.')}</div>`;
 }
 
-// The stash as shown (doc 38): filters apply across every page, then pages of 40. A sealed
+// The stash as shown (doc 38): filters apply across every page, then the page is sliced. A sealed
 // piece's slot is unknown, so a slot filter never lists it, and sorting reads visible facts only.
 export function stashView(stash, f = {}, page = 0) {
   const { slot = 'all', state = 'all', quality = 'all' } = f;
   const list = stash.filter((it) => {
-    const gear = it.kind === 'gear', sealed = gear && it.unid;
+    const gear = it.kind === 'gear', sealed = (gear || it.kind === 'drone') && it.unid;
     if (slot === 'salvage' ? it.kind !== 'loot' : slot === 'packs' ? it.kind !== 'pack' : slot !== 'all' && (!gear || sealed || it.slot !== slot)) return false;
-    if (state === 'sealed' ? !sealed : state === 'identified' && sealed) return false;
+    if (state === 'sealed' ? !sealed : state === 'identified' && (!gear || sealed)) return false;
     return quality === 'all' || (gear && it.rarity === Number(quality));
   });
   const rank = (it) => (it.kind === 'gear' ? (it.unid ? 1 : 0) : it.kind === 'pack' ? 2 : 3);
-  list.sort((a, b) => rank(a) - rank(b) || (rank(a) === 0 ? SLOTS.indexOf(a.slot) - SLOTS.indexOf(b.slot) : 0)
-    || (b.rarity ?? 0) - (a.rarity ?? 0) || (b.ilvl ?? 0) - (a.ilvl ?? 0) || worth(b) - worth(a));
+  // Stash entries are appended on return; newest means most recently shelved.
+  if (f.sort === 'newest') list.reverse();
+  else list.sort((a, b) => rank(a) - rank(b) || (rank(a) === 0 ? SLOTS.indexOf(a.slot) - SLOTS.indexOf(b.slot) : 0)
+    || (b.rarity ?? 0) - (a.rarity ?? 0) || (b.ilvl ?? 0) - (a.ilvl ?? 0) || salePrice(b) - salePrice(a));
   const pages = Math.max(1, Math.ceil(list.length / STASH_PAGE)), pg = Math.max(0, Math.min(pages - 1, page));
   return { items: list.slice(pg * STASH_PAGE, (pg + 1) * STASH_PAGE), all: list, page: pg, pages, total: list.length };
 }
@@ -158,16 +161,30 @@ function gearInfo(it) {
   return t('{rarity} {slot} · Item Power {power}', { rarity: t(RARITY[it.rarity].name), slot: t(SLOT_LABEL[it.slot]), power: it.ilvl });
 }
 
+const salvageArt = {
+  'Power Cell': 'power_cell', 'Medical Crate': 'medical_crate', 'Black-Market Chips': 'chip_stack', 'Optics Bundle': 'optics',
+  'Sensor Array': 'sensor', 'Sensor Probe': 'sensor', 'Ration Pack': 'ration', 'Sealed Data Case': 'data_case',
+  'Corporate Ledger': 'ledger', 'Intel Shard': 'intel_shard', 'Dispatch Radio': 'radio',
+};
+function shelfArt(it) {
+  if (it.kind === 'gear') return it.unid ? 'sealed_gear' : 'slot_' + it.slot;
+  if (it.kind === 'pack') return 'pack';
+  if (it.kind === 'drone') return 'drone_case';
+  return salvageArt[it.name] || 'salvage';
+}
+
 function cell(game, it, opts = {}) {
   const p = game.profile, tips = game.hud.tips;
   if (!it) return `<div class="cell empty">${opts.slot ? `${slotArt(opts.slot)}<span class="slotName">${upper(SLOT_LABEL[opts.slot])}</span>` : ''}</div>`;
   tips[`it-${it.uid}`] = itemTip(p, it, opts.equipped);
   // No upgrade arrow: a single score hides what would change (doc 26).
   const gear = it.kind === 'gear', col = gear ? RARITY[it.rarity].css : it.kind === 'pack' ? '#a9d3dc' : '#98adb3';
-  return `<div class="cell${game.hubSel === it.uid ? ' sel' : ''}" data-act="select" data-uid="${it.uid}" data-tip="it-${it.uid}" style="--rar:${col}">
-    ${gear && it.unid ? icon('sealed') : gear ? slotArt(it.slot) : it.kind === 'pack' ? icon('pack') : it.kind === 'drone' ? icon('drone_courier') : icon('loot')}${it.enh ? `<span class="lv">+${it.enh}</span>` : ''}${it.prime && !it.unid ? '<span class="tag">P</span>' : ''}
+  const label = gear ? t(it.unid ? 'Sealed' : SLOT_LABEL[it.slot]) : it.kind === 'drone' ? t('Drone case')
+    : it.name === 'Black-Market Chips' ? t('Chips') : itemName(it);
+  return `<button type="button" class="cell${game.hubSel === it.uid ? ' sel' : ''}" data-act="select" data-uid="${it.uid}" data-tip="it-${it.uid}" aria-label="${itemName(it)}${gear ? ` · ${t('Item Power {power}', { power: it.ilvl })}` : ''}" aria-pressed="${game.hubSel === it.uid}" style="--rar:${col}">
+    ${icon(shelfArt(it))}${it.enh && !it.unid ? `<span class="lv">+${it.enh}</span>` : ''}${it.prime && !it.unid ? '<span class="tag">P</span>' : ''}
     ${opts.equipped && !it.starter ? `<span class="cond${wearMul(it) < 1 ? ' low' : ''}" style="--c:${condition(it)}%"></span>` : ''}
-    ${opts.slot ? `<span class="slotName">${upper(SLOT_LABEL[opts.slot])}</span>` : ''}</div>`;
+    ${opts.slot ? `<span class="slotName">${upper(SLOT_LABEL[opts.slot])}</span>` : `<span class="cellLabel">${label}</span>`}</button>`;
 }
 
 // The selected piece and what this station can do with it. A verb another station owns is
@@ -179,7 +196,11 @@ function detail(game, station = null) {
   const free = hubTutorialActive(p), fee = (cost) => free ? t('FREE') : cost;
   let it = p.stash.find((i) => i.uid === uid), equipped = false;
   if (!it) { it = SLOTS.map((s) => p.equipped[s]).find((i) => i && i.uid === uid); equipped = !!it; }
-  if (!it) return `<div class="empty">${t(station === 'armory' ? 'Select a piece to wear, enhance, reroll or repair it. Right-click a shelf piece to wear it.' : station === 'lab' ? 'Select a sealed piece to process it. Right-click processes it.' : 'Select an item to inspect it. Right-click sells it.')}</div>`;
+  if (!it) {
+    const instruction = station === 'armory' ? 'Select a piece to wear, enhance, reroll or repair it.' : station === 'lab' ? 'Select a sealed piece to process it.' : 'Select an item to inspect it.';
+    const shortcut = station === 'armory' ? 'Right-click a shelf piece to wear it.' : station === 'lab' ? 'Right-click to process it.' : 'Right-click gear to review an offer.';
+    return `<div class="empty">${t(instruction)} <span class="keyDesktop">${t(shortcut)}</span></div>`;
+  }
   if (it.kind === 'loot') return `<div class="detail"><div class="nm">${itemName(it)}</div><div class="meta">${t('Salvage')}</div><div class="acts">${can('sell') ? `<button data-act="sell" data-uid="${it.uid}">${t('SELL')} ${it.value}¤</button>` : ''}</div></div>`;
   if (it.kind === 'drone') return `<div class="detail"><div class="nm">${itemName(it)}</div><div class="meta">${t('Sealed cargo · 2x2')}</div>
     <div class="tipBody" style="margin:6px 0">${t('Sell the case as it is, or have the Lab open it: the drone joins your stock for a later deployment.')}</div>
@@ -205,6 +226,7 @@ function detail(game, station = null) {
   return `<div class="detail">
     <div class="nm" style="color:${col}">${itemName(it)}${lvl ? ` +${lvl}` : ''}</div>
     <div class="meta">${gearInfo(it)} · ${t('Gear Rating')} ${gearRating(it).toFixed(1)}${equipped ? ` · ${t('equipped')}` : ''}</div>
+    ${!equipped && !can('sell') ? `<div class="meta">${t('Appraised price: {cash} Cash', { cash: salePrice(it) })}</div>` : ''}
     ${wearLine(it)}
     <div class="aff"><span style="color:#fff">${fmtBase(it)}</span></div>
     ${it.aspect ? `<div class="aff"><span style="color:#ffb347">✦ ${t(ASPECTS[it.aspect].name)}: ${t(ASPECTS[it.aspect].desc)}</span></div>` : ''}
@@ -300,8 +322,9 @@ export function nextStation(p) {
   return next ? Object.keys(PANEL).find((id) => PANEL[id].steps.includes(next.id)) || null : null;
 }
 const balances = (p) => {
-  const guided = hubTutorialActive(p), b = (v, sym) => `${guided ? '∞' : v}${sym}`;
-  return `<span class="res">${t('Cash')} <b>${b(p.cash, '¤')}</b></span><span class="res">${t('Lab Samples')} <b>${b(p.samples, '⬢')}</b></span><span class="res">${t('Boss Cores')} <b>${b(p.cores, '◆')}</b></span>`;
+  const guided = hubTutorialActive(p);
+  const stock = (key, label, value) => `<span class="res stock">${icon(key)} ${t(label)} <b>${guided ? '∞' : value}</b></span>`;
+  return stock('cash', 'Cash', p.cash) + stock('sample_vial', 'Lab Samples', p.samples) + stock('boss_core', 'Boss Cores', p.cores);
 };
 // The strip shown while walking the hall: stock, the operator, and where the checklist points.
 export function hubBar(game) {
@@ -356,26 +379,33 @@ function operatorSheet(game) {
 function shelf(game, id) {
   const p = game.profile, S = PANEL[id], mine = p.stash.filter(S.lists);
   game.hubFilter ||= { slot: 'all', state: 'all', quality: 'all' };
-  const f = id === 'lab' ? { slot: 'all', state: 'all', quality: 'all' } : id === 'armory' ? { ...game.hubFilter, state: 'all', slot: ['packs', 'salvage'].includes(game.hubFilter.slot) ? 'all' : game.hubFilter.slot } : game.hubFilter;
+  const f = id === 'lab' ? { sort: game.hubFilter.sort, slot: 'all', state: 'all', quality: 'all' } : id === 'armory' ? { ...game.hubFilter, state: 'all', slot: ['packs', 'salvage'].includes(game.hubFilter.slot) ? 'all' : game.hubFilter.slot } : game.hubFilter;
   const V = stashView(mine, f, game.hubPage || 0);
   game.hubPage = V.page;
   const opt = (k, v, label) => `<option value="${v}" ${f[k] === v ? 'selected' : ''}>${t(label)}</option>`;
-  const filters = id === 'lab' || !mine.length ? '' : `<div class="filters">
+  const sort = `<select data-filter="sort" aria-label="${t('Sort order')}">${opt('sort', 'type', 'By type')}${opt('sort', 'newest', 'Newest first')}</select>`;
+  const filters = !mine.length ? '' : `<div class="filters">${id === 'lab' ? '' : `
     <select data-filter="slot" aria-label="${t('Slot')}">${opt('slot', 'all', 'All slots')}${SLOTS.map((s) => opt('slot', s, SLOT_LABEL[s])).join('')}${id === 'armory' ? '' : opt('slot', 'packs', 'Packs') + opt('slot', 'salvage', 'Salvage')}</select>
-    ${id === 'armory' ? '' : `<select data-filter="state" aria-label="${t('State')}">${opt('state', 'all', 'Sealed and identified')}${opt('state', 'sealed', 'Sealed')}${opt('state', 'identified', 'Identified')}</select>`}
-    <select data-filter="quality" aria-label="${t('Quality')}">${opt('quality', 'all', 'Any quality')}${RARITY.map((r, i) => opt('quality', String(i), r.name)).join('')}</select></div>`;
-  const pager = V.pages > 1 ? `<div class="pager"><button class="small" data-act="page" data-id="-1" ${V.page ? '' : 'disabled'}>‹</button><span>${t('Page {page} of {pages}', { page: V.page + 1, pages: V.pages })}</span><button class="small" data-act="page" data-id="1" ${V.page < V.pages - 1 ? '' : 'disabled'}>›</button></div>` : '';
+    ${id === 'armory' ? '' : `<select data-filter="state" aria-label="${t('State')}">${opt('state', 'all', 'All states')}${opt('state', 'sealed', 'Sealed')}${opt('state', 'identified', 'Identified')}</select>`}
+    <select data-filter="quality" aria-label="${t('Quality')}">${opt('quality', 'all', 'Any quality')}${RARITY.map((r, i) => opt('quality', String(i), r.name)).join('')}</select>`}${sort}</div>`;
+  const arrow = (delta, label, disabled) => `<button type="button" data-act="page" data-id="${delta}" aria-label="${t(label)}" title="${t(label)}" ${disabled ? 'disabled' : ''}>${delta < 0 ? '‹' : '›'}</button>`;
+  const pages = t('Page {page} of {pages}', { page: V.page + 1, pages: V.pages });
+  const count = V.total ? t('{first}–{last} of {count} items', {
+    first: V.page * STASH_PAGE + 1, last: V.page * STASH_PAGE + V.items.length, count: V.total,
+  }) : t('{count} items', { count: 0 });
+  const stock = V.total === mine.length ? '' : `<small>${t('{total} on shelf', { total: mine.length })}</small>`;
+  const pager = `<div class="pager"><span class="shelfCount">${count}${stock}</span>${V.pages > 1 ? `${arrow(-1, 'Previous page', V.page === 0)}<span aria-live="polite">${pages}</span>${arrow(1, 'Next page', V.page === V.pages - 1)}` : ''}</div>`;
   const none = id === 'armory' ? 'Nothing identified on the shelf. The Lab processes sealed pieces.' : id === 'lab' ? 'Nothing sealed to process. Extract with Mimic gear.' : 'The stash is empty. Extract with loot to fill it.';
   const loot = p.stash.filter((i) => i.kind === 'loot'), lootValue = loot.reduce((a, i) => a + i.value, 0);
-  return `${filters}<div class="grid">${V.items.map((i) => cell(game, i)).join('')}${mine.length ? (V.total ? '' : `<div class="empty" style="grid-column:1/-1">${t('Nothing matches these filters.')}</div>`) : `<div class="empty" style="grid-column:1/-1">${t(none)}</div>`}</div>
-    ${pager}${id === 'quartermaster' && loot.length > 1 ? `<div style="text-align:right;margin-top:8px"><button class="small" data-act="sellall">${t('SELL ALL SALVAGE')} · ${lootValue}¤</button></div>` : ''}`;
+  return `${filters}${pager}<div class="grid shelfGrid">${V.items.map((i) => cell(game, i)).join('')}${mine.length ? (V.total ? '' : `<div class="empty" style="grid-column:1/-1">${t('Nothing matches these filters.')}</div>`) : `<div class="empty" style="grid-column:1/-1">${t(none)}</div>`}</div>
+    ${id === 'quartermaster' && loot.length > 1 ? `<div style="text-align:right;margin-top:8px"><button class="small" data-act="sellall">${t('SELL ALL SALVAGE')} · ${lootValue}¤</button></div>` : ''}`;
 }
 
 function stationBody(game, id) {
   const p = game.profile, guided = hubTutorialActive(p), checklist = hubChecklist(p), next = checklist.find((s) => !s.done);
   const col = (title, html, cls = '') => `<div class="stCol ${cls}"><h3>${t(title)}</h3><div class="box">${html}</div></div>`;
   switch (id) {
-    case 'armory': return col('OPERATOR', operatorSheet(game), 'narrow') + col('IDENTIFIED GEAR', shelf(game, id)) + col('WORKBENCH', detail(game, id), 'narrow');
+    case 'armory': return col('OPERATOR', operatorSheet(game), 'narrow') + col('IDENTIFIED GEAR', shelf(game, id), 'gearShelf') + col('WORKBENCH', detail(game, id), 'narrow');
     case 'lab': return col('SEALED', shelf(game, id)) + col('ANALYSIS', detail(game, id), 'narrow');
     case 'quartermaster': return col('STASH', shelf(game, id)) + col('COUNTER', detail(game, id), 'narrow') + col('PACK AND DRONES', quartermaster(game), 'narrow');
     case 'barracks': {
@@ -434,7 +464,9 @@ export function closeStation(game) {
 export function showStation(game, id, note = '') {
   const p = game.profile, S = PANEL[id] || PANEL.liaison, guided = hubTutorialActive(p), next = guided ? hubChecklist(p).find((s) => !s.done) : null;
   if (!PANEL[id]) id = 'liaison';
-  if (game.hubPanel !== id) { game.hubPage = 0; game.hubSel = null; }
+  const opening = game.hubPanel !== id, find = (selector) => screen().querySelector?.(selector);
+  const scroll = opening ? 0 : find('.stationBox')?.scrollTop || 0;
+  if (opening) { game.hubPage = 0; game.hubSel = null; }
   game.hubPanel = id; game.hubView = 'station';
   game.hud.tips = {};
   screen().innerHTML = `
@@ -444,13 +476,36 @@ export function showStation(game, id, note = '') {
     ${next && S.steps.includes(next.id) ? `<div class="check next">▶ ${t(next.label)}</div>` : ''}
     <div class="stCols">${stationBody(game, id)}</div>
     <div class="row"><button data-act="leave">${t('LEAVE')} <span class="keyDesktop">· Esc</span></button></div>
+    ${id !== 'quartermaster' ? '' : `<dialog class="saleOffer box" aria-labelledby="offerTitle" aria-describedby="offerItem offerPower offerPrice">
+      <h3 id="offerTitle"></h3><p id="offerItem"></p><p id="offerPower"></p><p id="offerPrice"></p>
+      <div class="acts"><button data-act="cancelOffer">${t('CANCEL')}</button><button class="primary" data-act="acceptOffer">${t('CONFIRM SALE')}</button></div></dialog>`}
   </div></div>`;
 
+  const panel = find('.stationBox'), offer = find('.saleOffer');
+  if (panel) panel.scrollTop = scroll;
+  const focus = (selector) => find(selector)?.focus({ preventScroll: true });
+  if (opening && S.lists) focus('[data-act="page"]:enabled, [data-filter], [data-act="leave"]');
+  let quote = null;
+  if (offer) {
+    // Escape dismisses the quote without also leaving the station through the game's input handler.
+    offer.onkeydown = (e) => e.stopPropagation();
+  }
   const act = (name, uid, id2, i) => {
     let res = null;
     switch (name) {
-      case 'select': game.hubSel = uid; res = { ok: true }; break;
-      case 'page': game.hubPage = (game.hubPage || 0) + Number(id2); res = { ok: true }; break;
+      case 'select':
+        game.hubSel = uid;
+        document.getElementById('tooltip').classList.add('hidden');
+        showStation(game, id);
+        focus('.cell.sel');
+        if (globalThis.matchMedia?.('(max-width: 740px)').matches) find('.detail')?.scrollIntoView({ block: 'nearest' });
+        return;
+      case 'page':
+        game.hubPage += Number(id2); game.hubSel = null;
+        document.getElementById('tooltip').classList.add('hidden');
+        showStation(game, id);
+        (find(`[data-act="page"][data-id="${id2}"]:enabled`) || find('[data-act="page"]:enabled'))?.focus({ preventScroll: true });
+        return;
       case 'class': res = setClass(p, id2); break;
       case 'pack': res = choosePack(p, uid || null); break;
       case 'buydrone': res = buyDrone(p, id2); if (res.ok) game.audio.play('coin'); break;
@@ -458,7 +513,29 @@ export function showStation(game, id, note = '') {
       case 'tier': res = setTier(p, Number(id2)); break;
       case 'accept': res = acceptContract(p, id2); if (res.ok) game.audio.play('item'); break;
       case 'abandon': res = abandonContract(p, id2); break;
-      case 'sell': res = sellItem(p, uid); if (res.ok) game.audio.play('coin'); break;
+      case 'sell': {
+        const it = p.stash.find((item) => item.uid === uid);
+        if (it?.kind === 'gear') {
+          quote = { uid, cash: salePrice(it), sealed: !!it.unid };
+          find('#offerTitle').textContent = t(quote.sealed ? 'Sell unidentified gear?' : 'Sell identified gear?');
+          find('#offerItem').textContent = itemName(it);
+          find('#offerPower').textContent = t('Item Power {power}', { power: it.ilvl });
+          find('#offerPrice').textContent = t(quote.sealed ? 'Unappraised price: {cash} Cash' : 'Appraised price: {cash} Cash', quote);
+          document.getElementById('tooltip').classList.add('hidden');
+          offer.showModal();
+          return;
+        }
+        res = sellItem(p, uid);
+        if (res.ok) game.audio.play('coin');
+        break;
+      }
+      case 'cancelOffer': offer.close(); return;
+      case 'acceptOffer':
+        if (!quote || !offer.open) return;
+        res = sellItem(p, quote.uid, quote);
+        offer.close();
+        if (res.ok) { game.hubSel = null; game.audio.play('coin'); }
+        break;
       case 'sellall': for (const it of p.stash.filter((s) => s.kind === 'loot')) sellItem(p, it.uid); game.audio.play('coin'); res = { ok: true }; break;
       // Process keeps the piece selected: the Lab shows what it turned out to be (doc 63).
       case 'process': res = processItem(p, uid); if (res.ok) { game.audio.play('scan'); game.hubSel = res.drone ? null : uid; } break;
@@ -477,7 +554,15 @@ export function showStation(game, id, note = '') {
     document.getElementById('tooltip').classList.add('hidden');
     if (res.ok) syncHubTutorial(p);
     game.save();
-    showStation(game, id, res && !res.ok ? res.reason || res.why : '');
+    showStation(game, id, !res.ok ? res.reason || res.why : name === 'acceptOffer' ? { source: 'Sold for {cash} Cash.', values: res } : '');
+    if (S.lists) focus('[data-act="page"]:enabled, [data-filter], [data-act="leave"]');
+  };
+  if (S.lists && panel) panel.onkeydown = (e) => {
+    if (e.altKey || e.ctrlKey || e.metaKey || !['PageUp', 'PageDown'].includes(e.key)) return;
+    const delta = e.key === 'PageDown' ? '1' : '-1';
+    if (!find(`[data-act="page"][data-id="${delta}"]:enabled`)) return;
+    e.preventDefault(); e.stopPropagation();
+    act('page', null, delta);
   };
   screen().onclick = (e) => {
     const el = e.target.closest('[data-act]');
@@ -488,8 +573,9 @@ export function showStation(game, id, note = '') {
     const k = e.target.dataset?.filter;
     if (!k) return;
     game.hubFilter[k] = e.target.value;
-    game.hubPage = 0;
+    game.hubPage = 0; game.hubSel = null;
     showStation(game, id);
+    focus(`[data-filter="${k}"]`);
   };
   // Right-click is the station's own quick action: wear at the Armory, process at the Lab,
   // sell at the Quartermaster.
@@ -498,7 +584,8 @@ export function showStation(game, id, note = '') {
     if (!el || !S.quick) return;
     const it = p.stash.find((i) => i.uid === el.dataset.uid);
     if (!it) return;
-    game.hubSel = it.uid;
+    e.preventDefault();
+    if (S.quick !== 'sell') game.hubSel = it.uid;
     act(S.quick, it.uid);
   };
 }

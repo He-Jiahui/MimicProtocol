@@ -162,3 +162,32 @@ test('station panels: Relay\'s board shows what is held and offered; accept and 
   assert.ok(hubBar(game).includes('Power for the Reliquary gate · 0/3'), 'the hall\'s strip names the pinned contract');
   assert.ok(!text().includes('[object'));
 });
+
+test('Quartermaster: right-click and the counter show a cancellable offer and pay only its current price', () => {
+  const { p, game } = setup(), gear = p.stash.find((it) => it.kind === 'gear');
+  p.tutorial.done = true;
+  const cash = p.cash, dialog = { open: false, showModal() { this.open = true; }, close() { this.open = false; } };
+  const item = {}, price = {}, title = {};
+  const nodes = { '.saleOffer': dialog, '#offerTitle': title, '#offerItem': item, '#offerPower': {}, '#offerPrice': price };
+  el.querySelector = (selector) => nodes[selector];
+  try {
+    showStation(game, 'quartermaster');
+    el.oncontextmenu({ target: { closest: () => ({ dataset: { uid: gear.uid } }) }, preventDefault() {} });
+    assert.ok(dialog.open && /unidentified/.test(title.textContent));
+    assert.equal(price.textContent, `Unappraised price: ${P.salePrice(gear)} Cash`);
+    assert.ok(!item.textContent.includes(gear.name), 'the offer cannot disclose the hidden name');
+    click('cancelOffer');
+    assert.ok(!dialog.open && p.stash.includes(gear) && p.cash === cash);
+    click('sell', { uid: gear.uid });
+    assert.ok(P.processItem(p, gear.uid).ok);
+    click('acceptOffer');
+    assert.ok(!dialog.open && p.stash.includes(gear) && p.cash === cash);
+    assert.ok(text().includes('The offer changed.'));
+    const appraised = P.salePrice(gear);
+    click('sell', { uid: gear.uid });
+    assert.ok(dialog.open && title.textContent === 'Sell identified gear?');
+    assert.equal(price.textContent, `Appraised price: ${appraised} Cash`);
+    click('acceptOffer');
+    assert.ok(!p.stash.includes(gear) && p.cash === cash + appraised);
+  } finally { delete el.querySelector; }
+});

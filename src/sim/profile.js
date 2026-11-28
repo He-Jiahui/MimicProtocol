@@ -114,10 +114,14 @@ export function salePrice(it) {
   return it.unid ? sealedBid(it) : Math.min(it.value, gearValue(it));
 }
 
-export function sellItem(p, uid) {
+// A confirmed gear offer also binds the seal state: even equal rounded prices are not interchangeable.
+export function sellItem(p, uid, quote) {
   const i = findStash(p, uid);
   if (i < 0) return { ok: false, why: 'Item not found' };
   const it = p.stash[i], cash = salePrice(it);
+  if (quote && (quote.uid !== uid || quote.sealed !== !!it.unid || quote.cash !== cash)) {
+    return { ok: false, why: 'The offer changed. Review the current price.' };
+  }
   p.stash.splice(i, 1);
   if (p.pack === uid) p.pack = null;
   p.cash += cash;
@@ -184,9 +188,10 @@ export function enhanceItem(p, uid) {
     }
     p.cash -= cost;
   }
+  const previousPrice = salePrice(it);
   it.enh = lvl + 1;
   // Enhancing adds at most half the Cash spent to the sale price, or the Armory prints Cash (doc 26).
-  it.value = Math.min(gearValue(it), (it.value || 0) + Math.floor(cost / 2));
+  it.value = Math.min(gearValue(it), previousPrice + Math.floor(cost / 2));
   p.tutorial.enhanced = true;
   return { ok: true, level: it.enh };
 }
@@ -205,9 +210,10 @@ export function rerollAffix(p, uid, index) {
   const taken = new Set(it.affixes.map((a) => a.k));
   const pool = GEAR_AFFIX_IDS.filter((k) => !taken.has(k));
   // A Prime piece keeps its floor: the new line is also drawn in the top tenth (doc 23).
+  const previousPrice = salePrice(it);
   it.affixes[index] = rollAffix(rng, rng.pick(pool), it.ilvl, !!it.prime);
   // A reroll never raises the sale price.
-  it.value = Math.min(it.value, gearValue(it));
+  it.value = Math.min(previousPrice, gearValue(it));
   p.tutorial.rerolled = true;
   return { ok: true, affix: it.affixes[index] };
 }

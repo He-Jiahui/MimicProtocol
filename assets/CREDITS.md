@@ -92,3 +92,5 @@ Surface pairs are 256 × 256 repeating tiles. Colour maps modulate the mesh tint
 ## Interface icons drawn for this project
 
 `ui/gear.svg` is an original vector sheet drawn by hand for this project (worn slots, field pack, insurance drones, aptitudes, key, descent line, repair, sealed parcel). It derives from no other work and needs no attribution.
+
+`ui/stores.svg` contains 16 original vector pictograms drawn for the hub: its three resource balances, sealed cargo and salvage categories. No external art was used.
