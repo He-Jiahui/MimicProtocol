@@ -54,7 +54,8 @@ export class Minimap {
         d[o] = r; d[o + 1] = gg; d[o + 2] = b; d[o + 3] = 255;
       }
     }
-    g.putImageData(im, 0, 0);
+    // Only the repainted pixels go back, so the zone borders drawn over the rest stay.
+    g.putImageData(im, 0, 0, x0, y0, x1 - x0, y1 - y0);
     };
     this.paint(0, 0, N, N);
     // Stairs and ramps (a tread mark across the way up) and drop cells (an amber point toward
