@@ -1,3 +1,4 @@
+// (A mall tower is dry on every storey, not only under its lowest slab: see TALL below.)
 // Rain shelter map (doc 43: dry ground under awnings, canopies and the viaduct).
 // Built once per world from the static instances, so it follows whatever the
 // generator placed: awnings, stall canopies, balconies, eaves, the viaduct deck and
@@ -13,6 +14,10 @@ export const COVER_RES = 2;        // texels per metre
 export const COVER_MAX_Y = 25.5;   // heights are stored in 0.1 m steps
 const MIN_Y = 1.9, MAX_Y = 24;     // an overhang starts above head height and below the skyline
 const BARS = 11;                   // grated landings and railings let most rain through
+// A stack of storeys (sim/towers.js) is sheltered up to its top floor and open on its roof:
+// height bytes over TALL say how many 5 m storeys the cover runs through, as the shader reads them.
+export const TALL = 240, TALL_BASE = 235;
+export const coverTop = (g) => (g > TALL ? (g - TALL_BASE) * 5 - 2.5 : g / 255 * COVER_MAX_Y);
 
 // How much of the rain an overhang stops: grates and leaves less than a slab, and
 // high covers less than low ones because the rain does not fall straight down. A whole
@@ -80,6 +85,10 @@ export function buildCover(world) {
       }
     }
   }
+  // Tower footprints through their storeys, and the ground and deck under each span's roof.
+  const tall = new Uint8Array(N * N);
+  const stack = ([x0, z0, x1, z1], storeys) => { for (let z = z0 * R; z < z1 * R; z++) for (let x = x0 * R; x < x1 * R; x++) { amt[z * N + x] = 1; tall[z * N + x] = TALL_BASE + storeys; } };
+  for (const t of world.towers || []) { stack(t.foot, t.storeys); for (const b of t.bridges) stack(b.rect, b.storey + 1); }
   // Soften the edge by one texel so the drip line is a band, not a step.
   const soft = new Float32Array(N * N);
   for (let z = 0; z < N; z++) {
@@ -112,7 +121,7 @@ export function buildCover(world) {
         if (h === COVER_MAX_Y) h = 0;
       }
       out[i * 2] = Math.round(Math.min(1, soft[i]) * 255);
-      out[i * 2 + 1] = Math.round(Math.min(h, COVER_MAX_Y) / COVER_MAX_Y * 255);
+      out[i * 2 + 1] = tall[i] || Math.min(TALL, Math.round(Math.min(h, COVER_MAX_Y) / COVER_MAX_Y * 255));
     }
   }
   return { size: N, data: out };
@@ -131,5 +140,5 @@ export function shelterAt(cover, x, z, y = 0) {
   const N = cover.size, tx = Math.floor(x * COVER_RES), tz = Math.floor(z * COVER_RES);
   if (tx < 0 || tz < 0 || tx >= N || tz >= N) return 0;
   const i = (tz * N + tx) * 2;
-  return y <= cover.data[i + 1] / 255 * COVER_MAX_Y + 0.05 ? cover.data[i] / 255 : 0;
+  return y <= coverTop(cover.data[i + 1]) + 0.05 ? cover.data[i] / 255 : 0;
 }

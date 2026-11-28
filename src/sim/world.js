@@ -19,6 +19,7 @@ import { FLOOR_UNIT, STEP, FLOOR_MIN, FLOOR_MAX, EYE, emitHeight, heightTestYard
 import * as HT from './height.js';
 import { pickSceneLots, laundryCourt, recordsTower } from './scenes.js';
 import { streetInterior, hotelTowers, underpass } from './interiors.js';
+import { mallTowers, stackTower, pickTowerLots, sealTowers, coreHeight } from './towers.js';
 import { buildHub } from './hubworld.js';
 import { reliquaryWorks, WORKS } from './works.js';
 
@@ -33,7 +34,7 @@ const SIZE = BLOCKS * BLOCK;
 const INSERT_X = Math.round(SIZE / 2), INSERT_Z = SIZE - 60;
 
 // ---- Height (doc 64 Package 8, doc 29) ----
-// One floor per cell in 0.25 m units, -8 m to +24 m. A step of 0.5 m or less between
+// One floor per cell in 0.25 m units, -8 m to +100 m. A step of 0.5 m or less between
 // neighbouring cells is walkable both ways; a taller edge is a wall from below and, from
 // above, impassable except off an authored one-way drop cell. Falls: 15% of maximum health
 // up to 4 m, 40% up to 8 m, lethal beyond (start). Network streets and bridges stay at 0.
@@ -48,7 +49,7 @@ class World {
     this.annex = annex;
     this.grid = new Uint8Array(this.size * this.size);    // 0 free, 1 wall, 2 low obstacle, 3 closed door
     this.surface = new Uint8Array(this.size * this.size); // SURF class per square metre
-    this.floor = new Int8Array(this.size * this.size);    // floor height per cell, 0.25 m units
+    this.floor = new Int16Array(this.size * this.size);   // floor height per cell, 0.25 m units
     this.drop = new Uint8Array(this.size * this.size);    // 1 on an authored one-way drop cell (the sill)
     this.hasHeight = false;                               // any non-zero floor: the flat paths are exact otherwise
     this.doorCell = new Int16Array(this.size * this.size); // door id + 1 on doorway cells, else 0
@@ -61,6 +62,8 @@ class World {
     for (let i = 0; i < n * n; i++) this.blocks.push({ lights: [], containers: [], pois: [], ped: [], vents: [], doors: [], perches: [] });
     this.perches = [];        // where a Shrike roosts (doc 33): under the viaduct deck, on lamp arms and gantries
     this.buildings = [];      // Generated street parcels and hotel wings: footprint, entry and upper landing.
+    this.towers = [];         // Mall towers with stacked storeys (towers.js); stacks holds the storey each has loaded.
+    this.stacks = [];
     this.places = [];         // open lots by kind: park, carpark, square, market, site
     this.freightYards = [];    // visual apron bounds; simulation still treats the aisles as road
     this.curStyle = 0;
@@ -93,6 +96,13 @@ class World {
   overlay() {
     const v = Object.create(this);
     v.grid = this.grid.slice();
+    v.base = this.base || this;
+    if (this.towers.length) {
+      // A raid loads tower storeys of its own: its floor map, block lists and resident set.
+      v.floor = this.floor.slice();
+      v.blocks = this.blocks.map((b) => ({ ...b }));
+      v.stacks = this.stacks.map((s) => ({ layer: s.layer, geo: new Map() }));
+    }
     return v;
   }
   ownDrop() { if (!Object.hasOwn(this, 'drop')) this.drop = this.drop.slice(); return this.drop; }
@@ -858,21 +868,23 @@ function openSides(w, x0, z0, x1, z1) {
 function addBuilding(w, rng, x0, z0, x1, z1, style, big, allowGallery = true, force = false) {
   const bw = x1 - x0, bd = z1 - z0;
   if (bw < 6 || bd < 6 || hitsReserved(w, x0, z0, x1, z1)) return;
-  const h = heightFor(style, rng, big);
+  const h0 = heightFor(style, rng, big);
   w.curStyle = style;
   const base = rng.pick(WALLS[style]), tint = rng.range(0.8, 1.2);
   const col = [base[0] * tint, base[1] * tint, base[2] * tint];
   const seed = rng.float() * 997, lit = rng.range(0.14, 0.5), cellW = rng.range(2.4, 3.8), accent = rng.int(8);
+  // Round the exchange the street buildings stand as high-rises; their rooms stay as drawn.
+  const h = coreHeight(w, x0, z0, x1, z1, h0, seed);
   const sides = openSides(w, x0, z0, x1, z1);
   const enterable = !big && sides.length > 0 && bw <= 40 && bd <= 40 && Math.min(bw, bd) >= 11 && (rng.chance(0.42) || force);
 
   const foot = [x0, z0, x1, z1];
   if (allowGallery && !enterable) {
-    const interior = streetInterior(w, rng, foot, sides, h, col, style, { addRoof, addPoi, addSigns });
-    if (interior) { w.buildings.push(interior); return; }
+    const interior = streetInterior(w, rng, foot, sides, h0, col, style, { addRoof, addPoi, addSigns }, h);
+    if (interior) { interior.h = Math.max(h, 3.5); w.buildings.push(interior); return; }
   }
   if (!enterable) {
-    w.buildings.push({ kind: 'shell', foot });
+    w.buildings.push({ kind: 'shell', foot, h });
     w.fillRect(x0, z0, x1, z1, 1);
     // Stepped massing: a podium with a narrower tower above it on tall buildings.
     const podium = h > 26 && bw > 18 && bd > 18 && rng.chance(0.7) ? rng.irange(7, 14) : 0;
@@ -941,7 +953,7 @@ function addBuilding(w, rng, x0, z0, x1, z1, style, big, allowGallery = true, fo
   }
   const doorX = horiz ? doorC : face, doorZ = horiz ? face : doorC;
   const frontDoor = shellDoors[0];
-  w.buildings.push({ kind: 'streetRoom', foot, entry: frontDoor && { x: frontDoor.x, z: frontDoor.z } });
+  w.buildings.push({ kind: 'streetRoom', foot, h, entry: frontDoor && { x: frontDoor.x, z: frontDoor.z } });
   // Furnish by use: a shop with shelving, a bar with a counter, an office or a home.
   const use = rng.pick(['shop', 'shop', 'bar', 'office', 'home']);
   for (const d of shellDoors) if (d) d.use = use;
@@ -1622,7 +1634,7 @@ function settleDoors(w, seen, rng) {
     if (d.kind !== 'locked') continue;
     const bx = d.block % n, bz = (d.block / n) | 0, cands = [], weights = [];
     for (const c of w.containers) {
-      if (taken.has(c.id) || Math.abs((c.block % n) - bx) > 1 || Math.abs(((c.block / n) | 0) - bz) > 1 || !reachNear(w, sealed, c.x, c.z, 1.5)) continue;
+      if (taken.has(c.id) || c.storey || Math.abs((c.block % n) - bx) > 1 || Math.abs(((c.block / n) | 0) - bz) > 1 || !reachNear(w, sealed, c.x, c.z, 1.5)) continue;
       cands.push(c); weights.push((KEY_WEIGHT[c.kind] || 1) / (1 + Math.hypot(c.x - d.x, c.z - d.z) / 40));
     }
     // No safe place for a key: the door stays shut but opens like any other.
@@ -1643,15 +1655,17 @@ function finalize(w, rng) {
   const keepInShelter = q => q.type === 'broker' || q.type === 'extract' || (w.pocket && q.type === 'scene');
   for (const q of w.pois) if (!keepInShelter(q) && inShelter(q.x, q.z)) w.fillRect(q.x - 0.5, q.z - 0.5, q.x + 0.5, q.z + 0.5, 0);
   w.pois = w.pois.filter(q => keepInShelter(q) || !inShelter(q.x, q.z));
-  w.containers = w.containers.filter((c) => near(c.x, c.z) && !inShelter(c.x, c.z));
+  // A tower's upper storeys are walked from its own stair, not from the street flood.
+  w.containers = w.containers.filter((c) => (c.storey > 0 || near(c.x, c.z)) && !inShelter(c.x, c.z));
   if (seen) {
     // A single false panel in a reachable district office, independent of door-key placement.
     const offices = w.containers.filter((c) => c.kind === 'folio');
     if (offices.length > 1) rng.fork('false panel').pick(offices).kind = 'recess';
   }
-  w.containers.forEach((c, i) => { c.id = i; w.blocks[c.block].containers.push(c); });
-  w.pois = w.pois.filter((p) => p.type === 'extract' || p.type === 'boss' || p.type === 'nest' || near(p.x, p.z));
-  w.pois.forEach((p, i) => { p.id = i; w.blocks[w.blockIndex(p.x, p.z)].pois.push(p); });
+  w.containers.forEach((c, i) => { c.id = i; if (!c.storey) w.blocks[c.block].containers.push(c); });
+  w.pois = w.pois.filter((p) => p.type === 'extract' || p.type === 'boss' || p.type === 'nest' || p.storey > 0 || near(p.x, p.z));
+  w.pois.forEach((p, i) => { p.id = i; if (!p.storey) w.blocks[w.blockIndex(p.x, p.z)].pois.push(p); });
+  sealTowers(w);
   w.reach = seen;
   if (seen) settleDoors(w, seen, rng.fork('doors'));
   for (const d of w.doors) w.blocks[d.block].doors.push(d);
@@ -1711,10 +1725,17 @@ export function generateWorld(seed, opts = {}) {
   for (const L of pickSceneLots(w, net, (i, j) => lotBounds(w, net, i, j), hitsReserved, (x, z) => styleFor(x, z, net.canalX))) {
     if (w.preset === 'city' || (w.preset === 'homes' && ['sewer', 'subway', 'laundry'].includes(L.kind))) scenes.set(L.i * 1000 + L.j, L);
   }
+  // The Spindle Ward core: the exchange's twin towers and two more large buildings book
+  // their lots after the authored interiors and before the named parcels.
+  if (w.preset === 'city' && w.pocket) {
+    for (const L of pickTowerLots(w, net, (i, j) => lotBounds(w, net, i, j), hitsReserved, (x, z) => styleFor(x, z, net.canalX), scenes.keys())) scenes.set(L.i * 1000 + L.j, L);
+    const mall = [...scenes.values()].find((L) => L.kind === 'mall');
+    if (mall) w.core = { x: (mall.x0 + mall.x1) / 2, z: (mall.z0 + mall.z1) / 2 };
+  }
   const quay = { canalX: net.canalX, inner: QUAY_IN, outer: QUAY_OUT, y: QUAY_Y, walk: BANK_WALK[w.preset] || 0 };
   const parcels = w.preset === 'city' && !w.pocket ? new Map() : planParcels(w, net, scenes, (i, j) => lotBounds(w, net, i, j), hitsReserved, rng.fork('parcels'), quay, (x, z) => parcelStyle(w.preset, styleFor(x, z, net.canalX)));
-  const K = { addBuilding, addDoor, addPoi, addRoof, tree, containerYard, car, stallBox, quay };
-  const layouts = { tower: recordsTower, laundry: laundryCourt, hotel: hotelTowers, subway: underpass, sewer: underpass };
+  const K = { addBuilding, addDoor, addPoi, addRoof, addSigns, tree, containerYard, car, stallBox, quay };
+  const layouts = { tower: recordsTower, laundry: laundryCourt, hotel: hotelTowers, subway: underpass, sewer: underpass, mall: mallTowers, stack: stackTower };
   for (let i = 0; i < net.xs.length - 1; i++) {
     for (let j = 0; j < net.zs.length - 1; j++) {
       const key = i * 1000 + j, L = scenes.get(key);
@@ -1781,7 +1802,7 @@ export function generateDistrict(raidSeed, step = 0, opts = {}) {
     const seed = i ? rng.fork(`streets ${i}`).s : leg.seed;
     const w = generateWorld(seed, { ...opts, preset: leg.preset, pocket, zoneSeed: leg.seed, raidSeed, nextDistrict });
     if (w.dispatch && (!nextDistrict || w.passage) && w.extractions[0] && w.circleFree(w.insertion.x, w.insertion.z, 0.6)
-        && (w.preset !== 'city' || w.boss?.hx === WORKS.HX && w.boss?.hz === WORKS.HZ)
+        && (w.preset !== 'city' || w.boss?.hx === WORKS.HX && w.boss?.hz === WORKS.HZ && w.scenes.some((s) => s.kind === 'mall'))
         && DISTRICTS[w.preset].features.every(k => w.places.some(q => q.kind === k && q.named && reachNear(w, w.reach, q.x, q.z, 2)))
         && requiredPlaces(w).every(p => reachNear(w, w.reach, p.x, p.z, placeReach(p)))) return w;
     if (i === 3) {

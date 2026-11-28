@@ -23,6 +23,7 @@ import { BROOD, webVisible } from '../sim/brood.js';
 import { exitInfo } from '../sim/jobs.js';
 import { EVENT, EVENT_COL } from '../sim/events.js';
 import { OPS } from '../sim/contracts.js';
+import { present } from '../sim/towers.js';
 import { CLASSES, AFFIXES, RARITY, SCAN_RANGE, ENEMIES } from '../sim/data.js';
 import { drawRoster, rosterInk, rosterTop } from './enemies.js';
 import { Impacts } from './impacts.js';
@@ -38,15 +39,15 @@ const HAIR = [[0.04, 0.035, 0.03], [0.1, 0.07, 0.04], [0.22, 0.2, 0.2], [0.3, 0.
 const MIMIC_COL = {
   ...rosterInk,
   walker: [0.75, 0.08, 0.4], mite: [0.9, 0.25, 0.5], spitter: [0.35, 0.8, 0.15], skitter: [0.7, 0.2, 0.8], brute: [0.8, 0.12, 0.2], hollow: [1.0, 0.45, 0.1],
-  mote: [0.3, 0.85, 1.0], lobber: [0.95, 0.75, 0.15], titan: [1.0, 0.25, 0.1], matron: [0.85, 0.1, 0.45], cyst: [0.7, 0.9, 0.2], sac: [0.55, 1.0, 0.25], dummy: [0.3, 0.6, 0.8],
+  mote: [0.3, 0.85, 1.0], lobber: [0.95, 0.75, 0.15], titan: [1.0, 0.25, 0.1], matron: [0.85, 0.1, 0.45], regent: [0.95, 0.5, 0.15], cyst: [0.7, 0.9, 0.2], sac: [0.55, 1.0, 0.25], dummy: [0.3, 0.6, 0.8],
   shrike: [0.62, 0.18, 0.85],
 };
-const SHELLED = new Set(['mite', 'skitter', 'brute', 'titan', 'matron']);
+const SHELLED = new Set(['mite', 'skitter', 'brute', 'titan', 'matron', 'regent']);
 // Combat remnants and calls (doc 64, Package 2): never in a loot colour.
 const FRAGMENT_COL = [1, 0.35, 0.5];
 // Height just above each revealed body (metres before scale), for markers that hang over it. A
 // Shrike's is over its base in the air (e.ay), so its bar and marks follow it up (bodyTop).
-export const BODY_TOP = { ...rosterTop, walker: 2.25, mite: 1.0, spitter: 2.6, skitter: 1.95, brute: 3.25, titan: 5.6, hollow: 2.2, mote: 3.45, lobber: 2.65, matron: 6.6, cyst: 3.3, dummy: 2.4, shrike: 1.6 };
+export const BODY_TOP = { ...rosterTop, walker: 2.25, mite: 1.0, spitter: 2.6, skitter: 1.95, brute: 3.25, titan: 5.6, hollow: 2.2, mote: 3.45, lobber: 2.65, matron: 6.6, regent: 6.6, cyst: 3.3, dummy: 2.4, shrike: 1.6 };
 // A Shrike's ground shadow (doc 33): its radius and darkness as it circles, and how far they grow
 // through the dive warning, so the shadow is the warning even where a roof hides the body.
 export const SHRIKE_SHADOW = { r: 1.35, k: 0.42, grow: 1.1, dark: 0.45 };
@@ -419,7 +420,7 @@ export class Scene {
           if (kills < 4) this.flash(e.x, 1.5, e.z, e.col || [1, 0.15, 0.55], 10, 2.5, 0.22);
           if (e.big) { this.ripple(e.x, 1.2, e.z, 5, 0.7); this.kick(0.3); }
           // The body stays for a moment: it buckles and sinks into the street.
-          if (e.body && this.ghosts.length < 48 && e.body.kind !== 'cyst' && e.body.kind !== 'dummy' && e.body.kind !== 'matron') {
+          if (e.body && this.ghosts.length < 48 && e.body.kind !== 'cyst' && e.body.kind !== 'dummy' && e.body.kind !== 'matron' && e.body.kind !== 'regent') {
             const b = e.body, civ = b.kind === 'civ';
             const fl = b.ay !== undefined ? this.gy(e.x, e.z) : b.fy ?? this.ey;
             this.ghosts.push({ t: 0, life: b.unmasked ? 3.2 : civ ? 2.4 : b.kind === 'titan' ? 1.6 : b.ay !== undefined ? 1.2 : 0.85, side: Math.random() < 0.5 ? -1 : 1, e: { id: b.id, kind: civ ? 'walker' : b.kind, x: e.x, z: e.z, fy: fl, ay: b.ay, flier: b.ay !== undefined, mode: b.mode === 'grounded' ? 'grounded' : 'circle', face: b.face, scale: b.scale || 1, look: b.look || 0, animT: b.animT || 0, r: b.r || 0.5, state: civ ? 'civ' : 'hunt', corpseAffixes: b.unmasked ? b.affixes : null, isMimic: !civ, moving: false, hitFlash: 0, windupT: 0, windupMax: 1, shimmer: 0 } });
@@ -526,7 +527,10 @@ export class Scene {
     }
     if (dy < -0.02) {
       let plane = 1.3 + pf, t = (plane - c.ey) / dy;
-      for (let k = 0; k < 3 && H; k++) {
+      // On a storey or a span of a mall tower the aim keeps to that floor: a cursor past its
+      // edge must not drop to the street far below and drag the camera after it.
+      const S = w.size, pi = Math.floor(p.z) * S + Math.floor(p.x), held = !!(w.stackMask && pi >= 0 && pi < S * S && w.stackMask[pi]);
+      for (let k = 0; k < 3 && H && !held; k++) {
         const f = w.floorAt(c.ex + dx * t, c.ez + dz * t) + 1.3;
         if (Math.abs(f - plane) < 0.01) break;
         plane = f; t = (plane - c.ey) / dy;
@@ -829,7 +833,7 @@ export class Scene {
       if (s.sweep || s.bearing !== null) this.ring(s.x, s.z, 11, col, 1.5, 0.9, 0.2, Math.PI / 14, a);
     }
     for (const j of J.list) {
-      if (j.state === 'hidden') continue;
+      if (j.state === 'hidden' || !present(raid.world, j)) continue;
       onFloor(j.x, j.z);
       if (j.state === 'known') { this.ring(j.x, j.z, 2.6, amber, 1.2 + 0.5 * Math.sin(t * 3), 0.9, 0.05); this.streak(j.x, 0, j.z, j.x, 26, j.z, 0.7, amber, 0.4); }
       if (j.kind === 'escort') {
@@ -839,6 +843,8 @@ export class Scene {
         this.box(j.x, 3.2, j.z, 0.28, 0.95, 0.14, 0, E, green, k);
         if (on) this.extra.push([j.x, 2.8, j.z, 9, green[0], green[1], green[2], 1.2]);
       } else if (j.kind === 'van') this.drawVan(j, t, dt, raid.over);
+      // The concierge desk is part of its storey: a standing lamp says whether it is waiting.
+      else if (j.kind === 'stack') { if (j.state !== 'done') this.box(j.x, 1.5, j.z, 0.16, 0.16, 0.16, t, E, j.state === 'active' ? green : amber, 4, 0, SPHERE); }
       else this.drawRelay(raid, j, t);
     }
     // The dropship answers a flare: a red star climbs, then a dark hull holds over the pad.
@@ -866,10 +872,10 @@ export class Scene {
     if (!ops || !ops.list.length) return;
     const cyan = [0.55, 0.9, 1.0], pink = [1.0, 0.4, 0.6], steel = [0.16, 0.18, 0.21];
     for (const m of ops.marks) {
-      if (Math.hypot(m.x - this.px, m.z - this.pz) > 140) continue;
+      if (Math.hypot(m.x - this.px, m.z - this.pz) > 140 || !present(raid.world, m)) continue;
       onFloor(m.x, m.z);
       const x = m.x, z = m.z;
-      if (m.kind === 'survey') {
+      if (m.kind === 'survey' || m.kind === 'stack') {
         for (let k = 0; k < 3; k++) { const a = k * 2.094; this.wseg(x + Math.cos(a) * 0.5, 0, z + Math.sin(a) * 0.5, x, 1.5, z, 0.03, P, steel, 0, ARM, CYL); }
         this.box(x, 1.72, z, 0.26, 0.4, 0.26, t * (m.done ? 0 : 1.5), E, m.done ? [0.4, 1, 0.6] : cyan, m.done ? 1.5 : 4.5, 0, CONE);
         if (!m.done) { this.ring(x, z, OPS.SURVEY_R, cyan, 0.45 + 0.15 * Math.sin(t * 2), 0.985, 0); this.streak(x, 1.8, z, x, 16, z, 0.4, cyan, 0.3); }
@@ -899,7 +905,7 @@ export class Scene {
     if (!E) return;
     const steel = [0.16, 0.18, 0.21], dark = [0.06, 0.07, 0.08];
     for (const e of E.list) {
-      if (e.state === 'hidden' || e.state === 'gone') continue;
+      if (e.state === 'hidden' || e.state === 'gone' || !present(raid.world, e)) continue;
       const x = e.x, z = e.z, live = e.state === 'known', on = e.state === 'active';
       if (Math.hypot(x - this.px, z - this.pz) > 140) continue;
       onFloor(x, z);
@@ -1375,7 +1381,8 @@ export class Scene {
       case 'coilwick': case 'slabback': case 'buffer': case 'rimepump': case 'bellows': case 'spindle':
         drawRoster(this, e, t, rise, fall, side, wind, hf); break;
       case 'shrike': this.drawShrike(e, t, fall, side, col, dark, bone, O, hf, veins, sd, wind); break;
-      case 'matron': {
+      // The Finial Regent wears the same frame in its own colours until it has a body of its own.
+      case 'matron': case 'regent': {
         // On the strand (doc 45): the line to the crane rail draws taut while she gathers, then
         // carries her over the open floor with her legs drawn in; a mark travels under her.
         const hang = e.hangY || 0;
@@ -2357,10 +2364,13 @@ export class Scene {
     const wetness = w.annex ? 0 : 0.75 + 0.25 * nl;
     if (!w.annex) {
       const count = Math.floor((500 + 900 * nl) * this.opts.rain), span = 70, hgt = 17;
+      const towers = (w.towers || []).filter((k) => Math.abs((k.foot[0] + k.foot[2]) / 2 - c.tx) < 80 && Math.abs((k.foot[1] + k.foot[3]) / 2 - c.tz) < 80);
       for (let i = 0; i < count; i++) {
         const hx = hash2(i, 1) * span, hz = hash2(i, 2) * span, sp = 26 + hash2(i, 3) * 12;
         const x = hx + span * Math.round((c.tx - hx) / span), z = hz + span * Math.round((c.tz - hz) / span);
         const y = hgt - ((t * sp + hash2(i, 4) * hgt) % hgt) + this.py;
+        // None falls through the storeys of a mall tower: only onto its roof.
+        if (towers.some((k) => y < k.h - 1 && x >= k.foot[0] && z >= k.foot[1] && x < k.foot[2] && z < k.foot[3])) continue;
         this.sprite(x, y, z, 0.02, 0.16, 0.2, 0.26, 2, 0.06, -1, 0.02, 0.9);
       }
     }

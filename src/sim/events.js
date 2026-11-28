@@ -16,6 +16,8 @@ import { ITEMS, ITEM_IDS, AUTO_CAP } from './data.js';
 import { rollRunItem, rollGear } from './loot.js';
 import { advancePressure } from './jobs.js';
 import { message } from '../i18n/index.js';
+import { present } from './towers.js';
+import { stackCell } from './stacks.js';
 
 export const EVENT = {
   ANCHORS: 6, APART: 60, CLEAR: 40, SEE: 60, MAX_ACTIVE: 2,
@@ -44,6 +46,8 @@ export const EVENT_TERMS = {
   debris: 'Stand clear of the impact, then stay by the core for 30 s. Lab Samples and a sealed Rare piece.',
   clerk: 'Sells for raid Credits only, then leaves. Ignoring it costs nothing.',
 };
+// Kinds that can stand indoors, on a storey of the exchange: none that needs a street to hold.
+export const INDOOR_KINDS = ['cursed', 'wager', 'reprinter', 'compactor', 'static'];
 // Zones each anchored kind may stand in, and how often it is picked.
 const KINDS = {
   siren: { z: [1, 4], w: 3 }, cursed: { z: [2, 4], w: 2 }, wager: { z: [2, 4], w: 2 }, reprinter: { z: [1, 3], w: 2 },
@@ -89,6 +93,19 @@ export function initEvents(raid) {
   }
   rng.shuffle(cands);
   const count = {}, spots = [];
+  // The exchange keeps a device in each of its twins, counted among the six anchors: one in
+  // the sky lobby, the other on a storey above it that only the stair reaches.
+  for (const t of w.towers) {
+    if (t.twin === null || spots.length >= EVENT.ANCHORS) continue;
+    const k = t.id < t.twin ? t.mid : rng.irange(t.mid + 1, t.storeys - 1), at = t.layers[k].anchor, zone = Math.max(1, w.zoneAt(at.x, at.z));
+    const ids = INDOOR_KINDS.filter((id) => zone >= KINDS[id].z[0] && zone <= KINDS[id].z[1] && (count[id] || 0) < 2);
+    if (!ids.length) continue;
+    const kind = ids[rng.weighted(ids.map((id) => KINDS[id].w / (1 + 3 * (count[id] || 0))))];
+    count[kind] = (count[kind] || 0) + 1;
+    spots.push({ x: at.x, z: at.z });
+    add(raid, kind, at.x, at.z, { tower: t.id, storey: k, y: k * 5, state: raid.sectorLevel(at.x, at.z) >= 1 ? 'known' : 'hidden' });
+    stackCell(raid, t, k, at.x, at.z, 2);
+  }
   for (const c of cands) {
     if (spots.length >= EVENT.ANCHORS) break;
     if (spots.some((s) => dist(s.x, s.z, c.x, c.z) < EVENT.APART)) continue;
@@ -124,6 +141,8 @@ export function updateEvents(raid, dt) {
   timed(raid, E);
   for (const e of E.list) {
     if (e.state === 'hidden') {
+      // A device up a tower is seen from its own storey.
+      if (!present(raid.world, e)) continue;
       const d = dist(e.x, e.z, p.x, p.z);
       if (d < EVENT.SEE || (scanned && d < raid.scanFx.r + 20)) { e.state = 'known'; raid.emit({ t: 'event', id: e.id, state: 'known' }); }
       continue;
@@ -268,7 +287,7 @@ export function eventInteract(raid) {
   if (!E) return null;
   let best = null, bd = Infinity;
   for (const e of E.list) {
-    if (e.state !== 'known' || !KINDS[e.kind]) continue;
+    if (e.state !== 'known' || !KINDS[e.kind] || !present(raid.world, e)) continue;
     const d = dist(e.x, e.z, p.x, p.z);
     if (d > 2.6 || d >= bd) continue;
     const full = activeEvents(raid) >= EVENT.MAX_ACTIVE, starts = e.kind === 'siren' || e.kind === 'greed';

@@ -5,6 +5,7 @@ import { Renderer } from './render/gpu.js';
 import { Scene } from './render/scene.js';
 import { generateDistrict, generateWorld } from './sim/world.js';
 import { Raid, stepRaid } from './sim/raid.js';
+import { jumpStorey } from './sim/stacks.js';
 import { makeTutorial } from './sim/tutorial.js';
 import { cycleRoute, setRoute } from './sim/route.js';
 import { gearStats, starterItem } from './sim/loot.js';
@@ -247,6 +248,8 @@ const game = {
       deployId, lender: lenderFor(p, localStorage, deployId), ...(params.has('clerk') ? { clerk: true } : {}),
     });
     if (params.has('tp')) { const [x, z] = params.get('tp').split(',').map(Number); raid.player.x = x; raid.player.z = z; raid.world.resolveCircle(raid.player, 1); }
+    // ?storey=N (with ?tp= inside a mall tower): start on that storey, for looking at one.
+    if (params.has('storey')) jumpStorey(raid, Number(params.get('storey')));
     if (params.has('god')) raid.noLethal = true;
     try { commitDeparture(p, localStorage); } catch {
       this.openHub();

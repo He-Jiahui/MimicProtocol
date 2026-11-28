@@ -42,8 +42,13 @@ export function rollStrength(item) {
 
 // Start weights for field finds: each six metres is one public floor band. A
 // small mezzanine counts once. Only elevated secure stock gets the extra band.
-export function floorGrade(height, { office = false, secure = false } = {}) {
-  const floor = Math.max(0, Math.min(4, Math.ceil(height / 6)));
+// span: the height of the stack the find is in. The four public bands divide that height, so
+// a 100 m tower still climbs through all four (25 m each) and never past them; a street
+// building keeps its six-metre bands (24 m in four). Start, a tuning guess; no new grade.
+export const GRADE_BANDS = 4, GRADE_SPAN = 24;
+export function floorGrade(height, { office = false, secure = false, span = GRADE_SPAN } = {}) {
+  const band = Math.max(GRADE_SPAN, span || GRADE_SPAN) / GRADE_BANDS;
+  const floor = Math.max(0, Math.min(GRADE_BANDS, Math.ceil(height / band)));
   return office ? 0 : floor + (secure && floor > 0 ? 1 : 0);
 }
 

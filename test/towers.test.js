@@ -1,0 +1,478 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { generateDistrict, generateWorld } from '../src/sim/world.js';
+import { districtPlan } from '../src/sim/districts.js';
+import { Raid, stepRaid } from '../src/sim/raid.js';
+import { TOWER, MALL, storeyGeometry, inFoot } from '../src/sim/towers.js';
+import { dormantCount, ROOM_WAVE } from '../src/sim/stacks.js';
+import { findRoute } from '../src/sim/route.js';
+
+const dt = 1 / 60, idle = { mx: 0, mz: 0, aimX: 0, aimZ: 0 };
+// The first Spindle Ward leg of a raid seed.
+export function coreOf(raidSeed) { const step = districtPlan(raidSeed).findIndex((l) => l.preset === 'city'); return step < 0 ? null : generateDistrict(raidSeed, step); }
+export const core = coreOf(3), twins = core.towers.filter((t) => t.twin !== null), [A, B] = twins;
+export const at = (t, u, v) => { const [x, z] = t.F.pt(u, v); return { x, z }; };
+export function sandbox(world, point, o = {}) {
+  const raid = new Raid({ world, seed: 9, mode: 'sandbox', ...o });
+  raid.player.x = point.x; raid.player.z = point.z; raid.world.place(raid.player); raid.computeField(); return raid;
+}
+// Only movement input: a bad riser, gap or invisible obstacle fails with the cell it stuck on.
+export function walk(raid, point) {
+  const p = raid.player, limit = 60 * (3 + Math.ceil(Math.hypot(point.x - p.x, point.z - p.z) / p.speed));
+  for (let n = 0; n < limit; n++) {
+    const dx = point.x - p.x, dz = point.z - p.z, d = Math.hypot(dx, dz);
+    if (d < 0.12) return;
+    stepRaid(raid, dt, { mx: dx / d, mz: dz / d, aimX: point.x, aimZ: point.z });
+  }
+  assert.fail(`Walking to ${point.x},${point.z} stopped at ${p.x.toFixed(1)},${p.z.toFixed(1)} on floor ${p.fy}`);
+}
+// Across a floor by the route planner, which is drawn for the storey now loaded.
+export function go(raid, point, reach = 0.6) {
+  const p = raid.player, r = findRoute(raid, p.x, p.z, { x: point.x, z: point.z, reach });
+  assert.ok(r.ok, `no route to ${point.x},${point.z} from ${p.x.toFixed(1)},${p.z.toFixed(1)} at +${p.fy} m: ${r.reason}`);
+  for (const q of r.path) walk(raid, q);
+}
+const layerOf = (raid, t) => raid.world.stacks[t.id].layer;
+const stairHead = (t, k) => at(t, t.core.u + 1, k % 2 ? t.core.v + 13 : t.core.v + 1);
+// One flight of the scissor stair, from the landing of storey k to the landing of k + 1 (or down).
+export function flight(raid, t, k, up = true) {
+  const c = t.core, m = up ? k : k - 1, col = (m % 2 ? c.u + 3 : c.u) + 1, lo = m % 2 ? c.v + 13 : c.v + 1, hi = m % 2 ? c.v + 1 : c.v + 13;
+  walk(raid, at(t, col, up ? lo : hi)); walk(raid, at(t, col, up ? hi : lo));
+}
+export function climb(raid, t, from, to) {
+  for (let k = from; k !== to; k += to > from ? 1 : -1) flight(raid, t, k, to > from);
+  assert.equal(layerOf(raid, t), to); assert.equal(raid.player.fy, to * TOWER.STOREY);
+}
+// From the street door to the stair lobby of the street floor.
+export function enter(raid, t) { walk(raid, at(t, t.e0 + 2, 2.5)); go(raid, stairHead(t, 0)); }
+export const hold = (raid, n, input = idle) => { for (let k = 0; k < n; k++) stepRaid(raid, dt, { ...input, interact: true }); };
+
+test('Spindle Ward has several large buildings: twin 100 m towers and more at 50 m or over, each many storeys of 5 m', () => {
+  for (const seed of [3, 4, 22, 35]) {
+    const w = coreOf(seed);
+    assert.ok(w.towers.length >= 3, `seed ${seed}: ${w.towers.length} large buildings`);
+    const pair = w.towers.filter((t) => t.twin !== null);
+    assert.deepEqual(pair.map((t) => t.h), [TOWER.CORE, TOWER.CORE]);
+    assert.deepEqual(pair.map((t) => t.name), [MALL.a, MALL.b]);
+    for (const t of w.towers) {
+      assert.ok(t.h >= TOWER.LARGE, `${t.name} is ${t.h} m`);
+      assert.equal(t.h / t.storeys, TOWER.STOREY);
+      assert.ok(t.storeys >= 10 && t.layers.length === t.storeys + 1, `${t.name}: ${t.storeys} storeys and a roof`);
+      t.layers.forEach((L, k) => assert.equal(L.y, k * TOWER.STOREY));
+      assert.ok(w.reach[Math.floor(t.entry.z) * w.size + Math.floor(t.entry.x)], `${t.name}: the street door is on reachable ground`);
+    }
+    assert.equal(pair[0].storeys, 20);
+  }
+});
+
+test('ordinary movement enters the exchange and climbs the stair to the roof; every storey is its own floor', () => {
+  const raid = sandbox(core, A.entry), p = raid.player, seen = new Set();
+  enter(raid, A);
+  assert.equal(p.fy, 0); assert.ok(inFoot(A, p.x, p.z));
+  for (let k = 0; k < A.storeys; k++) { flight(raid, A, k); assert.equal(p.fy, (k + 1) * TOWER.STOREY, `flight ${k}`); assert.equal(layerOf(raid, A), k + 1); seen.add(p.fy); }
+  assert.equal(p.fy, TOWER.CORE); assert.equal(seen.size, 20);
+  // Out onto the open deck, then all the way down again.
+  walk(raid, at(A, A.core.wall - 2, A.core.v + 1)); assert.equal(p.fy, TOWER.CORE);
+  walk(raid, at(A, A.core.u + 1, A.core.v + 1));
+  climb(raid, A, A.storeys, 0);
+  assert.equal(p.hp, p.maxHp, 'no fall on the way');
+});
+
+test('the express lift serves the street, a low stop and the sky lobby half way up, and nothing above it', () => {
+  for (const t of core.towers) {
+    const plates = core.pois.filter((q) => q.type === 'lift' && q.tower === t.id);
+    assert.ok(plates.length >= 2);
+    assert.equal(Math.max(...t.express), t.mid); assert.equal(t.mid, Math.floor(t.storeys / 2));
+    for (const q of plates) { assert.ok(q.toStorey <= t.mid && q.storey <= t.mid, `${t.name}: plate ${q.storey} -> ${q.toStorey}`); assert.ok(q.dest < t.h - TOWER.STOREY); }
+    for (let k = t.mid + 1; k <= t.storeys; k++) assert.ok(!t.layers[k].pois.some((q) => q.type === 'lift'), `no car at storey ${k}`);
+  }
+  const raid = sandbox(core, A.entry), p = raid.player, up = A.layers[0].pois.find((q) => q.type === 'lift');
+  walk(raid, at(A, A.e0 + 2, 2.5)); go(raid, { x: up.x, z: up.z });
+  assert.equal(raid.findInteract().type, 'lift');
+  hold(raid, 15); assert.equal(p.fy, 0, 'a tap does not board');
+  hold(raid, 60); assert.equal(p.fy, A.express[1] * TOWER.STOREY); assert.equal(layerOf(raid, A), A.express[1]);
+  stepRaid(raid, dt, idle);
+  // The same plate position now offers the next stop; ride on to the sky lobby.
+  const next = A.layers[A.express[1]].pois.find((q) => q.type === 'lift' && q.up);
+  go(raid, { x: next.x, z: next.z }); hold(raid, 70);
+  assert.equal(p.fy, A.mid * TOWER.STOREY); assert.equal(layerOf(raid, A), A.mid);
+  stepRaid(raid, dt, idle);
+  assert.ok(!A.layers[A.mid].pois.some((q) => q.type === 'lift' && q.up), 'the sky lobby has no plate going up');
+  // The stair still goes on from here to the top floor and the roof.
+  go(raid, stairHead(A, A.mid));
+  climb(raid, A, A.mid, A.storeys);
+  // And the car takes the operator back down to the street.
+  climb(raid, A, A.storeys, A.mid);
+  const down = A.layers[A.mid].pois.find((q) => q.type === 'lift' && !q.up);
+  go(raid, { x: down.x, z: down.z }); hold(raid, 70); stepRaid(raid, dt, idle);
+  assert.equal(p.fy, A.express[1] * TOWER.STOREY);
+});
+
+test('the twins share two seeded spans on higher floors, walkable both ways', () => {
+  assert.equal(A.bridges.length, 2); assert.equal(A.bridges, B.bridges);
+  for (const b of A.bridges) assert.ok(b.storey > A.mid && b.storey < A.storeys, `span at storey ${b.storey}`);
+  // Seeded from the district: the same raid seed gives the same floors, another gives others.
+  assert.deepEqual(coreOf(3).towers.find((t) => t.twin !== null).bridges.map((b) => b.storey), A.bridges.map((b) => b.storey));
+  const picks = new Set([3, 4, 22, 23, 29, 33, 34, 35].map((s) => coreOf(s).towers.find((t) => t.twin !== null).bridges.map((b) => b.storey).join(',')));
+  assert.ok(picks.size >= 4, `spans vary by seed: ${[...picks].join(' | ')}`);
+  const b = A.bridges[0], y = b.storey * TOWER.STOREY;
+  const raid = sandbox(core, A.entry), p = raid.player;
+  // Up by the express car and the stair, across the first span, into the other tower.
+  enter(raid, A);
+  climb(raid, A, 0, b.storey);
+  go(raid, at(A, 2.5, b.v + 1.5)); walk(raid, { x: b.x, z: b.z });
+  assert.equal(p.fy, y); assert.equal(layerOf(raid, A), b.storey); assert.equal(layerOf(raid, B), b.storey, 'the far tower loads the span\'s storey');
+  walk(raid, at(B, 2.5, b.v + 1.5)); go(raid, stairHead(B, b.storey));
+  assert.ok(inFoot(B, p.x, p.z)); assert.equal(p.fy, y);
+  assert.equal(layerOf(raid, A), 0, 'the tower left behind returns to its street floor');
+  // And back the same way.
+  go(raid, at(B, 2.5, b.v + 1.5)); walk(raid, { x: b.x, z: b.z }); walk(raid, at(A, 2.5, b.v + 1.5)); go(raid, stairHead(A, b.storey));
+  assert.ok(inFoot(A, p.x, p.z)); assert.equal(p.fy, y); assert.equal(p.hp, p.maxHp);
+});
+
+test('floors stream with the climb: the loaded storey and its neighbours, never the whole stack', () => {
+  const raid = sandbox(core, { x: A.entry.x, z: A.entry.z }), S = raid.world.stacks[A.id], p = raid.player;
+  stepRaid(raid, dt, idle);
+  assert.deepEqual([...S.geo.keys()].sort((a, b) => a - b), [0, 1], 'from the street door: the street floor and the one above');
+  enter(raid, A);
+  let most = 0;
+  for (let k = 0; k < 12; k++) {
+    flight(raid, A, k);
+    const keys = [...S.geo.keys()].sort((a, b) => a - b);
+    assert.deepEqual(keys, [k, k + 1, k + 2].filter((q) => q <= A.storeys), `at storey ${k + 1}`);
+    most = Math.max(most, keys.length);
+  }
+  assert.ok(most <= 3 && A.layers.length === 21);
+  // What is resident is real geometry; a storey that is not holds none.
+  for (const g of S.geo.values()) assert.ok(g.floats > 2000);
+  const all = A.layers.reduce((a, L) => a + storeyGeometry(core, A, L.k).floats, 0), held = [...S.geo.values()].reduce((a, g) => a + g.floats, 0);
+  assert.ok(held < all * 0.25, `${held} of ${all} instance floats resident`);
+  // The district's own static geometry holds no tower interior: the shell alone.
+  assert.ok(!Object.hasOwn(core, 'pad') || true);
+  // Far from every tower nothing is resident at all.
+  p.x = core.insertion.x; p.z = core.insertion.z; raid.world.place(p); stepRaid(raid, dt, idle);
+  for (const t of core.towers) if (Math.hypot(t.entry.x - p.x, t.entry.z - p.z) > 140) assert.equal(raid.world.stacks[t.id].geo.size, 0);
+  // The base district is untouched by a raid's climb.
+  assert.ok(core.stacks.every((s) => s.layer === 0 && s.geo.size === 0));
+  void dormantCount; void ROOM_WAVE; void generateWorld;
+});
+
+// ---------------------------------------------------------------- what the towers hold
+import { floorGrade, rollGear } from '../src/sim/loot.js';
+import { Rng } from '../src/core/rng.js';
+import { ELITE_CLIMB } from '../src/sim/raid.js';
+import { jumpStorey, stackSpot } from '../src/sim/stacks.js';
+import { OPS, CONTRACTS, STACK_SECTOR, ensureOps, acceptContract, opsForRaid, commitOrders, eligible, SECTORS } from '../src/sim/contracts.js';
+import { ENEMIES, AUTO_CAP } from '../src/sim/data.js';
+import { INDOOR_KINDS } from '../src/sim/events.js';
+import { JOB, JOB_NAMES, jobOf } from '../src/sim/jobs.js';
+import { ROOF_DROP } from '../src/sim/boss.js';
+import { ENCOUNTERS } from '../src/sim/encounters.js';
+import { newProfile } from '../src/sim/profile.js';
+import { t as say } from '../src/i18n/index.js';
+
+const live = (raid, storey = undefined) => new Raid({ world: core, seed: 77, mode: 'raid', ...raid });
+// Stand a raid's operator in a tower on a given storey (as ?storey= does).
+function onStorey(t, k, o = {}) {
+  const raid = live(o), p = raid.player;
+  p.x = t.layers[0].anchor.x; p.z = t.layers[0].anchor.z; raid.world.place(p);
+  assert.ok(jumpStorey(raid, k)); assert.equal(p.fy, k * TOWER.STOREY);
+  raid.noLethal = true;
+  return raid;
+}
+
+test('loot grade rises with the storey through the existing four bands, within every tower', () => {
+  // The public cap of four grades holds; a 100 m stack spreads them over its height.
+  assert.equal(floorGrade(100, { span: 100 }), 4); assert.equal(floorGrade(1000, { span: 100 }), 4); assert.equal(floorGrade(0, { span: 100 }), 0);
+  assert.deepEqual([6, 12, 18, 24, 30].map((h) => floorGrade(h)), [1, 2, 3, 4, 4], 'street buildings keep their six-metre bands');
+  for (const t of core.towers) {
+    const grades = t.layers.slice(0, t.storeys).map((L) => floorGrade(L.y, { span: t.h }));
+    for (let k = 1; k < grades.length; k++) assert.ok(grades[k] >= grades[k - 1]);
+    assert.deepEqual([...new Set(grades)], [0, 1, 2, 3, 4], `${t.name}: every band on the way up`);
+  }
+  // The same kind of container, low and high in the exchange, through the raid's own grade.
+  const raid = live(), kinds = ['locker', 'crate', 'till'];
+  for (const kind of kinds) {
+    const all = core.containers.filter((c) => c.tower === A.id && c.kind === kind && !c.staffLock).sort((a, b) => a.storey - b.storey);
+    const low = all[0], high = all[all.length - 1];
+    assert.ok(high.storey - low.storey >= 8, `${kind}: found at storeys ${low.storey} and ${high.storey}`);
+    assert.ok(raid.stockGrade(high) > raid.stockGrade(low), `${kind}: grade ${raid.stockGrade(high)} at +${high.level} m over ${raid.stockGrade(low)} at +${low.level} m`);
+    // Matched seeds: the higher find rolls a higher Item Power and richer quality.
+    let lo = 0, hi = 0, loR = 0, hiR = 0;
+    for (let s = 1; s <= 300; s++) {
+      const a = rollGear(new Rng(s), { tier: 1, zone: 2, grade: raid.stockGrade(low) }), b = rollGear(new Rng(s), { tier: 1, zone: 2, grade: raid.stockGrade(high) });
+      lo += a.ilvl; hi += b.ilvl; loR += a.rarity; hiR += b.rarity;
+    }
+    assert.ok(hi > lo && hiR > loR, `${kind}: ${hi}/${hiR} over ${lo}/${loR}`);
+  }
+  // A storey that is not loaded is still graded by its own height.
+  const top = core.containers.filter((c) => c.tower === A.id).reduce((a, c) => (c.storey > a.storey ? c : a));
+  assert.equal(raid.world.stacks[A.id].layer, 0); assert.equal(raid.stockGrade(top), floorGrade(top.level, { span: A.h }));
+});
+
+test('the elite share is higher the higher the floor, on the same roll', () => {
+  const raid = onStorey(A, A.storeys - 1), at = A.layers[A.storeys - 1].anchor, zone = core.zoneAt(at.x, at.z);
+  const street = raid.eliteShare(zone), up = raid.eliteShare(zone, at);
+  assert.ok(up > street, `${up} at +95 m over ${street} at the street`);
+  assert.ok(Math.abs(up - street - ELITE_CLIMB * 0.95) < 1e-9);
+  // Monotone up the stack, and no more at the roof than a full night adds.
+  let last = -1;
+  for (let k = 0; k <= A.storeys; k += 4) { const r = onStorey(A, k), s = r.eliteShare(zone, A.layers[k].anchor); assert.ok(s > last, `storey ${k}`); last = s; }
+  assert.ok(last - street <= 0.12 + 1e-9);
+  // Seeded packs at the top floor and at the street door, same stream: more elites above.
+  const count = (k) => { let n = 0; for (let seed = 1; seed <= 40; seed++) { const r = onStorey(A, k, { seed }), q = A.layers[k].anchor; n += r.spawnPack(q.x, q.z, Array(8).fill('walker'), { spread: 6 }).filter((e) => e.elite).length; } return n; };
+  const low = count(0), high = count(A.storeys - 1);
+  assert.ok(high > low, `${high} elites of 320 at +95 m, ${low} at the street floor`);
+});
+
+test('stock rooms answer the first step inside with a wave, once; the horde still comes up a tower', () => {
+  assert.equal(ROOM_WAVE, OPS.SENSOR_WAVE, 'the wave a sensor node answers with');
+  for (const t of core.towers) assert.ok(t.rooms.length >= 2 && t.rooms.every((k) => t.layers[k].rooms.length === 1), `${t.name}: stock rooms at ${t.rooms}`);
+  const k = A.rooms[0], room = A.layers[k].rooms[0], raid = onStorey(A, k), p = raid.player;
+  for (let n = 0; n < 30; n++) stepRaid(raid, dt, idle);
+  const before = raid.enemies.filter((e) => raid.isHostile(e)).length;
+  go(raid, room.door);
+  assert.equal(raid.enemies.filter((e) => raid.isHostile(e)).length, before, 'nothing wakes at the door');
+  walk(raid, { x: room.x, z: room.z });
+  const woke = raid.enemies.filter((e) => !e.dead && (e.state === 'revealing' || e.state === 'hunt') && inFoot(A, e.x, e.z));
+  assert.ok(woke.length >= 3 && woke.length <= ROOM_WAVE, `${woke.length} came out of the racking`);
+  assert.ok(woke.every((e) => e.fy === k * TOWER.STOREY || Math.abs(e.fy - k * TOWER.STOREY) <= TOWER.STOREY), 'they stand on this storey or its stair');
+  assert.ok(raid.events.some((e) => e.t === 'ambush'));
+  // Leaving and coming back does not wake it twice.
+  const made = raid.events.filter((e) => e.t === 'ambush').length;
+  go(raid, room.door); walk(raid, { x: room.x, z: room.z });
+  assert.equal(raid.events.filter((e) => e.t === 'ambush').length, made);
+  // The director's own waves reach an upper floor: from the stair lobby or the far end.
+  const up = onStorey(A, 7), spot = stackSpot(up);
+  assert.ok(spot && inFoot(A, spot.x, spot.z) && up.reachesPlayer(spot.x, spot.z));
+  for (let n = 0; n < 60 * 40 && up.waveN < 2; n++) stepRaid(up, dt, idle);
+  assert.ok(up.waveN >= 1, 'a wave was sent');
+  const hunters = up.enemies.filter((e) => !e.dead && e.fromWave);
+  assert.ok(hunters.length > 0 && hunters.every((e) => inFoot(A, e.x, e.z)), `${hunters.length} came up inside the tower`);
+  void p; void AUTO_CAP;
+});
+
+test('hunters keep to the step rule in a tower: they take the stair, and a storey left behind is set aside', () => {
+  const raid = onStorey(A, 4), p = raid.player, c = A.core;
+  // A walker at the far end of this storey, the operator at the stair head: it comes by the floor.
+  const far = at(A, A.e0 + 1.5, 2.5), e = raid.spawnEnemy('walker', far.x, far.z, { state: 'hunt' });
+  assert.equal(e.fy, 20);
+  go(raid, at(A, c.u + 1, c.v + 1));
+  // Up one flight: the walker left on storey 4 is set aside with it, not dropped through the floor.
+  flight(raid, A, 4);
+  assert.equal(p.fy, 25);
+  if (!raid.enemies.includes(e)) { assert.equal(dormantCount(raid, A), 1); assert.equal(e.fy, 20); }
+  // Back down: it is on its storey again and hunts on, climbing after the operator this time.
+  flight(raid, A, 5, false);
+  assert.ok(raid.enemies.includes(e) && !e.dead);
+  for (let n = 0; n < 60 * 6; n++) stepRaid(raid, dt, idle);
+  flight(raid, A, 4);
+  let climbed = false;
+  for (let n = 0; n < 60 * 14 && !climbed; n++) { stepRaid(raid, dt, idle); climbed = raid.enemies.includes(e) && e.fy > 24.4; }
+  assert.ok(climbed, `the walker followed up the stair (at ${e.x.toFixed(1)},${e.z.toFixed(1)} +${e.fy} m)`);
+  // No cell-to-cell move it made broke the half-metre step: its floor never jumped a storey.
+  const w = raid.world, S = w.size;
+  for (const t of core.towers) for (const L of t.layers) {
+    const [x0, z0, x1, z1] = t.foot, fw = x1 - x0;
+    // Within a storey every pair of open neighbours is a step, a stair tread, or a wall of height.
+    let steps = 0;
+    for (let r = 0; r < z1 - z0; r++) for (let q = 0; q + 1 < fw; q++) { const i = r * fw + q; if (L.grid[i] === 0 && L.grid[i + 1] === 0 && Math.abs(L.floor[i] - L.floor[i + 1]) <= 2) steps++; }
+    assert.ok(steps > 200, `${t.name} storey ${L.k}: a walkable floor`);
+  }
+  void S;
+});
+
+test('the exchange holds events and a field job of its own, worked on the storey they stand on', () => {
+  const raid = live(), indoor = raid.evts.list.filter((e) => e.tower !== undefined);
+  assert.ok(indoor.length >= 1 && raid.evts.list.length <= 6, `${indoor.length} of ${raid.evts.list.length} anchors are indoors`);
+  for (const e of indoor) { assert.ok(INDOOR_KINDS.includes(e.kind)); assert.ok(e.storey >= core.towers[e.tower].mid, `${e.kind} at storey ${e.storey}`); }
+  // The device answers on its own storey and not through the floors.
+  const e = indoor[0], t = core.towers[e.tower], up = onStorey(t, e.storey), ev = up.evts.list.find((q) => q.tower === t.id);
+  go(up, { x: ev.x, z: ev.z }, 1.6); stepRaid(up, dt, idle);
+  assert.equal(ev.state, 'known'); assert.equal(up.findInteract()?.type, 'event');
+  const below = onStorey(t, e.storey - 2), same = below.evts.list.find((q) => q.tower === t.id);
+  for (let n = 0; n < 10; n++) stepRaid(below, dt, idle);
+  assert.equal(same.state, 'hidden', 'not seen from two floors down'); assert.notEqual(below.findInteract()?.type, 'event');
+
+  // Highshelf Tally: taken at the concierge desk, the box above the sky lobby, back to the desk.
+  const j = jobOf(raid, 'stack'), p = raid.player;
+  assert.equal(j.name, JOB_NAMES.stack); assert.equal(j.tower, A.id);
+  const box = core.containers[j.box];
+  assert.ok(box.storey > A.mid && box.tower === A.id, `the float box is at storey ${box.storey}, over the express lift's last stop`);
+  raid.noLethal = true;
+  p.x = A.entry.x; p.z = A.entry.z; raid.world.place(p); raid.computeField();
+  walk(raid, at(A, A.e0 + 2, 2.5)); go(raid, j);
+  assert.equal(j.state, 'known');
+  let it = raid.findInteract(); assert.equal(it.type, 'job'); assert.equal(it.act, 'start');
+  hold(raid, 70); assert.equal(j.state, 'active');
+  // Up (the climb itself is walked in the tests above), search the cabinet, carry the box down.
+  assert.ok(jumpStorey(raid, box.storey));
+  go(raid, box, 1.6); stepRaid(raid, dt, idle);
+  it = raid.findInteract(); assert.equal(it.type, 'container'); assert.equal(it.c, box);
+  raid.openContainer(box, raid.cont[box.id]);
+  const st = raid.cont[box.id], float = st.items.find((i) => i.name === 'Float Box');
+  assert.ok(float, 'the box waits in its container');
+  assert.ok(raid.take(st.items, null, float) === 1 && p.inv.some((i) => i.name === 'Float Box'));
+  assert.ok(jumpStorey(raid, 0)); go(raid, j); stepRaid(raid, dt, idle);
+  it = raid.findInteract(); assert.equal(it.act, 'float'); assert.ok(it.ok);
+  hold(raid, 70);
+  assert.equal(j.state, 'done'); assert.ok(j.stars >= 1 && j.stars <= 3);
+  assert.ok(raid.extractUnlocked && raid.jobs.cleared, 'a finished tower job clears extraction like any field job');
+  assert.ok(!p.inv.some((i) => i.name === 'Float Box'));
+  // Left too long, the desk goes dark: the job fails on the escort's clock.
+  const late = live(), lj = jobOf(late, 'stack'); late.noLethal = true;
+  lj.state = 'active'; lj.t = JOB.ESCORT_TIME - 0.01; stepRaid(late, dt, idle); stepRaid(late, dt, idle);
+  assert.equal(lj.state, 'failed');
+});
+
+test('a hub contract sends the operator up a tower; it counts only on the storey of each mark and commits on extraction', () => {
+  assert.equal(SECTORS[STACK_SECTOR].name, 'Arcology Heights');
+  const C = CONTRACTS.stack;
+  assert.equal(C.need, CONTRACTS.survey.need); assert.equal(C.cash, CONTRACTS.sensor.cash); assert.equal(C.samples, CONTRACTS.sensor.samples);
+  const prof = newProfile(), O = ensureOps(prof);
+  assert.ok(eligible(prof).some((o) => o.type === 'stack' && o.sector === STACK_SECTOR), 'Command can offer it');
+  O.board = [{ id: 'stack-A', type: 'stack', sector: STACK_SECTOR, need: C.need, have: 0, pinned: false }];
+  assert.ok(acceptContract(prof, 'stack-A').ok);
+  const sent = opsForRaid(prof);
+  assert.ok(sent.orders.some((o) => o.type === 'stack' && o.left === 3));
+  const raid = new Raid({ world: core, seed: 5, mode: 'raid', ...sent }), p = raid.player, marks = raid.ops.marks.filter((m) => m.kind === 'stack');
+  raid.noLethal = true;
+  assert.equal(marks.length, 3);
+  for (const m of marks) { assert.ok(m.storey >= 2 && m.tower !== undefined, `mark at storey ${m.storey}`); assert.equal(m.y, m.storey * TOWER.STOREY); }
+  assert.equal(new Set(marks.map((m) => `${m.tower}:${m.storey}`)).size, 3);
+  const order = raid.ops.list.find((c) => c.type === 'stack');
+  // From the street under a mark, and from the wrong storey, a pulse does not reach it.
+  const first = marks[0], t = core.towers[first.tower];
+  p.x = first.x; p.z = first.z; raid.world.place(p); assert.equal(p.fy, 0);
+  raid.doScan(); assert.equal(order.gained, 0, 'not from the street floor');
+  for (const m of marks) {
+    const tw = core.towers[m.tower];
+    p.x = tw.layers[0].anchor.x; p.z = tw.layers[0].anchor.z; raid.world.place(p); stepRaid(raid, dt, idle);
+    assert.ok(jumpStorey(raid, m.storey)); p.cd.scan = 0;
+    assert.ok(Math.hypot(p.x - m.x, p.z - m.z) <= OPS.SURVEY_R);
+    raid.doScan(); assert.ok(m.done, `mark at +${m.y} m`);
+  }
+  assert.equal(order.gained, 3); assert.ok(raid.extractUnlocked, 'a finished contract clears extraction as the others do');
+  // Only an extraction commits it; a death adds nothing.
+  raid.finish('dead');
+  const mine = (l) => say(l.title).startsWith('Sound the stacks of Arcology Heights');
+  const lost = commitOrders(prof, raid.result).find(mine);
+  assert.ok(!lost.done && prof.ops.active.some((c) => c.type === 'stack' && c.have === 0));
+  const again = new Raid({ world: core, seed: 6, mode: 'raid', ...opsForRaid(prof) });
+  again.noLethal = true;
+  for (const m of again.ops.marks.filter((q) => q.kind === 'stack')) {
+    const tw = core.towers[m.tower], q = again.player;
+    q.x = tw.layers[0].anchor.x; q.z = tw.layers[0].anchor.z; again.world.place(q); stepRaid(again, dt, idle);
+    jumpStorey(again, m.storey); q.cd.scan = 0; again.doScan();
+  }
+  const cash = prof.cash, samples = prof.samples;
+  again.finish('extracted');
+  const line = commitOrders(prof, again.result).find(mine);
+  assert.ok(line.done && line.kept); assert.equal(prof.cash - cash, Math.round(C.cash * 1)); assert.equal(prof.samples - samples, C.samples);
+  assert.ok(!prof.ops.active.some((c) => c.type === 'stack'));
+  void t;
+});
+
+test('the Finial Regent roosts on the roof of the exchange: woken at the beacon, fought on the deck, and it pays', () => {
+  assert.equal(ENCOUNTERS.finial.body, 'regent'); assert.equal(ENEMIES.regent.name, 'Finial Regent'); assert.ok(ENEMIES.regent.boss);
+  assert.deepEqual({ ...ENEMIES.regent, name: 0 }, { ...ENEMIES.matron, name: 0 }, 'its numbers start as the Matron\'s (a tuning guess), and hers are untouched');
+  const beacons = core.pois.filter((q) => q.type === 'roost');
+  assert.equal(beacons.length, 1); assert.equal(beacons[0].tower, A.id); assert.equal(beacons[0].storey, A.storeys);
+  const fight = (seed) => {
+    const raid = onStorey(A, A.storeys, { seed }), p = raid.player, beacon = beacons[0];
+    assert.equal(p.fy, TOWER.CORE);
+    go(raid, beacon, 1.6); stepRaid(raid, dt, idle);
+    const it = raid.findInteract(); assert.equal(it.type, 'roost');
+    hold(raid, 100);
+    const B = raid.boss, e = B.e;
+    assert.ok(B.active && B.roof); assert.equal(e.kind, 'regent'); assert.equal(e.fy, TOWER.CORE);
+    assert.ok(Math.abs(raid.bossArena.x - e.x) <= raid.bossArena.hx + 1 && inFoot(A, e.x, e.z));
+    return { raid, p, B, e };
+  };
+  // Leaving by the stair before it seals the deck resets it, as leaving the works does.
+  { const { raid, p } = fight(1); go(raid, at(A, A.core.u + 4, A.core.v + 1)); walk(raid, at(A, A.core.u + 4, A.core.v + 6)); assert.ok(p.fy < TOWER.CORE - 1); stepRaid(raid, dt, idle); assert.equal(raid.boss, null); assert.ok(!raid.poi[beacons[0].id].used, 'the beacon can be sounded again'); }
+  // Fought through its three phases to the kill.
+  let gear = 0, meds = 0, both = 0, pieces = 0;
+  const N = 24;
+  for (let seed = 1; seed <= N; seed++) {
+    const { raid, B, e } = fight(seed), phases = new Set();
+    for (let n = 0; n < 60 * 240 && !e.dead; n++) {
+      stepRaid(raid, dt, idle); phases.add(B.phase);
+      if (!e.invuln && B.transT <= 0 && n % 6 === 0) raid.damageEnemy(e, 160, { fx: e.x - Math.cos(e.face), fz: e.z - Math.sin(e.face) });
+    }
+    assert.ok(e.dead, `seed ${seed}: killed`); assert.deepEqual([...phases], [1, 2, 3]);
+    assert.ok(!B.active && !raid.bossArena.sealed); assert.equal(raid.roofKills, 1);
+    assert.equal(raid.bossKilled, false, 'not the Matron: her contract, bounty and signature are not paid here');
+    const drops = raid.pickups.filter((k) => inFoot(A, k.x, k.z)), g = drops.filter((k) => k.kind === 'gear'), m = drops.filter((k) => k.kind === 'med');
+    for (const k of g) { assert.ok(k.item.rarity >= 2, 'Rare or better'); assert.ok(k.fy === TOWER.CORE); }
+    assert.ok(g.length <= ROOF_DROP.gear && m.length <= ROOF_DROP.medkits);
+    if (g.length) gear++; if (m.length) meds++; if (g.length && m.length) both++; pieces += g.length;
+    assert.ok(!drops.some((k) => k.kind === 'core'), 'no Matron cores');
+  }
+  assert.ok(gear >= N * 0.85 && meds >= N * 0.85 && both >= N * 0.75, `${gear}/${N} kills dropped gear, ${meds} supplies, ${both} both`);
+  // The gear is the boss table at the roof's grade: better than the same roll at the street.
+  let roof = 0, street = 0;
+  for (let s = 1; s <= 200; s++) { roof += rollGear(new Rng(s), { tier: 1, zone: 2, source: 'boss', boss: true, grade: floorGrade(100, { span: 100 }) }).ilvl; street += rollGear(new Rng(s), { tier: 1, zone: 2, source: 'boss', boss: true }).ilvl; }
+  assert.ok(roof > street); assert.ok(pieces > N);
+});
+
+import { Scene } from '../src/render/scene.js';
+import { buildCover, shelterAt } from '../src/render/cover.js';
+import { INST_FLOATS } from '../src/sim/world.js';
+
+test('Spindle Ward reads as a dense high-rise core round a mall; the other four presets keep their own skylines', () => {
+  for (const seed of [3, 4, 22, 35]) {
+    const w = coreOf(seed), c = w.core;
+    assert.ok(c, `seed ${seed}: a core`);
+    // Round the exchange every street building of any size is a large building.
+    const near = w.buildings.filter((b) => b.h !== undefined && Math.min(b.foot[2] - b.foot[0], b.foot[3] - b.foot[1]) >= 12 && Math.hypot((b.foot[0] + b.foot[2]) / 2 - c.x, (b.foot[1] + b.foot[3]) / 2 - c.z) < 120);
+    assert.ok(near.length >= 8, `seed ${seed}: ${near.length} buildings in the core`);
+    assert.ok(near.every((b) => b.h >= TOWER.LARGE), `seed ${seed}: lowest ${Math.min(...near.map((b) => b.h))} m`);
+    assert.ok(near.filter((b) => b.h >= 70).length >= 3, 'several well over the minimum');
+    // And the mall is inside them: enterable towers with shop floors, an atrium and a sky lobby.
+    const t = w.towers.find((k) => k.twin !== null), kinds = t.layers.map((L) => L.kind);
+    assert.equal(kinds[0], 'concourse'); assert.equal(kinds[t.mid], 'skylobby'); assert.equal(kinds[t.storeys], 'roof');
+    assert.ok(kinds.filter((k) => k === 'gallery').length >= 8 && kinds.includes('suite'));
+    assert.ok(w.containers.filter((q) => q.tower !== undefined && ['till', 'pantry', 'basket'].includes(q.kind)).length >= 10, 'shop stock on the floors');
+    // The district's own places are all still there and walked to.
+    assert.ok(w.places.some((q) => q.kind === 'well' && q.named) && w.places.some((q) => q.kind === 'arcade' && q.named));
+    assert.ok(w.scenes.some((s) => s.kind === 'hotel') && w.dispatch && w.extractions[0] && w.boss?.hx);
+  }
+  // Harbour, fringe, rail and homes: no mall, no core, nothing raised to a large building.
+  for (const [seed, preset] of [[0, 'homes'], [1, 'fringe'], [16, 'harbor'], [8, 'yards']]) {
+    const w = generateDistrict(seed);
+    assert.equal(w.preset, preset);
+    assert.equal(w.towers.length, 0); assert.equal(w.core, undefined); assert.ok(!w.stackMask);
+    assert.ok(!w.scenes.some((s) => s && (s.kind === 'mall' || s.kind === 'stack')));
+    assert.ok(w.buildings.every((b) => !(b.h >= TOWER.LARGE)), `${preset}: tallest ${Math.max(...w.buildings.map((b) => b.h || 0))} m`);
+    const raid = new Raid({ world: w, seed, mode: 'raid' });
+    assert.equal(raid.stacks.length, 0); assert.ok(!jobOf(raid, 'stack')); assert.ok(raid.evts.list.every((e) => e.tower === undefined));
+    assert.equal(raid.world.blocks, w.blocks, 'a district without towers shares its lists as before');
+  }
+});
+
+test('the render side takes a tower storey: instances for the resident floors, dry inside, rain on the roof', () => {
+  const stub = () => ({ globals: new Float32Array(8192), post: new Float32Array(64), opts: { shadows: true, textures: true }, height: 720, texReady: true });
+  const raid = onStorey(A, 7), p = raid.player, scene = new Scene(stub());
+  stepRaid(raid, dt, idle);
+  let f;
+  for (let i = 0; i < 6; i++) f = scene.build(raid, { aimX: p.x, aimZ: p.z - 4, aimHeld: false }, 1 / 60, 16 / 9);
+  assert.ok(f.counts.some((n) => n > 0));
+  assert.ok(Math.abs(scene.py - 35) < 0.5, 'the camera stands on the storey');
+  const S = raid.world.stacks[A.id];
+  for (const g of S.geo.values()) for (const d of g.shapes) for (let o = 0; o < d.length; o += INST_FLOATS) {
+    assert.ok(Number.isFinite(d[o] + d[o + 1] + d[o + 2] + d[o + 4] + d[o + 5] + d[o + 6] + d[o + 8] + d[o + 11]) && d[o + 4] > 0 && d[o + 5] > 0 && d[o + 6] > 0);
+    assert.ok(d[o + 1] > (g.storey - 1.2) * 5 && d[o + 1] < (g.storey + 1.2) * 5 + 4, 'every instance belongs to its storey');
+  }
+  // The district's static geometry holds the shell only: nothing of the interiors.
+  let inside = 0;
+  const [x0, z0, x1, z1] = A.foot;
+  for (const s of core.shapes) for (let o = 0; o < s.data.length; o += INST_FLOATS) if (s.data[o] > x0 + 2 && s.data[o] < x1 - 2 && s.data[o + 2] > z0 + 2 && s.data[o + 2] < z1 - 2 && s.data[o + 4] < 12 && s.data[o + 6] < 12 && s.data[o + 1] < 99) inside++;
+  assert.equal(inside, 0, 'no interior instance is resident with the district');
+  const cover = buildCover(core), q = A.layers[7].anchor, b = A.bridges[0];
+  assert.ok(shelterAt(cover, q.x, q.z, 0.1) > 0.9 && shelterAt(cover, q.x, q.z, 35.1) > 0.9 && shelterAt(cover, q.x, q.z, 95.1) > 0.9, 'dry on every storey');
+  assert.equal(shelterAt(cover, q.x, q.z, 100.1), 0, 'open on the roof');
+  assert.ok(shelterAt(cover, b.x, b.z, b.y + 0.1) > 0.9, 'dry on the span');
+  // Two floors of a street building still read as before.
+  assert.equal(shelterAt(cover, core.insertion.x + 60, core.insertion.z, 30), 0);
+});

@@ -6,6 +6,7 @@
 import { dist, angleDiff, clamp } from '../core/math.js';
 import { ZONES, ENEMIES, ELITE_KINDS, AUTO_CAP, MIMIC_SHARE, ITEMS, ITEM_IDS, stackStat, MELEE_UP } from './data.js';
 import { rollRunItem } from './loot.js';
+import { stackSpot } from './stacks.js';
 
 // Playtest starts: opening two minutes retain their old slope; extra growth begins after that.
 const NIGHT_PRESSURE = 0.52, WAVE_GROWTH = 1.95;
@@ -39,7 +40,8 @@ function ringSpot(raid, angle, rmin, rmax) {
     if (!raid.reachesPlayer(x, z)) continue;
     return { x, z };
   }
-  return null;
+  // Inside a tower the ring is mostly wall: they come up its stair or from the far end of the floor.
+  return stackSpot(raid);
 }
 
 function spawnGroup(raid, kinds, angle, rmin, rmax, o = {}) {
@@ -47,7 +49,7 @@ function spawnGroup(raid, kinds, angle, rmin, rmax, o = {}) {
   for (const k of kinds) {
     const s = ringSpot(raid, angle + raid.rSpawn.range(-0.25, 0.25), rmin, rmax);
     if (!s) continue;
-    const share = raid.eliteShare(raid.world.zoneAt(s.x, s.z)) * 0.35;
+    const share = raid.eliteShare(raid.world.zoneAt(s.x, s.z), s) * 0.35;
     const elite = o.wanted && n === 0 ? raid.rollAffixes(true, s) : (!o.noElite && ELITE_KINDS.has(k) && raid.rSpawn.chance(share) ? raid.rollAffixes(false, s) : null);
     const e = raid.spawnEnemy(k, s.x, s.z, { state: 'revealing', elite });
     // They claw up out of the street: a short rise, then the hunt.
@@ -165,7 +167,7 @@ export function updateHorde(raid, dt) {
         // A disguise walks the street: never a flier (none is listed, and none would be taken).
         kind = raid.rSpawn.pick(ZONES[z].mimics);
         if (ENEMIES[kind].flier) kind = 'walker';
-        if (ELITE_KINDS.has(kind) && raid.rSpawn.chance(raid.eliteShare(z))) elite = raid.rollAffixes(false, pos);
+        if (ELITE_KINDS.has(kind) && raid.rSpawn.chance(raid.eliteShare(z, pos))) elite = raid.rollAffixes(false, pos);
       }
       const e = raid.spawnEnemy(kind, pos.x, pos.z, { state: mimic ? 'disguised' : 'civ', isMimic: mimic, elite });
       // Some natural elites sap the street quietly even before anyone alerts them.

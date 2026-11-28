@@ -5,7 +5,7 @@ import { BROOD, broodCast, castRush, spitFan, clearLoom, tickBrood } from './bro
 import { ENCOUNTERS } from './encounters.js';
 import { dist, angleDiff, clamp, lerp } from '../core/math.js';
 import { ITEMS, ITEM_IDS, SIGNATURE } from './data.js';
-import { rollGear, rollSignature } from './loot.js';
+import { rollGear, rollSignature, rollSellable, floorGrade } from './loot.js';
 import { message } from '../i18n/index.js';
 
 export const BOSS_NOTCHES = [0.7, 0.35];
@@ -27,12 +27,14 @@ export function arenaClamp(A, q, m) {
 // The swing (doc 45): seconds on the strand, the landing's reach, and how high she hangs.
 export const SWING = { LEAD: 0.9, HANG: 1.3, REACH: 4.6, MIN: 9, HEIGHT: 5.4, SAC: 2.6 };
 
-export function startBoss(raid, encounterId = 'works') {
+// site: the floor the encounter is fought on, when it is not the works (a tower roof: its
+// rectangle and the height y it stands at).
+export function startBoss(raid, encounterId = 'works', site = null) {
   const encounter = ENCOUNTERS[encounterId];
-  if (!encounter?.body || raid.boss?.active) return;
-  const A = raid.world.boss;
-  // Clear bystanders so the arena only holds the fight.
-  for (const o of raid.enemies) if (!o.dead && !raid.humanLooking(o) && !arenaOutside(A, o.x, o.z, 15)) {
+  const A = site || raid.world.boss;
+  if (!encounter?.body || raid.boss?.active || !A) return;
+  // Clear bystanders so the arena only holds the fight: on a roof, only those up on it.
+  for (const o of raid.enemies) if (!o.dead && !raid.humanLooking(o) && !arenaOutside(A, o.x, o.z, 15) && (A.y === undefined || Math.abs(raid.bodyY(o) - A.y) < 3)) {
     o.dead = true; if (raid.groups[o.group]) raid.groups[o.group].alive--;
   }
   raid.groups.boss = { alive: 0 };
@@ -42,11 +44,19 @@ export function startBoss(raid, encounterId = 'works') {
   raid.boss = {
     e, active: true, phase: 1, t: 0, intro: 2.6, transT: 0, busy: 0, atkT: 2.0, atkN: 0, addT: 12, rainT: 7,
     cysts: [], cystsAlive: 0, hatchT: 6, hatchIdx: 0, torn: false, poise: 0, poiseCd: 0, token: 0, lastBrood: false, rage: 1,
-    hint: encounter.opening, webs: [], eggs: [], loomT: 4, loomN: 0,
+    hint: encounter.opening, webs: [], eggs: [], loomT: 4, loomN: 0, enc: encounter, roof: !!encounter.roof,
   };
-  raid.bossArena = { x: A.x, z: A.z, r: A.r, hx: A.hx, hz: A.hz, landings: A.landings || [], gate: A.gate || null, railY: A.railY || 8, sealed: false };
-  if (!raid.bossArena.landings.length) raid.bossArena.landings = Array.from({ length: 8 }, (_, k) => arenaSpot(A, k * Math.PI / 4, 0.66)).filter((q) => raid.world.circleFree(q.x, q.z, 1.2));
+  raid.bossArena = { x: A.x, z: A.z, r: A.r, hx: A.hx, hz: A.hz, y: A.y, landings: A.landings || [], gate: A.gate || null, railY: A.railY || 8, sealed: false };
   raid.boss.sacs = [];
+  if (encounter.roof) {
+    // No web, no sacs, no rail to swing from: the roof fight is the shared frame and its own moves.
+    raid.banner(encounter.name.toUpperCase(), encounter.title, '#ff9230');
+    raid.relay('Relay: Large signature on the roof. You can still take the stair down until it seals the deck.');
+    raid.sfx('boss');
+    raid.emit({ t: 'shake', amount: 0.5 });
+    return;
+  }
+  if (!raid.bossArena.landings.length) raid.bossArena.landings = Array.from({ length: 8 }, (_, k) => arenaSpot(A, k * Math.PI / 4, 0.66)).filter((q) => raid.world.circleFree(q.x, q.z, 1.2));
   laySacs(raid, raid.boss, SACS);
   raid.banner('MATRON OF HOLLOWS', 'Brood mother of the Reliquary Quarter', '#ff4d9a');
   raid.relay('Relay: Progenitor signature. You can still walk away until it nests.');
@@ -87,10 +97,10 @@ function crushSacs(raid, B, a) {
 function resetBoss(raid) {
   const B = raid.boss;
   for (const o of raid.enemies) if (o.group === 'boss' || o === B.e || o.kind === 'cyst' || o.kind === 'sac') o.dead = true;
-  for (const poi of raid.world.pois) if (poi.type === 'boss') raid.poi[poi.id].used = false;
+  for (const poi of raid.world.pois) if (poi.type === 'boss' || poi.type === 'roost') raid.poi[poi.id].used = false;
   clearLoom(raid, B);
   raid.boss = null; raid.bossArena = null;
-  raid.banner('BOSS RESET', 'The Matron returns to its lair.', '#aab');
+  raid.banner('BOSS RESET', B.roof ? 'The Regent settles back onto its roost.' : 'The Matron returns to its lair.', '#aab');
 }
 
 function castToken(raid) { const B = raid.boss, tk = B.token; return () => raid.boss !== B || !B.active || B.token !== tk || B.e.dead; }
@@ -113,14 +123,14 @@ function swipe(raid, B) {
   e.windupT = e.windupMax = wind; B.busy = wind + 0.3;
   broodCast(raid, e.x, e.z, 6.5, wind, e.dmg * 0.45 * B.rage, [1, 0.6, 0.15], { half: 0.85, angle: a, shake: 0.2, cancel: castToken(raid) });
 }
-function sporeRain(raid, B, count, pools) {
+function sporeRain(raid, B, count, pools, venom = true, col = [0.6, 1, 0.2]) {
   const p = raid.player, A = raid.bossArena;
   raid.sfx('spit', p.x, p.z);
   for (let i = 0; i < count; i++) {
     let x = p.x, z = p.z;
     if (i > 0) { const an = raid.rAi.range(0, 6.283), d = raid.rAi.range(4, 13); x += Math.cos(an) * d; z += Math.sin(an) * d; }
     const q = arenaClamp(A, { x, z }, 3); x = q.x; z = q.z;
-    broodCast(raid, x, z, 4, raid.warn(1.5) + i * 0.08, B.e.dmg * 0.6 * B.rage, [0.6, 1, 0.2], { shake: 0.1, pool: pools ? BROOD.pool : 0, venom: true });
+    broodCast(raid, x, z, 4, raid.warn(1.5) + i * 0.08, B.e.dmg * 0.6 * B.rage, col, { shake: 0.1, pool: pools ? BROOD.pool : 0, venom });
   }
 }
 export function chainRoar(raid, B) {
@@ -210,7 +220,11 @@ function toPhase(raid, B, phase) {
   p.cd.r = Math.max(p.cd.r, (p.ultFloorUntil || 0) - raid.time);
   raid.emit({ t: 'explode', x: e.x, z: e.z, r: 8, col: COL, shake: 0.6 });
   raid.sfx('boss');
-  if (phase === 2) {
+  if (B.roof) {
+    A.sealed = true;
+    if (phase === 2) { raid.banner('PHASE 2: UPDRAFT', 'The deck is sealed. Shrikes answer its call.', '#ff9230'); B.hint = 'Shrikes dive where their shadow grows. Keep moving between its slams.'; }
+    else { raid.banner('PHASE 3: GALE', 'Three slams in a line: dodge on the rhythm.', '#ff5a3a'); B.hint = 'Three slams in a line. The downdraft rings come faster.'; }
+  } else if (phase === 2) {
     A.sealed = true;
     raid.banner('PHASE 2: NEST', 'The arena is sealed. Destroy the Brood Cysts.', '#ff4d9a');
     B.hint = 'She is immune while burrowed. Each cyst killed forces her up, staggered.';
@@ -226,7 +240,11 @@ function toPhase(raid, B, phase) {
 function endTransition(raid, B) {
   const e = B.e, A = raid.bossArena;
   e.invuln = false;
-  if (B.phase === 2) {
+  if (B.roof) {
+    // It stays on the deck through every phase: quicker in the last, with wings called in.
+    if (B.phase === 3) e.speed *= 1.25;
+    e.stagger = 1; B.atkT = 1.2; B.addT = 2;
+  } else if (B.phase === 2) {
     e.x = A.x; e.z = A.z;
     e.burrowed = true; e.untargetable = true;
     B.cysts = [];
@@ -273,7 +291,7 @@ export function updateBoss(raid, dt) {
   // Before anything that can return early: a stagger or a phase change must cut the strand.
   if (B.swing) swingTick(raid, B, dt);
   // Commit rule: leaving before Phase 2 resets the boss to full health.
-  if (B.phase === 1 && arenaOutside(A, p.x, p.z, 12)) { resetBoss(raid); return; }
+  if (B.phase === 1 && (arenaOutside(A, p.x, p.z, 12) || (A.y !== undefined && raid.bodyY(p) < A.y - 1))) { resetBoss(raid); return; }
   if (B.intro > 0) { B.intro -= dt; if (B.intro <= 0) e.invuln = false; return; }
   // Enrage after 5:00: +10% damage every 10 s.
   B.rage = B.t > 300 ? 1 + 0.1 * Math.floor((B.t - 300) / 10 + 1) : 1;
@@ -284,6 +302,7 @@ export function updateBoss(raid, dt) {
   if (B.phase === 1 && f <= BOSS_NOTCHES[0]) { toPhase(raid, B, 2); return; }
   if (B.phase === 2 && f <= BOSS_NOTCHES[1]) { toPhase(raid, B, 3); return; }
 
+  if (B.roof) { roofTick(raid, B, dt); return; }
   tickBrood(raid, B, dt);
   if (B.phase === 2 && B.cystsAlive > 0) {
     // Cysts glow in sequence and hatch Skitters.
@@ -360,10 +379,68 @@ export function updateBoss(raid, dt) {
   }
 }
 
+// The Finial Regent's fight on a tower roof: the shared frame above (intro, notches, poise,
+// commit, enrage) with its own rotation. Slams and swipes up close, downdraft rings at range,
+// the three-slam line from the second phase, and Shrikes called to the deck.
+function roofTick(raid, B, dt) {
+  const e = B.e, p = raid.player;
+  if (e.staggerT > 0) { e.staggerT -= dt; if (e.staggerT <= 0) { e.stagger = 1; B.atkT = 1.0; } return; }
+  const dx = p.x - e.x, dz = p.z - e.z, d = Math.hypot(dx, dz);
+  if (e.windupT > 0) e.windupT -= dt;
+  if (B.busy > 0) { B.busy -= dt; return; }
+  e.face += angleDiff(e.face, Math.atan2(dz, dx)) * Math.min(1, dt * 3);
+  if (d > 5.5) {
+    e.x += dx / d * e.speed * dt; e.z += dz / d * e.speed * dt;
+    raid.world.resolveCircle(e, 1.2);
+    e.moving = true; e.animT += dt * 6;
+  }
+  B.atkT -= dt;
+  if (B.atkT <= 0) {
+    const n = B.atkN++;
+    if (n % 3 === 1 || d > 12) { sporeRain(raid, B, 3 + B.phase, false, false, [0.55, 0.86, 1]); B.busy = 0.8; }
+    else if (n % 3 === 2 && B.phase >= 2) chainRoar(raid, B);
+    else if (d < 7 && n % 2 === 0) swipe(raid, B);
+    else slam(raid, B);
+    B.atkT = B.phase === 3 ? 1.5 : 2.3;
+  }
+  // Wings on the deck from the second phase, never more than four at once.
+  if (B.phase >= 2) {
+    B.addT -= dt;
+    if (B.addT <= 0) { B.addT = 15; if (raid.groups.boss.alive < 4) summon(raid, B.phase === 3 ? ['shrike', 'shrike'] : ['shrike'], null); }
+  }
+}
+
+// What the Regent leaves on the roof (start values, tuning guesses): each roll lands at a high
+// chance, the gear from the boss table at the roof's own floor grade and never under Rare,
+// the supplies as medkits and a find from the usual sellables. The Matron's package (cores,
+// samples, bounty, signature, Prototype choice) is hers alone.
+export const ROOF_DROP = { chance: 0.85, gear: 2, medkits: 2 };
+function roofKilled(raid, e) {
+  const B = raid.boss, A = raid.bossArena, rl = raid.rLoot, T = raid.tier, zone = Math.max(1, raid.world.zoneAt(e.x, e.z));
+  B.active = false; A.sealed = false;
+  for (const o of raid.enemies) if (o.group === 'boss') o.dead = true;
+  raid.roofKills = (raid.roofKills || 0) + 1;
+  raid.emit({ t: 'explode', x: e.x, z: e.z, r: 14, col: [1, 0.6, 0.2], shake: 0.9 });
+  raid.banner('REGENT DOWN', 'Take what it was hoarding, then get down.', '#ffd76a');
+  raid.sfx('win');
+  const grade = floorGrade(A.y || 0, { span: A.y });
+  const roll = (o = {}) => rollGear(rl, { tier: T, zone, nl: raid.nl, source: 'boss', boss: true, grade, ...o });
+  for (let i = 0; i < ROOF_DROP.gear; i++) {
+    if (!rl.chance(ROOF_DROP.chance)) continue;
+    let g = roll();
+    if (g.rarity < 2) g = roll({ rarity: 2 });
+    raid.dropPickup('gear', e.x + Math.cos(i * 2.1) * 3, e.z + Math.sin(i * 2.1) * 3, { item: g });
+  }
+  for (let i = 0; i < ROOF_DROP.medkits; i++) if (rl.chance(ROOF_DROP.chance)) raid.dropPickup('med', e.x + Math.cos(i * 2.1 + 1) * 4.5, e.z + Math.sin(i * 2.1 + 1) * 4.5);
+  if (rl.chance(ROOF_DROP.chance)) raid.dropPickup('loot', e.x, e.z + 4.5, { item: rollSellable(rl, zone, 1.2, null, grade) });
+  raid.relay('Relay: Roof signature gone. Whatever it kept up there is yours to carry down.');
+}
+
 // Boss drop package (doc 23, section 4).
 export function bossKilled(raid, e) {
   const B = raid.boss, A = raid.bossArena;
   if (!B) return;
+  if (B.roof) { roofKilled(raid, e); return; }
   clearLoom(raid, B);
   B.active = false;
   A.sealed = false;

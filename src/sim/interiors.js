@@ -40,7 +40,7 @@ function lift(w, F, u, v, y, addPoi) {
 
 // Replace a blind street facade with an open shop or workshop. The taller half sits
 // behind the sales floor; a separate stair aisle leaves a clear approach to the counter.
-export function streetInterior(w, rng, foot, sides, h, col, style, K) {
+export function streetInterior(w, rng, foot, sides, h, col, style, K, mass = h) {
   const choices = sides.map(s => lotFrame(...foot, s)).filter(F => F.W >= 7 && F.D >= 12);
   // Prefer a full stair and a deep landing; reject a frontage that looks across a party wall.
   choices.sort((a, b) => Math.min(b.D, 23) - Math.min(a.D, 23));
@@ -61,8 +61,9 @@ export function streetInterior(w, rng, foot, sides, h, col, style, K) {
   solid(1, D - 1, W - 1, D, 0, ceiling, MAT.PLAIN, col);
   panel(c - 1, 0, c + 2, 1, 3, ceiling, MAT.PLAIN, col);
   panel(c - 1.35, -0.12, c + 2.35, 0.2, 2.85, 3, MAT.EMISSIVE, accent, 2.3);
-  panel(0, 0, W, D, ceiling, Math.max(h, ceiling + 0.35), MAT.FACADE, col, 1, rng.float() * 997, 0.38, 2.8, rng.int(8));
-  K.addRoof(w, rng, ...foot, Math.max(h, ceiling + 0.35));
+  // mass: how high the block above the rooms stands (the dense core raises it; the rooms keep h).
+  panel(0, 0, W, D, ceiling, Math.max(mass, ceiling + 0.35), MAT.FACADE, col, 1, rng.float() * 997, 0.38, 2.8, rng.int(8));
+  K.addRoof(w, rng, ...foot, Math.max(mass, ceiling + 0.35));
   floor(1, back, W - 1, D - 1, y); stair(1, back - 2 * y, 4, back, 0, y);
   const dropU = tall ? W - 8 : W - 4;
   sill(dropU, back, dropU + 3, back + 1);

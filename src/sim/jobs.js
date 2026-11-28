@@ -13,6 +13,7 @@ import { ZONES, EXTRACT_TIME, AUTO_CAP, SCAN_RANGE } from './data.js';
 import { SURF } from './emit.js';
 import { rollGear, rollSellable } from './loot.js';
 import { message } from '../i18n/index.js';
+import { present } from './towers.js';
 
 export const JOB = {
   SECOND_STAR: 20, ESCORT_FAST: 170, VAN_LIMIT: 240,
@@ -23,12 +24,14 @@ export const JOB = {
   FLARE: 60, FLARE_WAIT: 20, RAIL_CYCLE: 180, RAIL_OPEN: 45,
 };
 const RELAY_PACK = ['walker', 'walker', 'mite', 'mite', 'skitter'];
-export const JOB_NAMES = { escort: 'Lantern Roster', van: 'Cold Axle Dispatch', relay: 'Lowwater Carrier' };
+export const JOB_NAMES = { escort: 'Lantern Roster', van: 'Cold Axle Dispatch', relay: 'Lowwater Carrier', stack: 'Highshelf Tally' };
 // Star conditions are told before the job is taken.
 export const JOB_TERMS = {
   escort: ['Lead the patients to the Shelter before the clinic lights go out.', '3 stars: at least three safe within 2:50. 2 stars: at least two safe.'],
   van: ['Recover the stranded van: clear the ramp and return the radio before its battery dies in 4:00.', '3 stars: ready within 2:05 with less than 20% health lost. 2 stars: one of those.'],
   relay: ['Stand the relay on the quay and hold it through three waves; the Dock Boat answers.', '3 stars: mast at 85% or better and under 3 s away. 2 stars: mast above 35%.'],
+  // The exchange's own job (towers.js): its times and the clean share are the escort's and the van's.
+  stack: ['Fetch the float box from an upper floor of the exchange and bring it down to the concierge desk before its standby power fails in 4:00.', '3 stars: back within 2:50 with less than 20% health lost. 2 stars: one of those.'],
 };
 
 export const JOB_REACH = 1.4;   // extra reach of a job interaction over an ordinary one
@@ -124,6 +127,20 @@ function relaySite(raid) {
   return best;
 }
 
+// The concierge desk of the exchange, and a container above its sky lobby: only the stair goes there.
+function deskSite(raid, rng) {
+  const w = raid.world, t = w.towers.find((k) => k.twin !== null && k.desk);
+  if (!t) return null;
+  const cands = w.containers.filter((c) => c.tower === t.id && c.storey > t.mid && c.kind !== 'bond' && !raid.cont[c.id].host && !(c.key >= 0));
+  return cands.length ? { x: t.desk.x, z: t.desk.z, tower: t.id, box: rng.pick(cands).id } : null;
+}
+// The float box waits in its container like any other cargo.
+export function floatIn(raid, c, st) {
+  const j = jobOf(raid, 'stack');
+  if (!j || j.box !== c.id || j.delivered || j.state !== 'active') return;
+  st.items.push({ uid: `float-job${raid.districtStep}:${j.id}`, kind: 'loot', name: 'Float Box', value: Math.round(140 * (1 + 0.1 * c.zone)) });
+}
+
 export function initJobs(raid) {
   raid.jobs = { list: [], cleared: false, xp: 0, flare: 0, flareT: 0, exit: null };
   if (raid.mode !== 'raid') return;
@@ -134,6 +151,9 @@ export function initJobs(raid) {
   const van = vanSite(raid, rng);
   if (van) add('van', van, { dx: van.dx, dz: van.dz, run: van.run, group: 'jobvan', radio: radioContainer(raid, rng, van), cleared: false, delivered: false, ready: false, waitT: 0, hurt0: 0, gone: false });
   add('relay', relaySite(raid), { hp: JOB.RELAY_HP, meter: 0, wave: 0, away: 0, biteT: 0 });
+  // Its own stream: a district without towers rolls the three street jobs exactly as before.
+  const desk = deskSite(raid, rng.fork('stack'));
+  if (desk) add('stack', desk, { tower: desk.tower, storey: 0, box: desk.box, delivered: false, hurt0: 0 });
   const v = jobOf(raid, 'van');
   if (v) vanCells(raid, v, 2);
   // In a sector Command has surveyed, the job is on the map before the operator finds it (doc 21, L1).
@@ -210,6 +230,7 @@ export function updateJobs(raid, dt) {
     j.t += dt;
     if (j.kind === 'escort') escortTick(raid, j, dt);
     else if (j.kind === 'van') vanTick(raid, j, dt);
+    else if (j.kind === 'stack') { if (j.t >= JOB.ESCORT_TIME) failJob(raid, j, 'The desk lost its standby power'); }
     else relayTick(raid, j, dt);
   }
 }
@@ -355,8 +376,15 @@ export function jobInteract(raid) {
   const offer = (j, d, o) => { if (d < bd) { bd = d; best = { key: 'job' + j.id + o.act, type: 'job', job: j, st: j, dist: d, ok: true, ...o }; } };
   for (const j of J.list) {
     const d = dist(j.x, j.z, p.x, p.z);
-    if (d > 3.6 || j.state === 'hidden' || j.state === 'failed') continue;
-    if (j.kind === 'escort' && j.state === 'known') offer(j, d, { act: 'start', need: 1, label: 'Clinic: lead the patients to the Shelter' });
+    if (d > 3.6 || j.state === 'hidden' || j.state === 'failed' || !present(raid.world, j)) continue;
+    if (j.kind === 'stack') {
+      const c = raid.world.containers[j.box];
+      if (j.state === 'known') offer(j, d, { act: 'start', need: 1, label: message('Concierge desk: fetch the float box from +{m} m', { m: c.level }) });
+      else if (j.state === 'active') {
+        const has = p.inv.some((i) => i.name === 'Float Box');
+        offer(j, d, { act: 'float', need: 1, ok: has, label: has ? 'Set the float box on the desk' : message('Desk: the float box is at +{m} m', { m: c.level }) });
+      }
+    } else if (j.kind === 'escort' && j.state === 'known') offer(j, d, { act: 'start', need: 1, label: 'Clinic: lead the patients to the Shelter' });
     else if (j.kind === 'relay' && j.state === 'known') offer(j, d, { act: 'start', need: 2, label: 'Deploy the field relay (three waves)' });
     else if (j.kind === 'van') {
       if (j.state === 'known') offer(j, d, { act: 'start', need: 1, label: 'Driver: offer to clear the ramp' });
@@ -377,6 +405,15 @@ export function completeJobInteract(raid, it) {
   const j = it.job, p = raid.player;
   if (it.act === 'board') { raid.jobs.exit = 'Evacuation Van'; j.boarded = true; raid.finish('extracted'); return; }
   if (it.act === 'starter') { handOffVan(raid, j); return; }
+  if (it.act === 'float') {
+    const i = p.inv.findIndex((k) => k.name === 'Float Box');
+    if (i < 0) return;
+    p.inv.splice(i, 1); raid.reweigh();
+    j.delivered = true;
+    const fast = j.t <= JOB.ESCORT_FAST, clean = raid.taken - j.hurt0 < p.maxHp * JOB.VAN_CLEAN;
+    completeJob(raid, j, fast && clean ? 3 : fast || clean ? 2 : 1);
+    return;
+  }
   if (it.act === 'radio') {
     const i = p.inv.findIndex((k) => k.name === 'Dispatch Radio');
     if (i < 0) return;
@@ -411,6 +448,13 @@ export function completeJobInteract(raid, it) {
     raid.banner(j.name, 'Clear the ramp. Find the dispatch radio.', '#ffd76a');
     if (c) raid.relay(message('Relay: The driver says the radio was left in {ref}. It is marked for you.', { ref: raid.world.refAt(c.x, c.z) }));
     else { j.delivered = true; raid.relay('Relay: The driver still has his radio. Just clear the ramp.'); }
+  } else if (j.kind === 'stack') {
+    j.hurt0 = raid.taken;
+    const c = raid.world.containers[j.box], t = raid.world.towers[j.tower];
+    // A cabinet searched on the way up can still be given the box.
+    if (raid.cont[c.id].opened) floatIn(raid, c, raid.cont[c.id]);
+    raid.banner(j.name, message('The float box is at +{m} m. {time} to bring it down.', { m: c.level, time: fmt(JOB.ESCORT_TIME) }), '#ffd76a');
+    raid.relay(message('Relay: {tower}, +{m} m. The express lift stops at +{mid} m; take the stair from there.', { tower: message(t.name), m: c.level, mid: t.mid * 5 }));
   } else {
     raid.banner(j.name, 'Stay inside the ring. Three waves will come.', '#ffd76a');
   }
@@ -453,6 +497,10 @@ export function jobLines(raid) {
       if (j.state === 'active' && j.cleared && j.delivered) e.line = message('Bridge the starter · battery {time}', { time: fmt(JOB.VAN_LIMIT - j.t) });
       else if (j.state === 'active') e.line = message('Ramp {ramp} · radio {radio} · battery {time}', { time: fmt(JOB.VAN_LIMIT - j.t), ramp: message(j.cleared ? 'clear' : 'held'), radio: message(j.delivered ? 'delivered' : 'missing') });
       else e.line = j.gone ? 'The van has left' : message('Board within {time}', { time: fmt(j.waitT) });
+    } else if (j.kind === 'stack') {
+      const c = raid.world.containers[j.box];
+      if (j.state === 'active') e.line = message('Float box at +{m} m · {time}', { m: c.level, time: fmt(JOB.ESCORT_TIME - j.t) });
+      else e.line = 'The float box is on the desk';
     } else if (j.state === 'active') { e.line = message('Wave {n}/{total} · mast {hp}%', { n: j.wave, total: JOB.RELAY_WAVES, hp: Math.round(100 * j.hp / JOB.RELAY_HP) }); e.meter = j.meter; }
     else e.line = 'The Dock Boat is answering';
     out.push(e);

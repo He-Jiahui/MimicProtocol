@@ -19,7 +19,7 @@ const MAX_DECALS = 40, MAX_BITS = 260, MAX_CRACKS = 24;
 // Body extents [bottom, top] in metres before scale, for the height of a contact.
 const BODY_Y = {
   walker: [0.5, 1.75], spitter: [0.6, 1.9], hollow: [0.5, 1.75], mite: [0.12, 0.55], skitter: [0.25, 0.95], brute: [0.6, 2.5],
-  titan: [1.0, 4.2], mote: [1.9, 2.8], lobber: [0.45, 1.9], matron: [1.2, 4.6], cyst: [0.3, 2.5], dummy: [0.9, 2.0], civ: [0.5, 1.75],
+  titan: [1.0, 4.2], mote: [1.9, 2.8], lobber: [0.45, 1.9], matron: [1.2, 4.6], regent: [1.2, 4.6], cyst: [0.3, 2.5], dummy: [0.9, 2.0], civ: [0.5, 1.75],
 };
 // What a body is made of where a round lands. Plates and shells only face forward.
 const FLESH = { walker: 1, spitter: 1, hollow: 1, cyst: 1, civ: 1 };
@@ -127,7 +127,7 @@ export function bodyClass(kind, face, fromX, fromZ, disguised) {
   if (kind === 'lobber' || kind === 'mote' || kind === 'dummy') return 'plate';
   const toShooter = Math.atan2(fromZ, fromX), diff = Math.abs(Math.atan2(Math.sin(toShooter - face), Math.cos(toShooter - face)));
   if (PLATED_FRONT[kind]) return diff < Math.PI / 3 ? 'plate' : 'flesh';
-  if (kind === 'matron') return diff < Math.PI / 2 ? 'chitin' : 'flesh';
+  if (kind === 'matron' || kind === 'regent') return diff < Math.PI / 2 ? 'chitin' : 'flesh';
   return 'flesh';
 }
 

@@ -1,5 +1,5 @@
 // Height on the 1 m grid (doc 64 Package 8, doc 29): one floor per cell in 0.25 m units,
-// from -8 m to +24 m. The World keeps the maps (floor, drop, hmark) and the movement and
+// from -8 m to +100 m (the roof of a core tower; street buildings stay within +24 m). The World keeps the maps (floor, drop, hmark) and the movement and
 // sight rules; this module authors them: terraces, stairs, ramps, pits, parapets and the
 // one-way drop cells, and emits their static geometry. Pure data, like the generator.
 
@@ -7,7 +7,7 @@ import { MAT, SUB, SURF, NO_CUT, box, boxMM, light } from './emit.js';
 
 export const FLOOR_UNIT = 0.25;          // metres per floor unit
 export const STEP = 2;                   // units: 0.5 m, the most a body steps up or down
-export const FLOOR_MIN = -32, FLOOR_MAX = 96;
+export const FLOOR_MIN = -32, FLOOR_MAX = 400;
 // Falls (start): 15% of maximum health up to 4 m, 40% up to 8 m, lethal beyond.
 export const FALL_HURT = 4, FALL_SERIOUS = 8, FALL_SHARE = [0.15, 0.4];
 // Field mitigation and descent motion: initial tuning guesses, not balance targets.
@@ -154,6 +154,12 @@ function rects(S, x0, z0, x1, z1, key) {
 export function emitHeight(w) {
   w.planes = [];
   if (!w.hasHeight) return;
+  // A tower's storeys and spans bring their own floors: here their cells count as street.
+  const mask = w.stackMask, held = mask && w.floor.slice();
+  if (mask) for (let i = 0; i < mask.length; i++) if (mask[i]) w.floor[i] = 0;
+  try { emitLevels(w); } finally { if (held) w.floor.set(held); }
+}
+function emitLevels(w) {
   const S = w.size, F = w.floor, M = marks(w), B = 100, n = w.n, U = FLOOR_UNIT;
   const slopeCell = (i) => M[i] === HMARK.STAIR || M[i] === HMARK.RAMP;
   // Blocks that hold any height at all, so the scans below skip flat ones.

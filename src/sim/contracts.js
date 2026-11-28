@@ -14,6 +14,7 @@ import { dist } from '../core/math.js';
 import { ZONES, AUTO_CAP } from './data.js';
 import { rollGear } from './loot.js';
 import { message } from '../i18n/index.js';
+import { present } from './towers.js';
 
 export const SECTORS = [
   { id: 0, name: 'Old Town' }, { id: 1, name: 'Neon Strip' }, { id: 2, name: 'Arcology Heights' }, { id: 3, name: 'Reliquary Quarter' }, { id: 4, name: 'Dockside' },
@@ -38,7 +39,12 @@ export const CONTRACTS = {
   hunt: { stars: 3, title: 'Hunt in {sector}', task: 'Kill elites in {sector}.', need: 3, cash: 350, gear: 0 },
   deliver: { title: 'Power for the Reliquary gate', task: 'Bring Power Cells home from containers in {sector}.', need: 3, cash: 400, pinned: true },
   boss: { stars: 3, title: 'The Matron of Hollows', task: 'Kill her in the Reliquary works.', need: 1, samples: 2, intel: 3, pinned: true },
+  // Stack survey (towers.js): go up a mall tower and scan beside the marks on its floors. The
+  // count is a survey's, the reach a survey mark's, the pay an instrumenting contract's.
+  stack: { title: 'Sound the stacks of {sector}', task: 'Enter a mall tower in {sector}, climb it, and pulse the scan within 12 m of each mark on its floors.', need: 3, cash: 400, samples: 2 },
 };
+// The sector Command asks a stack survey of: the tall quarter the exchange is built in.
+export const STACK_SECTOR = 2;
 export const contractTitle = (c) => message(CONTRACTS[c.type].title, { sector: message(SECTORS[c.sector].name) });
 export const contractTask = (c) => message(CONTRACTS[c.type].task, { sector: message(SECTORS[c.sector].name) });
 export const tierPay = (tier) => 1 + 0.15 * (tier - 1);
@@ -73,6 +79,8 @@ export function eligible(p) {
     if (next && !has(O, next, S.id)) out.push({ type: next, sector: S.id });
     if (S.id >= 2 && !has(O, 'hunt', S.id)) out.push({ type: 'hunt', sector: S.id });
   }
+  // Last in the list, so the offers drawn before it existed keep their order.
+  if (!has(O, 'stack', STACK_SECTOR)) out.push({ type: 'stack', sector: STACK_SECTOR });
   return out;
 }
 // Five offers, redrawn after every raid from the profile's own counter, so a reload shows the same board.
@@ -171,6 +179,19 @@ function spots(raid, sector, n, apart, taken) {
   }
   return out.map((q) => ({ x: q.x, z: q.z }));
 }
+// Marks up the towers of a sector (any tower, when the sector itself has none): one a floor,
+// floors three apart or more, the lowest above the street.
+function stackMarks(raid, sector, n) {
+  const w = raid.world, rng = raid.rEvent.fork(`stacks${sector}`), out = [];
+  const own = w.towers.filter((t) => w.styleAt((t.foot[0] + t.foot[2]) / 2, (t.foot[1] + t.foot[3]) / 2) === sector), towers = own.length ? own : w.towers;
+  const cands = rng.shuffle(towers.flatMap((t) => t.layers.slice(2, t.storeys).map((L) => ({ t, L }))));
+  for (let gap = 3; gap >= 1 && out.length < n; gap--) for (const { t, L } of cands) {
+    if (out.length >= n) break;
+    if (out.some((m) => m.tower === t.id && Math.abs(m.storey - L.k) < gap)) continue;
+    out.push({ x: L.anchor.x, z: L.anchor.z, tower: t.id, storey: L.k, y: L.y });
+  }
+  return out;
+}
 const probe = (raid) => ({ uid: `probe${raid.cargoSeq++}`, kind: 'loot', name: 'Sensor Probe', value: 0, key: 'probe' });
 const cell = (raid, c) => ({ uid: `cell${raid.districtStep}:${c.id}`, kind: 'loot', name: 'Power Cell', value: 0, key: 'cell' });
 
@@ -186,10 +207,13 @@ export function initOrders(raid, orders, previous = null) {
       taken.push(...c.marks);
       O.marks.push(...c.marks);
       if (o.type === 'sensor') for (const m of c.marks) { if (!previous) raid.addInv(probe(raid)); w.fillRect(m.x - 0.5, m.z - 0.5, m.x + 0.5, m.z + 0.5, 2); }
+    } else if (o.type === 'stack') {
+      c.marks = stackMarks(raid, o.sector, o.left - c.gained).map((q, k) => ({ ...q, id: `${o.id}:${k}`, kind: 'stack', order: c, done: false, progress: 0 }));
+      O.marks.push(...c.marks);
     } else if (o.type === 'deliver') {
       // The cells wait in ordinary containers of the sector: one spare, so a Host or a bad
       // street does not end the errand. Guaranteed every raid (doc 21, section 5).
-      const rng = raid.rEvent.fork(`cells${o.sector}`), pool = rng.shuffle(w.containers.filter((k) => w.styleAt(k.x, k.z) === o.sector && !raid.cont[k.id].host));
+      const rng = raid.rEvent.fork(`cells${o.sector}`), pool = rng.shuffle(w.containers.filter((k) => !k.storey && w.styleAt(k.x, k.z) === o.sector && !raid.cont[k.id].host));
       for (const k of pool.slice(0, o.left + OPS.CELL_SPARE)) { raid.cont[k.id].cell = true; if (raid.sectorLevel(k.x, k.z) >= 1) raid.cont[k.id].cellKnown = true; }
     }
     O.list.push(c);
@@ -239,7 +263,7 @@ function note(raid, c) {
 export function ordersOnScan(raid) {
   if (!raid.ops) return;
   const p = raid.player;
-  for (const m of raid.ops.marks) if (m.kind === 'survey' && !m.done && dist(m.x, m.z, p.x, p.z) <= OPS.SURVEY_R) credit(raid, m);
+  for (const m of raid.ops.marks) if ((m.kind === 'survey' || m.kind === 'stack') && !m.done && present(raid.world, m) && dist(m.x, m.z, p.x, p.z) <= OPS.SURVEY_R) credit(raid, m);
 }
 export function ordersOnKill(raid, e) {
   if (!e.elite) return;
@@ -315,8 +339,9 @@ const knownCell = (st) => st.cell && (st.opened ? st.items?.some((i) => i.key ==
 export function orderTargets(raid) {
   const out = [];
   if (!raid.ops) return out;
-  const names = { survey: 'Survey mark', sensor: 'Sensor node', purge: 'Marked brood' };
-  for (const m of raid.ops.marks) if (!m.done) out.push({ kind: 'order', id: m.id, x: m.x, z: m.z, reach: m.kind === 'sensor' ? 2.4 : m.kind === 'survey' ? OPS.SURVEY_R - 2 : 8, los: false, label: message('{name}, {ref}', { name: message(names[m.kind]), ref: raid.world.refAt(m.x, m.z) }) });
+  const names = { survey: 'Survey mark', sensor: 'Sensor node', purge: 'Marked brood', stack: 'Stack mark' };
+  for (const m of raid.ops.marks) if (!m.done) out.push({ kind: 'order', id: m.id, x: m.x, z: m.z, reach: m.kind === 'sensor' ? 2.4 : m.kind === 'purge' ? 8 : OPS.SURVEY_R - 2, los: false,
+    label: m.kind === 'stack' ? message('{name}, {ref} · +{m} m', { name: message(names[m.kind]), ref: raid.world.refAt(m.x, m.z), m: m.y }) : message('{name}, {ref}', { name: message(names[m.kind]), ref: raid.world.refAt(m.x, m.z) }) });
   for (const c of raid.world.containers) { const st = raid.cont[c.id]; if (knownCell(st)) out.push({ kind: 'cell', id: c.id, x: c.x, z: c.z, reach: 2, los: false, label: message('Power Cell, {ref}', { ref: raid.world.refAt(c.x, c.z) }) }); }
   return out;
 }

@@ -129,6 +129,7 @@ export class Renderer {
     this.width = 0; this.height = 0;
     this.world = null;
     this.staticBufs = [];
+    this.storeyBufs = new Map();   // resident tower storeys (sim/towers.js): geometry object -> vertex buffers
     this.stats = { draws: 0, inst: 0, sprites: 0 };
     this.lost = false;
     this.quality = 1; // resolution scale cap
@@ -352,6 +353,8 @@ export class Renderer {
     this.world = world;
     this.plants?.setWorld(world.planting);
     for (const b of this.staticBufs) if (b) b.destroy();
+    for (const list of this.storeyBufs.values()) for (const b of list) if (b) b.buf.destroy();
+    this.storeyBufs.clear();
     this.staticBufs = world.shapes.map((s, shape) => {
       if (!s.data.length) return null;
       // Ramp treads drop half a step under the smooth slabs the scene lays over them.
@@ -391,8 +394,9 @@ export class Renderer {
     // Floor map (doc 64 Package 8): floor + 64 in 0.25 m units and the height mark per cell,
     // and the ground planes: the street plane over the whole map, then one per level.
     if (this.floorTex) this.floorTex.destroy();
-    const fstride = Math.ceil(S * 2 / 256) * 256, fsrc = new Uint8Array(fstride * S), F = world.floor, M = world.hmark;
-    for (let z = 0; z < S; z++) for (let x = 0; x < S; x++) { const i = z * S + x, o = z * fstride + x * 2; fsrc[o] = F[i] + 64; fsrc[o + 1] = M ? M[i] : 0; }
+    // A tower's storeys and spans carry their own floors (their cells read as street here).
+    const fstride = Math.ceil(S * 2 / 256) * 256, fsrc = new Uint8Array(fstride * S), F = world.floor, M = world.hmark, K = world.stackMask;
+    for (let z = 0; z < S; z++) for (let x = 0; x < S; x++) { const i = z * S + x, o = z * fstride + x * 2, own = K && K[i]; fsrc[o] = own ? 64 : F[i] + 64; fsrc[o + 1] = M && !own ? M[i] : 0; }
     this.floorTex = d.createTexture({ size: [S, S], format: 'rg8unorm', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
     d.queue.writeTexture({ texture: this.floorTex }, fsrc, { bytesPerRow: fstride }, [S, S]);
     const planes = world.planes || [], pd = new Float32Array((planes.length + 1) * 8);
@@ -506,6 +510,39 @@ export class Renderer {
     }
     return [draws, inst];
   }
+  // Tower storeys (sim/towers.js): a raid keeps instances only for the storeys next to the
+  // operator. Upload the ones that have arrived, free the ones that have gone, and draw the
+  // storey each tower has loaded with the one under it (seen down the atrium and the stair).
+  syncStoreys(world) {
+    const live = new Set(), d = this.device;
+    for (const st of world.stacks || []) for (const g of st.geo.values()) {
+      live.add(g);
+      if (this.storeyBufs.has(g)) continue;
+      this.storeyBufs.set(g, g.shapes.map((data) => {
+        if (!data.length) return null;
+        const buf = d.createBuffer({ size: data.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
+        d.queue.writeBuffer(buf, 0, data);
+        return { buf, n: data.length / INST_FLOATS };
+      }));
+    }
+    for (const [g, list] of this.storeyBufs) if (!live.has(g)) { for (const b of list) if (b) b.buf.destroy(); this.storeyBufs.delete(g); }
+  }
+  drawStoreys(pass) {
+    const w = this.world;
+    let draws = 0, inst = 0;
+    for (const st of w.stacks || []) for (const k of [st.layer - 1, st.layer]) {
+      const list = this.storeyBufs.get(st.geo.get(k));
+      if (!list) continue;
+      for (let s = 0; s < list.length; s++) {
+        if (!list[s]) continue;
+        const [first, count] = this.meshRanges[s];
+        pass.setVertexBuffer(1, list[s].buf);
+        pass.draw(count, list[s].n, first, 0);
+        draws++; inst += list[s].n;
+      }
+    }
+    return [draws, inst];
+  }
   drawDynamic(pass, frame) {
     let draws = 0;
     pass.setVertexBuffer(1, this.dynBuf);
@@ -547,6 +584,7 @@ export class Renderer {
     const spriteCount = Math.min(frame.spriteCount, MAX_SPRITES);
     if (spriteCount) q.writeBuffer(this.spriteBuf, 0, frame.sprites, 0, spriteCount * SPRITE_FLOATS);
 
+    if (this.world?.stacks?.length) this.syncStoreys(this.world);
     const enc = d.createCommandEncoder();
     let draws = 0, inst = total;
 
@@ -580,6 +618,7 @@ export class Renderer {
     pass.setPipeline(this.boxPipe);
     pass.setVertexBuffer(0, this.meshBuf);
     if (this.world) { const r = this.drawStatic(pass, frame.focusX, frame.focusZ, Math.max(2, Math.round((frame.reach || 10) * this.opts.reach)), frame.cull); draws += r[0]; inst += r[1]; }
+    if (this.world?.stacks?.length) { const r = this.drawStoreys(pass); draws += r[0]; inst += r[1]; }
     draws += this.drawDynamic(pass, frame);
     if (this.plants) {
       const [calls, patches] = this.plants.draw(pass, frame.focusX, frame.focusZ, false, this.samples === 1 || this.opts.reach < .75, frame.cull);

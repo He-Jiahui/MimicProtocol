@@ -204,7 +204,9 @@ fn shadow(wpos: vec3f, n: vec3f) -> f32 {
 // viaduct or an upper floor, and only below the lowest cover over it (doc 43).
 fn shelter(p: vec2f, y: f32) -> f32 {
   let c = textureSampleLevel(coverTex, texSmp, p / G.world.x, 0.0);
-  let top = c.g * 25.5;
+  // Height bytes over 240 count the 5 m storeys of a mall tower the cover runs through (cover.js).
+  let g = c.g * 255.0;
+  let top = select(c.g * 25.5, (g - 235.0) * 5.0 - 2.5, g > 240.5);
   return c.r * (1.0 - smoothstep(top - 0.1, top + 0.3, y));
 }
 
@@ -645,7 +647,10 @@ fn glyphs(uv: vec2f, seed: f32) -> f32 {
       rough = 0.86; porous = 1.0;
     } else if (px > 1.5 && px < 2.5) {
       if (isStatic && G.world.z < 0.5 && hasSceneMaps()) {
-        sceneLayer = districtFloor(districtAt((in.wpos - qrot(in.rotation, in.lpos)).xz));
+        // A tile slab may name its own floor (params.y: 1 + the region), as a mall tower's do.
+        let named = i32(round(in.params.y)) - 1;
+        if (named >= 0 && named < 5) { sceneLayer = districtFloor(named); }
+        else { sceneLayer = districtFloor(districtAt((in.wpos - qrot(in.rotation, in.lpos)).xz)); }
         rough = 0.35; porous = 0.3;
       } else {
         // Interior floor tiles.

@@ -37,13 +37,15 @@ import { extractLabel, updateRoute } from './route.js';
 import { OPS, initOrders, updateOrders, ordersOnScan, ordersOnKill, ordersOnOpen, orderInteract, completeOrderInteract, ordersResult } from './contracts.js';
 import { initEvents, updateEvents, eventInteract, completeEventInteract, hasCurse } from './events.js';
 import { initClerk, updateClerk, clerkInteract, openStall, closeStall } from './clerk.js';
-import { JOB_REACH, initJobs, updateJobs, patientTick, jobInteract, completeJobInteract, exitInfo, flareInteract, fireFlare, radioIn, revealJobs } from './jobs.js';
+import { JOB_REACH, initJobs, updateJobs, patientTick, jobInteract, completeJobInteract, exitInfo, flareInteract, fireFlare, radioIn, floatIn, revealJobs } from './jobs.js';
 import { DISTRICTS, CROSSING_SECONDS } from './districts.js';
 import { FALL_KIT } from './height.js';
+import { initStacks, updateStacks, rideLift, liftLabel, stackSpot, climbShare } from './stacks.js';
 import { generateDistrict, STEP, FLOOR_UNIT, FALL_HURT, FALL_SERIOUS, FALL_SHARE } from './world.js';
 import { controlHint, message } from '../i18n/index.js';
 
 const FIELD = 160;                       // flow field window, cells (1 m)
+export const ELITE_CLIMB = 0.12;         // elite share added at the top of a 100 m climb: the night's own slope (start)
 export const DESCENT_REACH = 12;         // a clip-on descent line takes one drop of up to 12 m (doc 32)
 // Melee hostiles that must reach the operator's level before they can strike.
 const MELEE = new Set(['walker', 'mite', 'skitter', 'brute', 'titan', 'hollow', 'slabback', 'buffer']);
@@ -184,6 +186,7 @@ export class Raid {
     this.poi = world.pois.map((p) => ({ used: false, progress: 0, active: false, open: true, known: p.type !== 'extract' || p.idx === 0 || this.sectorLevel(p.x, p.z) >= 2 }));
     // A Surveyed sector's fixed activities are on the map before the operator has seen them.
     this.surveyed = new Set(world.pois.filter((p) => p.dispatched || this.sectorLevel(p.x, p.z) >= 1).map((p) => p.id));
+    initStacks(this);
     initDoors(this);
     initCars(this);
     initCabins(this);
@@ -525,8 +528,10 @@ export class Raid {
     return true;
   }
 
+  // A find on a tower storey is graded by that storey's height within its own stack
+  // (pos.level, pos.span), loaded or not; anything else by the floor it stands on.
   stockGrade(pos, locked = false) {
-    return floorGrade(this.world.floorAt(pos.x, pos.z), { office: pos.office, secure: locked || pos.staffLock });
+    return floorGrade(pos.level ?? this.world.floorAt(pos.x, pos.z), { office: pos.office, secure: locked || pos.staffLock, span: pos.span });
   }
   fieldGear(pos, { locked = false, source = 'container', rng = this.rLoot } = {}) {
     return rollGear(rng, { tier: this.tier, zone: pos.zone ?? this.world.zoneAt(pos.x, pos.z), nl: this.nl, source, grade: this.stockGrade(pos, locked) });
@@ -914,7 +919,7 @@ export class Raid {
   damageEnemy(e, amount, o = {}) {
     if (e.dead || e.invuln || amount <= 0) return 0;
     if (this.humanLooking(e)) return this.hitHuman(e, amount, o);
-    if (e.kind === 'matron') amount = bossDamaged(this, e, amount);
+    if (ENEMIES[e.kind].boss) amount = bossDamaged(this, e, amount);
     if (amount <= 0) return 0;
     // Recipient: stagger is its own factor; "takes more" lines (Catalyst, the Matron's torn
     // carapace) share one vulnerability sum. A Brand being spent is not also a vulnerability.
@@ -933,10 +938,10 @@ export class Raid {
     if (amount <= 0) return 0;
     e.hp -= amount;
     e.hitFlash = 0.12;
-    this.emit({ t: 'dmg', x: e.x, z: e.z, h: e.kind === 'matron' ? 4.5 : e.ay !== undefined ? e.ay - this.world.floorAt(e.x, e.z) + 1.2 * (e.scale || 1) : 2 * (e.scale || 1), amount, crit: !!o.crit, dot: !!o.dot, guard: guard > 0 });
+    this.emit({ t: 'dmg', x: e.x, z: e.z, h: ENEMIES[e.kind].boss ? 4.5 : e.ay !== undefined ? e.ay - this.world.floorAt(e.x, e.z) + 1.2 * (e.scale || 1) : 2 * (e.scale || 1), amount, crit: !!o.crit, dot: !!o.dot, guard: guard > 0 });
     if (!o.dot && e.speed > 0) {
       // Impact: light bodies are shoved back and lose their wind-up; heavy ones barely move.
-      const pl = this.player, mass = e.kind === 'slabback' || e.kind === 'brute' ? 6 : e.kind === 'buffer' ? 3 : e.kind === 'titan' || e.kind === 'matron' ? 30 : e.kind === 'lobber' ? 3 : e.kind === 'mite' ? 0.6 : e.elite ? 2.2 : e.flier ? 1.6 : 1;
+      const pl = this.player, mass = e.kind === 'slabback' || e.kind === 'brute' ? 6 : e.kind === 'buffer' ? 3 : e.kind === 'titan' || ENEMIES[e.kind].boss ? 30 : e.kind === 'lobber' ? 3 : e.kind === 'mite' ? 0.6 : e.elite ? 2.2 : e.flier ? 1.6 : 1;
       const kx = e.x - (o.fx ?? pl.x), kz = e.z - (o.fz ?? pl.z), kl = Math.hypot(kx, kz) || 1;
       const push = Math.min(9, 2 + (amount / e.maxHp) * 16) / mass * (o.crit ? 1.4 : 1);
       e.kx = (e.kx || 0) + kx / kl * push; e.kz = (e.kz || 0) + kz / kl * push;
@@ -956,10 +961,10 @@ export class Raid {
   // maximum health, Matron 3%, both start values) or the body is recovering or staggered; flanks
   // take full damage. It rings; it never reads as immunity. Returns the share of the hit it takes.
   frontGuard(e, amount, o) {
-    const heavy = e.kind === 'slabback' ? 0.2 : e.kind === 'brute' ? 0.12 : e.kind === 'matron' ? 0.03 : 0;
+    const heavy = e.kind === 'slabback' ? 0.2 : e.kind === 'brute' ? 0.12 : ENEMIES[e.kind].boss ? 0.03 : 0;
     if (!heavy || amount > e.maxHp * heavy) return 0;
     if ((e.kind === 'slabback' || e.kind === 'brute') && (e.state !== 'hunt' || e.mode === 'recover')) return 0;
-    if (e.kind === 'matron' && e.staggerT > 0) return 0;
+    if (ENEMIES[e.kind].boss && e.staggerT > 0) return 0;
     const sx = o.fx ?? this.player.x, sz = o.fz ?? this.player.z;
     if (Math.abs(angleDiff(e.face, Math.atan2(sz - e.z, sx - e.x))) > Math.PI / 3) return 0;
     if (this.time - (e.guardT ?? -1) > 0.12) {
@@ -995,8 +1000,8 @@ export class Raid {
     // On-kill items answer only a kill by a deliberate aimed hit (doc 59): never a tick, sentry or copy.
     if (e === this.gateGuard) { this.gateCleared = true; this.toast('Passage clear.', '#8fffb0', 'complete'); }
     const aimedKill = this.aimedBlow;
-    const p = this.player, big = !!e.elite || e.kind === 'brute' || e.kind === 'matron' || e.kind === 'titan';
-    this.emit({ t: 'kill', x: e.x, z: e.z, y: e.ay, big, elite: !!e.elite || e.kind === 'matron', col: e.kind === 'spitter' ? [0.4, 1, 0.2] : e.kind === 'hollow' ? [1, 0.5, 0.1] : e.flier ? [0.75, 0.25, 1] : [1, 0.15, 0.55], body: { id: e.id, kind: e.kind, face: e.face, scale: e.scale, look: e.look, animT: e.animT, r: e.r, ay: e.ay, mode: e.mode, fy: e.fy, unmasked: e.wasDisguised, affixes: e.elite } });
+    const p = this.player, big = !!e.elite || e.kind === 'brute' || !!ENEMIES[e.kind].boss || e.kind === 'titan';
+    this.emit({ t: 'kill', x: e.x, z: e.z, y: e.ay, big, elite: !!e.elite || !!ENEMIES[e.kind].boss, col: e.kind === 'spitter' ? [0.4, 1, 0.2] : e.kind === 'hollow' ? [1, 0.5, 0.1] : e.flier ? [0.75, 0.25, 1] : [1, 0.15, 0.55], body: { id: e.id, kind: e.kind, face: e.face, scale: e.scale, look: e.look, animT: e.animT, r: e.r, ay: e.ay, mode: e.mode, fy: e.fy, unmasked: e.wasDisguised, affixes: e.elite } });
     this.sfx(big ? 'killbig' : 'kill', e.x, e.z);
     if (e.group && this.groups[e.group]) this.groups[e.group].alive--;
     if (e.silk || e.kind === 'cyst') brokenBrood(this, e);
@@ -1030,7 +1035,7 @@ export class Raid {
       this.dropPickup('item', e.x, e.z, { id: rollRunItem(this.rLoot, this.quality(zone), 3), prize: 'titan:' + e.id });
       this.dropPickup('gear', e.x + 1, e.z, { item: this.fieldGear(e, { source: 'elite' }) });
       this.dropPickup('med', e.x - 1, e.z);
-    } else if (!ENEMIES[e.kind].structure && e.kind !== 'matron') {
+    } else if (!ENEMIES[e.kind].structure && !ENEMIES[e.kind].boss) {
       // A Shrike is harder to bring down than a Husk and pays a little better (start).
       const r = this.rLoot.float() * (e.kind === 'mite' ? 3 : e.flier ? 0.75 : 1);
       if (r < 0.05) this.dropPickup('gear', e.x, e.z, { item: this.fieldGear(e, { source: 'mimic' }) });
@@ -1051,7 +1056,7 @@ export class Raid {
       if (p.heart < 0.1) { p.heart = Math.min(0.1, p.heart + 0.005 * mh); this.recalc(); }
     }
     this.fireSkillEvent('kill', e);
-    if (e.kind === 'matron') bossKilled(this, e);
+    if (ENEMIES[e.kind].boss) bossKilled(this, e);
     if (e.kind === 'sac' && this.boss) sacBurst(this, e);
   }
 
@@ -1209,7 +1214,7 @@ export class Raid {
     const want = Math.min(room, cands.length, 3 - alive, this.rSpawn.chance(0.5) ? 2 : 1);
     for (let i = 0; i < want; i++) {
       const k = cands.splice(this.rSpawn.int(cands.length), 1)[0];
-      const elite = this.rSpawn.chance(this.eliteShare(w.zoneAt(k.x, k.z)) * 0.5) ? this.rollAffixes(false, k) : null;
+      const elite = this.rSpawn.chance(this.eliteShare(w.zoneAt(k.x, k.z), k) * 0.5) ? this.rollAffixes(false, k) : null;
       this.spawnEnemy('shrike', k.x, k.z, { perch: k, elite }).fromWave = true;
       made++;
     }
@@ -1232,14 +1237,18 @@ export class Raid {
     if (affixes.includes('armored')) e.plate = e.maxHp * 0.2;
     e.affT = this.rAi.range(2, 5); e.hiveT = e.affT;
   }
-  eliteShare(zone) { return ZONES[zone].elite + 0.12 * this.nl + this.T.elite + (lateStreet(this) ? 0.10 : 0); }
+  // at: where the body will stand. The higher the floor, the likelier an elite: a full climb
+  // of a core tower weighs what a full night does (start, a tuning guess; no new cap).
+  eliteShare(zone, at = null) {
+    return ZONES[zone].elite + 0.12 * this.nl + this.T.elite + (lateStreet(this) ? 0.10 : 0) + (at ? ELITE_CLIMB * climbShare(this.world, at.x, at.z) : 0);
+  }
 
   spawnPack(cx, cz, kinds, o = {}) {
     const out = [];
     for (const k of kinds) {
       const spot = this.world.randomFree(this.rSpawn, cx, cz, 0, o.spread ?? 5, 0.7) || { x: cx, z: cz };
       const guaranteed = o.elite && out.length === 0;
-      const share = this.eliteShare(this.world.zoneAt(spot.x, spot.z)) * (this.sectorLevel(spot.x, spot.z) >= 3 ? OPS.ELITE_L3 : 1);
+      const share = this.eliteShare(this.world.zoneAt(spot.x, spot.z), spot) * (this.sectorLevel(spot.x, spot.z) >= 3 ? OPS.ELITE_L3 : 1);
       let elite = null;
       if (ELITE_KINDS.has(k) && (guaranteed || (!o.noElite && this.rSpawn.chance(share)))) {
         elite = guaranteed && Array.isArray(o.elite) ? o.elite : this.rollAffixes(guaranteed && o.twoAffixes, spot);
@@ -1270,7 +1279,8 @@ export class Raid {
       fallback = s;
       if (!this.world.hasLos(p.x, p.z, s.x, s.z)) return s;
     }
-    return fallback || { x: cx, z: cz };
+    // Up a tower nothing walks in from the street: they come up the stair or out of the far end.
+    return fallback || stackSpot(this) || { x: cx, z: cz };
   }
 
   dropPickup(kind, x, z, data = {}) {
@@ -1432,6 +1442,7 @@ export class Raid {
     if (this.over) return;
     updateCabinPose(this, input);
     this.updatePlayer(dt, input);
+    updateStacks(this);
     this.useSkills(dt, input);
     this.fieldT -= dt;
     if (this.fieldT <= 0) { this.fieldT = 0.2; this.computeField(); }
@@ -1927,7 +1938,7 @@ export class Raid {
     if (d > 62 && !e.group && !e.elite && e.kind !== 'titan') { e.farT += dt; if (e.farT > 2.5) { e.dead = true; } return; }
     if (d > 130) { e.farT += dt; if (e.farT > 6) { e.dead = true; if (e.group && this.groups[e.group]) this.groups[e.group].alive--; } return; }
     // The Shelter field burns anything hostile that crosses into it.
-    if (this.mode === 'raid' && w.zoneAt(e.x, e.z) === 0 && e.kind !== 'matron') { e.noDrop = true; this.damageEnemy(e, e.maxHp * 0.9 * dt + 40 * dt, { dot: true }); if (e.dead) return; }
+    if (this.mode === 'raid' && w.zoneAt(e.x, e.z) === 0 && !ENEMIES[e.kind].boss) { e.noDrop = true; this.damageEnemy(e, e.maxHp * 0.9 * dt + 40 * dt, { dot: true }); if (e.dead) return; }
     if (e.kind === 'titan') titanTick(this, e, dt, d);
     e.farT = 0;
     if (e.elite) this.updateAffixes(e, dt, d);
@@ -2475,7 +2486,9 @@ export class Raid {
         case 'station': label = message('Talk: {name}', { name: message(poi.name) }); need = 0.12; break;
         case 'lift':
           if (!w.hasLos(p.x, p.z, poi.x, poi.z)) continue;
-          label = poi.dest ? message('Ride lift to +{m} m', { m: poi.dest }) : poi.up ? 'Ride lift to gallery' : 'Ride lift to lobby'; need = 0.9; break;
+          label = poi.express ? liftLabel(poi) : poi.dest ? message('Ride lift to +{m} m', { m: poi.dest }) : poi.up ? 'Ride lift to gallery' : 'Ride lift to lobby'; need = 0.9; break;
+        // The roof beacon of a core tower: sounding it wakes the Finial Regent (boss.js).
+        case 'roost': ok = !this.boss?.active; label = ok ? 'Sound the roof beacon (wakes the Finial Regent)' : 'The beacon is already sounding'; need = 1.5; break;
         case 'deploy': ok = !this.deployBlock; label = ok ? message('Deploy: {where}', { where: message(this.deployLabel || 'Meridian South Sector') }) : message(this.deployBlock); need = 1.4; break;
         default: continue;
       }
@@ -2879,7 +2892,11 @@ export class Raid {
         break;
       case 'station': this.emit({ t: 'station', id: it.poi.station }); break;
       case 'lift':
-        if (this.world.circleFree(it.poi.to.x, it.poi.to.z, p.r)) { Object.assign(p, it.poi.to); this.world.place(p); }
+        if (it.poi.express) rideLift(this, it.poi);
+        else if (this.world.circleFree(it.poi.to.x, it.poi.to.z, p.r)) { Object.assign(p, it.poi.to); this.world.place(p); }
+        break;
+      case 'roost':
+        if (!this.boss?.active) { it.st.used = true; startBoss(this, 'finial', this.world.towers[it.poi.tower].arena); }
         break;
       case 'deploy': this.emit({ t: 'deploy' }); break;
       case 'cabin': setCabinPose(this, this.cabinPose ? null : it.st); break;
@@ -2920,6 +2937,7 @@ export class Raid {
     // containers and vehicle compartments roll their own tables.
     st.items = [];
     radioIn(this, c, st);
+    floatIn(this, c, st);
     ordersOnOpen(this, c, st);
     // A Secured sector pays in volume (doc 21, L3): one container in four holds an extra find.
     const sl = this.sectorLevel(c.x, c.z), boost = sl >= 2 ? OPS.LOOT_L2 : 1;

@@ -78,6 +78,9 @@ export const ENEMIES = {
   spindle: { name: 'Spindle Kite', hp: 39, dmg: 7, speed: 7.5, r: 0.62, xp: 10, credits: 4, range: 3.1, windup: 0.85, cd: 4.5, recover: 2.5, tall: 1.2, flier: true },
   // Boss and boss parts (doc 22, B1)
   matron: { name: 'Matron of Hollows', hp: 3900, dmg: 22, speed: 3.4, r: 2.2, xp: 400, credits: 150, range: 7, windup: 1.4, cd: 3.2, poise: 320, boss: true },
+  // The roof boss of a core tower (boss.js, encounter 'finial'). Its row starts as a copy of the
+  // Matron's numbers: a tuning guess to hook the fight up, not a signed-off balance value.
+  regent: { name: 'Finial Regent', hp: 3900, dmg: 22, speed: 3.4, r: 2.2, xp: 400, credits: 150, range: 7, windup: 1.4, cd: 3.2, poise: 320, boss: true },
   cyst: { name: 'Brood Cyst', hp: 220, dmg: 0, speed: 0, r: 1.3, xp: 12, credits: 0, range: 0, windup: 0, cd: 0, structure: true },
   // Brood sacs on the Matron's floor: shoot one and it bursts into a venom pool; bait her slam onto one and she staggers.
   sac: { name: 'Brood Sac', hp: 70, dmg: 16, speed: 0, r: 0.9, xp: 2, credits: 0, range: 0, windup: 0, cd: 0, structure: true },
