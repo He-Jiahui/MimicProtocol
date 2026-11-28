@@ -584,7 +584,7 @@ export class Renderer {
     const spriteCount = Math.min(frame.spriteCount, MAX_SPRITES);
     if (spriteCount) q.writeBuffer(this.spriteBuf, 0, frame.sprites, 0, spriteCount * SPRITE_FLOATS);
 
-    if (this.world?.stacks?.length) this.syncStoreys(this.world);
+    if (this.world?.stacks?.length) { this.syncStoreys(this.world); this.plants?.syncStoreys(this.world); }
     const enc = d.createCommandEncoder();
     let draws = 0, inst = total;
 
@@ -621,7 +621,7 @@ export class Renderer {
     if (this.world?.stacks?.length) { const r = this.drawStoreys(pass); draws += r[0]; inst += r[1]; }
     draws += this.drawDynamic(pass, frame);
     if (this.plants) {
-      const [calls, patches] = this.plants.draw(pass, frame.focusX, frame.focusZ, false, this.samples === 1 || this.opts.reach < .75, frame.cull);
+      const [calls, patches] = this.plants.draw(pass, frame.focusX, frame.focusZ, false, this.samples === 1 || this.opts.reach < .75, frame.cull, this.world);
       draws += calls; inst += patches;
     }
     if (xrayCount > 0) {

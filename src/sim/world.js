@@ -675,7 +675,8 @@ function placeLandmarks(w, net, rng) {
       const x = ix + s * 5.5, z = iz + 6;
       box(w, x, height / 2, z, 2.8, height, 1.2, MAT.PLAIN, col, 0, cover);
       w.fillRect(x - 1.4, z - 0.6, x + 1.4, z + 0.6, height > 1.3 ? 1 : 2);
-      if (cover === SUB.PLANTER) for (const off of [-0.7, 0.5]) ball(w, x + off, height + 0.3, z, 0.63, MAT.FOLIAGE, [0.09, 0.18, 0.12]);
+      // Troughs under the landing's roof: out of the weather, so the shrubs barely stir.
+      if (cover === SUB.PLANTER) for (const off of [-0.7, 0.5]) patch(w, PLANT.SHRUB, x + off, height, z, 1.3, 0.86, x + off * 3.1, 0.96, 0.4);
     }
   }
   // The Shelter holds the Broker and nothing to loot: supplies are out in the city.
@@ -1018,8 +1019,8 @@ function addBuilding(w, rng, x0, z0, x1, z1, style, big, allowGallery = true, fo
 
 function tree(w, rng, x, z) {
   if (w.cell(x, z) !== 0 || w.floorAt(x, z) !== 0) return;
-  // Keep the nine appearance draws on the original lot stream. Branch detail has its own seed.
-  const h = rng.range(4.3, 6.3), spread = rng.range(.24, .33), twist = rng.float(), fork = rng.range(.42, .52);
+  // Keep the nine appearance draws on the original lot stream (the fourth once set a fork height).
+  const h = rng.range(4.3, 6.3), spread = rng.range(.24, .33), twist = rng.float(); rng.range(.42, .52);
   const seed = rng.float(), tone = rng.range(.85, 1.12), turn = rng.float() * Math.PI, width = rng.range(.3, .46), height = rng.range(.19, .29);
   const surface = w.surf(x, z);
   if (![SURF.GRASS, SURF.PLAZA, SURF.WALK, SURF.ALLEY, SURF.LOT].includes(surface)) return;
@@ -1027,7 +1028,8 @@ function tree(w, rng, x, z) {
   w.fillRect(x - 0.5, z - 0.5, x + 0.5, z + 0.5, 2);
   const y = surface === SURF.GRASS ? 0 : .05;
   if (y) treeBed(w, x, 0, z);
-  plantTree(w,x,y,z,h,seed,spread,twist,fork);
+  // Parks grow mostly the broad tree; avenues and paved lots keep the slender one.
+  plantTree(w,x,y,z,h,seed,surface === SURF.GRASS ? spread+.035 : spread-.035,twist);
   patch(w,PLANT.GRASS,x+.18,y,z-.15,width,height,turn,tone);
 }
 function car(w, rng, x, z, alongZ) {

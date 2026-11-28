@@ -18,6 +18,7 @@
 
 import { MAT, SUB, SURF, SHAPE_COUNT, NO_CUT, box, boxMM, cyl, ball, light } from './emit.js';
 import { slope } from './height.js';
+import { PLANT, patch } from './planting.js';
 import { lotFrame } from './scenes.js';
 import { Rng } from '../core/rng.js';
 import { NEON } from './data.js';
@@ -70,7 +71,7 @@ const SINK = { push() {} };
 function resetPad(P, t, keep) {
   const S = P.size, [x0, z0, x1, z1] = t.foot;
   for (let z = z0; z < z1; z++) { P.grid.fill(0, z * S + x0, z * S + x1); P.floor.fill(0, z * S + x0, z * S + x1); P.hmark.fill(0, z * S + x0, z * S + x1); }
-  P.containers = []; P.pois = []; P.windows = []; P.doors = [];
+  P.containers = []; P.pois = []; P.windows = []; P.doors = []; P.plantPatches = [];
   P.blocks = Array.from({ length: P.n * P.n }, () => ({ lights: [], containers: [], pois: [], ped: [], vents: [], doors: [], perches: [] }));
   P.build = Array.from({ length: SHAPE_COUNT }, () => Array.from({ length: P.n * P.n }, () => (keep ? [] : SINK)));
 }
@@ -237,7 +238,7 @@ function dress(T, spots) {
     if (!free(u, v) || !free(u + 1, v)) continue;
     const r = rng.float();
     if (r < 0.4) { low(u, v, u + 2, v + 1, 0.46, TIMBER, SUB.TIMBER); panel(u, v + 0.02, u + 2, v + 0.14, 0.46, 0.9, MAT.PLAIN, DARK, 0, SUB.METAL); }
-    else if (r < 0.75) { low(u, v, u + 1, v + 1, 0.6, [0.2, 0.2, 0.21], SUB.PLANTER); const p = T.at(u + 0.5, v + 0.5); ball(T.P, p.x, T.y + 0.95, p.z, 0.5, MAT.FOLIAGE, [0.06, 0.16, 0.08], 0, rng.float(), 0.85); }
+    else if (r < 0.75) { low(u, v, u + 1, v + 1, 0.6, [0.2, 0.2, 0.21], SUB.PLANTER); const p = T.at(u + 0.5, v + 0.5); patch(T.P, PLANT.SHRUB, p.x, T.y + 0.6, p.z, 1.05, 0.95, rng.float() * 6.283, 0.94, 0.1); }
     else { low(u, v, u + 1, v + 1, 1.9, [0.1, 0.12, 0.14], SUB.METAL, MAT.ENAMEL); panel(u + 0.08, v + 0.92, u + 0.92, v + 1.0, 0.5, 1.7, MAT.EMISSIVE, rng.pick(NEON), 1.6, rng.float()); }
   }
 }
@@ -439,7 +440,8 @@ export function storeyGeometry(w, t, k) {
   layStorey(P, t, k);
   let count = 0;
   const shapes = P.build.map((perBlock) => { const flat = perBlock.flat(); count += flat.length; return new Float32Array(flat); });
-  return { tower: t.id, storey: k, shapes, floats: count };
+  // Indoor planters ride with the storey: understory patches only (render/vegetation.js draws them).
+  return { tower: t.id, storey: k, shapes, floats: count, plants: new Float32Array(P.plantPatches.flat()) };
 }
 
 // Put storey k of a tower into the district's cell maps and block lists. grid: this raid's

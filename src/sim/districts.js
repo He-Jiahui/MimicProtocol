@@ -4,6 +4,7 @@ import { MAT, SUB, SHAPE, SURF, STYLE, box, cyl, ball, primR, light } from './em
 import { level, slope, marks, HMARK } from './height.js';
 import { lotFrame } from './scenes.js';
 import * as D from './dress.js';
+import { PLANT, patch } from './planting.js';
 import { buildNamed, riverSteps, GLOW } from './parcels.js';
 
 export { GLOW };
@@ -219,7 +220,7 @@ export function hotelApproach(w, rng, L, scene, K) {
   }
   // A name blade over the plant enclosure between the towers.
   { const [x, z] = at(left + tw + gap / 2, 1.4); box(w, x, 6.2, z, F.s < 2 ? 0.9 : 0.24, 5.4, F.s < 2 ? 0.24 : 0.9, MAT.SIGN, amber, 4, rng.float(), 1); light(w, x, 3.6, z, amber, 14, 1.4); }
-  for (const u of [left + tw + 2, left + tw + 4, left + tw + 6]) { const q = put(u, 0.5, 0.45); if (q) { w.fillRect(q[0] - 0.5, q[1] - 0.5, q[0] + 0.5, q[1] + 0.5, 2); box(w, q[0], 0.3, q[1], 0.96, 0.6, 0.96, MAT.PLAIN, [0.2, 0.2, 0.21], 0, SUB.PLANTER); ball(w, q[0], 0.95, q[1], 0.5, MAT.FOLIAGE, [0.06, 0.16, 0.08], 0, rng.float(), 0.85); } }
+  for (const u of [left + tw + 2, left + tw + 4, left + tw + 6]) { const q = put(u, 0.5, 0.45); if (q) { w.fillRect(q[0] - 0.5, q[1] - 0.5, q[0] + 0.5, q[1] + 0.5, 2); box(w, q[0], 0.3, q[1], 0.96, 0.6, 0.96, MAT.PLAIN, [0.2, 0.2, 0.21], 0, SUB.PLANTER); patch(w, PLANT.SHRUB, q[0], 0.6, q[1], 1.1, 0.95, rng.float() * 6.283, 0.94); } }
   // Side walks: clipped trees, a seat and a lamp where the lot has the margin for them.
   for (const [u0, u1] of [[1, left - 1], [left + 2 * tw + gap + 1, F.W - 1]]) {
     if (u1 - u0 < 5) continue;
