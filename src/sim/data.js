@@ -16,8 +16,9 @@ export const PASSIVE_RANGE = 12;
 export const EXTRACT_TIME = 6;
 export const HOSTILE_CAP = 48;      // hard cap on hostile enemies
 export const AUTO_CAP = 32;         // the director stops reinforcing at this many
-// Global tuning applied to every regular enemy on top of the per-archetype numbers.
-export const ENEMY_HP = 0.75, ENEMY_DMG = 0.7, ELITE_HP = 3, ELITE_DMG = 1.15;
+// Street roster start values: regular HP 0.75 -> 0.78, damage 0.70 -> 0.72, applied after zone and tier.
+export const ENEMY_HP = 0.78, ENEMY_DMG = 0.72, ELITE_HP = 3, ELITE_DMG = 1.15;
+export const SHOT_BUDGET = 5;       // enemy projectiles and pending attacks in play
 export const SUMMON_CAP = 6;
 // Aim height (doc 33, doc 64 Package 9): a line of fire leaves the chest; a low obstacle (grid 2:
 // a parapet, a car, a crate) stops a round passing lower than LOW_TOP over its floor; a blade
@@ -28,9 +29,9 @@ export const CHEST = 1.3, LOW_TOP = 1.1, MELEE_UP = 2.2;
 export const ZONES = [
   { id: 0, name: 'Shelter', label: 'Z0 SAFE', hp: 1.0, dmg: 1.0, elite: 0.0, loot: 0.5, host: 0.0, color: [0.45, 0.75, 1.0], css: '#7ac4ff', mimics: [] },
   { id: 1, name: 'Calm', label: 'Z1 LOW', hp: 1.0, dmg: 1.0, elite: 0.03, loot: 1.0, host: 1.0, color: [0.3, 0.95, 0.5], css: '#55e88a', mimics: ['walker', 'walker', 'walker', 'spitter'] },
-  { id: 2, name: 'Contested', label: 'Z2 ELEVATED', hp: 1.3, dmg: 1.15, elite: 0.06, loot: 1.4, host: 1.3, color: [1.0, 0.9, 0.25], css: '#ffe04a', mimics: ['walker', 'walker', 'spitter', 'skitter', 'skitter'] },
-  { id: 3, name: 'Hot', label: 'Z3 HIGH', hp: 1.7, dmg: 1.35, elite: 0.09, loot: 1.9, host: 1.6, color: [1.0, 0.55, 0.15], css: '#ff9230', mimics: ['walker', 'walker', 'spitter', 'skitter', 'skitter', 'brute'] },
-  { id: 4, name: 'Core', label: 'Z4 CRITICAL', hp: 2.2, dmg: 1.6, elite: 0.12, loot: 2.6, host: 2.0, color: [1.0, 0.2, 0.25], css: '#ff3d4d', mimics: ['walker', 'spitter', 'skitter', 'skitter', 'brute', 'hollow', 'hollow'] },
+  { id: 2, name: 'Contested', label: 'Z2 ELEVATED', hp: 1.3, dmg: 1.15, elite: 0.06, loot: 1.4, host: 1.3, color: [1.0, 0.9, 0.25], css: '#ffe04a', mimics: ['walker', 'walker', 'spitter', 'skitter', 'skitter', 'coilwick'] },
+  { id: 3, name: 'Hot', label: 'Z3 HIGH', hp: 1.7, dmg: 1.35, elite: 0.09, loot: 1.9, host: 1.6, color: [1.0, 0.55, 0.15], css: '#ff9230', mimics: ['walker', 'walker', 'spitter', 'skitter', 'skitter', 'brute', 'coilwick', 'slabback'] },
+  { id: 4, name: 'Core', label: 'Z4 CRITICAL', hp: 2.2, dmg: 1.6, elite: 0.12, loot: 2.6, host: 2.0, color: [1.0, 0.2, 0.25], css: '#ff3d4d', mimics: ['walker', 'spitter', 'skitter', 'skitter', 'brute', 'hollow', 'hollow', 'coilwick', 'slabback'] },
 ];
 
 // Chance that an ambient pedestrian is a disguised Mimic, by zone.
@@ -69,6 +70,12 @@ export const ENEMIES = {
   // setting), recover the time it lies grounded after a dive, tall its body over its base aloft.
   // Never a disguise, never in a Zone's ambient list. All start values.
   shrike: { name: 'Shrike', hp: 62, dmg: 17, speed: 7.4, r: 0.85, xp: 13, credits: 7, range: 15, windup: 1.1, cd: 3.6, recover: 2.4, tall: 1.3, flier: true },
+  coilwick: { name: 'Coilwick', hp: 28, dmg: 12, speed: 3.8, r: 0.42, xp: 8, credits: 4, range: 11, windup: 1.05, cd: 3.6, recover: 0.8 },
+  slabback: { name: 'Slabback', hp: 135, dmg: 15, speed: 3.2, r: 0.77, xp: 13, credits: 6, range: 2.1, windup: 0.95, cd: 2.4, recover: 1.25 },
+  buffer: { name: 'Buffer Ram', hp: 79, dmg: 10, speed: 4.5, r: 0.64, xp: 11, credits: 5, range: 2.1, windup: 0.85, cd: 2.8, recover: 1.15 },
+  rimepump: { name: 'Rime Pump', hp: 52, dmg: 8, speed: 3.3, r: 0.52, xp: 10, credits: 5, range: 15, windup: 0.85, cd: 3.7, recover: 0.7 },
+  bellows: { name: 'Bellows Ray', hp: 58, dmg: 15, speed: 6.5, r: 0.85, xp: 13, credits: 6, range: 9, windup: 0.95, cd: 5.5, recover: 2.8, tall: 1.4, flier: true },
+  spindle: { name: 'Spindle Kite', hp: 39, dmg: 7, speed: 7.5, r: 0.62, xp: 10, credits: 4, range: 3.1, windup: 0.85, cd: 4.5, recover: 2.5, tall: 1.2, flier: true },
   // Boss and boss parts (doc 22, B1)
   matron: { name: 'Matron of Hollows', hp: 3900, dmg: 22, speed: 3.4, r: 2.2, xp: 400, credits: 150, range: 7, windup: 1.4, cd: 3.2, poise: 320, boss: true },
   cyst: { name: 'Brood Cyst', hp: 220, dmg: 0, speed: 0, r: 1.3, xp: 12, credits: 0, range: 0, windup: 0, cd: 0, structure: true },
@@ -76,6 +83,10 @@ export const ENEMIES = {
   sac: { name: 'Brood Sac', hp: 70, dmg: 16, speed: 0, r: 0.9, xp: 2, credits: 0, range: 0, windup: 0, cd: 0, structure: true },
   dummy: { name: 'Target Dummy', hp: 120, dmg: 0, speed: 0, r: 0.5, xp: 0, credits: 0, range: 0, windup: 0, cd: 0, structure: true },
 };
+
+// Small swarm bodies, suicide forms, Titans and stationary targets do not roll affixes.
+export const ELITE_KINDS = new Set(['walker', 'spitter', 'skitter', 'brute', 'shrike', 'coilwick', 'slabback', 'buffer', 'rimepump', 'bellows', 'spindle']);
+export const SCAN_ELITE_CHANCE = 2 / 3;
 
 // ---- Elite affixes (doc 18, section 4) ----
 export const AFFIXES = {

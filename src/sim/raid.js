@@ -4,9 +4,9 @@
 import { Rng } from '../core/rng.js';
 import { clamp, angleDiff, dist } from '../core/math.js';
 import {
-  ZONES, TIERS, BANDS, ENEMIES, AFFIXES, AFFIX_IDS, CLASSES, ITEMS, RARITY, MIMIC_SHARE, stackStat, stackChance,
+  ZONES, TIERS, BANDS, ENEMIES, ELITE_KINDS, SCAN_ELITE_CHANCE, HOSTILE_CAP, AFFIXES, AFFIX_IDS, CLASSES, ITEMS, RARITY, MIMIC_SHARE, stackStat, stackChance,
   CLOCK_START, CLOCK_HOURS, RAID_SECONDS, SCAN_RANGE, SCAN_TIME, SCAN_COOLDOWN, PASSIVE_RANGE, EXTRACT_TIME, SUMMON_CAP,
-  ENEMY_HP, ENEMY_DMG, ELITE_HP, ELITE_DMG, POCKETS, PACK_CHANCE, BROKER_SHARE, CREDIT_CASH, CARRY_FREE_KG, CHEST, LOW_TOP,
+  ENEMY_HP, ENEMY_DMG, ELITE_HP, ELITE_DMG, POCKETS, PACK_CHANCE, BROKER_SHARE, CREDIT_CASH, CARRY_FREE_KG, CHEST,
   LATENTS, DRONE_FIND,
 } from './data.js';
 import { gearStats, rollGear, rollRunItem, rollSellable, worth, publicView, issuePack, packItem, droneCase } from './loot.js';
@@ -17,6 +17,9 @@ import { compileSkills } from './skill-build.js';
 import { raidXp, NO_TRAINING } from './progress.js';
 import { startBoss, updateBoss, bossDamaged, bossKilled, sacBurst, arenaClamp } from './boss.js';
 import { updateHorde, hordeStrike, titanTick, updateRunItems, levelChoices } from './horde.js';
+import { bodyEntry, clampElevation } from './gun.js';
+import { gunRaycast } from './gun-cover.js';
+import { flightPass, rosterStrike } from './roster.js';
 import { hunterBrain, assignRole, lurkerTick, flierTick, FLY, CHARGE_SPEED, CHARGE_TIME } from './behave.js';
 import { initCars, drive, carInteract, useCar, DRIVER_FIELD } from './cars.js';
 import { initDoors, updateDoors, doorInteract, completeDoor, takeKey, breakWindow, PASSABLE } from './doors.js';
@@ -32,18 +35,17 @@ import { controlHint, message } from '../i18n/index.js';
 const FIELD = 160;                       // flow field window, cells (1 m)
 export const DESCENT_REACH = 12;         // a clip-on descent line takes one drop of up to 12 m (doc 32)
 // Melee hostiles that must reach the operator's level before they can strike.
-const MELEE = new Set(['walker', 'mite', 'skitter', 'brute', 'titan', 'hollow']);
+const MELEE = new Set(['walker', 'mite', 'skitter', 'brute', 'titan', 'hollow', 'slabback', 'buffer']);
+const BRAWLERS = new Set(['walker', 'slabback', 'buffer']);
+const SHOT_WARNINGS = new Set(['spitter', 'lobber', 'rimepump', 'coilwick', 'bellows', 'spindle']);
 const SPAWN_COST = { walker: 6, spitter: 8, skitter: 7, brute: 20, hollow: 6 };
 const ZONE_RATE = [0, 1.0, 1.3, 1.7, 2.2];
 // Damage pipeline (doc 64, Package 1): gear may add at most +150% to a hit's pool; crits are x1.75.
 export const GEAR_CAP = 1.5, CRIT_MUL = 1.75;
 const ORDER_COL = [1, 0.72, 0.18], FRAGMENT_COL = [1, 0.35, 0.5];
 const VENOM_DRAIN = 1.5; // health a second per stack of the Matron's venom on the operator (start)
-// Lines of fire (doc 33, doc 64 Package 9), all start values: a round holding a lower aim height
-// falls at most HOLD_DIVE per metre it flies; no line rises or falls more than MAX_SLOPE per
-// metre; a beam is traced in STEP_FIRE steps; a touch snap looks SNAP_LANE either side of the
-// bearing. CHEST, LOW_TOP and MELEE_UP live in data.js.
-const HOLD_DIVE = 1.5, MAX_SLOPE = 3, STEP_FIRE = 0.25, SNAP_LANE = 0.9;
+// Legacy ground-only inputs settle onto the floor below a terrace. Device aim is a straight ray.
+const HOLD_DIVE = 1.5, STEP_FIRE = 0.25;
 const NO_INPUT = { mx: 0, mz: 0, aimX: 0, aimZ: 0, m1: false, m2: false, dodge: false, ult: false, scan: false, interact: false, quick1: false };
 
 export class Raid {
@@ -341,10 +343,7 @@ export class Raid {
     if (rule === 'post') return false;
     return rule === 'escort' || !this.sentryCovers(e);
   }
-  droneCovers(e) {
-    for (const s of this.summons) if (s.kind === 'drone' && dist(s.x, s.z, e.x, e.z) < s.shot.shotRange && this.world.hasLos(s.x, s.z, e.x, e.z)) return true;
-    return false;
-  }
+  droneCovers(e) { return this.summons.some((s) => s.kind === 'drone' && this.summonCovers(s, e)); }
   // Full resource, for Twinned. Venom has no meter: full means a host carrying every stack under the cloud's aim.
   resourceFull(input) {
     const p = this.player;
@@ -597,29 +596,14 @@ export class Raid {
   around(e) { return this.aloft(e) ? { y: e.ay } : null; }
   // A clear 3D line from a point at height y to the body's aim height.
   seesBody(x, z, y, e) { return this.world.hasLos(x, z, e.x, e.z, y, this.aimHeightOf(e)); }
-  // The vertical path of a line of fire from (x, z) at height y0 (doc 33): k, the rise per metre
-  // of a straight line, or hold, a lower height it settles onto. `at` is a body that automatic
-  // fire chose; otherwise the operator's aim decides. In the shoulder view (aim.line) the camera
-  // pitch drives it: the straight line through the point under the crosshair, on past it. In the
-  // tactical view the aim takes the height of what is under the cursor; down onto lower ground it
-  // holds that height, level or up it is the straight line. Nothing here turns the bearing.
-  lineOfFire(x, z, y0, at = null) {
-    let ax, az, ay, line = false;
-    if (at) { ax = at.x; az = at.z; ay = this.aimHeightOf(at); line = true; }
-    else {
-      const inp = this.lastInput || NO_INPUT;
-      ax = inp.aimX; az = inp.aimZ; line = !!inp.aimLine;
-      if (Number.isFinite(inp.aimY)) ay = inp.aimY;
-      else {
-        // No height given (a script, a test): the body nearest the aim point, else the floor there.
-        const tgt = this.nearestTarget(ax, az, 2.2, null) || this.enemies.find((e) => !e.dead && dist(e.x, e.z, ax, az) < 1.2);
-        ay = tgt ? this.aimHeightOf(tgt) : this.world.floorAt(ax, az) + CHEST;
-      }
-    }
-    const ad = Math.hypot(ax - x, az - z);
-    if (!(ad > 1.5)) return { k: 0 };
-    if (!line && ay < y0 - 0.05 && this.world.hasHeight) return { k: 0, hold: ay };
-    return { k: clamp((ay - y0) / ad, -MAX_SLOPE, MAX_SLOPE) };
+  // A deliberate shot takes its elevation from the sight point. Only an explicitly
+  // automatic attack supplies a body. A ground coordinate alone never raises the gun.
+  lineOfFire(x, z, y0, at = null, inp = this.lastInput || NO_INPUT) {
+    const ax = at ? at.x : inp.aimX, az = at ? at.z : inp.aimZ;
+    const explicit = at || Number.isFinite(inp.aimY);
+    const ay = at ? this.aimHeightOf(at) : explicit ? inp.aimY : this.world.floorAt(ax, az) + CHEST;
+    if (!explicit && ay < y0 - 0.05 && this.world.hasHeight) return { k: 0, hold: ay };
+    return { k: Math.tan(clampElevation(Math.atan2(ay - y0, Math.hypot(ax - x, az - z)))) };
   }
   // The height after a step of ds to (nx, nz) along a line of fire: the straight line, or holding
   // a lower height (down toward it, never under chest height over the ground ahead, and never up
@@ -635,10 +619,11 @@ export class Raid {
   // and the heights along it (every STEP_FIRE metres from the muzzle).
   traceFire(x, z, y0, dx, dz, range, at = null) {
     const f = this.lineOfFire(x, z, y0, at), w = this.world, ys = [y0];
+    range /= Math.hypot(1, f.k); // steps below measure horizontal distance
     let y = y0, s = 0;
     while (s < range) {
       const ds = Math.min(STEP_FIRE, range - s), x0 = x + dx * s, z0 = z + dz * s, x1 = x0 + dx * ds, z1 = z0 + dz * ds, y1 = this.stepFire(f, y, ds, x1, z1, x0, z0);
-      const t = w.raycast(x0, z0, x1, z1, y, y1, true, LOW_TOP);
+      const t = gunRaycast(w, x0, z0, x1, z1, y, y1);
       if (t < 1) { s += ds * t; ys.push(y + (y1 - y) * t); return { L: s, ys }; }
       s += ds; y = y1; ys.push(y);
     }
@@ -646,19 +631,6 @@ export class Raid {
   }
   // Height of a traced line of fire at distance s from its muzzle.
   fireY(tr, s) { const i = Math.max(0, s) / STEP_FIRE, k = Math.min(tr.ys.length - 2, Math.floor(i)); return k < 0 ? tr.ys[0] : tr.ys[k] + (tr.ys[k + 1] - tr.ys[k]) * Math.min(1, i - k); }
-  // Touch aim (doc 64 Package 9): the height of the nearest valid target along the bearing the
-  // stick set, within a narrow lane of it and in sight. The bearing is the player's.
-  snapAlong(x, z, dx, dz, range = 32) {
-    const l = Math.hypot(dx, dz) || 1, ux = dx / l, uz = dz / l, y0 = this.bodyY(this.player) + CHEST;
-    let best = null, bd = range;
-    for (const e of this.enemies) {
-      if (!this.isTarget(e)) continue;
-      const along = (e.x - x) * ux + (e.z - z) * uz;
-      if (along < 0.5 || along >= bd || Math.abs((e.x - x) * uz - (e.z - z) * ux) > e.r + SNAP_LANE) continue;
-      if (this.seesBody(x, z, y0, e)) { bd = along; best = e; }
-    }
-    return best ? { e: best, along: bd } : null;
-  }
   // ---- height (doc 64 Package 8) ----
   // The floor a body stands on, in metres; and whether two things are within reach of each
   // other's level (a hand, a blade, a pickup: 1.5 m, about three steps of a stair).
@@ -863,7 +835,7 @@ export class Raid {
     this.emit({ t: 'dmg', x: e.x, z: e.z, h: e.kind === 'matron' ? 4.5 : e.ay !== undefined ? e.ay - this.world.floorAt(e.x, e.z) + 1.2 * (e.scale || 1) : 2 * (e.scale || 1), amount, crit: !!o.crit, dot: !!o.dot, guard: guard > 0 });
     if (!o.dot && e.speed > 0) {
       // Impact: light bodies are shoved back and lose their wind-up; heavy ones barely move.
-      const pl = this.player, mass = e.kind === 'brute' ? 6 : e.kind === 'titan' || e.kind === 'matron' ? 30 : e.kind === 'lobber' ? 3 : e.kind === 'mite' ? 0.6 : e.elite ? 2.2 : e.flier ? 1.6 : 1;
+      const pl = this.player, mass = e.kind === 'slabback' || e.kind === 'brute' ? 6 : e.kind === 'buffer' ? 3 : e.kind === 'titan' || e.kind === 'matron' ? 30 : e.kind === 'lobber' ? 3 : e.kind === 'mite' ? 0.6 : e.elite ? 2.2 : e.flier ? 1.6 : 1;
       const kx = e.x - (o.fx ?? pl.x), kz = e.z - (o.fz ?? pl.z), kl = Math.hypot(kx, kz) || 1;
       const push = Math.min(9, 2 + (amount / e.maxHp) * 16) / mass * (o.crit ? 1.4 : 1);
       e.kx = (e.kx || 0) + kx / kl * push; e.kz = (e.kz || 0) + kz / kl * push;
@@ -883,9 +855,9 @@ export class Raid {
   // maximum health, Matron 3%, both start values) or the body is recovering or staggered; flanks
   // take full damage. It rings; it never reads as immunity. Returns the share of the hit it takes.
   frontGuard(e, amount, o) {
-    const heavy = e.kind === 'brute' ? 0.12 : e.kind === 'matron' ? 0.03 : 0;
+    const heavy = e.kind === 'slabback' ? 0.2 : e.kind === 'brute' ? 0.12 : e.kind === 'matron' ? 0.03 : 0;
     if (!heavy || amount > e.maxHp * heavy) return 0;
-    if (e.kind === 'brute' && (e.state !== 'hunt' || e.mode === 'recover')) return 0;
+    if ((e.kind === 'slabback' || e.kind === 'brute') && (e.state !== 'hunt' || e.mode === 'recover')) return 0;
     if (e.kind === 'matron' && e.staggerT > 0) return 0;
     const sx = o.fx ?? this.player.x, sz = o.fz ?? this.player.z;
     if (Math.abs(angleDiff(e.face, Math.atan2(sz - e.z, sx - e.x))) > Math.PI / 3) return 0;
@@ -894,7 +866,7 @@ export class Raid {
       this.emit({ t: 'ring', x: e.x + Math.cos(e.face) * e.r, z: e.z + Math.sin(e.face) * e.r, r: 1.3, col: [0.75, 0.82, 0.95], life: 0.2, k: 3 });
       this.sfx('clank', e.x, e.z);
     }
-    return 0.7;
+    return e.kind === 'slabback' ? 0.45 : 0.7;
   }
 
   // Remove the warning of an attack that was interrupted.
@@ -1116,7 +1088,7 @@ export class Raid {
   roost() {
     const p = this.player, w = this.world, n = w.n;
     let alive = 0;
-    for (const e of this.enemies) if (!e.dead && e.flier) alive++;
+    for (const e of this.enemies) if (!e.dead && e.kind === 'shrike') alive++;
     if (alive >= 3 || !w.perches || !w.perches.length) return 0;
     const bx = clamp(Math.floor(p.x / 100), 0, n - 1), bz = clamp(Math.floor(p.z / 100), 0, n - 1), cands = [];
     for (let z = Math.max(0, bz - 1); z <= Math.min(n - 1, bz + 1); z++) {
@@ -1131,24 +1103,27 @@ export class Raid {
     const want = Math.min(cands.length, 3 - alive, this.rSpawn.chance(0.5) ? 2 : 1);
     for (let i = 0; i < want; i++) {
       const k = cands.splice(this.rSpawn.int(cands.length), 1)[0];
-      const elite = this.rSpawn.chance(this.eliteShare(w.zoneAt(k.x, k.z)) * 0.5) ? this.rollAffixes() : null;
+      const elite = this.rSpawn.chance(this.eliteShare(w.zoneAt(k.x, k.z)) * 0.5) ? this.rollAffixes(false, k) : null;
       this.spawnEnemy('shrike', k.x, k.z, { perch: k, elite });
       made++;
     }
     return made;
   }
 
-  rollAffixes(two = false) {
-    const ids = this.rSpawn.shuffle(AFFIX_IDS.slice());
-    // One affix until NL 0.5, then up to two (doc 18, section 4).
-    const n = two || (this.nl >= 0.5 && this.rSpawn.chance(0.5)) ? 2 : 1;
-    return ids.slice(0, n);
+  rollAffixes(two = false, at = this.player) {
+    const zone = this.world.zoneAt(at.x, at.z), sector = this.sectorLevel(at.x, at.z);
+    // Guaranteed second in Hot and Core. Fractional pressure is the chance of one more
+    // distinct affix; higher pressure never reduces the count for the same roll.
+    const weight = (zone >= 3 ? 1 : 0) + (zone === 4 ? 0.35 : 0) + (sector >= 3 ? 0.4 : 0) + (this.nl >= 0.5 ? 0.5 : 0);
+    const extra = Math.floor(weight) + (this.rSpawn.chance(weight % 1) ? 1 : 0);
+    const n = Math.min(3, Math.max(two ? 2 : 1, 1 + extra));
+    return this.rSpawn.shuffle(AFFIX_IDS.slice()).slice(0, n);
   }
   makeElite(e, affixes) {
     e.elite = affixes;
-    e.maxHp *= ELITE_HP; e.hp = e.maxHp; e.dmg *= ELITE_DMG; e.scale = 1.25; e.r *= 1.2; e.xp *= 4; e.credits *= 4;
+    e.maxHp *= ELITE_HP; e.hp *= ELITE_HP; e.dmg *= ELITE_DMG; e.scale = 1.25; e.r *= 1.2; e.xp *= 4; e.credits *= 4;
     if (affixes.includes('armored')) e.plate = e.maxHp * 0.2;
-    e.affT = this.rAi.range(2, 5);
+    e.affT = this.rAi.range(2, 5); e.hiveT = e.affT;
   }
   eliteShare(zone) { return ZONES[zone].elite + 0.12 * this.nl + this.T.elite; }
 
@@ -1156,7 +1131,12 @@ export class Raid {
     const out = [];
     for (const k of kinds) {
       const spot = this.world.randomFree(this.rSpawn, cx, cz, 0, o.spread ?? 5, 0.7) || { x: cx, z: cz };
-      const elite = o.elite && out.length === 0 ? o.elite : (!o.noElite && ['walker', 'spitter', 'skitter', 'brute', 'shrike'].includes(k) && this.rSpawn.chance(this.eliteShare(this.world.zoneAt(cx, cz)) * (this.sectorLevel(cx, cz) >= 3 ? OPS.ELITE_L3 : 1)) ? this.rollAffixes().slice(0, this.sectorLevel(cx, cz) >= 3 ? 1 : 2) : null);
+      const guaranteed = o.elite && out.length === 0;
+      const share = this.eliteShare(this.world.zoneAt(spot.x, spot.z)) * (this.sectorLevel(spot.x, spot.z) >= 3 ? OPS.ELITE_L3 : 1);
+      let elite = null;
+      if (ELITE_KINDS.has(k) && (guaranteed || (!o.noElite && this.rSpawn.chance(share)))) {
+        elite = guaranteed && Array.isArray(o.elite) ? o.elite : this.rollAffixes(guaranteed && o.twoAffixes, spot);
+      }
       const e = this.spawnEnemy(k, spot.x, spot.z, { state: o.state || 'revealing', elite, group: o.group });
       if (e.state === 'revealing') e.revealT = 0.6;
       out.push(e);
@@ -1239,15 +1219,19 @@ export class Raid {
     if (i >= 0) this.summons.splice(i, 1);
     this.emit({ t: 'pickup', x: s.x, z: s.z, col: [0.6, 0.6, 0.7] });
   }
-  // A sentry covers a body inside its range and lane, in sight.
-  sentryCovers(e) {
-    for (const s of this.summons) {
-      if (s.kind !== 'sentry' || dist(s.x, s.z, e.x, e.z) >= s.shot.shotRange) continue;
-      if (Math.abs(angleDiff(s.lane, Math.atan2(e.z - s.z, e.x - s.x))) <= s.shot.halfArc && this.world.hasLos(s.x, s.z, e.x, e.z)) return true;
-    }
-    return false;
+  // Acquisition and Order coverage use the same muzzle, lane, elevation and cover.
+  summonLine(s, e) {
+    const y = this.summonGunY(s), dx = e.x - s.x, dz = e.z - s.z, dy = this.aimHeightOf(e) - y;
+    const bearing = Math.atan2(dz, dx), length = Math.hypot(dx, dy, dz);
+    if (length >= s.shot.shotRange || (s.lane !== null && Math.abs(angleDiff(s.lane, bearing)) > s.shot.halfArc)) return null;
+    const angle = clampElevation(Math.atan2(dy, Math.hypot(dx, dz))), reach = length * Math.cos(angle);
+    const vx = reach * Math.cos(bearing), vy = length * Math.sin(angle), vz = reach * Math.sin(bearing);
+    const [bottom, top] = this.bodySpan(e), end = bodyEntry(s.x, y, s.z, vx, vy, vz, e, e.r, bottom, top, 0, 1);
+    if (!Number.isFinite(end) || gunRaycast(this.world, s.x, s.z, s.x + vx * end, s.z + vz * end, y, y + vy * end) < 1) return null;
+    return { y, vx, vy, vz, end };
   }
-
+  summonCovers(s, e) { return !!this.summonLine(s, e); }
+  sentryCovers(e) { return this.summons.some((s) => s.kind === 'sentry' && this.summonCovers(s, e)); }
   // Loud events raise Awareness on nearby disguised Mimics and scare civilians.
   noise(x, z, r) {
     if (hasCurse(this, 'loud')) r *= 1.5;
@@ -1391,6 +1375,11 @@ export class Raid {
       } else p.moving = false;
       p.stillT = p.moving || p.dash ? 0 : (p.stillT || 0) + dt;   // Braced Grip reads how long the operator has stood
     }
+    if (p.shove && !this.driving) {
+      const step = Math.min(dt, p.shove.t);
+      p.x += p.shove.vx * step; p.z += p.shove.vz * step;
+      if ((p.shove.t -= step) <= 0) p.shove = null;
+    }
     if (!this.driving) w.resolveCircle(p, p.r);
     // Stepping off a drop cell (doc 64 Package 8): the landing costs health.
     if (!this.driving && p.fell > 0) this.fall(p.fell);
@@ -1489,10 +1478,15 @@ export class Raid {
     this.scanFx = { x: p.x, z: p.z, t: 0 };
     this.sfx('scan');
     ordersOnScan(this);
-    let links = 0, humans = 0;
+    let links = 0, humans = 0, promoted = 0;
     for (const e of this.enemies) {
       if (e.dead || dist(e.x, e.z, p.x, p.z) > SCAN_RANGE) continue;
       if (e.isMimic) {
+        // An outlined hostile Mimic can harden under its disguise; the pulse never breaks its cover.
+        if (!e.elite && !e.untargetable && e.decoyT === undefined && ELITE_KINDS.has(e.kind) &&
+            (this.isHostile(e) || e.state === 'disguised' || e.state === 'suspicious' || e.state === 'flee') && this.rSpawn.chance(SCAN_ELITE_CHANCE)) {
+          this.makeElite(e, this.rollAffixes(false, e)); promoted++;
+        }
         e.outlineT = SCAN_TIME + (tracer ? 4 : 0);
         if (e.state === 'disguised' || e.state === 'suspicious') { e.linkT = SCAN_TIME; links++; }
       } else { e.humanT = SCAN_TIME; humans++; }
@@ -1507,7 +1501,7 @@ export class Raid {
         }
       }
     }
-    this.emit({ t: 'scan', links, humans, hosts });
+    this.emit({ t: 'scan', links, humans, hosts, promoted });
     if (this.boss) this.boss.scanned = true;
   }
 
@@ -1595,8 +1589,8 @@ export class Raid {
     for (const e of this.enemies) {
       if (e.dead || e.state !== 'hunt') continue;
       // A Shrike holds its dive token from the flare to the landing.
-      if (e.flier) { if (e.windupT > 0 || e.mode === 'dive') divers++; continue; }
-      if (e.windupT > 0) { if (e.kind === 'mite') pouncers++; else if (e.kind === 'mote') motes++; else if (e.kind === 'walker' || e.kind === 'brute' || e.kind === 'titan') attackers++; }
+      if (e.kind === 'shrike') { if (e.windupT > 0 || e.mode === 'dive') divers++; continue; }
+      if (e.windupT > 0) { if (e.kind === 'mite') pouncers++; else if (e.kind === 'mote') motes++; else if (BRAWLERS.has(e.kind) || e.kind === 'brute' || e.kind === 'titan') attackers++; }
     }
     this.attackers = attackers; this.pouncers = pouncers; this.chargingMotes = motes; this.divers = divers;
     const list = this.enemies;
@@ -1689,7 +1683,7 @@ export class Raid {
     // Shot budget: enemy projectiles in the air plus shells and spits being wound up.
     let shots = 0;
     for (const pr of this.projectiles) if (pr.owner === 'enemy') shots++;
-    for (const e of list) if (!e.dead && e.windupT > 0 && (e.kind === 'spitter' || e.kind === 'lobber')) shots++;
+    for (const e of list) if (!e.dead && e.windupT > 0 && SHOT_WARNINGS.has(e.kind)) shots++;
     this.enemyShots = shots;
     // Separation between hunters so packs do not stack on one point.
     for (let i = 0; i < list.length; i++) {
@@ -1727,8 +1721,12 @@ export class Raid {
     if (e.kind === 'titan') titanTick(this, e, dt, d);
     e.farT = 0;
     if (e.elite) this.updateAffixes(e, dt, d);
-    // A Shrike flies its own way: no flow field, no step rule, no doors (behave.js flierTick).
-    if (e.flier) { flierTick(this, e, dt, dx, dz, d); return; }
+    // Flight follows open air, without the ground flow field, stair rules or door interactions.
+    if (e.flier) {
+      if (e.kind === 'shrike') flierTick(this, e, dt, dx, dz, d);
+      else flightPass(this, e, dt, d);
+      return;
+    }
     const nx = d > 0.01 ? dx / d : 1, nz = d > 0.01 ? dz / d : 0;
     const faceP = () => { e.face += angleDiff(e.face, Math.atan2(dz, dx)) * Math.min(1, dt * 9); };
 
@@ -1796,9 +1794,12 @@ export class Raid {
         e.leap = { vx: Math.cos(e.atkAngle) * 15, vz: Math.sin(e.atkAngle) * 15, t: 0.28, hit: false };
         e.face = e.atkAngle;
         break;
-      case 'walker':
+      case 'buffer': case 'slabback': case 'walker':
         this.emit({ t: 'slash', x: e.x, z: e.z, r: 2.2 * e.scale, half: 0.8, angle: e.face, col: [1, 0.2, 0.5] });
-        if (d < 2.5 * e.scale + p.r && Math.abs(angleDiff(e.atkAngle ?? e.face, Math.atan2(p.z - e.z, p.x - e.x))) < 0.8) { if (this.damagePlayer(e.dmg, e.x, e.z)) this.leech(e, e.dmg); }
+        if (d < 2.5 * e.scale + p.r && Math.abs(angleDiff(e.atkAngle ?? e.face, Math.atan2(p.z - e.z, p.x - e.x))) < 0.8 && this.damagePlayer(e.dmg, e.x, e.z)) {
+          this.leech(e, e.dmg);
+          if (e.kind === 'buffer' && e.decoyT === undefined) p.shove = { vx: Math.cos(e.atkAngle) * 9, vz: Math.sin(e.atkAngle) * 9, t: 0.24 };
+        }
         break;
       case 'brute': case 'titan': {
         const r = e.kind === 'titan' ? 8 : 4.8 * e.scale;
@@ -1829,6 +1830,7 @@ export class Raid {
         this.killEnemy(e);
         break;
       }
+      case 'coilwick': case 'rimepump': rosterStrike(this, e); break;
       default: hordeStrike(this, e, d); break;
     }
   }
@@ -1841,8 +1843,7 @@ export class Raid {
       if (e.trailT <= 0 && e.moving !== undefined && !this.aloft(e)) { e.trailT = 0.45; this.addArea({ kind: 'fire', x: e.x, z: e.z, r: 1.3, life: 2.4, col: AFFIXES.blazing.color, owner: 'enemy', dps: e.dmg * 0.55 }); }
     }
     e.affT -= dt;
-    if (e.affT > 0) return;
-    if (e.elite.includes('voltaic') && d < 26) {
+    if (e.affT <= 0 && e.elite.includes('voltaic') && d < 26) {
       // Three seeking arc orbs after a one second spark (doc 18).
       const spark = this.warn(1);
       this.emit({ t: 'ring', x: e.x, z: e.z, r: 3, col: AFFIXES.voltaic.color, life: spark, k: 3 });
@@ -1855,16 +1856,21 @@ export class Raid {
         }
       });
       e.affT = 6;
-    } else if (e.elite.includes('hivebound') && e.hiveKids < 6) {
-      for (let k = 0; k < 2; k++) {
+    }
+    // A three-affix elite can have both clocks: firing orbs must not starve its brood.
+    e.hiveT -= dt;
+    if (e.hiveT <= 0 && e.elite.includes('hivebound') && e.hiveKids < 6) {
+      const count = Math.min(2, 6 - e.hiveKids, HOSTILE_CAP - this.hostileCount());
+      if (count <= 0) { e.hiveT = 1; return; }
+      for (let k = 0; k < count; k++) {
         const s = this.world.randomFree(this.rSpawn, e.x, e.z, 1, 3, 0.6) || e;
         const kid = this.spawnEnemy('walker', s.x, s.z, { state: 'revealing' });
         kid.revealT = 0.5; kid.xp = 2; kid.credits = 1;
         e.hiveKids++;
       }
       this.emit({ t: 'ring', x: e.x, z: e.z, r: 3, col: AFFIXES.hivebound.color, k: 3 });
-      e.affT = 10;
-    } else e.affT = 2;
+      e.hiveT = 10;
+    }
   }
 
   // ---- projectiles ----
@@ -1873,7 +1879,13 @@ export class Raid {
   // placed beyond a target down on the quay still meets it at chest height. o.at: the body an
   // automatic weapon chose. Range and speed are along the line, so a round fired up climbs.
   fireBullet(x, z, dx, dz, o) {
-    const sp = o.speed || 85, y = this.bodyY(this.player) + CHEST, f = this.lineOfFire(x, z, y, o.at || null), h = sp / Math.hypot(1, f.k);
+    const sp = o.speed || 85, breech = this.bodyY(this.player) + CHEST, f = this.lineOfFire(x, z, breech, o.at), h = sp / Math.hypot(1, f.k);
+    const reach = (o.barrel || 0) * h / sp;
+    // Pull the muzzle back if the barrel would protrude through nearby cover.
+    const tip = reach && reach * Math.max(0, gunRaycast(this.world, x, z, x + dx * reach, z + dz * reach, breech, breech + reach * f.k) - 0.001);
+    x += dx * tip; z += dz * tip;
+    const y = breech + tip * f.k;
+    if (o.flash) this.emit({ t: 'muzzle', x, y, z, elevation: Math.atan(f.k) });
     const pr = {
       id: this.nextId++, kind: o.kind || 'bullet', owner: 'player', x, z, y, vx: dx * h, vz: dz * h, vy: f.k * h, k: f.k, life: (o.range || 45) / sp,
       dmg: o.dmg, type: o.type || 'ballistic', r: o.r || 0.25, col: o.col || [1, 0.85, 0.55], size: o.size || 0.5, pierce: (o.pierce || 0) + (o.kind ? 0 : this.player.pierce + 1), onHit: o.onHit || null, hitIds: null,
@@ -1923,7 +1935,7 @@ export class Raid {
           pr.vx = Math.cos(na) * sp; pr.vz = Math.sin(na) * sp;
           if (w.hasHeight) pr.vy = clamp(this.bodyY(p) + 1.4 - pr.y, -3, 3) * 2;
         }
-        const nx = pr.x + pr.vx * dt, nz = pr.z + pr.vz * dt;
+        const travel = Math.min(dt, pr.life), nx = pr.x + pr.vx * travel, nz = pr.z + pr.vz * travel;
         // A round carries its height (doc 64 Package 8): the ground and a terrace face stop it.
         // The operator's rounds always do, on flat ground too (a flier is in the air), and a low
         // obstacle stops them below LOW_TOP: a parapet catches a low shot, a level one passes.
@@ -1931,21 +1943,20 @@ export class Raid {
         let ny = pr.y;
         if (mine) {
           ny = this.stepFire(pr, pr.y, Math.hypot(nx - pr.x, nz - pr.z), nx, nz, pr.x, pr.z);
-          pr.vy = (ny - pr.y) / dt; // drawn as it moves; the line of fire, not this, steers it
-        } else if (H) ny = pr.y + (pr.vy || 0) * dt;
-        const tWall = vert ? w.raycast(pr.x, pr.z, nx, nz, pr.y, ny, true, mine ? LOW_TOP : 0) : w.raycast(pr.x, pr.z, nx, nz);
+          pr.vy = (ny - pr.y) / (travel || dt); // drawn as it moves; the line of fire, not this, steers it
+        } else if (H) ny = pr.y + (pr.vy || 0) * travel;
+        const tWall = mine ? gunRaycast(w, pr.x, pr.z, nx, nz, pr.y, ny) : vert ? w.raycast(pr.x, pr.z, nx, nz, pr.y, ny) : w.raycast(pr.x, pr.z, nx, nz);
         const ex = pr.x + (nx - pr.x) * tWall, ez = pr.z + (nz - pr.z) * tWall, ey = pr.y + (ny - pr.y) * tWall;
         // Height of the round at fraction t of this step, and whether that is inside a body.
         const inBody = (b, t) => { if (!vert && b.ay === undefined) return true; const y = pr.y + (ey - pr.y) * t, s = this.bodySpan(b); return y >= s[0] && y <= s[1]; };
         if (pr.owner === 'player') {
           // Segment against every living body in the path, nearest first.
-          const sx = ex - pr.x, sz = ez - pr.z, sl2 = sx * sx + sz * sz || 1e-6;
           let hits = null;
           for (const e of this.enemies) {
-            if (e.dead || e.untargetable || (pr.hitIds && pr.hitIds.has(e.id))) continue;
-            const t = clamp(((e.x - pr.x) * sx + (e.z - pr.z) * sz) / sl2, 0, 1);
-            const cx = pr.x + sx * t - e.x, cz = pr.z + sz * t - e.z, rr = e.r + pr.r;
-            if (cx * cx + cz * cz <= rr * rr && inBody(e, t)) (hits || (hits = [])).push([t, e]);
+            if (e.dead || e.untargetable || pr.hitIds?.has(e.id)) continue;
+            const span = this.bodySpan(e);
+            const t = bodyEntry(pr.x, pr.y, pr.z, nx - pr.x, ny - pr.y, nz - pr.z, e, e.r + pr.r, span[0], span[1], 0, tWall);
+            if (Number.isFinite(t) && (tWall === 1 || t < tWall)) (hits || (hits = [])).push([t, e]);
           }
           if (hits) {
             hits.sort((a, b) => a[0] - b[0]);
@@ -1965,7 +1976,11 @@ export class Raid {
           const t = clamp(((p.x - pr.x) * sx + (p.z - pr.z) * sz) / sl2, 0, 1);
           const cx = pr.x + sx * t - p.x, cz = pr.z + sz * t - p.z, rr = p.r + pr.r;
           if (cx * cx + cz * cz <= rr * rr && inBody(p, t)) {
-            if (this.damagePlayer(pr.dmg, pr.x, pr.z)) { dead = true; if (pr.pool) this.addArea({ kind: 'pool', x: p.x, z: p.z, r: 2.1, life: 4, col: [0.5, 1, 0.2], owner: 'enemy', dps: pr.dmg * 0.45 }); }
+            if (this.damagePlayer(pr.dmg, pr.x, pr.z)) {
+              dead = true;
+              if (pr.slow) { p.slowT = Math.max(p.slowT, pr.slow); this.leech(pr.src, pr.dmg); }
+              if (pr.pool) this.addArea({ kind: 'pool', x: p.x, z: p.z, r: 2.1, life: 4, col: [0.5, 1, 0.2], owner: 'enemy', dps: pr.dmg * 0.45 });
+            }
           }
         }
         pr.x = ex; pr.z = ez;
@@ -2026,20 +2041,26 @@ export class Raid {
       }
       // A sentry holds its lane: range 18 m, 0.9 rad either side of its facing. Drones have no lane,
       // and answer an Order only when no sentry covers it.
-      // They aim in three dimensions (doc 64 Package 9): a body aloft is in range by its true
-      // distance from the gun, and only with a clear line to its height. Ground bodies as before.
-      const gy = this.summonGunY(s);
-      const inLane = (e) => (s.lane === null || Math.abs(angleDiff(s.lane, Math.atan2(e.z - s.z, e.x - s.x))) <= s.shot.halfArc)
-        && (!this.aloft(e) || Math.hypot(e.x - s.x, this.aimHeightOf(e) - gy, e.z - s.z) < range);
+      const inLane = (e) => this.summonCovers(s, e);
       const answers = (e) => this.answersOrder(s, e);
       // Priority: an Order it answers, then a Mark, then the nearest (doc 18, Summoner kit).
-      const tgt = this.nearestTarget(s.x, s.z, range, (e) => inLane(e) && answers(e), true, gy)
-        || this.nearestTarget(s.x, s.z, range, (e) => inLane(e) && e.st.markT > 0, true, gy) || this.nearestTarget(s.x, s.z, range, inLane, true, gy);
+      let tgt = this.nearestTarget(s.x, s.z, range, (e) => answers(e) && inLane(e))
+        || this.nearestTarget(s.x, s.z, range, (e) => e.st.markT > 0 && inLane(e)) || this.nearestTarget(s.x, s.z, range, inLane);
       if (!tgt) { s.cd = 0.15; continue; }
-      s.face = Math.atan2(tgt.z - s.z, tgt.x - s.x);
+      const { y, vx, vy, vz, end } = this.summonLine(s, tgt);
+      s.face = Math.atan2(vz, vx); s.elevation = Math.atan2(vy, Math.hypot(vx, vz));
       s.cd = s.shot.shotInterval;
+      // The selected lane does not bend around another body. As with other automatic
+      // fire, figures that still look human never take the shot.
+      let contact = end;
+      for (const e of this.enemies) {
+        if (e === tgt || !this.isTarget(e)) continue;
+        const [bottom, top] = this.bodySpan(e);
+        const t = bodyEntry(s.x, y, s.z, vx, vy, vz, e, e.r, bottom, top, 0, contact);
+        if (t < contact) { contact = t; tgt = e; }
+      }
       const col = CLASSES[p.classId].color;
-      this.emit({ t: 'tracer', x: s.x, y: gy, z: s.z, x2: tgt.x, y2: this.aimHeightOf(tgt), z2: tgt.z, col, life: 0.06, w: 0.05, k: 4 });
+      this.emit({ t: 'tracer', x: s.x, y, z: s.z, x2: s.x + vx * contact, y2: y + vy * contact, z2: s.z + vz * contact, target: tgt.id, col, life: 0.06, w: 0.05, k: 4 });
       this.sfx('sentry', s.x, s.z);
       // A Mark or an answered Order gives +40%, read at contact. The Mark is a Brand and is consumed;
       // only the Order also bursts, and only for its first shot.
@@ -2536,7 +2557,7 @@ export class Raid {
         const kinds = [];
         for (let i = 0; i < 7; i++) kinds.push(this.rSpawn.pick(zm));
         this.spawnPack(poi.x, poi.z + 5, kinds, { state: 'revealing', spread: 9, group: g, noElite: true });
-        this.spawnPack(poi.x, poi.z - 5, ['brute'], { state: 'revealing', spread: 3, group: g, elite: this.rollAffixes() });
+        this.spawnPack(poi.x, poi.z - 5, ['brute'], { state: 'revealing', spread: 3, group: g, elite: true });
       } else if (st.active && this.groups[`nest${poi.id}`].alive <= 0) {
         st.used = true; st.active = false;
         this.toast('Nest cleared', '#ff8ac0', 'complete');

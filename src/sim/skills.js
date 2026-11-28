@@ -50,14 +50,14 @@ function burstRifle(raid, p, _input, params) {
       const a = p.face + raid.rCombat.range(-params.spread, params.spread);
       const dx = Math.cos(a), dz = Math.sin(a);
       let landed = false; // a round counts once toward a cell, however many bodies it passes through
-      raid.fireBullet(p.x + dx * 0.9, p.z + dz * 0.9, dx, dz, {
+      raid.fireBullet(p.x, p.z, dx, dz, {
+        barrel: 0.9, flash: true,
         dmg: params.damage, range: params.range,
         onHit: (e, valid) => {
           if (raid.isTarget(e)) { e.st.supp = Math.min(params.brandCap, e.st.supp + 1); e.st.suppT = params.brandTime; }
           if (valid && !landed) { landed = true; raid.cellRounds(1); }
         },
       });
-      raid.emit({ t: 'muzzle', x: p.x + dx, z: p.z + dz });
       raid.sfx('shot');
     });
   }
@@ -175,14 +175,14 @@ export function tickBarrage(raid, p, dt) {
     // Barrage aims itself, so its rounds pass by anyone who looks human. Painting Barrage (tree)
     // also has them paint Suppression, after the burst check.
     const paint = !!raid.skillBuild.rules.barragePaint, m1 = raid.skillBuild.slots.m1.params;
-    raid.fireBullet(p.x + dx * 0.9, p.z + dz * 0.9, dx, dz, {
+    raid.fireBullet(p.x, p.z, dx, dz, {
+      barrel: 0.9, flash: true,
       dmg: params.damage, range: params.range, col: [1, 0.7, 0.35], aimed: false, pierce: params.pierce, at: tgt,
       onHit: c.bursts > 0 || paint ? (e, valid) => {
         if (c.bursts > 0 && valid && e.st.supp > 0) { c.bursts--; markBurst(raid, e, e.st.supp, params); }
         if (paint && valid && raid.isTarget(e)) { e.st.supp = Math.min(m1.brandCap, e.st.supp + 1); e.st.suppT = m1.brandTime; }
       } : null,
     });
-    raid.emit({ t: 'muzzle', x: p.x + dx, z: p.z + dz });
     raid.sfx('shot');
   }
   raid.noise(p.x, p.z, params.noise);
@@ -473,7 +473,8 @@ export function witherCloudArea(raid, x, z, r, life, dps, params, o = {}) {
 function toxicSpit(raid, p, _input, params) {
   p.cd.m1 = params.interval;
   const a = p.face + raid.rCombat.range(-params.spread, params.spread), dx = Math.cos(a), dz = Math.sin(a);
-  raid.fireBullet(p.x + dx * 0.8, p.z + dz * 0.8, dx, dz, {
+  raid.fireBullet(p.x, p.z, dx, dz, {
+    barrel: 0.8,
     kind: 'tox', speed: params.speed, range: params.range, dmg: params.damage, r: params.radius, col: TOX, size: 0.55,
     onHit: (e) => {
       if (!raid.isTarget(e)) return;

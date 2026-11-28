@@ -7,7 +7,6 @@ export class TouchControls {
     this.taps = new Set();
     this.move = { x: 0, y: 0 };
     this.aim = { x: 0, y: 0 };
-    this.direction = { x: 0, y: -1 };
     root.addEventListener('pointerdown', (e) => {
       const el = e.target.closest('[data-stick], [data-action]');
       if (this.blocked || e.pointerType === 'mouse' || !el || this.owners.has(el) || e.button !== 0) return;
@@ -42,7 +41,6 @@ export class TouchControls {
     v.y = len < 0.12 ? 0 : dy / Math.max(1, len);
     el.style.setProperty('--dx', `${v.x * radius}px`);
     el.style.setProperty('--dy', `${v.y * radius}px`);
-    if (el.dataset.stick === 'aim' && len >= 0.12) this.direction = { x: dx / len, y: dy / len };
   }
   release(el, cancelled) {
     const id = this.owners.get(el);

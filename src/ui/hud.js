@@ -1,7 +1,7 @@
 // Raid HUD (doc 12). Reads simulation state and events; never writes them, except for
 // answering a pending choice through raid.pickChoice and the bag screen's raid.bag* actions.
 
-import { CLASSES, ZONES, BANDS, ITEMS, RARITY, ENEMIES, AFFIXES, TIERS } from '../sim/data.js';
+import { CLASSES, ZONES, BANDS, ITEMS, RARITY, ENEMIES, AFFIXES, TIERS, CHEST } from '../sim/data.js';
 import { CLASS_RESOURCE } from '../sim/skill-data.js';
 import { HUD_ATLASES, icon, drawSignal } from './icons.js';
 import { assetUrl } from '../asset-source.js';
@@ -134,7 +134,7 @@ export class Hud {
     const cls = CLASSES[this.raid.player.classId];
     this.tipBuild = this.raid.skillBuild;
     this.skillDefs.forEach((d, i) => {
-      const sk = cls.skills[i] || { name: 'Scan Pulse', desc: 'Reveals Mimics through walls for 4 s and opens a Resonance Link to each: they sense you back.', cd: 8 };
+      const sk = cls.skills[i] || { name: 'Scan Pulse', desc: 'Outlines Mimics through walls for 4 s. Linked disguises sense you back. Each eligible Mimic caught has a two-in-three chance to become elite.', cd: 8 };
       const params = this.tipBuild.slots[d.slot]?.params || sk;
       const cooldown = params.cd ? ` · ${t('{seconds}s cooldown', { seconds: Number(params.cd.toFixed(2)) })}` : '';
       this.tips[`skill-${d.slot}`] = `<div class="tipName" style="color:${d.slot === 'scan' ? 'var(--sense)' : cls.css}">${t(sk.name)}</div><div class="tipType">${t(['Basic', 'Core', 'Evade', 'Ultimate', 'Sense Rig'][i])}<span class="keyDesktop"> · ${d.k}</span>${cooldown}</div><div class="tipBody">${t(sk.desc)}</div>`;
@@ -203,7 +203,7 @@ export class Hud {
           break;
         }
         case 'relay': this.relayQ.push(e.text); if (this.relayQ.length > 2) this.relayQ.shift(); this.relayT = Math.min(this.relayT, 1.2); break;
-        case 'scan': this.toast('var(--sense)', () => `${icon('scan')} ${t('Scan: {count} link{plural} opened', { count: e.links, plural: e.links === 1 ? '' : 's' })}${e.humans ? t(', {count} human', { count: e.humans }) : ''}${e.hosts ? t(', {count} Host', { count: e.hosts }) : ''}`); break;
+        case 'scan': this.toast('var(--sense)', () => `${icon('scan')} ${t('Scan: {count} link{plural} opened', { count: e.links, plural: e.links === 1 ? '' : 's' })}${e.humans ? t(', {count} human', { count: e.humans }) : ''}${e.hosts ? t(', {count} Host', { count: e.hosts }) : ''}${e.promoted ? t(' · New elites: {count}', { count: e.promoted }) : ''}`); break;
         case 'skill': { const s = this.skillEls.find((k) => k.slot === e.slot); if (s) { s.el.classList.remove('flash'); void s.el.offsetWidth; s.el.classList.add('flash'); } break; }
         case 'choice': this.openChoice(); break;
         case 'cell': this.gainT = 0.4; break;
@@ -305,7 +305,7 @@ export class Hud {
     // ---- DOM ----
     this.root.classList.toggle('driving', !!raid.driving);
     this.set('moveStickLabel', 'text', t(raid.driving ? 'Drive' : 'Move'));
-    this.set('lookStickLabel', 'text', t(raid.driving ? 'Look' : 'Aim / Fire'));
+    this.set('lookStickLabel', 'text', t(raid.driving ? 'Look' : 'Aim'));
     this.set('clockTime', 'text', raid.mode === 'raid' ? fmtClock(raid.clock) : t('TRAINING'));
     this.set('clockBand', 'text', raid.mode === 'raid' ? upper(BANDS[raid.band].name) : t('ANNEX'));
     this.set('nightFill', 'width', `${(raid.nl * 100).toFixed(1)}%`);
@@ -438,7 +438,7 @@ export class Hud {
       this.set('bossPoiseFill', 'width', `${B.e.staggerT > 0 ? 100 : (clamp(B.poise / (B.e.maxHp * 0.07), 0, 1) * 100).toFixed(0)}%`);
       this.set('bossHint', 'text', t(B.e.staggerT > 0 ? 'STAGGERED' : B.hint));
     }
-    this.set('camHint', 'text', t(raid.mode === 'hub' ? '[WASD] walk · [E] talk · [V] view · [Esc] settings' : cam.shoulder ? '[V] top-down view' : '[V] shoulder view · [wheel] zoom · [M] map · [Tab] bag'));
+    this.set('camHint', 'text', t(raid.mode === 'hub' ? '[WASD] walk · [E] talk · [V] view · [Esc] settings' : cam.shoulder ? '[V] top-down view · [arrows] look' : '[V] shoulder view · [wheel] zoom · [M] map · [Tab] bag'));
     // Minimap (10 Hz is plenty).
     this.miniT = (this.miniT || 0) - dt;
     if (this.miniT <= 0) {
@@ -595,6 +595,14 @@ export class Hud {
         if (e.winded && e.mode === 'recover') { g.font = '700 11px ui-sans-serif, system-ui'; g.fillStyle = '#ffd76a'; g.fillText(upper('Overextended'), x, y - (e.elite ? 26 : 13)); }
         // A Shrike down on the paving after its dive: the opening to cut it.
         if (e.flier && e.mode === 'grounded') { g.font = '700 11px ui-sans-serif, system-ui'; g.fillStyle = '#ffd76a'; g.fillText(upper('Grounded'), x, y - (e.elite ? 26 : 13)); }
+        if (e.flier && e.mode !== 'grounded') {
+          const agl = Math.max(0, e.ay - raid.world.floorAt(e.x, e.z));
+          const label = `↥ ${agl.toFixed(1)} m`, yy = y - (e.elite ? 26 : 13);
+          g.font = '600 11px ui-monospace, monospace';
+          const width = g.measureText(label).width + 8;
+          g.fillStyle = 'rgba(8,14,18,0.82)'; g.fillRect(x - width / 2, yy - 7, width, 14);
+          g.fillStyle = e.kind === 'bellows' ? '#ffd09a' : '#b5e2ee'; g.fillText(label, x, yy);
+        }
         // Status pips: Suppression, Exposed, Mark, Order, Venom.
         const st = e.st; let px = x - 14;
         const pip = (n, col) => { for (let i = 0; i < n; i++) { g.fillStyle = col; g.fillRect(px, y + 5, 4, 4); px += 6; } };
@@ -761,6 +769,13 @@ export class Hud {
           g.stroke();
         }
         g.fillStyle = col; g.beginPath(); g.arc(rx, ry, 2, 0, 6.283); g.fill();
+        if (raid.mode !== 'hub' && Number.isFinite(input.sim.aimY)) {
+          const degrees = Math.round(Math.atan(raid.lineOfFire(p.x, p.z, raid.bodyY(p) + CHEST, null, input.sim).k) * 180 / Math.PI);
+          const label = `${degrees > 0 ? '+' : ''}${degrees}°`;
+          g.font = '600 11px ui-monospace, monospace'; g.textAlign = 'left';
+          g.strokeStyle = '#10181e'; g.lineWidth = 3; g.strokeText(label, rx + gap + len + 5, ry);
+          g.fillStyle = '#eef4f6'; g.fillText(label, rx + gap + len + 5, ry); g.textAlign = 'center';
+        }
         this.drawResourceCue(g, raid, rx, ry, gap + len + 6, col);
       } else {
         g.strokeStyle = 'rgba(0,0,0,0.6)'; g.lineWidth = 3.5; g.beginPath(); g.arc(rx, ry, rr, 0, 6.283); g.stroke();

@@ -532,8 +532,8 @@ test('tuning: regular enemies are weaker and Mites pay 5 XP', () => {
   const raid = sandbox();
   const z1 = city.containers.find((c) => c.zone === 1);
   const e = raid.spawnEnemy('walker', z1.x, z1.z);
-  assert.ok(Math.abs(e.maxHp - ENEMIES.walker.hp * ENEMY_HP) < 1e-9 && ENEMY_HP === 0.75);
-  assert.ok(Math.abs(e.dmg - ENEMIES.walker.dmg * ENEMY_DMG) < 1e-9 && ENEMY_DMG === 0.7);
+  assert.ok(Math.abs(e.maxHp - ENEMIES.walker.hp * ENEMY_HP) < 1e-9 && ENEMY_HP === 0.78);
+  assert.ok(Math.abs(e.dmg - ENEMIES.walker.dmg * ENEMY_DMG) < 1e-9 && ENEMY_DMG === 0.72);
   assert.equal(ENEMIES.mite.xp, 5);
   for (const k of ['walker', 'mite', 'skitter', 'spitter', 'brute']) assert.ok(ENEMIES[k].windup >= 0.5, `${k} telegraphs for at least half a second`);
 });

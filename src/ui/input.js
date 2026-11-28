@@ -2,10 +2,8 @@
 // Q and Space are deliberately unassigned in the demo.
 
 import { clamp } from '../core/math.js';
+import { clampElevation } from '../sim/gun.js';
 import { TouchControls } from './touch.js';
-
-// The shoulder camera looks up to 46 degrees (aiming up fires up) and down to 50.
-export const PITCH_UP = -0.8;
 
 export class Input {
   constructor(canvas) {
@@ -18,18 +16,17 @@ export class Input {
     this.lockWanted = false;
     this.touch = new TouchControls(document.getElementById('hud'));
     this.setTouchMode(matchMedia('(pointer: coarse)').matches);
-    this.playerScreen = [0, 0, 0];
+    this.planCursor = { x: 0, y: 0.22 }; // normalized screen coordinates, retained on stick release
+    this.stickLook = false;
     document.addEventListener('pointerdown', (e) => { this.setTouchMode(e.pointerType !== 'mouse'); }, true);
     this.onLockLost = null;
-    // aimY: the height the line of fire takes at the aim point; aimLine: the straight line
-    // through it (the shoulder view's pitch) rather than the tactical view's held height.
-    this.sim = { mx: 0, mz: 0, aimX: 0, aimZ: 0, aimY: NaN, aimLine: false, aimPick: 0, m1: false, m2: false, dodge: false, ult: false, scan: false, interact: false, quick1: false, aimHeld: false };
+    this.sim = { mx: 0, mz: 0, aimX: 0, aimZ: 0, aimY: NaN, aimPick: 0, m1: false, m2: false, dodge: false, ult: false, scan: false, interact: false, quick1: false, aimHeld: false };
     this.dyaw = 0; this.dpitch = 0;
 
     addEventListener('keydown', (e) => {
       if (e.code !== 'Escape' && (e.target.closest?.('input, select, button') || !document.getElementById('pause').classList.contains('hidden'))) return;
       this.setTouchMode(false);
-      if (['Tab', 'AltLeft', 'AltRight', 'Space'].includes(e.code)) e.preventDefault();
+      if (['Tab', 'AltLeft', 'AltRight', 'Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
       if (e.repeat) return;
       this.keys.add(e.code);
       this.pressed.add(e.code);
@@ -39,14 +36,15 @@ export class Input {
     addEventListener('pointermove', (e) => {
       if (e.pointerType !== 'mouse') return;
       this.setTouchMode(false);
+      this.stickLook = false;
       this.mouse.x = e.clientX; this.mouse.y = e.clientY;
       if (this.locked) { this.dyaw += e.movementX; this.dpitch += e.movementY; }
     });
     canvas.addEventListener('mousedown', (e) => {
       if (this.touchMode) return;
+      if (this.lockWanted && !this.locked && !this.lockUnavailable) { this.requestLock(); return; }
       if (e.button === 0) this.mouse.l = true;
       if (e.button === 2) this.mouse.r = true;
-      if (this.lockWanted && !this.locked) this.requestLock();
     });
     addEventListener('mouseup', (e) => {
       if (e.button === 0) this.mouse.l = false;
@@ -54,6 +52,7 @@ export class Input {
     });
     addEventListener('contextmenu', (e) => e.preventDefault());
     addEventListener('wheel', (e) => { this.wheel += Math.sign(e.deltaY); }, { passive: true });
+    document.addEventListener('pointerlockerror', () => { this.lockUnavailable = true; });
     document.addEventListener('pointerlockchange', () => {
       const was = this.locked;
       this.locked = document.pointerLockElement === canvas;
@@ -75,14 +74,24 @@ export class Input {
   requestLock() {
     this.lockWanted = true;
     if (this.touchMode) return;
-    try { const p = this.canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch { /* not available */ }
+    try { this.canvas.requestPointerLock()?.catch(() => { this.lockUnavailable = true; }); }
+    catch { this.lockUnavailable = true; } // Mouse aim and fire still work at the cursor.
   }
   releaseLock() {
-    this.lockWanted = false;
+    this.lockWanted = this.lockUnavailable = false;
     if (document.pointerLockElement === this.canvas) document.exitPointerLock();
   }
   take(code) { return this.pressed.has(code); }
   endFrame() { this.pressed.clear(); this.wheel = 0; this.dyaw = 0; this.dpitch = 0; }
+
+  standardPad() {
+    // Embedded pages may deny the Gamepad API while allowing keyboard, mouse and touch.
+    if (!this.padUnavailable) {
+      try { return globalThis.navigator?.getGamepads?.()?.find((g) => g?.mapping === 'standard'); }
+      catch { this.padUnavailable = true; }
+    }
+    return null;
+  }
 
   // Build the per-frame simulation input from device state and the camera.
   build(scene, raid, dt) {
@@ -97,27 +106,32 @@ export class Input {
     s.aimHeld = k.has('AltLeft');
 
     let ndcX = (this.mouse.x / innerWidth) * 2 - 1, ndcY = 1 - (this.mouse.y / innerHeight) * 2;
+    // Arrow keys and a standard right stick share the touch stick's look rates.
+    const pad = this.standardPad();
+    const axis = (n) => Math.abs(pad?.axes[n] || 0) > 0.16 ? pad.axes[n] : 0;
+    const lx = clamp(this.touch.aim.x + axis(2) + Number(k.has('ArrowRight')) - Number(k.has('ArrowLeft')), -1, 1);
+    const ly = clamp(this.touch.aim.y + axis(3) + Number(k.has('ArrowDown')) - Number(k.has('ArrowUp')), -1, 1);
+    if (lx || ly) this.stickLook = true;
     if (shoulder) {
-      if (this.touchMode) {
-        c.yaw += this.touch.aim.x * 2.8 * dt;
-        c.pitch = clamp(c.pitch + this.touch.aim.y * 1.5 * dt, PITCH_UP, 0.87);
-        ndcX = ndcY = 0;
-      } else if (this.locked) {
-        c.yaw += this.dyaw * 0.0024;
-        c.pitch = clamp(c.pitch + this.dpitch * 0.002, PITCH_UP, 0.87);
-        ndcX = 0; ndcY = 0;
-      } else {
-        // Without pointer lock, the cursor near the screen edge turns the camera.
-        if (Math.abs(ndcX) > 0.35) c.yaw += Math.sign(ndcX) * (Math.abs(ndcX) - 0.35) * 3.2 * dt;
-        c.pitch = clamp(c.pitch + (Math.abs(ndcY) > 0.5 ? -Math.sign(ndcY) * (Math.abs(ndcY) - 0.5) * 1.6 * dt : 0), PITCH_UP, 0.87);
+      const oldYaw = c.yaw, oldPitch = c.pitch;
+      let turn = lx * 2.8 * dt, tilt = ly * 1.5 * dt;
+      if (this.locked) { turn += this.dyaw * 0.0024; tilt += this.dpitch * 0.002; }
+      if (this.locked || this.touchMode || this.stickLook) ndcX = ndcY = 0;
+      else {
+        // Without pointer lock the cursor aims freely, turning the view at the edge.
+        turn += Math.sign(ndcX) * Math.max(0, Math.abs(ndcX) - 0.35) * 3.2 * dt;
+        tilt -= Math.sign(ndcY) * Math.max(0, Math.abs(ndcY) - 0.5) * 1.6 * dt;
       }
-    } else if (this.wheel) c.dist = clamp(c.dist + this.wheel * 3, 24, 54);
-    if (!shoulder && this.touchMode) {
-      // Aim from the operator's projected position, even while the camera follows.
-      const p = this.playerScreen, d = this.touch.direction, reach = Math.min(innerWidth, innerHeight) * 0.19;
-      if (!scene.toScreen(raid.player.x, 1.2, raid.player.z, innerWidth, innerHeight, p)) { p[0] = innerWidth / 2; p[1] = innerHeight / 2; }
-      ndcX = (p[0] + reach * d.x) * 2 / innerWidth - 1;
-      ndcY = 1 - (p[1] + reach * d.y) * 2 / innerHeight;
+      c.yaw += turn; c.pitch = -clampElevation(-c.pitch - tilt);
+      // Shoot using this frame's look, even when the trigger and stick moved together.
+      if (c.yaw !== oldYaw || c.pitch !== oldPitch) scene.updateCamera(raid, s, 0, innerWidth / innerHeight);
+    } else {
+      if (this.wheel) c.dist = clamp(c.dist + this.wheel * 3, 24, 54);
+      if (this.touchMode || this.stickLook) {
+        const speed = 1.5 * Math.min(innerWidth, innerHeight) * dt;
+        ndcX = this.planCursor.x = clamp(this.planCursor.x + lx * speed / innerWidth, -0.98, 0.98);
+        ndcY = this.planCursor.y = clamp(this.planCursor.y - ly * speed / innerHeight, -0.98, 0.98);
+      } else { this.planCursor.x = ndcX; this.planCursor.y = ndcY; }
     }
     const a = scene.aimPoint(ndcX, ndcY, raid);
     // A bad camera frame must not poison the aim (and through it, the next camera).
@@ -133,7 +147,7 @@ export class Input {
         s.aimY = raid.aimHeightOf(snap.e); s.aimPick = snap.e.id;
       }
     }
-    s.m1 = this.mouse.l; s.m2 = this.mouse.r;
+    s.m1 = this.mouse.l || !!pad?.buttons[7]?.pressed; s.m2 = this.mouse.r;
     s.dodge = k.has('ShiftLeft') || k.has('ShiftRight');
     s.ult = k.has('KeyR'); s.scan = k.has('KeyC'); s.interact = k.has('KeyE'); s.quick1 = k.has('Digit1');
     for (const action of ['m1', 'm2', 'dodge', 'ult', 'scan', 'interact', 'quick1']) s[action] ||= this.touch.active(action);

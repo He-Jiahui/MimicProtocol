@@ -23,7 +23,7 @@ export const INTEL = [
   { name: 'Unknown', effects: [] },
   { name: 'Surveyed', effects: ['Its activities, events and Key Supplies are on the map from the start'] },
   { name: 'Instrumented', effects: ['Its exits are known from the start', 'Hosts are 20% rarer and its loot is 15% better'] },
-  { name: 'Secured', effects: ['Half as many elites, with one affix at most', 'One container in four holds an extra find'] },
+  { name: 'Secured', effects: ['Half as many pack elites, but more affixes', 'One container in four holds an extra find'] },
 ];
 export const OPS = {
   HOLD: 3, OFFERS: 5, SURVEY_R: 12, SENSOR_HOLD: 20, SENSOR_NOISE: 15, SENSOR_WAVE: 6, BROOD_WAKE: 45, CELL_SPARE: 1,
@@ -209,7 +209,7 @@ export function updateOrders(raid, dt) {
       const zone = Math.max(1, raid.world.zoneAt(m.x, m.z)), kinds = [];
       for (let k = 0; k < 4; k++) kinds.push(raid.rSpawn.pick(ZONES[zone].mimics));
       raid.spawnPack(m.x, m.z + 3, kinds, { state: 'revealing', spread: 6, group: m.g, noElite: true });
-      raid.spawnPack(m.x, m.z - 3, ['walker'], { state: 'revealing', spread: 2, group: m.g, elite: raid.rollAffixes(), wanted: true });
+      raid.spawnPack(m.x, m.z - 3, ['walker'], { state: 'revealing', spread: 2, group: m.g, elite: true, wanted: true });
       raid.emit({ t: 'order', id: m.order.id });
     } else if (raid.groups[m.g].alive <= 0) credit(raid, m);
   }

@@ -219,11 +219,11 @@ test('intel: each level changes the next raid as posted', () => {
     for (const c of city.containers) { if (city.styleAt(c.x, c.z) !== 4) { assert.equal(a.cont[c.id].host, b.cont[c.id].host, 'other sectors are untouched'); continue; } n++; plain += a.cont[c.id].host; wired += b.cont[c.id].host; }
   }
   assert.ok(wired < plain && wired / plain > 0.6 && wired / plain < 0.95, `Hosts ${plain} -> ${wired} of ${n}`);
-  // L3: half the elites, one affix at most, and one container in four with an extra find.
+  // L3: fewer pack elites, but a stronger affix roll, and one container in four with an extra find.
   const count = (o) => { const r = quiet(o); let e = 0, two = 0; for (let k = 0; k < 400; k++) for (const m of r.spawnPack(dock.x, dock.z, ['walker'], { state: 'hunt' })) { if (m.elite) { e++; if (m.elite.length > 1) two++; } m.dead = true; } return [e, two]; };
   const [e0] = count({}), [e3, two3] = count({ sectors: { 4: 3 } });
   assert.ok(e3 < e0 * 0.75 && e3 > 0, `elites ${e0} -> ${e3}`);
-  assert.equal(two3, 0);
+  assert.ok(two3 > 0, 'Secured does not strip the extra affix');
   const items = (o) => { const r = quiet(o); let k = 0; for (const c of city.containers) if (city.styleAt(c.x, c.z) === 4 && !r.cont[c.id].host) { r.openContainer(c, r.cont[c.id]); k += (r.cont[c.id].items || []).length; } return k; };
   assert.ok(items({ sectors: { 4: 3 } }) > items({}), 'a Secured sector pays in volume');
 });
