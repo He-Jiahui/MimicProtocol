@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { generateWorld } from '../src/sim/world.js';
 import { Raid } from '../src/sim/raid.js';
 import { EVENT, updateEvents } from '../src/sim/events.js';
-import { JOB, jobOf, updateJobs } from '../src/sim/jobs.js';
+import { JOB, jobOf, updateJobs, handOffVan } from '../src/sim/jobs.js';
 import { knownSites, visibleLinks } from '../src/ui/map-sites.js';
 import { extractLabel } from '../src/sim/route.js';
 import { t, setLanguage } from '../src/i18n/index.js';
@@ -87,7 +87,8 @@ test('boarding uses the window actually awarded, even if the clinic job changes 
     const r = fresh(), v = jobOf(r, 'van'), escort = jobOf(r, 'escort');
     Object.assign(v, { state: 'active', cleared: true, delivered: true });
     if (intro) Object.assign(escort, { state: 'done', stars: 2 });
-    updateJobs(r, 0.1);
+    // The boarding window is awarded when the operator bridges the starter, not by time alone.
+    handOffVan(r, v);
     const total = JOB.VAN_WAIT + (intro ? JOB.VAN_INTRO : 0);
     Object.assign(escort, { state: 'done', stars: 3 });
     updateJobs(r, total / 2);

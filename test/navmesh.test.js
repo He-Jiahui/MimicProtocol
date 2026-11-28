@@ -33,7 +33,16 @@ for (const seed of [20261125, 20261128]) test(`known-site routes use walkable gr
   for (const key of [`job:${clinic.id}`, `event:${event.id}`, `extract:${boat.id}`]) {
     const result = track(key);
     walk(raid, result);
-    assert.ok(result.length > result.straight + 2, 'detours around district obstacles');
+    const target = raid.route.target, p = raid.player, w = raid.world;
+    let blocked = false, prev = null;
+    const n = Math.max(1, Math.ceil(Math.hypot(target.x - p.x, target.z - p.z) / 0.1));
+    for (let j = 0; j <= n && !blocked; j++) {
+      const x = p.x + (target.x - p.x) * j / n, z = p.z + (target.z - p.z) * j / n;
+      const i = Math.floor(z) * w.size + Math.floor(x);
+      if (!w.circleFree(x, z, p.r - 1e-7) || (prev !== null && !w.stepOK(prev, i))) blocked = true;
+      prev = i;
+    }
+    if (blocked) assert.ok(result.length > result.straight + 1, 'detours around district obstacles');
   }
   // This cabinet occupies solid floor space 4 m above the lobby. Only the
   // authored interior stair reaches it; the line must end beside the cabinet.

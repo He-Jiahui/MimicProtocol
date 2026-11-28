@@ -7,7 +7,7 @@ import { clamp } from '../core/math.js';
 // Tuning guess: bound polygon size so a street's centroid represents its entrances.
 const SPAN = 12;
 const meshes = new WeakMap();
-export function navMesh(w, stamp) {
+export function navMesh(w, stamp = w.meshVer) {
   const hit = meshes.get(w);
   if (hit && hit.stamp === stamp) return hit.mesh;
   const S = w.size, face = new Int32Array(S * S).fill(-1), polys = [];

@@ -48,7 +48,7 @@ function failure(target, origin, reason) {
   return { target, ok: false, arrived: false, path: [], blocked: null, reason, length: 0, straight: distance(origin, target) };
 }
 export function findRoute(raid, sx, sz, target) {
-  const w = raid.world, mesh = navMesh(w, raid.doorVer), start = mesh.at(sx, sz), origin = { x: sx, z: sz }, r = raid.player.r;
+  const w = raid.world, mesh = navMesh(w, w.meshVer), start = mesh.at(sx, sz), origin = { x: sx, z: sz }, r = raid.player.r;
   const arena = raid.bossArena?.sealed && raid.bossArena;
   if (arena && arenaOutside(arena, target.x, target.z, -0.6)) return failure(target, origin, SEALED);
   if (!traversable(raid, start) || !w.circleFree(sx, sz, r - 1e-7)) return failure(target, origin, PARKED);

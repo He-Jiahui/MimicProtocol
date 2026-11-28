@@ -13,7 +13,7 @@ import { EVENT, activeEvents, eventTargets, eventLines } from '../src/sim/events
 import { routeTargets, setRoute } from '../src/sim/route.js';
 import { takeKey } from '../src/sim/doors.js';
 import {
-  CLERK, clerkPool, placeVisit, stallView, stallPick, stallAmount, stallBorrow, stallConfirm, stallBack, closeStall, openStall, loanTerms, loanText,
+  CLERK, clerkPool, placeVisit, stallView, stallPick, stallAmount, stallBorrow, stallConfirm, stallBack, closeStall, openStall, loanTerms, loanText, updateClerk,
 } from '../src/sim/clerk.js';
 import { newProfile, loadProfile, applyRaidResult, lenderFor, settleAbandoned, sellItem, loanIssue, saveProfile } from '../src/sim/profile.js';
 import zhCN from '../src/i18n/zh-CN.js';
@@ -47,7 +47,9 @@ function outside(raid) {
 function reveal(raid) {
   if (raid.zone === 0) outside(raid);
   raid.clerk.dueAt = raid.time;
-  for (let i = 0; i < 600 && !raid.clerk.cur; i++) stepRaid(raid, DT, idle);
+  raid.clerk.nextTry = 0;
+  // Place the visit without ticking combat AI, so a paired raid can compare streams.
+  for (let i = 0; i < 600 && !raid.clerk.cur; i++) updateClerk(raid, DT, idle);
   assert.ok(raid.clerk.cur, `revealed (${raid.clerk.why})`);
   return raid.clerk.cur;
 }
@@ -246,11 +248,14 @@ test('clerk: medkits, the line and the parcel need room or fail without charging
   for (let i = 0; i < 200; i++) if (!raid.addInv({ uid: `junk${i}`, kind: 'loot', name: 'Ration Pack', value: 1 })) break;
   for (let i = 0; i < 20; i++) if (!raid.addInv(raid.medkit('standard'))) break;
   const credits = p.credits, inv = p.inv.length, pockets = JSON.stringify(p.pockets);
+  const ground = raid.pickups.filter((k) => k.kind === 'gear').map((k) => k.id);
   buy(raid, 'med');
   buy(raid, 'parcel');
   assert.equal(p.credits, credits, 'nothing charged');
   assert.equal(p.inv.length, inv); assert.equal(JSON.stringify(p.pockets), pockets);
-  assert.equal(raid.pickups.filter((k) => k.kind === 'gear').length, 0, 'the parcel is never left on the ground');
+  const parcel = raid.evts.list.find((e) => e.kind === 'clerk' && e.stock)?.stock?.parcel?.item;
+  assert.ok(!raid.pickups.some((k) => k.kind === 'gear' && k.item && parcel && k.item.uid === parcel.uid), 'the parcel is never left on the ground');
+  assert.deepEqual(raid.pickups.filter((k) => k.kind === 'gear').map((k) => k.id), ground, 'the parcel is never left on the ground');
   assert.equal(stallView(raid).rows.find((r) => r.id === 'med').left, 1);
   assert.match(t(raid.stall.note), /No room/);
 });

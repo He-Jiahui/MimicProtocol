@@ -27,11 +27,12 @@ export function siteTimers(raid, kind, id) {
   } else if (kind === 'job' || kind === 'jobshelter') {
     const j = raid.jobs.list[id];
     if (kind === 'job') interaction = j;
-    if (j.state === 'active') {
+    if (j.kind === 'van' && j.ready && !j.gone) clocks.push(countdown('Board', j.waitT, j.boardWindow, true));
+    else if (j.state === 'active') {
       if (j.kind === 'escort') clocks.push(countdown('Escort', JOB.ESCORT_TIME - j.t, JOB.ESCORT_TIME, true));
       if (j.kind === 'relay') clocks.push(countdown('Hold', (1 - j.meter) * JOB.RELAY_HOLD, JOB.RELAY_HOLD));
       if (j.kind === 'van' && j.t <= JOB.VAN_FAST) clocks.push(countdown('Fast clear', JOB.VAN_FAST - j.t, JOB.VAN_FAST, true));
-    } else if (j.ready && !j.gone) clocks.push(countdown('Board', j.waitT, j.boardWindow, true));
+    }
   } else if (kind === 'extract') {
     const ex = exitInfo(raid, raid.world.pois[id]);
     if (ex.timer) clocks.push(countdown(ex.timer.label, ex.timer.left, ex.timer.total, ex.open));

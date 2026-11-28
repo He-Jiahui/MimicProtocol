@@ -145,12 +145,14 @@ export const jobOf = (raid, kind) => raid.jobs.list.find((j) => j.kind === kind)
 // Clearance applies to every ordinary exit first; dispatch and each vehicle still have their own conditions.
 export function exitInfo(raid, poi) {
   if (raid.mode !== 'raid' || !poi) return { open: true, cond: null };
-  if (!raid.extractUnlocked) return { open: false, cond: 'Locked: hack an Intel Terminal or finish a field contract' };
+  const locked = !raid.extractUnlocked ? { open: false, cond: 'Locked: hack an Intel Terminal or finish a field contract' }
+    : !raid.jobs.cleared ? { open: false, cond: 'Dispatch needs one field job or a finished contract. An Intel Terminal counts.' }
+    : null;
   const J = raid.jobs;
-  if (!J.cleared) return { open: false, cond: 'Dispatch needs one field job or a finished contract. An Intel Terminal counts.' };
   switch (poi.idx) {
     case 1: {
       const j = jobOf(raid, 'relay');
+      if (locked) return locked;
       if (!j) return { open: true, cond: null };
       return j.state === 'done' ? { open: true, cond: 'The boat is answering the relay' }
         : { open: false, cond: j.state === 'failed' ? 'No boat: the relay was lost' : 'Needs the field relay raised on the quay' };
@@ -158,14 +160,22 @@ export function exitInfo(raid, poi) {
     case 2: {
       const ph = raid.time % JOB.RAIL_CYCLE, opens = JOB.RAIL_CYCLE - JOB.RAIL_OPEN;
       const open = ph >= opens, left = (open ? JOB.RAIL_CYCLE : opens) - ph;
-      return { open, cond: message(open ? 'Train at the platform for {time}' : 'Next train in {time}', { time: fmt(left) }),
-        timer: { label: open ? 'Departure' : 'Arrival', left, total: open ? JOB.RAIL_OPEN : opens } };
+      const timer = { label: open ? 'Departure' : 'Arrival', left, total: open ? JOB.RAIL_OPEN : opens };
+      const cond = message(open ? 'Train at the platform for {time}' : 'Next train in {time}', { time: fmt(left) });
+      // The timetable is public even before clearance; boarding still needs an open exit.
+      if (locked) return { ...locked, timer, cond };
+      return { open, cond, timer };
     }
     case 3:
+      if (J.flare === 1) {
+        const timer = { label: 'Arrival', left: J.flareT, total: JOB.FLARE_WAIT };
+        const inbound = { open: false, timer, cond: message('Dropship inbound: {time}', { time: fmt(J.flareT) }) };
+        return locked ? { ...locked, timer } : inbound;
+      }
+      if (locked) return { ...locked, flare: J.flare !== 2 };
       if (J.flare === 2) return { open: true, cond: 'The dropship is holding over the pad' };
-      if (J.flare === 1) return { open: false, timer: { label: 'Arrival', left: J.flareT, total: JOB.FLARE_WAIT }, cond: message('Dropship inbound: {time}', { time: fmt(J.flareT) }) };
       return { open: false, cond: message('Needs a flare: {cost} Credits at the pad', { cost: JOB.FLARE }), flare: true };
-    default: return { open: true, cond: null };
+    default: return locked || { open: true, cond: null };
   }
 }
 
@@ -251,7 +261,8 @@ function vanTick(raid, j, dt) {
   if (!j.cleared && g && g.alive <= 0) { j.cleared = true; raid.toast('Loading ramp clear', '#7dffa0', 'complete'); }
 }
 
-function handOffVan(raid, j) {
+export function handOffVan(raid, j) {
+  if (j.ready || j.gone) return;
   if (j.state === 'active' && j.cleared && j.delivered && j.t < JOB.VAN_LIMIT) {
     const p = raid.player, fast = j.t <= JOB.VAN_FAST, clean = raid.taken - j.hurt0 < p.maxHp * JOB.VAN_CLEAN;
     const intro = jobOf(raid, 'escort');

@@ -62,6 +62,8 @@ export function makeBot({ goal = null, scanEvery = 12, aggressive = true } = {})
     if (R && R.path && R.path.length > 1) { const a = lead(R.path); gx = a.x; gz = a.z; }
     if (tgt && aggressive) {
       input.aimX = tgt.x; input.aimZ = tgt.z;
+      if (aloft) { input.aimY = raid.aimHeightOf(tgt); input.aimLine = true; }
+      else { input.aimY = undefined; input.aimLine = false; }
       input.m1 = true; input.m2 = true;
       if (p.classId === 'summoner') {
         input.m2 = !held && !p.dash && p.reserve >= 40 && p.cd.m2 <= 0 && raid.summons.filter(s => s.post).length < 2;

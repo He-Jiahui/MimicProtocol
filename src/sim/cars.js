@@ -127,7 +127,8 @@ export function useCar(raid, it) {
     for (const i of car.cells) w.grid[i] = OCCUPIED;
     raid.toast(controlHint('W/S: drive or reverse. A/D: steer. Hold E to get out.', 'Move stick: up/down to drive or reverse, left/right to steer. Hold Use to get out.'));
   }
-  raid.doorVer++; // Rebuild cached walking routes when a parking space changes.
+  raid.doorVer++; // Replan walking routes when a parking space changes.
+  w.meshVer = (w.meshVer || 0) + 1; // Rebuild navmesh geometry; door open/close does not.
 }
 
 // Yield before a new cover cell would displace a pedestrian or grounded enemy. The

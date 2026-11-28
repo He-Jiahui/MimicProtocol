@@ -18,8 +18,9 @@ export function initCabins(raid) {
 }
 
 export function cabinOffer(raid) {
-  // A driving controller owns its own entry and exit offers.
-  if (raid.cars || raid.driving) return null;
+  // A driving controller owns entry and exit while the operator is seated at the wheel.
+  // Parked-cabin poses still apply at a passenger sill of an idle street vehicle.
+  if (raid.driving) return null;
   const p = raid.player, seated = raid.cabinPose;
   if (seated) return { key: 'seat-out', type: 'cabin', st: seated, need: 0.22, ok: true, label: 'Step out of parked car', dist: 0 };
   if (p.dash || p.channel || p.dodgeT > 0) return null;

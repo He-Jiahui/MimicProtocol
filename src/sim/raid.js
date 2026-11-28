@@ -196,6 +196,7 @@ export class Raid {
   unlockExtraction() {
     if (this.mode !== 'raid' || this.extractUnlocked) return;
     this.extractUnlocked = true;
+    this.jobs.cleared = true;
     this.toast('Extraction cleared. Check the boarding conditions.', '#8fffb0', 'complete');
   }
 
@@ -225,6 +226,8 @@ export class Raid {
     this.zone = next.zoneAt(p.x, p.z);
     this.initDistrict(this.rEvent.fork(`district ${next.seed}`));
     this.doorVer = ver + 1;
+    // Clearance already earned (a terminal or a finished field job) still applies here.
+    if (prevJobs.cleared) this.jobs.cleared = true;
     this.jobs.xp += prevJobs.xp;
     Object.assign(this.evts, { curses: prevEvents.curses, done: prevEvents.done, fallen: prevEvents.fallen, dropped: prevEvents.dropped });
     initOrders(this, this.pendingOrders, prevOrders);
@@ -879,9 +882,18 @@ export class Raid {
     if (!o.aimed || o.area || o.dot) return 0;
     e.hitFlash = 0.15;
     if (e.isMimic) {
-      e.cover -= amount;
-      if (e.cover <= 0) { this.reveal(e, true); return amount; }
-      e.state = 'flee'; e.fleeT = 6;
+      this.engageLurker(e);
+      this.armLurker(e); // an aimed engagement fights the actual elite HP pool, right from the first hit.
+      // Scan-hardened and natural elites keep the same plate and health fraction.
+      const absorbed = Math.min(e.plate, amount * 0.5);
+      e.plate -= absorbed; amount -= absorbed;
+      if (absorbed && !e.plate) e.plateT = 8;
+      if (o.nonLethal) amount = Math.min(amount, Math.max(0, e.hp - 1));
+      e.hp = Math.max(0, e.hp - amount);
+      if (e.hp > 0) { breakAway(this, e); return amount; }
+      e.state = 'unmasked'; e.wasDisguised = true; e.scale = 1.25; e.r = ENEMIES[e.kind].r * 1.2;
+      this.emit({ t: 'reveal', x: e.x, z: e.z }); this.sfx('reveal', e.x, e.z);
+      this.killEnemy(e);
       return amount;
     }
     e.hp -= amount;
@@ -1654,7 +1666,11 @@ export class Raid {
   // Scan Pulse: traces Mimics through walls and opens a Resonance Link to each (doc 03).
   doScan() {
     const p = this.player;
-    if (p.cd.scan > 0) return false;
+    if (p.cd.scan > 0) {
+      // A spindle bearing is its own use of Scan and does not wait on the pulse.
+      startSweep(this);
+      return false;
+    }
     const tracer = this.asp.has('tracer');   // a longer trace, a slower next scan (doc 63)
     p.cd.scan = p.cdMax.scan = SCAN_COOLDOWN + (tracer ? 2 : 0);
     this.scanFx = { x: p.x, z: p.z, t: 0 };
@@ -1998,8 +2014,9 @@ export class Raid {
   }
 
   strikeContact(e, target, amount) {
-    if (target.post) this.damagePost(target,amount);
-    else if (this.damagePlayer(amount,e.x,e.z)) this.leech(e,amount);
+    if (target.post) { this.damagePost(target, amount); return false; }
+    if (this.damagePlayer(amount, e.x, e.z)) { this.leech(e, amount); return true; }
+    return false;
   }
 
   enemyStrike(e, d) {
@@ -2016,8 +2033,8 @@ export class Raid {
       case 'buffer': case 'slabback': case 'walker':
         this.emit({ t: 'slash', x: e.x, z: e.z, r: 2.2 * e.scale, half: 0.8, angle: e.face, col: [1, 0.2, 0.5] });
         if (d < 2.5 * e.scale + p.r && Math.abs(angleDiff(e.atkAngle ?? e.face, Math.atan2(p.z - e.z, p.x - e.x))) < 0.8) {
-          this.strikeContact(e, p, e.dmg);
-          if (!p.post && e.kind === 'buffer' && e.decoyT === undefined) p.shove = { vx: Math.cos(e.atkAngle) * 9, vz: Math.sin(e.atkAngle) * 9, t: 0.24 };
+          const landed = this.strikeContact(e, p, e.dmg);
+          if (landed && e.kind === 'buffer' && e.decoyT === undefined) p.shove = { vx: Math.cos(e.atkAngle) * 9, vz: Math.sin(e.atkAngle) * 9, t: 0.24 };
         }
         break;
       case 'brute': case 'titan': {

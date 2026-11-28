@@ -138,7 +138,7 @@ export function markerGrenade(raid, p, input, k) {
     if (ink === 'pin' && raid.inkHost) raid.inkHost.st.markT = 0;
     raid.forRadius(x,z,k.radius,e => {
       const valid = raid.isTarget(e);
-      raid.playerHit(e,k.damage,'ballistic',{ aimed:e === struck, fx:x, fz:z });
+      raid.playerHit(e,k.damage,'ballistic',{ aimed: false, area: true, fx:x, fz:z });
       const side = Math.abs((e.z-z)*Math.cos(a) - (e.x-x)*Math.sin(a));
       if (valid && raid.isTarget(e) && (ink !== 'fork' || (side >= k.radius / 3 && side <= k.radius * 2 / 3))) near.push(e);
     },air);

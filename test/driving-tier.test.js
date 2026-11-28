@@ -9,7 +9,7 @@ const step = (raid, frames, input = {}) => {
   for (let i = 0; i < frames; i++) stepRaid(raid, dt, { mx: 0, mz: 0, aimX: raid.player.x + 1, aimZ: raid.player.z, ...input });
 };
 
-for (const [kind, x, z] of [['car', 117.3, 470], ['taxi', 105, 203.4]]) {
+for (const [kind, x, z] of [['car', 117.3, 470], ['taxi', 227, 394.6]]) {
   test(`driving: enter a generated ${kind}, drive a block, park and fight again`, () => {
     const raid = new Raid({ world: city, seed: 17 }), p = raid.player;
     const v = raid.cars.find(c => c.kind === kind && c.x === x && c.z === z);
@@ -97,7 +97,7 @@ test('driving: jobs and searchable compartments keep priority; the hub never off
   const raid = new Raid({ world: city, seed: 17 });
   assert.ok(raid.cars.length && raid.cars.every(v => ['car', 'taxi'].includes(v.kind)));
   assert.ok(city.containers.filter(c => c.veh).every(c => !c.veh.cells));
-  const v = raid.cars.find(c => c.kind === 'taxi' && c.x === 105), van = raid.jobs.list.find(j => j.kind === 'van');
+  const v = raid.cars.find(c => c.kind === 'taxi' && c.x === 227 && c.z === 394.6), van = raid.jobs.list.find(j => j.kind === 'van');
   Object.assign(raid.player, exitCell(raid, v));
   assert.equal(raid.findInteract().st, v);
   // Put the driver's service point in overlapping use range so prompt priority is exercised.
