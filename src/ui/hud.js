@@ -2,7 +2,7 @@
 // answering a pending choice through raid.pickChoice and the bag screen's raid.bag* actions.
 
 import { CLASSES, ZONES, BANDS, ITEMS, RARITY, ENEMIES, AFFIXES, TIERS } from '../sim/data.js';
-import { CLASS_RESOURCE } from '../sim/skill-data.js';
+import { CLASS_TREES, CLASS_RESOURCE } from '../sim/skill-data.js';
 import { HUD_ATLASES, icon, drawSignal } from './icons.js';
 import { assetUrl } from '../asset-source.js';
 import { clamp } from '../core/math.js';
@@ -120,7 +120,9 @@ export class Hud {
       const sk = cls.skills[i] || { name: 'Scan Pulse', desc: 'Reveals Mimics through walls for 4 s and opens a Resonance Link to each: they sense you back.', cd: 8 };
       const params = this.tipBuild.slots[d.slot]?.params || sk;
       const cooldown = params.cd ? ` · ${t('{seconds}s cooldown', { seconds: Number(params.cd.toFixed(2)) })}` : '';
-      this.tips[`skill-${d.slot}`] = `<div class="tipName" style="color:${d.slot === 'scan' ? 'var(--sense)' : cls.css}">${t(sk.name)}</div><div class="tipType">${t(['Basic', 'Core', 'Evade', 'Ultimate', 'Sense Rig'][i])}<span class="keyDesktop"> · ${d.k}</span>${cooldown}</div><div class="tipBody">${t(sk.desc)}</div>`;
+      const mods = CLASS_TREES[this.raid.player.classId].find((b) => b.slot === d.slot)?.tactics || [];
+      const applied = mods.filter((n) => this.raid.tree?.[n.id]).map((n) => `<div class="tipCmp"><b>${t(n.name)}</b> · ${t(n.desc)}</div>`).join('');
+      this.tips[`skill-${d.slot}`] = `<div class="tipName" style="color:${d.slot === 'scan' ? 'var(--sense)' : cls.css}">${t(sk.name)}</div><div class="tipType">${t(['Basic', 'Core', 'Evade', 'Ultimate', 'Sense Rig'][i])}<span class="keyDesktop"> · ${d.k}</span>${cooldown}</div><div class="tipBody">${t(sk.desc)}</div>${applied}`;
     });
     this.tips['skill-med'] = `<div class="tipName" style="color:#ff5a6a">${t('Medkit')}</div><div class="tipType">${t('Consumable')}<span class="keyDesktop"> · 1</span></div><div class="tipBody">${t('Restores 45% of maximum health over 1.5 seconds.')}</div>`;
   }
@@ -349,7 +351,9 @@ export class Hud {
       }
       const deg = Math.round(frac * 360);
       if (deg !== s.deg) { s.deg = deg; s.cdm.style.background = deg ? `conic-gradient(rgba(0,0,0,0.78) ${deg}deg, transparent 0)` : 'none'; }
-      const ready = frac === 0;
+      const empty = s.slot === 'm2' && p.classId === 'seamwright' && p.ferrules === 0;
+      s.el.classList.toggle('emptyTool', empty);
+      const ready = frac === 0 && !empty;
       // A Rifleman's M2 still fires while it cools when a cell is loaded.
       if (s.slot === 'm2') { const armed = !ready && p.cells > 0 && p.classId === 'rifleman'; if (armed !== s.armed) { s.armed = armed; s.el.classList.toggle('armed', armed); } }
       if (ready !== s.ready) { s.ready = ready; s.el.classList.toggle('ready', ready); }
@@ -417,6 +421,9 @@ export class Hud {
       ready = p.radioT <= 0;
       pips += pip(`radio${ready ? ' on' : ''}`);
       fill = ready ? 1 : 1 - p.radioT / p.radioMax; cap = 'SENTRIES'; text = ready ? t('RADIO') : p.radioT.toFixed(1);
+    } else if (R.meter) {
+      const n = p[R.meter]; fill = n / R.max; text = `${n}/${R.max}`; cap = R.label; ready = n > 0;
+      for (let i = 0; i < R.max; i++) pips += pip(i < n ? 'on' : '');
     } else {
       let n = 0;
       for (const e of raid.enemies) if (e.st.venom > 0 && raid.isTarget(e)) n++;
@@ -464,7 +471,9 @@ export class Hud {
       g.fillStyle = 'rgba(0,0,0,0.6)'; g.fillRect(px - 1, y + r + 2, 7, 7);
       if (on) { g.fillStyle = col; g.fillRect(px, y + r + 3, 5, 5); } else { g.strokeStyle = hollow ? col : dim; g.lineWidth = 1; g.strokeRect(px + 0.5, y + r + 3.5, 4, 4); }
     };
-    if (p.classId === 'rifleman') {
+    if (R.meter) {
+      for (let i = 0; i < R.max; i++) sq(x - 13 + i * 9, i < p[R.meter], false);
+    } else if (p.classId === 'rifleman') {
       // Cells: three pips under the reticle, with a hairline for the next one.
       for (let i = 0; i < R.cells; i++) sq(x - 13 + i * 9, i < p.cells, false);
       if (p.cells < R.cells && p.cellProg > 0) { g.fillStyle = col; g.fillRect(x - 13, y + r + 11, 23 * p.cellProg / raid.skillBuild.slots.m1.params.roundsPerCell, 1.5); }

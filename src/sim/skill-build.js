@@ -67,7 +67,9 @@ export function compileSkills(classId, { gear = {}, items = {}, tree = {}, direc
   // Rates divide (doc 64, Package 1): time = base / (1 + rate sum). Gear's cooldown rate is capped
   // at +100%; Coolant stacks resolve through stackStat first.
   const cdRate = 1 + Math.min(1, (gear.cdr || 0) / 100) + stackStat(0.06, items.coolant || 0);
-  for (const [key, { params }] of Object.entries(slots)) if (params.cd !== undefined) params.cd /= cdRate + (key === 'r' ? stats.rRate : 0);
+  for (const [key, { params }] of Object.entries(slots)) if (params.cd !== undefined) {
+    params.cd = Math.max(params.minCd || 0, params.cd / (cdRate + (key === 'r' ? stats.rRate : 0)));
+  }
   return { slots, stats, triggers, rules, attackSpeed };
 }
 

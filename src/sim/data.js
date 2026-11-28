@@ -161,6 +161,14 @@ export const CLASSES = {
     blurb: 'Spit Venom on a host, rupture it with Wither Cloud, or move it through the pack with Plague Burst.',
     skills: SKILL_KITS.toxic,
   },
+  seamwright: {
+    name: 'Seamwright', role: 'Close trap setter', color: [0.37, 0.91, 0.78], css: '#60e8c7', hp: 122, speed: 6.2, dr: 0,
+    blurb: 'Recover ferrules with close shots. Stitch a doorway, retrieve unused traps, or turn the line into shelter.', skills: SKILL_KITS.seamwright,
+  },
+  surveyor: {
+    name: 'Offset Reader', role: 'Mobile survey specialist', color: [0.79, 0.66, 1], css: '#c9a8ff', hp: 104, speed: 6.6, dr: 0,
+    blurb: 'Move between sightlines to log bearings. Spend them on a rolling volley and set up a second firing position.', skills: SKILL_KITS.surveyor,
+  },
 };
 export const CLASS_IDS = Object.keys(CLASSES);
 

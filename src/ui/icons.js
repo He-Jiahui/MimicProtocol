@@ -12,7 +12,20 @@ const sheets = {
 const cells = Object.fromEntries(Object.entries(sheets).flatMap(([sheet, [size, keys]]) => keys.split(' ').map((key, i) =>
   [key, { sheet, size, x: i % size, y: Math.floor(i / size) }])));
 
+// The field instruments use engraved line symbols, tinted by the same kit palette.
+const fieldGlyphs = {
+  ferruleDriver: 'M4 19l10-10 2 2L6 21z M12 7l5 5 3-3-5-5z M17 3l4 4',
+  treadStitch: 'M3 18h18 M5 18V9l3 2 4-5 4 5 3-2v9 M8 18l4-6 4 6',
+  heelFold: 'M3 7l6 4-6 4 M10 5l4 8 7 2-1 4H9l-2-5',
+  shelterHem: 'M2 16l10-11 10 11 M5 14v5h14v-5 M9 18l3-6 3 6',
+  indexStylus: 'M4 20l2-6L17 3l4 4L10 18z M8 13l4 4 M16 4l4 4',
+  offsetTrain: 'M3 20l5-5 M7 21l3-3 M6 12l4-4 2 2-4 4z M12 8l5-5 3 3-5 5z M15 14l4-4',
+  tripodStep: 'M4 19l6-9 5 9 M10 10V5h5 M13 13h7m-3-3l3 3-3 3',
+  splitBaseline: 'M3 20l2-6 2 6 M17 20l2-6 2 6 M5 12l4-8 M19 12l3-6 M7 17h10',
+};
+
 export function icon(key) {
+  if (Object.hasOwn(fieldGlyphs, key)) return `<svg aria-hidden="true" class="art" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="${fieldGlyphs[key]}"/></svg>`;
   const cell = cells[key];
   if (!cell) return '';
   const { sheet, size, x, y } = cell;

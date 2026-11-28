@@ -709,3 +709,8 @@ canvas#gpu, canvas#overlay { height: 100dvh; }
 .sector small { display: block; color: var(--dim); font-size: 11.5px; line-height: 1.35; margin-top: 2px; } .sector .lv { font: 600 11px var(--mono); color: var(--dim); }
 .sector.l3 { border-color: var(--green); } .sector.l3 .lv { color: var(--green); }
 #hubBar .hubOp { margin-top: 4px; font-size: 12px; color: #9fe8ff; }
+.loadout { margin-top: 10px; border-top: 1px solid var(--edge); padding-top: 8px; }
+.loadout small { display: block; margin-top: 4px; color: var(--dim); }
+.skill.emptyTool .g { opacity: 0.38; }
+.pattern { display: flex; gap: 12px; align-items: center; justify-content: space-between; margin: 9px 0 12px; padding: 10px 14px; font-size: 13px; }
+.pattern b { color: var(--edge-hi); } .pattern small { display: block; margin-top: 3px; color: var(--dim); }

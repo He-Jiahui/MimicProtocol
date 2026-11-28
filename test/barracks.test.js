@@ -24,7 +24,7 @@ test('barracks: four branches, compiled numbers, state and what a pair gives up;
   const { p, game } = setup();
   showBarracks(game);
   assert.equal((el.innerHTML.match(/class="branch box/g) || []).length, 4);
-  assert.equal((el.innerHTML.match(/class="node /g) || []).length, 16);
+  assert.equal((el.innerHTML.match(/class="node /g) || []).length, 18);
   let s = text();
   assert.ok(s.includes('Points 6 earned · 0 spent · 6 unspent'));
   assert.ok(s.includes('Piercing Line hits bodies within 0.95 m of its line instead of 0.7 m.'), 'numbers from the compiled build');

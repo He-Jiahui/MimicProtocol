@@ -8,7 +8,7 @@ import { starterItem, rollAffix, gearValue, gearStats, worth, publicView, sealed
 import { packAll } from './pack.js';
 import { trainingContainerItem } from './tutorial.js';
 import {
-  cleanClasses, gainClassXp, treeIssue, treeReason, treeTake, treeRefund, treeBudget, classLevel, treePoints,
+  cleanClasses, operatorLevel, gainClassXp, treeIssue, treeReason, treeTake, treeRefund, treeBudget, classLevel, treePoints,
   APTITUDES, trainingFree, trainingAssigned, trainingStats,
 } from './progress.js';
 import { message } from '../i18n/index.js';
@@ -27,7 +27,7 @@ export function newProfile() {
     cash: 300, samples: 2, cores: 0,
     classId: 'rifleman', tier: 1, tierUnlocked: 1,
     classes: cleanClasses({}),   // per-class experience, kept on death (doc 64, Package 7)
-    equipped, stash: [],
+    equipped, stash: [], loadouts: [],
     pack: null,            // uid of the stash pack chosen for the next deployment; null = issue pack
     drones: { courier: 0, hauler: 0 }, drone: null,   // owned insurance drones and the one assigned
     pendingLift: null,     // a death's frozen cargo waiting for the player to pack the drone bay
@@ -59,6 +59,7 @@ function withDefaults(p) {
   if (!('pendingLift' in p)) p.pendingLift = null;
   // A save from before class levels opens with every class at level 1; records are checked on load.
   p.classes = cleanClasses(p.classes);
+  if (!Array.isArray(p.loadouts)) p.loadouts = [];
   return withOps(p);
 }
 function withOps(p) { ensureOps(p); return p; }
@@ -306,13 +307,13 @@ export function setClass(p, classId) {
 const classRec = (p, classId) => (CLASS_IDS.includes(classId) ? p.classes[classId] : null);
 export function treeState(p, classId = p.classId) {
   const rec = classRec(p, classId);
-  return rec ? { classId, alloc: { ...rec.tree }, ...treeBudget(rec) } : null;
+  return rec ? { classId, alloc: { ...rec.tree }, ...treeBudget(rec, classId) } : null;
 }
 // Apply a whole allocation (a previewed draft), all or nothing.
 export function setTree(p, classId, alloc) {
   const rec = classRec(p, classId);
   if (!rec) return { ok: false, why: 'Unknown class' };
-  const issue = treeIssue(classId, alloc, treePoints(classLevel(rec.xp).level));
+  const issue = treeIssue(classId, alloc, treePoints(classLevel(rec.xp).level, classId));
   if (issue) return { ok: false, issue, why: treeReason(classId, issue) };
   rec.tree = { ...alloc };
   return { ok: true };
@@ -320,14 +321,14 @@ export function setTree(p, classId, alloc) {
 export function takeNode(p, classId, id) {
   const rec = classRec(p, classId);
   if (!rec) return { ok: false, why: 'Unknown class' };
-  const res = treeTake(classId, rec.tree, id, treeBudget(rec).earned);
+  const res = treeTake(classId, rec.tree, id, treeBudget(rec, classId).earned);
   if (res.ok) rec.tree = res.alloc;
   return res;
 }
 export function refundNode(p, classId, id) {
   const rec = classRec(p, classId);
   if (!rec) return { ok: false, why: 'Unknown class' };
-  const res = treeRefund(classId, rec.tree, id, treeBudget(rec).earned);
+  const res = treeRefund(classId, rec.tree, id, treeBudget(rec, classId).earned);
   if (res.ok) rec.tree = res.alloc;
   return res;
 }
@@ -336,7 +337,20 @@ export function resetTree(p, classId) {
   const rec = classRec(p, classId);
   if (!rec) return { ok: false, why: 'Unknown class' };
   rec.tree = {};
-  return { ok: true, points: treeBudget(rec).earned };
+  return { ok: true, points: treeBudget(rec, classId).earned };
+}
+// A saved loadout holds a class and its applied tree, never equipment, cargo or raid state.
+const openSlot = (p, i) => Number.isInteger(i) && i >= 0 && i < operatorLevel(p).slots;
+export function saveLoadout(p, i) {
+  if (!openSlot(p, i)) return { ok: false, why: 'Loadout slot locked' };
+  p.loadouts[i] = { classId: p.classId, tree: { ...p.classes[p.classId].tree } };
+  return { ok: true };
+}
+export function useLoadout(p, i) {
+  const saved = openSlot(p, i) && p.loadouts[i];
+  if (!saved || !CLASS_IDS.includes(saved.classId)) return { ok: false, why: 'No saved loadout' };
+  const applied = setTree(p, saved.classId, saved.tree);
+  return applied.ok ? setClass(p, saved.classId) : applied;
 }
 // ---- training (doc 52, doc 64 Package 7): free points re-assign at no cost in the hub ----
 export function trainingState(p, classId = p.classId) {
@@ -447,6 +461,7 @@ export function applyRaidResult(p, res, { choose = false } = {}) {
     p.lastDebrief = { ...res, inv: undefined, kept: kept.length, ratingBefore: before, ratingAfter: before };
     return p.lastDebrief;
   }
+  const serviceBefore = operatorLevel(p);
   p.stats.raids++;
   p.stats.kills += res.kills;
   p.stats.elites += res.elites;
@@ -489,7 +504,9 @@ export function applyRaidResult(p, res, { choose = false } = {}) {
   for (const it of res.inv) p.stash.push(it);
   settlePack(p, res);
   const wear = applyWear(p, res);
-  p.lastDebrief = { ...res, inv: undefined, cargo: undefined, kept: res.inv.length, lifted: [], droneCredits, cashGain, wear, classXp, ops, ratingBefore: before, ratingAfter: totalRating(p) };
+  const service = operatorLevel(p);
+  const operatorXp = { ...service, gain: service.total - serviceBefore.total, from: serviceBefore.level, newSlot: service.slots > serviceBefore.slots };
+  p.lastDebrief = { ...res, operatorXp, inv: undefined, cargo: undefined, kept: res.inv.length, lifted: [], droneCredits, cashGain, wear, classXp, ops, ratingBefore: before, ratingAfter: totalRating(p) };
   if (p.pendingLift && !choose) resolveLift(p);
   return p.lastDebrief;
 }

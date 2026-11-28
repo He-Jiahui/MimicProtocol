@@ -677,6 +677,17 @@ export class Scene {
       this.seg(gx, gy - 0.03, gz + 0.08, gx, gy - 0.03, gz + 0.3, 0.095, P, [0.2, 0.18, 0.13], em, ARM, CYL);
       this.blob(gx, gy, gz + 0.63, 0.1, 0.1, 0.03, E, cc, 4);
       this.blob(gx, gy - 0.12, gz - 0.02, 0.04, 0.14, 0.06, P, dark, em, RUB, BOX);
+    } else if (id === 'seamwright' || id === 'surveyor') {
+      const field = id === 'seamwright', gx = R[0], gy = R[1], gz = R[2];
+      // Flat spool case or folding survey staff; a short driver or a long optical rail.
+      this.blob(0, by, bz - 0.07, field ? 0.38 : 0.19, field ? 0.30 : 0.48, 0.16, P, armor, em, ARM, BOX);
+      for (const k of [-1, 1]) {
+        if (field) this.seg(k * 0.10, by, bz - 0.15, k * 0.10, by, bz - 0.21, 0.075, P, dark, em, ARM, CYL);
+        else this.seg(k * 0.08, by - 0.37, bz - 0.14, k * 0.04, by + 0.36, bz - 0.14, 0.02, P, dark, em, ARM, CYL);
+      }
+      this.blob(gx, gy, gz + 0.13, 0.095, 0.10, field ? 0.30 : 0.46, P, dark, em, ARM, BOX);
+      this.seg(gx, gy, gz + 0.18, gx, gy, gz + (field ? 0.41 : 0.80), field ? 0.048 : 0.025, P, armor, em, ARM, CYL);
+      this.blob(gx, gy + 0.065, gz + 0.15, 0.036, 0.035, 0.12, E, cc, 2, 0, BOX);
     } else {
       // Twin tanks on the back, hoses to a sprayer with a glowing reservoir.
       for (const k of [-1, 1]) {
@@ -2115,6 +2126,14 @@ export class Scene {
         this.ring(a.x, a.z, a.r, col, 2.8 + last * 2, 0.92, 0.1, a.half || 0, a.angle || 0);
         this.ring(a.x, a.z, a.r * life, [col[0] + last, col[1] + last, col[2] + last], 1.3, 0.0, 0.38, a.half || 0, a.angle || 0);
         if (steady) this.ring(a.x, a.z, a.r, [1, 1, 1], 2.4, 0.95, 0, a.half || 0, a.angle || 0, 0.09);
+      } else if (a.kind === 'stitch' || a.kind === 'shelter' || a.kind === 'sightpost') {
+        const col = a.col, fade = Math.max(0, Math.min(1, a.life - a.t));
+        this.ring(a.x, a.z, a.r, col, (a.armed === false ? 0.5 : 1.4) * fade, 0.97, 0.09);
+        if (a.kind === 'sightpost') this.streak(a.x, 0, a.z, a.x, 1.4, a.z, 0.055, col, 2 * fade);
+        else for (let i = 0; i < 4; i++) { const an = i * Math.PI / 2;
+          const dx = Math.cos(an) * a.r, dz = Math.sin(an) * a.r;
+          this.streak(a.x + dx * 0.77, 0.06, a.z + dz * 0.77, a.x + dx, 0.06, a.z + dz, 0.05, col, 2 * fade);
+        }
       } else if (a.kind === 'cloud') {
         const col = a.col, fade = Math.min(1, (a.life - a.t) * 2, a.t * 4);
         this.ring(a.x, a.z, a.r, col, 0.8 * fade, 0.93, 0.1);

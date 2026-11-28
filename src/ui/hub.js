@@ -15,15 +15,15 @@ import { slotBaseValue, gearStats, sealedBid, sealedView, issuePack, worth, cond
 import { compareGear } from '../sim/compare.js';
 import { itemName, t, upper } from '../i18n/index.js';
 import {
-  totalRating, sellItem, processItem, equipItem, enhanceItem, rerollAffix, setClass, setTier, choosePack, activePack,
+  totalRating, saveLoadout, useLoadout, sellItem, processItem, equipItem, enhanceItem, rerollAffix, setClass, setTier, choosePack, activePack,
   buyDrone, assignDrone, deployedDrone, resolveLift, salePrice, repairItem,
   hubChecklist, hubReady, hubTutorialActive, syncHubTutorial, setTree, trainingState, trainPoint, resetTraining, deployment,
 } from '../sim/profile.js';
 import {
-  classLevel, TREE_NODES, TREE_LAST_LEVEL, treeTake, treeRefund, treeSpent, branchSpent, treeBudget,
+  classLevel, operatorLevel, TREE_NODES, treeLastLevel, treeTake, treeRefund, treeSpent, branchSpent, treeBudget,
   APTITUDES, PRIMARY, TRAIN_LEVELS, trainingBase, trainingStats,
 } from '../sim/progress.js';
-import { CLASS_TREES, TREE_GATES } from '../sim/skill-data.js';
+import { CLASS_TREES, FIELD_PATTERNS, branchGate } from '../sim/skill-data.js';
 import { OPS, ensureOps, acceptContract, abandonContract, sectorEffects, contractTitle, contractTask, rewardParts, heldCount, securedCount, SECTORS } from '../sim/contracts.js';
 import { describeNode } from '../sim/skill-build.js';
 
@@ -307,7 +307,7 @@ const balances = (p) => {
 export function hubBar(game) {
   const p = game.profile, next = hubTutorialActive(p) ? hubChecklist(p).find((s) => !s.done) : null;
   return `<div class="frameTitle">${t('COMMAND HUB')}</div><div class="hubRes">${balances(p)}</div>
-    <div class="hubWho">${upper(CLASSES[p.classId].name)} · ${t('Tier {tier}', { tier: p.tier })} · ${t('Gear Rating')} ${totalRating(p)}</div>
+    <div class="hubWho">${t('Operator Lv {level}', operatorLevel(p))} · ${upper(CLASSES[p.classId].name)} · ${t('Tier {tier}', { tier: p.tier })} · ${t('Gear Rating')} ${totalRating(p)}</div>
     <div class="hubNext">${next ? `▶ ${t(next.label)}` : t(hubReady(p) ? 'Ready. The Deployment Lift is in the north wall.' : 'Speak to Relay.')}</div>
     ${next ? '' : `<div class="hubOp">${pinnedLine(p)}</div>`}`;
 }
@@ -389,7 +389,7 @@ function stationBody(game, id) {
       const c = CLASSES[p.classId];
       return col('CLASS', classes) + col('SELECTED', `<div class="tipName" style="color:${c.css}">${upper(c.name)}</div><div class="tipType">${t(c.role)} · ${t('{hp} health', { hp: c.hp })}</div><div class="tipBody">${t(c.blurb)}</div>
         ${c.skills.map((s) => `<div class="statline"><span><b>${s.key}</b> ${t(s.name)}</span><span>${s.params.cd ? t('{seconds}s', { seconds: s.params.cd }) : ''}</span></div>`).join('')}
-        ${barracksSummary(p)}<div class="acts"><button data-act="training">${t('REPLAY TRAINING')}</button></div>`);
+        ${barracksSummary(p)}<div class="acts"><button data-act="training">${t('REPLAY TRAINING')}</button></div>`) + col('SERVICE RECORD', servicePanel(p), 'narrow');
     }
     case 'dispatch': {
       const ready = hubReady(p);
@@ -451,6 +451,8 @@ export function showStation(game, id, note = '') {
     switch (name) {
       case 'select': game.hubSel = uid; res = { ok: true }; break;
       case 'page': game.hubPage = (game.hubPage || 0) + Number(id2); res = { ok: true }; break;
+      case 'storeLoadout': res = saveLoadout(p, Number(i)); break;
+      case 'useLoadout': res = useLoadout(p, Number(i)); break;
       case 'class': res = setClass(p, id2); break;
       case 'pack': res = choosePack(p, uid || null); break;
       case 'buydrone': res = buyDrone(p, id2); if (res.ok) game.audio.play('coin'); break;
@@ -505,8 +507,20 @@ export function showStation(game, id, note = '') {
 
 // ---- Barracks: the class tree (doc 64, Package 7) ----
 // The hub's summary for the selected class; the tree itself opens on its own screen.
+function servicePanel(p) {
+  const L = operatorLevel(p);
+  return `<div class="tipName">${t('Operator Lv {level}', L)}</div><div class="tipBody">${t(L.max ? 'Service record complete.' : '{xp}/{need} XP · 100 XP per successful extract.', L)}</div>
+    <h3 class="sub">${t('SAVED LOADOUTS')}</h3><div class="empty">${t('Every even operator level opens a slot for a class and its applied tree.')}</div>` +
+    Array.from({ length: L.slots }, (_, i) => {
+      const s = p.loadouts[i], saved = s && CLASS_IDS.includes(s.classId);
+      const nodes = saved && Object.keys(s.tree || {}).filter((id) => TREE_NODES[id]).map((id) => t(TREE_NODES[id].name));
+      return `<div class="loadout"><b>${i + 1} · ${saved ? t(CLASSES[s.classId].name) : t('Empty slot')}</b>${saved ? `<small>${nodes.join(' · ') || t('Base kit')}</small>` : ''}
+        <div class="acts"><button class="small" data-act="storeLoadout" data-i="${i}">${t(saved ? 'REPLACE' : 'SAVE KIT')}</button>
+        ${saved ? `<button class="small" data-act="useLoadout" data-i="${i}">${t('EQUIP KIT')}</button>` : ''}</div></div>`;
+    }).join('');
+}
 function barracksSummary(p) {
-  const B = treeBudget(p.classes[p.classId]), S = trainingState(p);
+  const B = treeBudget(p.classes[p.classId], p.classId), S = trainingState(p);
   return `<div class="statline" style="margin-top:6px"><span>${t('Class tree · {class}', { class: t(CLASSES[p.classId].name) })}</span><span>${t('{spent}/{earned} points · {left} unspent', B)}</span></div>
     <div class="statline"><span>${t('Training')}</span><span>${APTITUDES.map((a) => `${t(APT[a].name)} ${S.points[a]}`).join(' · ')}${S.left ? ` · ${t('{count} free', { count: S.left })}` : ''}</span></div>
     <div style="text-align:right;margin-top:6px"><button class="small${B.left > 0 || S.left > 0 ? ' pulse' : ''}" data-act="barracks">${t('OPEN CLASS TREE')}</button></div>`;
@@ -551,7 +565,7 @@ function trainingPanel(p, cid) {
     </div>`;
 }
 const sameTree = (a, b) => Object.keys(a).length === Object.keys(b).length && Object.keys(a).every((k) => a[k] === b[k]);
-const KIND = { enh: 'Enhancement', pair: 'Choose one', passive: 'Passive' };
+const KIND = { enh: 'Enhancement', pair: 'Choose one', passive: 'Passive', tactic: 'Field modification' };
 
 // One node: name, what it changes in plain words with compiled numbers, its state (owned,
 // available, locked and why) and, for one side of a pair, what taking it gives up.
@@ -584,19 +598,20 @@ export function showBarracks(game, note = '') {
   game.barracksClass = cid;
   game.treeDrafts ||= {};
   const rec = p.classes[cid], saved = rec.tree, draft = (game.treeDrafts[cid] ||= { ...saved });
-  const B = treeBudget(rec), spent = treeSpent(draft), inputs = treeInputs(p, cid), changed = !sameTree(saved, draft);
+  const B = treeBudget(rec, cid), spent = treeSpent(draft), inputs = treeInputs(p, cid), changed = !sameTree(saved, draft);
   const L = classLevel(rec.xp), bs = branchSpent(draft);
+  const pattern = FIELD_PATTERNS[cid], cost = treeSpent(pattern.tree);
   const diff = [...new Set([...Object.keys(saved), ...Object.keys(draft)])].filter((id) => (saved[id] || 0) !== (draft[id] || 0))
     .map((id) => `${(draft[id] || 0) > (saved[id] || 0) ? '+' : '−'} ${t(TREE_NODES[id].name)}`).join(', ');
   const tabs = CLASS_IDS.map((id) => `<button class="small tab${id === cid ? ' on' : ''}" style="color:${CLASSES[id].css}" data-act="bclass" data-id="${id}">${upper(CLASSES[id].name)} · ${t('Lv {level}', { level: classLevel(p.classes[id].xp).level })}</button>`).join('');
   let earlier = 0;
   const branches = CLASS_TREES[cid].map((b, i) => {
-    const gate = TREE_GATES[i], open = earlier >= gate, skill = CLASSES[cid].skills[i];
+    const gate = branchGate(cid, i), open = earlier >= gate, skill = CLASSES[cid].skills[i];
     const head = `<div class="bh"><span class="slot">${icon(skill.behavior)} ${skill.key} · ${t(skill.name)}</span><b>${upper(b.name)}</b>
       <small>${gate ? t(open ? 'Open: {have} of {need} points spent in earlier branches' : 'Opens at {need} points in earlier branches ({have} spent)', { need: gate, have: earlier }) : t('Open from the start')} · ${t('{count} spent here', { count: bs[i] })}</small></div>`;
     earlier += bs[i];
     const card = (id) => nodeCard(cid, draft, id, inputs, B.earned);
-    return `<div class="branch box${open ? '' : ' shut'}">${head}${card(b.enh.id)}<div class="pair">${card(b.pair[0].id)}<div class="or">${t('or')}</div>${card(b.pair[1].id)}</div>${card(b.passive.id)}</div>`;
+    return `<div class="branch box${open ? '' : ' shut'}">${head}${(b.tactics || []).map((n) => card(n.id)).join('')}${b.enh ? `${card(b.enh.id)}<div class="pair">${card(b.pair[0].id)}<div class="or">${t('or')}</div>${card(b.pair[1].id)}</div>${card(b.passive.id)}` : ''}</div>`;
   }).join('');
   screen().innerHTML = `
   <div class="hub barracks">
@@ -609,12 +624,14 @@ export function showBarracks(game, note = '') {
     ${note ? `<div class="note">${t(note)}</div>` : ''}
     <div class="treeBar box">
       <span class="res">${t('Points')} <b>${B.earned}</b> ${t('earned')} · <b>${spent}</b> ${t('spent')} · <b>${B.earned - spent}</b> ${t('unspent')}</span>
-      <span class="${changed ? 'changed' : ''}">${changed ? t('Preview, not applied: {changes}', { changes: diff }) : t('One point per level gained up to level {level}. Changes stay a preview until you apply them; refunds are free.', { level: TREE_LAST_LEVEL })}</span>
+      <span class="${changed ? 'changed' : ''}">${changed ? t('Preview, not applied: {changes}', { changes: diff }) : t('One point per level gained up to level {level}. Changes stay a preview until you apply them; refunds are free.', { level: treeLastLevel(cid) })}</span>
       <span class="sp"></span>
       <button class="primary" data-act="apply" ${changed ? '' : 'disabled'}>${t('APPLY')}</button>
       <button data-act="cancel" ${changed ? '' : 'disabled'}>${t('CANCEL')}</button>
       <button class="danger" data-act="treeReset" ${spent ? '' : 'disabled'}>${t('RESET · {count} POINTS BACK', { count: spent })}</button>
     </div>
+    <div class="pattern box"><div><b>${t(pattern.name)}</b> · ${t('{count} tree points', { count: cost })}<small>${t(pattern.desc)}</small></div>
+      <button class="small" data-act="pattern" ${B.earned < cost ? 'disabled' : ''}>${t('PREVIEW PATTERN')}</button></div>
     <div class="tree">${branches}</div>
     ${trainingPanel(p, cid)}
   </div>`;
@@ -632,6 +649,7 @@ export function showBarracks(game, note = '') {
       case 'trainReset': res = resetTraining(p, cid); if (res.ok) game.save(); break;
       case 'take': res = treeTake(cid, draft, id, B.earned); if (res.ok) { drafts[cid] = res.alloc; game.audio.play('item'); } break;
       case 'refund': res = treeRefund(cid, draft, id, B.earned); if (res.ok) drafts[cid] = res.alloc; break;
+      case 'pattern': if (B.earned >= cost) drafts[cid] = { ...pattern.tree }; break;
       case 'treeReset': drafts[cid] = {}; break;
       case 'cancel': drafts[cid] = { ...saved }; break;
       case 'apply':
@@ -722,6 +740,7 @@ export function showDebrief(game, d) {
       <div style="margin:10px 0 2px" class="statline"><span>${t('Cash change')}</span><span class="big">${d.cashGain >= 0 ? '+' : ''}${d.cashGain}¤</span></div>
       ${(d.wear || []).map((w) => line(t('Wear: {slot}', { slot: t(SLOT_LABEL[w.slot]) }), `${w.from} → ${w.to}${wearNote({ cond: w.to }) ? ` · ${wearNote({ cond: w.to })}` : ''}`, w.to <= 25 ? '#e0453f' : '')).join('')}
       ${line('Gear Rating', `${d.ratingAfter}${p.stash.some((i) => i.kind === 'gear') ? ` · ${t('new gear is waiting in the stash')}` : ''}`)}
+      ${d.operatorXp ? line(t('Operator Lv {level}', d.operatorXp), `+${d.operatorXp.gain} XP${d.operatorXp.newSlot ? ` · ${t('Loadout slot unlocked')}` : ''}`) : ''}
       ${classXpLines(d, line)}
       <h3>${t('NEXT GOALS')}</h3>
       <ul class="goals">${suggestGoals(p, d).map((g) => `<li>${t(g)}</li>`).join('')}</ul>`;

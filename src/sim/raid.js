@@ -106,6 +106,7 @@ export class Raid {
       // Class resources (doc 64, Package 2): Rifleman cells, Blade momentum, Summoner hardware and radio.
       cells: 0, cellProg: 0, cellShots: 0, momentum: 0, momT: 0,
       carried: CLASS_RESOURCE.summoner.carried, recalls: [], radioT: 0, radioMax: 1,
+      ...(CLASS_RESOURCE[classId].meter ? { [CLASS_RESOURCE[classId].meter]: CLASS_RESOURCE[classId].start } : {}),
       inv: [],
     };
     this.initPack(pack);
@@ -290,6 +291,8 @@ export class Raid {
   // Full resource, for Twinned. Venom has no meter: full means a host carrying every stack under the cloud's aim.
   resourceFull(input) {
     const p = this.player;
+    const R = CLASS_RESOURCE[p.classId];
+    if (R.meter) return p[R.meter] >= R.max;
     switch (p.classId) {
       case 'rifleman': return p.cells >= CLASS_RESOURCE.rifleman.cells;
       case 'blade': return p.momentum >= CLASS_RESOURCE.blade.max;
@@ -302,7 +305,8 @@ export class Raid {
   }
   // Primed. The Summoner already starts with both sentries; the Handler carries nothing to fill.
   fillResource() {
-    const p = this.player;
+    const p = this.player, R = CLASS_RESOURCE[p.classId];
+    if (R.meter) { p[R.meter] = R.max; return; }
     if (p.classId === 'rifleman') { p.cells = CLASS_RESOURCE.rifleman.cells; p.cellProg = 0; }
     else if (p.classId === 'blade') this.addMomentum(CLASS_RESOURCE.blade.max);
     else if (p.classId === 'summoner') p.radioT = 0;
@@ -311,7 +315,12 @@ export class Raid {
   // radio recovery, or one Venom stack on the hostile nearest the event.
   resourceTick(n, at) {
     const p = this.player, R = CLASS_RESOURCE[p.classId];
-    if (p.classId === 'rifleman') this.cellRounds(R.tickRounds * n);
+    if (R.meter) {
+      const gain = n * p.cgain + (p.meterRemainder || 0), units = Math.floor(gain + 1e-9);
+      p[R.meter] = Math.min(R.max, p[R.meter] + units);
+      p.meterRemainder = p[R.meter] >= R.max ? 0 : Math.max(0, gain - units);
+    }
+    else if (p.classId === 'rifleman') this.cellRounds(R.tickRounds * n);
     else if (p.classId === 'blade') this.addMomentum(R.tick * n);
     else if (p.classId === 'summoner') p.radioT = Math.max(0, p.radioT - R.tick * n);
     else {
@@ -323,6 +332,10 @@ export class Raid {
   // actually received, zero at capacity included, for the "Clean dodge" readout.
   dodgePayout() {
     const p = this.player, R = CLASS_RESOURCE[p.classId];
+    if (R.meter) {
+      const before = p[R.meter]; this.resourceTick(1);
+      return message('+{count} {resource}', { count: p[R.meter] - before, resource: message(R.label) });
+    }
     if (p.classId === 'rifleman') {
       const before = p.cells * R.roundsPerCell + p.cellProg;
       this.cellRounds(R.dodgeRounds);
@@ -378,6 +391,7 @@ export class Raid {
       list.splice(i, 1);
       const m1 = this.skillBuild.slots.m1.params;
       this.grantShield(p.maxHp * m1.fragBarrier, m1.fragBarrierTime);
+      if (this.skillBuild.rules.catchEdge) { p.combo = 2; p.comboT = m1.comboTime; }
       this.payoff('fragment');
       this.emit({ t: 'ring', x: p.x, z: p.z, r: 1.4, col: [0.3, 0.8, 1], life: 0.3, k: 4 });
       this.sfx('pickup');
@@ -399,7 +413,7 @@ export class Raid {
       this.forRadius(e.x, e.z, 2.5, (o) => { if (o !== e && this.isTarget(o)) this.playerHit(o, 25, 'skill', { noProc: true }); }, this.around(e));
     }
   }
-  // Cast M2; none costs a resource. `cell`: a Rifleman pressing M2 while it cools spends a cell
+  // Cast M2; the behavior decides whether its cost was met. `cell`: a Rifleman pressing M2 while it cools spends a cell
   // and fires at once, and the cooldown keeps running. Twinned repeats a cast made at full
   // resource at 40% power; a copy never makes another copy.
   castM2(input, cell = false) {
@@ -1807,11 +1821,11 @@ export class Raid {
   // placed beyond a target down on the quay still meets it at chest height. o.at: the body an
   // automatic weapon chose. Range and speed are along the line, so a round fired up climbs.
   fireBullet(x, z, dx, dz, o) {
-    const sp = o.speed || 85, y = this.bodyY(this.player) + CHEST, f = this.lineOfFire(x, z, y, o.at || null), h = sp / Math.hypot(1, f.k);
+    const sp = o.speed || 85, y = o.y ?? (this.bodyY(this.player) + CHEST), f = o.line || this.lineOfFire(x, z, y, o.at || null), h = sp / Math.hypot(1, f.k);
     const pr = {
       id: this.nextId++, kind: o.kind || 'bullet', owner: 'player', x, z, y, vx: dx * h, vz: dz * h, vy: f.k * h, k: f.k, life: (o.range || 45) / sp,
       dmg: o.dmg, type: o.type || 'ballistic', r: o.r || 0.25, col: o.col || [1, 0.85, 0.55], size: o.size || 0.5, pierce: (o.pierce || 0) + (o.kind ? 0 : this.player.pierce + 1), onHit: o.onHit || null, hitIds: null,
-      aimed: o.aimed ?? true, // a deliberate aimed round unless the caller fires automatically
+      m2: !!o.m2, aimed: o.aimed ?? true, // a deliberate aimed round unless the caller fires automatically
     };
     if (f.hold !== undefined) pr.hold = f.hold;
     this.projectiles.push(pr);
@@ -1889,7 +1903,7 @@ export class Raid {
               if (human && !pr.aimed) continue;
               // onHit learns whether the body was a valid target before this hit could reveal it.
               const valid = this.isTarget(e);
-              this.playerHit(e, pr.dmg, pr.type, { fx: pr.x - pr.vx * 0.05, fz: pr.z - pr.vz * 0.05, aimed: pr.aimed });
+              this.playerHit(e, pr.dmg, pr.type, { fx: pr.x - pr.vx * 0.05, fz: pr.z - pr.vz * 0.05, aimed: pr.aimed, m2: pr.m2 });
               if (pr.onHit) pr.onHit(e, valid);
               if (pr.pierce > 0 && !human) { pr.pierce--; (pr.hitIds || (pr.hitIds = new Set())).add(e.id); } else { dead = true; break; }
             }
@@ -1926,6 +1940,7 @@ export class Raid {
         a.tick -= dt;
         if (a.tick <= 0) {
           a.tick = 0.25;
+          if (a.onPulse) a.onPulse(a);
           if (a.owner === 'enemy') {
             if (!p.dead && dist(p.x, p.z, a.x, a.z) < a.r + p.r * 0.5 && (a.fy === undefined || Math.abs(a.fy - this.bodyY(p)) <= 1.5)) { if (this.damagePlayer(a.dps * 0.25, a.x, a.z, { area: true }) && a.venom) this.envenom(); if (a.slow) p.slowT = 0.5; }
           } else if (a.onTick) {

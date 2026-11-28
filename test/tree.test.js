@@ -28,9 +28,9 @@ const OPEN = {
   toxic: { s: { longSpit: 1, fastSpit: 2 }, r: { longSpit: 1, fastSpit: 2, wideCloud: 1, longLob: 1 } },
 };
 
-test('trees: four branches of Enhancement, exclusive pair and two-rank passive; 16 points buy one side of every pair', () => {
+test('trees: four slot branches per class; field modifications buy mechanisms and trial kits have an independent choice per slot', () => {
   const ids = Object.keys(TREE_NODES);
-  assert.equal(ids.length, 64);
+  assert.equal(ids.length, 80);
   assert.deepEqual([1, 2, 17, 18, 20].map(treePoints), [0, 1, 16, 16, 16], 'one point per level gained up to 17');
   // Never a flat health or damage purchase: no node touches a damage number, and stats are rates only.
   const banned = /damage|dps|Dps|perStack|PerStack|exposedMul|markMul|orderBurst|ruptureMul|momentumBonus|heal|hp/i;
@@ -39,18 +39,21 @@ test('trees: four branches of Enhancement, exclusive pair and two-rank passive; 
     assert.deepEqual(tree.map((b) => b.slot), ['m1', 'm2', 's', 'r'], id);
     const full = {};
     for (const b of tree) {
-      assert.equal(b.pair.length, 2);
-      assert.equal(TREE_NODES[b.passive.id].ranks, 2);
-      for (const n of [b.enh, ...b.pair, b.passive]) {
+      if (b.enh) {
+        assert.equal(b.pair.length, 2);
+        assert.equal(TREE_NODES[b.passive.id].ranks, 2);
+      } else assert.equal(b.tactics.length, 1);
+      for (const n of [b.enh, ...(b.pair || []), b.passive, ...(b.tactics || [])].filter(Boolean)) {
         for (const fx of n.effects) {
           if (fx.type === 'param') assert.ok(!banned.test(fx.key), `${n.id} buys ${fx.key}`);
           if (fx.type === 'stat') assert.equal(fx.key, 'rRate', n.id);
           if (fx.type === 'rule') assert.ok(TREE_RULES[fx.key].includes(fx.value), n.id);
         }
       }
-      full[b.enh.id] = 1; full[b.pair[0].id] = 1; full[b.passive.id] = 2;
+      if (b.enh) { full[b.enh.id] = 1; full[b.pair[0].id] = 1; full[b.passive.id] = 2; }
+      else full[b.tactics[0].id] = 1;
     }
-    assert.equal(treeSpent(full), treePoints(17), `${id}: the whole tree with one side of each pair`);
+    assert.equal(treeSpent(full), treePoints(17, id), `${id}: the whole tree with one side of each pair`);
     assert.equal(treeIssue(id, full, 16), null);
     compileSkills(id, { tree: full });
     // Every node describes itself with numbers from the compiled build, no placeholder left over.

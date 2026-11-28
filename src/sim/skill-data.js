@@ -2,6 +2,8 @@
 // Distances are meters, times are seconds and bonus fractions are additive unless named Mul.
 // Numbers the plan marks (start) are tuning guesses, not tested results.
 export const CLASS_RESOURCE = {
+  seamwright: { max: 3, start: 1, meter: 'ferrules', label: 'FERRULES' },
+  surveyor: { max: 3, start: 0, meter: 'bearings', label: 'BEARINGS' },
   // Cells: one per 24 landed M1 rounds (start), no decay. A clean dodge pays 8 rounds.
   rifleman: { cells: 3, roundsPerCell: 24, dodgeRounds: 8, tickRounds: 4 },
   // Momentum: falls 25 a second after 2 s without a hit. A clean dodge pays 25.
@@ -28,6 +30,27 @@ const wither = { perStack: 0.2, ruptureMul: 0.7 };
 const markBurst = { burstDamage: 20, burstPerStack: 0.25, burstRadius: 2.5 };
 
 export const SKILL_KITS = {
+  // Field trial values: distances, timings and yields are starting guesses.
+  seamwright: [
+    slot('M1', 'ferruleDriver', 'Ferrule Driver', 'Drive a short pin along your aim. A hostile hit recovers one ferrule; carry three.',
+      { interval: 0.36, range: 12, damage: 17, speed: 52 }),
+    slot('M2', 'treadStitch', 'Tread Stitch', 'Spend a ferrule to pin a stitch to the floor. The first hostile to enter trips a slowing blast.',
+      { cd: 2, range: 7, radius: 2.6, life: 10, damage: 40, slow: 2 }),
+    slot('S', 'heelFold', 'Heel Fold', 'Dash and retrieve an untripped stitch near your landing for one ferrule.',
+      { cd: 4, distance: 4, duration: 0.2, iframes: 0.23, pickup: 2 }),
+    slot('R', 'shelterHem', 'Shelter Hem', 'Unroll a six-second shelter here and at each untripped stitch. Inside, regain a barrier; hostiles are slowed.',
+      { cd: 24, minCd: 10, life: 6, radius: 3.2, shield: 12, shieldTime: 1.5, slow: 0.6 }),
+  ],
+  surveyor: [
+    slot('M1', 'indexStylus', 'Index Stylus', 'Land a survey dart to log a bearing. Move at least 3 m from the last paid shot to log another; hold three.',
+      { interval: 0.48, range: 29, speed: 64, damage: 21, baseline: 3 }),
+    slot('M2', 'offsetTrain', 'Offset Train', 'Fire down your sightline. Spend all bearings for trailing rounds on the same heading; strafe to shift their launch points.',
+      { cd: 4, range: 30, speed: 68, damage: 34, spacing: 0.32 }),
+    slot('S', 'tripodStep', 'Tripod Step', 'Step 5 m in your movement direction to establish a new firing position.',
+      { cd: 4, distance: 5, duration: 0.24, iframes: 0.25 }),
+    slot('R', 'splitBaseline', 'Split Baseline', 'Leave a seven-second sight post here. Each basic shot also fires a parallel dart from the post; echoes log no bearings.',
+      { cd: 22, minCd: 10, life: 7, echo: 0.75 }),
+  ],
   rifleman: [
     slot('M1', 'burstRifle', 'Burst Rifle',
       'Three-round bursts. Each hit adds Suppression (max 3); every 24 rounds that land load a cell (max 3).',
@@ -110,6 +133,8 @@ export const SKILL_KITS = {
 export const TREE_GATES = [0, 1, 3, 5];
 // Every switch a rule effect may set, with its allowed values.
 export const TREE_RULES = {
+  staple: [true], railRelay: [true], catchEdge: [true], crossStep: [true], secondPrint: [true], benchTest: [true], rinse: [true], residue: [true],
+  spillSpool: [true], heelPlate: [true], trailSeam: [true], walkingHem: [true], subjectLedger: [true], fixedIndex: [true], reverseScale: [true], converge: [true],
   m2Burst: ['line'], roll: ['cover'], barragePaint: [true], fragment: ['ahead', 'behind'], execution: ['return'],
   orders: ['post', 'escort'], hop: ['pack'], drones: ['picket'], cloud: ['spread', 'cultivate'],
 };
@@ -222,6 +247,49 @@ export const CLASS_TREES = {
       node('heavyHops', 'Heavy Hops', 'Each hop moves {to} of the leader\'s Venom stacks instead of {from}: fewer hosts, heavier doses.', [P('r', 'moveStacks', 1)])],
       node('seedingDeath', 'Seeding Death', 'The cloud a plague death leaves covers {to} m instead of {from} m.', [P('r', 'cloudRadius', 0.75)], { ranks: 2 })),
   ],
+};
+
+// Field modifications are optional one-point behavior swaps. The four trial-kit slots
+// open independently; the established kits keep their existing branch gates and pairs.
+const mod = (id, name, desc) => node(id, name, desc, [rule(id, true)]);
+const trial = (slot, name, tactic) => ({ slot, name, gate: 0, tactics: [tactic] });
+CLASS_TREES.seamwright = [
+  trial('m1', 'Spool work', mod('spillSpool', 'Overflow Stitch', 'At full ferrules, a hostile hit spends one to plant a stitch under the body instead of recovering one.')),
+  trial('m2', 'Thresholds', mod('heelPlate', 'Heel Plate', 'Lay the stitch at your feet instead of your cursor. It stays safe until you step outside it.')),
+  trial('s', 'Seam work', mod('trailSeam', 'Backstitch', 'Instead of retrieving on landing, spend one available ferrule to plant a stitch where your dash began.')),
+  trial('r', 'Shelter work', mod('walkingHem', 'Walking Hem', 'The shelter follows you instead of covering fixed ground. Your stitches stay armed.')),
+];
+CLASS_TREES.surveyor = [
+  trial('m1', 'Field notes', mod('subjectLedger', 'Subject Ledger', 'Log a bearing for changing hostile targets instead of moving between shots.')),
+  trial('m2', 'Sight lines', mod('fixedIndex', 'Fixed Index', 'Trailing rounds leave from the first shot position instead of following your strafe.')),
+  trial('s', 'Survey steps', mod('reverseScale', 'Reverse Scale', 'Step straight back along your sightline instead of following movement input.')),
+  trial('r', 'Baseline work', mod('converge', 'Closing Angle', 'Each echo fires from the post toward your cursor instead of parallel to the basic shot.')),
+];
+const fieldMods = {
+  rifleman: [mod('staple', 'Staple Round', 'On an already Suppressed hostile, the last round of a burst slows instead of adding Suppression.'),
+    mod('railRelay', 'Paired Relay', 'Consume two or more Suppressed bodies with one Piercing Line to ready your roll.')],
+  blade: [mod('catchEdge', 'Catch Edge', 'Catching a plate fragment sets up the third cut of your next combo.'),
+    mod('crossStep', 'Cross Step', 'Lunge along your movement instead of your aim. Travel across a lane while facing the next target.')],
+  summoner: [mod('secondPrint', 'Second Print', 'The radio only Orders a hostile that was already Marked before this grenade. Keep the radio ready on a fresh group.'),
+    mod('benchTest', 'Bench Test', 'Packing a posted sentry with Deploy Sentry readies the radio.')],
+  toxic: [mod('rinse', 'Rinse Needle', 'Spitting on a Venomed hostile slows it instead of adding a new dose. Fresh hosts still take Venom.'),
+    mod('residue', 'Cold Residue', 'A ruptured host leaves a brief slowing patch on the floor where it stood.')],
+};
+for (const [id, [basic, other]] of Object.entries(fieldMods)) {
+  CLASS_TREES[id][0].tactics = [basic];
+  CLASS_TREES[id][id === 'blade' ? 2 : 1].tactics = [other];
+}
+export const branchGate = (classId, index) => CLASS_TREES[classId][index].gate ?? TREE_GATES[index];
+
+// Barracks patterns use the same budget and gates as a hand-built tree. They are
+// previews; applying one never changes the allocation of any other class.
+export const FIELD_PATTERNS = {
+  rifleman: { name: 'Relay Pair', desc: 'Pin a group with burst tails, then spend two marks in a line to ready your escape.', tree: { staple: 1, railRelay: 1 } },
+  blade: { name: 'Running Catch', desc: 'Catch a plate for the third cut and lunge sideways while facing the fight.', tree: { longCombo: 1, catchEdge: 1, reach: 1, crossStep: 1 } },
+  summoner: { name: 'Posted Watch', desc: 'Mark a crossing twice to call an Order. Hold it for the posted gun and pack the gun to ready the next call.', tree: { secondPrint: 1, wideLane: 1, post: 1, benchTest: 1 } },
+  toxic: { name: 'Cold Trail', desc: 'Slow a dosed host with spit, then rupture it to slow the pack behind it.', tree: { rinse: 1, residue: 1 } },
+  seamwright: { name: 'Retreat Stitch', desc: 'Leave a trap as you dash away. Carry your shelter with you while the trap guards your retreat.', tree: { trailSeam: 1, walkingHem: 1 } },
+  surveyor: { name: 'Fixed Crossing', desc: 'Leave a volley covering one lane as you cross. Aim back into it with a converging sight post.', tree: { fixedIndex: 1, converge: 1 } },
 };
 
 // Design catalog only. These B variants need new behaviors before they can be
