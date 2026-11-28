@@ -6,6 +6,7 @@ import { MAT, SUB, SHAPE, SURF, STYLE, box, boxMM, cyl, ball, prim, primR, light
 import { level, slope, parapets, marks, HMARK } from './height.js';
 import { lotFrame } from './scenes.js';
 import * as DR from './dress.js';
+import { PLANT, patch, plantTree } from './planting.js';
 
 const P = MAT.PLAIN, E = MAT.EMISSIVE, HALF = Math.PI / 2;
 const OPP = { 'x+': 'x-', 'x-': 'x+', 'z+': 'z-', 'z-': 'z+' };
@@ -13,7 +14,7 @@ const BACK = [1, 0, 3, 2], LEFT = [2, 3, 0, 0], RIGHT = [3, 2, 1, 1];
 const STONE = [0.22, 0.23, 0.21], STEEL = [0.16, 0.2, 0.21], DARK = [0.05, 0.055, 0.06], WOOD = [0.24, 0.17, 0.1];
 const BRICK = [0.24, 0.15, 0.12], CONCRETE = [0.2, 0.2, 0.21], PALE = [0.52, 0.55, 0.56], RUST = [0.34, 0.18, 0.1];
 // The hatched cap a solid mass shows where the camera cut-away slices it (as buildings do).
-const CAP = [0.035, 0.038, 0.046], CUT = 2.58;
+const CAP = [0.035, 0.038, 0.046], CUT = 2.58, TURN = Math.PI * 2;
 const WARM = [1, 0.7, 0.4], MOON = [0.62, 1, 0.8], SODIUM = [1, 0.55, 0.26], SIGNAL = [0.78, 0.87, 1], CYAN = [0.4, 0.86, 1];
 // The lamp each preset hangs over its own ground: the districts differ at a glance.
 export const GLOW = { city: [0.62, 0.82, 1], homes: WARM, fringe: MOON, harbor: SODIUM, yards: SIGNAL };
@@ -55,13 +56,13 @@ function tools(w, rng, L, K) {
     for (const o of [-0.65, 0.65]) box(w, cx + (ax ? o : 0), 0.2, cz + (ax ? 0 : o), ax ? 0.08 : 0.4, 0.4, ax ? 0.4 : 0.08, P, DARK, 0, SUB.METAL);
     return true;
   };
-  // A planter box with clipped green in it, one cell.
+  // A planter box with a shrub in it, one cell. col only sets how light the shrub is.
   const planter = (u, v, col = [0.07, 0.17, 0.09], h = 0.55) => {
     const [x, z] = at(u, v), cx = Math.floor(x) + 0.5, cz = Math.floor(z) + 0.5;
     if (w.cell(cx, cz) !== 0 || w.floorAt(cx, cz) !== 0) return false;
     w.fillRect(cx - 0.5, cz - 0.5, cx + 0.5, cz + 0.5, 2);
     box(w, cx, h / 2, cz, 0.96, h, 0.96, P, CONCRETE, 0, SUB.PLANTER);
-    ball(w, cx, h + 0.3, cz, 0.52, MAT.FOLIAGE, col, 0, rng.float(), 0.8);
+    patch(w, PLANT.SHRUB, cx, h, cz, 1.08, 0.9, rng.float() * TURN, Math.min(1.16, Math.max(0.86, col[1] / 0.17)));
     return true;
   };
   // A clipped hedge or a low wall along a run of cells, leaving the listed gaps open.
@@ -72,7 +73,15 @@ function tools(w, rng, L, K) {
       if (e - s < 1) return;
       const r = alongU ? [s, v0, e, v1] : [u0, s, u1, e];
       fill(...r, 2);
-      if (kind === 'hedge') { panel(r[0] + 0.12, r[1] + 0.12, r[2] - 0.12, r[3] - 0.12, 0, 1.05, MAT.FOLIAGE, [0.05, 0.13, 0.06], 0, rng.float()); }
+      if (kind === 'hedge') {
+        // A hedge is a close row of shrubs on a strip of soil; the cells under it stay closed.
+        panel(r[0] + 0.2, r[1] + 0.2, r[2] - 0.2, r[3] - 0.2, 0, 0.06, P, [0.1, 0.08, 0.06], 0, SUB.PLANTER);
+        const turn = rng.float() * TURN, mid = alongU ? (v0 + v1) / 2 : (u0 + u1) / 2;
+        for (let t = s + 0.45, k = 0; t < e - 0.2; t += 0.62, k++) {
+          const [x, z] = alongU ? at(t, mid) : at(mid, t);
+          patch(w, PLANT.SHRUB, x, 0.05, z, 1.32, 1.12 + 0.1 * Math.sin(k * 2.4 + turn), turn + k * 2.4, 0.9 + 0.08 * Math.sin(k * 1.7 + turn));
+        }
+      }
       else if (kind === 'wall') { panel(...r, 0, 1.0, P, BRICK, 0, SUB.WALL); panel(r[0] - 0.05, r[1] - 0.05, r[2] + 0.05, r[3] + 0.05, 1.0, 1.1, P, STONE, 0, SUB.CAP); }
       else if (kind === 'fence') { const [x0, z0, x1, z1] = R(...r); box(w, (x0 + x1) / 2, 1.0, (z0 + z1) / 2, alongU === (F.s < 2) ? x1 - x0 : 0.06, 2.0, alongU === (F.s < 2) ? 0.06 : z1 - z0, P, [0.3, 0.31, 0.32], 0, SUB.BARS, 2); }
       else { panel(...r, 0, 0.8, P, CONCRETE, 0, SUB.WALL); panel(r[0], r[1], r[2], r[3], 0.8, 0.86, P, [0.6, 0.45, 0.05], 0, SUB.HAZARD); }
@@ -294,7 +303,8 @@ function villas(T) {
   { const [x, z] = at(cu + 1.6, Math.min(D - 8, cv + 9)); K.car(w, rng, x, z, F.s < 2); }
   lamp(cu - lane + 0.3, cv - 2.4, 3.6, WARM, 14, 1.5); lamp(cu + lane - 0.3, cv + 2.4, 3.6, WARM, 14, 1.5);
   if (!open.back) {
-    const [x, z] = at(cu, D - 4); cyl(w, x, 0, 0.4, z, 1.4, P, STONE, 0, SUB.PLANTER); ball(w, x, 0.9, z, 1.1, MAT.FOLIAGE, [0.06, 0.16, 0.08], 0, rng.float(), 0.7);
+    const [x, z] = at(cu, D - 4); cyl(w, x, 0, 0.4, z, 1.4, P, STONE, 0, SUB.PLANTER, 1);
+    { const turn = rng.float() * TURN; patch(w, PLANT.SHRUB, x, 0.4, z, 2.1, 1.55, turn, 0.94); for (const k of [0, 1, 2]) patch(w, PLANT.GRASS, x + Math.cos(turn + k * 2.1) * 0.95, 0.4, z + Math.sin(turn + k * 2.1) * 0.95, 0.7, 0.34, turn + k, 1.05); }
     w.fillRect(x - 1, z - 1, x + 1, z + 1, 2); bench(cu - 2, D - 6.5); run(0, D - 1, W, D, 'hedge');
   }
   if (!open.left) run(0, 1, 1, D - 1, 'hedge'); if (!open.right) run(W - 1, 1, W, D - 1, 'hedge');
@@ -389,22 +399,19 @@ function green(T) {
 }
 
 // ---------------------------------------------------------------- Alder Spillbank
-// One alder: a trunk, five boughs under layered crowns and ferns round its foot.
+// One alder: the tree, a thicket of suckers under it and ferns round its foot.
 function alder(w, rng, x, z) {
-  const h = rng.range(3, 8), broad = rng.range(1.3, 2.6), leaf = rng.pick([[0.075, 0.16, 0.085], [0.12, 0.19, 0.09], [0.10, 0.22, 0.16]]);
-  cyl(w, x, 0, h, z, h * 0.04, P, [0.12, 0.1, 0.08], 0, SUB.BARK);
+  const h = rng.range(3, 8), broad = rng.range(1.3, 2.6), tone = rng.pick([0.9, 1.0, 1.12]);
   w.fillRect(x - 0.3, z - 0.3, x + 0.3, z + 0.3, 1);
   const crown = rng.range(0, 6.28);
+  plantTree(w, x, 0, z, h, (tone - 0.86) / 0.28, broad > 1.95 ? 0.32 : 0.26, crown / 6.28);
   for (let k = 0; k < 5; k++) {
-    const a = crown + 2.4 * k, reach = broad * (1 - k * 0.14), dx = Math.cos(a) * reach, dz = Math.sin(a) * reach;
-    primR(w, SHAPE.CYL, x + dx / 2, h - 0.8 + k * 0.33, z + dz / 2, 0.17, Math.hypot(1.6, reach), 0.17, P, STONE, 0, SUB.BARK, 0, 0, 0, Math.atan2(dx, dz), Math.atan2(reach, 1.6));
-    const sprig = broad * rng.range(0.56, 0.83), hue = leaf.map((c) => c * (0.8 + k * 0.08));
-    ball(w, x + dx, h + k * 0.36, z + dz, sprig, MAT.FOLIAGE, hue, 0, rng.float(), 0.6);
-    ball(w, x + dx * 0.61, h + k * 0.36 + 0.34, z + dz * 0.61, sprig * 0.86, MAT.FOLIAGE, hue, 0, rng.float(), 0.64);
+    const a = crown + 2.4 * k, reach = 0.5 + broad * (1 - k * 0.14) * 0.45, tall = rng.range(0.56, 0.83);
+    patch(w, k % 2 ? PLANT.GRASS : PLANT.SHRUB, x + Math.cos(a) * reach, 0, z + Math.sin(a) * reach, k % 2 ? 0.7 : tall * 1.5, k % 2 ? tall * 1.3 : tall * 1.25, rng.float() * TURN, tone * (0.88 + 0.2 * rng.float()));
   }
   for (let k = 0; k < 5; k++) {
     const a = rng.range(0, 6.28), reach = rng.range(0.9, 2.3);
-    primR(w, SHAPE.CONE, x + Math.sin(a) * reach, 0.34, z + Math.cos(a) * reach, 0.45, rng.range(0.65, 1.05), 0.32, MAT.FOLIAGE, leaf, 0, rng.float(), 0, 0, 0, a, 0.4);
+    patch(w, PLANT.GRASS, x + Math.sin(a) * reach, 0, z + Math.cos(a) * reach, 1.0, rng.range(0.65, 1.05) * 0.5, rng.float() * TURN, tone);
   }
 }
 // Plant a rectangle with alders, clear of the paths and of anything already standing.
@@ -452,7 +459,8 @@ function grove(T, named) {
     for (let v = 3; v < Math.min(a - 1, cv - 4); v += 3) {
       for (const s of [-1, 1]) { const [x, z] = at(cu + s * 2.3, v); cyl(w, x, 0, 2.8, z, 0.08, P, WOOD, 0, SUB.TIMBER); }
       panel(cu - 2.7, v - 0.08, cu + 2.7, v + 0.08, 2.8, 2.94, P, WOOD, 0, SUB.TIMBER);
-      const [x, z] = at(cu + rng.range(-1.6, 1.6), v + 1.2); ball(w, x, 3.05, z, rng.range(0.7, 1.1), MAT.FOLIAGE, [0.1, 0.22, 0.12], 0, rng.float(), 0.35);
+      // A climber heaped over the beams.
+      const [x, z] = at(cu + rng.range(-1.6, 1.6), v + 1.2), reach = rng.range(0.7, 1.1); patch(w, PLANT.SHRUB, x, 2.9, z, reach * 2.3, reach * 1.05, rng.float() * TURN, 1.06);
     }
     for (const s of [-1, 1]) panel(cu + s * 2.3 - 0.07, 3, cu + s * 2.3 + 0.07, Math.min(a - 1, cv - 4), 2.94, 3.06, P, WOOD, 0, SUB.TIMBER);
     // The tea pavilion in the far quarter, open on all sides.
@@ -511,7 +519,7 @@ function boards(T) {
     const u = rng.range(p0 + 0.3, p1 - 0.3), v = rng.range(q0 + 0.3, q1 - 0.3), bank = Math.min(u - p0, p1 - u, v - q0, q1 - v);
     if (!wet(Math.floor(u), Math.floor(v))) continue;
     const [x, z] = at(u, v);
-    if (bank < 2.5 || rng.chance(0.25)) for (let q = 0; q < 3; q++) primR(w, SHAPE.CONE, x + rng.range(-0.4, 0.4), -0.2, z + rng.range(-0.4, 0.4), 0.16, rng.range(1.4, 2.2), 0.16, MAT.FOLIAGE, [0.14, 0.2, 0.09], 0, rng.float(), 0, 0, 0, rng.range(0, 6.28), rng.range(-0.12, 0.12));
+    if (bank < 2.5 || rng.chance(0.25)) for (let q = 0; q < 3; q++) { const rx = x + rng.range(-0.4, 0.4), rz = z + rng.range(-0.4, 0.4), tall = rng.range(1.4, 2.2), tone = 0.9 + rng.float() * 0.25, turn = rng.range(0, 6.28); patch(w, PLANT.GRASS, rx, -1, rz, 1.1, tall + rng.range(-0.12, 0.12), turn, tone); }
     else if (rng.chance(0.5)) cyl(w, x, -0.99, -0.96, z, rng.range(0.3, 0.55), MAT.FOLIAGE, [0.08, 0.2, 0.1]);
     else if (rng.chance(0.3)) ball(w, x, rng.range(-0.5, 0.4), z, 0.05, E, [0.7, 1, 0.5], 4, rng.float());
   }
@@ -555,7 +563,7 @@ function glass(T) {
       if (Math.abs(u + 1 - cu) < 2.5) continue;
       fill(u, v, u + 2, v + 1, 2); panel(u, v, u + 2, v + 1, 0.7, 0.82, P, STEEL, 0, SUB.METAL);
       for (const [a, b] of [[0.1, 0.1], [1.8, 0.8]]) cyl(w, at(u + a, v + b)[0], 0, 0.7, at(u + a, v + b)[1], 0.04, P, STEEL, 0, SUB.METAL);
-      for (let q = 0; q < 3; q++) { const [x, z] = at(u + 0.35 + q * 0.65, v + 0.5); ball(w, x, 1.02, z, rng.range(0.22, 0.34), MAT.FOLIAGE, rng.pick([[0.08, 0.24, 0.12], [0.14, 0.26, 0.1], [0.07, 0.2, 0.2]]), 0, rng.float(), rng.range(0.8, 1.5)); }
+      for (let q = 0; q < 3; q++) { const [x, z] = at(u + 0.35 + q * 0.65, v + 0.5); const r = rng.range(0.22, 0.34), tone = rng.pick([0.92, 1.06, 1.16]), turn = rng.float() * TURN; patch(w, q === 1 ? PLANT.GRASS : PLANT.SHRUB, x, 0.82, z, r * 2.5, r * 2.1 * rng.range(0.8, 1.5), turn, tone, 0.1); }
     }
     panel(u0 + 2, v + 0.42, u1 - 2, v + 0.58, 2.55, 2.63, E, [1, 0.42, 0.85], 2.6);
     for (let u = u0 + 5; u < u1 - 3; u += 9) { const [x, z] = at(u, v + 0.5); light(w, x, 2.3, z, [1, 0.45, 0.85], 9, 1.5); }
@@ -572,7 +580,7 @@ function glass(T) {
   for (let v = v1 + 6; v + 1 < D - 3; v += 4) for (let u = 5; u + 1 < W - 4; u += 2) {
     if (Math.abs(u - cu) < 2 || rng.chance(0.15)) continue;
     const [x, z] = at(u + 0.5, v + 0.5); if (w.cell(x, z) !== 0) continue;
-    w.fillRect(Math.floor(x), Math.floor(z), Math.floor(x) + 1, Math.floor(z) + 1, 2); cyl(w, x, 0, 0.4, z, 0.32, P, [0.16, 0.1, 0.08], 0, SUB.PLANTER); prim(w, SHAPE.CONE, x, 1.2, z, 0.8, 1.7, 0.8, MAT.FOLIAGE, rng.pick([[0.08, 0.2, 0.1], [0.12, 0.22, 0.09]]), 0, rng.float());
+    w.fillRect(Math.floor(x), Math.floor(z), Math.floor(x) + 1, Math.floor(z) + 1, 2); cyl(w, x, 0, 0.4, z, 0.32, P, [0.16, 0.1, 0.08], 0, SUB.PLANTER, 1); plantTree(w, x, 0.4, z, 2.2, rng.pick([0.25, 0.75]), 0.25, rng.float());
   }
   if (D - v1 >= 12) { paint(cu - 1, v1 + 4, cu + 1, D - (open.back ? 0 : 3), SURF.WALK); lamp(cu + 1.4, v1 + 8, 2.6, MOON, 11, 1.3); }
   lamp(cu + 2.4, 3, 2.6, MOON, 11, 1.3); lamp(u0 - 1.5, mv + 2.5, 2.6, MOON, 11, 1.3); lamp(u1 + 1.5, mv - 2.5, 2.6, MOON, 11, 1.3);
@@ -592,12 +600,13 @@ function plots(T, named) {
     if (shed && u + 3 > shed[0] - 2 && v + 6 > shed[1] - 2) continue;
     fill(u, v, u + 3, v + 6, 2);
     panel(u, v, u + 3, v + 6, 0, 0.32, P, WOOD, 0, SUB.TIMBER); panel(u + 0.12, v + 0.12, u + 2.88, v + 5.88, 0.32, 0.38, P, [0.1, 0.08, 0.06], 0, SUB.PLANTER);
-    const crop = rng.int(3), leaf = rng.pick([[0.1, 0.24, 0.1], [0.16, 0.26, 0.08], [0.08, 0.2, 0.14]]);
+    const crop = rng.int(3), tone = rng.pick([1.0, 1.14, 0.9]);
     for (const du of [0.8, 2.2]) for (let dv = 0.6; dv < 5.6; dv += crop === 2 ? 1.1 : 0.7) {
       const [x, z] = at(u + du, v + dv);
-      if (crop === 0) ball(w, x, 0.55, z, 0.28, MAT.FOLIAGE, leaf, 0, rng.float(), 0.8);
-      else if (crop === 1) prim(w, SHAPE.CONE, x, 0.75, z, 0.3, 0.8, 0.3, MAT.FOLIAGE, leaf, 0, rng.float());
-      else { cyl(w, x, 0.38, 2.0, z, 0.025, P, WOOD, 0, SUB.TIMBER); prim(w, SHAPE.CONE, x, 1.2, z, 0.5, 1.5, 0.5, MAT.FOLIAGE, leaf, 0, rng.float()); }
+      // Low heads, a row of tall blades, or a climber tied to a stake.
+      if (crop === 0) patch(w, PLANT.SHRUB, x, 0.38, z, 0.72, 0.46, rng.float() * TURN, tone);
+      else if (crop === 1) patch(w, PLANT.GRASS, x, 0.38, z, 0.62, 0.86, rng.float() * TURN, tone);
+      else { cyl(w, x, 0.38, 2.0, z, 0.025, P, WOOD, 0, SUB.TIMBER); patch(w, PLANT.SHRUB, x, 0.38, z, 0.8, 1.55, rng.float() * TURN, tone); }
     }
     if (rng.chance(0.5)) prop('drum', u + 3.5, v + 0.5);
   }

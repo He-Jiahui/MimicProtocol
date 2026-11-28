@@ -869,7 +869,7 @@ export function dressInterior(w, rng, x0, z0, x1, z1, use, place) {
     box(w, x0 + 1.03, 1.8, z, 0.03, 0.9, 0.8, MAT.SIGN, [1, 1, 1], 0.5, rng.float(), 2);
   }
   // A plant in a corner and something particular to the use.
-  const plant = (x, z) => { if (place(x - 0.5, z - 0.5, 1, 1)) { cyl(w, x, 0, 0.45, z, 0.22, P, [0.2, 0.2, 0.22], 0, SUB.PLANTER, 1); patch(w,PLANT.SHRUB,x,.45,z,.85,1.25,rng.float()*6.283); } };
+  const plant = (x, z) => { if (place(x - 0.5, z - 0.5, 1, 1)) { cyl(w, x, 0, 0.45, z, 0.22, P, [0.2, 0.2, 0.22], 0, SUB.PLANTER, 1); patch(w,PLANT.SHRUB,x,.45,z,.95,1.25,rng.float()*6.283,1,.12); } };
   plant(Math.floor(x1 - 2) + 0.5, Math.floor(z1 - 2) + 0.5);
   if (use === 'shop') {
     const x = Math.floor(x0 + 2), z = Math.floor(z1 - 3);

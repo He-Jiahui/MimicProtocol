@@ -18,13 +18,15 @@ export const SCENE_MATERIALS = ['quay-stone', 'arcade-slate', 'court-pavers', 'l
   'checkerplate', 'street-bark', 'planting-soil', 'wheel-rubber', 'plant-steel', 'cab-glass', 'vegetation/park-floor'];
 const scenePaths = SCENE_MATERIALS.flatMap(name => ['color', 'nr'].map(kind =>
   `${MATERIAL_BASE}${name === 'cab-glass' ? 'meridian/' : ''}${name}-${kind}.webp`));
-export const FOLIAGE_PATHS = ['leaf-spray', 'willow-shrub', 'tuft'].map(name => `${MATERIAL_BASE}vegetation/${name}.webp`);
+// Plant cards, in the layer order of CARD in render/vegetation.js: two whole trees seen from the side, their
+// crowns seen from above, a shrub and its top, a grass tuft, seeding blades and the tuft from above.
+export const FOLIAGE_PATHS = ['tree-a', 'tree-b', 'crown-a', 'crown-b', 'shrub', 'shrub-top', 'tuft', 'blades', 'tuft-top'].map(name => `${MATERIAL_BASE}vegetation/${name}.webp`);
 export const TEXTURE_PATHS = [...MATERIALS.flatMap(name => materialPaths(MATERIAL_BASE, name)), SKY_PATH, ...detailPaths, ...scenePaths, ...FOLIAGE_PATHS];
 
 const mipCount = (w, h) => Math.floor(Math.log2(Math.max(w, h))) + 1;
 
 // Upload a canvas or bitmap to one layer with a full mip chain (scaled on a 2D canvas).
-function uploadMips(device, texture, source, w, h, layer = 0) {
+function uploadMips(device, texture, source, w, h, layer = 0, premultipliedAlpha = false) {
   const levels = texture.mipLevelCount;
   let prev = source;
   for (let m = 0; m < levels; m++) {
@@ -32,7 +34,7 @@ function uploadMips(device, texture, source, w, h, layer = 0) {
     const c = new OffscreenCanvas(mw, mh), g = c.getContext('2d');
     g.imageSmoothingQuality = 'high';
     g.drawImage(prev, 0, 0, mw, mh);
-    device.queue.copyExternalImageToTexture({ source: c }, { texture, mipLevel: m, origin: [0, 0, layer] }, [mw, mh]);
+    device.queue.copyExternalImageToTexture({ source: c }, { texture, mipLevel: m, origin: [0, 0, layer], premultipliedAlpha }, [mw, mh]);
     prev = c;
   }
 }
@@ -62,15 +64,16 @@ export async function loadMaterials(device, base = MATERIAL_BASE) {
 export const loadDetail = device => loadPairs(device, detailPaths, 256);
 export const loadSceneMaterials = (device, size) => loadPairs(device, scenePaths, size);
 
-export const loadFoliage = (device, compact) => loadPairs(device, FOLIAGE_PATHS, compact ? 192 : 384, 'rgba8unorm-srgb');
+// Cutouts keep premultiplied display-space colour, so filtering across a leaf edge cannot darken it.
+export const loadFoliage = (device, compact) => loadPairs(device, FOLIAGE_PATHS, compact ? 512 : 1024, 'rgba8unorm', true);
 
-async function loadPairs(device, paths, size, format = 'rgba8unorm') {
+async function loadPairs(device, paths, size, format = 'rgba8unorm', premultiplied = false) {
   const texture = device.createTexture({ size: [size, size, paths.length], format,
     mipLevelCount: mipCount(size, size), usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT });
   try {
     for (const [layer, path] of paths.entries()) {
       const source = await image(path);
-      uploadMips(device, texture, source, size, size, layer);
+      uploadMips(device, texture, source, size, size, layer, premultiplied);
       source.close();
     }
     return texture;

@@ -70,11 +70,26 @@ All sources below are [CC0 1.0](https://polyhaven.com/license). The 1K source ma
 
 | Shipped files | Source and author | Adaptation |
 |---|---|---|
-| `vegetation/leaf-spray.webp` | [Island Tree 01](https://polyhaven.com/a/island_tree_01), Rob Tuytel and Rico Cilliers ([files](https://api.polyhaven.com/files/island_tree_01)) | Individual diffuse leaves isolated with `leaves_alpha`, arranged on a branching spray; 384 square, with opacity. The solid tapered trunks and limbs are original geometry using the existing Japanese Zelkova Bark scan. |
-| `vegetation/tuft.webp` | [Grass Medium 01](https://polyhaven.com/a/grass_medium_01), Rob Tuytel and Rico Cilliers ([files](https://api.polyhaven.com/files/grass_medium_01)) | Side projection of the large B grass clump, using the glTF geometry, diffuse and alpha; 384 square. |
-| `vegetation/willow-shrub.webp` | [Shrub 02](https://polyhaven.com/a/shrub_02), Rico Cilliers ([files](https://api.polyhaven.com/files/shrub_02)) | Two model variants projected from different angles and combined into a loose shrub spray, with source diffuse and alpha; 384 square. |
 | `vegetation/park-floor-color.webp`, `vegetation/park-floor-nr.webp` | [Leafy Grass](https://polyhaven.com/a/leafy_grass), Charlotte Baglioni ([files](https://api.polyhaven.com/files/leafy_grass)) | Park ground: graded diffuse, OpenGL normal XY in RG and roughness in B; 512 square. |
 | `planting-soil-color.webp`, `planting-soil-nr.webp` | [Forest Floor](https://polyhaven.com/a/forest_floor), eye-candy.xyz ([files](https://api.polyhaven.com/files/forest_floor)) | Leaf litter and exposed earth in pots, tree pits and planter tops; same channel packing, 384 square. Replaces the previous Farm Soil pair. |
+
+### Plant billboards (Poly Haven, 2026-11-28)
+
+The trees, shrubs and grass are textured cards (`src/render/vegetation.js`). Each card is an orthographic
+view of a CC0 Poly Haven model, drawn from its 1K glTF geometry with the source diffuse map and the
+separate source alpha map, then reduced from a 4096 px render to 1024 px with coverage in the alpha
+channel. The only light in a card is how deep each leaf sits under the plant's own canopy; the game
+lights it. Colour is spread under the transparent pixels before the lossy WebP encode. The source
+files were checked against the MD5s in their linked API manifests. Only the derived WebPs ship; they
+replace the earlier `leaf-spray`, `willow-shrub` and 384 px `tuft` cutouts and the bark-cylinder
+trees. No image generation was used. Paths are relative to `assets/textures/vegetation/`.
+
+| Shipped files | Source and author | View |
+|---|---|---|
+| `tree-a.webp`, `crown-a.webp` | [Tree Small 02](https://polyhaven.com/a/tree_small_02), Rico Cilliers ([files](https://api.polyhaven.com/files/tree_small_02)) | The whole tree from the side, foot at the bottom centre; its crown from above (everything over 30% of its height). The slender street and sapling tree. |
+| `tree-b.webp`, `crown-b.webp` | [Island Tree 01](https://polyhaven.com/a/island_tree_01), Rob Tuytel and Rico Cilliers ([files](https://api.polyhaven.com/files/island_tree_01)) | The same two views of the broad park tree. |
+| `shrub.webp`, `shrub-top.webp` | [Searsia Lucida](https://polyhaven.com/a/searsia_lucida), James Ray Cock and Jenelle van Heerden ([files](https://api.polyhaven.com/files/searsia_lucida)) | Bush C of the set from the side and from above. Hedges, planters, pots and crop heads. |
+| `tuft.webp`, `tuft-top.webp`, `blades.webp` | [Grass Medium 01](https://polyhaven.com/a/grass_medium_01), Rob Tuytel and Rico Cilliers ([files](https://api.polyhaven.com/files/grass_medium_01)) | Clumps of the set arranged into one tuft, from the side and from above; the tall seeding clumps alone for reeds, crop rows and ornamental grass. |
 
 ## Sky panorama
 
@@ -124,6 +139,6 @@ The six enemy silhouettes, moving parts and attack cues are original procedural 
 
 ## Field effects, clothing and parked cabins (2026-11-28)
 
-The field effects, garment and face meshes, hinged cabin panels, tree branchlets and bed rims are original procedural work for DarkSignal. No effect pack, animation clip or third-party character model is included. The impact scar reuses the packed roughness of **Painted Plaster Wall**, Amal Kumar, [Poly Haven](https://polyhaven.com/a/painted_plaster_wall), [CC0 1.0](https://polyhaven.com/license); see the plaster source files above. The planting, fabric, ceramic, enamel and cab-glass maps retain their existing credits and terms above.
+The field effects, garment and face meshes, hinged cabin panels and bed rims are original procedural work for DarkSignal (the procedural tree branchlets of that pass were later replaced by the plant billboards above). No effect pack, animation clip or third-party character model is included. The impact scar reuses the packed roughness of **Painted Plaster Wall**, Amal Kumar, [Poly Haven](https://polyhaven.com/a/painted_plaster_wall), [CC0 1.0](https://polyhaven.com/license); see the plaster source files above. The planting, fabric, ceramic, enamel and cab-glass maps retain their existing credits and terms above.
 
 `textures/meridian/courier-face.webp` is an original, opaque face plate made for DarkSignal with `gpt-image-2` via Niuma. It is a 256 px reduction of the returned 1254 px image (1024 px requested), projected over the front of the sculpt and graded by the actor's skin tone. It depicts no named person. It is generated project art, not a third-party or CC0 scan.

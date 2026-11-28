@@ -161,7 +161,7 @@ export function recordsTower(w, rng, L, K) {
   const desk = R(tu0 + 3, tv0 + 4, tu0 + 8, tv0 + 5);
   w.fillRect(...desk, 2); boxMM(w, ...desk, 0, 1.1, P, [0.16, 0.17, 0.19], 0, 6); boxMM(w, ...desk, 1.1, 1.16, MAT.GLOSS, [0.05, 0.05, 0.06]);
   { const [bx, bz] = at(tu1 - 2.5, mv - 9.4); box(w, bx, 1.7, bz, Math.abs(du0) * 2.2 + 0.08, 1.4, Math.abs(dz0) * 2.2 + 0.08, MAT.SIGN, [0.9, 0.92, 1.0], 1.6, rng.float(), 2); }
-  for (const [u, v] of [[tu0 + 2, tv0 + 2], [tu1 - 6, tv0 + 2]]) { const [px, pz] = at(u + 0.5, v + 0.5); w.fillRect(Math.floor(px), Math.floor(pz), Math.floor(px) + 1, Math.floor(pz) + 1, 2); cyl(w, px, 0, 0.5, pz, 0.35, P, [0.2, 0.2, 0.22], 0, SUB.PLANTER, 1); patch(w,PLANT.SHRUB,px,.5,pz,.88,1.43,rng.float()*6.283); }
+  for (const [u, v] of [[tu0 + 2, tv0 + 2], [tu1 - 6, tv0 + 2]]) { const [px, pz] = at(u + 0.5, v + 0.5); w.fillRect(Math.floor(px), Math.floor(pz), Math.floor(px) + 1, Math.floor(pz) + 1, 2); cyl(w, px, 0, 0.5, pz, 0.35, P, [0.2, 0.2, 0.22], 0, SUB.PLANTER, 1); patch(w,PLANT.SHRUB,px,.5,pz,1.05,1.43,rng.float()*6.283,1,.12); }
   light(w, ...at((tu0 + tu1) / 2, tv0 + 4), 3.8, [0.85, 0.9, 1.0], 18, 2.2);
   light(w, ...at((tu0 + tu1) / 2, mv + 3), MEZZ_Y + 3.2, [1.0, 0.85, 0.6], 16, 2.0);
   light(w, ...at(wu + 0.5, tv1 - 3), MEZZ_Y + 2.6, [1.0, 0.75, 0.5], 10, 1.4);
