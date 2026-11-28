@@ -30,7 +30,7 @@ import { gunRaycast } from './gun-cover.js';
 import { flightPass, rosterStrike } from './roster.js';
 import { hunterBrain, assignRole, flierTick, FLY, CHARGE_SPEED, CHARGE_TIME } from './behave.js';
 import { LURK, alertLurker, breakAway, fleeDisguised, frighten, helpRun, followCaller, lurkerTick } from './lurkers.js';
-import { initCars, drive, carInteract, useCar, DRIVER_FIELD } from './cars.js';
+import { initCars, updateTraffic, shotCar, damageCar, drive, carInteract, useCar, DRIVER_FIELD } from './cars.js';
 import { initDoors, updateDoors, doorInteract, completeDoor, takeKey, breakWindow, shotWindow, PASSABLE } from './doors.js';
 import { CONTAINER_KINDS, containerPrompt, kindContents, searchNoise } from './containers.js';
 import { initComms, updateComms, commInteract, completeCommStep } from './comms.js';
@@ -190,10 +190,10 @@ export class Raid {
     this.surveyed = new Set(world.pois.filter((p) => p.dispatched || this.sectorLevel(p.x, p.z) >= 1).map((p) => p.id));
     initStacks(this);
     initDoors(this);
-    initCars(this);
     initCabins(this);
     initJobs(this);
     initEvents(this);
+    initCars(this); // reserve job and event sites before selecting traffic lanes
   }
 
   // Shared by the field contracts and jobs; a future challenge can call this once
@@ -883,21 +883,25 @@ export class Raid {
   }
 
   // Civilians and disguised Mimics (doc 64 section 1, doc 37). Anything that looks human has
-  // one body. Only a deliberate aimed hit can wound it; death exposes the elite corpse.
+  // one body. Gunfire and skills must be aimed to wound it; a car bomb hits indiscriminately.
   humanLooking(e) { return e.state === 'civ' || e.state === 'flee' || e.state === 'disguised' || e.state === 'suspicious' || e.state === 'patient'; }
   hitHuman(e, amount, o) {
-    if (!o.aimed || o.area || o.dot) return 0;
+    // A car explosion hits every body, but does not start an aimed engagement or
+    // unmask a survivor. Ordinary splash and accidental contact still spare a disguise.
+    if (!o.carBlast && !(o.ram && !e.isMimic) && (!o.aimed || o.area || o.dot)) return 0;
     e.hitFlash = 0.15;
     if (e.isMimic) {
-      this.engageLurker(e);
-      this.armLurker(e); // an aimed engagement fights the actual elite HP pool, right from the first hit.
+      if (!o.carBlast) {
+        this.engageLurker(e);
+        this.armLurker(e); // aimed engagement fights the actual elite HP pool
+      }
       // Scan-hardened and natural elites keep the same plate and health fraction.
       const absorbed = Math.min(e.plate, amount * 0.5);
       e.plate -= absorbed; amount -= absorbed;
       if (absorbed && !e.plate) e.plateT = 8;
       if (o.nonLethal) amount = Math.min(amount, Math.max(0, e.hp - 1));
       e.hp = Math.max(0, e.hp - amount);
-      if (e.hp > 0) { breakAway(this, e); return amount; }
+      if (e.hp > 0) { if (!o.carBlast) breakAway(this, e); return amount; }
       e.state = 'unmasked'; e.wasDisguised = true; e.scale = 1.25; e.r = ENEMIES[e.kind].r * 1.2;
       this.emit({ t: 'reveal', x: e.x, z: e.z }); this.sfx('reveal', e.x, e.z);
       this.killEnemy(e);
@@ -1443,6 +1447,7 @@ export class Raid {
     this.updateClock(dt);
     if (this.over) return;
     updateCabinPose(this, input);
+    updateTraffic(this, dt);
     this.updatePlayer(dt, input);
     updateStacks(this);
     this.useSkills(dt, input);
@@ -2203,7 +2208,9 @@ export class Raid {
           ny = this.stepFire(pr, pr.y, Math.hypot(nx - pr.x, nz - pr.z), nx, nz, pr.x, pr.z);
           pr.vy = (ny - pr.y) / (travel || dt); // drawn as it moves; the line of fire, not this, steers it
         } else if (H) ny = pr.y + (pr.vy || 0) * travel;
-        const tWall = mine ? gunRaycast(w, pr.x, pr.z, nx, nz, pr.y, ny) : vert ? w.raycast(pr.x, pr.z, nx, nz, pr.y, ny) : w.raycast(pr.x, pr.z, nx, nz);
+        let tWall = mine ? gunRaycast(w, pr.x, pr.z, nx, nz, pr.y, ny) : vert ? w.raycast(pr.x, pr.z, nx, nz, pr.y, ny) : w.raycast(pr.x, pr.z, nx, nz);
+        const vehicle = mine && this.mode === 'raid' && shotCar(this, pr, nx, ny, nz, tWall);
+        if (vehicle) tWall = vehicle.t;
         const ex = pr.x + (nx - pr.x) * tWall, ez = pr.z + (nz - pr.z) * tWall, ey = pr.y + (ny - pr.y) * tWall;
         // Height of the round at fraction t of this step, and whether that is inside a body.
         const inBody = (b, t) => { if (!vert && b.ay === undefined) return true; const y = pr.y + (ey - pr.y) * t, s = this.bodySpan(b); return y >= s[0] && y <= s[1]; };
@@ -2229,6 +2236,7 @@ export class Raid {
               if (pr.pierce > 0 && !human) { pr.pierce--; (pr.hitIds || (pr.hitIds = new Set())).add(e.id); } else { dead = true; break; }
             }
           }
+          if (vehicle && !dead) { damageCar(this, vehicle.car, pr.dmg); dead = true; this.emit({ t: 'wallhit', x: ex, z: ez, y: ey }); }
         } else if (!p.dead) {
           const sx = ex - pr.x, sz = ez - pr.z, sl2 = sx * sx + sz * sz || 1e-6;
           let target = null, first = Infinity;

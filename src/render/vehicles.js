@@ -30,9 +30,9 @@ export function appendCarMeshes(buffer, out, ranges) {
 
 export function drawCars(scene, raid) {
   for (const v of raid.cars) {
-    if (Math.abs(v.x - scene.px) > 115 || Math.abs(v.z - scene.pz) > 115) continue;
+    if (!v.hp || Math.abs(v.x - scene.px) > 115 || Math.abs(v.z - scene.pz) > 115) continue;
     const taxi = v.kind === 'taxi', first = SHAPE_COUNT + Object.keys(WEAR).length + (taxi ? PARTS : 0), height = taxi ? 1.61 : 1.43;
-    const q = v.yaw / 2, sy = Math.sin(q), cy = Math.cos(q), running = raid.driving === v;
+    const q = v.yaw / 2, sy = Math.sin(q), cy = Math.cos(q), running = raid.driving === v || v.speed !== 0;
     const part = (i, mat, col, light = 0, sub = 0) => scene.emit(first + i, v.x, height / 2, v.z, v.W, height, v.L, 0, sy, 0, cy, mat, col, light, sub);
     part(0, MAT.ENAMEL, taxi ? amber : v.col);
     part(1, MAT.GLOSS, glass, 0, 1);

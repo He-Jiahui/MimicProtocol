@@ -1,6 +1,7 @@
 // One convex floor polygon per rectangle of equal height and door ownership. Every
 // portal is an actual shared cell edge. Corner contact, tall ledges and one-way drops
 // create no links. The district has one walkable surface per (x,z), including decks.
+import { OCCUPIED, TRAFFIC } from './cars.js';
 import { STEP } from './height.js';
 import { clamp } from '../core/math.js';
 
@@ -10,23 +11,25 @@ const meshes = new WeakMap();
 export function navMesh(w, stamp = w.meshVer) {
   const hit = meshes.get(w);
   if (hit && hit.stamp === stamp) return hit.mesh;
-  const S = w.size, face = new Int32Array(S * S).fill(-1), polys = [];
+  const S = w.size, lanes = w.trafficLanes, face = new Int32Array(S * S).fill(-1), polys = [];
   // A window is its own conditional face, even before the glass breaks.
   const gates = new Int16Array(w.doorCell);
   for (const win of w.windows) gates[win.cell] = -1 - win.id;
+  // Moving vehicles are transient cover, not permanent holes in the walking guide.
+  const pavement = raw => raw === 0 || raw === OCCUPIED || raw === TRAFFIC;
   for (let z = 0; z < S; z++) for (let x = 0; x < S; x++) {
-    const i = z * S + x, gate = gates[i], floor = w.floor[i];
-    if (face[i] >= 0 || (!gate && w.grid[i] !== 0)) continue;
-    const fits = (j) => face[j] < 0 && gates[j] === gate && (gate || !w.grid[j]) && w.floor[j] === floor;
+    const i = z * S + x, gate = gates[i], floor = w.floor[i], lane = lanes?.[i] || 0;
+    if (face[i] >= 0 || (!gate && !pavement(w.grid[i]))) continue;
+    const fits = (j) => face[j] < 0 && gates[j] === gate && (gate || pavement(w.grid[j])) && w.floor[j] === floor && (!lanes || lanes[j] === lane);
     let x1 = x + 1, z1 = z + 1;
-    while (x1 < S && x1 - x < SPAN && fits(z * S + x1)) x1++;
-    rows: while (z1 < S && z1 - z < SPAN) {
+    while (!(lane & 1) && x1 < S && x1 - x < SPAN && fits(z * S + x1)) x1++;
+    rows: while (!(lane & 2) && z1 < S && z1 - z < SPAN) {
       for (let k = x; k < x1; k++) if (!fits(z1 * S + k)) break rows;
       z1++;
     }
     const id = polys.length;
     for (let row = z; row < z1; row++) face.fill(id, row * S + x, row * S + x1);
-    polys.push({ id, x, z, x1, z1, cx: (x + x1) / 2, cz: (z + z1) / 2, floor, gate, edges: [] });
+    polys.push({ id, x, z, x1, z1, cx: (x + x1) / 2, cz: (z + z1) / 2, floor, gate, lane, edges: [] });
   }
   // Visit east and south edges once. A run against one neighbour is one portal.
   function join(a, vertical, line, lo, hi) {
@@ -59,7 +62,13 @@ export function navMesh(w, stamp = w.meshVer) {
 export function traversable(raid, p) {
   if (!p) return false;
   if (p.gate < 0) return raid.windows[-1 - p.gate].broken;
-  if (!p.gate) return true;
+  if (!p.gate) {
+    if (p.lane) {
+      const w = raid.world;
+      for (let z = p.z; z < p.z1; z++) for (let x = p.x; x < p.x1; x++) if (w.grid[z * w.size + x] === TRAFFIC) return false;
+    }
+    return true;
+  }
   const st = raid.doors[p.gate - 1];
   return st.state === 'open' || st.state === 'closed';
 }
@@ -119,7 +128,8 @@ const point = (x, z) => ({ x, z });
 const cross = (a, b, c) => (b.x - a.x) * (c.z - a.z) - (b.z - a.z) * (c.x - a.x);
 const same = (a, b) => a.x === b.x && a.z === b.z;
 const inset = (q, p, r) => point(clamp(q.x, p.x + r, p.x1 - r), clamp(q.z, p.z + r, p.z1 - r));
-const append = (out, p) => { if (!out.length || !same(out[out.length - 1], p)) out.push(p); };
+// Points on an inset edge can differ by floating-point dust after a long drive or walk.
+const append = (out, p) => { const q = out.at(-1); if (!q || Math.abs(q.x - p.x) > 1e-7 || Math.abs(q.z - p.z) > 1e-7) out.push(p); };
 
 // Pull a taut polyline through ordered left/right portal segments. Each crossing
 // has two segments, one radius back on each floor. Between them the whole operator

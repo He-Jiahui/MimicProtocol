@@ -351,6 +351,7 @@ export class Renderer {
   setWorld(world) {
     const d = this.device;
     this.world = world;
+    this.crushedCount = 0;
     this.plants?.setWorld(world.planting);
     for (const b of this.staticBufs) if (b) b.destroy();
     for (const list of this.storeyBufs.values()) for (const b of list) if (b) b.buf.destroy();
@@ -561,6 +562,14 @@ export class Renderer {
     if (this.lost || !this.sceneBG) return;
     this.resize();
     const d = this.device, q = d.queue;
+    // A crushed kerb fixture leaves both passes together; only its tagged instances move.
+    const crushed = this.world?.crushedParts;
+    while (crushed && this.crushedCount < crushed.length) {
+      for (const [shape, block, index] of crushed[this.crushedCount++]) {
+        const instance = this.world.shapes[shape].range[2 * block] + index;
+        q.writeBuffer(this.staticBufs[shape], (instance * INST_FLOATS + 1) * 4, Float32Array.of(-1000));
+      }
+    }
     q.writeBuffer(this.globalsBuf, 0, this.globals);
     q.writeBuffer(this.postBuf, 0, this.post);
     // Screen-space pass settings: strengths, the occlusion radius, sample and step counts.

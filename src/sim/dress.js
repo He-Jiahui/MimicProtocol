@@ -3,8 +3,8 @@
 // railings, quay and rail furniture, landmark dressing and mimic growth in the deep zones.
 // Pure data, like the generator: it only writes instances, lights and grid cells.
 
-import { MAT, SHAPE, SURF, STYLE, SUB, prim, primR, box, cyl, ball, light } from './emit.js';
-import { parkStreetCar } from './cars.js';
+import { INST_FLOATS, MAT, SHAPE, SURF, STYLE, SUB, prim, primR, box, cyl, ball, light } from './emit.js';
+import { parkStreetCar, tagRoadProp } from './cars.js';
 import { PLANT, patch, plantTree } from './planting.js';
 import { NEON } from './data.js';
 
@@ -47,6 +47,10 @@ function kit(w, F, oy = 0) {
   const put = (shape, t, o, y, sx, sy, sz, mat, col, emis = 0, p0 = 0, p1 = 0, p2 = 0, p3 = 0, pitch = 0, roll = 0, turn = 0) => {
     const [x, z] = F.P(t, o);
     const m = F.flip ? -1 : 1;
+    if (put.parts) {
+      const block = w.blockIndex(x, z);
+      put.parts.push([shape, block, w.build[shape][block].length / INST_FLOATS]);
+    }
     primR(w, shape, x, y + oy, z, sx, sy, sz, mat, col, emis, p0, p1, p2, p3, F.yaw + turn * m, pitch, roll * m);
   };
   put.patch = (kind, t, o, y, width, height, angle, tone) => {
@@ -560,6 +564,8 @@ export function dressStreet(w, rng, vert, c, a, b, k, style, edge, half) {
     const side = rng.chance(0.5) ? 1 : -1, [fx, fz] = at(t, side * (edge + 0.5)), x = Math.floor(fx) + 0.5, z = Math.floor(fz) + 0.5;
     if (w.cell(x, z) !== 0 || w.surf(x, z) !== SURF.WALK || w.floorAt(x, z) !== 0) continue;
     const F = freeFrame(x, z, yawFor(side)), put = kit(w, F), r = rng.float();
+    // Only these single-cell kerb fixtures belong to the bumper; keep their exact mesh parts.
+    if (r < 0.3 || (r >= 0.8 && r < 0.9)) put.parts = [];
     if (r < 0.14) {
       put(CYL, 0, 0, 0.32, 0.26, 0.64, 0.26, P, [0.5, 0.08, 0.06], 0, SUB.METAL); put(SPHERE, 0, 0, 0.68, 0.26, 0.2, 0.26, P, [0.5, 0.08, 0.06], 0, SUB.METAL);
       put(CYL, 0, 0.16, 0.42, 0.12, 0.14, 0.12, P, [0.42, 0.42, 0.4], 0, SUB.METAL, 0, 0, 0, HALF);
@@ -586,6 +592,7 @@ export function dressStreet(w, rng, vert, c, a, b, k, style, edge, half) {
     } else {
       PROPS[rng.pick(['bike', 'bike', 'scooter', 'bags'])](w, rng, put, 0, F);
     }
+    if (put.parts) tagRoadProp(w, put.parts, x - 0.5, z - 0.5, x + 0.5, z + 0.5);
   }
   // Litter: paper, cans and leaves gathered along the kerb and the building line.
   for (let t = a0; t < b0; t += rng.range(1.2, 4.5)) {
@@ -632,8 +639,9 @@ export function dressStreet(w, rng, vert, c, a, b, k, style, edge, half) {
         if (Math.abs(o - gap * 2.3) < 1.2) continue;
         const [x, z] = at(t + rng.range(-0.3, 0.3), o);
         if (!w.circleFree(x, z, 1.2)) continue;
+        const block = w.blockIndex(x, z), part = [BOX, block, w.build[BOX][block].length / INST_FLOATS];
         primR(w, BOX, x, 0.45, z, vert ? 2.0 : 0.5, 0.9, vert ? 0.5 : 2.0, P, [0.75, 0.5, 0.05], 0, SUB.HAZARD, 0, 0, 0, rng.range(-0.15, 0.15));
-        w.fillRect(x - (vert ? 1 : 0.5), z - (vert ? 0.5 : 1), x + (vert ? 1 : 0.5), z + (vert ? 0.5 : 1), 2);
+        tagRoadProp(w, [part], x - (vert ? 1 : 0.5), z - (vert ? 0.5 : 1), x + (vert ? 1 : 0.5), z + (vert ? 0.5 : 1));
       }
       const [lx, lz] = at(t + 1.5, -half - 0.6);
       cyl(w, lx, 0, 3.4, lz, 0.06, P, STEEL, 0, SUB.METAL); box(w, lx, 3.5, lz, 0.6, 0.4, 0.6, MAT.EMISSIVE, [1.0, 0.95, 0.8], 5);

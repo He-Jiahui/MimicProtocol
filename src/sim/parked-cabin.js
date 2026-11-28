@@ -27,7 +27,7 @@ export function cabinOffer(raid) {
   let best = null, dist = CABIN_REACH;
   for (const st of raid.cabins) {
     const { v, sill } = st, dx = p.x - sill.x, dz = p.z - sill.z;
-    if (st.reserved || Math.abs(dx) > dist || Math.abs(dz) > dist) continue;
+    if (st.reserved || (raid.mode === 'raid' && v.cells) || Math.abs(dx) > dist || Math.abs(dz) > dist) continue;
     const d = Math.hypot(dx, dz);
     if (d >= dist || dx * Math.cos(v.yaw) - dz * Math.sin(v.yaw) >= 0) continue;
     if (Math.abs(raid.bodyY(p) - raid.world.floorAt(v.x, v.z)) > 1 || !raid.world.hasLos(p.x, p.z, sill.x, sill.z)) continue;

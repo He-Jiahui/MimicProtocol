@@ -12,7 +12,7 @@ import { valueNoise, clamp } from '../core/math.js';
 import { BLOCK, BLOCKS, NEON, ZONES } from './data.js';
 
 import { INST_FLOATS, SHAPE, SHAPE_COUNT, MAT, STYLE, SURF, SUB, prim, primR, box, boxMM, cyl, ball, light } from './emit.js';
-import { PARKED, OCCUPIED } from './cars.js';
+import { PARKED, OCCUPIED, TRAFFIC, CRUSHABLE } from './cars.js';
 import { PLANT, patch, plantTree, treeBed, finishPlanting } from './planting.js';
 import * as D from './dress.js';
 import { FLOOR_UNIT, STEP, FLOOR_MIN, FLOOR_MAX, EYE, emitHeight, heightTestYard } from './height.js';
@@ -71,6 +71,7 @@ class World {
     for (let s = 0; s < SHAPE_COUNT; s++) this.build.push(this.blocks.map(() => []));
     this.shapes = null;       // per shape: { data Float32Array, range Uint32Array } after finalize()
     this.containers = [];
+    this.roadProps = new Map(); // tagged kerb fixtures and carriageway barriers
     this.vehicles = [];       // parked vehicles and wrecks: { kind, x, z, yaw, L, W, ... }
     this.pois = [];
     this.extractions = [];
@@ -112,7 +113,7 @@ class World {
     const xi = Math.floor(x), zi = Math.floor(z);
     if (xi < 0 || zi < 0 || xi >= this.size || zi >= this.size) return 1;
     const raw = this.grid[zi * this.size + xi];
-    return raw === PARKED || raw === OCCUPIED ? 2 : raw;
+    return raw === PARKED || raw === OCCUPIED || raw === TRAFFIC || raw === CRUSHABLE ? 2 : raw;
   }
   surf(x, z) {
     const xi = Math.floor(x), zi = Math.floor(z);
@@ -1170,12 +1171,14 @@ function genLot(w, net, rng, i, j) {
     } else if (kind === 2) {
       w.paint(x0, z0, x1, z1, SURF.ROAD);
       D.fenceRect(w, rng, x0 + 0.5, z0 + 0.5, x1 - 0.5, z1 - 0.5);
+      const bays = w.vehicles.length;
       for (let x = x0 + 4; x < x1 - 4; x += 3) for (let z = z0 + 5; z < z1 - 5; z += 9) {
         if (rng.chance(0.5)) { if (rng.chance(0.3)) D.vehicle(w, rng, x + 0.5, z + 0.5, true, rng.pick(['van', 'truck', 'taxi'])); else car(w, rng, x + 0.5, z + 0.5, true); }
         // Bay lines and a wheel stop.
         box(w, x - 1, 0.012, z + 0.5, 0.12, 0.02, 5.2, MAT.PLAIN, [0.5, 0.5, 0.48]);
         box(w, x + 0.5, 0.08, z - 1.9, 1.8, 0.16, 0.24, MAT.PLAIN, [0.5, 0.42, 0.06], 0, 14);
       }
+      for (const v of w.vehicles.slice(bays)) if (v.cells) v.carpark = true;
       // Pay booth with a barrier arm.
       if (w.circleFree(x0 + 3.5, z0 + 3.5, 1.4)) {
         w.fillRect(x0 + 2.5, z0 + 2.5, x0 + 4.5, z0 + 4.5, 1);
@@ -1456,7 +1459,8 @@ function dressRoads(w, net, rng) {
         w.blocks[w.blockIndex(x, z)].vents.push({ x, z });
       }
     }
-    // Parked cars against the kerb.
+    // Keep the actual carriageway segment with its kerb cars for raid traffic.
+    const kerb = w.vehicles.length;
     const cars = rng.int(k === ROAD_KIND.AVENUE ? 5 : 3);
     for (let q = 0; q < cars; q++) { const [x, z] = P(rng.irange(a + 16, b - 16), (rng.chance(0.5) ? 1 : -1) * (ROAD_HALF[k] - 1.3)); car(w, rng, x, z, vert); }
     // Bollards, a bus shelter or rubbish at the kerb.
@@ -1474,6 +1478,8 @@ function dressRoads(w, net, rng) {
       }
     }
     D.dressStreet(w, rng, vert, c, a, b, k, style, edge, ROAD_HALF[k]);
+    const segment = { vert, c, a, b, half: ROAD_HALF[k] };
+    for (const v of w.vehicles.slice(kerb)) if (v.cells) v.segment = segment;
   };
   for (let i = 0; i < xs.length; i++) for (let j = 0; j < zs.length - 1; j++) if (v[i][j]) seg(true, xs[i], zs[j], zs[j + 1], v[i][j]);
   for (let j = 0; j < zs.length; j++) for (let i = 0; i < xs.length - 1; i++) if (h[j][i]) seg(false, zs[j], xs[i], xs[i + 1], h[j][i]);

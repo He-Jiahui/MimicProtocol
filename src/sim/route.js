@@ -51,7 +51,8 @@ export function findRoute(raid, sx, sz, target) {
   const w = raid.world, mesh = navMesh(w, w.meshVer), start = mesh.at(sx, sz), origin = { x: sx, z: sz }, r = raid.player.r;
   const arena = raid.bossArena?.sealed && raid.bossArena;
   if (arena && arenaOutside(arena, target.x, target.z, -0.6)) return failure(target, origin, SEALED);
-  if (!traversable(raid, start) || !w.circleFree(sx, sz, r - 1e-7)) return failure(target, origin, PARKED);
+  const seat = raid.driving && raid.driving.x === sx && raid.driving.z === sz;
+  if (!traversable(raid, start) || (!seat && !w.circleFree(sx, sz, r - 1e-7))) return failure(target, origin, seat ? NO_WAY : PARKED);
   const route = corridor(raid, mesh, start, approaches(raid, mesh, target, r));
   if (!route) return failure(target, origin, NO_WAY);
   const { path, blocked } = walkingPath(raid, mesh, route, origin, r);
@@ -146,20 +147,21 @@ export function setRoute(raid, target, quiet = false) {
   raid.emit({ t: 'route', target: R.target, quiet });
   return R.target;
 }
-function onFoot(raid) {
+function canGuide(raid) {
   const p = raid.player;
-  return !p.hidden && !p.falling && !p.inVehicle && !raid.driving && !p.fell && raid.world.cell(p.x, p.z) === 0;
+  return !p.hidden && !p.falling && !p.fell && (!!raid.driving || (!p.inVehicle && raid.world.cell(p.x, p.z) === 0));
 }
 function refresh(raid, R) {
-  const p = raid.player, parked = !onFoot(raid), sealed = !!raid.bossArena?.sealed;
-  if (!parked) { R.footX = p.x; R.footZ = p.z; }
-  const x = R.footX, z = R.footZ, target = R.target;
+  const p = raid.player, parked = !canGuide(raid), sealed = !!raid.bossArena?.sealed;
+  if (!parked) { const origin = raid.driving || p; R.originX = origin.x; R.originZ = origin.z; }
+  const x = R.originX, z = R.originZ, target = R.target;
   R.t = ROUTE_EVERY;
   if (R.result && R.x === x && R.z === z && R.tx === target.x && R.tz === target.z &&
-      R.ver === raid.doorVer && R.sealed === sealed && R.parked === parked) return;
-  Object.assign(R, { x, z, tx: target.x, tz: target.z, ver: raid.doorVer, sealed, parked });
+      R.ver === raid.doorVer && R.trafficVer === raid.world.trafficVer && R.sealed === sealed && R.parked === parked) return;
+  Object.assign(R, { x, z, tx: target.x, tz: target.z, ver: raid.doorVer, trafficVer: raid.world.trafficVer, sealed, parked });
   R.result = x === undefined ? failure(target, p, PARKED) : findRoute(raid, x, z, target);
   if (parked) R.result.parked = true;
+  if (raid.driving) R.result.driving = true;
 }
 // Next known activity after the current one, nearest first; past the last, none.
 export function cycleRoute(raid) {
@@ -191,8 +193,8 @@ export function updateRoute(raid, dt) {
     const seen = raid.surveyed || (raid.surveyed = new Set());
     for (const poi of w.pois) if (Math.abs(poi.x - p.x) < SURVEY && Math.abs(poi.z - p.z) < SURVEY) seen.add(poi.id);
   }
-  const parked = !onFoot(raid);
-  if (!parked) { R.footX = p.x; R.footZ = p.z; }
+  const parked = !canGuide(raid);
+  if (!parked) { const origin = raid.driving || p; R.originX = origin.x; R.originZ = origin.z; }
   updateCommRoute(raid, dt, parked);
   if (!R.target) return;
   // A target that is used up, opened or unlocked ends the route. Finding the key turns

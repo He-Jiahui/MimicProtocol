@@ -32,7 +32,7 @@ const inputHint = (hint, touch) => touch && hint?.touch ? t(hint.touch, hint.val
 
 const $ = (id) => document.getElementById(id);
 const routeDistance = r => !r?.path.length || r.parked ? '' : r.arrived ? t('here') :
-  t(r.blocked ? '{m} m to door' : '{m} m on foot', { m: Math.round(r.length) });
+  t(r.blocked ? '{m} m to door' : r.driving ? '{m} m along guide' : '{m} m on foot', { m: Math.round(r.length) });
 const routeReason = r => r?.parked ? t('Route paused until back on foot') : t(r?.reason);
 const SLOT_KEYS = ['LMB', 'RMB', 'SHIFT', 'R'];
 const SLOT_IDS = ['m1', 'm2', 's', 'r'];
@@ -364,7 +364,7 @@ export class Hud {
     this.set('creditsValue', 'text', String(p.credits));
     this.set('carryValue', 'text', String(raid.carryValue()));
     // Loaded walking speed: the pack's weight is felt on the way out (doc 61).
-    this.set('loadValue', 'text', t('{speed} m/s', { speed: (raid.driving ? Math.abs(raid.driving.speed) : p.speed * p.loadMul).toFixed(1) }));
+    this.set('loadValue', 'text', raid.driving ? t('{speed} m/s · Car {hp} HP', { speed: Math.abs(raid.driving.speed).toFixed(1), hp: Math.ceil(raid.driving.hp) }) : t('{speed} m/s', { speed: (p.speed * p.loadMul).toFixed(1) }));
     this.set('load', 'class', !raid.driving && p.loadMul < 1 ? 'slow' : '');
     this.set('levelText', 'text', String(p.level));
     this.set('xpFill', 'width', `${(clamp(p.xp / raid.xpNeed(p.level), 0, 1) * 100).toFixed(1)}%`);
