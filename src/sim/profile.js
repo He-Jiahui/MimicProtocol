@@ -53,6 +53,7 @@ export function loadProfile(storage) {
 // Fields added after a record was written default here, so older v2 saves still load.
 function withDefaults(p) {
   for (const s of SLOTS) if (!p.equipped[s] && !(s === 'waist' && p.equipped[s] === null)) p.equipped[s] = starterItem(s);
+  for (const it of p.stash) if (it.kind === 'pack' && PACKS[it.pack]) { it.w = PACKS[it.pack].w; it.h = PACKS[it.pack].h; }
   if (!('pack' in p)) p.pack = null;
   if (!p.drones) p.drones = { courier: 0, hauler: 0 };
   if (!('drone' in p)) p.drone = null;

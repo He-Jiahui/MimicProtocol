@@ -6,6 +6,7 @@
 import { RARITY, ITEMS } from '../sim/data.js';
 import { publicView, worth } from '../sim/loot.js';
 import { footprint, dims, occupancy, fitsAt } from '../sim/pack.js';
+import { CONTAINER_KINDS } from '../sim/containers.js';
 import { icon } from './icons.js';
 import { itemName, t } from '../i18n/index.js';
 
@@ -21,21 +22,23 @@ export function pieceFacts(it) {
   const facts = v.kind === 'gear' && v.unid ? t('Item Power {power} · {w}x{h} cells · {kg} kg', { power: v.ilvl, w: v.w, h: v.h, kg: v.kg })
     : v.kind === 'pack' ? t('Field pack · {w}x{h} cells · {kg} kg empty', { w: v.w, h: v.h, kg: v.kg })
     : t('{w}x{h} cells · {kg} kg', { w: f.w, h: f.h, kg: f.kg });
-  const value = v.kind === 'gear' && v.unid ? `${t('Sealed bid')} ${v.bid}` : v.kind === 'med' ? t('Raid supply') : `${worth(v)}`;
+  const value = v.kind === 'gear' && v.unid ? `${t('Sealed bid')} ${v.bid}` : v.kind === 'resource' ? t('Banked on extraction') : v.kind === 'med' ? t('Raid supply') : `${worth(v)}`;
   return { name: itemName(v), facts, value, col: colour(v), v };
 }
 
 export function bagHtml(raid, sel = null, note = '', tips = {}) {
   const p = raid.player, pk = p.pack;
   const piece = (it, src, x, y) => {
-    const F = pieceFacts(it), [w, h] = dims(it, it.at?.r || 0);
+    const F = pieceFacts(it), [w, h] = it.quick != null ? [1, 1] : dims(it, it.at?.r || 0);
     tips[`bag-${it.uid}`] = `<div class="tipName" style="color:${F.col}">${F.name}</div><div class="tipType">${F.facts}</div><div class="tipFoot"><span></span><span>${F.value}</span></div>`;
-    const label = w * h >= 2 ? `<span>${F.v.kind === 'gear' && F.v.unid ? t(RARITY[F.v.rarity].name) : F.name}</span>` : '';
+    const label = it.quick != null || w * h >= 2 ? `<span>${F.v.kind === 'gear' && F.v.unid ? t(RARITY[F.v.rarity].name) : F.name}</span>` : '';
     return `<div class="piece${sel?.uid === it.uid ? ' sel' : ''}" data-uid="${it.uid}" data-src="${src}" data-tip="bag-${it.uid}" style="--rar:${F.col};--x:${x};--y:${y};--pw:${w};--ph:${h}">${glyph(F.v)}${label}</div>`;
   };
   const cells = [];
   for (let y = 0; y < pk.h; y++) for (let x = 0; x < pk.w; x++) cells.push(`<div class="slot" data-cell="${x},${y}"></div>`);
   const placed = p.inv.filter((it) => it.at).map((it) => piece(it, 'inv', it.at.x, it.at.y)).join('');
+  const quick = raid.quickSlots().map((it, i) => `<div class="clip" data-quick="${i}">${it ? piece(it, 'inv', 0, 0) : ''}<small>${i + 2}</small></div>`).join('');
+  const filled = occupancy(pk, p.inv).reduce((n, cell) => n + cell, 0);
   const pockets = p.pockets.map((m, i) => `<div class="pocket" data-pocket="${i}">${m ? piece(m, 'pocket', 0, 0) : ''}</div>`).join('');
   const spares = p.inv.filter((it) => it.kind === 'med' && !it.at);
   const overflow = spares.length ? `<div class="pockets"><span>${t('PACKED SPARES')}</span>${spares.map((it) => `<div class="pocket">${piece(it, 'inv', 0, 0)}</div>`).join('')}</div>` : '';
@@ -46,9 +49,13 @@ export function bagHtml(raid, sel = null, note = '', tips = {}) {
   const info = chosen ? (() => { const F = pieceFacts(chosen); return `<b style="color:${F.col}">${F.name}</b> · ${F.facts} · ${F.value}`; })() : '';
   const carried = sel && raid.findCargo(sel.uid);
   // At the street broker a carried piece sells for 80% of its public bid, in raid Credits.
-  const sale = carried && carried.where === 'inv' && carried.item.kind !== 'med' && raid.atBroker()
+  const sale = carried && carried.where === 'inv' && !['med', 'resource'].includes(carried.item.kind) && !carried.item.key && raid.atBroker()
     ? `<button class="small" data-bag="sell">${t('SELL · {credits} CREDITS', { credits: raid.brokerPrice(carried.item) })}</button>` : '';
+  let lastSource;
   const near = raid.nearby().map((n) => {
+    const key = n.container ? n.ref : 'floor';
+    const heading = key === lastSource ? '' : `<h4>${t(n.container ? CONTAINER_KINDS[n.container.kind]?.name || 'Opened container' : 'On the floor')}</h4>`;
+    lastSource = key;
     const F = pieceFacts(n.item);
     let preview, ok, btn;
     if (n.item.kind === 'pack') {
@@ -59,17 +66,20 @@ export function bagHtml(raid, sel = null, note = '', tips = {}) {
     } else {
       const P = raid.takePlan([n.item]);
       ok = P.fit.length > 0;
-      preview = ok ? t('Fits · {speed} m/s', { speed: P.speed.toFixed(1) }) : t('No room in the pack');
+      preview = ok ? t('{place} · {speed} m/s', { place: t(P.fit[0].pocket ? 'Med pocket' : P.fit[0].quick != null ? 'Quick bar' : 'Backpack'), speed: P.speed.toFixed(1) }) : t(n.container ? 'No fit · stays in container' : 'No fit · stays on floor');
       btn = t('TAKE');
     }
-    return `<div class="near${sel?.uid === n.item.uid ? ' sel' : ''}" data-uid="${n.item.uid}" data-src="${n.ref}" style="--rar:${F.col}"><span>${glyph(F.v)} ${F.name}<small>${F.facts} · ${F.value}</small><small class="${ok ? 'up' : 'down'}">${preview}</small></span><button class="small" data-bag="take" data-ref="${n.ref}" data-uid="${n.item.uid}" ${ok ? '' : 'disabled'}>${btn}</button></div>`;
+    const prize = n.container && raid.cont[n.container.id].prize === n.item.uid;
+    return `${heading}<div class="near${sel?.uid === n.item.uid ? ' sel' : ''}" data-uid="${n.item.uid}" data-src="${n.ref}" style="--rar:${F.col}"><span>${prize ? `<b class="findFlag">${t('High-value find')}</b>` : ''}${glyph(F.v)} ${F.name}<small>${F.facts} · ${F.value}</small><small class="${ok ? 'up' : 'down'}">${preview}</small></span><button class="small" data-bag="take" data-ref="${n.ref}" data-uid="${n.item.uid}" ${ok ? '' : 'disabled'}>${btn}</button></div>`;
   }).join('') || `<div class="empty">${t('Nothing within reach. Search a container or stand by cargo on the floor.')}</div>`;
   const items = Object.entries(p.items).map(([id, n]) => `<div class="rowItem" style="border-color:${RARITY[ITEMS[id].rarity].css}"><span>${icon(id)} ${t(ITEMS[id].name)} x${n}<small>${t(ITEMS[id].desc)}</small></span></div>`).join('') || `<div class="empty">${t('No run items yet. Buy from Supply Caches.')}</div>`;
   return `<div class="bagMain">
-      <h3>${t('FIELD PACK {w}x{h}', { w: pk.w, h: pk.h })} <small>${load}</small></h3>
+      <h3>${t('RAID BACKPACK')} <small>${t('{used}/{total} cells', { used: filled, total: pk.w * pk.h })}</small></h3>
+      <div class="bagLoad">${itemName(pk)} · ${load}</div>
       <div class="packGrid" style="--w:${pk.w};--h:${pk.h}">${cells.join('')}${placed}</div>
-      <div class="pockets"><span>${t('QUICK POCKETS')} ${p.medkits}/${p.pockets.length}</span>${pockets}</div>${overflow}
-      <div class="bagTools"><button class="small" data-bag="rotate" ${sel ? '' : 'disabled'}>${t('ROTATE')}</button><button class="small" data-bag="drop" ${carried ? '' : 'disabled'}>${t('DROP')}</button>${sale}<span class="bagValue">${t('Carried value {value}', { value: raid.carryValue() })}</span></div>
+      <div class="pockets clips"><span>${t('CARGO QUICK BAR')} <small class="keyDesktop">${t('2-5 to inspect')}</small></span>${quick}</div>
+      <div class="pockets"><span>${t('MEDKIT POCKETS')} ${p.medkits}/${p.pockets.length}</span>${pockets}</div>${overflow}
+      <div class="bagTools"><button class="small" data-bag="rotate" ${sel && sel.src !== 'pocket' ? '' : 'disabled'}>${t('ROTATE')}</button><button class="small" data-bag="drop" ${carried ? '' : 'disabled'}>${t('DROP')}</button>${sale}<span class="bagValue">${t('Carried value {value}', { value: raid.carryValue() })}</span></div>
       <div class="bagInfo">${info}</div>
       <div class="bagNote">${note}</div>
     </div>
@@ -93,6 +103,7 @@ export class BagScreen {
     this.note = document.documentElement.classList.contains('touchUI')
       ? t('Tap a piece, then a cell to move it there. You can also drag it; Rotate turns it.')
       : t('Select a piece, then a cell to move it there. Drag with the mouse; right-click or Rotate turns it.');
+    this.note += ' ' + t('Select two carried pieces to swap them.');
     this.render();
   }
   render() {
@@ -113,9 +124,14 @@ export class BagScreen {
     document.activeElement?.blur?.();
     const btn = e.target.closest('[data-bag]');
     if (btn) { if (!btn.disabled) this.action(btn.dataset.bag, btn.dataset); return; }
+    const clip = e.target.closest('[data-quick]');
+    if (clip && this.sel && clip.querySelector('.piece')?.dataset.uid !== this.sel.uid) { this.quick(Number(clip.dataset.quick)); return; }
     const pc = e.target.closest('.piece[data-uid], .near[data-uid]');
     if (pc?.dataset.src === 'pocket' && this.sel && this.sel.uid !== pc.dataset.uid && this.carried() && this.item(this.sel.uid)?.kind === 'med') {
       this.pocket(Number(pc.closest('[data-pocket]').dataset.pocket)); return;
+    }
+    if (pc?.dataset.src === 'inv' && this.sel?.src === 'inv' && this.sel.uid !== pc.dataset.uid) {
+      this.swap(pc.dataset.uid); return;
     }
     if (pc) { if (this.sel?.uid === pc.dataset.uid) this.sel = null; else this.select(pc.dataset.uid, pc.dataset.src); this.note = ''; this.render(); return; }
     const cell = e.target.closest('[data-cell]');
@@ -127,6 +143,19 @@ export class BagScreen {
     const s = this.sel, r = this.raid;
     if (!s) return;
     const ok = this.carried(s) ? r.bagMove(s.uid, x, y, s.r) : r.bagTake(s.src, s.uid, { x, y, r: s.r });
+    this.note = ok ? '' : t('Does not fit there');
+    if (ok) this.sel = null;
+    this.render();
+  }
+  quick(slot) {
+    const s = this.sel;
+    const ok = this.carried() ? this.raid.bagQuick(s.uid, slot) : this.raid.bagTake(s.src, s.uid, null, null, slot);
+    this.note = ok ? '' : t('Cannot move that piece to this slot');
+    if (ok) this.sel = null;
+    this.render();
+  }
+  swap(uid) {
+    const ok = this.raid.bagSwap(this.sel.uid, uid);
     this.note = ok ? '' : t('Does not fit there');
     if (ok) this.sel = null;
     this.render();
@@ -165,7 +194,7 @@ export class BagScreen {
   down(e) {
     const el = e.target.closest('.piece[data-uid], .near[data-uid]');
     if (!el || e.button > 0 || e.target.closest('button')) return;
-    const rect = el.getBoundingClientRect(), g = this.grid(), st = g ? this.step(g) : 46, isPiece = el.classList.contains('piece');
+    const rect = el.getBoundingClientRect(), g = this.grid(), st = g ? this.step(g) : 46, isPiece = !!el.closest('.packGrid');
     this.drag = { uid: el.dataset.uid, src: el.dataset.src, el, x0: e.clientX, y0: e.clientY, id: e.pointerId, on: false,
       ox: isPiece ? Math.floor((e.clientX - rect.left) / st) : 0, oy: isPiece ? Math.floor((e.clientY - rect.top) / st) : 0 };
     el.setPointerCapture?.(e.pointerId);
@@ -191,7 +220,10 @@ export class BagScreen {
     setTimeout(() => { this.dragged = false; }, 0);
     const c = this.cellAt(e.clientX, e.clientY, d), under = document.elementFromPoint(e.clientX, e.clientY);
     const pocket = under?.closest('[data-pocket]');
-    if (c) this.place(c.x, c.y);
+    const clip = under?.closest('[data-quick]'), target = under?.closest('.packGrid .piece');
+    if (clip) this.quick(Number(clip.dataset.quick));
+    else if (target && this.sel?.src === 'inv' && this.sel.uid !== target.dataset.uid) this.swap(target.dataset.uid);
+    else if (c) this.place(c.x, c.y);
     else if (pocket) this.pocket(Number(pocket.dataset.pocket));
     else if (under?.closest('.bagSide') && this.carried()) { this.raid.bagDrop(d.uid); this.sel = null; this.note = ''; this.render(); }
     else this.render();
@@ -203,7 +235,12 @@ export class BagScreen {
     for (const el of g.querySelectorAll('.slot.ok, .slot.bad')) el.classList.remove('ok', 'bad');
     const c = this.cellAt(px, py, d), it = this.item(s.uid);
     if (!c || !it) return;
-    const pk = r.player.pack, fits = fitsAt(pk, occupancy(pk, r.player.inv, it), it, c.x, c.y, s.r), [w, h] = dims(it, s.r);
+    const target = document.elementFromPoint(px, py)?.closest('.packGrid .piece');
+    const swapping = target && s.src === 'inv' && target.dataset.uid !== it.uid;
+    const at = swapping ? r.bagSwapPlan(it.uid, target.dataset.uid)?.[0].at : null;
+    const fits = swapping ? !!at : fitsAt(r.player.pack, occupancy(r.player.pack, r.player.inv, it), it, c.x, c.y, s.r);
+    if (at) { c.x = at.x; c.y = at.y; }
+    const [w, h] = dims(it, at?.r ?? s.r);
     for (let y = c.y; y < c.y + h; y++) for (let x = c.x; x < c.x + w; x++) g.querySelector(`[data-cell="${x},${y}"]`)?.classList.add(fits ? 'ok' : 'bad');
   }
 }

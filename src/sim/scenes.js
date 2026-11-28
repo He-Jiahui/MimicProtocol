@@ -107,10 +107,10 @@ export function laundryCourt(w, rng, L, K) {
   const [bx, bz] = at(cu - 5, cv1 - 1.5);
   put(cu - 5, cv1 - 1.5, 0.42, 1.6, 0.08, 0.5, P, [0.22, 0.15, 0.09], 0, SUB.TIMBER);
   const basket = w.addContainer(Math.floor(bx) + 0.5, Math.floor(bz) + 0.5, 'basket', false, { y: 0.48, yaw: F.yawIn });
-  // Inside the unloading room: shelves of folded linen, a locker and a crate.
-  const lock = at(ru0 + 1.5, rv0 + 2.5), crate = at(ru1 - 1.5, rv1 - 1.5);
+  // Inside the unloading room: shelves of folded linen, a locker and a low service panel.
+  const lock = at(ru0 + 1.5, rv0 + 2.5), panel = at(ru1 - 1.5, rv1 - 1.5);
   w.addContainer(Math.floor(lock[0]) + 0.5, Math.floor(lock[1]) + 0.5, 'locker', true, { yaw: F.yawIn });
-  w.addContainer(Math.floor(crate[0]) + 0.5, Math.floor(crate[1]) + 0.5, 'crate', true, { yaw: F.yawIn });
+  w.addContainer(Math.floor(panel[0]) + 0.5, Math.floor(panel[1]) + 0.5, 'recess', true, { yaw: F.yawIn });
   for (let u = ru0 + 3; u < ru1 - 2; u += 2.2) { put(u, rv1 - 1.4, 1.0, 1.8, 2.0, 0.5, P, [0.18, 0.18, 0.2], 0, SUB.METAL); for (const y of [0.6, 1.2, 1.8]) put(u, rv1 - 1.35, y, 1.6, 0.18, 0.4, P, rng.pick([[0.62, 0.62, 0.64], [0.6, 0.55, 0.45]]), 0, SUB.FABRIC); block(u, rv1 - 1.4); }
   // Light: lamps over the gallery and the court, warm windows on the backs.
   light(w, ...at(cu, cv0 + 3), COURT_Y + 4.2, [1.0, 0.78, 0.5], 18, 2.0);
@@ -182,6 +182,9 @@ export function recordsTower(w, rng, L, K) {
     const [cx, cz] = at(u, v);
     records.push(w.addContainer(Math.floor(cx) + 0.5, Math.floor(cz) + 0.5, 'records', true, { yaw: F.yawIn, rich: 1.8 }));
   }
+  // A bonded shipment tucked against the end of the high filing aisle, off the stair path.
+  const [gx, gz] = at(tu1 - 2.5, tv1 - 3.5);
+  w.addContainer(Math.floor(gx) + 0.5, Math.floor(gz) + 0.5, 'bond', true, { yaw: F.yawIn });
   // The evacuation cabinet on the back wall beside the window.
   const [ex, ez] = at(wu + 2.5, tv1 - 1.5);
   const evac = w.addContainer(Math.floor(ex) + 0.5, Math.floor(ez) + 0.5, 'evac', true, { yaw: F.yawIn + Math.PI });

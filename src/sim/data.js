@@ -251,10 +251,12 @@ export const GEAR_NAMES = {
 };
 // Field packs (docs 61, 64): one is active, carried rather than worn, with no rating or
 // affixes. The issue pack is always available, so losing a found pack never blocks a search.
+// Initial cargo tuning: 8/16/20 backpack cells and four separate one-piece quick slots.
+export const QUICK_CARGO = 4;
 export const PACKS = {
-  issue: { name: 'Issue Field Pack', w: 4, h: 4, kg: 1, value: 0 },
-  patrol: { name: 'Patrol Pack', w: 4, h: 5, kg: 1.4, value: 80 },
-  ranger: { name: 'Long-Range Pack', w: 5, h: 5, kg: 1.8, value: 160 },
+  issue: { name: 'Issue Field Pack', w: 4, h: 2, kg: 1, value: 0 },
+  patrol: { name: 'Patrol Pack', w: 4, h: 4, kg: 1.4, value: 80 },
+  ranger: { name: 'Long-Range Pack', w: 4, h: 5, kg: 1.8, value: 160 },
 };
 export const GEAR_PREFIX = ['Standard', 'Tuned', 'Resonant', 'Anomalous', 'Lantern-Touched'];
 export const SIGNAL_CLASS = ['Dull', 'Faint', 'Strong', 'Intense', 'Anomalous'];

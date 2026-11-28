@@ -960,7 +960,10 @@ function addBuilding(w, rng, x0, z0, x1, z1, style, big) {
     if (Math.hypot(sx - doorX, sz - doorZ) < 5) continue;
     const cx = Math.floor(sx) + 0.5, cz = Math.floor(sz) + 0.5;
     if (w.cell(cx, cz) !== 0) continue;
-    addContainer(w, cx, cz, smallKind(kr, use, rng.chance(0.5) ? 'locker' : 'crate'), true, { yaw: kr.float() * 6.283 });
+    const base = smallKind(kr, use, rng.chance(0.5) ? 'locker' : 'crate');
+    const fixture = { home: 'pantry', office: 'folio', shop: 'till', bar: 'clinic' }[use];
+    const kind = base === 'locker' ? fixture : base;
+    addContainer(w, cx, cz, kind, true, { yaw: kr.float() * 6.283 });
     count--;
   }
   D.dressInterior(w, rng, x0, z0, x1, z1, use, place);
@@ -1017,7 +1020,7 @@ function containerYard(w, rng, x0, z0, x1, z1) {
     cyl(w, lx, 0, 11, lz, 0.14, MAT.PLAIN, [0.08, 0.08, 0.09]); box(w, lx, 11, lz, 1.6, 0.3, 0.8, MAT.EMISSIVE, [1.0, 0.92, 0.75], 7);
     light(w, lx, 10, lz, [1.0, 0.9, 0.7], 34, 2.2);
   }
-  for (let k = 0; k < 3; k++) { const x = rng.irange(x0 + 2, x1 - 2) + 0.5, z = rng.irange(z0 + 2, z1 - 2) + 0.5; if (w.cell(x, z) === 0 && w.circleFree(x, z, 1)) addContainer(w, x, z, 'crate', false); }
+  for (let k = 0; k < 3; k++) { const x = rng.irange(x0 + 2, x1 - 2) + 0.5, z = rng.irange(z0 + 2, z1 - 2) + 0.5; if (w.cell(x, z) === 0 && w.circleFree(x, z, 1)) addContainer(w, x, z, k === 0 ? 'crate' : 'hoist', false); }
 }
 
 // Recursive lot subdivision. Gaps become pedestrian alleys; some are dead ends.
@@ -1620,6 +1623,11 @@ function finalize(w, rng) {
   for (const q of w.pois) if (q.type !== 'broker' && q.type !== 'extract' && inShelter(q.x, q.z)) w.fillRect(q.x - 0.5, q.z - 0.5, q.x + 0.5, q.z + 0.5, 0);
   w.pois = w.pois.filter((q) => q.type === 'broker' || q.type === 'extract' || !inShelter(q.x, q.z));
   w.containers = w.containers.filter((c) => near(c.x, c.z) && !inShelter(c.x, c.z));
+  if (seen) {
+    // A single false panel in a reachable district office, independent of door-key placement.
+    const offices = w.containers.filter((c) => c.kind === 'folio');
+    if (offices.length > 1) rng.fork('false panel').pick(offices).kind = 'recess';
+  }
   w.containers.forEach((c, i) => { c.id = i; w.blocks[c.block].containers.push(c); });
   w.pois = w.pois.filter((p) => p.type === 'extract' || p.type === 'boss' || p.type === 'nest' || near(p.x, p.z));
   w.pois.forEach((p, i) => { p.id = i; w.blocks[w.blockIndex(p.x, p.z)].pois.push(p); });

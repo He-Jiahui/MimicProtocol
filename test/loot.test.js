@@ -133,8 +133,8 @@ test('profile: version 2 reads and migrates a version 1 save without losing anyt
   const byUid = Object.fromEntries(p.stash.map((i) => [i.uid, i]));
   assert.equal(p.stash.length, V1.stash.length + 1);
   const worn = byUid.gq7k4d, stashed = byUid.gm2f6;
-  assert.deepEqual([worn.kind, worn.w, worn.h, worn.enh, worn.value, worn.unid, worn.name], ['pack', 4, 5, 2, 156, false, 'Tuned Courier Pack']);
-  assert.deepEqual([stashed.kind, stashed.w, stashed.h, stashed.unid, stashed.value, stashed.name], ['pack', 5, 5, true, 439, 'Resonant Hauler']);
+  assert.deepEqual([worn.kind, worn.w, worn.h, worn.enh, worn.value, worn.unid, worn.name], ['pack', 4, 4, 2, 156, false, 'Tuned Courier Pack']);
+  assert.deepEqual([stashed.kind, stashed.w, stashed.h, stashed.unid, stashed.value, stashed.name], ['pack', 4, 5, true, 439, 'Resonant Hauler']);
   assert.deepEqual(stashed.legacy.affixes, V1.stash[1].affixes, 'the old rolled lines are kept aside, not dropped');
   assert.deepEqual([stashed.legacy.aspect, stashed.legacy.prime, stashed.legacy.ilvl], ['scavenger', true, 15]);
   assert.deepEqual(byUid.gx1e5, { ...V1.stash[0], slot: 'head' }, 'a stashed rig is head gear, still sealed');
@@ -160,6 +160,13 @@ const near = (raid, items) => {
   return st;
 };
 
+// The geometry fixtures below use a Patrol Pack with all four cargo quick slots occupied.
+function gridFixture() {
+  const raid = sandbox({ pack: packItem(new Rng(1), 'patrol') });
+  for (const _ of raid.quickSlots()) assert.ok(raid.addInv(sell('Ration Pack')));
+  return raid;
+}
+
 test('pack: Package 4 footprints and weights; every sellable and consumable weighs something', () => {
   const size = (it) => { const f = footprint(it); return `${f.w}x${f.h}`; };
   assert.equal(size(loud()), '2x2');
@@ -172,22 +179,22 @@ test('pack: Package 4 footprints and weights; every sellable and consumable weig
   for (const s of SELLABLES) assert.ok(s.kg > 0, s.name);
   assert.ok(weight({ kind: 'med' }) > 0 && weight({ kind: 'loot', name: 'Intel Shard' }) > 0);
   const raid = sandbox();
-  assert.deepEqual([raid.player.pack.w, raid.player.pack.h], [4, 4], 'the starter pack is 4 by 4');
+  assert.deepEqual([raid.player.pack.w, raid.player.pack.h], [4, 2], 'eight issue cells without a found pack');
   assert.deepEqual(raid.player.pockets.map((m) => m?.quality ?? null), ['standard', 'standard', null, null], 'two Standard kits, four beltless pockets');
-  assert.deepEqual([PACKS.patrol.w, PACKS.patrol.h, PACKS.ranger.w, PACKS.ranger.h], [4, 5, 5, 5]);
+  assert.deepEqual([PACKS.patrol.w, PACKS.patrol.h, PACKS.ranger.w, PACKS.ranger.h], [4, 4, 4, 5]);
   const found = packItem(new Rng(1), 'ranger');
   assert.equal(found.kind, 'pack');
   assert.ok(!('affixes' in found) && !('rarity' in found) && !('ilvl' in found), 'a pack has no rating or affixes');
 });
 
 test('pack: a 2 by 2 parcel needs a 2 by 2 hole; turning a piece buys a different fit (61)', () => {
-  const raid = sandbox(), p = raid.player;
+  const raid = gridFixture(), p = raid.player;
   // The doc 61 patch: columns 0 and 2 taken for three rows. Six cells free in those rows, no 2 by 2.
   for (const x of [0, 2]) p.inv.push(at(sell('Sensor Array'), x, 0));
   for (const x of [1, 3]) p.inv.push(at(sell('Sealed Data Case'), x, 0));
   raid.reweigh();
   assert.equal(raid.addInv(loud()), false, 'no 2 by 2 hole: the parcel does not go in');
-  assert.equal(p.inv.length, 4);
+  assert.equal(p.inv.filter((it) => it.at).length, 4);
   // The bottom row is a 4 by 1 strip: a Sensor Array only fits turned.
   const bar = sell('Sensor Array');
   assert.ok(raid.addInv(bar));
@@ -195,13 +202,13 @@ test('pack: a 2 by 2 parcel needs a 2 by 2 hole; turning a piece buys a differen
   assert.equal(raid.bagMove(bar.uid, 0, 3, 0), false, 'upright it would leave the grid');
   // Drop the case in column 1 and the array in column 0, then slide the column 2 array into
   // column 0: the middle opens into a 2 by 2.
-  assert.ok(raid.bagDrop(p.inv[2].uid) && raid.bagDrop(p.inv[0].uid));
-  assert.ok(raid.bagMove(p.inv[0].uid, 0, 0, 0), 'a piece moves to a free cell');
+  assert.ok(raid.bagDrop(p.inv[6].uid) && raid.bagDrop(p.inv[4].uid));
+  assert.ok(raid.bagMove(p.inv[4].uid, 0, 0, 0), 'a piece moves to a free cell');
   assert.ok(raid.addInv(loud()), 'with a column cleared, the parcel fits');
 });
 
 test('pack: what does not fit stays in the container, with a fit preview and loaded speed first (61)', () => {
-  const raid = sandbox(), p = raid.player;
+  const raid = gridFixture(), p = raid.player;
   const parcel = loud(), crate = sell('Medical Crate'), chips = sell('Black-Market Chips');
   const st = near(raid, [chips, crate, parcel]);
   let offer = raid.findInteract();
@@ -258,7 +265,7 @@ test('pack: weight slows walking: 10 kg free, 2.5% a kilogram, never below 75% (
 
 test('pack: a searched medkit fits an empty pocket even with a full grid', () => {
   const raid = sandbox(), p = raid.player;
-  for (let i = 0; i < 16; i++) assert.ok(raid.addInv(sell('Ration Pack')));
+  for (let i = 0; i < 12; i++) assert.ok(raid.addInv(sell('Ration Pack')));
   const a = raid.medkit('field'), b = raid.medkit('trauma'), c = raid.medkit('stabilizer');
   const st = near(raid, [a, b, c]), ref = 'c' + city.containers.find((k) => k.zone === 1).id;
   assert.match(t(raid.takeOffer(ref, st, st.items).label), /Take 2 of 3/);
@@ -278,7 +285,7 @@ test('pack: a found pack is swapped in the street; the old one and leftovers sta
   const k = raid.dropPickup('pack', p.x, p.z, { item: big });
   const offer = raid.findInteract();
   assert.equal(offer.type, 'swap');
-  assert.match(t(offer.label), /Swap to the 5x5 pack · 4 of 4 pieces move/);
+  assert.match(t(offer.label), /Swap to the 4x5 pack · 4 of 4 pieces move/);
   raid.completeInteract(offer);
   assert.equal(p.pack.uid, big.uid);
   assert.equal(p.inv.length, 4, 'everything moved across');
@@ -293,14 +300,14 @@ test('pack: a found pack is swapped in the street; the old one and leftovers sta
   assert.equal(P.activePack(prof).uid, big.uid);
   // Deployed again and lost: the stash copy goes with it.
   const again = new Raid({ world: city, seed: 6, mode: 'sandbox', pack: P.activePack(prof) });
-  assert.deepEqual([again.player.pack.w, again.player.pack.h], [5, 5]);
+  assert.deepEqual([again.player.pack.w, again.player.pack.h], [4, 5]);
   again.finish('dead');
   P.applyRaidResult(prof, again.result);
   assert.ok(!prof.stash.some((i) => i.uid === big.uid) && prof.pack === null);
 });
 
 test('bot: with a full pack it drops cheap cargo for a better piece and does not stall (61)', () => {
-  const raid = sandbox(), p = raid.player;
+  const raid = gridFixture(), p = raid.player;
   for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) p.inv.push(at(sell('Ration Pack'), x, y));
   raid.reweigh();
   const prize = loud({ ilvl: 30, rarity: 4 });
@@ -310,8 +317,8 @@ test('bot: with a full pack it drops cheap cargo for a better piece and does not
   assert.ok(p.inv.includes(prize), 'the bot made room and took the better piece');
   assert.equal(st.items.length, 0);
   const dropped = raid.pickups.filter((k) => k.kind === 'loot').length;
-  assert.ok(dropped >= 4 && dropped <= 8, `dropped ${dropped} rations`);
-  assert.ok(raid.carryValue() > 16 * 25, 'the trade raised the carried value');
+  assert.ok(dropped === 1, `dropped ${dropped} rations`);
+  assert.ok(raid.carryValue() > 20 * 25, 'the trade raised the carried value');
 });
 
 // A raid result through the profile, with a fresh profile past training unless one is given.
@@ -422,12 +429,12 @@ test('drones: bought at the Quartermaster for Cash, one assigned per deployment 
 
 test('bag screen: a sealed piece shows only its public facts in the raid grid (63)', () => {
   const raid = sandbox(), it = loud();
-  assert.ok(raid.addInv(it));
+  assert.ok(raid.addInv(it, { x: 0, y: 0, r: 0 }));
   near(raid, [loud({ uid: 'other', name: 'Anomalous Sidearm' })]);
   const tips = {}, html = bagHtml(raid, { uid: it.uid, src: 'inv', r: 0 }, '', tips) + Object.values(tips).join('');
   for (const word of [SLOT_LABEL.weapon, 'Launcher', 'Sidearm', 'Prime', ASPECTS.twinned.name, GEAR_AFFIXES.crit.label, '4321']) assert.ok(!html.includes(word), `bag leaks ${word}`);
   assert.ok(html.includes('Sealed Prototype equipment') && html.includes(`${sealedBid(it)}`));
-  assert.ok(html.includes('data-cell="3,3"') && html.includes('data-pocket="3"'), 'a 4 by 4 grid and four pockets');
+  assert.ok(html.includes('data-cell="3,1"') && html.includes('data-pocket="3"'), 'a 4 by 2 grid and four pockets');
   assert.ok(html.includes('--pw:2;--ph:2'), 'the parcel covers 2 by 2 cells');
 });
 

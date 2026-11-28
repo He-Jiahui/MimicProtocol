@@ -44,14 +44,14 @@ test('fitting and removing a belt transfers the same spares in order, without ch
 test('a full pack retains belt overflow as visible spares and claims a freed grid cell before new cargo', () => {
   const raid = raidWith(belt(0)), p = raid.player;
   for (let i = 0; i < 6; i++) assert.ok(raid.stowMedkit());
-  for (let i = 0; i < 16; i++) assert.ok(raid.addInv(cargo('r' + i)));
+  for (let i = 0; i < 12; i++) assert.ok(raid.addInv(cargo('r' + i)));
   const kg = p.kg, overflow = p.pockets.slice(4);
   raid.setGear(belt(null));
   assert.equal(p.kg, kg);
   assert.equal(p.medkits, 4);
-  assert.deepEqual(p.inv.filter((it) => !it.at), overflow);
+  assert.deepEqual(p.inv.filter((it) => it.kind === 'med' && !it.at), overflow);
   assert.match(bagHtml(raid), /PACKED SPARES/);
-  raid.bagDrop('r0');
+  raid.bagDrop('r4');
   assert.deepEqual(overflow[0].at, { x: 0, y: 0, r: 0 });
   assert.ok(!raid.addInv(cargo('extra')));
   raid.setGear(belt(0));
@@ -71,7 +71,7 @@ test('ground pickup prefers pockets, waits when full, and preserves quality thro
   assert.deepEqual(p.inv, [c.item]);
   assert.ok(raid.bagPocket(b.item.uid, 0), 'choose the next quality in a full row');
   assert.equal(p.pockets[0], b.item);
-  for (let i = 0; i < 15; i++) assert.ok(raid.addInv(cargo('r' + i)));
+  for (let i = 0; i < 11; i++) assert.ok(raid.addInv(cargo('r' + i)));
   const d = grab('field');
   assert.ok(raid.pickups.includes(d), 'no pocket or cell: this kit stays on the ground');
   p.hp = 1;
@@ -89,11 +89,11 @@ test('ground pickup prefers pockets, waits when full, and preserves quality thro
   assert.ok(raid.bagPocket(c.item.uid, 1));
   assert.equal(p.pockets[1], c.item, 'a packed kit can swap with a full pocket');
   const spare = p.inv.find((it) => it.kind === 'med');
-  raid.bagDrop('r0');
+  raid.bagDrop('r4');
   assert.ok(raid.bagMove(c.item.uid, 1, 0));
   assert.equal(p.pockets[1], spare, 'moving a kit to a cell also reloads the pocket');
   raid.finish('extracted');
-  assert.equal(raid.result.inv.length, 14);
+  assert.equal(raid.result.inv.length, 10);
   assert.ok(raid.result.inv.every((it) => it.kind !== 'med'));
 });
 

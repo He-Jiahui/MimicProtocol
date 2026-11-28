@@ -1064,14 +1064,14 @@ test('containers: each new kind has its own prompt and a loot table that suits i
     const pr = containerPrompt(c, { locked: false, hostKnown: false }), lockPr = containerPrompt(c, { locked: true, hostKnown: false });
     assert.notEqual(pr.label, 'Search', `${kind} has its own prompt`);
     assert.ok(lockPr.need > pr.need && lockPr.label !== pr.label);
-    assert.equal(containerPrompt(c, { locked: false, hostKnown: true }).label, 'Search (HOST detected)');
+    assert.match(t(containerPrompt(c, { locked: false, hostKnown: true }).label), /HOST detected/);
     // Cargo waits in the container until it is taken (doc 61), so read it from there.
     const found = [];
     for (let i = 0; i < 80; i++) { const st = { opened: false, progress: 0, host: false, locked: false }; raid.openContainer(c, st); found.push(...st.items); }
     const loot = found.filter((i) => i.kind === 'loot'), gear = found.filter((i) => i.kind === 'gear');
     for (const i of loot) assert.ok(K.loot.sell.includes(i.name), `a ${kind} holds ${i.name}`);
-    if (K.loot.gear) assert.ok(gear.length > 0, `${kind} sometimes holds gear`); else assert.equal(gear.length, 0, 'nothing worn fits in a biscuit tin');
-    assert.ok(raid.player.credits > 0);
+    if (K.loot.gear || K.loot.premium) assert.ok(gear.length > 0, `${kind} sometimes holds gear`); else assert.equal(gear.length, 0, 'nothing worn fits in a biscuit tin');
+    assert.equal(raid.player.credits > 0, K.loot.credits[0] > 0);
   }
   // A tin yields less to carry than a van's load.
   const carry = (kind) => { const raid = sandbox(), c = city.containers.find((k) => k.kind === kind); let v = 0; for (let i = 0; i < 80; i++) { const st = { opened: false, progress: 0 }; raid.openContainer(c, st); for (const it of st.items) if (it.kind === 'loot') v += it.value; } return v; };

@@ -40,8 +40,8 @@ export function rollStrength(item) {
 }
 
 // source: 'container' | 'mimic' | 'elite' | 'boss'
-export function rollGear(rng, { tier = 1, zone = 1, nl = 0, source = 'container', slot = null, rarity = null, boss = false } = {}) {
-  const ilvl = 10 * tier + 2 * zone + Math.floor(5 * nl) + (boss ? 3 : 0);
+export function rollGear(rng, { tier = 1, zone = 1, nl = 0, source = 'container', slot = null, rarity = null, boss = false, powerBonus = 0 } = {}) {
+  const ilvl = 10 * tier + 2 * zone + Math.floor(5 * nl) + powerBonus + (boss ? 3 : 0);
   if (rarity === null) {
     const w = DROP_TABLES[source].slice();
     const rare = TIERS[tier].rare;

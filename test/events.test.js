@@ -262,7 +262,7 @@ test('supply drop: the first kit fills the last pocket and the second waits at t
   Object.assign(e, { state: 'landed', progress: 1, waveT: 10 });
   p.x = e.x + 1.5; p.z = e.z;
   raid.stowMedkit();
-  for (let i = 0; i < 16; i++) assert.ok(raid.addInv({ kind: 'loot', uid: `r${i}`, name: 'Ration Pack' }));
+  for (let i = 0; i < 12; i++) assert.ok(raid.addInv({ kind: 'loot', uid: `r${i}`, name: 'Ration Pack' }));
   run(raid, DT);
   assert.equal(e.state, 'done');
   assert.equal(p.medkits, 4);

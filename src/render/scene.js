@@ -17,6 +17,7 @@ import { OPS } from '../sim/contracts.js';
 import { CLASSES, AFFIXES, RARITY, SCAN_RANGE, ENEMIES } from '../sim/data.js';
 import { Impacts } from './impacts.js';
 import { rampSlabs, RAMP_SLAB } from './ramps.js';
+import { drawFixture, hasFixture } from './fixtures.js';
 import { coverOf, shelterAt } from './cover.js';
 
 const CAP = [6000, 6000, 3000, 9000, 4000, 1200]; // per-shape instance capacity (wedges also skin Shrike wings, 32 each)
@@ -1490,7 +1491,7 @@ export class Scene {
   // ---- props and points of interest ----
   // k: how far the opening animation has run, 0 shut to 1 open (the newer kinds use it).
   drawContainer(c, st, t, k = st.opened ? 1 : 0) {
-    if (c.veh || c.kind === 'tin' || c.kind === 'basket') { this.drawCompartment(c, st, t, k); return; }
+    if (c.veh || c.kind === 'tin' || c.kind === 'basket' || hasFixture(c.kind)) { this.drawCompartment(c, st, t, k); return; }
     const opened = st.opened;
     const col = st.hostKnown ? [0.55, 1.0, 0.35] : [0.2, 0.85, 1.0];
     let top = 0.8;
@@ -1537,14 +1538,15 @@ export class Scene {
   // scan changes it, as on every other container.
   drawCompartment(c, st, t, k) {
     const col = st.hostKnown ? [0.55, 1.0, 0.35] : [0.2, 0.85, 1.0], e = smoothstep(0, 1, k);
-    const tag = c.veh ? this.drawRear(c, e) : this.drawSmall(c, e, k);
+    const tag = c.veh ? this.drawRear(c, e) : hasFixture(c.kind) ? drawFixture(this, c, e) : this.drawSmall(c, e, k);
     if (st.opened) return;
     const [tx, ty, tz, yaw] = tag;
-    this.box(tx, ty, tz, 0.26, 0.035, 0.06, yaw, E, col, 3.5);
+    const pulse = st.progress > 0 ? 1 + 0.45 * Math.sin(t * 14) : 1;
+    this.box(tx, ty, tz, c.kind === 'recess' ? 0.12 : 0.26, 0.035, 0.06, yaw, E, col, (c.kind === 'recess' && !st.hostKnown ? 0.65 : 3.5) * pulse);
     if (st.hostKnown) {
       this.glow(tx, ty - 0.2, tz, 1.6, [0.6, 0.3, 0.9], 0.5 + 0.2 * Math.sin(t * 5 + c.id));
       for (let q = 0; q < 3; q++) this.box(tx + Math.cos(q * 2.1) * 0.22, ty + 0.1, tz + Math.sin(q * 2.1) * 0.22, 0.28, 0.26, 0.28, 0, O, [0.5, 0.9, 0.3], 1.6, 0.3 + q * 0.2, SPHERE);
-    } else this.glow(tx, ty + 0.12, tz, 0.6, col, 0.2);
+    } else if (c.kind !== 'recess') this.glow(tx, ty + 0.12, tz, 0.6, col, 0.2);
   }
   // A tin or basket, on a little side cabinet indoors or on a stall counter (c.y).
   // Returns where its search light sits.

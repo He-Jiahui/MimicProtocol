@@ -8,7 +8,7 @@ import { Raid, stepRaid } from './sim/raid.js';
 import { makeTutorial } from './sim/tutorial.js';
 import { cycleRoute, setRoute } from './sim/route.js';
 import { gearStats, starterItem } from './sim/loot.js';
-import { SLOTS, CLASS_IDS } from './sim/data.js';
+import { QUICK_CARGO, SLOTS, CLASS_IDS } from './sim/data.js';
 import { opsForRaid } from './sim/contracts.js';
 import { newProfile, loadProfile, saveProfile, applyRaidResult, syncHubTutorial, hubReady, activePack, deployedDrone, deployment, PROFILE_KEY } from './sim/profile.js';
 import { Input, PITCH_UP } from './ui/input.js';
@@ -335,13 +335,26 @@ const game = {
       // UI keys.
       if (input.take('Escape')) this.setPaused(!this.paused);
       // Level-up and cache choices: number keys pick a card.
-      if (raid.choice) for (let k = 0; k < raid.choice.ids.length; k++) if (input.take(`Digit${k + 1}`)) { document.getElementById('choice').classList.add('hidden'); raid.pickChoice(k); break; }
+      const choosing = !!raid.choice;
+      if (choosing) for (let k = 0; k < raid.choice.ids.length; k++) if (input.take(`Digit${k + 1}`)) { document.getElementById('choice').classList.add('hidden'); raid.pickChoice(k); break; }
       if (!this.paused && !raid.over) {
         if (input.take('KeyV')) this.toggleCamera();
         // Left Alt (hold) is the temporary Aim view: start it looking where the operator faces.
         if (input.take('AltLeft') && scene.cam.mode === 'top') { const f = raid.player.face; scene.cam.yaw = Math.atan2(Math.cos(f), -Math.sin(f)); scene.cam.pitch = this.aimPitch(); }
         if (input.take('KeyM')) this.hud.toggleMap();
-        if (input.take('Tab')) this.hud.toggleInv();
+        if (!choosing && !this.hud.mapOpen) {
+          if (input.take('Tab')) {
+            this.hud.toggleInv();
+            if (this.hud.invOpen) input.releaseLock(); else if (scene.cam.mode === 'shoulder') input.requestLock();
+          }
+          for (let i = 0; i < QUICK_CARGO; i++) if (input.take(`Digit${i + 2}`)) {
+            const piece = raid.quickSlots()[i];
+            if (!piece) break;
+            input.releaseLock();
+            if (!this.hud.invOpen) this.hud.toggleInv();
+            this.hud.bag.select(piece.uid, 'inv'); this.hud.bag.render(); break;
+          }
+        }
         if (this.hud.invOpen && input.take('KeyR')) this.hud.bag.action('rotate');
         // Route guidance: G follows the next known activity, X puts the route away.
         if (input.take('KeyG')) cycleRoute(raid);

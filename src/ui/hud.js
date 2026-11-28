@@ -25,6 +25,13 @@ const fmtClock = (h) => {
   return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
 };
 
+// Contents are public views. An unopened seal never gives away a weapon slot or an Aspect.
+export function searchListHtml(results, touch) {
+  if (!results) return '';
+  const rows = results.rows.map(({ item, prize, fits }) => `<li>${prize ? `<b>${t('High-value find')}</b> · ` : ''}${itemName(item)}${item.kind === 'gear' ? ` · ${t('Item Power {power}', { power: item.ilvl })}` : ''}${!fits ? ` <em>${t('Stays here')}</em>` : ''}</li>`).join('');
+  return `<strong>${t(results.name)}</strong><ul>${rows}</ul><small>${t(touch ? 'Menu / Bag to choose pieces' : 'Tab: choose pieces')}</small>`;
+}
+
 export class Hud {
   constructor() {
     this.root = $('hud');
@@ -197,7 +204,7 @@ export class Hud {
         case 'hurt': this.arcs.push({ angle: e.angle, t: 0 }); break;
         case 'toast': this.toast(e.col, () => `${icon(e.icon)} ${inputHint(e.text, this.touchMode)}`); break;
         // The sim sends only the public view of a sealed piece; show its bid, not a value.
-        case 'loot': this.toast(e.col, () => `${icon(e.item.unid ? 'unknown' : e.item.kind === 'gear' ? 'gear' : 'loot')} ${itemName(e.item)}<small>${e.item.unid ? e.item.bid : e.item.value}</small>`); break;
+        case 'loot': this.toast(e.col, () => `${icon(e.item.unid ? 'unknown' : e.item.kind === 'gear' ? 'gear' : 'loot')} ${itemName(e.item)}<small>${e.item.kind === 'resource' ? t('Banked on extraction') : e.item.bid ?? e.item.value}</small>`); break;
         case 'item': this.toast(e.col, () => `${icon(e.id)} <b style="color:${e.col}">${t(e.name)}</b>${e.count > 1 ? ' x' + e.count : ''}<small>${t(e.desc)}</small>`); this.cache.items = null; break;
         case 'banner': {
           this.bannerEvent = e;
@@ -387,7 +394,7 @@ export class Hud {
     // Prompt.
     const pr = raid.prompt;
     this.set('prompt', 'class', pr ? (pr.ok ? '' : 'bad') : 'hidden');
-    if (pr) { this.set('promptText', 'text', t(pr.label)); this.set('promptFill', 'width', `${(pr.progress * 100).toFixed(0)}%`); }
+    if (pr) { this.set('searchList', 'html', searchListHtml(pr.results, this.touchMode)); this.set('promptText', 'text', t(pr.label)); this.set('promptFill', 'width', `${(pr.progress * 100).toFixed(0)}%`); }
     // Banner and Relay.
     if (this.bannerT > 0 && (this.bannerT -= dt) <= 0) $('banner').classList.add('hidden');
     if (this.relayT > 0) this.relayT -= dt;
