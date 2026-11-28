@@ -2,6 +2,7 @@
 // Rifleman cells, Blade momentum, Summoner hardware and radio, Venom on the Handler's hosts.
 // Every new payoff skips figures that are not valid targets and pays nothing for them.
 
+import { shotWindow } from './doors.js';
 import { angleDiff, dist } from '../core/math.js';
 import { VENOM_DPS } from './skill-data.js';
 import { MELEE_UP, CHEST } from './data.js';
@@ -105,6 +106,7 @@ function piercingLine(raid, p, _input, params) {
   hits.sort((a, b) => along(a) - along(b));
   const stop = hits.findIndex((e) => raid.humanLooking(e));
   if (stop >= 0) { hits.length = stop + 1; L = Math.min(L, along(hits[stop])); }
+  if (stop < 0 && L < range && !raid.copying) shotWindow(raid, p.x + dx * L, p.z + dz * L, tr.ys.at(-1), dx, dz);
   const share = raid.powerMul, line = raid.skillBuild.rules.m2Burst === 'line';
   let bursts = 0, last = null, lastAt = -1, lastStacks = 0;
   for (const e of hits) {

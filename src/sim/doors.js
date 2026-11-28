@@ -176,6 +176,14 @@ function windowInteract(raid) {
   });
   return best;
 }
+// Called only at the first solid surface reached by a deliberate shot. Step a
+// hair inside its cell so a hit on a negative-facing grid boundary agrees with DDA.
+export function shotWindow(raid, x, z, y, dx, dz) {
+  const n = Math.hypot(dx, dz) || 1;
+  const cell = Math.floor(z + dz / n * 0.0001) * raid.world.size + Math.floor(x + dx / n * 0.0001);
+  const win = raid.world.windows?.find(w => w.cell === cell && y > w.y + 0.08 && y < w.y + 2.82);
+  return win ? breakWindow(raid, win) : false;
+}
 export function breakWindow(raid, win) {
   const st = raid.windows[win.id], w = raid.world;
   if (st.broken) return false;

@@ -1,5 +1,5 @@
 // Height on the 1 m grid (doc 64 Package 8, doc 29): one floor per cell in 0.25 m units,
-// from -8 m to +12 m. The World keeps the maps (floor, drop, hmark) and the movement and
+// from -8 m to +24 m. The World keeps the maps (floor, drop, hmark) and the movement and
 // sight rules; this module authors them: terraces, stairs, ramps, pits, parapets and the
 // one-way drop cells, and emits their static geometry. Pure data, like the generator.
 
@@ -7,9 +7,11 @@ import { MAT, SUB, SURF, NO_CUT, box, boxMM, light } from './emit.js';
 
 export const FLOOR_UNIT = 0.25;          // metres per floor unit
 export const STEP = 2;                   // units: 0.5 m, the most a body steps up or down
-export const FLOOR_MIN = -32, FLOOR_MAX = 48;
+export const FLOOR_MIN = -32, FLOOR_MAX = 96;
 // Falls (start): 15% of maximum health up to 4 m, 40% up to 8 m, lethal beyond.
 export const FALL_HURT = 4, FALL_SERIOUS = 8, FALL_SHARE = [0.15, 0.4];
+// Field mitigation and descent motion: initial tuning guesses, not balance targets.
+export const FALL_KIT = { gravity: 19.6, reelSpeed: 3.5, reelCut: 0.85, solesCut: 0.30, braceCut: 0.35, braceSeconds: 30 };
 export const EYE = 1.3;                  // eye height for sight lines given no heights of their own
 // Height marks on a cell: part of a stair, a ramp, a parapet over a tall edge, or a deck (a
 // bridge over the canal: the water runs on under it, so its sides are not walls).
@@ -44,7 +46,7 @@ export function dropCells(w, x0, z0, x1, z1) { w.setDrop(x0, z0, x1, z1, 1); }
 // Parapets: every free cell inside the rectangle that is the top of a tall edge to a free
 // neighbour gets a low obstacle (grid 2, stops feet but not shots), except stairs, ramps
 // and drop cells. Returns how many were placed.
-export function parapets(w, x0, z0, x1, z1) {
+export function parapets(w, x0, z0, x1, z1, interiors = []) {
   const S = w.size, G = w.grid, F = w.floor, D = w.drop, M = marks(w);
   x0 = Math.max(0, Math.floor(x0)); z0 = Math.max(0, Math.floor(z0)); x1 = Math.min(S, Math.ceil(x1)); z1 = Math.min(S, Math.ceil(z1));
   const out = [];
@@ -52,6 +54,9 @@ export function parapets(w, x0, z0, x1, z1) {
     for (let x = x0; x < x1; x++) {
       const i = z * S + x;
       if (G[i] !== 0 || D[i] || M[i] === HMARK.STAIR || M[i] === HMARK.RAMP) continue;
+      // A broad outdoor edge pass can overlap a tower beside the quay. Its
+      // indoor stair landings and lift thresholds already have authored edges.
+      if (interiors.some(([a, b, c, d]) => x >= a && x < c && z >= b && z < d)) continue;
       const edge = (j) => G[j] === 0 && F[i] - F[j] > STEP;
       if ((x > 0 && edge(i - 1)) || (x < S - 1 && edge(i + 1)) || (z > 0 && edge(i - S)) || (z < S - 1 && edge(i + S))) out.push(i);
     }

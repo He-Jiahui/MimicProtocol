@@ -223,7 +223,8 @@ export const ASPECTS = {
   // Waist changes how a medkit is used, never how many there are.
   quickdraw: { slot: 'waist', name: 'Quick Webbing', desc: 'A medkit applies in 0.9 s instead of 1.5 s' },
   steadfast: { slot: 'waist', name: 'Field Dressing', desc: 'While a medkit is being applied you take 30% less damage' },
-  // Shoes change loaded pace or where a dash ends: no protection, charges or cooldown.
+  // Shoe Aspects apply only while worn.
+  sillweave: { slot: 'shoes', name: 'Sillweave Soles', desc: 'Landing damage reduced by 30%' },
   loadbearer: { slot: 'shoes', name: 'Load Bearers', desc: '+4 kg carried before the load slows you' },
   longstep: { slot: 'shoes', name: 'Long Step', desc: 'Your S move carries 1.5 m further',
     effects: [{ type: 'param', slot: 's', key: 'distance', add: 1.5 }] },

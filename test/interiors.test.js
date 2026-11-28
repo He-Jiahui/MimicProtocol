@@ -5,6 +5,8 @@ import { Raid, stepRaid } from '../src/sim/raid.js';
 import { findRoute } from '../src/sim/route.js';
 import { HMARK } from '../src/sim/height.js';
 import { SCAN_RANGE } from '../src/sim/data.js';
+import { Rng } from '../src/core/rng.js';
+import { rollGear, gearStats, floorGrade } from '../src/sim/loot.js';
 import { t, setLanguage } from '../src/i18n/index.js';
 
 const city = generateWorld(20261125), hotel = city.scenes.find(s => s.kind === 'hotel');
@@ -111,4 +113,122 @@ test('the three map labels and both lift prompts have localized display text', (
   for (const key of keys.slice(0, 3)) assert.ok(labels.includes(key));
   try { setLanguage('zh-CN'); for (const key of keys) assert.match(t(key), /\p{Script=Han}/u); }
   finally { setLanguage('en'); }
+});
+
+const inside = (win, d) => ({ x: win.x - win.nx * d, z: win.z - win.nz * d });
+const hold = (raid, seconds, input = {}) => {
+  for (let k = 0; k < Math.ceil(seconds / dt); k++) stepRaid(raid, dt, { ...idle, ...input });
+};
+
+// Walk all four flights, turning at the two intermediate landings, without
+// teleporting between floors. Each integer elevation also has a real lift stop.
+test('both hotel wings climb to the linen exchange and rigging room with clear street exits', () => {
+  assert.deepEqual([city.size, city.boss.hx * 2, city.boss.hz * 2], [500, 60, 32]);
+  for (const b of hotel.towers) {
+    const raid = sandbox(b.stairFoot), up = direction(b.roof, b.street), side = { x: b.midWindow.nx, z: b.midWindow.nz };
+    const at = (u, v) => offset(offset(b.stairFoot, up, v - 1.5), side, u - 2.5);
+    for (const [u, v, y] of [[2.5, 15.5, 6], [2.5, 31.5, 12], [11.5, 31.5, 12], [11.5, 16.5, 18], [14, 16.5, 18], [14, 2.5, 24]]) {
+      walk(raid, at(u, v)); assert.equal(raid.player.fy, y);
+    }
+    for (const win of [b.midWindow, b.highWindow]) {
+      const street = inside(win, -1);
+      assert.ok(city.circleFree(street.x, street.z, raid.player.r)); assert.equal(city.floorAt(street.x, street.z), 0);
+    }
+    for (const stop of city.pois.filter(s => s.dest !== undefined && s.x > b.foot[0] && s.x < b.foot[2] && s.z > b.foot[1] && s.z < b.foot[3])) {
+      const r = sandbox(stop); assert.equal(r.findInteract()?.poi?.id, stop.id);
+      hold(r, 1.1, { interact: true }); assert.equal(r.player.fy, stop.dest);
+    }
+  }
+});
+
+test('the same marked 24 m exit kills bare; taking a reel and deploying it in flight brakes and saves the operator', () => {
+  const win = hotel.towers[0].highWindow;
+  const testDrop = (useReel) => {
+    const c = city.containers.find(c => c.kind === 'reelBox' && city.floorAt(c.x, c.z) === win.y);
+    const start = useReel ? { x: c.x + 1, z: c.z } : inside(win, 2.5), r = sandbox(start), p = r.player;
+    if (useReel) {
+      assert.equal(r.findInteract()?.c?.id, c.id); hold(r, 1, { interact: true });
+      assert.equal(p.reels, 1); walk(r, inside(win, 2.5));
+    }
+    // A shot that goes into the fixed bay beside the marked glass leaves it whole.
+    const shoot = (aim, aimed = true) => {
+      const dx = aim.x - p.x, dz = aim.z - p.z, d = Math.hypot(dx, dz);
+      r.fireBullet(p.x, p.z, dx / d, dz / d, { dmg: 10, range: 30, aimed }); hold(r, 0.15);
+    };
+    shoot({ x: win.x + 2 * win.nz, z: win.z - 2 * win.nx }); shoot(win, false);
+    assert.equal(r.windows[win.id].broken, false);
+    if (useReel) { walk(r, inside(win, 1.1)); hold(r, 1.1, { interact: true }); }
+    else hold(r, 0.15, { m1: true, aimX: win.x, aimZ: win.z, aimY: win.y + 1.4 });
+    assert.ok(r.windows[win.id].broken); assert.ok(r.events.some(e => e.t === 'sfx' && e.name === 'break'));
+    for (let k = 0; !p.air && k < 120; k++) stepRaid(r, dt, { ...idle, mx: win.nx, mz: win.nz, interact: useReel });
+    assert.equal(p.air?.m, 24); assert.equal(p.hp, p.maxHp);
+    const t0 = r.time;
+    if (useReel) {
+      hold(r, 0.2, { interact: true }); assert.equal(p.reels, 1, 'holding since the window cannot spend it');
+      hold(r, dt); assert.equal(r.prompt.type, 'deployReel'); hold(r, dt, { interact: true });
+      assert.ok(p.air.reeled); assert.equal(p.reels, 0);
+      const y = p.fy; hold(r, 0.5); assert.ok(Math.abs((y - p.fy) - 1.75) < 0.001);
+    }
+    while (p.air && r.time - t0 < 10) hold(r, dt);
+    assert.equal(p.fy, 0); assert.equal(r.over, !useReel);
+    const impact = r.events.find(e => e.t === 'fall'); assert.ok(Math.abs(impact.share - (useReel ? 0.15 : 1)) < 1e-9);
+    assert.ok(Math.abs(p.hp / p.maxHp - (useReel ? 0.85 : 0)) < 1e-9);
+    return r.time - t0;
+  };
+  assert.ok(testDrop(true) > testDrop(false) * 2);
+});
+
+
+test('identified, worn Sillweave Soles and a live Wickerbrace dose mitigate only their shares of a fall', () => {
+  const rng = new Rng(908);
+  let shoes;
+  do { shoes = rollGear(rng, { slot: 'shoes', rarity: 2 }); } while (shoes.aspect !== 'sillweave');
+  assert.ok(!gearStats({ shoes }).aspects.includes('sillweave'), 'sealed gear does not grant its hidden property');
+  shoes.unid = false;
+  const r = new Raid({ world: city, mode: 'sandbox', gear: gearStats({ shoes }) }), p = r.player;
+  const dose = city.containers.find(c => c.kind === 'braceKit');
+  const damage = () => { p.hp = p.maxHp; r.fall(6); return r.events.filter(e => e.t === 'fall').at(-1).share; };
+  assert.ok(Math.abs(damage() - 0.28) < 1e-9);
+  p.x = dose.x; p.z = dose.z; const near = [[1,0],[-1,0],[0,1],[0,-1]].find(([dx,dz]) => city.circleFree(p.x+dx,p.z+dz,p.r,24));
+  p.x += near[0]; p.z += near[1]; r.world.place(p);
+  assert.equal(r.findInteract().c.id, dose.id); hold(r, 1, { interact: true });
+  assert.ok(p.braceUntil > r.time + 29); assert.ok(Math.abs(damage() - 0.182) < 1e-9);
+  hold(r, 30); assert.ok(Math.abs(damage() - 0.28) < 1e-9, 'expired ampoule has no benefit');
+});
+
+test('matched-seed hotel lockers and loose equipment improve upstairs, with a bounded secure stock premium', () => {
+  const b = hotel.towers[0], r = new Raid({ world: city, seed: 80432, mode: 'raid' });
+  const lockers = city.containers.filter(c => c.kind === 'locker' && c.x >= b.foot[0] && c.x < b.foot[2] && c.z >= b.foot[1] && c.z < b.foot[3]);
+  const locker = y => lockers.find(c => city.floorAt(c.x, c.z) === y);
+  const a = locker(0), mid = locker(18), top = locker(24);
+  assert.equal(a.zone, top.zone); assert.equal(mid.zone, a.zone); assert.ok(r.cont[top.id].locked);
+  const ip0 = 10 + 2 * a.zone;
+  function sample(c, locked, ilvl) {
+    let rare = 0, pieces = 0;
+    for (let seed = 1; seed <= 4096; seed++) {
+      r.rLoot = new Rng(seed); const st = { locked, host: false };
+      r.openContainer(c, st);
+      for (const it of st.items.filter(i => i.kind === 'gear')) {
+        assert.equal(it.ilvl, ilvl); assert.equal(it.unid, true); rare += Number(it.rarity >= 2); pieces++;
+      }
+      r.events.length = 0;
+    }
+    assert.ok(pieces > 400); return rare / pieces;
+  }
+  assert.ok(sample(mid, false, ip0 + 6) > sample(a, false, ip0) + 0.025);
+  assert.ok(sample(top, true, ip0 + 10) > sample(a, true, ip0) + 0.035);
+  const loose = b.loose.map(p => r.pickups.find(k => k.kind === 'gear' && p.x === k.x && p.z === k.z));
+  assert.deepEqual(loose.map(k => k.item.ilvl), [ip0, ip0 + 6, ip0 + 8]);
+  assert.match(t(r.takeOffer('loose', loose[2], [loose[2].item]).label), /Item Power/);
+  assert.equal(floorGrade(120, { secure: true }), 5); assert.equal(floorGrade(24, { office: true, secure: true }), 0);
+  assert.equal(floorGrade(-4, { secure: true }), 0);
+});
+
+
+test('quayside hotel interiors retain clear thresholds when the outdoor railings are laid', () => {
+  const w = generateWorld(13), h = w.scenes.find(s => s.kind === 'hotel');
+  for (const b of h.towers) for (const window of [b.midWindow, b.highWindow]) {
+    const p = inside(window, 1); assert.ok(w.circleFree(p.x, p.z, 0.45) && w.reach[cell(w, p)]);
+  }
+  for (const stop of w.pois.filter(p => p.dest !== undefined)) assert.ok(w.circleFree(stop.x, stop.z, 0.45) && w.reach[cell(w, stop)]);
 });
