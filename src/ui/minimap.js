@@ -2,6 +2,7 @@
 // the canal and building footprints are all visible. The zone field is known from
 // the start (Command satellite data) and tints the map (doc 17).
 
+import { COMM_COLOR } from '../sim/comms.js';
 import { drawSites } from './map-sites.js';
 import { CLASSES, ZONES } from '../sim/data.js';
 import { clamp } from '../core/math.js';
@@ -178,6 +179,14 @@ export class Minimap {
         ctx.stroke();
       }
       ctx.restore();
+    }
+    // Dashes leave both colors visible where the Command walk shares the followed route.
+    const comm = raid.comms?.guide?.result;
+    if (comm?.ok && !comm.parked && !comm.arrived) {
+      ctx.save(); ctx.setLineDash([5, 4]); ctx.strokeStyle = COMM_COLOR; ctx.lineWidth = 3;
+      ctx.beginPath();
+      comm.path.forEach((q, i) => i ? ctx.lineTo(X(q.x), Z(q.z)) : ctx.moveTo(X(q.x), Z(q.z)));
+      ctx.stroke(); ctx.restore();
     }
     const pixelScale = size / (ctx.canvas?.clientWidth || size);
     const s = Math.max(full ? 7 : 6, pixelScale * (full ? 5.5 : 4.5));

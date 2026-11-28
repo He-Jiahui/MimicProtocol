@@ -1,10 +1,12 @@
 // One set of paths for canvas pins, the legend and route buttons. Coordinates fit a
 // 16-unit square; a dark under-stroke separates the silhouettes from busy streets.
+import { COMM_COLOR } from '../sim/comms.js';
 import { EVENT_COL } from '../sim/events.js';
 import { exitInfo } from '../sim/jobs.js';
 import { t } from '../i18n/index.js';
 
 const symbols = {
+  comm: { label: 'Burst comm', color: COMM_COLOR, paths: [[-8,0, -4,0, -2,-6, 1,6, 4,0, 8,0]] },
   event: { label: 'Event', color: '#ffe08a', paths: [[0,-7, 7,5, -7,5, 0,-7]] },
   job: { label: 'Field job', color: '#ffd76a', paths: [[-6,-3, 6,-3, 6,5, -6,5, -6,-3], [-3,-3, -3,-6, 3,-6, 3,-3]] },
   extract: { label: 'Extraction', color: '#52f08a', paths: [[-5,6, -5,-6, 2,-6], [-2,1, 7,1, 3,-3], [7,1, 3,5]] },
@@ -14,7 +16,8 @@ const symbols = {
 };
 export function markerStyle(raid, o) {
   let shape = 'task', color;
-  if (o.kind === 'event') {
+  if (o.kind === 'comm') shape = 'comm';
+  else if (o.kind === 'event') {
     shape = 'event'; color = `rgb(${EVENT_COL[raid.evts.list[o.id].kind].map((c) => Math.round(c * 255)).join(',')})`;
   } else if (o.kind === 'job') shape = raid.jobs.list[o.id].ready ? 'extract' : 'job';
   else if (o.kind === 'extract') { shape = 'extract'; if (!exitInfo(raid, raid.world.pois[o.id]).open) color = '#ffa53a'; }

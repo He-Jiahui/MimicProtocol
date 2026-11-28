@@ -19,9 +19,9 @@ import { BagScreen } from './bag.js';
 import { itemName, message, t, upper } from '../i18n/index.js';
 import { DISTRICTS } from '../sim/districts.js';
 import { hitSite } from './map-sites.js';
-import { clocksHTML, legendHTML, markerStyle, symbolHTML } from './map-symbols.js';
+import { drawSymbol, clocksHTML, legendHTML, markerStyle, symbolHTML } from './map-symbols.js';
 import { siteTimers } from './site-timers.js';
-import { extractLabel, routeAhead, routeTargets, setRoute } from '../sim/route.js';
+import { commTarget, extractLabel, routeAhead, routeTargets, setRoute } from '../sim/route.js';
 import { stallView, stallPick, stallAmount, stallBorrow, stallConfirm, stallBack, closeStall, loanText, clerkClock, CLERK } from '../sim/clerk.js';
 
 function canvasPoint(canvas, clientX, clientY) {
@@ -405,6 +405,9 @@ export class Hud {
       this.set('questTitle', 'text', t('CONTRACTS'));
       this.set('contracts', 'html', raid.contracts.map((c) => `<div class="c${c.have >= c.need ? ' done' : ''}"><span>${c.stars ? '★★★ ' : ''}${t(c.label)}</span><span>${c.have}/${c.need}</span></div>`).join(''));
     }
+    // Keep Command's clock next to the minimap, including on touch during a boss fight.
+    const call = raid.comms?.active, step = commTarget(raid);
+    this.set('commChip', 'html', call ? `${clocksHTML(siteTimers(raid, 'comm', call.id))}<div>${step ? t('{step}/{total} · {action}', { step: call.step + 1, total: call.steps.length, action: message(step.label) }) : t('Signal left in previous district')}</div>` : '');
     // Field jobs: what each one asks, its state, and its meter while it runs (doc 34).
     const jobs = jobLines(raid);
     this.set('jobs', 'html', jobs.map((j) => `<div class="job ${j.state}"><div class="jh"><b>${t(j.name)}</b>${j.state === 'done' ? `<span class="stars">${'★'.repeat(j.stars)}${'☆'.repeat(3 - j.stars)}</span>` : j.state === 'failed' ? `<span class="stars bad">${t('FAILED')}</span>` : ''}</div>
@@ -491,7 +494,8 @@ export class Hud {
     this.set('camHint', 'text', t(raid.mode === 'hub' ? '[WASD] walk · [E] talk · [V] view · [Esc] settings' : cam.shoulder ? '[V] top-down view · [arrows] look' : '[V] shoulder view · [wheel] zoom · [M] map · [Tab] bag'));
     // Minimap (10 Hz is plenty).
     this.miniT = (this.miniT || 0) - dt;
-    if (this.miniT <= 0) {
+    if (this.miniT <= 0 || this.miniComm !== step) {
+      this.miniComm = step;
       this.miniT = 0.1;
       const at = !this.touchMode && !input.locked && !this.mapOpen && !this.invOpen && canvasPoint(this.mini.canvas, input.mouse.x, input.mouse.y);
       this.minimap.hover.mini = at && Math.hypot(at.x - 104, at.y - 104) < 104 ? at : null;
@@ -842,6 +846,22 @@ export class Hud {
         g.lineWidth = 5;
         g.beginPath(); g.arc(cx, cyy, 62, ang - 0.4, ang + 0.4); g.stroke();
       }
+    }
+
+    // Keep the signal visible above the street or on its bearing when off camera.
+    const step = commTarget(raid);
+    if (step) {
+      const on = scene.toScreen(step.x, 1.4 + scene.gy(step.x, step.z), step.z, W, H, s) && s[0] > 22 && s[0] < W - 22 && s[1] > 22 && s[1] < H - 22;
+      const style = markerStyle(raid, step);
+      let [x, y] = s;
+      if (!on) {
+        const [dx, dy] = toDir(step.x - p.x, step.z - p.z);
+        const scale = 1 / (Math.hypot(dx / (W * 0.35), dy / (H * 0.32)) || 1);
+        x = W / 2 + dx * scale; y = H / 2 + dy * scale;
+        g.save(); g.translate(x, y); g.rotate(Math.atan2(dy, dx)); g.fillStyle = style.color;
+        g.beginPath(); g.moveTo(21, 0); g.lineTo(15, -4); g.lineTo(15, 4); g.fill(); g.restore();
+      }
+      drawSymbol(g, { ...style, px: x, py: y, unit: 1.5 });
     }
 
     // Restore the nearest-exit bearing when the operator clears their route.

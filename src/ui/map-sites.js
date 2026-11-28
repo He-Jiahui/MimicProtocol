@@ -1,11 +1,12 @@
-import { routeTargets } from '../sim/route.js';
+import { commTarget, routeTargets } from '../sim/route.js';
 import { markerStyle, drawSymbol } from './map-symbols.js';
 import { siteTimers } from './site-timers.js';
 
-// The route list is the reveal boundary. No link lookup is allowed to manufacture
+// Followed routes and the current Command broadcast are known. No link lookup may manufacture
 // its missing endpoint. A recovered key can still identify its door until unlocked.
 export function knownSites(raid) {
-  const sites = routeTargets(raid);
+  const sites = routeTargets(raid), comm = commTarget(raid);
+  if (comm) sites.push(comm);
   for (const o of sites.slice()) {
     if (o.kind !== 'door' || !raid.keys.has(o.id) || raid.keySource.get(o.id) === 'bought') continue;
     const c = raid.world.containers[raid.world.doors[o.id].key];

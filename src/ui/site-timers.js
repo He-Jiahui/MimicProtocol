@@ -1,5 +1,6 @@
 // A read-only view of the clocks the raid actually advances. In particular, hold time
 // comes from progress (it pauses outside the ring), never from wall time or horde pressure.
+import { COMM_COLOR } from '../sim/comms.js';
 import { EVENT } from '../sim/events.js';
 import { JOB, exitInfo } from '../sim/jobs.js';
 
@@ -11,7 +12,10 @@ export function countdown(label, left, total, deadline = false) {
 export function siteTimers(raid, kind, id) {
   const clocks = [];
   let interaction;
-  if (kind === 'event') {
+  if (kind === 'comm') {
+    const m = raid.comms?.active;
+    if (m && m.id === id) clocks.push({ ...countdown('Burst', m.left, m.duration), color: COMM_COLOR });
+  } else if (kind === 'event') {
     const e = interaction = raid.evts.list[id];
     if (e.state === 'falling') {
       const drop = e.kind === 'drop', total = drop ? EVENT.DROP_FALL : EVENT.DEBRIS_FALL;

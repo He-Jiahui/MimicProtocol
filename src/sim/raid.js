@@ -33,6 +33,7 @@ import { LURK, alertLurker, breakAway, fleeDisguised, frighten, helpRun, followC
 import { initCars, drive, carInteract, useCar, DRIVER_FIELD } from './cars.js';
 import { initDoors, updateDoors, doorInteract, completeDoor, takeKey, breakWindow, shotWindow, PASSABLE } from './doors.js';
 import { CONTAINER_KINDS, containerPrompt, kindContents, searchNoise } from './containers.js';
+import { initComms, updateComms, commInteract, completeCommStep } from './comms.js';
 import { extractLabel, updateRoute } from './route.js';
 import { OPS, initOrders, updateOrders, ordersOnScan, ordersOnKill, ordersOnOpen, orderInteract, completeOrderInteract, ordersResult } from './contracts.js';
 import { initEvents, updateEvents, eventInteract, completeEventInteract, hasCurse } from './events.js';
@@ -99,6 +100,7 @@ export class Raid {
     this.extractUnlocked = false;
     this.priorJobs = [];
     this.initDistrict(root.fork('variation'));
+    initComms(this, root.fork('burst comms'));
     // initPack runs later in this constructor; contracts that issue cargo wait for it.
     this.pendingOrders = orders;
 
@@ -1463,6 +1465,7 @@ export class Raid {
       if (tm.t <= 0) { this.timers.splice(i, 1); tm.fn(); }
     }
     if (this.mode === 'raid') this.updateDirector(dt);
+    updateComms(this, dt);
     this.updateInteract(dt, input);
     if (this.boss) updateBoss(this, dt);
     if (this.script) this.script.update(this, dt, input);
@@ -2409,6 +2412,8 @@ export class Raid {
     const p = this.player, w = this.world;
     if (p.air) return p.reels && !p.air.reeled && !(p.descentLines && p.air.m <= DESCENT_REACH)
       ? { key: 'deployReel', type: 'deployReel', st: p.air, need: 0.01, ok: !p.air.release, label: 'Deploy Spindle Reel' } : null;
+    const comm = commInteract(this);
+    if (comm && !this.cabinPose) return comm;
     let best = null, bd = 2.3;
     // Every block within reach, not only the one the operator stands in: a container or an
     // exit just across a block line must still answer.
@@ -2880,6 +2885,7 @@ export class Raid {
         if (exitInfo(this, it.poi).open && !this.boss?.active && !this.script?.blockExtract) { this.jobs.exit = it.poi.name; this.finish('extracted'); }
         break;
       case 'job': completeJobInteract(this, it); break;
+      case 'comm': completeCommStep(this, it); break;
       case 'event': completeEventInteract(this, it); break;
       case 'clerk': openStall(this, it.ev); break;
       case 'order': completeOrderInteract(this, it); break;

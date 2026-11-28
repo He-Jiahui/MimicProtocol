@@ -597,6 +597,9 @@ canvas#gpu, canvas#overlay { height: 100dvh; }
 
 /* Route guidance (src/sim/route.js): the followed activity, the walk to it, why it stops. */
 #routeChip { position: absolute; top: 142px; left: 14px; width: 270px; padding: 5px 10px; background: var(--panel); border: 1px solid var(--edge); border-left: 3px solid #4ff2d8; font-size: 12px; }
+#commChip { margin-top: 4px; padding: 3px; background: var(--panel); border-inline-start: 3px solid #ff5ad6; font: 12px/1.25 var(--sans); }
+#commChip:empty { display: none; }
+#commChip .siteClock { margin: 0; }
 #routeChip.blocked { border-left-color: #ffa040; }
 #routeHead { display: flex; justify-content: space-between; gap: 8px; }
 #routeName { color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

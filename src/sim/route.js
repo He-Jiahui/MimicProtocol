@@ -169,6 +169,21 @@ export function cycleRoute(raid) {
   return setRoute(raid, i + 1 < list.length ? list[i + 1] : null);
 }
 
+// The burst channel has its own target and walk; G and X only change the followed route.
+// A one-way crossing leaves the old sites behind, but the call still owns its time slot.
+export function commTarget(raid) {
+  const m = raid.comms?.active;
+  return m && m.district === raid.districtStep ? m.steps[m.step] : null;
+}
+
+function updateCommRoute(raid, dt, parked) {
+  const c = raid.comms, target = commTarget(raid);
+  if (!target) { if (c) c.guide = null; return; }
+  if (c.guide?.target !== target) c.guide = { target, t: 0 };
+  const g = c.guide;
+  if ((g.t -= dt) <= 0 || g.ver !== raid.doorVer || g.parked !== parked || g.sealed !== !!raid.bossArena?.sealed) refresh(raid, g);
+}
+
 export function updateRoute(raid, dt) {
   const R = routeState(raid), p = raid.player, w = raid.world;
   if ((R.surveyT -= dt) <= 0) {
@@ -178,6 +193,7 @@ export function updateRoute(raid, dt) {
   }
   const parked = !onFoot(raid);
   if (!parked) { R.footX = p.x; R.footZ = p.z; }
+  updateCommRoute(raid, dt, parked);
   if (!R.target) return;
   // A target that is used up, opened or unlocked ends the route. Finding the key turns
   // a lead into a route to its door.
