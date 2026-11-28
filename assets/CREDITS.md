@@ -93,6 +93,8 @@ Surface pairs are 256 × 256 repeating tiles. Colour maps modulate the mesh tint
 
 `ui/gear.svg` is an original vector sheet drawn by hand for this project (worn slots, field pack, insurance drones, aptitudes, key, descent line, repair, sealed parcel). It derives from no other work and needs no attribution.
 
+`ui/stores.svg` contains 16 original vector pictograms drawn for the hub: its three resource balances, sealed cargo and salvage categories. No external art was used.
+
 ## Driveable street vehicles
 
 `models/vehicles.bin` contains **sedan.obj** and **taxi.obj** from [Car Kit 3.1 by Kenney](https://kenney.nl/assets/car-kit), [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The [source archive mirror and included license](https://github.com/Arslan12216775/kenney_car-kit/tree/153591d606970058a4d0e44aeadf435c2d3f89ed) identify the exact revision. To rebuild, run `python3 tools/vehicles.py '/path/to/Models/OBJ format'` from the repository. The packer verifies the originals, groups triangles by surface, normalizes the dimensions, and packs indexed positions and normals. The game supplies its own wet paint, dark glass, rubber and lamps; no source textures are shipped.

@@ -714,3 +714,38 @@ canvas#gpu, canvas#overlay { height: 100dvh; }
 /* Keep the move/look sticks and Use in place; holster the firearm controls in the seat. */
 #hud.driving #skillBar [data-slot], #hud.driving #aimGlyph .art { visibility: hidden; }
 html:not(.touchUI) #hud.driving #prompt { top: auto; bottom: 127px; }
+/* The counter groups five labelled cells per row; the shelf still fits at phone widths. */
+.art-stores { mask: var(--art-stores) var(--pos) / 400% 400% no-repeat; background: currentColor; }
+.stock { display: inline-flex; align-items: center; gap: .3em; white-space: nowrap; }
+.stock .art { color: var(--amber); }
+.stock:nth-child(2) .art { color: #aca4ea; }
+.stock:nth-child(3) .art { color: #f59a72; }
+.shelfGrid { grid-template-columns: repeat(5, minmax(0, 1fr)); min-height: 0; }
+.shelfGrid .cell { width: 100%; height: 70px; padding: 5px 2px 3px; align-content: center; gap: 2px; letter-spacing: 0; }
+.shelfGrid .cellLabel { font: 500 10px/1.15 var(--sans); color: var(--text); max-width: 100%; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.shelfGrid .lv { top: 1px; bottom: auto; }
+.stationBox .cell:focus-visible, .stationBox .pager button:focus-visible { outline: 2px solid white; outline-offset: 1px; }
+.stationBox .filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.stationBox .filters select { min-width: 0; padding: 5px; }
+.stationBox .pager { justify-content: flex-end; gap: 8px; margin: 0 0 8px; padding-top: 5px; border-top: 1px solid var(--edge-lo); }
+.pager .shelfCount { margin-right: auto; font-variant-numeric: tabular-nums; }
+.pager .shelfCount small { display: block; color: var(--faint); }
+.stationBox .pager button { min-width: 44px; min-height: 44px; padding: 0; font-size: 22px; }
+.saleOffer { width: min(360px, 90vw); padding: 20px; margin: auto; color: var(--text); }
+.saleOffer::backdrop { background: #02070bd9; }
+.saleOffer h3 { margin: 0; }
+.saleOffer p { color: var(--dim); }
+.saleOffer #offerItem { margin-bottom: 3px; }
+.saleOffer #offerPower { margin-top: 0; font-size: 12px; }
+.saleOffer .acts { display: flex; gap: 8px; flex-wrap: wrap; }
+.saleOffer #offerPrice { color: var(--amber); font-family: var(--mono); }
+@media (max-width: 740px) {
+  .stationBox h2 { flex-wrap: wrap; gap: 6px; }
+  .stationBox h2 small { justify-content: flex-start; gap: 6px 10px; }
+  .stationBox .stock { font-size: 11px; }
+  .stationBox .gearShelf { order: -2; }
+  .stationBox[data-station="armory"] .stCol:last-child { order: -1; }
+  .stationBox .filters select { min-height: 44px; }
+  .shelfGrid .cell { height: 62px; }
+  .shelfGrid .cell > .art { width: 28px; height: 28px; }
+}

@@ -7,7 +7,7 @@ import { generateWorld } from '../src/sim/world.js';
 import { Raid } from '../src/sim/raid.js';
 import { Rng } from '../src/core/rng.js';
 import { RARITY, SLOTS, SLOT_LABEL, SLOT_BASE, GEAR_NAMES, GEAR_AFFIXES, ASPECTS, CLASSES, ENEMIES, SEALED, SEALED_BID, SELLABLES, PACKS, DRONES } from '../src/sim/data.js';
-import { rollGear, sealedBid, sealedView, expectedValue, worth, gearStats, gearValue, starterItem, packItem, condition, repairCost } from '../src/sim/loot.js';
+import { affixRange, rollGear, sealedBid, sealedView, expectedValue, worth, gearStats, gearValue, starterItem, packItem, condition, repairCost } from '../src/sim/loot.js';
 import { footprint, weight, speedMul, packAll } from '../src/sim/pack.js';
 import { itemName, t } from '../src/i18n/index.js';
 import { itemTip, compareHtml, stashView, keepInView, kitCondition, wearNote } from '../src/ui/hub.js';
@@ -451,20 +451,55 @@ test('hub: sell sealed for the bid or identified for its value; Process reveals 
   assert.equal(P.sellItem(p, b.uid).cash, gearValue(b));
 });
 
-test('hub: Process keeps the piece selected and in view; pages of 40 filter by slot, seal and quality (38)', () => {
+test('hub: the same find sold sealed, identified weak, or identified strong pays the displayed Cash quote', () => {
+  // Ordinary Enhanced body gear has one health line. Only the observed roll varies.
+  const find = (ilvl, r) => {
+    const [lo, hi] = affixRange('hp', ilvl);
+    return { uid: 'find', kind: 'gear', slot: 'body', name: 'Tuned Weave Coat', rarity: 1, ilvl, unid: true,
+      affixes: [{ k: 'hp', r, v: Math.round((lo + r * (hi - lo)) * 10) / 10 }] };
+  };
+  const sell = (it, identify) => {
+    const p = hub(), cash = p.cash;
+    p.stash.push(it);
+    const bid = { uid: it.uid, sealed: true, cash: P.salePrice(it) };
+    if (identify) {
+      assert.ok(P.processItem(p, it.uid).ok);
+      assert.equal(P.sellItem(p, it.uid, bid).ok, false, 'a stale unappraised offer cannot buy processed gear');
+      assert.equal(p.cash, cash);
+      assert.equal(p.stash.length, 1);
+    }
+    const price = P.salePrice(it);
+    assert.ok(itemTip(p, it).includes(`${price}¤`));
+    assert.deepEqual(P.sellItem(p, it.uid, { ...bid, sealed: !identify, cash: price }), { ok: true, cash: price });
+    assert.equal(p.cash, cash + price);
+    assert.equal(p.stash.length, 0);
+    return price;
+  };
+  const low = find(24, 0), high = find(24, 1);
+  const bid = sell(structuredClone(high), false), weak = sell(low, true), strong = sell(high, true);
+  assert.ok(weak > bid && weak <= 1.15 * bid, 'a bottom roll can be close to the unappraised bid');
+  assert.ok(strong > 2 * bid && strong > weak, 'it pays to identify a top roll');
+  assert.ok(sell(find(30, 1), true) > strong, 'more Item Power raises the same percentile');
+});
+
+test('hub: Process keeps the piece selected and in view; pages of 20 filter by slot, seal and quality (38)', () => {
   const p = hub(), rng = new Rng(23);
   for (let i = 0; i < 70; i++) p.stash.push(rollGear(rng, { tier: 1, zone: 2, source: 'elite' }));
   for (let i = 0; i < 15; i++) { const g = rollGear(rng, { tier: 1, zone: 2, source: 'elite' }); g.unid = false; p.stash.push(g); }
   for (let i = 0; i < 10; i++) p.stash.push(sell('Power Cell'));
   let V = stashView(p.stash);
-  assert.deepEqual([V.items.length, V.pages, V.total], [40, 3, 95]);
-  assert.equal(stashView(p.stash, {}, 2).items.length, 15);
+  assert.deepEqual([V.items.length, V.pages, V.total], [20, 5, 95]);
+  assert.equal(stashView(p.stash, {}, 4).items.length, 15);
   assert.ok(stashView(p.stash, {}, 0).items.slice(0, 15).every((i) => !i.unid), 'identified gear first, then sealed by visible grade');
+  const newest = Array.from({ length: V.pages }, (_, page) => stashView(p.stash, { sort: 'newest' }, page).items).flat();
+  assert.deepEqual(newest, [...p.stash].reverse(), 'all entries appear once in reverse shelf order');
+  assert.equal(stashView(p.stash.slice(0, 20)).pages, 1);
+  assert.deepEqual(stashView(p.stash.slice(0, 21), { sort: 'newest' }, 9).items, p.stash.slice(0, 1), 'past-end pages clamp');
   // A slot filter never lists a sealed piece: its slot is not known yet.
   V = stashView(p.stash, { slot: 'head' });
   assert.ok(V.all.every((i) => i.slot === 'head' && !i.unid));
   assert.equal(stashView(p.stash, { state: 'sealed' }).total, 70);
-  assert.equal(stashView(p.stash, { state: 'identified', slot: 'salvage' }).total, 10);
+  assert.equal(stashView(p.stash, { state: 'identified', slot: 'salvage' }).total, 0);
   const q = stashView(p.stash, { quality: '1' });
   assert.ok(q.total > 0 && q.all.every((i) => i.kind === 'gear' && i.rarity === 1));
   // Sealed pieces sort by what shows: quality, then Item Power, never the hidden value.

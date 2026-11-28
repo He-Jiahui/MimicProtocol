@@ -32,6 +32,7 @@ export function rollStrength(item) {
   if (!item.affixes || !item.affixes.length) return 0.5;
   let sum = 0;
   for (const a of item.affixes) {
+    if (GEAR_AFFIXES[a.k]?.retired) continue; // An inactive line adds no strength.
     if (a.r !== undefined) { sum += a.r; continue; }
     const [lo, hi] = affixRange(a.k, item.ilvl);
     sum += Math.max(0, Math.min(1, (a.v - lo) / (hi - lo || 1)));
@@ -69,10 +70,11 @@ export function rollGear(rng, { tier = 1, zone = 1, nl = 0, source = 'container'
   return item;
 }
 
-// Identified worth follows how the lines rolled: 85% at the bottom of their ranges, 115% at the top.
-export const strengthPrice = (s) => 0.85 + 0.3 * s;
+// Starting appraisal curves. Ordinary lines span 64-136% around the same mean.
+// Prime already earns a premium and rolls in the top tenth; keep its existing curve.
+export const strengthPrice = (s, prime = false) => 1 + (prime ? 0.3 : 0.72) * (s - 0.5);
 export function gearValue(item) {
-  return Math.round((item.aspect ? 1.2 : 1) * (item.latent ? 1.3 : 1) * item.ilvl * (3 + item.rarity * 5) * RARITY[item.rarity].q * (1 + 0.15 * (item.enh || 0)) * (item.prime ? 1.5 : 1) * strengthPrice(rollStrength(item)));
+  return Math.round((item.aspect ? 1.2 : 1) * (item.latent ? 1.3 : 1) * item.ilvl * (3 + item.rarity * 5) * RARITY[item.rarity].q * (1 + 0.15 * (item.enh || 0)) * (item.prime ? 1.5 : 1) * strengthPrice(rollStrength(item), item.prime));
 }
 
 // The Matron's signature piece (doc 23): a Legendary weapon with a fixed Latent Power, rolled
@@ -97,7 +99,7 @@ const ASPECT_SHARE = SLOTS.reduce((a, s, i) => a + (ASPECT_IDS.some((id) => ASPE
 export function expectedValue(rarity, ilvl) {
   const aspect = rarity >= 2 ? 1 + 0.2 * ASPECT_SHARE : 1;
   // An ordinary piece averages the middle of its ranges; a Prime one sits near the top of them.
-  const prime = 1.5 * (AFFIX_COUNT[rarity] ? strengthPrice(0.95) : 1);
+  const prime = 1.5 * (AFFIX_COUNT[rarity] ? strengthPrice(0.95, true) : 1);
   return ilvl * (3 + rarity * 5) * RARITY[rarity].q * aspect * (1 + PRIME_CHANCE * (prime - 1));
 }
 export const sealedBid = (it) => Math.round(SEALED_BID * expectedValue(it.rarity, it.ilvl));

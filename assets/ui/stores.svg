@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="512" height="512" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Cash scrip, sample vial, core housing, power cell. Each tile is 32 units square. -->
+  <g><path d="M3 12h22v12H3z M7 8h22v12 M6 15h3m10 6h3"/><path d="m14 14 4 4-4 4-4-4z" fill="white" stroke="none"/></g>
+  <g transform="translate(32)"><path d="M11 4h10v4H11z M12 8v16a4 4 0 0 0 8 0V8 M12 16h8"/><path d="M13 20h6v4a3 3 0 0 1-6 0z" fill="white" stroke="none"/></g>
+  <g transform="translate(64)"><path d="m16 2 11 8v12l-11 8-11-8V10z M5 10l6 3m16-3-6 3M16 29v-7"/><path d="m16 9 6 5-2 7h-8l-2-7z" fill="white" stroke="none"/></g>
+  <g transform="translate(96)"><path d="M11 6V3h10v3 M8 7h16v21H8z"/><path d="m18 9-7 11h5l-2 6 8-12h-6z" fill="white" stroke="none"/></g>
+  <!-- Medical crate, chip stack, optical lenses, sensor array. -->
+  <g transform="translate(0 32)"><path d="M3 11h26v15H3z M10 11V7h12v4"/><path d="M14 13h4v4h4v3h-4v4h-4v-4h-4v-3h4z" fill="white" stroke="none"/></g>
+  <g transform="translate(32 32)"><path d="M8 7h16v16H8z M11 3v4m5-4v4m5-4v4M4 11h4m-4 5h4m-4 5h4m16-10h4m-4 5h4m-4 5h4M11 23v4m5-4v4m5-4v4"/><path d="M12 11h8v8h-8z" fill="white" stroke="none"/></g>
+  <g transform="translate(64 32)"><path d="m4 12 8-5 5 2 4-1 6 3 1 12 M4 12l7 3m7-2 6-2"/><ellipse cx="9" cy="20" rx="6" ry="7"/><ellipse cx="23" cy="18" rx="5" ry="6"/></g>
+  <g transform="translate(96 32)"><path d="M4 7a17 17 0 0 0 21 17z" fill="white"/><path d="m13 23-3 5h13m-9-11 7-7m-1-5a8 8 0 0 1 7 7"/><circle cx="21" cy="10" r="1.5" fill="white"/></g>
+  <!-- Ration pouch, data case, ledger, intel shard. -->
+  <g transform="translate(0 64)"><path d="M7 4h18l-2 6 2 16-2 2H9l-2-2 2-16z M9 9h14 M10 24h12"/><path d="m16 12 4 5-4 4-4-4z" fill="white" stroke="none"/></g>
+  <g transform="translate(32 64)"><path d="M3 9h26v17H3z M11 9V6h10v3 M3 15h26"/><path d="M7 13h4v7H7zm14 0h4v7h-4z" fill="white" stroke="none"/></g>
+  <g transform="translate(64 64)"><path d="M7 4h18v24H7z M11 4v24m4-18h6m-6 5h6m-6 5h4"/></g>
+  <g transform="translate(96 64)"><path d="m18 3 7 9-9 17-9-9z M18 3l-2 15 9-6m-9 6v11"/><path d="m7 20 9-2-2-5z" fill="white"/></g>
+  <!-- Dispatch radio, anonymous sealed gear parcel, drone case, general salvage. -->
+  <g transform="translate(0 96)"><path d="M8 10h16v18H8z M10 10V2m7 8V7h4v3 M12 14h8v4h-8zm1 9h6"/></g>
+  <g transform="translate(32 96)"><path d="m3 9 13-6 13 6v14l-13 6-13-6z M3 9l13 6 13-6 M16 15v14"/><path d="m9 6 13 6v7l-4 2v-7L6 8z" fill="white" stroke="none"/></g>
+  <g transform="translate(64 96)"><path d="M3 10h26v15H3z M8 10V7h16v3 M6 23h20m-17-9 7 4 7-4m-14 6 7-4 7 4"/></g>
+  <g transform="translate(96 96)"><path d="m4 20 5-8 8 5-5 8z M16 9l8-4 4 8-7 5z M15 28l6-8 6 4"/></g>
+</svg>
