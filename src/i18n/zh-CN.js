@@ -627,6 +627,7 @@ export default {
   '6 m dash through enemies. A hit starts the next combo at strike 2. Crossing a plate fragment, on foot or lunging, gives a barrier of 15% health for 4 s.': '突进 6 米并穿过敌人。命中后，下次连击从第二段开始。步行或突进经过甲片时，获得相当于 15% 生命值的屏障，持续 4 秒。',
   'Summoner': '召唤师',
   'Marker Grenade': '标记榴弹',
+  'Lob a grenade that Marks up to five survivors for 5 s. During a flight, a solid ground ring buys a follow-up bomb for 20 Radio, even on empty ground. After scanning, aim within 2 m and hold Use for a Breech Knock with the stock.': '抛射榴弹，标记最多五个幸存者 5 秒。飞行期间，实心地面环可用 20 无线电再投一弹，空地也可。扫描后，在 2 米内瞄准并按住交互键，以枪托扣击。',
   'Arcing grenade that Marks enemies for 5 s. With the radio ready it also puts an Order on the hostile nearest the impact. After scanning, aim within 2 m and hold Use for a Breech Knock with the stock.': '\u629b\u5c04\u69b4\u5f39\uff0c\u6807\u8bb0\u654c\u4eba 5 \u79d2\u3002\u65e0\u7ebf\u7535\u5c31\u7eea\u65f6\uff0c\u8fd8\u4f1a\u5bf9\u843d\u70b9\u6700\u8fd1\u7684\u654c\u4eba\u4e0b\u8fbe\u6307\u4ee4\u3002\u626b\u63cf\u540e\uff0c\u57282\u7c73\u5185\u7784\u51c6\u76ee\u6807\u5e76\u6309\u4f4f\u4ea4\u4e92\u952e\uff0c\u4ee5\u67aa\u6258\u6263\u51fb\u3002',
   'Deploy Sentry': '部署哨戒炮',
   'Tactical Hop': '战术跃步',

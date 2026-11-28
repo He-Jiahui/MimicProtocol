@@ -127,22 +127,23 @@ export class Input {
       if (c.yaw !== oldYaw || c.pitch !== oldPitch) scene.updateCamera(raid, s, 0, innerWidth / innerHeight);
     } else if (this.wheel) c.dist = clamp(c.dist + this.wheel * 3, 24, 54);
     const manual = ['summoner','blade','toxic','rifleman'].includes(raid.player.classId);
-    if (!shoulder && this.touchMode && manual && raid.skillBuild && !raid.driving) {
+    const aimDir = this.touch.direction;
+    if (!shoulder && this.touchMode && manual && raid.skillBuild && !raid.driving && aimDir && (this.touch.aim.x || this.touch.aim.y) && aimDir.reach > 0) {
       // Project the chosen ground point under the stick. Short deflections can rebuild a near
       // footprint; long ones can lead a runner without snapping onto the runner's body.
-      const p = raid.player, d = this.touch.direction, slots = raid.skillBuild.slots;
+      const p = raid.player, d = aimDir, slots = raid.skillBuild.slots;
       const range = (slots.r.params.range || slots.m1.params.range) * d.reach;
       const x = p.x + d.x * range, z = p.z + d.y * range, point = this.playerScreen;
       if (scene.toScreen(x,raid.world.floorAt(x,z)+1.2,z,innerWidth,innerHeight,point)) {
         ndcX = point[0] * 2 / innerWidth - 1; ndcY = 1 - point[1] * 2 / innerHeight;
       }
-    } else if (!shoulder && this.touchMode) {
+    } else if (!shoulder && this.touchMode && this.touch.direction) {
       // Aim from the operator's projected position, even while the camera follows.
       const p = this.playerScreen, d = this.touch.direction, reach = Math.min(innerWidth, innerHeight) * 0.19;
       if (!scene.toScreen(raid.player.x, 1.2, raid.player.z, innerWidth, innerHeight, p)) { p[0] = innerWidth / 2; p[1] = innerHeight / 2; }
       ndcX = (p[0] + reach * d.x) * 2 / innerWidth - 1;
       ndcY = 1 - (p[1] + reach * d.y) * 2 / innerHeight;
-    } else if (!shoulder && this.stickLook) {
+    } else if (!shoulder && (this.touchMode || this.stickLook)) {
       const speed = 1.5 * Math.min(innerWidth, innerHeight) * dt;
       ndcX = this.planCursor.x = clamp(this.planCursor.x + lx * speed / innerWidth, -0.98, 0.98);
       ndcY = this.planCursor.y = clamp(this.planCursor.y - ly * speed / innerHeight, -0.98, 0.98);

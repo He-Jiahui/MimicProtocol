@@ -27,7 +27,7 @@ import { startBoss, updateBoss, bossDamaged, bossKilled, sacBurst, arenaClamp } 
 import { updateHorde, hordeStrike, titanTick, updateRunItems, levelChoices } from './horde.js';
 import { bodyEntry, clampElevation } from './gun.js';
 import { gunRaycast } from './gun-cover.js';
-import { flightPass, gunReaches, rosterStrike } from './roster.js';
+import { flightPass, rosterStrike } from './roster.js';
 import { hunterBrain, assignRole, flierTick, FLY, CHARGE_SPEED, CHARGE_TIME } from './behave.js';
 import { LURK, alertLurker, breakAway, fleeDisguised, frighten, helpRun, followCaller, lurkerTick } from './lurkers.js';
 import { initCars, drive, carInteract, useCar, DRIVER_FIELD } from './cars.js';
@@ -54,6 +54,7 @@ const ZONE_RATE = [0, 1.0, 1.3, 1.7, 2.2];
 // Damage pipeline (doc 64, Package 1): gear may add at most +150% to a hit's pool; crits are x1.75.
 export const GEAR_CAP = 1.5, CRIT_MUL = 1.75;
 const FRAGMENT_COL = [1, 0.35, 0.5];
+const ORDER_COL = [1, 0.7, 0.2];
 const VENOM_DRAIN = 1.5; // health a second per stack of the Matron's venom on the operator (start)
 // Legacy ground-only inputs settle onto the floor below a terrace. Device aim is a straight ray.
 const HOLD_DIVE = 1.5, STEP_FIRE = 0.25, SNAP_LANE = 0.9;
@@ -356,6 +357,24 @@ export class Raid {
     e.st.venomT = this.venomTime(params);
   }
   venomTime(params) { return params.venomTime * this.player.venomDur; }
+  // Orders remain available if a kit still sets orderT; the Switchyard loop does not require them.
+  radioReady() { return (this.player.radioT || 0) <= 0; }
+  giveOrder(e, params) {
+    const p = this.player;
+    e.st.orderT = this.skillBuild.rules.orders === 'post' ? Infinity : params.orderTime;
+    p.radioMax = params.radioTime / p.cgain; p.radioT = p.radioMax;
+    this.emit({ t: 'ring', x: e.x, z: e.z, r: 1.8, col: ORDER_COL, life: 0.4, k: 3 });
+    this.sfx('warn', e.x, e.z);
+  }
+  answersOrder(s, e) {
+    if (!(e.st.orderT > 0)) return false;
+    const rule = this.skillBuild.rules.orders;
+    if (s.kind === 'sentry') return rule !== 'escort' || !this.droneCovers(e);
+    if (rule === 'post') return false;
+    return rule === 'escort' || !this.sentryCovers(e);
+  }
+  droneCovers(e) { return this.summons.some((s) => s.kind === 'drone' && this.summonCovers(s, e)); }
+
   // Full resource, for Twinned. Venom has no meter: full means a host carrying every stack under the cloud's aim.
   resourceFull(input) {
     const p = this.player;
@@ -1523,6 +1542,7 @@ export class Raid {
       p.medT -= step;
       this.heal(p.medRate * step);
     }
+    if (input.quick1) this.useMedkit();
     if (!this.driving && input.scan && !this.scanHeld) this.doScan();
     this.scanHeld = !!input.scan;
     // Class resources: momentum ebbs after 2 s without a hit.
@@ -1802,7 +1822,6 @@ export class Raid {
               if (e.losT <= 0) { e.losT = 0.25; e.los = w.hasLos(e.x, e.z, p.x, p.z); }
               if (e.los) e.aware = Math.min(1, e.aware + dt * 0.085);
             } else if (e.linkT <= 0) e.aware = Math.max(0, e.aware - dt * 0.05);
-            if (e.aware >= 1) { this.reveal(e); break; }
             e.state = e.aware > 0.55 ? 'suspicious' : 'disguised';
             // A lurker works the street while it still looks human (doc 64, Package 3).
             if (d > 140) { e.escaped = e.dead = true; break; }

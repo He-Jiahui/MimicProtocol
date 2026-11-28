@@ -3,7 +3,6 @@
 
 import { CLASSES, ZONES, BANDS, ITEMS, RARITY, ENEMIES, AFFIXES, TIERS, CHEST, SCAN_COOLDOWN } from '../sim/data.js';
 import { PLAYS } from '../sim/lurkers.js';
-import { gunReaches } from '../sim/roster.js';
 import { activeWing, signalLinks } from '../sim/switchyard.js';
 import { nextMedkit, medSpec, medSeconds } from '../sim/meds.js';
 import { CLASS_TREES, CLASS_RESOURCE } from '../sim/skill-data.js';
