@@ -2,7 +2,7 @@
 // on death. Pure functions of the profile record; nothing here reads a raid in progress.
 
 import { CLASS_IDS, stackStat } from './data.js';
-import { CLASS_TREES, branchGate } from './skill-data.js';
+import { CLASS_TREES, FIELD_PATTERNS, branchGate } from './skill-data.js';
 import { message } from '../i18n/index.js';
 
 export const CLASS_MAX_LEVEL = 20; // the demo's cap
@@ -49,7 +49,14 @@ export function operatorLevel(profile) {
 // The established kits earn 16 points through class level 17. A trial kit earns one point
 // per level until all four optional slot modifications are affordable.
 export const TREE_LAST_LEVEL = 17;
-export const treeLastLevel = (id) => CLASS_TREES[id]?.every((b) => !b.enh) ? 1 + treeOrder(id).length : TREE_LAST_LEVEL;
+export function treeLastLevel(id) {
+  const branches = CLASS_TREES[id];
+  if (!branches) return TREE_LAST_LEVEL;
+  // A retired branch cannot leave the operator earning points with nothing to buy.
+  const available = branches.reduce((n,b) => n + (b.enh ? 1 : 0) + (b.passive?.ranks || 0)
+    + (b.pair ? 1 : 0) + (b.tactics?.length || 0), 0);
+  return Math.min(TREE_LAST_LEVEL, 1 + available);
+}
 export const treePoints = (level, classId) => Math.max(0, Math.min(level, treeLastLevel(classId)) - 1);
 
 // Every node by its stable id, with its place: class, branch, kind, ranks, parent and pair sibling.
@@ -61,7 +68,7 @@ for (const [classId, branches] of Object.entries(CLASS_TREES)) {
       TREE_NODES[n.id] = { ...n, classId, branch, slot: b.slot, kind, ranks: n.ranks || 1, parent: null, sibling: null, ...extra };
     };
     if (b.enh) add(b.enh, 'enh');
-    b.pair?.forEach((n, i) => add(n, 'pair', { parent: b.enh.id, sibling: b.pair[1 - i].id }));
+    b.pair?.forEach((n, i) => add(n, 'pair', { parent: b.enh?.id || null, sibling: b.pair[1 - i].id }));
     if (b.passive) add(b.passive, 'passive');
     for (const n of b.tactics || []) add(n, 'tactic');
   });
@@ -139,6 +146,23 @@ export function treeRefund(classId, alloc, id, points) {
   if (cur > 1) next[id] = cur - 1; else delete next[id];
   return verdict(classId, next, points);
 }
+// Translate only known retired choices. Existing field-kit presets keep their allocation unchanged.
+export function migrateLoopTree(classId, tree) {
+  if (!tree || (classId !== 'summoner' && classId !== 'blade')) return tree;
+  const old = classId === 'summoner'
+    ? { quickRadio:'pinInk', twinOrder:'forkInk', post:'forwardSwap', escort:'rearSwap', longRelay:'partingSignal',
+        wideMarker:null, longToss:null, wideLane:null, fastRecall:null, overclock:null, packHop:null, longHop:null,
+        longPatrol:null, picket:null, closeWing:null, quickCall:null, secondPrint:null, benchTest:null }
+    : { carriedSpin:null, lastingPlates:null, longSentence:null, massSentence:null, withdraw:null, swiftSentence:null };
+  if (!Object.keys(tree).some(id => Object.hasOwn(old,id))) return tree;
+  if (classId === 'summoner' && Object.keys(tree).length === 4 && ['secondPrint','wideLane','post','benchTest'].every(id => tree[id] === 1)) return { ...FIELD_PATTERNS.summoner.tree };
+  const migrated = { ...tree };
+  for (const [id,to] of Object.entries(old)) if (Object.hasOwn(migrated,id)) {
+    if (to && migrated[id] > 0) migrated[to] = 1;
+    delete migrated[id];
+  }
+  return migrated;
+}
 // On load or after a level change: unknown or removed nodes, broken prerequisites, both sides of a
 // pair and points beyond the budget are dropped, which returns their points. What is kept is re-taken
 // in canonical order, so the result always validates.
@@ -200,7 +224,7 @@ export function cleanClassRecord(classId, rec) {
   const base = rec && typeof rec === 'object' ? rec : {};
   const xp = Number.isFinite(base.xp) ? Math.min(XP_CAP, Math.max(0, Math.floor(base.xp))) : 0;
   const level = classLevel(xp).level;
-  return { ...base, xp, tree: cleanTree(classId, base.tree, treePoints(level, classId)), train: cleanTrain(base.train, trainingFree(level)) };
+  return { ...base, xp, tree: cleanTree(classId, migrateLoopTree(classId,base.tree), treePoints(level, classId)), train: cleanTrain(base.train, trainingFree(level)) };
 }
 export function cleanClasses(classes) {
   const out = {};

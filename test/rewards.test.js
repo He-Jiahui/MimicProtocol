@@ -208,7 +208,7 @@ test('comparison: training and the class tree are in the baseline on both sides 
 // Note 58's test of a base kit: its signature must happen in an ordinary room, with no rare
 // drop, talent or boss. Five Husks at Calm-zone Tier 1 numbers, M1, M2 and S only, 25 s.
 import { makeBot } from './bot.js';
-for (const [classId, sig, what] of [['rifleman', 'burst', 'a mark burst'], ['blade', 'fragment', 'a fragment barrier'], ['summoner', 'order', 'an Order burst'], ['toxic', 'rupture', 'a rupture']]) {
+for (const [classId, sig, what] of [['rifleman', 'burst', 'a mark burst'], ['blade', 'fragment', 'a fragment barrier'], ['summoner', 'mark', 'a marked sentry shot'], ['toxic', 'rupture', 'a rupture']]) {
   test(`ordinary room: the ${classId} kit pays ${what} against five Husks (58)`, () => {
     const out = city.resolveCircle({ x: city.insertion.x, z: city.insertion.z - 60 }, 1);
     for (const seed of [11, 12, 13]) {

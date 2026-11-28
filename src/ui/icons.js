@@ -1,7 +1,7 @@
 // Atlas slots are explicit so reordering a kit or inventory table cannot change its art.
 export const HUD_ATLASES = { kit: 'assets/ui/kits.webp', signal: 'assets/ui/signals.webp', item: 'assets/ui/items.webp', gear: 'assets/ui/gear.svg' };
 const sheets = {
-  kit: [4, 'burstRifle piercingLine tacticalRoll barrage threeStrike whirlSlash lunge execution markerGrenade deploySentry tacticalHop hiveDrones toxicSpit witherCloud acidSlide plagueBurst'],
+  kit: [4, 'burstRifle piercingLine tacticalRoll barrage threeStrike latchcut lunge shearwake markerGrenade deploySentry tacticalHop switchyardFlight toxicSpit witherCloud acidSlide plagueBurst'],
   signal: [4, 'scan menu credits carry level penalty elite sample core complete host gear unknown loot warning link'],
   // Hand-drawn vector sheet: the six worn slots, pack, drones, aptitudes and hub tools.
   gear: [4, 'slot_weapon slot_head slot_body slot_hands slot_waist slot_shoes pack drone_courier drone_hauler handling conditioning systems key descent_line repair sealed'],

@@ -111,7 +111,17 @@ export class Input {
         c.pitch = clamp(c.pitch + (Math.abs(ndcY) > 0.5 ? -Math.sign(ndcY) * (Math.abs(ndcY) - 0.5) * 1.6 * dt : 0), PITCH_UP, 0.87);
       }
     } else if (this.wheel) c.dist = clamp(c.dist + this.wheel * 3, 24, 54);
-    if (!shoulder && this.touchMode) {
+    const manual = ['summoner','blade','toxic','rifleman'].includes(raid.player.classId);
+    if (!shoulder && this.touchMode && manual && raid.skillBuild) {
+      // Project the chosen ground point under the stick. Short deflections can rebuild a near
+      // footprint; long ones can lead a runner without snapping onto the runner's body.
+      const p = raid.player, d = this.touch.direction, slots = raid.skillBuild.slots;
+      const range = (slots.r.params.range || slots.m1.params.range) * d.reach;
+      const x = p.x + d.x * range, z = p.z + d.y * range, point = this.playerScreen;
+      if (scene.toScreen(x,raid.world.floorAt(x,z)+1.2,z,innerWidth,innerHeight,point)) {
+        ndcX = point[0] * 2 / innerWidth - 1; ndcY = 1 - point[1] * 2 / innerHeight;
+      }
+    } else if (!shoulder && this.touchMode) {
       // Aim from the operator's projected position, even while the camera follows.
       const p = this.playerScreen, d = this.touch.direction, reach = Math.min(innerWidth, innerHeight) * 0.19;
       if (!scene.toScreen(raid.player.x, 1.2, raid.player.z, innerWidth, innerHeight, p)) { p[0] = innerWidth / 2; p[1] = innerHeight / 2; }
@@ -124,7 +134,7 @@ export class Input {
     s.aimX = a[0]; s.aimZ = a[1]; s.aimY = a[2]; s.aimLine = shoulder; s.aimPick = a[3] ? a[3].id : 0;
     // The touch aim stick (doc 64 Package 9): its bearing is the player's, and the height snaps
     // to the nearest valid target along it. Nothing else is assisted.
-    if (!shoulder && this.touchMode && raid.snapAlong) {
+    if (!manual && !shoulder && this.touchMode && raid.snapAlong) {
       const p = raid.player, snap = raid.snapAlong(p.x, p.z, a[0] - p.x, a[1] - p.z);
       if (snap) {
         const l = Math.hypot(a[0] - p.x, a[1] - p.z) || 1;

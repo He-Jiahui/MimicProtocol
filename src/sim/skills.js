@@ -7,6 +7,8 @@ import { VENOM_DPS } from './skill-data.js';
 import { MELEE_UP, CHEST } from './data.js';
 
 import { aimDir, clampAim, landing, dodge } from './skill-movement.js';
+import { latchcut, shearwake } from './blade.js';
+import { markerGrenade, deploySentry, tacticalHop, switchyardFlight } from './switchyard.js';
 import { fieldSkills } from './field-skills.js';
 
 const TOX = [0.55, 1.0, 0.35], SUPP = [0.5, 0.9, 1];
@@ -25,6 +27,7 @@ function markBurst(raid, e, stacks, params, share = 1, m2 = false) {
 
 function burstRifle(raid, p, _input, params) {
   p.cd.m1 = params.interval;
+  const contacts = new Map();
   for (let i = 0; i < params.shots; i++) {
     raid.after(i * params.spacing, () => {
       if (p.dead || p.hidden) return;
@@ -36,7 +39,10 @@ function burstRifle(raid, p, _input, params) {
         onHit: (e, valid) => {
           if (valid && raid.isTarget(e) && raid.skillBuild.rules.staple && i === params.shots - 1 && e.st.supp > 0) e.st.slowT = Math.max(e.st.slowT || 0, 1.5);
           else if (raid.isTarget(e)) { e.st.supp = Math.min(params.brandCap, e.st.supp + 1); e.st.suppT = params.brandTime; }
-          if (valid && !landed) { landed = true; raid.cellRounds(1); }
+          if (valid && !landed) {
+            landed = true; const count = (contacts.get(e.id) || 0) + 1; contacts.set(e.id,count);
+            raid.cellRounds(1 + (count === params.shots ? params.focusRounds : 0));
+          }
         },
       });
       raid.emit({ t: 'muzzle', x: p.x + dx, z: p.z + dz });
@@ -136,8 +142,8 @@ function tacticalRoll(raid, p, input, params) {
 }
 
 function barrage(raid, p, _input, params) {
-  // R takes every cell: each makes the next four rounds that strike a Suppressed body burst.
-  p.channel = { kind: 'barrage', t: params.duration, moveMul: params.moveMul, params: params, acc: 0, bursts: p.cells * params.burstRounds };
+  // Snapshot the bank: later resource income belongs to the next cast.
+  p.channel = { kind: 'barrage', t: params.duration, moveMul: params.moveMul, params: params, acc: 0, cells: p.cells };
   p.cells = 0;
   raid.setCd('r', params.cd);
   raid.sfx('ult');
@@ -147,29 +153,26 @@ export function tickBarrage(raid, p, dt) {
   const c = p.channel;
   if (!c || c.kind !== 'barrage') return;
   const params = c.params;
-  c.t -= dt; c.acc -= dt;
-  while (c.acc <= 0) {
+  const paint = raid.skillBuild.rules.barragePaint, m1 = raid.skillBuild.slots.m1.params;
+  const suppress = e => { e.st.supp = Math.min(m1.brandCap, e.st.supp + 1); e.st.suppT = m1.brandTime; };
+  c.acc -= Math.min(dt,c.t); c.t -= dt;
+  while (c.acc < -1e-9) {
     c.acc += params.interval;
-    // Nearest enemy inside the cone, re-targeting after each kill.
-    const tgt = raid.nearestTarget(p.x, p.z, params.seekRange, (e) => Math.abs(angleDiff(p.face, Math.atan2(e.z - p.z, e.x - p.x))) < params.halfArc, true);
-    const a = tgt ? Math.atan2(tgt.z - p.z, tgt.x - p.x) : p.face + raid.rCombat.range(-params.spread, params.spread);
-    const dx = Math.cos(a), dz = Math.sin(a);
-    // Barrage rounds never load cells; while cells were spent on it, they burst on Suppressed bodies.
-    // Barrage aims itself, so its rounds pass by anyone who looks human. Painting Barrage (tree)
-    // also has them paint Suppression, after the burst check.
-    const paint = !!raid.skillBuild.rules.barragePaint, m1 = raid.skillBuild.slots.m1.params;
+    const a = p.face + raid.rCombat.range(-params.spread, params.spread), dx = Math.cos(a), dz = Math.sin(a);
     raid.fireBullet(p.x + dx * 0.9, p.z + dz * 0.9, dx, dz, {
-      dmg: params.damage, range: params.range, col: [1, 0.7, 0.35], aimed: false, pierce: params.pierce, at: tgt,
-      onHit: c.bursts > 0 || paint ? (e, valid) => {
-        if (c.bursts > 0 && valid && e.st.supp > 0) { c.bursts--; markBurst(raid, e, e.st.supp, params); }
-        if (paint && valid && raid.isTarget(e)) { e.st.supp = Math.min(m1.brandCap, e.st.supp + 1); e.st.suppT = m1.brandTime; }
-      } : null,
+      dmg: params.damage * (1 + params.perCell * c.cells), range: params.range, col: [1, 0.7, 0.35], aimed: false, pierce: params.pierce,
+      onHit: paint ? (e,valid) => { if (valid && raid.isTarget(e)) suppress(e); } : null,
     });
     raid.emit({ t: 'muzzle', x: p.x + dx, z: p.z + dz });
     raid.sfx('shot');
   }
   raid.noise(p.x, p.z, params.noise);
-  if (c.t <= 0) p.channel = null;
+  if (c.t <= 1e-9) {
+    if (!paint && c.cells === 6) for (const e of raid.enemies) {
+      if (raid.isTarget(e) && dist(p.x,p.z,e.x,e.z) <= params.seekRange && Math.abs(angleDiff(p.face,Math.atan2(e.z-p.z,e.x-p.x))) <= params.halfArc && raid.seesBody(p.x,p.z,raid.bodyY(p)+CHEST,e)) suppress(e);
+    }
+    p.channel = null;
+  }
 }
 
 function threeStrike(raid, p, _input, params) {
@@ -192,7 +195,7 @@ function threeStrike(raid, p, _input, params) {
     if (valid) struck++;
     if (valid && built++ < params.builderTargets) raid.addMomentum(params.gain);
     // The third strike applies Exposed for 6 s; a fresh opening knocks a plate fragment beyond the body.
-    // Forward Guard leaves it to the Whirl; Exit Guard sets one down behind the operator each swing.
+    // Forward Guard leaves it to Latchcut; Exit Guard sets one down behind the operator each swing.
     // A plate knocked loose is loose whether or not the cut also felled the body: against
     // ordinary Husks the third cut usually kills, and the fragment must still appear (doc 58).
     if (step === 2 && valid) {
@@ -209,43 +212,12 @@ function threeStrike(raid, p, _input, params) {
   p.swingT = 0.2;
   p.combo = (step + 1) % 3; p.comboT = params.comboTime;
   p.cd.m1 = step === 2 ? params.finisherInterval : params.interval;
-  if (!p.dash) p.dash = { vx: Math.cos(a) * params.stepSpeed, vz: Math.sin(a) * params.stepSpeed, t: params.stepTime };
-  raid.noise(p.x, p.z, params.noise);
-}
-
-function whirlSlash(raid, p, input, params) {
-  // Spend all momentum: the spin travels 1 + 5 x momentum / 100 m along the move input, cutting
-  // everything it passes once.
-  const share = raid.powerMul, travel = params.travel + params.travelPer * p.momentum / 100, [dx, dz] = raid.dodgeDir(input);
-  const out = raid.lastM2 = { stacksSpent: 0, travel };
-  const hit = new Set();
-  p.momentum = 0;
-  const sweep = () => raid.forRadius(p.x, p.z, params.radius, (e) => {
-    if (hit.has(e.id)) return;
-    hit.add(e.id);
-    // Exposed read at contact gives x1.5; the Brand goes once the swing resolves.
-    const exposed = e.st.exposedT > 0;
-    raid.playerHit(e, params.damage * (exposed ? params.exposedMul : 1) * share, 'skill', { melee: true, m2: true, spend: exposed ? 'exposed' : null });
-    if (!exposed) return;
-    e.st.exposedT = 0; out.stacksSpent++;
-    raid.consume(e);
-    // Forward Guard (tree): the spent guard falls ahead along the spin, where the operator is going.
-    if (raid.skillBuild.rules.fragment === 'ahead') raid.dropFragment(e, dx, dz);
-    // Shove the opened body 4 m aside; knockback velocity decays at 9 a second.
-    const kx = e.x - p.x, kz = e.z - p.z, kl = Math.hypot(kx, kz) || 1;
-    if (!e.dead && e.state === 'hunt') { e.kx = kx / kl * params.shove * 9; e.kz = kz / kl * params.shove * 9; }
-  }, REACH);
-  sweep();
-  raid.startDash(dx, dz, travel, params.duration, 0, sweep, sweep);
-  raid.emit({ t: 'ring', x: p.x, z: p.z, r: params.radius, col: [1, 0.35, 0.5], life: 0.25, k: 4 });
-  raid.emit({ t: 'slash', x: p.x, z: p.z, r: params.radius, half: 3.2, angle: p.face, col: [1, 0.5, 0.65] });
-  raid.sfx('whirl');
-  p.swingT = 0.2;
-  raid.setCd('m2', params.cd);
+  if (!p.dash && !p.chain) p.dash = { vx: Math.cos(a) * params.stepSpeed, vz: Math.sin(a) * params.stepSpeed, t: params.stepTime };
   raid.noise(p.x, p.z, params.noise);
 }
 
 function lunge(raid, p, input, params) {
+  p.chain = null;
   const [dx, dz] = raid.skillBuild.rules.crossStep ? raid.dodgeDir(input) : aimDir(p);
   const hit = new Set();
   let opened = false;
@@ -266,153 +238,6 @@ function lunge(raid, p, input, params) {
   });
   raid.emit({ t: 'beam', x: p.x, z: p.z, x2: p.x + dx * params.distance, z2: p.z + dz * params.distance, col: [1, 0.35, 0.5], life: 0.25, w: 0.3, k: 3 });
   raid.setCd('s', params.cd);
-}
-
-// Execution's blink keeps the walking rules (doc 64 Package 8): it goes only where a straight
-// walk could, never up a face or off an edge that is not an authored drop, and a drop it takes
-// costs the same fall. The landing must be clear at the level the walk arrives on.
-function blink(raid, p, x, z) {
-  const w = raid.world, fell = w.walkDrop(p.x, p.z, x, z);
-  if (fell < 0 || !w.circleFree(x, z, p.r, w.floorAt(x, z))) return false;
-  p.x = x; p.z = z;
-  w.place(p);
-  if (fell > 0) raid.fall(fell);
-  return true;
-}
-
-function execution(raid, p, _input, params) {
-  // A blade cannot sentence what flies out of its reach (doc 64 Package 9).
-  const can = (e) => raid.isTarget(e) && !raid.aloft(e, MELEE_UP);
-  let targets = raid.enemies.filter((e) => can(e) && e.st.exposedT > 0 && dist(e.x, e.z, p.x, p.z) < params.markedRange);
-  if (!targets.length) targets = raid.enemies.filter((e) => can(e) && dist(e.x, e.z, p.x, p.z) < params.range);
-  if (!targets.length) return false;
-  targets.sort((a, b) => dist(a.x, a.z, p.x, p.z) - dist(b.x, b.z, p.x, p.z));
-  targets = targets.slice(0, targets[0].st.exposedT > 0 ? params.markedTargets : params.targets);
-  // R spends momentum: +0.5% damage a point, one more line in each strike's pool.
-  const bonus = p.momentum * params.momentumBonus;
-  const home = { x: p.x, z: p.z }, back = raid.skillBuild.rules.execution === 'return';
-  p.momentum = 0;
-  p.invuln = true;
-  raid.sfx('ult');
-  targets.forEach((e, i) => {
-    raid.after(params.delay + i * params.spacing, () => {
-      if (e.dead || p.dead) return;
-      const a = Math.atan2(e.z - p.z, e.x - p.x);
-      // Arrive on the near side of the body, or a little round it where that side is blocked.
-      for (const off of [0, 0.6, -0.6, 1.2, -1.2]) {
-        const tx = e.x - Math.cos(a + off) * (e.r + 1), tz = e.z - Math.sin(a + off) * (e.r + 1), x0 = p.x, z0 = p.z;
-        if (!blink(raid, p, tx, tz)) continue;
-        raid.emit({ t: 'beam', x: x0, z: z0, x2: tx, z2: tz, col: [1, 0.35, 0.5], life: 0.3, w: 0.35, k: 4 });
-        break;
-      }
-      p.face = a; p.swingT = 0.2;
-      raid.emit({ t: 'slash', x: p.x, z: p.z, r: 3.5, half: 1.2, angle: a, col: [1, 0.9, 0.95] });
-      raid.sfx('slash3');
-      // A blink the ground refused leaves the target out of reach: the cut falls short.
-      if (dist(e.x, e.z, p.x, p.z) > e.r + 2.2 || !raid.sameLevel(e, p)) return;
-      raid.playerHit(e, params.damage, 'skill', { melee: true, bonus });
-      if (e.dead) { raid.heal(p.maxHp * params.healFraction); raid.emit({ t: 'heal' }); }
-    });
-  });
-  raid.after(params.recover + targets.length * params.spacing, () => {
-    p.invuln = false;
-    // Withdraw (tree): step back to where the sentence began, if the way back can be walked.
-    const x0 = p.x, z0 = p.z;
-    if (back && !p.dead && (x0 !== home.x || z0 !== home.z) && blink(raid, p, home.x, home.z)) {
-      raid.emit({ t: 'beam', x: x0, z: z0, x2: home.x, z2: home.z, col: [1, 0.35, 0.5], life: 0.25, w: 0.3, k: 3 });
-    }
-  });
-  raid.setCd('r', params.cd);
-  return true;
-}
-
-function markerGrenade(raid, p, input, params) {
-  p.cd.m1 = params.interval;
-  const [ax, az] = clampAim(p, input, params.range);
-  const [tx, tz] = landing(raid, p, ax, az);
-  // y is set when the grenade met a body aloft on its way and burst there, in the air.
-  raid.lob(p.x, p.z, tx, tz, params.flight, [1, 0.8, 0.3], (x, z, y) => {
-    const air = y === undefined ? null : { y: y - 0.5 };
-    raid.emit({ t: 'explode', x, z, y, r: params.radius, col: [1, 0.8, 0.3], shake: 0.08 });
-    raid.sfx('pop', x, z);
-    raid.noise(x, z, params.noise);
-    let marked = 0, struck = null, sd = Infinity;
-    const near = [];
-    // Only a body the grenade lands on is struck deliberately; the burst round it never wounds anyone who looks human.
-    raid.forRadius(x, z, 0.2, (e) => { const d = dist(e.x, e.z, x, z); if (d < sd) { sd = d; struck = e; } }, air);
-    raid.forRadius(x, z, params.radius, (e) => {
-      const valid = raid.isTarget(e), printed = e.st.markT > 0;
-      raid.playerHit(e, params.damage, 'ballistic', { aimed: e === struck, fx: x, fz: z });
-      // Marks up to 5 enemies for 5 s.
-      if (raid.isTarget(e) && marked < params.targets) { e.st.markT = params.brandTime; marked++; }
-      if (valid && !e.dead && (!raid.skillBuild.rules.secondPrint || printed)) near.push([dist(e.x, e.z, x, z), e]);
-    }, air);
-    // A ready radio rides on the grenade: an Order on the hostile nearest the impact (Twin Order: two).
-    if (near.length && raid.radioReady()) {
-      near.sort((a, b) => a[0] - b[0]);
-      for (const [, e] of near.slice(0, params.orders)) raid.giveOrder(e, params);
-    }
-  });
-  raid.sfx('thump');
-}
-
-function deploySentry(raid, p, input, params) {
-  const [ax, az] = clampAim(p, input, params.range);
-  let [x, z] = landing(raid, p, ax, az);
-  if (!raid.world.circleFree(x, z, 0.5)) { x = p.x; z = p.z; }
-  // A Twinned copy is not hardware: a 40% sentry for 20 s that is never carried (start).
-  if (raid.copying) { raid.addSummon('sentry', x, z, params.duration, params, { pow: raid.powerMul, lane: p.face }); return; }
-  const posts = raid.summons.filter((s) => s.post);
-  let near = null, nd = params.packRange;
-  for (const s of posts) { const d = dist(s.x, s.z, p.x, p.z); if (d <= nd) { nd = d; near = s; } }
-  if (near) {
-    // Within 2 m of a post: pack it. The unit is back at once and its lane falls silent.
-    raid.removeSummon(near); p.carried++;
-    if (raid.skillBuild.rules.benchTest) p.radioT = 0;
-    raid.lastM2 = { action: 'pack' };
-    x = near.x; z = near.z;
-  } else if (p.carried > 0) {
-    // Post a carried sentry facing the aim. It has no lifetime.
-    p.carried--;
-    raid.addSummon('sentry', x, z, Infinity, params, { post: true, lane: p.face });
-    raid.lastM2 = { action: 'place' };
-  } else if (posts.length) {
-    // None carried: recall the oldest. It goes quiet at once and takes 4 s to come back.
-    const old = posts[0];
-    raid.removeSummon(old); p.recalls.push(params.recallTime);
-    raid.lastM2 = { action: 'recall' };
-    x = old.x; z = old.z;
-  } else return false;
-  raid.emit({ t: 'ring', x, z, r: 2, col: [1, 0.8, 0.3], k: 3 });
-  raid.sfx('deploy');
-  raid.setCd('m2', params.cd);
-}
-
-function tacticalHop(raid, p, input, params) {
-  // Pack Hop (tree): landing within reach of a posted sentry packs it, as M2 would.
-  const pack = raid.skillBuild.rules.hop === 'pack' ? () => {
-    let near = null, nd = raid.skillBuild.slots.m2.params.packRange;
-    for (const s of raid.summons) { if (!s.post) continue; const d = dist(s.x, s.z, p.x, p.z); if (d <= nd) { nd = d; near = s; } }
-    if (near) { raid.removeSummon(near); p.carried++; raid.sfx('deploy'); }
-  } : null;
-  dodge(raid, input, params, pack);
-  // Sentries within 8 m turn their lane toward the aim and gain +40% attack speed for 3 s.
-  for (const s of raid.summons) {
-    if (s.kind !== 'sentry' || dist(s.x, s.z, p.x, p.z) >= params.buffRange) continue;
-    s.buffT = params.buffTime; s.buffSpeed = params.buffSpeed;
-    const ax = input.aimX - s.x, az = input.aimZ - s.z;
-    s.lane = s.face = Math.hypot(ax, az) > 1 ? Math.atan2(az, ax) : p.face;
-    raid.emit({ t: 'ring', x: s.x, z: s.z, r: 1.6, col: [1, 0.9, 0.5], k: 3 });
-  }
-}
-
-function hiveDrones(raid, p, _input, params) {
-  // Picket (tree): drones circle the launch point instead of the operator.
-  const anchor = raid.skillBuild.rules.drones === 'picket' ? { x: p.x, z: p.z } : null;
-  for (let i = 0; i < params.count; i++) { const s = raid.addSummon('drone', p.x, p.z, params.duration, params); if (anchor) s.anchor = anchor; }
-  raid.emit({ t: 'ring', x: p.x, z: p.z, r: 4, col: [1, 0.8, 0.3], k: 3 });
-  raid.sfx('ult');
-  raid.setCd('r', params.cd);
 }
 
 // o.share is the power the cloud was cast with (a copy lands after the cast has reset it). o.m2
@@ -497,7 +322,7 @@ function acidSlide(raid, p, input, params) {
 }
 
 function plagueBurst(raid, p, input, params) {
-  const first = raid.nearestTarget(input.aimX, input.aimZ, params.aimRadius) || raid.nearestTarget(p.x, p.z, params.seekRange, null, true);
+  const first = raid.nearestTarget(input.aimX, input.aimZ, params.aimRadius, e => dist(input.aimX,input.aimZ,e.x,e.z) <= e.r && raid.seesBody(p.x,p.z,raid.bodyY(p)+CHEST,e));
   if (!first || dist(first.x, first.z, p.x, p.z) > params.range) return false;
   const infected = new Set();
   const infect = (e, from, hops) => {
@@ -530,8 +355,8 @@ function plagueBurst(raid, p, input, params) {
 const behaviors = {
   ...fieldSkills,
   burstRifle, piercingLine, tacticalRoll, barrage,
-  threeStrike, whirlSlash, lunge, execution,
-  markerGrenade, deploySentry, tacticalHop, hiveDrones,
+  threeStrike, latchcut, lunge, shearwake,
+  markerGrenade, deploySentry, tacticalHop, switchyardFlight,
   toxicSpit, witherCloud, acidSlide, plagueBurst,
 };
 

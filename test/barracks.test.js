@@ -50,7 +50,7 @@ test('barracks: four branches, compiled numbers, state and what a pair gives up;
   game.barracksClass = 'summoner';
   p.classes.summoner.xp = xpForLevel(17);
   click('bclass', 'summoner');
-  assert.ok(text().includes('Hive Drones are ready again after 19 s instead of 20 s.'), text().slice(0, 200));
+  assert.ok(text().includes('Boost guns near takeoff instead of landing.'), text().slice(0, 200));
   click('back');
   assert.ok(text().includes('OPEN CLASS TREE'));
 });

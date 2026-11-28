@@ -99,11 +99,11 @@ test('clean dodge: the readout names the class payout actually received, zero at
     const e = raid.events.find((v) => v.t === 'dodged');
     return t(e.gain);
   };
-  assert.equal(dodge('rifleman', (p) => { p.cells = 3; }), '+0 rounds');
+  assert.equal(dodge('rifleman', (p) => { p.cells = 6; }), '+0 rounds');
   assert.equal(dodge('rifleman', () => {}), '+8 rounds');
   assert.equal(dodge('blade', (p) => { p.momentum = 90; }), '+10 momentum');
-  assert.equal(dodge('summoner', (p) => { p.radioT = 2; }), 'Radio ready');
-  assert.equal(dodge('summoner', () => {}), 'Radio already ready');
+  assert.equal(dodge('summoner', (p) => { p.radio = 22; }), 'Hop recovery refunded');
+  assert.equal(dodge('summoner', () => {}), 'Hop recovery refunded');
   assert.equal(dodge('toxic', () => {}), 'Venom on 0');
 });
 
@@ -196,8 +196,10 @@ test('reveal: anything that looks human has 40 health and only a deliberate aime
   const raid = sandbox({ classId: 'blade' }), p = raid.player;
   const d = disguise(raid, 2, 0), c = civ(raid, -2, 0);
   assert.deepEqual([d.cover, c.hp], [40, 40]);
-  run(raid, 1 / 60, { ...idle, aimX: p.x, aimZ: p.z - 5, m2: true }); // Whirl: an area
-  assert.deepEqual([d.cover, d.state, c.hp], [40, 'disguised', 40], 'a spin touches nobody who looks human (the noise still scares a civilian off)');
+  const hostile = dummy(raid, 1.5);
+  run(raid, 1 / 60, { ...idle, aimX: p.x, aimZ: p.z - 5, ult: true });
+  assert.ok(hostile.hp < hostile.maxHp, 'the Shearwake pulse landed');
+  assert.deepEqual([d.cover, d.state, c.hp], [40, 'disguised', 40], 'the same pulse leaves nearby human-looking figures alone');
   // A grenade burst never wounds a bystander; one that lands on the body does.
   const g = street({ classId: 'summoner' }), near = civ(g, 8, 0);
   castSkillAt(g, near.x + 2, near.z);

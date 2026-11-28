@@ -8,7 +8,7 @@ import { starterItem, rollAffix, gearValue, gearStats, worth, publicView, sealed
 import { packAll } from './pack.js';
 import { trainingContainerItem } from './tutorial.js';
 import {
-  cleanClasses, operatorLevel, gainClassXp, treeIssue, treeReason, treeTake, treeRefund, treeBudget, classLevel, treePoints,
+  cleanClasses, cleanClassRecord, migrateLoopTree, operatorLevel, gainClassXp, treeIssue, treeReason, treeTake, treeRefund, treeBudget, classLevel, treePoints,
   APTITUDES, trainingFree, trainingAssigned, trainingStats,
 } from './progress.js';
 import { message } from '../i18n/index.js';
@@ -60,6 +60,10 @@ function withDefaults(p) {
   // A save from before class levels opens with every class at level 1; records are checked on load.
   p.classes = cleanClasses(p.classes);
   if (!Array.isArray(p.loadouts)) p.loadouts = [];
+  for (const saved of p.loadouts) if (saved?.tree) {
+    const tree = migrateLoopTree(saved.classId,saved.tree);
+    if (tree !== saved.tree) saved.tree = cleanClassRecord(saved.classId, { ...p.classes[saved.classId], tree }).tree;
+  }
   return withOps(p);
 }
 function withOps(p) { ensureOps(p); return p; }

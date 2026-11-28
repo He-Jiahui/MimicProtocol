@@ -68,8 +68,9 @@ export function compileSkills(classId, { gear = {}, items = {}, tree = {}, direc
   // at +100%; Coolant stacks resolve through stackStat first.
   const cdRate = 1 + Math.min(1, (gear.cdr || 0) / 100) + stackStat(0.06, items.coolant || 0);
   for (const [key, { params }] of Object.entries(slots)) if (params.cd !== undefined) {
-    params.cd = Math.max(params.minCd || 0, params.cd / (cdRate + (key === 'r' ? stats.rRate : 0)));
+    params.cd = Math.max(key === 'r' ? 10 : 0, params.minCd || 0, params.cd / (cdRate + (key === 'r' ? stats.rRate : 0)));
   }
+  if (classId === 'summoner') slots.r.params.cd = Math.max(slots.r.params.cd, slots.r.params.duration + slots.r.params.absent);
   return { slots, stats, triggers, rules, attackSpeed };
 }
 

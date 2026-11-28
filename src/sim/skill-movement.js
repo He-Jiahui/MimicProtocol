@@ -1,3 +1,5 @@
+import { dist } from '../core/math.js';
+
 export const aimDir = (p) => [Math.cos(p.face), Math.sin(p.face)];
 export const clampAim = (p, input, max) => {
   let dx = input.aimX - p.x, dz = input.aimZ - p.z;
@@ -19,3 +21,14 @@ export function dodge(raid, input, params, onLand) {
   raid.startDash(dx, dz, params.distance, params.duration, params.iframes, onLand);
   raid.setCd('s', params.cd);
 }
+
+// A post or leap must have a clear approach for the whole body, including low cover.
+export function clearRoute(w, p, x, z, radius) {
+  if (w.walkDrop(p.x, p.z, x, z) !== 0 || !w.circleFree(x, z, radius)) return false;
+  const steps = Math.ceil(dist(p.x, p.z, x, z) / 0.4);
+  for (let i = 1; i < steps; i++) if (!w.circleFree(p.x + (x - p.x) * i / steps, p.z + (z - p.z) * i / steps, radius)) return false;
+  return true;
+}
+
+// The marker sight and the actual lob use the same parabola, from chest to floor.
+export const lobHeight = (start, end, rise, fraction) => start + (end - start) * fraction + 4 * rise * fraction * (1 - fraction);

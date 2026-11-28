@@ -611,7 +611,7 @@ export function showBarracks(game, note = '') {
       <small>${gate ? t(open ? 'Open: {have} of {need} points spent in earlier branches' : 'Opens at {need} points in earlier branches ({have} spent)', { need: gate, have: earlier }) : t('Open from the start')} · ${t('{count} spent here', { count: bs[i] })}</small></div>`;
     earlier += bs[i];
     const card = (id) => nodeCard(cid, draft, id, inputs, B.earned);
-    return `<div class="branch box${open ? '' : ' shut'}">${head}${(b.tactics || []).map((n) => card(n.id)).join('')}${b.enh ? `${card(b.enh.id)}<div class="pair">${card(b.pair[0].id)}<div class="or">${t('or')}</div>${card(b.pair[1].id)}</div>${card(b.passive.id)}` : ''}</div>`;
+    return `<div class="branch box${open ? '' : ' shut'}">${head}${(b.tactics || []).map((n) => card(n.id)).join('')}${b.enh ? card(b.enh.id) : ''}${b.pair ? `<div class="pair">${card(b.pair[0].id)}<div class="or">${t('or')}</div>${card(b.pair[1].id)}</div>` : ''}${b.passive ? card(b.passive.id) : ''}${!b.enh && !b.pair && !b.tactics ? `<p>${t(skill.desc)}</p>` : ''}</div>`;
   }).join('');
   screen().innerHTML = `
   <div class="hub barracks">

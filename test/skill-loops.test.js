@@ -1,0 +1,241 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { generateWorld } from '../src/sim/world.js';
+import { Raid } from '../src/sim/raid.js';
+import { castSkill } from '../src/sim/skills.js';
+import { compileSkills } from '../src/sim/skill-build.js';
+import { activeWing, aircraft, dropReady, grenadePreview, sentrySite, signalLinks } from '../src/sim/switchyard.js';
+import { gearStats } from '../src/sim/loot.js';
+import { Hud } from '../src/ui/hud.js';
+import { setLanguage } from '../src/i18n/index.js';
+
+const world = generateWorld(192,{annex:true});
+world.fillRect(45,60,159,139,0);
+const dt = 1/60;
+function room(classId='summoner',options={}) {
+  const r = new Raid({world,classId,mode:'sandbox',...options}), p = r.player;
+  p.x=100; p.z=100; p.crit=0; r.world.place(p);
+  const aim=(x=100,z=100,buttons={})=>({mx:0,mz:0,aimX:x,aimZ:z,...buttons});
+  const cast=(slot,x,z)=>castSkill(r,slot,aim(x,z));
+  const run=(frames,input=aim())=>{ for (let i=0;i<frames;i++) r.step(dt,input); };
+  const dummy=(x,z=100)=>{const e=r.spawnEnemy('dummy',x,z); e.hp=e.maxHp=1000; return e;};
+  return {r,p,aim,cast,run,dummy};
+}
+const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-7,`${a} vs ${b}`);
+
+test('Reserve pays for the resolved walking path plus live time, excluding Hop, wall push and relocation',()=>{
+  const {r,p,run,aim,cast}=room(); assert.deepEqual([p.reserve,p.radio],[80,0]);
+  p.reserve=0; p.speed=3;
+  run(300,aim(100,100,{mx:1})); run(300,aim(100,100,{mx:-1}));
+  near(p.x,100); near(p.reserve,33); near(p.radio,0);
+  p.face=0; cast('s',110,100); run(15); near(p.x,104); near(p.reserve,33+0.375);
+  r.world.fillRect(105,97,106,103,1); run(120,aim(110,100,{mx:1}));
+  near(p.reserve,33.375+3+0.6*(p.x-104));
+  const bank=p.reserve; run(60,aim(110,100,{mx:1})); near(p.reserve,bank+1.5);
+  p.x=90; run(1); near(p.reserve,bank+1.5+1.5/60); p.reserve=100; run(1); near(p.reserve,100);
+});
+
+test('Radio continuously mixes spatial signals, ignoring walls and retaining the bank after post loss',()=>{
+  const {r,p,cast,run}=room(); cast('m2',112,100); cast('m2',106,100);
+  assert.equal(p.radio,0); p.x=94; r.world.fillRect(101,97,102,104,1);
+  assert.deepEqual(signalLinks(r),[2.25,1.5]); run(60); near(p.radio,3);
+  p.x=110; assert.deepEqual(signalLinks(r),[3,3]); run(60); near(p.radio,7.5);
+  p.x=142; assert.deepEqual(signalLinks(r),[]); run(60); near(p.radio,7.5);
+  p.x=112; r.summons[0].fy=18; near(signalLinks(r)[1],1.5);
+  for (const g of [...r.summons]) r.damagePost(g,72); run(60); near(p.radio,7.5);
+});
+
+test('direct footprint rebuild precedes filling a slot; off-site replacement retires the oldest, atomically',()=>{
+  const {r,p,aim,cast}=room(); const a=cast('m2',105,100); a.hp=3; a.t=1;
+  const prev=sentrySite(r,aim(106.5,100)); assert.equal(prev.outgoing,a);
+  const b=cast('m2',106.5,100); assert.deepEqual([r.summons.length,b.x,b.hp,b.t,p.reserve],[1,105,72,42,0]);
+  const snapshot=()=>[...r.summons.map(g=>g.id),p.reserve,p.cd.m2];
+  const unchanged=snapshot(); assert.equal(cast('m2',102,100),false); assert.deepEqual(snapshot(),unchanged);
+  p.reserve=100; cast('m2',96,100); p.cd.m2=0; const before=snapshot();
+  assert.equal(cast('m2',113,100),false); r.world.fillRect(100,102,103,103,1);
+  assert.equal(cast('m2',101,104),false); assert.deepEqual(snapshot(),before);
+  assert.equal(sentrySite(r,aim(94,100)).outgoing,b); const c=cast('m2',94,100);
+  assert.ok(!r.summons.includes(b)); assert.deepEqual([r.summons[0].x,c.x,p.reserve],[96,94,20]);
+  p.reserve=100; const rebuilt=cast('m2',95.2,100); assert.equal(rebuilt.x,96,'nearest occupied footprint');
+  assert.equal(sentrySite(r,aim(103,100)).outgoing,c,'rebuilding makes that site newest');
+});
+
+test('a funded opening requires visible occupied ground and pays exactly once, even for a group',()=>{
+  const {r,p,dummy,cast}=room(); p.radio=30; p.reserve=0;
+  assert.equal(cast('r',108,100),false); const high=dummy(108); high.ay=4;
+  const civ=r.spawnEnemy('walker',109,100,{state:'civ',isMimic:false});
+  assert.equal(cast('r',108,100),false); const a=dummy(108), b=dummy(110); a.st.markT=5;
+  r.world.fillRect(104,98,105,102,1); assert.equal(cast('r',108,100),false); r.world.fillRect(104,98,105,102,0);
+  r.world.fillRect(109,99,110,102,1); p.radio=29; assert.equal(cast('r',108,100),false);
+  assert.deepEqual([p.radio,p.reserve,p.cd.r,r.wing],[29,0,0,undefined]);
+  p.radio=30; cast('r',108,100); assert.deepEqual([p.radio,p.reserve,p.cd.r,r.payoffs.bomb],[0,12,26,1]);
+  assert.deepEqual([1000-a.hp,1000-b.hp,1000-high.hp,civ.hp,a.st.markT],[56,0,0,civ.maxHp,5]);
+  p.x=80; const wing=r.wing; assert.equal(wing.k.count,3);
+  for (let i=0;i<3;i++) { const q=aircraft(wing,i,3); near(Math.hypot(q.x-wing.x,q.z-wing.z),16); }
+  p.radio=80; assert.equal(cast('r',108,100),false); near(p.radio,80);
+});
+
+test('grenades never queue a dry ring or spend across sorties; empty ground can buy the last drop',()=>{
+  const {r,p,cast,run,dummy}=room(); const a=dummy(104); p.radio=50; p.reserve=10;
+  cast('m1',101,105); cast('r',104,100); run(120);
+  assert.equal(r.payoffs.bomb,1); near(p.radio,20);
+  cast('m1',100,110); run(26); assert.equal(r.payoffs.bomb,2); near(p.radio,0);
+  near(p.reserve,10+24+146*dt*1.5); assert.equal(r.bombs.length,1); near(r.bombs[0].end-r.bombs[0].start,0.8);
+  const lead=dummy(100,110); run(50); near(1000-lead.hp,38);
+  run(90); cast('m1',104,100); run(26); assert.equal(r.payoffs.bomb,2); assert.ok(a.st.markT>0);
+  const post=cast('m2',100,100); assert.ok(post); p.radio=19.9; run(12);
+  assert.ok(p.radio>=20); assert.equal(r.payoffs.bomb,2,'a stale ring cannot spend newly earned Radio');
+  cast('m1',101,109); run(26); assert.equal(r.payoffs.bomb,3);
+});
+
+test('air intercept and out-of-area ground do not buy passes; a released bomb survives wing expiry',()=>{
+  const {r,p,dummy,cast,run}=room(); dummy(101); p.radio=80; cast('r',101,100); run(122);
+  const fly=dummy(100,94); fly.ay=3; cast('m1',100,88); run(26);
+  assert.ok(fly.hp<1000 && fly.st.markT>0); assert.equal(r.payoffs.bomb,1);
+  p.x=120; cast('m1',135,100); run(26); assert.equal(r.payoffs.bomb,1);
+  run(335); cast('m1',118,100); run(26); assert.equal(r.payoffs.bomb,2);
+  const target=dummy(118); run(6); assert.equal(activeWing(r),null); assert.equal(r.bombs.length,1);
+  run(44); near(target.hp,962); assert.equal(r.bombs.length,0);
+});
+
+test('a clean landing refreshes gun speed and cues only newly released drops; no dodge payout fills Radio',()=>{
+  for (const [tree,boost] of [[{},false],[{partingSignal:1},true]]) {
+    const {r,p,cast,run,dummy}=room('summoner',{tree}); const gun=cast('m2',93,100);
+    p.radio=80; dummy(103); cast('r',103,100); run(122); p.face=0; cast('s',110,100);
+    const bank=p.radio; r.damagePlayer(10,104,100); near(p.cd.s,3); near(p.radio,bank);
+    run(15); near(p.x,104); assert.equal(gun.buffT>0,boost);
+    assert.ok(r.wing.cueUntil>r.time); cast('m1',104,107); run(26);
+    near(r.bombs[0].end-r.bombs[0].start,0.3); assert.equal(r.summons.length,1);
+  }
+});
+
+test('two live guns can fund four precisely timed follow-ups from one full Radio bank',()=>{
+  const {r,p,dummy,cast,aim,run}=room(); dummy(102); cast('m2',98,100); cast('m2',102,100);
+  p.radio=80; cast('r',102,100);
+  for (let frame=1;frame<=480;frame++) {
+    run(1,aim(100,108,{m1:frame % 120 === 95}));
+    if (frame % 120 === 0) assert.equal(r.wing.passes,1+frame/120);
+  }
+  near(p.radio,6); near(p.reserve,5*12+8*1.5);
+  assert.equal(dropReady(r,100,108,r.wing),false);
+  run(61); assert.ok(!activeWing(r));
+});
+
+test('held grenades can spend the last 20 on empty ground; the aim ring accounts for an airborne interception',()=>{
+  const {r,p,dummy,cast,aim,run}=room(); dummy(104); p.radio=50; cast('r',104,100); run(110);
+  const held=aim(100,88,{m1:true}); assert.ok(grenadePreview(r,held).paid);
+  const air=dummy(100,94); air.ay=3; assert.equal(grenadePreview(r,held).paid,false);
+  run(34,held); assert.ok(air.st.markT>0); near(p.radio,20); air.dead=true;
+  run(60,held); near(p.radio,0); assert.equal(r.payoffs.bomb,2);
+  assert.equal(grenadePreview(r,held).paid,false);
+});
+
+test('shot attention prefers the closer reachable firing post and never redirects a committed strike',()=>{
+  const {r,p,cast,run,aim}=room(); const g=cast('m2',105,100), h=cast('m2',108,100);
+  const e=r.spawnEnemy('walker',105.5,100,{state:'hunt'}); e.role='rusher'; e.atkCd=0; e.speed=0;
+  g.fired=h.fired=r.time; run(1); assert.equal(e.postTarget,g); assert.ok(e.windupT>0);
+  r.damagePost(g,72); p.x=g.x; const hp=p.hp; run(36,aim()); near(p.hp,hp); near(h.hp,72);
+  h.fired=r.time; e.operatorLos=true; e.x=100; p.x=101; assert.equal(r.choosePost(e,1),null);
+  e.operatorLos=false; assert.equal(r.choosePost(e,1),h); r.time+=2.01; assert.equal(r.choosePost(e,1),null);
+  r.addArea({kind:'fire',owner:'enemy',x:h.x,z:h.z,r:1,dps:32,life:1}); r.updateAreas(0.25); near(h.hp,64);
+  const bank=p.reserve; r.enemyBlast(h.x,h.z,1,0.1,65); r.updateAreas(0.11); assert.ok(!r.summons.includes(h)); near(p.reserve,bank);
+});
+
+test('full Reserve echoes damage without extra hardware or Radio, and ordinary gear hooks cannot fund a wing',()=>{
+  const {r,p,cast,dummy,run}=room('summoner',{gear:{...gearStats(null),aspects:['primed','twinned','siphoning']}});
+  assert.deepEqual([p.reserve,p.radio],[100,0]); const e=dummy(104); const g=r.castM2({aimX:102,aimZ:100}); assert.ok(g);
+  r.updateSummons(0.31); near(e.hp,1000-8*1.4); assert.equal(r.summons.length,1);
+  r.consume(e); r.killEnemy(e); r.fillResource(); near(p.radio,0); assert.equal(r.payoffs.bomb,undefined);
+  r.summons[0].t=dt; run(2); assert.equal(r.summons.length,0);
+});
+
+test('Latchcut snapshots the leap count, reads live momentum, permits revisits and requires a new press',()=>{
+  const {r,p,dummy,aim,run}=room('blade'); const e=dummy(103); p.momentum=40;
+  const held=aim(e.x,e.z,{m2:true}); run(1,held); assert.equal(p.momentum,40);
+  p.momentum+=15; run(12,held); near(1000-e.hp,24+0.25*55); near(p.momentum,35);
+  const first=[p.x,p.z]; p.momentum+=8; run(16,held); near(1000-e.hp,24+0.25*55+24+0.25*43);
+  assert.notDeepEqual([p.x,p.z],first); near(p.momentum,23); assert.equal(p.chain,null);
+  run(20,held); near(p.momentum,23); run(1); run(15,held); near(p.momentum,3);
+  const target=dummy(p.x+2,p.z); p.momentum=20; run(1); run(1,aim(target.x,target.z,{m2:true}));
+  target.dead=true; run(14); near(p.momentum,20,'a failed landing is free');
+});
+
+test('Shearwake has ten beats, one income per hit pulse, independent Red Fray ticks, M1 and paid landing pulses',()=>{
+  const {r,p,cast,dummy,run,aim}=room('blade'); const a=dummy(102), b=dummy(100,102); cast('r');
+  assert.equal(p.cd.r,22); assert.equal(p.momentum,8);
+  run(300); near(p.momentum,80); near(1000-a.hp,10*12+10*4); near(b.hp,a.hp);
+  run(90); near(1000-a.hp,10*12+13*4); assert.equal(a.st.fray,null);
+  const s=room('blade'); const e=s.dummy(102); s.p.momentum=32; s.cast('r'); near(s.p.momentum,40);
+  s.run(1,s.aim(e.x,e.z,{m2:true})); s.run(12); near(s.p.momentum,28); near(1000-e.hp,12+34+12);
+  s.run(15); near(s.p.momentum,16); near(1000-e.hp,12+34+12+31+12);
+  s.run(1,s.aim(e.x,e.z,{m1:true})); assert.ok(s.p.cd.m1>0 && s.p.storm);
+});
+
+test('Toxic: rupturing or losing the initial host forfeits doses, not infection; late hosts keep six seconds',()=>{
+  for (const dies of [false,true]) {
+    const {r,p,dummy,run,cast}=room('toxic'); const a=dummy(102), b=dummy(108), c=dummy(116);
+    a.st.venom=3; a.st.venomT=6; cast('r',a.x,a.z); assert.equal(p.cd.r,20);
+    if (dies) a.dead=true; else { cast('m2',a.x,a.z); run(25); assert.equal(a.st.venom,0); }
+    run(dies?76:51); assert.equal(b.st.venom,0); assert.equal(c.st.venom,0);
+    assert.ok(b.st.plagueT>4 && c.st.plagueT>b.st.plagueT); run(300); assert.ok(c.st.plagueT>0);
+  }
+});
+
+test('modified ultimate clocks preserve ten seconds for every kit and eight seconds without a wing',()=>{
+  for (const id of ['rifleman','blade','toxic','summoner','seamwright','surveyor']) {
+    const k=compileSkills(id,{gear:{cdr:100,aspects:['overclocked']},items:{coolant:999}}).slots.r.params;
+    near(k.cd,id==='summoner'?17:10);
+  }
+});
+
+test('HUD shows both named meters, price notches and one stroke per contributing gun in both languages',()=>{
+  const {r,p,cast,dummy}=room(), out={}; const hud={set:(id,key,v)=>{out[id]=v;}};
+  const paint=()=>{Hud.prototype.updateResource.call(hud,r,dt); return out.ultPips;};
+  assert.match(paint(),/Reserve Power/); assert.match(paint(),/Radio/); assert.match(paint(),/--price:37.5%/);
+  cast('m2',104,100); cast('m2',100,106); assert.equal(paint().match(/class="linkStroke"/g).length,2);
+  dummy(104); p.radio=30; cast('r',104,100); assert.match(paint(),/--price:25%/);
+  try { setLanguage('zh-CN'); assert.doesNotMatch(paint(),/Reserve Power|Radio/); } finally { setLanguage('en'); }
+});
+
+test('a full Blade chain buys five distinct landings on one survivor; Twinned repeats only the damage',()=>{
+  const {r,p,dummy,aim,run}=room('blade',{gear:{...gearStats(null),aspects:['twinned']}}), e=dummy(103);
+  p.momentum=100; const held=aim(e.x,e.z,{m2:true}); run(1,held); const c=p.chain;
+  run(5,held); assert.ok(p.x>100 && p.x<e.x+1.2); assert.equal(p.iframes,0); assert.equal(p.momentum,100);
+  run(93,held); assert.equal(c.landings,5); assert.equal(p.momentum,0); assert.equal(p.chain,null);
+  near(1000-e.hp,(49+44+39+34+29)*1.4); const end=[p.x,p.z]; run(10,held); assert.deepEqual([p.x,p.z],end);
+});
+
+test('after the aimed Blade target, Exposed steers toward an unvisited body; Lunge leaves unpaid leaps banked',()=>{
+  const {p,dummy,aim,run}=room('blade'); const first=dummy(102), fresh=dummy(103,102), other=dummy(103,99);
+  fresh.st.exposedT=4; p.momentum=80; run(1,aim(first.x,first.z,{m2:true})); run(13);
+  assert.ok(first.hp<1000); assert.equal(p.chain.target,fresh); assert.equal(other.hp,1000);
+  run(1,aim(100,90,{dodge:true})); run(13,aim(100,90));
+  assert.equal(p.chain,null); assert.ok(p.dash.vz < 0, 'the escape follows the cursor, not the last slash'); assert.equal(p.momentum,40); assert.equal(fresh.st.exposedT,0);
+});
+
+test('six-cell Painting Barrage gives up the final sweep, and the last cell can buy a Line without postponing the free one',()=>{
+  const tree={lingeringFire:1,quickLoad:2,broadAperture:1,longRail:1,paintingBarrage:1};
+  const {r,p,dummy,aim,run}=room('rifleman',{tree}); const body=dummy(105), side=dummy(105,103);
+  p.cells=6; run(249,aim(105,100,{ult:true})); assert.equal(side.st.supp,0); assert.ok(body.st.supp>0);
+  p.cells=1; const fire=aim(105,100,{m2:true}); run(1,fire); const free=p.cd.m2;
+  run(1); run(1,fire); assert.equal(p.cells,0); near(p.cd.m2,free-2*dt); assert.equal(p.cellShots,1);
+});
+
+test('loading an old Posted Watch preset preserves its new routing in the active tree and saved Barracks slot', async()=>{
+  const P=await import('../src/sim/profile.js'), {xpForLevel}=await import('../src/sim/progress.js');
+  const p=P.newProfile(); p.stats.extractions=2; p.classes.summoner.xp=xpForLevel(10);
+  const old={secondPrint:1,wideLane:1,post:1,benchTest:1}; p.classes.summoner.tree=old; p.loadouts=[{classId:'summoner',tree:old}];
+  const loaded=P.loadProfile({getItem:()=>JSON.stringify(p)}), adopted={pinInk:1,forwardSwap:1,partingSignal:1};
+  assert.deepEqual(loaded.classes.summoner.tree,adopted); assert.deepEqual(loaded.loadouts[0].tree,adopted);
+  assert.ok(P.useLoadout(loaded,0).ok); assert.equal(loaded.stats.extractions,p.stats.extractions);
+});
+
+test('a Husk can hit a live post; nearby hostile shots and floor hazards share the same destructible HP',()=>{
+  const {r,p,cast,run}=room(); const gun=cast('m2',106,100); gun.fired=r.time;
+  const e=r.spawnEnemy('walker',106.7,100,{state:'hunt'}); e.dmg=9; e.atkCd=0; e.hp=e.maxHp=1e5; e.speed=0; e.role='rusher';
+  run(60); assert.equal(gun.hp,63); near(p.hp,p.maxHp);
+  r.projectiles.push({owner:'enemy',kind:'spit',x:105,z:100,y:1,vx:10,vz:0,r:0.4,life:1,dmg:9});
+  r.updateProjectiles(0.1); assert.equal(gun.hp,54); e.dead=true;
+  const bank=p.radio; gun.t=dt/2; run(1); near(p.radio,bank+1.5*dt); assert.equal(r.summons.length,0);
+  run(10); near(p.radio,bank+1.5*dt);
+});

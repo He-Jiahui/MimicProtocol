@@ -123,11 +123,11 @@ or bag, or pause. Menus scroll in either orientation.
   once and a shot budget limits projectiles. Every attack has a ground telegraph; hits knock
   light enemies back and interrupt their wind-ups.
 - **Class resources** (`docs/designs/64-implementation-plan.md`, package 2): no shared Charge.
-  Rifleman cells fund extra Piercing Lines that burst around Suppressed bodies; Blade momentum
-  carries Whirl Slash and its third cut knocks loose a plate fragment worth a barrier; Summoner
-  posts two carried sentries and calls radio Orders with grenades; the Handler's Wither Cloud
-  ruptures the Venom still to come. A clean dodge returns 40% of the S cooldown plus a class
-  payout. M1 Brands and the Consume event stay; gear Aspects are restated against the resources.
+  Rifleman banks six cells for extra Piercing Lines or a stronger aimed Barrage. Blade spends
+  momentum on Latchcut landings and builds it with Shearwake. Summoner walks to recover Reserve
+  Power, builds two destructible sentries to supply Radio, and buys bombing passes that help pay
+  for the next gun. The Handler ruptures Venom or leaves it on a living host to spread through
+  Plague Burst. Clean dodges refund 40% of the remaining evade cooldown.
 - **Damage** (package 1): one pipeline. Like bonuses share one pool (gear adds at most +150%),
   crits are x1.75 and never on ticks, the recipient applies stagger and one vulnerability sum.
 - **Combat feel** (package 3): the Brute's charge lane, Overextended recovery and frontal plate;

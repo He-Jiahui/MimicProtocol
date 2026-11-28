@@ -92,10 +92,10 @@ export const FLY = {
 // Height of the ground a Shrike flies over, and of what rises 3 m ahead of it (so it climbs before
 // a terrace, not into it); never under the operator's own floor, so it does not circle below a
 // terrace edge the operator stands on.
-const skyFloor = (raid, e) => { const w = raid.world; return Math.max(w.floorAt(e.x, e.z), w.floorAt(e.x + Math.cos(e.face) * 3, e.z + Math.sin(e.face) * 3), raid.bodyY(raid.player)); };
+const skyFloor = (raid, e) => { const w = raid.world; return Math.max(w.floorAt(e.x, e.z), w.floorAt(e.x + Math.cos(e.face) * 3, e.z + Math.sin(e.face) * 3), raid.bodyY(e.postTarget || raid.player)); };
 
 export function flierTick(raid, e, dt, dx, dz, d) {
-  const p = raid.player, w = raid.world, base = ENEMIES[e.kind];
+  const p = e.postTarget || raid.player, w = raid.world, base = ENEMIES[e.kind];
   e.flap = (e.flap || 0) + dt;
   // Sight runs from its body to the operator's chest, through the air.
   e.losT -= dt;
@@ -186,6 +186,7 @@ function land(raid, e) {
   e.dive = null;
   raid.emit({ t: 'explode', x: D.x, z: D.z, r: FLY.reach, col: [0.85, 0.2, 0.6], shake: 0.25 });
   raid.sfx('slam', D.x, D.z);
+  raid.hitPosts(D.x,D.z,FLY.reach,e.dmg);
   if (!p.dead && dist(p.x, p.z, D.x, D.z) <= FLY.reach + p.r * 0.5 && Math.abs(raid.bodyY(p) - D.y) <= 1.5) {
     if (raid.damagePlayer(e.dmg, D.x, D.z)) raid.leech(e, e.dmg);
   }
@@ -237,7 +238,7 @@ function tele(raid, e, r, half, angle, life, col = [1, 0.16, 0.1]) {
 }
 
 export function hunterBrain(raid, e, dt, dx, dz, d, nx, nz) {
-  const p = raid.player, base = ENEMIES[e.kind], heat = raid.threat.heat;
+  const p = e.postTarget || raid.player, base = ENEMIES[e.kind], heat = raid.threat.heat;
   const faceP = (k = 9) => { e.face += angleDiff(e.face, Math.atan2(dz, dx)) * Math.min(1, dt * k); };
   const px = -nz * e.orbit, pz = nx * e.orbit; // sideways, in this enemy's orbit direction
   e.modeT -= dt;
@@ -337,7 +338,8 @@ export function hunterBrain(raid, e, dt, dx, dz, d, nx, nz) {
         e.moving = true; e.animT += dt * 26;
         const blocked = Math.hypot(e.x - bx, e.z - bz) > 0.02;
         // Contact reach equals the lane's half-width, so the lane on the floor is the truth.
-        if (!c.hit && dist(e.x, e.z, p.x, p.z) < (e.lane ? e.lane.hw : e.r + p.r + 0.4) && raid.sameLevel(e, p)) { c.hit = true; raid.damagePlayer(e.dmg * 1.2, e.x, e.z); raid.emit({ t: 'shake', amount: 0.5 }); }
+        const body = !c.hit && raid.contactBody(e, 0.4);
+        if (body) { c.hit = true; raid.strikeContact(e, body, e.dmg * 1.2); raid.emit({ t: 'shake', amount: 0.5 }); }
         if (e.modeT <= 0 || blocked) {
           // Overextended: blown for 2.0 s after a wall, 1.3 s at the end of an open lane.
           e.mode = 'recover'; e.modeT = blocked ? 2.0 : 1.3; e.winded = true; e.chargeCd = raid.rAi.range(7, 11);

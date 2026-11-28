@@ -194,6 +194,7 @@ function toPhase(raid, B, phase) {
   for (const o of raid.enemies) if (o.group === 'boss' && o.kind !== 'cyst') o.dead = true;
   raid.groups.boss.alive = 0;
   for (const k of ['m2', 's', 'r']) p.cd[k] *= 0.7;
+  p.cd.r = Math.max(p.cd.r, (p.ultFloorUntil || 0) - raid.time);
   raid.emit({ t: 'explode', x: e.x, z: e.z, r: 8, col: COL, shake: 0.6 });
   raid.sfx('boss');
   if (phase === 2) {

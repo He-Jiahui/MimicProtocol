@@ -95,11 +95,12 @@ test('Running Catch primes a finisher and a sideways lunge passes a disguise', (
   assert.equal(d.cover, 40); assert.ok(e.hp < e.maxHp);
 });
 
-test('Posted Watch holds the radio on a fresh grenade, orders on the second, and readies it on packing', () => {
+test('Posted Watch pins the nearest survivor, enables near swaps and leaves a signal at takeoff', () => {
   const { r, p, aim, target, cast } = setup('summoner', FIELD_PATTERNS.summoner.tree);
-  const e = target(5); cast('m1'); fly(r, 32); assert.equal(e.st.orderT, 0); assert.equal(p.radioT, 0);
-  cast('m1'); fly(r, 32); assert.equal(e.st.orderT, Infinity); assert.ok(p.radioT > 0);
-  aim.aimX = p.x + 1; cast('m2'); cast('m2'); assert.equal(r.lastM2.action, 'pack'); assert.equal(p.radioT, 0);
+  const a=target(5), b=target(5,1); cast('m1'); fly(r,32);
+  assert.equal(a.st.markT,Infinity); assert.equal(b.st.markT,0);
+  aim.aimX=p.x+1; cast('m2'); cast('s');
+  assert.equal(r.summons[0].buffT,3); assert.equal(p.radio,0); assert.equal(r.skillBuild.rules.swap,'near');
 });
 
 test('Cold Trail trades a dose for slow and leaves a hostile-only slowing patch after rupture', () => {

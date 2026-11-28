@@ -92,7 +92,7 @@ test('training enters each pool once: flat health before percentages, M1 rate an
   assert.deepEqual([ti.type, tb.type], ['terminal', 'terminal']);
   near(tb.need / ti.need, 1 + D.terminalRate, 'terminal hack');
   const sm = deploy(p, 'summoner');
-  castSkill(sm, 'r', idle);
+  sm.addSummon('drone',sm.player.x,sm.player.z,15); // Item summons still use Systems.
   near(sm.summons[0].t, 15 * (1 + trainingStats('summoner', {}).direct.summonDur), 'drones stay longer on Systems 6');
   const tx = deploy(p, 'toxic'), host = tx.spawnEnemy('dummy', tx.player.x + 4, tx.player.z);
   tx.addVenom(host, 1, tx.skillBuild.slots.m1.params);
@@ -103,7 +103,7 @@ test('training: the same profile always produces the same starting sheet, and a 
   const p = P.newProfile();
   p.classes.summoner.xp = xpForLevel(12);
   for (const a of ['systems', 'conditioning', 'handling']) P.trainPoint(p, 'summoner', a, 1);
-  for (const id of ['wideMarker', 'longToss', 'wideLane', 'post']) assert.ok(P.takeNode(p, 'summoner', id).ok, id);
+  for (const id of ['forkInk', 'rearSwap', 'partingSignal']) assert.ok(P.takeNode(p, 'summoner', id).ok, id);
   const before = JSON.parse(JSON.stringify(p.classes.summoner)), dep = P.deployment(p, 'summoner');
   assert.deepEqual(P.deployment(p, 'summoner'), dep);
   assert.ok(Object.isFrozen(dep.training));

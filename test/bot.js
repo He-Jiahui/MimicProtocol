@@ -63,18 +63,14 @@ export function makeBot({ goal = null, scanEvery = 12, aggressive = true } = {})
     if (tgt && aggressive) {
       input.aimX = tgt.x; input.aimZ = tgt.z;
       input.m1 = true; input.m2 = true;
-      // Class resources (doc 64): a Summoner only posts carried sentries (it never packs or
-      // recalls), and a Rifleman taps M2 again while it cools to spend a loaded cell.
-      // A sentry is set down a few steps toward the pack, so its lane faces what is coming:
-      // aimed at the target itself it lands beyond it, looking the wrong way.
       if (p.classId === 'summoner') {
-        input.m2 = p.carried > 0 && p.cd.m2 <= 0;
+        input.m2 = !held && !p.dash && p.reserve >= 40 && p.cd.m2 <= 0 && raid.summons.filter(s => s.post).length < 2;
         if (input.m2) { const l = dist(p.x, p.z, tgt.x, tgt.z) || 1; input.aimX = p.x + (tgt.x - p.x) / l * 3; input.aimZ = p.z + (tgt.z - p.z) / l * 3; input.m1 = false; }
       }
       // As a player would: the line goes to a body already Suppressed, so its burst pays;
-      // the Whirl waits for momentum unless the operator is being swarmed.
+      // Latchcut needs a fresh press and a reachable target.
       else if (p.classId === 'rifleman' && p.cd.m2 <= 0) input.m2 = tgt.st.supp > 0;
-      else if (blade) { let close = 0; raid.forRadius(p.x, p.z, 4, (e) => { if (raid.isTarget(e)) close++; }); input.m2 = p.momentum >= 30 || close >= 4; }
+      else if (blade) input.m2 = !held && !p.chain && p.momentum >= 20 && dist(p.x,p.z,tgt.x,tgt.z) <= 4;
       else if (p.classId === 'rifleman' && p.cd.m2 > 0) { input.m2 = p.cells > 0 && cellT <= 0 && !held; if (input.m2) cellT = 0.8; }
       const d = dist(p.x, p.z, tgt.x, tgt.z);
       const melee = blade && !aloft;

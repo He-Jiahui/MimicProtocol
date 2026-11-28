@@ -5,11 +5,10 @@ export const CLASS_RESOURCE = {
   seamwright: { max: 3, start: 1, meter: 'ferrules', label: 'FERRULES' },
   surveyor: { max: 3, start: 0, meter: 'bearings', label: 'BEARINGS' },
   // Cells: one per 24 landed M1 rounds (start), no decay. A clean dodge pays 8 rounds.
-  rifleman: { cells: 3, roundsPerCell: 24, dodgeRounds: 8, tickRounds: 4 },
+  rifleman: { cells: 6, roundsPerCell: 24, dodgeRounds: 8, tickRounds: 4 },
   // Momentum: falls 25 a second after 2 s without a hit. A clean dodge pays 25.
   blade: { max: 100, decayDelay: 2, decay: 25, dodge: 25, tick: 5 },
-  // Two carried sentries and a radio. A clean dodge readies the radio at once.
-  summoner: { carried: 2, tick: 0.5 },
+  summoner: { reserveMax: 100, reserveStart: 80, passive: 1.5, travel: 0.6, radioMax: 80, refund: 12 },
   // Venom lives on the host and has no meter. A clean dodge Venoms every hostile within 4 m.
   toxic: { dodgeRadius: 4, tickRange: 6 },
 };
@@ -17,11 +16,9 @@ export const CLASS_RESOURCE = {
 export const DODGE_REFUND = 0.4;
 
 const slot = (key, behavior, name, desc, params) => ({ key, behavior, name, desc, params });
-// Sentry and drone shots: +40% on a Marked or Ordered target; only an Order also bursts.
-const callShot = { markMul: 1.4, orderBurst: 20, orderRadius: 2 };
 export const SUMMON_SHOTS = {
-  sentry: { shotRange: 18, shotInterval: 0.3, damage: 9, halfArc: 0.9, ...callShot },
-  drone: { shotRange: 14, shotInterval: 0.26, damage: 7, ...callShot },
+  sentry: { shotRange: 16, shotInterval: 0.4, damage: 8, markMul: 1.4 },
+  drone: { shotRange: 14, shotInterval: 0.26, damage: 7 }, // Hive Core item
 };
 export const VENOM_DPS = 3; // per stack; Venom ticks at 4 Hz
 const venom = { venomStacks: 5, venomTime: 6 };
@@ -53,21 +50,21 @@ export const SKILL_KITS = {
   ],
   rifleman: [
     slot('M1', 'burstRifle', 'Burst Rifle',
-      'Three-round bursts. Each hit adds Suppression (max 3); every 24 rounds that land load a cell (max 3).',
+      'Three-round bursts. Each hit adds Suppression (max 3); every 24 rounds that land load a cell (max 6).',
       { interval: 0.42, shots: 3, spacing: 0.07, spread: 0.022,
-        damage: 9, range: 46, brandCap: 3, brandTime: 4, noise: 18, roundsPerCell: CLASS_RESOURCE.rifleman.roundsPerCell }),
+        damage: 9, range: 46, brandCap: 3, brandTime: 4, noise: 18, focusRounds: 0, roundsPerCell: CLASS_RESOURCE.rifleman.roundsPerCell }),
     // dischargeLength and dischargeWidth shape Line Discharge (tree); unused by the base shot.
     slot('M2', 'piercingLine', 'Piercing Line',
-      'Piercing shot, +25% per Suppression stack. Each Suppressed body it hits bursts within 2.5 m. While it cools, spends a cell to fire at once.',
+      'Piercing shot, +25% per Suppression stack. Each Suppressed body it hits bursts within 2.5 m. Free when ready; tap again during recovery to spend one cell without delaying the free shot.',
       { cd: 5, damage: 46, range: 42, width: 0.7, perStack: 0.25, ...markBurst, noise: 24, dischargeLength: 12, dischargeWidth: 1.2 }),
     // towardMul (within towardArc of a Suppressed enemy) equals remainingMul until a tree node changes it.
     slot('S', 'tacticalRoll', 'Tactical Roll',
       '5 m roll with invulnerability. Refunds 30% of M2 near suppressed enemies.',
       { cd: 5, distance: 5, duration: 0.26, iframes: 0.3, refundRange: 10, remainingMul: 0.7, towardMul: 0.7, towardArc: Math.PI / 3 }),
     slot('R', 'barrage', 'Suppressive Barrage',
-      '4 s channel firing at the nearest enemies in a cone. Takes every cell: each makes the next four rounds that strike a Suppressed body burst.',
-      { cd: 40, duration: 4, moveMul: 0.5, interval: 0.08,
-        seekRange: 28, halfArc: 0.75, spread: 0.2, damage: 11, range: 34, noise: 22, burstRounds: 4, ...markBurst, pierce: 0 }),
+      'Aim a 4 s barrage. Spend all cells for +10% direct round damage each. Spend six to paint visible hostiles in the final cone.',
+      { cd: 24, duration: 4, moveMul: 0.5, interval: 0.08,
+        seekRange: 28, halfArc: 0.75, spread: 0.2, damage: 11, range: 34, noise: 22, perCell: 0.1, pierce: 0 }),
   ],
   blade: [
     slot('M1', 'threeStrike', 'Three-Strike Combo',
@@ -76,31 +73,29 @@ export const SKILL_KITS = {
         gain: 9, builderTargets: 2, range: 3.4, closeRange: 1.1, halfArc: 1.05,
         brandTime: 6, comboTime: 1.3, stepSpeed: 9, stepTime: 0.07, noise: 8, soloGain: 0,
         fragDistance: 1.5, fragBehind: 2, fragLife: 6, fragMax: 3, fragBarrier: 0.15, fragBarrierTime: 4 }),
-    slot('M2', 'whirlSlash', 'Whirl Slash',
-      'Spin that spends all momentum to travel 1 to 6 m along your movement. Exposed bodies it hits are consumed, shoved 4 m and take 1.5x damage.',
-      { cd: 4, radius: 4.3, damage: 50, travel: 1, travelPer: 5, duration: 0.2, exposedMul: 1.5, shove: 4, noise: 10 }),
+    slot('M2', 'latchcut', 'Latchcut',
+      'Aim at a nearby hostile. Each landing spends 20 momentum and deals 24 plus a quarter of your momentum before payment. Fresh targets come first; Lunge breaks the chain.',
+      { cd: 0, cost: 20, range: 4, spacing: 0.2, damage: 24, perPoint: 0.25 }),
     slot('S', 'lunge', 'Lunge Dash',
       '6 m dash through enemies. A hit starts the next combo at strike 2. Crossing a plate fragment, on foot or lunging, gives a barrier of 15% health for 4 s.',
       { cd: 4, distance: 6, duration: 0.18, iframes: 0.28, radius: 1.4, damage: 30, comboTime: 1.6, exposeTime: 0, missMul: 1 }),
-    slot('R', 'execution', 'Execution',
-      'Strike up to 5 Exposed targets in turn. Spends momentum for +0.5% damage a point. Kills restore 5% health.',
-      { cd: 45, markedRange: 18, range: 12, markedTargets: 5, targets: 3,
-        delay: 0.12, spacing: 0.2, recover: 0.2, damage: 150, healFraction: 0.05, momentumBonus: 0.005 }),
+    slot('R', 'shearwake', 'Shearwake',
+      'Carry a cutting ring for 5 s. Every half second and at each paid landing, a pulse that hits builds 8 momentum and refreshes Red Fray. Keep cutting between leaps.',
+      { cd: 22, duration: 5, beat: 0.5, radius: 2.8, damage: 12, gain: 8, frayTime: 2, frayBeat: 0.5, frayDamage: 4 }),
   ],
   summoner: [
     slot('M1', 'markerGrenade', 'Marker Grenade',
-      'Arcing grenade that Marks enemies for 5 s. With the radio ready it also puts an Order on the hostile nearest the impact.',
-      { interval: 0.62, range: 22, flight: 0.42, radius: 3,
-        damage: 26, targets: 5, brandTime: 5, noise: 14, orderTime: 5, radioTime: 4, orders: 1 }),
+      'Lob a grenade that Marks up to five survivors for 5 s. During a flight, a solid ground ring buys a follow-up bomb for 20 Radio, even on empty ground.',
+      { interval: 0.62, range: 22, flight: 0.42, rise: 3.2, radius: 3, damage: 26, targets: 5, brandTime: 5, noise: 14 }),
     slot('M2', 'deploySentry', 'Deploy Sentry',
-      'Post a carried sentry facing your aim (two carried). Within 2 m of a sentry, pack it; with none carried, recall the oldest, back in 4 s.',
-      { cd: 3, range: 12, packRange: 2, recallTime: 4, duration: 20, ...SUMMON_SHOTS.sentry }),
+      'Spend 40 Reserve Power to post a gun for 42 s. Aim at a gun to rebuild it; at capacity, replace the oldest. Guns cover all directions and transmit Radio nearby.',
+      { cd: 3, range: 12, footprint: 1.5, capacity: 2, cost: 40, hp: 72, duration: 42, ...SUMMON_SHOTS.sentry }),
     slot('S', 'tacticalHop', 'Tactical Hop',
-      '4 m hop. Sentries within 8 m turn to your aim and gain +40% attack speed for 3 s.',
+      'Hop 4 m. On landing, guns within 8 m fire 40% faster for 3 s. Follow-ups called in those 3 s fall in 0.30 s instead of 0.80 s.',
       { cd: 5, distance: 4, duration: 0.22, iframes: 0.24, buffRange: 8, buffTime: 3, buffSpeed: 1.4 }),
-    slot('R', 'hiveDrones', 'Hive Drones',
-      '3 follower drones for 15 s. They answer an Order no sentry covers.',
-      { cd: 40, count: 3, duration: 15, ...SUMMON_SHOTS.drone }),
+    slot('R', 'switchyardFlight', 'Switchyard Flight',
+      'Aim at occupied ground to spend 30 Radio: hit for 56 within 7 m and call three bombers for 9 s. Grenades can buy another pass every 2 s. Each paid pass returns 12 Reserve Power.',
+      { cd: 26, duration: 9, absent: 8, range: 22, count: 3, circuit: 16, area: 20, launch: 30, bomb: 20, beat: 2, opening: 56, openingRadius: 7, damage: 38, radius: 3.5, fall: 0.8, quickFall: 0.3 }),
   ],
   toxic: [
     slot('M1', 'toxicSpit', 'Toxic Spit',
@@ -114,8 +109,8 @@ export const SKILL_KITS = {
       { cd: 5, distance: 5, duration: 0.3, iframes: 0.22,
         radius: 3, poolTime: 5, slowTime: 0.5, ticksPerStack: 2, ...venom, landRadius: 0 }),
     slot('R', 'plagueBurst', 'Plague Burst',
-      'Infection hops between up to 8 enemies, moving one of the first target\'s Venom stacks with each hop.',
-      { cd: 45, aimRadius: 6, seekRange: 20, range: 26,
+      'Infect the aimed host for 6 s. Infection can hop eight times without Venom; each hop transfers one remaining dose from the living original host.',
+      { cd: 20, aimRadius: 6, seekRange: 20, range: 26,
         duration: 6, dps: 18, hops: 8, hopTime: 0.5, hopRange: 12, moveStacks: 1, ...venom,
         cloudRadius: 3, cloudTime: 3, cloudDps: 10, ...wither }),
   ],
@@ -133,10 +128,10 @@ export const SKILL_KITS = {
 export const TREE_GATES = [0, 1, 3, 5];
 // Every switch a rule effect may set, with its allowed values.
 export const TREE_RULES = {
-  staple: [true], railRelay: [true], catchEdge: [true], crossStep: [true], secondPrint: [true], benchTest: [true], rinse: [true], residue: [true],
+  staple: [true], railRelay: [true], catchEdge: [true], crossStep: [true], rinse: [true], residue: [true],
   spillSpool: [true], heelPlate: [true], trailSeam: [true], walkingHem: [true], subjectLedger: [true], fixedIndex: [true], reverseScale: [true], converge: [true],
-  m2Burst: ['line'], roll: ['cover'], barragePaint: [true], fragment: ['ahead', 'behind'], execution: ['return'],
-  orders: ['post', 'escort'], hop: ['pack'], drones: ['picket'], cloud: ['spread', 'cultivate'],
+  m2Burst: ['line'], roll: ['cover'], barragePaint: [true], fragment: ['ahead', 'behind'],
+  ink: ['pin', 'fork'], swap: ['near', 'far'], parting: [true], cloud: ['spread', 'cultivate'],
 };
 const P = (slot, key, add) => ({ type: 'param', slot, key, add });
 const rule = (key, value) => ({ type: 'rule', key, value });
@@ -153,7 +148,7 @@ export const CLASS_TREES = {
         [{ type: 'trigger', event: 'consume', action: 'resource', value: 1, icd: 1, id: 'returnCircuit' }],
         { vals: () => ({ rounds: CLASS_RESOURCE.rifleman.tickRounds, icd: 1 }) }),
       node('sweepingBursts', 'Sweeping Bursts', 'Rounds fan {to} rad either side instead of {from}: fewer hits on one body, Suppression across a pack.', [P('m1', 'spread', 0.078)])],
-      node('quickLoad', 'Quick Load', 'A cell loads after {to} landed rounds instead of {from}.', [P('m1', 'roundsPerCell', -2)], { ranks: 2 })),
+      node('quickLoad', 'Quick Load', 'Land all three rounds of a burst on one body to load {to} extra rounds of cell progress.', [P('m1', 'focusRounds', 2)], { ranks: 2 })),
     branch('m2', 'Conversion',
       node('broadAperture', 'Broad Aperture', 'Piercing Line hits bodies within {to} m of its line instead of {from} m.', [P('m2', 'width', 0.25)]),
       [node('crowdBurst', 'Crowd Burst', 'Each Suppressed body the line hits bursts within {to} m instead of {from} m: aim at the middle of the pack.', [P('m2', 'burstRadius', 1.5)]),
@@ -167,10 +162,10 @@ export const CLASS_TREES = {
         { vals: (B) => ({ brandTime: sp(B, 'm1').brandTime }) })],
       node('longRoll', 'Long Roll', 'The roll covers {to} m instead of {from} m.', [P('s', 'distance', 1)], { ranks: 2 })),
     branch('r', 'Doctrine',
-      node('paintingBarrage', 'Painting Barrage', 'Barrage rounds paint Suppression like the rifle (they never load cells), setting up the next Piercing Line.', [rule('barragePaint', true)]),
+      node('paintingBarrage', 'Painting Barrage', 'Paint bodies hit during Barrage instead of sweeping the final cone. These rounds never load cells.', [rule('barragePaint', true)]),
       [node('walkingFire', 'Walking Fire', 'You move at {to}% speed while the Barrage fires instead of {from}%.', [P('r', 'moveMul', 0.35)],
         { vals: (B, A) => ({ to: pct(sp(B, 'r').moveMul), from: pct(sp(A, 'r').moveMul) }) }),
-      node('narrowCone', 'Narrow Cone', 'The Barrage seeks targets {seekRange} m out inside {to} rad either side instead of {from} rad: a lane, not a fan.', [P('r', 'halfArc', -0.35), P('r', 'seekRange', 12)])],
+      node('narrowCone', 'Narrow Cone', 'Focus your Barrage down a longer lane. Rounds reach {to} m instead of {from} m, with a narrower spread.', [P('r', 'range', 12), P('r', 'spread', -0.2 * 0.35 / 0.75)])],
       node('punchThrough', 'Punch Through', 'Each Barrage round passes through {to} bodies instead of {from}.', [P('r', 'pierce', 1)], { ranks: 2,
         vals: (B, A) => ({ to: sp(B, 'r').pierce + 1, from: sp(A, 'r').pierce + 1 }) })),
   ],
@@ -181,48 +176,27 @@ export const CLASS_TREES = {
       node('duelist', 'Duelist', 'A swing that strikes exactly one enemy pays {to} momentum more ({total} in all): isolate a target.', [P('m1', 'soloGain', 6)],
         { vals: (B) => ({ total: sp(B, 'm1').gain + sp(B, 'm1').soloGain }) })],
       node('reach', 'Reach', 'Cuts reach {to} m instead of {from} m.', [P('m1', 'range', 0.3)], { ranks: 2 })),
-    branch('m2', 'Guard',
-      node('carriedSpin', 'Carried Spin', 'Whirl Slash travels {to} m plus up to {travelPer} m on momentum, instead of {from} m.', [P('m2', 'travel', 1)]),
-      [node('forwardGuard', 'Forward Guard', 'Protection on the way in: the third cut drops no fragment; instead each Exposed body Whirl Slash consumes knocks one {fragDistance} m ahead along the spin.', [rule('fragment', 'ahead')],
-        { vals: (B) => ({ fragDistance: sp(B, 'm1').fragDistance }) }),
+    { slot: 'm2', name: 'Guard', gate: 1, pair: [
+      node('forwardGuard', 'Forward Guard', 'Cut three drops no fragment. The first Exposed body consumed in a Latchcut chain drops its fragment beyond the landing target.', [rule('fragment', 'ahead')]),
       node('exitGuard', 'Exit Guard', 'Protection on the way out: the third cut knocks its fragment {fragBehind} m behind you, to catch on the retreat.', [rule('fragment', 'behind')],
-        { vals: (B) => ({ fragBehind: sp(B, 'm1').fragBehind }) })],
-      node('lastingPlates', 'Lasting Plates', 'Fragments stay on the floor {to} s instead of {from} s.', [P('m1', 'fragLife', 2)], { ranks: 2 })),
+        { vals: (B) => ({ fragBehind: sp(B, 'm1').fragBehind }) })] },
     branch('s', 'Pursuit',
       node('longLunge', 'Long Lunge', 'Lunge dashes {to} m instead of {from} m.', [P('s', 'distance', 2)]),
       [node('openingLunge', 'Opening Lunge', 'The first enemy a Lunge strikes is Exposed for {to} s. A guard opened this way drops no fragment at the third cut.', [P('s', 'exposeTime', 3)]),
       node('cleanExit', 'Clean Exit', 'A Lunge that strikes nothing is ready again after {to} s instead of {from} s: an escape that costs less.', [P('s', 'missMul', -0.4)],
         { vals: (B, A) => ({ to: sp(B, 's').cd * sp(B, 's').missMul, from: sp(A, 's').cd * sp(A, 's').missMul }) })],
       node('wideLunge', 'Wide Lunge', 'Lunge strikes enemies within {to} m of its path instead of {from} m.', [P('s', 'radius', 0.3)], { ranks: 2 })),
-    branch('r', 'Sentence',
-      node('longSentence', 'Long Sentence', 'Execution finds Exposed targets within {to} m instead of {from} m.', [P('r', 'markedRange', 6)]),
-      [node('massSentence', 'Mass Sentence', 'Execution strikes up to {to} Exposed targets instead of {from}: open more guards before you call it.', [P('r', 'markedTargets', 2)]),
-      node('withdraw', 'Withdraw', 'After the last strike you return to where Execution began: finish the line and be gone.', [rule('execution', 'return')])],
-      node('swiftSentence', 'Swift Sentence', 'Execution strikes land {to} s apart instead of {from} s.', [P('r', 'spacing', -0.04)], { ranks: 2 })),
+    { slot: 'r', name: 'Shearwake', gate: 0 },
   ],
   summoner: [
-    branch('m1', 'Spotter',
-      node('wideMarker', 'Wide Marker', 'Marker Grenade Marks within {to} m instead of {from} m.', [P('m1', 'radius', 0.75)]),
-      [node('quickRadio', 'Quick Radio', 'The radio is ready again {to} s after an Order instead of {from} s: call Orders more often.', [P('m1', 'radioTime', -1)]),
-      node('twinOrder', 'Twin Order', 'A ready radio Orders the {to} hostiles nearest the impact instead of {from}.', [P('m1', 'orders', 1)])],
-      node('longToss', 'Long Toss', 'Marker Grenade lands up to {to} m away instead of {from} m.', [P('m1', 'range', 2)], { ranks: 2 })),
-    branch('m2', 'Emplacement',
-      node('wideLane', 'Wide Lane', 'A posted sentry covers {to} rad either side of its facing instead of {from} rad.', [P('m2', 'halfArc', 0.25)]),
-      [node('post', 'Post', 'Orders stay with the emplacement: drones never take them, and an Order is held until its target walks into a sentry\'s lane.', [rule('orders', 'post')]),
-      node('escort', 'Escort', 'Orders go out with the drones: a drone in reach takes an Order first; a sentry answers one only when no drone can.', [rule('orders', 'escort')])],
-      node('fastRecall', 'Fast Recall', 'A recalled sentry is back after {to} s instead of {from} s.', [P('m2', 'recallTime', -1)], { ranks: 2 })),
-    branch('s', 'Relay',
-      node('longRelay', 'Long Relay', 'Tactical Hop re-aims sentries within {to} m instead of {from} m.', [P('s', 'buffRange', 4)]),
-      [node('overclock', 'Overclock', 'Re-aimed sentries fire {to}% faster for {buffTime} s instead of {from}%.', [P('s', 'buffSpeed', 0.3)],
-        { vals: (B, A) => ({ to: pct(sp(B, 's').buffSpeed - 1), from: pct(sp(A, 's').buffSpeed - 1) }) }),
-      node('packHop', 'Pack Hop', 'Landing within {packRange} m of a posted sentry packs it: hop to your hardware, carry it to the next post.', [rule('hop', 'pack')],
-        { vals: (B) => ({ packRange: sp(B, 'm2').packRange }) })],
-      node('longHop', 'Long Hop', 'Tactical Hop covers {to} m instead of {from} m.', [P('s', 'distance', 1)], { ranks: 2 })),
-    branch('r', 'Hive',
-      node('longPatrol', 'Long Patrol', 'Hive Drones stay {to} s instead of {from} s.', [P('r', 'duration', 5)]),
-      [node('picket', 'Picket', 'Drones hold the ground where you launched them instead of following you: leave them on a crossing.', [rule('drones', 'picket')]),
-      node('closeWing', 'Close Wing', 'Drones fly with you and shoot {to} m out instead of {from} m.', [P('r', 'shotRange', 4)])],
-      node('quickCall', 'Quick Call', 'Hive Drones are ready again after {to} s instead of {from} s.', [{ type: 'stat', key: 'rRate', add: 0.1 }], { ranks: 2, show: ['r', 'cd'] })),
+    { slot: 'm1', name: 'Spotter', gate: 0, pair: [
+      node('pinInk', 'Pin Ink', 'Mark only the survivor nearest impact. The Mark lasts until a gun consumes it or your next grenade lands.', [rule('ink', 'pin')]),
+      node('forkInk', 'Fork Ink', 'Mark survivors in two strips flanking the impact. Leave the center unmarked; the blast and bomb ring stay centered.', [rule('ink', 'fork')])] },
+    { slot: 'm2', name: 'Emplacement', gate: 0, pair: [
+      node('forwardSwap', 'Forward Swap', 'When both sites are occupied, replace the gun nearest the new site. Aiming at a footprint still rebuilds it.', [rule('swap', 'near')]),
+      node('rearSwap', 'Rear Swap', 'When both sites are occupied, replace the gun farthest from the new site. Aiming at a footprint still rebuilds it.', [rule('swap', 'far')])] },
+    { slot: 's', name: 'Relay', gate: 0, tactics: [node('partingSignal', 'Parting Signal', 'Boost guns near takeoff instead of landing. The wing still receives its cue when you land.', [rule('parting', true)])] },
+    { slot: 'r', name: 'Switchyard Flight', gate: 0 },
   ],
   toxic: [
     branch('m1', 'Dosing',
@@ -270,8 +244,6 @@ const fieldMods = {
     mod('railRelay', 'Paired Relay', 'Consume two or more Suppressed bodies with one Piercing Line to ready your roll.')],
   blade: [mod('catchEdge', 'Catch Edge', 'Catching a plate fragment sets up the third cut of your next combo.'),
     mod('crossStep', 'Cross Step', 'Lunge along your movement instead of your aim. Travel across a lane while facing the next target.')],
-  summoner: [mod('secondPrint', 'Second Print', 'The radio only Orders a hostile that was already Marked before this grenade. Keep the radio ready on a fresh group.'),
-    mod('benchTest', 'Bench Test', 'Packing a posted sentry with Deploy Sentry readies the radio.')],
   toxic: [mod('rinse', 'Rinse Needle', 'Spitting on a Venomed hostile slows it instead of adding a new dose. Fresh hosts still take Venom.'),
     mod('residue', 'Cold Residue', 'A ruptured host leaves a brief slowing patch on the floor where it stood.')],
 };
@@ -286,7 +258,7 @@ export const branchGate = (classId, index) => CLASS_TREES[classId][index].gate ?
 export const FIELD_PATTERNS = {
   rifleman: { name: 'Relay Pair', desc: 'Pin a group with burst tails, then spend two marks in a line to ready your escape.', tree: { staple: 1, railRelay: 1 } },
   blade: { name: 'Running Catch', desc: 'Catch a plate for the third cut and lunge sideways while facing the fight.', tree: { longCombo: 1, catchEdge: 1, reach: 1, crossStep: 1 } },
-  summoner: { name: 'Posted Watch', desc: 'Mark a crossing twice to call an Order. Hold it for the posted gun and pack the gun to ready the next call.', tree: { secondPrint: 1, wideLane: 1, post: 1, benchTest: 1 } },
+  summoner: { name: 'Posted Watch', desc: 'Pin a survivor for the guns. Replace the near post as you advance and boost the one you leave when you Hop.', tree: { pinInk: 1, forwardSwap: 1, partingSignal: 1 } },
   toxic: { name: 'Cold Trail', desc: 'Slow a dosed host with spit, then rupture it to slow the pack behind it.', tree: { rinse: 1, residue: 1 } },
   seamwright: { name: 'Retreat Stitch', desc: 'Leave a trap as you dash away. Carry your shelter with you while the trap guards your retreat.', tree: { trailSeam: 1, walkingHem: 1 } },
   surveyor: { name: 'Fixed Crossing', desc: 'Leave a volley covering one lane as you cross. Aim back into it with a converging sight post.', tree: { fixedIndex: 1, converge: 1 } },
@@ -298,14 +270,6 @@ export const PLANNED_VARIANTS = {
   rifleman: {
     m2: { name: 'Rail Slug', desc: 'Charge one guaranteed weak-spot shot and spend all Suppression.', params: { windup: 0.6, weakSpotMul: 2 } },
     r: { name: 'Overwatch Mark', desc: 'Mark targets for delayed detonation.', params: { targets: 5, delay: 3 } },
-  },
-  blade: {
-    m2: { name: 'Blade Cyclone', desc: 'Keep moving through the spin.', params: { damageMul: 0.6 } },
-    r: { name: 'Phantom Blades', desc: 'Afterimages strike the nearest enemies without Exposed.', params: { images: 3, targets: 3, strikes: 2 } },
-  },
-  summoner: {
-    m2: { name: 'Arc Pylon', desc: 'Link pylons and Marked enemies with chain lightning instead of shots.', params: {} },
-    r: { name: 'Repair Swarm', desc: 'Drones repair the operator and sentries instead of attacking.', params: {} },
   },
   toxic: {
     m2: { name: 'Rot Mines', desc: 'Proximity mines release Wither clouds.', params: { mines: 3 } },
