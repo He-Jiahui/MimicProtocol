@@ -13,15 +13,24 @@ struct CardOut {
 }
 fn patchVertex(id: u32, root: vec4f, form: vec4f) -> CardOut {
   let corners = array<vec2f,6>(vec2f(0,0),vec2f(1,0),vec2f(0,1),vec2f(0,1),vec2f(1,0),vec2f(1,1));
-  let p = corners[id % 6u];
-  let plane = id / 6u;
+  let corner = corners[id % 6u];
+  let p = vec2f(corner.x,(corner.y + f32((id / 6u) % 2u))*.5);
+  let plane = id / 12u;
   let a = root.w + select(f32(plane), -1.0, plane == 2u)*1.5707963;
   let side = vec2f(cos(a),sin(a));
   let crossDir = vec2f(-side.y,side.x);
-  let dxz = side*((p.x-.5)*form.x) + crossDir*(p.y*form.x*select(.32,.66,plane == 2u));
+  // A raised midpoint and a drooping tip make a spray read edge-on. Only the tips
+  // respond to wind; both passes sample the same world-space gust and time.
+  let crown = form.z < .5;
+  let curl = p.y*p.y;
+  let gust = sin(dot(root.xz,vec2f(.39,.23))+G.camPos.w*1.9+root.w);
+  let cant = select(.27,.55,plane==2u)*(.88+.12*sin(root.w));
+  let dxz = side*((p.x-.5)*form.x*(1.-.10*curl)) + crossDir*(curl*form.x*cant) +
+    vec2f(.068,.042)*form.y*gust*curl;
+  let arch = select(.12,.36,crown)*p.y*(1.-p.y)*4.;
   var v: CardOut;
-  v.world = root.xyz + vec3f(dxz.x,p.y*form.y*select(1.,.53,plane == 2u),dxz.y);
-  v.uv = vec2f(select(p.x, 1.-p.x, id >= 6u), 1.-p.y);
+  v.world = root.xyz + vec3f(dxz.x,(p.y+arch)*form.y*select(1.,.48,plane == 2u),dxz.y);
+  v.uv = vec2f(select(p.x, 1.-p.x, plane == 1u), 1.-p.y);
   // Light a volume, rather than two flat sheets with a hard seam down the middle.
   v.normal = vec3f(side.x*(p.x-.5)*1.5,.53+p.y*.47,side.y*(p.x-.5)*1.5);
   v.grade = form.zw;
@@ -46,7 +55,8 @@ export const foliageLit =
   let texel = leafSample(v);
   if (texel.a < .32) { discard; }
   if (staticCutaway(v.world, v.pos.xy, min(G.focus.w, 2.0))) { discard; }
-  let n = normalize(v.normal);
+  let hue = texel.g-texel.r;
+  let n = normalize(v.normal+vec3f(hue*.58,0.,(texel.g-texel.b)*.56));
   let open = 1.-shelter(v.world.xz,v.world.y);
   let wet = open*G.world.w;
   let rough = mix(.84,.65,wet);
@@ -56,7 +66,7 @@ export const foliageLit =
   // Sub-pixel leaves transmit light from either side. Keep the broad waxy reflection faint
   // so an entire plane does not flash silver under a lamp or in screen-space reflections.
   let env = mix(.018,.055,open);
-  let col = lighting(v.world,n,ink,rough,f0,env) + ink * G.ambient.rgb * .35;
+  let col = lighting(v.world,n,ink,rough,f0,env) + ink * (G.ambient.rgb * .35 + G.lightCol.rgb * (.11+.20*open)*max(0.,dot(-n,G.lightDir.xyz)));
   return FOut(vec4f(applyFog(col,v.world),depthA(v.world)),surfOut(v.world,n,rough,f0,env));
 }`;
 export const foliageShadow =
@@ -164,7 +174,7 @@ export class VegetationPass {
           first = starts[i + left],
           length = starts[i + right + 1] - first;
         if (length) {
-          pass.draw(group === 0 ? 18 : 12, length, 0, first);
+          pass.draw(group === 0 ? 36 : 24, length, 0, first);
           count += length;
           draws++;
         }

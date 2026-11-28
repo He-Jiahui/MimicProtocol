@@ -10,6 +10,9 @@ const materialPaths = (base, name) => ['col', 'nrm', 'rgh'].map((kind) => `${bas
 // Consecutive layers hold colour modulation and packed normal XY / roughness.
 export const DETAIL_MATERIALS = ['weave', 'ceramic', 'chitin', 'membrane', 'enamel', 'freight', 'rainbed', 'shutter'];
 const detailPaths = DETAIL_MATERIALS.flatMap(name => ['color', 'nr'].map(kind => `${MATERIAL_BASE}meridian/${name}-${kind}.webp`));
+// The last detail layer is an unpaired, non-repeating facial colour plate.
+export const FACE_LAYER = detailPaths.length;
+detailPaths.push(`${MATERIAL_BASE}meridian/courier-face.webp`);
 // District surfaces are graded tint multipliers, with OpenGL normal XY and roughness.
 export const SCENE_MATERIALS = ['quay-stone', 'arcade-slate', 'court-pavers', 'lobby-terrazzo', 'apron', 'ribbed-cladding',
   'checkerplate', 'street-bark', 'planting-soil', 'wheel-rubber', 'plant-steel', 'cab-glass', 'vegetation/park-floor'];

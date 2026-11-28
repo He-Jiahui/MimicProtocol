@@ -1,3 +1,4 @@
+import { FX } from './vfx.js';
 // Impacts by material (doc 31, Package 5): after a shot the operator should be able to
 // tell what it struck. Bright flecks skip off metal and a hot streak cools on it;
 // safety glass whitens around the hole; plaster and brick puff dust and keep a dark
@@ -12,7 +13,7 @@
 
 import { INST_FLOATS, MAT, SHAPE, SHAPE_COUNT, SUB } from '../sim/emit.js';
 
-const { BOX, SPHERE, CYL, CAPSULE } = SHAPE;
+const { CAPSULE } = SHAPE;
 const BULLET_Y = 1.3;
 const MAX_DECALS = 40, MAX_BITS = 260, MAX_CRACKS = 24;
 // Body extents [bottom, top] in metres before scale, for the height of a contact.
@@ -139,7 +140,6 @@ export class Impacts {
     this.decals = [];            // holes in plaster, bare-metal gouges
     this.cracks = [];            // whitened safety glass
     this.marks = [];             // hot streaks cooling on metal
-    this.muzzles = [];
     this.flashSeen = new WeakMap();
     this.cache = new Map();      // wall cell and face -> surface, for repeated fire at one wall
   }
@@ -152,7 +152,7 @@ export class Impacts {
     const col = e.col || [1, 0.72, 0.4], y = 1.35 + this.s.gy(e.x, e.z);
     // A short, hot light at the barrel: it lights the operator, the wet street and the wall beside it.
     this.s.flash(e.x - dx * 0.05, y, e.z - dz * 0.05, col, 7, 3.2, 0.05);
-    if (this.muzzles.length < 12) this.muzzles.push({ x: e.x - dx * 0.05, y, z: e.z - dz * 0.05, dx, dz, col, life: 0.05, max: 0.05, seed: Math.random() * 6.283 });
+    this.s.fieldFx.add('muzzle', e.x, y, e.z, col, 1, Math.atan2(dz, dx));
   }
   tracer(e) {
     // Sentry rounds: end on the body's surface at its height, not at its centre.
@@ -200,7 +200,7 @@ export class Impacts {
   }
 
   // ---- per frame: follow rounds, catch silent hits, draw what is alive ----
-  update(raid, dt, t) {
+  update(raid, dt) {
     this.raid = raid;
     const live = new Set();
     for (const pr of raid.projectiles) {
@@ -223,7 +223,7 @@ export class Impacts {
       }
       this.flashSeen.set(e, e.hitFlash);
     }
-    this.draw(dt, t);
+    this.draw(dt);
   }
 
   // ---- classification helpers ----
@@ -305,6 +305,7 @@ export class Impacts {
     // The bounce direction: the shot reflected off the face.
     const dn = dx * nx + dy * ny + dz * nz, rx = dx - 2 * dn * nx, ry = dy - 2 * dn * ny, rz = dz - 2 * dn * nz;
     const px = x + nx * 0.02, py = y + ny * 0.02, pz = z + nz * 0.02;
+    this.s.fieldFx.add('strike', px, py, pz, cls === 'metal' ? [1,.64,.29] : cls === 'glass' ? [.54,.87,1] : [.62,.55,.44], cls === 'metal' ? .62 : .35);
     if (cls === 'metal') {
       this.spray(8 + (Math.random() * 6 | 0), px, py, pz, rx + nx * 0.6, ry + 0.25, rz + nz * 0.6, 0.55, 11, (x0, y0, z0, vx, vy, vz) => ({ k: 'spark', x: x0, y: y0, z: z0, vx, vy, vz, life: 0.2 + Math.random() * 0.25, max: 0.45, size: 0.03, col: [1, 0.6 + Math.random() * 0.25, 0.25], grav: 9 }));
       this.s.beam(px, py, pz, px + rx * 1.3, py + 0.12, pz + rz * 1.3, [1, 0.75, 0.45], 0.06, 0.03, 6);
@@ -314,7 +315,7 @@ export class Impacts {
       if (this.marks.length > 24) this.marks.shift();
       this.s.flash(px + nx * 0.3, py, pz + nz * 0.3, [1, 0.7, 0.4], 3.5, 1.6, 0.05);
       this.bit({ k: 'glint', x: px, y: py, z: pz, vx: 0, vy: 0, vz: 0, life: 0.06, max: 0.06, size: 0.4, col: [1, 0.8, 0.55], grav: 0 });
-      if (decal) this.decal(x, y, z, nx, ny, nz, 0.04, [0.3, 0.31, 0.33], SUB.METAL, false);
+      if (decal) this.decal(x, y, z, nx, ny, nz, 0.04, [0.3, 0.31, 0.33], SUB.METAL);
     } else if (cls === 'glass') {
       this.crack(x, y, z, nx, ny, nz);
       this.spray(5 + (Math.random() * 4 | 0), px, py, pz, nx * 0.5 - dx * 0.3, 0.1, nz * 0.5 - dz * 0.3, 0.5, 2.2, (x0, y0, z0, vx, vy, vz) => ({ k: 'chip', x: x0, y: y0, z: z0, vx, vy, vz, life: 0.9 + Math.random() * 0.5, max: 1.4, size: 0.035, col: [0.5, 0.56, 0.6], mat: MAT.GLOSS, grav: 9.8, spin: Math.random() * 20 }));
@@ -326,7 +327,7 @@ export class Impacts {
       this.bit({ k: 'glint', x: px, y: py, z: pz, vx: 0, vy: 0, vz: 0, life: 0.05, max: 0.05, size: 0.3, col: [0.45, 0.42, 0.38], grav: 0 });
       this.spray(cls === 'soft' ? 2 : 4, px, py, pz, nx, 0.35, nz, 0.45, 1.1, (x0, y0, z0, vx, vy, vz) => ({ k: 'dust', x: x0, y: y0, z: z0, vx, vy, vz, life: 0.9 + Math.random() * 0.6, max: 1.5, size: 0.18, col: dust, grav: -0.15, drag: 2.2 }));
       if (cls !== 'soft') this.spray(4 + (Math.random() * 3 | 0), px, py, pz, nx + rx * 0.4, 0.4, nz + rz * 0.4, 0.5, 4.5, (x0, y0, z0, vx, vy, vz) => ({ k: 'chip', x: x0, y: y0, z: z0, vx, vy, vz, life: 0.8 + Math.random() * 0.4, max: 1.2, size: cls === 'wood' ? 0.05 : 0.035, col: chip, mat: MAT.PLAIN, sub: cls === 'wood' ? SUB.TIMBER : SUB.WALL, grav: 9.8, spin: Math.random() * 25 }));
-      if (decal && cls !== 'soft') this.decal(x, y, z, nx, ny, nz, cls === 'wood' ? 0.045 : 0.055, [0.012, 0.011, 0.01], SUB.RUBBER, cls === 'masonry');
+      if (decal && cls !== 'soft') this.decal(x, y, z, nx, ny, nz, cls === 'wood' ? 0.045 : 0.055, [0.012, 0.011, 0.01], cls === 'wood' ? SUB.TIMBER : SUB.WALL);
     } else if (cls === 'leaf') {
       this.spray(6, px, py, pz, nx, 0.3, nz, 0.8, 2, (x0, y0, z0, vx, vy, vz) => ({ k: 'chip', x: x0, y: y0, z: z0, vx, vy, vz, life: 1.4, max: 1.4, size: 0.05, col: [0.05, 0.13, 0.05], mat: MAT.FOLIAGE, grav: 3, spin: Math.random() * 8, drag: 1.5 }));
     } else if (cls === 'flesh') {
@@ -340,6 +341,7 @@ export class Impacts {
     }
     // A slash flings it sideways along the swing; a round sprays back toward the shooter.
     const side = Math.random() < 0.5 ? -1 : 1, sx = melee ? -fz * side : fx, sz = melee ? fx * side : fz;
+    this.s.fieldFx.add('strike', x,y,z, blood, big ? .85 : .55);
     const n = (cls === 'chitin' ? 6 : 10) + (big ? 6 : 0);
     this.spray(n, x, y, z, sx * 0.8, 0.45, sz * 0.8, 0.55, melee ? 4.5 : 3.6, (x0, y0, z0, vx, vy, vz) => ({ k: 'drop', x: x0, y: y0, z: z0, vx, vy, vz, life: 0.9, max: 0.9, size: 0.022 + Math.random() * 0.03, col: blood, grav: 9.8 }));
     this.spray(4, x, y, z, sx, 0.2, sz, 0.4, 1.3, (x0, y0, z0, vx, vy, vz) => ({ k: 'mist', x: x0, y: y0, z: z0, vx, vy, vz, life: 0.3, max: 0.3, size: 0.26, col: [blood[0] * 2.5, blood[1] * 2.5, blood[2] * 2.5], grav: 0, drag: 4 }));
@@ -353,9 +355,9 @@ export class Impacts {
     this.spray(8, x - dx * 0.05, y, z - dz * 0.05, -dx, 0.2, -dz, 0.7, 2.2, (x0, y0, z0, vx, vy, vz) => ({ k: 'glint', x: x0, y: y0, z: z0, vx, vy, vz, life: 0.5, max: 0.5, size: 0.09, col: [c[0] * 0.5, c[1] * 0.5, c[2] * 0.5], grav: 8 }));
     this.s.flash(x - dx * 0.3, y, z - dz * 0.3, c, 3, 1.2, 0.12);
   }
-  decal(x, y, z, nx, ny, nz, r, col, sub, rim) {
+  decal(x, y, z, nx, ny, nz, r, col, sub) {
     const j = 0.75 + Math.random() * 0.5;
-    this.decals.push({ x, y, z, nx, ny, nz, r: r * j, col, sub, rim, life: 14, max: 14 });
+    this.decals.push({ x, y, z, nx, ny, nz, r: r * j, col, sub, seed: Math.random(), life: 14, max: 14 });
     if (this.decals.length > MAX_DECALS) this.decals.shift();
   }
   crack(x, y, z, nx, ny, nz) {
@@ -364,18 +366,8 @@ export class Impacts {
     this.s.glow(x + nx * 0.05, y, z + nz * 0.05, 0.6, [0.8, 0.9, 1], 1.2);
   }
 
-  draw(dt, t) {
+  draw(dt) {
     const s = this.s;
-    for (let i = this.muzzles.length - 1; i >= 0; i--) {
-      const m = this.muzzles[i];
-      m.life -= dt;
-      if (m.life <= -0.017) { this.muzzles.splice(i, 1); continue; }
-      // Core, a forward flame and two short side petals: a star that lasts a frame or two.
-      const k = 2.6, c = m.col, px = -m.dz, pz = m.dx, j = 0.75 + 0.5 * Math.sin(m.seed);
-      s.glow(m.x, m.y, m.z, 0.32, [1, 0.9, 0.7], k * 2);
-      s.streak(m.x, m.y, m.z, m.x + m.dx * 0.55 * j, m.y + 0.01, m.z + m.dz * 0.55 * j, 0.11, c, k * 1.6);
-      s.streak(m.x - px * 0.16, m.y, m.z - pz * 0.16, m.x + px * 0.16, m.y, m.z + pz * 0.16, 0.05, c, k);
-    }
     for (let i = this.bits.length - 1; i >= 0; i--) {
       const b = this.bits[i];
       b.life -= dt;
@@ -397,8 +389,10 @@ export class Impacts {
       }
       if (b.k === 'spark') s.streak(b.x - b.vx * 0.028, b.y - b.vy * 0.028, b.z - b.vz * 0.028, b.x, b.y, b.z, b.size, b.col, 5 * f);
       else if (b.k === 'glint') s.glow(b.x, b.y, b.z, b.size, b.col, 2.5 * f);
-      else if (b.k === 'dust') s.glow(b.x, b.y, b.z, b.size * (1 + (1 - f) * 2.5), b.col, 1.1 * f * f);
-      else if (b.k === 'mist') s.glow(b.x, b.y, b.z, b.size * (1 + (1 - f)), b.col, 0.9 * f);
+      else if (b.k === 'dust' || b.k === 'mist') {
+        const k = (b.k === 'dust' ? 2.6 : 1.8)*f;
+        s.sprite(b.x,b.y,b.z,b.size*(1+(1-f)*2.5),b.col[0]*k,b.col[1]*k,b.col[2]*k,FX.vapor,1-f,b.max*19+b.fl);
+      }
       else if (b.k === 'chip') {
         const a = (b.spin || 0) * (b.max - b.life), sz = b.size * Math.min(1, f * 3);
         s.box(b.x, b.y, b.z, sz, sz * 0.6, sz * 0.8, a, b.mat ?? MAT.PLAIN, b.col, 0, b.sub || 0);
@@ -412,9 +406,8 @@ export class Impacts {
       d.life -= dt;
       if (d.life <= 0) { this.decals.splice(i, 1); continue; }
       const r = d.r * Math.min(1, d.life / 2);
-      s.wseg(d.x + d.nx * 0.004, d.y + d.ny * 0.004, d.z + d.nz * 0.004, d.x + d.nx * 0.018, d.y + d.ny * 0.018, d.z + d.nz * 0.018, r, MAT.PLAIN, d.col, 0, d.sub, CYL);
-      // Plaster flakes away around the hole and shows a paler ring.
-      if (d.rim) s.wseg(d.x + d.nx * 0.002, d.y + d.ny * 0.002, d.z + d.nz * 0.002, d.x + d.nx * 0.01, d.y + d.ny * 0.01, d.z + d.nz * 0.01, r * 2.1, MAT.PLAIN, [0.26, 0.25, 0.23], 0, SUB.WALL, CYL);
+      const material = d.sub === SUB.METAL ? 2 : d.sub === SUB.TIMBER ? 1 : 0;
+      s.sprite(d.x+d.nx*.017,d.y+d.ny*.017,d.z+d.nz*.017,r*2.25,...d.col,FX.scar,d.nx,d.ny,d.nz,material+d.seed);
     }
     for (let i = this.cracks.length - 1; i >= 0; i--) {
       const c = this.cracks[i];
@@ -433,6 +426,5 @@ export class Impacts {
       s.streak(m.x - m.tx * 0.2, m.y - m.ty * 0.2, m.z - m.tz * 0.2, m.x + m.tx * 0.12, m.y + m.ty * 0.12, m.z + m.tz * 0.12, 0.04, col, 5 * f);
       s.glow(m.x, m.y, m.z, 0.12, col, 3 * f * f);
     }
-    void t; void BOX; void SPHERE;
   }
 }

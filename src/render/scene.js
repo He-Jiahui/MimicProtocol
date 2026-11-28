@@ -1,3 +1,7 @@
+import { drawCabinDoor, parkedDoorFrame } from './cabin.js';
+import { cabinPoint, SEAT_BLEND } from '../sim/parked-cabin.js';
+import { WEAR, tailoredBody } from './wardrobe.js';
+import { FieldEffects, FX } from './vfx.js';
 // Turns read-only simulation state into GPU instance data: camera, lights,
 // rigged characters, props, additive sprites and render-side particles.
 //
@@ -8,7 +12,7 @@
 import { mat4Perspective, mat4LookAt, mat4Mul, mat4Ortho, project, clamp, lerp, smoothstep, hash2 } from '../core/math.js';
 import { SPRITE_FLOATS, MAX_SPRITES } from './gpu.js';
 import { MAX_LIGHTS, MAX_BLOBS, GO } from './shaders.js';
-import { INST_FLOATS, SHAPE, SHAPE_COUNT, MAT } from '../sim/world.js';
+import { INST_FLOATS, SHAPE, MAT } from '../sim/world.js';
 import { SUB } from '../sim/emit.js';
 import { routeAhead } from '../sim/route.js';
 import { exitInfo } from '../sim/jobs.js';
@@ -19,7 +23,7 @@ import { Impacts } from './impacts.js';
 import { rampSlabs, RAMP_SLAB } from './ramps.js';
 import { coverOf, shelterAt } from './cover.js';
 
-const CAP = [6000, 6000, 3000, 9000, 4000, 1200]; // per-shape instance capacity (wedges also skin Shrike wings, 32 each)
+const CAP = [6000, 6000, 3000, 9000, 4000, 1200, 0, ...Object.keys(WEAR).map(k => k === 'cloth' ? 2400 : 480)]; // per-shape instance capacity (wedges also skin Shrike wings, 32 each)
 const COATS = [[0.2, 0.21, 0.25], [0.26, 0.17, 0.14], [0.14, 0.22, 0.25], [0.3, 0.27, 0.2], [0.11, 0.12, 0.18], [0.32, 0.12, 0.17], [0.16, 0.25, 0.18], [0.3, 0.3, 0.32], [0.08, 0.08, 0.09], [0.36, 0.3, 0.12], [0.42, 0.4, 0.36], [0.1, 0.16, 0.3]];
 const SKIN = [[0.58, 0.42, 0.33], [0.4, 0.27, 0.2], [0.68, 0.54, 0.44], [0.3, 0.2, 0.15], [0.62, 0.47, 0.36]];
 const HAIR = [[0.04, 0.035, 0.03], [0.1, 0.07, 0.04], [0.22, 0.2, 0.2], [0.3, 0.1, 0.08], [0.06, 0.05, 0.08]];
@@ -94,7 +98,7 @@ export class Scene {
   constructor(renderer) {
     this.r = renderer;
     this.dyn = CAP.map((n) => new Float32Array(n * INST_FLOATS));
-    this.counts = new Array(SHAPE_COUNT).fill(0);
+    this.counts = new Array(CAP.length).fill(0);
     this.xray = new Float32Array(400 * INST_FLOATS);
     this.nx = 0;
     this.sprites = new Float32Array(MAX_SPRITES * SPRITE_FLOATS);
@@ -115,6 +119,7 @@ export class Scene {
     const F = () => new Float32Array(MAX_PARTICLES);
     this.pool = { n: 0, x: F(), y: F(), z: F(), vx: F(), vy: F(), vz: F(), life: F(), max: F(), size: F(), r: F(), g: F(), b: F(), grav: F(), fl: F() };
     this.flashes = []; this.rings = []; this.beams = []; this.ghosts = []; this.ripples = [];
+    this.fieldFx = new FieldEffects();
     this.fx = new Impacts(this);   // impacts by material, muzzle flashes, tracer ends
     this.openAt = new Map(); this.animRaid = null;
     this.hitPulse = 0; this.opts = { shake: 1, distort: true, dof: true, rain: 1 };
@@ -427,15 +432,15 @@ export class Scene {
           }
           break;
         }
-        case 'explode': this.shock(e.x, e.z, e.r, e.col, 0.45, 3); this.burst(e.x, 0.8, e.z, 22, e.r * 2.6, 0.6, 0.3, e.col); this.flash(e.x, 2, e.z, e.col, e.r * 4, 4, 0.3); this.kick(e.shake ?? 0.25); this.ripple(e.x, 1, e.z, e.r * 1.6, 0.5 + (e.shake ?? 0.25)); break;
+        case 'explode': this.fieldFx.add('blast', e.x, this.ey+.8, e.z, e.col, e.r); this.flash(e.x, 2, e.z, e.col, e.r * 4, 4, 0.3); this.kick(e.shake ?? 0.25); this.ripple(e.x, 1, e.z, e.r * 1.6, 0.5 + (e.shake ?? 0.25)); break;
         case 'ring': this.shock(e.x, e.z, e.r, e.col, e.life || 0.4, e.k || 2); break;
         case 'beam': this.beam(e.x, e.y ?? 1.3 + this.ey, e.z, e.x2, e.y2 ?? 1.3 + this.gy(e.x2, e.z2), e.z2, e.col, e.life || 0.15, e.w || 0.12, e.k || 4); break;
-        case 'slash': this.rings.push({ x: e.x, z: e.z, y: this.ey, radius: e.r, col: e.col, life: 0.16, max: 0.16, k: 3, arc: e.half, angle: e.angle }); break;
+        case 'slash': this.fieldFx.add('slash', e.x, this.ey+1.05, e.z, e.col, e.r, e.angle, e.half); break;
         case 'flare': this.burst(e.x, 1.4, e.z, 26, 9, 0.9, 0.2, [1.0, 0.3, 0.2], -6); this.flash(e.x, 3, e.z, [1.0, 0.3, 0.2], 30, 5, 0.6); break;
         case 'pickup': this.burst(e.x, 0.6, e.z, e.small ? 3 : 10, 3, 0.6, 0.14, e.col || [0.3, 0.9, 1], -3); break;
         case 'hurt': this.damageFlash = Math.min(0.6, this.damageFlash + 0.2 + e.amount * 0.012); this.kick(0.22); this.hitPulse = 1; break;
         case 'dodged': this.shock(e.x, e.z, 2.2, [0.6, 0.95, 1], 0.3, 4); break;
-        case 'heal': this.healFlash = 0.35; break;
+        case 'heal': this.healFlash = 0.2; this.fieldFx.add('heal', 0, 0, 0, [.31,1,.65]); break;
         case 'shake': this.kick(e.amount); break;
         case 'reveal': this.shock(e.x, e.z, 3, [1, 0.15, 0.6], 0.5, 3); this.burst(e.x, 1.2, e.z, 14, 5, 0.5, 0.18, [1, 0.15, 0.6]); break;
         case 'blink': this.burst(e.x, 1.2, e.z, 12, 4, 0.4, 0.2, [0.85, 0.4, 1]); break;
@@ -574,7 +579,14 @@ export class Scene {
       else { pitch = -0.5; crouch = 0.42; lean = -0.2; }
     }
     if (p.channel) { lean = 0.16; crouch = 0.08; }
-    this.begin(p.x, p.z, p.face, y, pitch, roll, pivot);
+    const seat = raid.cabinPose || raid.cabinExit;
+    const travel = seat ? smoothstep(0, SEAT_BLEND, raid.time - seat.transition) : 0;
+    const seated = raid.cabinExit ? 1 - travel : travel;
+    if (seat) {
+      const pos=cabinPoint(seat.v,-.42,.06);
+      this.begin(lerp(p.x,pos.x,seated),lerp(p.z,pos.z,seated),Math.PI/2-seat.v.yaw);
+      crouch=.41*seated; lean=-.07*seated;
+    } else this.begin(p.x, p.z, p.face, y, pitch, roll, pivot);
 
     // Hand targets relative to the chest: both hands on the weapon, or a blade stance.
     const kick = rec * 0.07 + (p.channel ? Math.sin(t * 70) * 0.012 : 0);
@@ -586,36 +598,46 @@ export class Scene {
     } else if (dodging && id === 'rifleman') { hr = [0.16, -0.3, 0.2]; hl = [-0.1, -0.3, 0.26]; }
     else { hr = [0.15, -0.17, 0.24 - kick]; hl = [-0.03, -0.14, 0.56 - kick]; }
     const J = this.rig({ s: 1, a: p.animT, m: moving, crouch, lean, stance: moving || melee ? 0 : 0.8, hr, hl, nod: -0.05 });
+    if (seat) for(let i=0;i<2;i++) {
+      J.ft[i][2]+=.58*seated;
+      this.ik(J.hip[i],J.ft[i],.46,.46,0,.6,1,J.kn[i]);
+    }
     const armor = id === 'blade' ? [0.2, 0.18, 0.2] : id === 'toxic' ? [0.2, 0.23, 0.19] : id === 'summoner' ? [0.25, 0.22, 0.17] : [0.19, 0.22, 0.26];
     const cloth = id === 'blade' ? [0.09, 0.07, 0.09] : id === 'toxic' ? [0.11, 0.13, 0.1] : [0.08, 0.09, 0.11], dark = [0.05, 0.055, 0.065], em = flick;
 
     // Undersuit limbs, then the armour strapped over them.
-    this.limbs(P, cloth, cloth, cloth, cloth, FAB, FAB, em);
-    this.torso(P, cloth, cloth, FAB, em, 0.42, 0.32, 0.25);
+    tailoredBody(this,J,cloth,cloth,dark,em,1.06,.70);
     for (let i = 0; i < 2; i++) {
       const k = i ? 1 : -1;
-      this.plate(J.hip[i], J.kn[i], 0.5, k * 0.055, 0.04, 0.13, 0.27, 0.12, armor, em);         // thigh
-      this.plate(J.kn[i], J.ft[i], 0.42, 0, 0.045, 0.11, 0.3, 0.09, armor, em);                  // greave
+      this.plate(J.hip[i], J.kn[i], 0.5, k * 0.055, 0.04, 0.15, 0.27, 0.12, armor, em, ARM, WEAR.carrier);         // thigh
+      this.plate(J.kn[i], J.ft[i], 0.42, 0, 0.045, 0.12, 0.3, 0.095, armor, em, ARM, WEAR.carrier);                  // greave
       this.blob(J.kn[i][0], J.kn[i][1], J.kn[i][2] + 0.05, 0.13, 0.13, 0.12, P, armor, em, ARM); // knee cap
-      this.blob(J.ft[i][0], J.ft[i][1] - 0.035, J.ft[i][2] + 0.07, 0.125, 0.11, 0.3, P, dark, em, RUB, BOX); // boot
+      this.blob(J.ft[i][0], J.ft[i][1] - 0.035, J.ft[i][2] + 0.07, 0.155, 0.18, 0.31, P, dark, em, RUB, WEAR.boot); // boot
       this.blob(J.ft[i][0], J.ft[i][1] + 0.06, J.ft[i][2], 0.13, 0.12, 0.14, P, dark, em, RUB);  // ankle cuff
-      if (!(melee && i === 0)) this.blob(J.sh[i][0] + k * 0.03, J.sh[i][1] + 0.03, J.sh[i][2], 0.21, 0.15, 0.22, P, armor, em, ARM); // pauldron
+      if (!(melee && i === 0)) this.blob(J.sh[i][0] + k * 0.03, J.sh[i][1] + 0.03, J.sh[i][2], 0.18, 0.15, 0.20, P, armor, em, ARM, WEAR.mantle); // pauldron
       this.plate(J.el[i], J.ha[i], 0.45, 0, 0, 0.11, 0.2, 0.11, armor, em, ARM, CYL);           // bracer
       this.blob(J.ha[i][0], J.ha[i][1], J.ha[i][2], 0.1, 0.1, 0.12, P, dark, em, RUB);           // glove
     }
     // Belt, pouches and holster.
     const pv = J.pel;
     this.blob(0, pv[1] + 0.1, pv[2], 0.36, 0.07, 0.28, P, dark, em, RUB, CYL);
-    this.blob(0, pv[1] + 0.1, pv[2] + 0.14, 0.08, 0.06, 0.03, E, cc, 2.5, 0, BOX);
+    this.blob(0, pv[1] + 0.1, pv[2] + 0.14, 0.061, 0.042, 0.03, P, [.34,.32,.26], em, ARM, WEAR.carrier);
     this.blob(-0.19, pv[1] + 0.02, pv[2] + 0.05, 0.08, 0.14, 0.12, P, armor, em, ARM, BOX);
     this.blob(0.2, pv[1] - 0.06, pv[2] + 0.02, 0.07, 0.2, 0.11, P, dark, em, RUB, BOX);
     // Chest rig: plates follow the spine.
     const c = J.chest, d = J.sd, mx = (pv[1] + c[1]) / 2, mz = (pv[2] + c[2]) / 2;
-    this.part(BOX, 0, c[1] - 0.14, c[2] + 0.115 - d[2] * 0.14, 0.33, 0.25, 0.09, d[0], d[1], d[2], P, armor, em, ARM);
+    this.part(WEAR.carrier, 0, c[1] - 0.14, c[2] + 0.115 - d[2] * 0.14, 0.37, 0.34, 0.12, d[0], d[1], d[2], P, armor, em, ARM);
     this.part(BOX, 0, mx - 0.02, mz + 0.12, 0.26, 0.16, 0.06, d[0], d[1], d[2], P, armor, em, ARM);
     this.part(BOX, 0, c[1] - 0.1, c[2] + 0.166 - d[2] * 0.1, 0.2, 0.025, 0.012, d[0], d[1], d[2], E, cc, 3.5);
     this.part(CYL, 0, c[1] + 0.04, c[2] + 0.01, 0.2, 0.09, 0.2, d[0], d[1], d[2], P, armor, em, ARM); // collar
 
+    // The webbing turns over the shoulder; buckles and flat magazine pockets break up the plate.
+    for (const k of [-1,1]) {
+      this.seg(k*.13,c[1]+.058,c[2]-.105,k*.13,c[1]+.077,c[2]+.052,.021,P,dark,em,FAB);
+      this.seg(k*.13,c[1]+.077,c[2]+.052,k*.105,c[1]-.112,c[2]+.164,.020,P,dark,em,FAB);
+      this.blob(k*.11,c[1]-.06,c[2]+.146,.052,.036,.022,P,[.33,.31,.25],em,ARM,WEAR.carrier);
+      this.part(WEAR.carrier,k*.082,mx,mz+.149,.136,.19,.074,...d,P,[.13,.14,.13],em,FAB);
+    }
     // Helmet or mask, by class.
     const h = J.head, hx = h[0], hy = h[1], hz = h[2];
     if (id === 'toxic') {
@@ -624,7 +646,7 @@ export class Scene {
       for (const k of [-1, 1]) { this.blob(hx + k * 0.055, hy + 0.03, hz + 0.145, 0.07, 0.07, 0.04, E, cc, 4.5); this.seg(hx + k * 0.07, hy - 0.08, hz + 0.1, hx + k * 0.15, hy - 0.11, hz + 0.16, 0.045, P, [0.16, 0.17, 0.15], em, ARM, CYL); }
       this.seg(hx, hy - 0.07, hz + 0.14, hx, hy - 0.2, c[2] + 0.15, 0.022, P, dark, em, RUB);         // hose
     } else if (id === 'blade') {
-      this.blob(hx, hy, hz, 0.22, 0.26, 0.24, P, SKIN[2], em, SKN);
+      this.blob(hx, hy, hz, 0.22, 0.26, 0.24, P, SKIN[2], em, SUB.FACE, WEAR.face);
       this.blob(hx, hy + 0.07, hz - 0.03, 0.24, 0.17, 0.26, P, [0.06, 0.05, 0.07], em, HAR);          // hair
       this.seg(hx, hy + 0.08, hz - 0.12, hx, hy - 0.02 + Math.sin(t * 5) * 0.02, hz - 0.36 - moving * 0.1, 0.045, P, [0.06, 0.05, 0.07], em, HAR, CAPSULE, 0.02); // tail
       this.blob(hx, hy - 0.05, hz + 0.08, 0.2, 0.11, 0.12, P, dark, em, ARM);                          // half mask
@@ -633,17 +655,25 @@ export class Scene {
       this.blob(0, J.neck[1] + 0.01, J.neck[2], 0.21, 0.09, 0.21, P, [cc[0] * 0.5, cc[1] * 0.3, cc[2] * 0.4], em, FAB, CYL);
       this.seg(-0.08, J.neck[1], J.neck[2] - 0.08, -0.16 + Math.sin(t * 4) * 0.05, J.neck[1] - 0.25 + moving * 0.2, J.neck[2] - 0.5 - moving * 0.25, 0.05, P, [cc[0] * 0.5, cc[1] * 0.3, cc[2] * 0.4], em, FAB, CAPSULE, 0.025);
     } else {
-      this.blob(hx, hy + 0.01, hz, 0.25, 0.27, 0.27, P, armor, em, ARM);                               // helmet shell
-      this.blob(hx, hy - 0.07, hz + 0.07, 0.19, 0.1, 0.13, P, dark, em, ARM, BOX);                     // jaw guard
+      this.blob(hx,hy-.014,hz,.213,.25,.226,P,SKIN[1],em,SUB.FACE,WEAR.face);
+      this.blob(hx,hy+.052,hz-.018,.26,.21,.29,P,armor,em,ARM,WEAR.mantle);                               // helmet shell
+      this.blob(hx,hy-.068,hz+.071,.18,.094,.115,P,dark,em,RUB,WEAR.carrier);                     // jaw guard
       if (id === 'summoner') { for (const k of [-1, 1]) { this.seg(hx + k * 0.055, hy + 0.02, hz + 0.1, hx + k * 0.055, hy + 0.02, hz + 0.16, 0.042, P, dark, em, ARM, CYL); this.blob(hx + k * 0.055, hy + 0.02, hz + 0.165, 0.06, 0.06, 0.02, E, cc, 5); } }
-      else this.blob(hx, hy + 0.02, hz + 0.118, 0.2, 0.05, 0.05, E, cc, 5, 0, BOX);                    // visor band
+      else {
+        this.blob(hx,hy+.018,hz+.099,.212,.069,.096,MAT.GLOSS,[.053,.095,.115],em);
+        for (const k of [-1,1]) {
+          this.blob(hx+k*.077,hy+.021,hz+.13,.047,.012,.014,E,cc,1.12);
+          this.seg(hx+k*.104,hy+.017,hz+.082,hx+k*.121,hy+.003,hz-.056,.011,P,dark,em,RUB);
+        }
+      }
       for (const k of [-1, 1]) this.blob(hx + k * 0.13, hy - 0.01, hz, 0.04, 0.09, 0.09, P, dark, em, ARM, CYL); // ear modules
     }
 
+    if (seat) return;
     // Back kit and the weapon.
     const bz = mz - 0.19, by = mx + 0.1, R = J.ha[1], Lh = J.ha[0];
     if (id === 'rifleman') {
-      this.part(BOX, 0, by, bz, 0.3, 0.42, 0.15, d[0], d[1], d[2], P, [0.1, 0.11, 0.13], em, ARM);
+      this.part(WEAR.carrier, 0, by, bz, 0.34, 0.46, 0.20, d[0], d[1], d[2], P, [0.1, 0.11, 0.13], em, ARM);
       this.part(BOX, 0, by + 0.12, bz - 0.08, 0.2, 0.12, 0.04, d[0], d[1], d[2], P, armor, em, ARM);
       this.seg(0.12, by + 0.2, bz, 0.14, by + 0.62, bz - 0.06, 0.008, P, dark, em, ARM, CYL);         // antenna
       this.blob(0.14, by + 0.63, bz - 0.06, 0.03, 0.03, 0.03, E, cc, 5);
@@ -656,7 +686,7 @@ export class Scene {
       this.blob(gx - 0.03, gy - 0.1, gz + 0.12, 0.04, 0.18, 0.08, P, [0.05, 0.05, 0.06], em, ARM, BOX);
       this.blob(gx - 0.03, gy + 0.11, gz + 0.14, 0.035, 0.045, 0.16, P, dark, em, ARM, BOX);
       this.blob(gx - 0.03, gy + 0.11, gz + 0.225, 0.03, 0.03, 0.01, E, cc, 4);
-      if (rec > 0.3) this.glow(this.L(gx - 0.03, gy + 0.045, gz + 0.95)[0], this.w[1], this.w[2], 0.9 * rec, [1, 0.8, 0.5], 1.5);
+
     } else if (id === 'blade') {
       // Sheath across the back and the blade in hand: guard, grip, edge.
       this.seg(-0.2, by + 0.3, bz + 0.04, 0.22, by - 0.35, bz - 0.04, 0.035, P, dark, em, RUB);
@@ -725,24 +755,29 @@ export class Scene {
     });
     if (thief && Math.sin(t * 9 + e.id) > 0) { this.L(J.ha[1][0], J.ha[1][1], J.ha[1][2]); this.glow(this.w[0], this.w[1], this.w[2], 0.35, [1, 0.7, 0.2], 1.6); }
     if (lure === 'aura') this.ring(e.x, e.z, 9, [0.55, 0.45, 1], 0.14 + 0.06 * Math.sin(t * 1.5 + e.id), 0.985, 0.015);
-    const sleeve = outfit === 3 ? skin : coat;
-    this.limbs(P, pants, pants, coat, sleeve, FAB, outfit === 3 ? SKN : FAB, em);
-    this.torso(P, coat, pants, FAB, em, 0.38 * (female ? 0.92 : 1), 0.3, 0.23, skin, SKN);
+    tailoredBody(this,J,coat,pants,skin,em,wide*(female?.97:1.03),outfit===1?.92:.66);
     const pv = J.pel, c = J.chest, d = J.sd, h = J.head;
     for (let i = 0; i < 2; i++) {
-      this.blob(J.ft[i][0], J.ft[i][1] - 0.04, J.ft[i][2] + 0.06, 0.1 * s, 0.09 * s, 0.26 * s, P, [0.04, 0.035, 0.03], em, RUB, BOX);
-      this.blob(J.ha[i][0], J.ha[i][1], J.ha[i][2], 0.08 * s, 0.09 * s, 0.09 * s, P, skin, em, SKN);
+      this.blob(J.ft[i][0], J.ft[i][1] - 0.04, J.ft[i][2] + 0.06, 0.133 * s, 0.14 * s, 0.26 * s, P, [0.055, 0.05, 0.045], em, RUB, WEAR.boot);
+      this.blob(J.ha[i][0], J.ha[i][1]-.034*s, J.ha[i][2], 0.075 * s, 0.137 * s, 0.085 * s, P, skin, em, SKN);
     }
     // Outfit: long coat, hooded jacket, skirt or shirt.
-    if (outfit === 1) this.part(CAPSULE, 0, pv[1] - 0.2 * s, pv[2], 0.36 * s * wide, 0.62 * s, 0.26 * s, 0, 1, 0, P, coat, em, FAB, 1.15, 0.9);
+    if (outfit === 1) {
+      for(const k of [-1,1]) this.seg(k*.10*s,pv[1]+.104*s,pv[2]+.156*s,k*.175*s,pv[1]+.135*s,pv[2]+.125*s,.009*s,P,pants,em,FAB);
+      for(let j=0;j<4;j++) this.blob(.021*s,c[1]-(.20+.11*j)*s,c[2]+.143*s,.021*s,.021*s,.013*s,P,[.15,.13,.11],em,ARM);
+    }
     else if (outfit === 2) { this.blob(h[0], h[1] + 0.01, h[2] - 0.05, 0.27 * s, 0.3 * s, 0.27 * s, P, coat, em, FAB); this.blob(0, c[1] - 0.05, c[2] - 0.13, 0.26 * s, 0.2 * s, 0.14 * s, P, coat, em, FAB); }
     else if (female && outfit === 0) this.part(CONE, 0, pv[1] - 0.12 * s, pv[2], 0.5 * s * wide, 0.5 * s, 0.4 * s, 0, 1, 0, P, [coat[0] * 0.7, coat[1] * 0.7, coat[2] * 0.75], em, FAB);
     else { this.part(BOX, 0.0, c[1] - 0.16, c[2] + 0.115, 0.05 * s, 0.26 * s, 0.01, d[0], d[1], d[2], P, [0.4, 0.08, 0.1], em, FAB); }
     // Head: face, hair by style, sometimes a cap.
-    this.blob(h[0], h[1], h[2], 0.2 * s, 0.25 * s, 0.22 * s, P, skin, em, SKN);
+    this.blob(h[0], h[1], h[2], 0.2 * s, 0.25 * s, 0.22 * s, P, skin, em, SUB.FACE, WEAR.face);
+    for (const k of [-1,1]) {
+      this.blob(h[0]+k*.092*s,h[1]-.018*s,h[2],.034*s,.061*s,.035*s,P,skin,em,SKN);
+      this.seg(k*.13*s,c[1]+.04*s,c[2]+.092*s,k*.021*s,c[1]-.16*s,c[2]+.132*s,.016*s,P,coat,em,FAB);
+    }
     if (outfit !== 2) {
       const style = (L >> 2) % 4;
-      this.blob(h[0], h[1] + 0.055 * s, h[2] - 0.025 * s, 0.22 * s, 0.18 * s, 0.24 * s, P, hair, em, HAR);
+      this.blob(h[0],h[1],h[2]-.005*s,.213*s,.262*s,.232*s,P,hair,em,HAR,WEAR.hair);
       if (style === 1 || female) this.blob(h[0], h[1] - 0.04 * s, h[2] - 0.07 * s, 0.23 * s, 0.26 * s, 0.16 * s, P, hair, em, HAR);
       if (style === 2) this.seg(h[0], h[1] + 0.05 * s, h[2] - 0.11 * s, h[0], h[1] - 0.16 * s, h[2] - 0.2 * s, 0.04 * s, P, hair, em, HAR, CAPSULE, 0.02 * s);
       if (style === 3) { this.blob(h[0], h[1] + 0.1 * s, h[2], 0.23 * s, 0.09 * s, 0.24 * s, P, coat, em, FAB, CYL); this.blob(h[0], h[1] + 0.07 * s, h[2] + 0.14 * s, 0.18 * s, 0.02 * s, 0.14 * s, P, coat, em, FAB, BOX); }
@@ -753,8 +788,8 @@ export class Scene {
     if (umbrella) {
       const R = J.ha[1], uc = COATS[(L >> 2) % COATS.length], col = [uc[0] * 1.5 + 0.06, uc[1] * 1.5 + 0.06, uc[2] * 1.5 + 0.06], ty = h[1] + 0.5 * s;
       this.seg(R[0], R[1] - 0.05, R[2], R[0] - 0.05, ty, R[2] - 0.08, 0.012, P, [0.05, 0.05, 0.05], 0, ARM, CYL);
-      this.blob(R[0] - 0.05, ty, R[2] - 0.08, 1.2, 0.3, 1.2, P, col, em, FAB, CONE);
-      for (let k = 0; k < 6; k++) { const an = k * 1.047; this.seg(R[0] - 0.05, ty + 0.14, R[2] - 0.08, R[0] - 0.05 + Math.cos(an) * 0.6, ty - 0.14, R[2] - 0.08 + Math.sin(an) * 0.6, 0.008, P, [0.03, 0.03, 0.03], 0, ARM, CYL); }
+      this.blob(R[0] - 0.05, ty, R[2] - 0.08, 1.2, 0.33, 1.2, P, col, em, FAB, WEAR.canopy);
+      for (let k = 0; k < 8; k++) { const an = k * Math.PI / 4; this.seg(R[0] - 0.05, ty + 0.14, R[2] - 0.08, R[0] - 0.05 + Math.cos(an) * 0.6, ty - 0.14, R[2] - 0.08 + Math.sin(an) * 0.6, 0.008, P, [0.03, 0.03, 0.03], 0, ARM, CYL); }
     }
   }
 
@@ -1753,7 +1788,7 @@ export class Scene {
       put(1.9, 0.59, 1.34, 0.06, 0.06, 0.02, E, col, 1.5 * lamp);
     } else {
       // A double service door hinged at the jambs; it swings into the building, faster when shoved.
-      const k = s === 'open' ? smoothstep(0, 1, clamp(since / (st.by === 'enemy' ? 0.22 : 0.45), 0, 1)) : 0, ang = k * 1.45;
+      const k = s === 'open' ? smoothstep(0, 1, clamp(since / (st.by === 'enemy' ? 0.22 : 0.45), 0, 1)) : st.closeT !== undefined ? 1 - smoothstep(0, .32, raid.time-st.closeT) : 0, ang = k * 1.45;
       for (const side of [-1, 1]) {
         const la = -side * Math.cos(ang), lo = -Math.sin(ang);
         const dx = ux * la + nx * lo, dz = uz * la + nz * lo, yaw = Math.atan2(-dz, dx);
@@ -1930,10 +1965,20 @@ export class Scene {
     return clamp((this.time - t0) / 0.55, 0, 1);
   }
 
+  bindRaid(raid) {
+    if (this.animRaid === raid) return;
+    this.animRaid = raid;
+    this.openAt.clear();
+    this.fieldFx.live.length = 0;
+    this.fx = new Impacts(this);
+    this.fx.raid = raid;
+    this.world = raid.world;
+  }
+
   build(raid, input, dt, aspect) {
     this.counts.fill(0); this.ns = 0; this.nx = 0;
     this.time += dt;
-    if (this.animRaid !== raid) { this.animRaid = raid; this.openAt.clear(); }
+    this.bindRaid(raid);
     this.raidRef = raid;
     this.recoil = Math.max(0, this.recoil - dt * 9);
     const t = this.time, w = raid.world, p = raid.player, c = this.cam;
@@ -2003,6 +2048,11 @@ export class Scene {
       }
     }
     for (const e of w.extractions) { if (!e) continue; const st = raid.poi[e.id]; if (st.known && Math.hypot(e.x - fx, e.z - fz) < 900) { onFloor(e.x, e.z); this.drawPoi(e, st, t); } }
+    if (!raid.cars) for (const st of raid.cabins || []) {
+      const v=st.v, d2=(v.x-fx)**2+(v.z-fz)**2;
+      if (d2>115**2) continue;
+      onFloor(v.x,v.z); drawCabinDoor(this,v,parkedDoorFrame(raid,st),d2<42**2);
+    }
     this.drawJobs(raid, t, dt, onFloor);
     this.drawEvents(raid, t, onFloor);
     this.drawOrders(raid, t, onFloor);
@@ -2112,20 +2162,24 @@ export class Scene {
           if (steady) this.lane(L.x, L.z, L.ux, L.uz, L.len, L.hw, [1, 1, 1], 1.8, 0, 0.09);
           continue;
         }
-        this.ring(a.x, a.z, a.r, col, 2.8 + last * 2, 0.92, 0.1, a.half || 0, a.angle || 0);
-        this.ring(a.x, a.z, a.r * life, [col[0] + last, col[1] + last, col[2] + last], 1.3, 0.0, 0.38, a.half || 0, a.angle || 0);
+        const gain = 2.2 + last;
+        this.sprite(a.x,.085,a.z,a.r,(col[0]+last)*gain,(col[1]+last)*gain,(col[2]+last)*gain,FX.tell,life,0,a.angle || 0,a.half || 0);
         if (steady) this.ring(a.x, a.z, a.r, [1, 1, 1], 2.4, 0.95, 0, a.half || 0, a.angle || 0, 0.09);
       } else if (a.kind === 'cloud') {
         const col = a.col, fade = Math.min(1, (a.life - a.t) * 2, a.t * 4);
         this.ring(a.x, a.z, a.r, col, 0.8 * fade, 0.93, 0.1);
         for (let k = 0; k < 6; k++) {
           const an = k * 1.05 + t * 0.4 + a.id, rr = a.r * 0.55 * (0.4 + 0.6 * hash2(a.id, k));
-          this.glow(a.x + Math.cos(an) * rr, 1.0 + 0.5 * Math.sin(t + k), a.z + Math.sin(an) * rr, a.r * 0.7, col, 0.16 * fade);
+          const ink=.5*fade;
+          this.sprite(a.x+Math.cos(an)*rr,.7+.43*Math.sin(t+k),a.z+Math.sin(an)*rr,a.r*.57,col[0]*ink,col[1]*ink,col[2]*ink,FX.vapor,t*.23,a.id+k);
         }
       } else {
         const col = a.col, fade = Math.min(1, (a.life - a.t) * 2);
         this.ring(a.x, a.z, a.r, col, 1.0 * fade, 0.9, 0.22);
-        if (a.kind === 'fire') this.glow(a.x, 0.5, a.z, a.r * 1.4, col, 0.5 * fade);
+        if (a.kind === 'fire') for (let j=0;j<4;j++) {
+          const u=(a.t*.95+j*.25)%1, ang=j*2.4+a.id, k=(1-u)*fade;
+          this.sprite(a.x+Math.cos(ang)*a.r*.45,.27+u*.9,a.z+Math.sin(ang)*a.r*.45,a.r*(.35+.23*u),col[0]*k,col[1]*k,col[2]*k,FX.flash,u,j+a.id);
+        }
       }
     }
     this.by = 0;
@@ -2183,7 +2237,13 @@ export class Scene {
       this.sprite(Pt.x[i], Pt.y[i], Pt.z[i], Pt.size[i] * (0.5 + f), Pt.r[i] * f * 2.2, Pt.g[i] * f * 2.2, Pt.b[i] * f * 2.2, 0);
     }
     this.by = 0;
-    this.fx.update(raid, dt, t);
+    this.fx.update(raid, dt);
+    this.fieldFx.draw(this, dt, raid);
+    const wave = raid.scanFx;
+    if (wave && wave.t < .85) {
+      const k = Math.min(1, (.85-wave.t)*5);
+      this.sprite(wave.x,this.gy(wave.x,wave.z)+.24,wave.z,Math.max(.3,Math.min(1,wave.t/.7)*SCAN_RANGE),1.4*k,.32*k,1.3*k,FX.scan);
+    }
 
     this.extra.length = 0;
     if (!w.annex) this.drawAmbience(w, t, fx, fz, nl);
@@ -2292,7 +2352,7 @@ export class Scene {
     // Bloom eases off (doc 43) but still rises as the shops light up through the night.
     post[0] = lerp(0.34, 0.46, nl) * (this.opts.bloom ?? 1); post[1] = 1.15; post[2] = this.damageFlash + low; post[3] = t;
     this.hitPulse = Math.max(0, this.hitPulse - dt * 5);
-    post[4] = 1.25; post[5] = 0.012 + this.hitPulse * 0.05; post[6] = this.healFlash; post[7] = sf && sf.t < 1 ? (1 - sf.t) * 0.5 : 0;
+    post[4] = 1.25; post[5] = 0.012 + this.hitPulse * 0.05; post[6] = this.healFlash; post[7] = sf && sf.t < 1 ? (1 - sf.t) * 0.18 : 0;
     // Depth of field: focus on the operator from above, on the aim point over the shoulder.
     const fd = c.free ? Math.hypot(c.ex - p.x, c.ey - 1.2 - pY, c.ez - p.z) : c.shoulder ? Math.max(8, Math.hypot(c.ex - input.aimX, c.ey - (Number.isFinite(input.aimY) ? input.aimY : 1.2 + this.gy(input.aimX, input.aimZ)), c.ez - input.aimZ)) : Math.hypot(c.ex - fx, c.ey - 1 - this.py, c.ez - fz);
     post[8] = fd; post[9] = this.opts.dof ? (c.free ? 1.6 : c.shoulder ? 0.55 + (input.aimHeld ? 0.5 : 0) : 0.5) : 0; post[10] = 0.35; post[11] = this.hitPulse;

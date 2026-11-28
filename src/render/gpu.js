@@ -1,3 +1,5 @@
+import { appendCoachwork } from './coachwork.js';
+import { appendWardrobe } from './wardrobe.js';
 // WebGPU renderer: a shadow pass from the key light, one HDR scene pass (4x MSAA) that also
 // writes a surface buffer, screen-space occlusion, reflections and haze folded into the
 // frame, then a bloom mip chain and a tone-mapped composite. The renderer only reads
@@ -82,6 +84,8 @@ function buildMeshes() {
   tri(E, D, C, sn, sn, sn); tri(E, C, F, sn, sn, sn);
   tri(A, D, E, [-1, 0, 0], [-1, 0, 0], [-1, 0, 0]); tri(B, F, C, [1, 0, 0], [1, 0, 0], [1, 0, 0]);
   end(s);
+  appendCoachwork(out, ranges);
+  appendWardrobe(out, ranges);
   return { data: new Float32Array(out), ranges };
 }
 
@@ -231,13 +235,14 @@ export class Renderer {
       primitive: { topology: 'triangle-list' },
       depthStencil: depth(false, 'always'),
     });
+    const particles = { color: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' }, alpha: additive.alpha };
     this.spritePipe = d.createRenderPipeline({
       label: 'sprite', layout: sceneLayout, multisample: ms,
       vertex: {
         module: mSprite, entryPoint: 'vs',
         buffers: [{ arrayStride: SPRITE_FLOATS * 4, stepMode: 'instance', attributes: [0, 1, 2].map((i) => ({ shaderLocation: i, offset: i * 16, format: 'float32x4' })) }],
       },
-      fragment: { module: mSprite, entryPoint: 'fs', targets: [{ format: HDR, blend: additive }, noSurf] },
+      fragment: { module: mSprite, entryPoint: 'fs', targets: [{ format: HDR, blend: particles }, noSurf] },
       primitive: { topology: 'triangle-list', cullMode: 'none' },
       depthStencil: depth(false, 'less-equal'),
     });
@@ -499,7 +504,7 @@ export class Renderer {
   drawDynamic(pass, frame) {
     let draws = 0;
     pass.setVertexBuffer(1, this.dynBuf);
-    for (let s = 0; s < SHAPE_COUNT; s++) {
+    for (let s = 0; s < frame.counts.length; s++) {
       const n = frame.counts[s];
       if (!n) continue;
       const [first, count] = this.meshRanges[s];
@@ -523,8 +528,8 @@ export class Renderer {
     q.writeBuffer(this.fxBuf, 0, fx);
     // Pack the per-shape buckets and the x-ray list into one buffer.
     let off = 0, total = 0;
-    frame.offsets = frame.offsets || new Array(SHAPE_COUNT).fill(0);
-    for (let s = 0; s < SHAPE_COUNT; s++) {
+    frame.offsets = frame.offsets || new Array(frame.counts.length).fill(0);
+    for (let s = 0; s < frame.counts.length; s++) {
       const n = Math.min(frame.counts[s], MAX_DYN - off - 64);
       frame.counts[s] = Math.max(0, n);
       frame.offsets[s] = off;

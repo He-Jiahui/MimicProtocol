@@ -119,3 +119,19 @@ test('scene: route chevrons run along the stretch ahead, and a bar marks where i
   const f = frame(scene, raid);
   assert.equal(litAt(f, ROUTE_STOP).length + litAt(f, ROUTE_COL).length, 0, 'nothing once dismissed');
 });
+
+test('an airborne burst stays at contact height and a brief muzzle survives a slow display frame', async () => {
+  const { FX } = await import('../src/render/vfx.js');
+  const raid = new Raid({ world: city, seed: 13, mode: 'sandbox' });
+  const s = new Scene(stub()), {x, z} = raid.player;
+  s.bindRaid(raid);
+  s.handleEvents([{t:'muzzle', x:x+1, z}, {t:'explode', x:x+4, y:8, z, r:3, col:[1,.6,.2]}]);
+  const sprites = (f, kind) => Array.from({length:f.spriteCount}, (_,i) => f.sprites.subarray(i*12,i*12+12)).filter(q => q[7]===kind);
+  let f=frame(s,raid,.1);
+  assert.ok(sprites(f,FX.jet).some(q=>Math.abs(q[0]-x-1)<1e-4));
+  assert.ok(sprites(f,FX.flash).length>0 && sprites(f,FX.flash).every(q=>q[1]>=8));
+  f=frame(s,raid,.1);
+  assert.equal(sprites(f,FX.jet).length,0,'no stuck muzzle on the next slow frame');
+  f=frame(s,new Raid({world:city,seed:19,mode:'sandbox'}));
+  assert.equal(sprites(f,FX.flash).length,0,'a new raid does not inherit smoke from the last one');
+});

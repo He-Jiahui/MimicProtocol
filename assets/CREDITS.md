@@ -103,3 +103,9 @@ Surface pairs are 256 × 256 repeating tiles. Colour maps modulate the mesh tint
 ## Interface icons drawn for this project
 
 `ui/gear.svg` is an original vector sheet drawn by hand for this project (worn slots, field pack, insurance drones, aptitudes, key, descent line, repair, sealed parcel). It derives from no other work and needs no attribution.
+
+## Field effects, clothing and parked cabins (2026-11-28)
+
+The field effects, garment and face meshes, hinged cabin panels, tree branchlets and bed rims are original procedural work for DarkSignal. No effect pack, animation clip or third-party character model is included. The impact scar reuses the packed roughness of **Painted Plaster Wall**, Amal Kumar, [Poly Haven](https://polyhaven.com/a/painted_plaster_wall), [CC0 1.0](https://polyhaven.com/license); see the plaster source files above. The planting, fabric, ceramic, enamel and cab-glass maps retain their existing credits and terms above.
+
+`textures/meridian/courier-face.webp` is an original, opaque face plate made for DarkSignal with `gpt-image-2` via Niuma. It is a 256 px reduction of the returned 1254 px image (1024 px requested), projected over the front of the sculpt and graded by the actor's skin tone. It depicts no named person. It is generated project art, not a third-party or CC0 scan.

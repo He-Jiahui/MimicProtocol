@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { generateWorld, INST_FLOATS, SHAPE, MAT } from '../src/sim/world.js';
 import { NO_CUT } from '../src/sim/emit.js';
 import { Raid } from '../src/sim/raid.js';
+import { FX } from '../src/render/vfx.js';
 import { Scene } from '../src/render/scene.js';
 import { GO } from '../src/render/shaders.js';
 import { buildCover, shelterAt } from '../src/render/cover.js';
@@ -76,7 +77,7 @@ test('height render: bodies, rings and the cut-away follow the operator\'s floor
   assert.ok(near > 50, 'the operator, the walker and the pickup were drawn');
   // Floor rings (the telegraph) lie on the terrace too.
   let rings = 0;
-  for (let i = 0; i < f.spriteCount; i++) { const o = i * 12; if (f.sprites[o + 7] === 1 && Math.hypot(f.sprites[o] - e.x, f.sprites[o + 2] - e.z) < 0.1) { rings++; assert.ok(f.sprites[o + 1] > 4 && f.sprites[o + 1] < 4.3); } }
+  for (let i = 0; i < f.spriteCount; i++) { const o = i * 12; if (f.sprites[o + 7] === FX.tell && Math.hypot(f.sprites[o] - e.x, f.sprites[o + 2] - e.z) < 0.1) { rings++; assert.ok(f.sprites[o + 1] > 4 && f.sprites[o + 1] < 4.3); } }
   assert.ok(rings > 0, 'the telegraph ring is drawn');
   // The contact shadows carry the floor: strength + 4 x (4 m in 0.25 m units).
   assert.ok(Math.abs(g[GO.blobs + 3] - (0.6 + 64)) < 1e-4);

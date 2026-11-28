@@ -84,7 +84,7 @@ test('a district raid has solid forked trees, rooted courtyard planting and boun
     };
   const [, count] = VegetationPass.prototype.draw.call({ buffer: {}, planting: city.planting }, pass, 85, 449);
   assert.ok(count > 100 && count < all.length && draws.length <= 2 * n, 'nearby rows share draws');
-  assert.ok(draws.every(([vertices, length, , first]) => vertices === (first < starts[n*n] ? 18 : 12) && length > 0 && first + length <= all.length));
+  assert.ok(draws.every(([vertices, length, , first]) => vertices === (first < starts[n*n] ? 36 : 24) && length > 0 && first + length <= all.length));
 });
 
 test('wild tufts respect the whole footprint across paths, water, obstacles and floor steps', () => {

@@ -45,6 +45,12 @@ export function plantTree(w, x, y, z, h, seed, spread = 0.3, twist = 0, fork = 0
   const base = [x, y, z],
     knee = [x + Math.cos(a) * h * 0.021, y + h * 0.16, z + Math.sin(a) * h * 0.021];
   const joint = [x + Math.cos(a + 0.4) * h * 0.047, y + h * fork, z + Math.sin(a + 0.4) * h * 0.047];
+  // Shallow root buttresses flare into the bed, distinct from the straight upper bark.
+  for (let j=0;j<4;j++) {
+    const turn=a+j*1.57+.17*Math.sin(j*3+a), reach=Math.min(.39,h*.069);
+    limb(w,[x+Math.cos(turn)*reach,y+.018,z+Math.sin(turn)*reach],
+      [x+Math.cos(turn)*h*.017,y+h*.084,z+Math.sin(turn)*h*.017],h*.018,h*.039,bark);
+  }
   limb(w, base, knee, h * 0.078, h * 0.052, bark);
   limb(w, knee, joint, h * 0.054, h * 0.039, bark);
   const spray = (b, width, height, angle) => patch(w, PLANT.LEAF, ...b, width, height, angle, r.range(0.78, 1.18));
@@ -58,6 +64,12 @@ export function plantTree(w, x, y, z, h, seed, spread = 0.3, twist = 0, fork = 0
       start = joint.map((v, k) => v + (leader[k] - v) * f);
     const elbow = [start[0] + Math.cos(t) * reach * 0.55, start[1] + h * 0.115, start[2] + Math.sin(t) * reach * 0.55];
     limb(w, start, elbow, h * 0.03, h * 0.019, bark);
+    // A subordinate lateral hangs below each fork. It carries a shorter spray, so
+    // the four boughs overlap without filling the gaps with solid canopy geometry.
+    const lowTurn=t+1.17;
+    const spur=[elbow[0]+Math.cos(lowTurn)*reach*.49,elbow[1]+h*(.025+.017*Math.cos(t)),elbow[2]+Math.sin(lowTurn)*reach*.49];
+    limb(w,elbow,spur,h*.016,h*.005,bark);
+    patch(w,PLANT.LEAF,...spur,reach*1.02,h*.19,lowTurn,.83+.13*Math.sin(t));
     for (const side of [-1, 1]) {
       const heading = t + side * r.range(0.38, 0.88),
         b = [
@@ -75,6 +87,12 @@ export function plantTree(w, x, y, z, h, seed, spread = 0.3, twist = 0, fork = 0
 // Small exposed beds sit inside the existing tree cell / pier footprint; adjacent paving stays intact.
 export function treeBed(w, x, y, z, size = 0.96) {
   box(w, x, y + 0.025, z, size, 0.05, size, MAT.PLAIN, [0.2, 0.19, 0.18], 0, SUB.PLANTER);
+  // A recessed mulch tray with real kerbs catches a thin wet highlight at grazing angles.
+  const rim=[.25,.235,.205], half=size*.5-.026;
+  for(const k of [-1,1]) {
+    box(w,x+k*half,y+.052,z,.052,.09,size,MAT.PLAIN,rim,0,SUB.WALL);
+    box(w,x,y+.052,z+k*half,size-.104,.09,.052,MAT.PLAIN,rim,0,SUB.WALL);
+  }
   for (const side of [-1, 1])
     patch(
       w,
