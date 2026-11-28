@@ -92,8 +92,41 @@ export function streetInterior(w, rng, foot, sides, h, col, style, K) {
   return { kind: workshop ? 'workshop' : 'shopGallery', foot, entry, upper: at(2.5, back + 1.5) };
 }
 
+// Four faces of a single shaft. Intermediate floors have separate up and down
+// call plates; arriving at the return plate makes the reverse trip easy to find.
+function hotelLift(w, F, addPoi) {
+  const { at, solid, panel } = room(w, F);
+  solid(8, 10, 11, 14, 0, 27, MAT.PLAIN, steel, SUB.METAL);
+  const floors = [0, 12, 18, 24];
+  const faces = [ [at(9.5, 9.4)], [at(7.4, 10.7), at(7.4, 13.3)],
+    [at(8.6, 14.6), at(10.4, 14.6)], [at(11.6, 11.5)] ];
+  for (const [a, b] of [[0, 1], [1, 2], [2, 3]]) {
+    const low = faces[a].at(-1), high = faces[b][0];
+    if ([low, high].some(p => w.zoneAt(p.x, p.z) === 0)) continue;
+    for (const [p, to, y, dest] of [[low, high, floors[a], floors[b]], [high, low, floors[b], floors[a]]]) {
+      addPoi(w, 'lift', p.x, p.z, { up: dest > y, to, dest });
+    }
+  }
+  for (const [u, v, du, dv, y] of [[8.5, 9.94, 2, 0.08, 0], [7.94, 10.2, 0.08, 3.6, 12],
+    [8.12, 13.98, 2.76, 0.08, 18], [10.98, 10.2, 0.08, 2.6, 24]]) {
+    panel(u, v, u + du, v + dv, y, y + 2.4, MAT.GLOSS, tile);
+    panel(u - 0.02, v - 0.02, u + du + 0.02, v + dv + 0.02, y + 2.4, y + 2.53, MAT.EMISSIVE, ice, 2);
+  }
+}
+
+// The occupied grid cell and the framed opening use the same bounds. Other bays
+// are laminated glass with a solid wall behind them. The upper exit faces the street.
+function hotelPane(w, F, u, v, du, dv, y, ceiling) {
+  const { at, panel, floor } = room(w, F), p = at(u + 0.5, v + 0.5), out = at(u + 0.5 + du, v + 0.5 + dv);
+  const cell = Math.floor(p.z) * w.size + Math.floor(p.x);
+  floor(u, v, u + 1, v + 1, y); w.grid[cell] = 1;
+  panel(u, v, u + 1, v + 1, y + 2.9, ceiling, MAT.PLAIN, steel);
+  const win = { id: w.windows.length, ...p, y, cell, nx: out.x - p.x, nz: out.z - p.z, horiz: out.x === p.x, block: w.blockIndex(p.x, p.z) };
+  w.windows.push(win); return win;
+}
+
 export function hotelTowers(w, rng, L, K) {
-  const lot = lotFrame(L.x0, L.z0, L.x1, L.z1, L.side), tw = 14, gap = 8;
+  const lot = lotFrame(L.x0, L.z0, L.x1, L.z1, L.side), tw = 16, gap = 8;
   const left = Math.floor((lot.W - 2 * tw - gap) / 2), front = 2, bridgeV = 31;
   w.paint(...lot.rect(0, 0, lot.W, lot.D), SURF.PLAZA);
   const towers = [];
@@ -103,16 +136,16 @@ export function hotelTowers(w, rng, L, K) {
     // Mirror one wing so both stairs and both lounge doors face the service court.
     const F = n ? frame : { ...frame, pt: (u, v) => frame.pt(tw - u, v), rect: (a, b, c, d) => frame.rect(tw - c, b, tw - a, d) };
     const { at, panel, solid, floor, stair, sill, lamp } = room(w, F);
-    const h = n ? 54 : 72, upper = 12, ceiling = upper + 3.6, facade = n ? [0.095, 0.125, 0.14] : [0.13, 0.145, 0.16];
+    const h = n ? 54 : 72, upper = 12, ceiling = 27.6, facade = n ? [0.095, 0.125, 0.14] : [0.13, 0.145, 0.16];
     const wall = (u0, v0, u1, v1) => solid(u0, v0, u1, v1, 0, ceiling, MAT.PLAIN, facade);
     w.paint(...foot, SURF.FLOOR);
-    wall(0, 0, 5, 1); wall(9, 0, tw, 1); panel(5, 0, 9, 1, 3.6, ceiling, MAT.PLAIN, facade);
+    wall(0, 0, 5, 1); wall(9, 0, 13, 1); wall(14, 0, tw, 1); panel(5, 0, 9, 1, 3.6, ceiling, MAT.PLAIN, facade);
     for (const u of [0, tw - 1]) {
       if (u === 0) {
         wall(u, 1, u + 1, 14); floor(u, 14, u + 1, 17, 6);
         wall(u, 17, u + 1, bridgeV); floor(u, bridgeV, u + 1, bridgeV + 4, upper);
         wall(u, bridgeV + 4, u + 1, 36);
-      } else wall(u, 1, u + 1, 36);
+      } else { wall(u, 1, u + 1, 16); wall(u, 17, u + 1, 36); }
     }
     wall(1, 35, 6, 36); wall(10, 35, tw - 1, 36);
     // A lit street portico and a setback crown over the public floors.
@@ -125,11 +158,42 @@ export function hotelTowers(w, rng, L, K) {
     // Two public flights, a half landing overlooking reception, then the sky lounge.
     stair(1, 2, 4, 14, 0, 6); floor(1, 14, 7, 17, 6); stair(1, 17, 4, 29, 6, upper);
     floor(1, 29, tw - 1, 35, upper); floor(6, 35, 10, 36, upper);
-    lift(w, F, 9, 29, upper, K.addPoi);
-    // Brass inlays lead from the portico past reception to the two-faced lift shaft.
-    for (const u of [6.1, 8.8]) panel(u, 1, u + 0.07, 27, 0.009, 0.025, MAT.PLAIN, brass, 0, SUB.METAL);
-    solid(9, 8, 12, 9, 0, 1.1, MAT.PLAIN, stone, SUB.TILE, 2);
-    panel(8.9, 7.9, 12.1, 9.1, 1.1, 1.18, MAT.GLOSS, brass);
+    // Two return flights up the outer wing. The +18 m linen exchange wraps
+    // around the stair foot; the +24 m rigging room overlooks the portico.
+    stair(10, 17, 13, 29, 18, 12); floor(8, 14, 15, 17, 18);
+    stair(13, 4, 15, 16, 24, 18); floor(9, 1, 15, 4, 24);
+    floor(11, 4, 13, 14, 24); floor(6, 10, 8, 29, upper);
+    hotelLift(w, F, K.addPoi);
+    const midWindow = hotelPane(w, F, 15, 16, 1, 0, 18, ceiling);
+    const highWindow = hotelPane(w, F, 13, 0, 0, -1, 24, ceiling);
+    // Fixed curtain-wall bays break up the street elevation. Only the narrow
+    // amber-tabbed openings are rescue glazing; leave their entire throat clear.
+    for (const y of [6, 12, 18, 24]) {
+      for (const u of [1, 5, 9, 13]) {
+        if (u === 13 && y === 24) continue;
+        panel(u, -0.06, u + 2.6, 0, y + 0.72, y + 2.66, MAT.GLOSS, steel);
+        panel(u, -0.10, u + 2.6, -0.06, y + 0.66, y + 0.74, MAT.PLAIN, brass, 0, SUB.METAL);
+      }
+      for (const v of [2, 8, 18, 24, 30]) panel(tw, v, tw + 0.06, v + 3.8, y + 0.72, y + 2.66, MAT.GLOSS, steel);
+    }
+    // A coiling bench below the fixed glass and folded linen on the exchange shelves.
+    solid(10, 1, 12, 2, 24, 24.82, MAT.PLAIN, steel, SUB.METAL, 2);
+    panel(10, 1, 12, 1.94, 24.82, 24.9, MAT.PLAIN, brass, 0, SUB.TIMBER);
+    for (const u of [10.4, 11, 11.6]) panel(u - 0.16, 1.2, u + 0.16, 1.62, 24.90, 25.08, MAT.PLAIN, tile, 0, SUB.FABRIC);
+    panel(8, 16, 9, 16.55, 20.1, 20.18, MAT.PLAIN, steel, 0, SUB.METAL);
+    for (const y of [20.18, 20.31, 20.44]) panel(8.12, 16.08, 8.85, 16.5, y, y + 0.1, MAT.PLAIN, tile, 0, SUB.FABRIC);
+    // Fixed glazing and a brass rail flank the marked rescue pane.
+    panel(9.2, 0.98, 12.6, 1.06, 24.7, 26.7, MAT.GLOSS, tile);
+    panel(9.2, 1.06, 12.6, 1.09, 25.6, 25.66, MAT.PLAIN, brass);
+    for (const [u, v, y] of [[11.5, 28.6, 12], [12.5, 16.6, 18], [13.5, 2.5, 24]]) lamp(u, v, y + 2.6, amber, 9);
+    const bin = (u, v, kind, extra = {}) => { const p = at(u, v); return w.addContainer(p.x, p.z, kind, true, { yaw: F.yawIn, ...extra }); };
+    bin(4.5, 6.5, 'locker', { office: true });
+    bin(8.5, 16.5, 'reelBox'); bin(12.5, 14.5, 'locker');
+    bin(9.5, 1.5, 'reelBox'); bin(9.5, 3.5, 'locker', { staffLock: true });
+    bin(12.5, 8.5, 'braceKit');
+    const loose = [at(4.5, 8.5), at(11.5, 15.5), at(11.5, 2.5)];
+    // Reception stays clear of the public stair and the ground-floor call plate.
+    panel(4.1, 4, 4.17, 9, 0.01, 0.03, MAT.PLAIN, brass, 0, SUB.METAL);
     panel(2.15, 34.90, 4.85, 35.01, upper + 1.25, upper + 2.15, MAT.SIGN, amber, 1.2, rng.float());
     solid(2, 34, 5, 35, upper, upper + 0.5, MAT.PLAIN, brass, SUB.FABRIC, 2);
     panel(2, 34.7, 5, 35, upper + 0.5, upper + 0.94, MAT.PLAIN, brass, 0, SUB.FABRIC);
@@ -138,7 +202,7 @@ export function hotelTowers(w, rng, L, K) {
     sill(6, 35, 10, 36); floor(5, 36, 11, 40, 6); sill(6, 39, 10, 40);
     for (const u of [5, 10.9]) panel(u, 36, u + 0.1, 40, 6, 7, MAT.PLAIN, steel, 0, SUB.BARS);
     const tower = { kind: 'hotel', foot, entry: at(7, 0.5), upper: at(5.5, 32.5),
-      escape: at(8, 34.5), roof: at(8, 37.5), street: at(8, 42), stairFoot: at(2.5, 1.5) };
+      midWindow, highWindow, loose, escape: at(8, 34.5), roof: at(8, 37.5), street: at(8, 42), stairFoot: at(2.5, 1.5) };
     towers.push(tower); w.buildings.push(tower);
   }
   const bridges = [hotelSpan(w, lot, left + tw, front + 14, gap, 3, 6),

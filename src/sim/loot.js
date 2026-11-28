@@ -40,13 +40,21 @@ export function rollStrength(item) {
   return sum / item.affixes.length;
 }
 
+// Start weights for field finds: each six metres is one public floor band. A
+// small mezzanine counts once. Only elevated secure stock gets the extra band.
+export function floorGrade(height, { office = false, secure = false } = {}) {
+  const floor = Math.max(0, Math.min(4, Math.ceil(height / 6)));
+  return office ? 0 : floor + (secure && floor > 0 ? 1 : 0);
+}
+
 // source: 'container' | 'mimic' | 'elite' | 'boss'
-export function rollGear(rng, { tier = 1, zone = 1, nl = 0, source = 'container', slot = null, rarity = null, boss = false } = {}) {
-  const ilvl = 10 * tier + 2 * zone + Math.floor(5 * nl) + (boss ? 3 : 0);
+export function rollGear(rng, { tier = 1, zone = 1, nl = 0, source = 'container', slot = null, rarity = null, boss = false, grade = 0 } = {}) {
+  const ilvl = 10 * tier + 2 * zone + Math.floor(5 * nl) + (boss ? 3 : 0) + grade * 2;
   if (rarity === null) {
     const w = DROP_TABLES[source].slice();
     const rare = TIERS[tier].rare;
-    for (let i = 2; i < w.length; i++) w[i] *= rare;
+    w[1] *= 1 + 0.15 * grade;
+    for (let i = 2; i < w.length; i++) w[i] *= rare * (1 + 0.45 * grade);
     rarity = rng.weighted(w);
     // Bosses roll Legendary separately (doc 23, section 3).
     if (boss && rng.chance(0.06 * rare)) rarity = 4;
@@ -166,10 +174,11 @@ export function rollRunItem(rng, Q, minRarity = 0, exclude = null) {
 }
 
 // names: limit the roll to the sellables a kind of container holds (containers.js).
-export function rollSellable(rng, zone, lootMul = 1, names = null) {
+export function rollSellable(rng, zone, lootMul = 1, names = null, grade = 0) {
   const list = names ? SELLABLES.filter((s) => names.includes(s.name)) : SELLABLES;
   // Deeper zones weight the list toward the valuable end.
-  const bias = Math.min(list.length - 1, Math.floor(Math.pow(rng.float(), Math.max(0.45, 1.5 - zone * 0.28)) * list.length));
-  const base = list[bias];
+  const pick = () => list[Math.min(list.length - 1, Math.floor(Math.pow(rng.float(), Math.max(0.45, 1.5 - zone * 0.28)) * list.length))];
+  let base = pick();
+  if (grade && rng.chance(0.08 * grade)) { const other = pick(); if (other.value > base.value) base = other; }
   return { uid: uid(rng), kind: 'loot', name: base.name, value: Math.round(base.value * (0.8 + 0.1 * zone) * lootMul) };
 }

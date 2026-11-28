@@ -32,7 +32,7 @@ const SIZE = BLOCKS * BLOCK;
 const INSERT_X = Math.round(SIZE / 2), INSERT_Z = SIZE - 60;
 
 // ---- Height (doc 64 Package 8, doc 29) ----
-// One floor per cell in 0.25 m units, -8 m to +12 m. A step of 0.5 m or less between
+// One floor per cell in 0.25 m units, -8 m to +24 m. A step of 0.5 m or less between
 // neighbouring cells is walkable both ways; a taller edge is a wall from below and, from
 // above, impassable except off an authored one-way drop cell. Falls: 15% of maximum health
 // up to 4 m, 40% up to 8 m, lethal beyond (start). Network streets and bridges stay at 0.
@@ -990,7 +990,7 @@ function addBuilding(w, rng, x0, z0, x1, z1, style, big, allowGallery = true, fo
     if (Math.hypot(sx - doorX, sz - doorZ) < 5) continue;
     const cx = Math.floor(sx) + 0.5, cz = Math.floor(sz) + 0.5;
     if (w.cell(cx, cz) !== 0) continue;
-    addContainer(w, cx, cz, smallKind(kr, use, rng.chance(0.5) ? 'locker' : 'crate'), true, { yaw: kr.float() * 6.283 });
+    addContainer(w, cx, cz, smallKind(kr, use, rng.chance(0.5) ? 'locker' : 'crate'), true, { yaw: kr.float() * 6.283, office: use === 'office' });
     count--;
   }
   D.dressInterior(w, rng, x0, z0, x1, z1, use, place);
@@ -1718,7 +1718,8 @@ export function generateWorld(seed, opts = {}) {
   addCanalAndRail(w, net, rng.fork('rail'));
   addPerimeter(w, rng.fork('perimeter'));
   // Railings along the top of the quay walls, wherever the street meets them in the open.
-  HT.parapets(w, net.canalX - QUAY_OUT - MARKET_W - 2, 0, net.canalX + QUAY_OUT + 2, w.size);
+  const hotel = w.scenes.find(s => s.kind === 'hotel');
+  HT.parapets(w, net.canalX - QUAY_OUT - MARKET_W - 2, 0, net.canalX + QUAY_OUT + 2, w.size, hotel?.towers.map(t => t.foot));
   w.resolveCircle(w.insertion, 1);
   if (w.pocket) { placeDispatch(w, rng.fork('crossing')); markRoutes(w); }
   return finalize(w, rng.fork('ped'));

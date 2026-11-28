@@ -1523,11 +1523,11 @@ export class Scene {
       const yaw = c.yaw || 0, fx = Math.sin(yaw), fz = Math.cos(yaw);
       this.box(c.x, 0.72, c.z, 0.7, 1.44, 0.75, yaw, MAT.ENAMEL, [0.32, 0.33, 0.29]);
       for (let q = 0; q < 4; q++) { const out = opened && q === 3 ? 0.45 : 0; this.box(c.x + fx * (0.38 + out / 2), 0.2 + q * 0.34, c.z + fz * (0.38 + out / 2), 0.62, 0.3, 0.02 + out, yaw, P, [0.26, 0.27, 0.24], 0, ARM); this.box(c.x + fx * (0.4 + out), 0.28 + q * 0.34, c.z + fz * (0.4 + out), 0.16, 0.03, 0.03, yaw, P, [0.6, 0.6, 0.62], 0, ARM); }
-    } else if (c.kind === 'evac') {
+    } else if (['evac', 'reelBox', 'braceKit'].includes(c.kind)) {
       // A red evacuation cabinet on the wall: a glass front over a coiled descent line.
       top = 1.9;
       const yaw = c.yaw || 0, fx = Math.sin(yaw), fz = Math.cos(yaw);
-      this.box(c.x, 1.2, c.z, 0.8, 1.4, 0.35, yaw, MAT.ENAMEL, [0.55, 0.06, 0.05]);
+      this.box(c.x, 1.2, c.z, 0.8, 1.4, 0.35, yaw, MAT.ENAMEL, c.kind === 'reelBox' ? [0.57, 0.29, 0.06] : c.kind === 'braceKit' ? [0.1, 0.38, 0.32] : [0.55, 0.06, 0.05]);
       if (!opened) this.box(c.x, 1.0, c.z, 0.36, 0.36, 0.2, yaw, P, [0.75, 0.6, 0.12], 0, SUB.FABRIC, CYL);
       this.box(c.x + fx * (opened ? 0.45 : 0.18), 1.2, c.z + fz * (opened ? 0.45 : 0.18), opened ? 0.04 : 0.72, 1.3, opened ? 0.7 : 0.02, yaw, MAT.GLOSS, [0.1, 0.13, 0.15]);
       this.box(c.x + fx * 0.19, 1.82, c.z + fz * 0.19, 0.6, 0.12, 0.02, yaw, E, [1, 0.95, 0.85], 2.5);
@@ -1793,6 +1793,8 @@ export class Scene {
     put(0, 0, y0 + H - 0.04, 1.02, 0.08, 1.02, P, frame, 0, ARM);
     for (const s of [-0.48, 0.48]) put(s, 0, y0 + H / 2, 0.06, H, 1.02, P, frame, 0, ARM);
     if (!st.broken) {
+      // Amber rescue tabs on both faces identify frangible glass before it breaks.
+      for (const o of [-0.44, 0.46]) put(0, o, y0 + 1.02, 0.62, 0.12, 0.04, E, [1, 0.59, 0.16], 2);
       put(0, 0.42, y0 + H / 2, 0.9, H - 0.12, 0.03, MAT.GLOSS, [0.07, 0.11, 0.15], 0.1 + 0.05 * Math.sin(t * 0.7 + win.id));
       put(0, 0.44, y0 + H / 2, 0.04, H - 0.12, 0.05, P, frame, 0, ARM);
       put(0, 0.44, y0 + 1.2, 0.9, 0.04, 0.05, P, frame, 0, ARM);
@@ -1958,6 +1960,10 @@ export class Scene {
     const pY = H ? this.sfy(p.x, p.z, p.fy) : 0, onFloor = (x, z) => { this.by = H ? this.gy(x, z) : 0; };
 
     drawCars(this, raid);
+    if (p.air?.reeled) {
+      const a = p.air;
+      this.streak(a.hookX, a.ground + a.m + 0.18, a.hookZ, p.x, pY + 1.25, p.z, 0.055, [0.85, 0.59, 0.31], 0.65);
+    }
     this.by = pY;
     if (!raid.driving) this.drawPlayer(raid, t, input);
     // Enemies in view get full models; the horde beyond it is skipped.

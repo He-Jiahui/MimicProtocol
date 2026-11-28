@@ -3,8 +3,9 @@
 // Crates, lockers and dumpsters keep the general table in raid.openContainer. Every kind
 // can be a Host, and none shows it until a scan does.
 
+import { FALL_KIT } from './height.js';
 import { ZONES } from './data.js';
-import { rollGear, rollSellable } from './loot.js';
+import { rollSellable } from './loot.js';
 import { message } from '../i18n/index.js';
 
 // loot: sell (names from SELLABLES this kind holds), items [min, max] sellables,
@@ -37,6 +38,8 @@ export const CONTAINER_KINDS = {
     label: 'Search the filing cabinet', lockLabel: 'Force the filing cabinet lock', need: 1.4, lockNeed: 2.6,
     loot: { sell: ['Sealed Data Case', 'Corporate Ledger', 'Optics Bundle', 'Sensor Array'], items: [1, 2], gear: 0.3, credits: [0.5, 10, 24], medkit: 0.03 },
   },
+  reelBox: { label: 'Unclip the Spindle Reel', lockLabel: 'Unseal the Spindle Reel box', need: 0.65, lockNeed: 1.2 },
+  braceKit: { label: 'Apply a Wickerbrace Ampoule (30 s)', lockLabel: 'Unseal and apply a Wickerbrace Ampoule (30 s)', need: 0.7, lockNeed: 1.2 },
   // An evacuation cabinet beside an upper window: a clip-on descent line, and the odd first-aid kit.
   evac: {
     label: 'Open the evacuation cabinet', lockLabel: 'Break the evacuation cabinet glass', need: 0.9, lockNeed: 1.6,
@@ -47,6 +50,7 @@ export const CONTAINER_KINDS = {
 // Prompt and search time for raid.findInteract. Time divides by the operator's search rate.
 export function containerPrompt(c, st, rate = 1) {
   const K = CONTAINER_KINDS[c.kind] || {};
+  if (c.staffLock && st.locked && !st.hostKnown) return { need: 2.6 / rate, label: 'Pick the staff rigging locker' };
   return {
     need: (st.locked ? K.lockNeed ?? 2.6 : K.need ?? 1.2) / rate,
     label: st.hostKnown ? 'Search (HOST detected)' : st.locked ? K.lockLabel || 'Pick lock and search' : K.label || 'Search',
@@ -57,13 +61,22 @@ export function containerPrompt(c, st, rate = 1) {
 // taken (doc 61). Returns false for the kinds that use the general table, so
 // raid.openContainer carries on with it.
 export function kindContents(raid, c, st) {
+  if (c.kind === 'reelBox') {
+    raid.player.reels++; raid.toast('Spindle Reel clipped on: press Interact while falling', '#9fe8ff', 'complete');
+    return true;
+  }
+  if (c.kind === 'braceKit') {
+    raid.player.braceUntil = raid.time + FALL_KIT.braceSeconds;
+    raid.toast('Wickerbrace active: 35% less landing damage for 30 s', '#9fe8ff', 'complete');
+    return true;
+  }
   const L = CONTAINER_KINDS[c.kind]?.loot;
   if (!L) return false;
   const rl = raid.rLoot, Z = ZONES[Math.max(c.zone, 0)], rich = c.rich || 1;
   const n = rl.irange(L.items[0], L.items[1]) + (st.host ? 1 : 0) + (st.locked ? 1 : 0);
   let found = n;
-  for (let i = 0; i < n; i++) st.items.push(rollSellable(rl, c.zone, (0.4 + 0.12 * Z.loot) * rich * (raid.lootBoost || 1), L.sell));
-  if (L.gear && rl.chance(L.gear * rich * (st.locked ? 1.6 : 1) * (0.8 + 0.2 * Z.loot))) { found++; st.items.push(rollGear(rl, { tier: raid.tier, zone: c.zone, nl: raid.nl, source: 'container' })); }
+  for (let i = 0; i < n; i++) st.items.push(rollSellable(rl, c.zone, (0.4 + 0.12 * Z.loot) * rich * (raid.lootBoost || 1), L.sell, raid.stockGrade(c, st.locked)));
+  if (L.gear && rl.chance(L.gear * rich * (st.locked ? 1.6 : 1) * (0.8 + 0.2 * Z.loot))) { found++; st.items.push(raid.fieldGear(c, st)); }
   // A clip-on descent line: one drop of up to 12 m that costs nothing (doc 32).
   if (L.line) { found++; raid.player.descentLines = (raid.player.descentLines || 0) + 1; raid.toast('Clip-on descent line: your next drop of up to 12 m costs nothing', '#9fe8ff', 'complete'); raid.emit({ t: 'line' }); }
   if (rl.chance(L.credits[0])) { found++; const cr = raid.addCredits(rl.irange(L.credits[1], L.credits[2]) * (1 + 0.3 * c.zone)); raid.toast(message('+{count} Credits', { count: cr }), '#7fe9ff', 'credits'); }

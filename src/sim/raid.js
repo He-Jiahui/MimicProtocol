@@ -9,7 +9,7 @@ import {
   ENEMY_HP, ENEMY_DMG, ELITE_HP, ELITE_DMG, POCKETS, PACK_CHANCE, BROKER_SHARE, CREDIT_CASH, CARRY_FREE_KG, CHEST,
   LATENTS, DRONE_FIND,
 } from './data.js';
-import { gearStats, rollGear, rollRunItem, rollSellable, worth, publicView, issuePack, packItem, droneCase } from './loot.js';
+import { gearStats, rollGear, floorGrade, rollRunItem, rollSellable, worth, publicView, issuePack, packItem, droneCase } from './loot.js';
 import { footprint, weight, occupancy, mark, fitsAt, findSpot, planFit, loadKg, speedMul } from './pack.js';
 import { castSkill, tickBarrage, witherCloudArea } from './skills.js';
 import { SUMMON_SHOTS, CLASS_RESOURCE, DODGE_REFUND, VENOM_DPS } from './skill-data.js';
@@ -25,13 +25,14 @@ import { gunRaycast } from './gun-cover.js';
 import { flightPass, rosterStrike } from './roster.js';
 import { hunterBrain, assignRole, lurkerTick, flierTick, FLY, CHARGE_SPEED, CHARGE_TIME } from './behave.js';
 import { initCars, drive, carInteract, useCar, DRIVER_FIELD } from './cars.js';
-import { initDoors, updateDoors, doorInteract, completeDoor, takeKey, breakWindow, PASSABLE } from './doors.js';
+import { initDoors, updateDoors, doorInteract, completeDoor, takeKey, breakWindow, shotWindow, PASSABLE } from './doors.js';
 import { containerPrompt, kindContents } from './containers.js';
 import { extractLabel, updateRoute } from './route.js';
 import { OPS, initOrders, updateOrders, ordersOnScan, ordersOnKill, ordersOnOpen, orderInteract, completeOrderInteract, ordersResult } from './contracts.js';
 import { initEvents, updateEvents, eventInteract, completeEventInteract, hasCurse } from './events.js';
 import { JOB_REACH, initJobs, updateJobs, patientTick, jobInteract, completeJobInteract, exitInfo, flareInteract, fireFlare, radioIn, revealJobs } from './jobs.js';
 import { DISTRICTS, CROSSING_SECONDS } from './districts.js';
+import { FALL_KIT } from './height.js';
 import { generateDistrict, STEP, FLOOR_UNIT, FALL_HURT, FALL_SERIOUS, FALL_SHARE } from './world.js';
 import { controlHint, message } from '../i18n/index.js';
 
@@ -103,7 +104,7 @@ export class Raid {
       // Class resources (doc 64, Package 2): Rifleman cells, Blade momentum, Summoner hardware and radio.
       cells: 0, cellProg: 0, cellShots: 0, momentum: 0, momT: 0,
       carried: CLASS_RESOURCE.summoner.carried, recalls: [], radioT: 0, radioMax: 1,
-      inv: [],
+      reels: 0, braceUntil: 0, air: null, inv: [],
     };
     this.initPack(pack);
     initOrders(this, this.pendingOrders);
@@ -140,6 +141,13 @@ export class Raid {
     this.player.hp = this.player.maxHp;
     for (const slot of ['m2', 's', 'r']) this.player.cdMax[slot] = this.skillBuild.slots[slot].params.cd;
     this.fireSkillEvent('start');
+    if (mode === 'raid') {
+      const stock = root.fork('hotel loose finds');
+      for (const b of world.buildings || []) for (const pos of b.loose || []) {
+        if (world.zoneAt(pos.x, pos.z) === 0) continue;
+        this.dropPickup('gear', pos.x, pos.z, { item: this.fieldGear(pos, { rng: stock }) });
+      }
+    }
     this.computeField();
     if (mode === 'raid') {
       this.relay(controlHint('Relay: You are on the ground at the Shelter. Press C to scan. Mimics only turn when they sense you.', 'Relay: You are on the ground at the Shelter. Tap Scan. Mimics only turn when they sense you.'));
@@ -157,7 +165,7 @@ export class Raid {
       opened: false, progress: 0, hostKnown: false,
       // An Instrumented sector's containers are colonised less often (doc 21, L2).
       host: mode === 'raid' && rVar.chance(0.1 * ZONES[c.zone].host * (this.sectorLevel(c.x, c.z) >= 2 ? OPS.HOST_L2 : 1)),
-      locked: mode === 'raid' && rVar.chance(0.15),
+      locked: c.staffLock || mode === 'raid' && rVar.chance(0.15),
     }));
     this.poi = world.pois.map((p) => ({ used: false, progress: 0, active: false, open: true, known: p.type !== 'extract' || p.idx === 0 || this.sectorLevel(p.x, p.z) >= 2 }));
     // A Surveyed sector's fixed activities are on the map before the operator has seen them.
@@ -486,7 +494,13 @@ export class Raid {
     return true;
   }
 
-  // Loot quality Q (doc 18): zone loot weight x (1 + NL) x tier rare weight.
+  stockGrade(pos, locked = false) {
+    return floorGrade(this.world.floorAt(pos.x, pos.z), { office: pos.office, secure: locked || pos.staffLock });
+  }
+  fieldGear(pos, { locked = false, source = 'container', rng = this.rLoot } = {}) {
+    return rollGear(rng, { tier: this.tier, zone: pos.zone ?? this.world.zoneAt(pos.x, pos.z), nl: this.nl, source, grade: this.stockGrade(pos, locked) });
+  }
+  // Run-item quality Q (doc 18): zone loot weight x (1 + NL) x tier rare weight.
   quality(zone = this.zone) { return ZONES[zone].loot * (1 + this.nl) * this.T.rare; }
 
   addCredits(n) {
@@ -662,8 +676,10 @@ export class Raid {
       this.toast(message('Descent line: a clean {m} m drop', { m: Math.round(m) }), '#9fe8ff', 'complete');
       return;
     }
-    const share = m <= FALL_HURT ? FALL_SHARE[0] : m <= FALL_SERIOUS ? FALL_SHARE[1] : 1;
-    this.emit({ t: 'fall', m, share, x: p.x, z: p.z });
+    const base = m <= FALL_HURT ? FALL_SHARE[0] : m <= FALL_SERIOUS ? FALL_SHARE[1] : 1;
+    const share = base * (this.asp.has('sillweave') ? 1 - FALL_KIT.solesCut : 1)
+      * (p.braceUntil > this.time ? 1 - FALL_KIT.braceCut : 1) * (p.air?.reeled ? 1 - FALL_KIT.reelCut : 1);
+    this.emit({ t: 'fall', m, base, share, x: p.x, z: p.z });
     if (share >= 1 && !this.noLethal) {
       p.hp = 0;
       this.emit({ t: 'hurt', amount: p.maxHp, angle: 0, heavy: true });
@@ -678,7 +694,8 @@ export class Raid {
     p.hurtT = 0.25;
     this.emit({ t: 'hurt', amount, angle: Math.PI / 2, heavy: true });
     this.emit({ t: 'shake', amount: share > 0.2 ? 0.6 : 0.35 });
-    this.toast(message('Hard landing from {m} m: {pct}% health', { m: Math.round(m), pct: Math.round(share * 100) }), '#ffb86a', 'warning');
+    if (share < base) this.toast(message('Softened landing from {m} m: lost {pct}% max health (normally {base}%)', { m: Math.round(m), pct: Math.round(share * 100), base: Math.round(base * 100) }), '#9fe8ff', 'complete');
+    else this.toast(message('Hard landing from {m} m: {pct}% health', { m: Math.round(m), pct: Math.round(share * 100) }), '#ffb86a', 'warning');
     if (p.hp <= 0) { p.hp = 0; this.finish('dead'); }
   }
   hostileCount() { let n = 0; for (const e of this.enemies) if (this.isHostile(e)) n++; return n; }
@@ -925,7 +942,7 @@ export class Raid {
       // A hunted alpha or an unmasked lurker always pays: an Enhanced-or-better item and gear.
       const sure = e.wanted || e.lurker;
       if (this.rLoot.chance(0.35) || sure) this.dropPickup('item', e.x, e.z, { id: rollRunItem(this.rLoot, this.quality(zone), sure ? 1 : 0) });
-      if (this.rLoot.chance(0.6) || sure) this.dropPickup('gear', e.x + 0.8, e.z, { item: rollGear(this.rLoot, { tier: this.tier, zone, nl: this.nl, source: 'elite' }) });
+      if (this.rLoot.chance(0.6) || sure) this.dropPickup('gear', e.x + 0.8, e.z, { item: this.fieldGear(e, { source: 'elite' }) });
       if (e.radio) { this.stow({ uid: `radio${e.id}`, kind: 'loot', name: 'Dispatch Radio', value: Math.round(140 * (1 + 0.1 * zone)) }, e.x, e.z); this.toast('Dispatch Radio recovered', '#ffd76a', 'loot'); }
       if (this.rLoot.chance(0.5)) this.dropPickup('sample', e.x - 0.8, e.z);
       // Blazing: fire burst on death, telegraphed.
@@ -933,12 +950,12 @@ export class Raid {
     } else if (e.kind === 'titan') {
       this.toast('Titan salvage: three stars. Collecting it adds 75s of Backtrace.', '#ffd76a', 'elite');
       this.dropPickup('item', e.x, e.z, { id: rollRunItem(this.rLoot, this.quality(zone), 3), prize: 'titan:' + e.id });
-      this.dropPickup('gear', e.x + 1, e.z, { item: rollGear(this.rLoot, { tier: this.tier, zone, nl: this.nl, source: 'elite' }) });
+      this.dropPickup('gear', e.x + 1, e.z, { item: this.fieldGear(e, { source: 'elite' }) });
       this.dropPickup('med', e.x - 1, e.z);
     } else if (!ENEMIES[e.kind].structure && e.kind !== 'matron') {
       // A Shrike is harder to bring down than a Husk and pays a little better (start).
       const r = this.rLoot.float() * (e.kind === 'mite' ? 3 : e.flier ? 0.75 : 1);
-      if (r < 0.05) this.dropPickup('gear', e.x, e.z, { item: rollGear(this.rLoot, { tier: this.tier, zone, nl: this.nl, source: 'mimic' }) });
+      if (r < 0.05) this.dropPickup('gear', e.x, e.z, { item: this.fieldGear(e, { source: 'mimic' }) });
       else if (r < 0.085) this.dropPickup('med', e.x, e.z);
       else if (r < 0.115) this.dropPickup('sample', e.x, e.z);
     }
@@ -1367,32 +1384,15 @@ export class Raid {
     if (p.sapT > 0) p.sapT = Math.max(0, p.sapT - dt);
     let speed = (p.webT > 0 ? 0 : p.speed) * p.loadMul * Math.min(p.slowT > 0 ? 0.6 : 1, p.sapT > 0 ? 0.8 : 1, p.vSlowT > 0 ? 0.7 : 1) * (p.channel ? p.channel.moveMul : 1);
     if (this.driving) drive(this, dt, input);
-    else if (p.dash) {
-      const d = p.dash;
-      const step = Math.min(dt, d.t);
-      p.x += d.vx * step; p.z += d.vz * step;
-      d.t -= dt;
-      if (d.onStep) d.onStep();
-      if (d.t <= 0) { p.dash = null; if (d.onEnd) d.onEnd(); }
-      p.moving = true;
-    } else if (!p.hidden) {
-      const l = Math.hypot(input.mx, input.mz);
-      if (l > 0.05) {
-        const k = speed * dt / Math.max(1, l);
-        p.x += input.mx * k; p.z += input.mz * k;
-        p.lastMx = input.mx / l; p.lastMz = input.mz / l;
-        p.moving = true;
-      } else p.moving = false;
-      p.stillT = p.moving || p.dash ? 0 : (p.stillT || 0) + dt;   // Braced Grip reads how long the operator has stood
+    else if (p.air) {
+      const a = p.air;
+      a.speed = Math.min(a.speed + FALL_KIT.gravity * dt, a.reeled ? FALL_KIT.reelSpeed : Infinity);
+      p.fy = Math.max(a.ground, p.fy - a.speed * dt);
+      if (!input.interact) a.release = false;
+      if (p.fy <= a.ground) { this.fall(a.m); p.air = null; }
+    } else {
+      this.movePlayer(dt, input, speed);
     }
-    if (p.shove && !this.driving) {
-      const step = Math.min(dt, p.shove.t);
-      p.x += p.shove.vx * step; p.z += p.shove.vz * step;
-      if ((p.shove.t -= step) <= 0) p.shove = null;
-    }
-    if (!this.driving) w.resolveCircle(p, p.r);
-    // Stepping off a drop cell (doc 64 Package 8): the landing costs health.
-    if (!this.driving && p.fell > 0) this.fall(p.fell);
     // Sealed boss arena.
     const A = this.bossArena;
     if (A && A.sealed) arenaClamp(A, p, 0.6);
@@ -1426,7 +1426,7 @@ export class Raid {
     if (p.radioT > 0) p.radioT = Math.max(0, p.radioT - dt);
     for (let i = p.recalls.length - 1; i >= 0; i--) if ((p.recalls[i] -= dt) <= 0) { p.recalls.splice(i, 1); p.carried++; this.sfx('deploy'); }
     // Zone tracking and banners (doc 17, minimap marking).
-    const z = w.zoneAt(p.x, p.z);
+    const z = this.world.zoneAt(p.x, p.z);
     if (z !== this.zone) {
       this.zone = z;
       const Z = ZONES[z];
@@ -1440,6 +1440,44 @@ export class Raid {
       }
     }
     this.zmax = Math.max(this.zmax, z);
+  }
+
+  movePlayer(dt, input, speed) {
+    const p = this.player, w = this.world;
+    if (p.dash) {
+      const d = p.dash;
+      const step = Math.min(dt, d.t);
+      p.x += d.vx * step; p.z += d.vz * step;
+      d.t -= dt;
+      if (d.onStep) d.onStep();
+      if (d.t <= 0) { p.dash = null; if (d.onEnd) d.onEnd(); }
+      p.moving = true;
+    } else if (!p.hidden) {
+      const l = Math.hypot(input.mx, input.mz);
+      if (l > 0.05) {
+        const k = speed * dt / Math.max(1, l);
+        p.x += input.mx * k; p.z += input.mz * k;
+        p.lastMx = input.mx / l; p.lastMz = input.mz / l;
+        p.moving = true;
+      } else p.moving = false;
+      p.stillT = p.moving || p.dash ? 0 : (p.stillT || 0) + dt;   // Braced Grip reads how long the operator has stood
+    }
+    if (p.shove) {
+      const step = Math.min(dt, p.shove.t);
+      p.x += p.shove.vx * step; p.z += p.shove.vz * step;
+      if ((p.shove.t -= step) <= 0) p.shove = null;
+    }
+    const sillCell = p.fc;
+    w.resolveCircle(p, p.r);
+    if (p.fell > 0) {
+      const sx = sillCell % w.size, sz = Math.floor(sillCell / w.size), lx = Math.floor(p.x), lz = Math.floor(p.z);
+      p.air = { m: p.fell, ground: p.fy, speed: 0, reeled: false, release: !!input.interact,
+        hookX: sx + 0.5 + 0.51 * Math.sign(lx - sx), hookZ: sz + 0.5 + 0.51 * Math.sign(lz - sz) };
+      // Clear the lip before descending vertically into the landing cell.
+      p.x = clamp(p.x, lx + p.r, lx + 1 - p.r);
+      p.z = clamp(p.z, lz + p.r, lz + 1 - p.r);
+      p.fy += p.fell; p.dash = null; p.moving = false;
+    }
   }
 
   startDash(dx, dz, distance, time, iframes, onEnd = null, onStep = null) {
@@ -1457,7 +1495,7 @@ export class Raid {
 
   useSkills(dt, input) {
     const p = this.player;
-    if (p.dead || this.driving) return;
+    if (p.dead || this.driving || p.air) return;
     if (p.channel) tickBarrage(this, p, dt);
     if (p.hidden) return;
     if (input.dodge && !(p.webT > 0) && p.cd.s <= 0 && !p.dash) { castSkill(this, 's', input); this.emit({ t: 'skill', slot: 's' }); }
@@ -1997,7 +2035,10 @@ export class Raid {
         pr.x = ex; pr.z = ez;
         if (vert) pr.y = ey;
         pr.life -= dt;
-        if (!dead && tWall < 1) { dead = true; this.emit(vert ? { t: 'wallhit', x: ex, z: ez, y: ey } : { t: 'wallhit', x: ex, z: ez }); }
+        if (!dead && tWall < 1) {
+          dead = true;
+          if (!(mine && pr.aimed && shotWindow(this, ex, ez, ey, pr.vx, pr.vz))) this.emit({ t: 'wallhit', x: ex, z: ez, ...(vert && { y: ey }) });
+        }
         if (!dead && pr.life <= 0) {
           dead = true;
           if (pr.pool) this.addArea({ kind: 'pool', x: pr.x, z: pr.z, r: 2.1, life: 4, col: [0.5, 1, 0.2], owner: 'enemy', dps: pr.dmg * 0.45 });
@@ -2152,6 +2193,8 @@ export class Raid {
   findInteract() {
     if (this.driving) return carInteract(this);
     const p = this.player, w = this.world;
+    if (p.air) return p.reels && !p.air.reeled && !(p.descentLines && p.air.m <= DESCENT_REACH)
+      ? { key: 'deployReel', type: 'deployReel', st: p.air, need: 0.01, ok: !p.air.release, label: 'Deploy Spindle Reel' } : null;
     let best = null, bd = 2.3;
     // Every block within reach, not only the one the operator stands in: a container or an
     // exit just across a block line must still answer.
@@ -2225,7 +2268,7 @@ export class Raid {
         case 'station': label = message('Talk: {name}', { name: message(poi.name) }); need = 0.12; break;
         case 'lift':
           if (!w.hasLos(p.x, p.z, poi.x, poi.z)) continue;
-          label = poi.up ? 'Ride lift to gallery' : 'Ride lift to lobby'; need = 0.9; break;
+          label = poi.dest ? message('Ride lift to +{m} m', { m: poi.dest }) : poi.up ? 'Ride lift to gallery' : 'Ride lift to lobby'; need = 0.9; break;
         case 'deploy': ok = !this.deployBlock; label = ok ? message('Deploy: {where}', { where: message(this.deployLabel || 'Meridian South Sector') }) : message(this.deployBlock); need = 1.4; break;
         default: continue;
       }
@@ -2271,7 +2314,7 @@ export class Raid {
     this.reweigh();
   }
   cargoName(it) {
-    return it.kind === 'gear' && it.unid ? message('Sealed {quality} equipment', { quality: message(RARITY[it.rarity].name) }) : message(it.name);
+    return it.kind === 'gear' && it.unid ? message('Sealed {quality} equipment (Item Power {power})', { quality: message(RARITY[it.rarity].name), power: it.ilvl }) : message(it.name);
   }
   floorKind(it) { return it.kind === 'gear' ? 'gear' : it.kind === 'pack' ? 'pack' : 'loot'; }
   // Pack a piece or leave it on the floor where it stood; the prompt then says why.
@@ -2454,6 +2497,8 @@ export class Raid {
     switch (it.type) {
       case 'car': useCar(this, it); break;
       case 'container': this.openContainer(it.c, it.st); break;
+      case 'deployReel':
+        p.reels--; p.air.reeled = true; this.sfx('deploy'); this.toast('Spindle Reel braking', '#9fe8ff', 'complete'); break;
       case 'take': this.take(it.items, it.pickup); break;
       case 'swap': this.swapPack(it.pickup); break;
       case 'cache': {
@@ -2520,6 +2565,13 @@ export class Raid {
     }
   }
 
+  reportSearch(items) {
+    if (!items.length) return;
+    const gear = items.filter(it => it.kind === 'gear').sort((a, b) => b.rarity - a.rarity || b.ilvl - a.ilvl)[0];
+    if (gear) this.toast(message('Found sealed {quality} gear: Item Power {power}', { quality: message(RARITY[gear.rarity].name), power: gear.ilvl }), RARITY[gear.rarity].css, 'loot');
+    else this.toast(message('Searched: {count} pieces inside', { count: items.length }), '#cfd8e0', 'loot');
+  }
+
   openContainer(c, st) {
     const p = this.player, rl = this.rLoot;
     st.opened = true;
@@ -2547,22 +2599,23 @@ export class Raid {
     // A Secured sector pays in volume (doc 21, L3): one container in four holds an extra find.
     const sl = this.sectorLevel(c.x, c.z), boost = sl >= 2 ? OPS.LOOT_L2 : 1;
     this.lootBoost = boost;
-    if (sl >= 3 && rl.chance(OPS.EXTRA_L3)) st.items.push(rollSellable(rl, c.zone, 0.4 + 0.12 * Z.loot));
+    const grade = this.stockGrade(c, st.locked);
+    if (sl >= 3 && rl.chance(OPS.EXTRA_L3)) st.items.push(rollSellable(rl, c.zone, 0.4 + 0.12 * Z.loot, null, grade));
     if (kindContents(this, c, st)) {
-      if (st.items.length) this.toast(message('Searched: {count} pieces inside', { count: st.items.length }), '#cfd8e0', 'loot');
+      this.reportSearch(st.items);
       return;
     }
     const count = 1 + (rl.chance(0.3) ? 1 : 0) + (st.host ? 1 : 0) + (st.locked ? 1 : 0);
-    for (let i = 0; i < count; i++) st.items.push(rollSellable(rl, c.zone, (0.4 + 0.12 * Z.loot) * boost));
+    for (let i = 0; i < count; i++) st.items.push(rollSellable(rl, c.zone, (0.4 + 0.12 * Z.loot) * boost, null, grade));
     const gearChance = (st.locked ? 0.3 : 0.14) * (0.8 + 0.2 * Z.loot) * boost;
-    if (rl.chance(gearChance)) st.items.push(rollGear(rl, { tier: this.tier, zone: c.zone, nl: this.nl, source: 'container' }));
+    if (rl.chance(gearChance)) st.items.push(this.fieldGear(c, st));
     if (rl.chance(0.5)) { const cr = this.addCredits(rl.irange(6, 14) * (1 + 0.3 * c.zone)); this.toast(message('+{count} Credits', { count: cr }), '#7fe9ff', 'credits'); }
     if (rl.chance(0.1)) { const med = this.medkit(); if (!this.stowMedkit(med)) st.items.push(med); }
     if (st.host && rl.chance(0.6)) { this.samples++; this.toast('Lab Sample +1', '#c79bff', 'sample'); }
     // A found pack sets down beside the container, its grid and weight in plain view.
     if (rl.chance(DRONE_FIND * (1 + 0.3 * c.zone))) st.items.push(droneCase(rl));
     if (rl.chance(PACK_CHANCE)) this.dropPickup('pack', c.x, c.z, { item: packItem(rl, rl.chance(0.25 + 0.1 * c.zone) ? 'ranger' : 'patrol') });
-    if (st.items.length) this.toast(message('Searched: {count} pieces inside', { count: st.items.length }), '#cfd8e0', 'loot');
+    this.reportSearch(st.items);
   }
 
   // Nests start their wave when the player walks in (doc 17, section 4).

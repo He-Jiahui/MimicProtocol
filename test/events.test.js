@@ -126,7 +126,7 @@ test('cursed cache: a curse of three until the raid ends, two sealed pieces and 
   assert.ok(hasCurse(raid, 'frail'));
   assert.equal(p.maxHp, Math.round(hp0 * 0.75));
   assert.ok(p.hp <= p.maxHp);
-  const got = p.inv.length - inv0 + raid.pickups.filter((k) => k.kind === 'gear').length;
+  const got = p.inv.length - inv0 + raid.pickups.filter((k) => k.kind === 'gear' && Math.hypot(k.x - e.x, k.z - e.z) <= 3).length;
   assert.equal(got, 2, 'two sealed pieces, in the pack or on the floor beside it');
   run(raid, 0.7);
   assert.ok(raid.choice && raid.choice.ids.length === 2 && raid.choice.ids.every((id) => ITEMS[id].rarity === 3));

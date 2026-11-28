@@ -501,6 +501,15 @@ export class Hud {
     // A clip-on descent line carried for the next drop (doc 64 Package 8).
     // Curses taken at a Cursed Cache last until extraction (doc 20).
     if (raid.evts) for (const id of raid.evts.curses) out.push([{ source: 'CURSE: {name}', values: { name: { source: CURSES[id].name } } }, '#c79bff']);
+    if (!p.air && (p.fy === 18 || p.fy === 24)) {
+      const towers = raid.world?.scenes?.find(s => s.kind === 'hotel')?.towers;
+      if (towers?.some(({ foot: [x0, z0, x1, z1] }) => p.x >= x0 && p.x < x1 && p.z >= z0 && p.z < z1)) {
+        out.push([p.fy === 24 ? 'Selvedge Loft +24 m' : 'Pleat Exchange +18 m', '#e9c68d']);
+      }
+    }
+    if (p.reels) out.push([{ source: 'SPINDLE REEL x{count}', values: { count: p.reels } }, '#ffc47e']);
+    if (p.air?.reeled) out.push(['REEL BRAKING', '#9fe8ff']);
+    if (p.braceUntil > raid.time) out.push([{ source: 'WICKERBRACE {s}s', values: { s: Math.ceil(p.braceUntil - raid.time) } }, '#9fe8c4']);
     if (p.descentLines > 0) out.push([{ source: 'DESCENT LINE x{count}', values: { count: p.descentLines } }, '#9fe8ff']);
     return out;
   }
