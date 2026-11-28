@@ -6,6 +6,7 @@
 // they are built in can pitch and roll, which gives tumbles, flinches and falls.
 
 import { mat4Perspective, mat4LookAt, mat4Mul, mat4Ortho, project, clamp, lerp, smoothstep, hash2 } from '../core/math.js';
+import { LURK } from '../sim/lurkers.js';
 import { SPRITE_FLOATS, MAX_SPRITES } from './gpu.js';
 import { MAX_LIGHTS, MAX_BLOBS, GO } from './shaders.js';
 import { INST_FLOATS, SHAPE, SHAPE_COUNT, MAT } from '../sim/world.js';
@@ -414,7 +415,7 @@ export class Scene {
           if (e.body && this.ghosts.length < 48 && e.body.kind !== 'cyst' && e.body.kind !== 'dummy' && e.body.kind !== 'matron') {
             const b = e.body, civ = b.kind === 'civ';
             const fl = b.ay !== undefined ? this.gy(e.x, e.z) : b.fy ?? this.ey;
-            this.ghosts.push({ t: 0, life: civ ? 2.4 : b.kind === 'titan' ? 1.6 : b.ay !== undefined ? 1.2 : 0.85, side: Math.random() < 0.5 ? -1 : 1, e: { id: b.id, kind: civ ? 'walker' : b.kind, x: e.x, z: e.z, fy: fl, ay: b.ay, flier: b.ay !== undefined, mode: b.mode === 'grounded' ? 'grounded' : 'circle', face: b.face, scale: b.scale || 1, look: b.look || 0, animT: b.animT || 0, r: b.r || 0.5, state: civ ? 'civ' : 'hunt', isMimic: !civ, moving: false, hitFlash: 0, windupT: 0, windupMax: 1, shimmer: 0 } });
+            this.ghosts.push({ t: 0, life: b.unmasked ? 3.2 : civ ? 2.4 : b.kind === 'titan' ? 1.6 : b.ay !== undefined ? 1.2 : 0.85, side: Math.random() < 0.5 ? -1 : 1, e: { id: b.id, kind: civ ? 'walker' : b.kind, x: e.x, z: e.z, fy: fl, ay: b.ay, flier: b.ay !== undefined, mode: b.mode === 'grounded' ? 'grounded' : 'circle', face: b.face, scale: b.scale || 1, look: b.look || 0, animT: b.animT || 0, r: b.r || 0.5, state: civ ? 'civ' : 'hunt', corpseAffixes: b.unmasked ? b.affixes : null, isMimic: !civ, moving: false, hitFlash: 0, windupT: 0, windupMax: 1, shimmer: 0 } });
           }
           break;
         }
@@ -715,16 +716,17 @@ export class Scene {
     const fleeing = e.state === 'flee', outfit = L % 4, female = (L >> 1) % 2 === 0;
     // A lurker's gesture (doc 64, Package 3): it beckons with a raised arm, or a stolen radio
     // blinks amber in its hand, or a faint ring of disturbance spreads 9 m round it.
-    const lure = !fleeing && !fall ? e.lurker : null, beckon = lure === 'assimilate', thief = lure === 'thief';
-    const umbrella = L % 3 === 0 && !fleeing && !fall && !beckon && !thief && !e.uniform;
+    const lure = !fleeing && !fall ? e.lurker : null, beckon = lure === 'assimilate' && !e.taken, brace = e.tellT > 0, thief = lure === 'thief';
+    const umbrella = L % 3 === 0 && !fleeing && !fall && !beckon && !brace && !thief && !e.uniform;
     this.begin(e.x, e.z, e.face, -fall * fall * 0.25, -fall * 1.45, 0, 0);
     const J = this.rig({
       s, wide, a: e.animT, m: e.moving ? (fleeing ? 1.25 : thief ? 1.1 : 0.8) : 0, lean: fleeing ? 0.3 : e.state === 'suspicious' ? -0.05 : 0.04 + Math.sin(t * 1.3 + e.id) * 0.01,
-      hr: beckon ? [0.22, 0.42 + Math.sin(t * 4 + e.id) * 0.12, 0.3] : thief ? [0.16, -0.05, 0.3] : umbrella ? [0.2, -0.18, 0.2] : fleeing ? [0.3, 0.3, 0.1] : null,
+      hr: brace ? [0.18, 0.4, 0.15] : beckon ? [0.22, 0.42 + Math.sin(t * 4 + e.id) * 0.12, 0.3] : thief ? [0.16, -0.05, 0.3] : umbrella ? [0.2, -0.18, 0.2] : fleeing ? [0.3, 0.3, 0.1] : null,
       hl: fleeing ? [-0.3, 0.32, 0.1] : null, tilt: e.state === 'suspicious' ? 0.03 : 0,
     });
     if (thief && Math.sin(t * 9 + e.id) > 0) { this.L(J.ha[1][0], J.ha[1][1], J.ha[1][2]); this.glow(this.w[0], this.w[1], this.w[2], 0.35, [1, 0.7, 0.2], 1.6); }
-    if (lure === 'aura') this.ring(e.x, e.z, 9, [0.55, 0.45, 1], 0.14 + 0.06 * Math.sin(t * 1.5 + e.id), 0.985, 0.015);
+    if (brace) { this.L(...J.ha[1]); this.glow(this.w[0], this.w[1], this.w[2], 0.28, [1, 0.43, 0.26], 1.8); }
+    if (lure === 'aura' && e.outlineT > 0) this.ring(e.x, e.z, LURK.aura, [0.55, 0.45, 1], 1, 0.977, 0.025);
     const sleeve = outfit === 3 ? skin : coat;
     this.limbs(P, pants, pants, coat, sleeve, FAB, outfit === 3 ? SKN : FAB, em);
     this.torso(P, coat, pants, FAB, em, 0.38 * (female ? 0.92 : 1), 0.3, 0.23, skin, SKN);
@@ -1380,6 +1382,9 @@ export class Scene {
         break;
       }
       default: break;
+    }
+    if (e.corpseAffixes) {
+      for (let i = 0; i < e.corpseAffixes.length; i++) this.ring(e.x, e.z, 1.3 + 0.28 * i, AFFIXES[e.corpseAffixes[i]].color, 0.75, 0.94);
     }
     if (e.elite && !fall) {
       for (let k = 0; k < e.elite.length; k++) {
@@ -2081,7 +2086,17 @@ export class Scene {
       if (e.dead) continue;
       const eY = H ? this.sfy(e.x, e.z, e.fy) : 0;
       this.by = eY;
-      if (e.outlineT > 0 && e.isMimic) this.drawEnemyXray(e);
+      if (e.stamp) { onFloor(e.stamp.x, e.stamp.z); this.ring(e.stamp.x, e.stamp.z, LURK.stamp, [0.95, 0.65, 0.22], 1.4, 0.97); this.by = eY; }
+      if (e.caller && !e.caller.dead && !e.caller.taken && e.caller.state !== 'flee' && e.state === 'civ') {
+        this.by = 0; this.streak(e.x, 0.9 + eY, e.z, e.caller.x, 1.3 + (e.caller.fy || 0), e.caller.z, 0.055, [0.68, 0.45, 0.82], 0.75); this.by = eY;
+      }
+      if (e.outlineT > 0 && e.isMimic) {
+        // In view, keep the hands and coat readable. The through-wall silhouette is
+        // still drawn if either the operator or the camera has an obstructed view.
+        if (HUMAN.has(e.state) && w.hasLos(p.x, p.z, e.x, e.z, pY + 1.4, eY + 1.3) && w.hasLos(c.ex, c.ez, e.x, e.z, c.ey, eY + 1.3)) {
+          this.ring(e.x, e.z, 0.75, [0.94, 0.35, 0.64], 0.7, 0.94);
+        } else this.drawEnemyXray(e);
+      }
       // A radio Order: an inverted amber cone over the target and a lock ring at its feet.
       if (e.st.orderT > 0) {
         const top = (e.ay !== undefined ? e.ay - eY : 0) + (BODY_TOP[e.kind] || 2.4) * (e.scale || 1) + 0.35 + Math.sin(t * 6) * 0.08;

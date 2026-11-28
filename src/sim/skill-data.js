@@ -66,7 +66,7 @@ export const SKILL_KITS = {
   ],
   summoner: [
     slot('M1', 'markerGrenade', 'Marker Grenade',
-      'Arcing grenade that Marks enemies for 5 s. With the radio ready it also puts an Order on the hostile nearest the impact.',
+      'Arcing grenade that Marks enemies for 5 s. With the radio ready it also puts an Order on the hostile nearest the impact. After scanning, aim within 2 m and hold Use for a Breech Knock with the stock.',
       { interval: 0.62, range: 22, flight: 0.42, radius: 3,
         damage: 26, targets: 5, brandTime: 5, noise: 14, orderTime: 5, radioTime: 4, orders: 1 }),
     slot('M2', 'deploySentry', 'Deploy Sentry',
