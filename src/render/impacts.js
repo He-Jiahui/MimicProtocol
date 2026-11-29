@@ -146,6 +146,7 @@ export class Impacts {
 
   // ---- events from the simulation ----
   muzzle(e) {
+    this.lastMuzzle = {x:e.x,z:e.z};
     const p = this.raid && this.raid.player;
     let dx = 1, dz = 0;
     if (p) { const l = Math.hypot(e.x - p.x, e.z - p.z) || 1; dx = (e.x - p.x) / l; dz = (e.z - p.z) / l; }
@@ -186,6 +187,7 @@ export class Impacts {
     let dx, dz;
     if (shot) { const l = Math.hypot(shot.vx, shot.vz) || 1; dx = shot.vx / l; dz = shot.vz / l; }
     else { const p = this.raid && this.raid.player; const l = p ? Math.hypot(e.x - p.x, e.z - p.z) || 1 : 1; dx = p ? (e.x - p.x) / l : 1; dz = p ? (e.z - p.z) / l : 0; }
+    if (shot?.rime) { this.frost(e.x,e.z,1.15,shot.col); return; }
     if (shot && shot.owner === 'enemy') { this.acid(e.x, e.z, dx, dz, shot.col); return; }
     // The face may stand a little proud of the grid edge (a shutter, a door, a kiosk). A round
     // that carries its height (doc 64 Package 8) strikes at that height: a terrace face, the ground.
@@ -203,12 +205,15 @@ export class Impacts {
       if (pr.kind === 'lob') continue;
       live.add(pr.id);
       let tr = this.trace.get(pr.id);
-      if (!tr) { tr = { x: pr.x, y: pr.y ?? BULLET_Y, z: pr.z, vx: pr.vx, vz: pr.vz, col: pr.col || [1, 0.85, 0.55], owner: pr.owner, passed: null }; this.trace.set(pr.id, tr); }
+      if (!tr) { tr = { x: pr.x, y: pr.y ?? BULLET_Y, z: pr.z, vx: pr.vx, vz: pr.vz, col: pr.col || [1, 0.85, 0.55], owner: pr.owner, origin: pr.kind==='bullet' ? this.lastMuzzle || {x:pr.x,z:pr.z} : null, rime: pr.src?.kind === 'rimepump', passed: null }; this.trace.set(pr.id, tr); }
       else if (pr.owner === 'player' && pr.kind === 'bullet') this.passThrough(tr, pr);
       tr.x = pr.x; tr.y = pr.y ?? BULLET_Y; tr.z = pr.z; tr.vx = pr.vx; tr.vz = pr.vz;
     }
-    for (const id of this.trace.keys()) if (!live.has(id)) this.trace.delete(id);
-    this.sentryShot = null;
+    for (const [id,tr] of this.trace) if (!live.has(id)) {
+      if(tr.rime) this.frost(tr.x,tr.z,1.15,tr.col);
+      this.trace.delete(id);
+    }
+    this.lastMuzzle = this.sentryShot = null;
     // Civilians and figures still in disguise flinch without a hit event: splash them too.
     for (const e of raid.enemies) {
       if (e.dead) continue;
@@ -301,7 +306,7 @@ export class Impacts {
     // The bounce direction: the shot reflected off the face.
     const dn = dx * nx + dy * ny + dz * nz, rx = dx - 2 * dn * nx, ry = dy - 2 * dn * ny, rz = dz - 2 * dn * nz;
     const px = x + nx * 0.02, py = y + ny * 0.02, pz = z + nz * 0.02;
-    this.s.fieldFx.add('strike', px, py, pz, cls === 'metal' ? [1,.64,.29] : cls === 'glass' ? [.54,.87,1] : [.62,.55,.44], cls === 'metal' ? .62 : .35);
+    if(cls!=='flesh') this.s.fieldFx.add('strike', px, py, pz, cls === 'metal' ? [1,.64,.29] : cls === 'glass' ? [.54,.87,1] : [.62,.55,.44], cls === 'metal' ? .62 : .42, Math.atan2(dz,dx));
     if (cls === 'metal') {
       this.spray(8 + (Math.random() * 6 | 0), px, py, pz, rx + nx * 0.6, ry + 0.25, rz + nz * 0.6, 0.55, 11, (x0, y0, z0, vx, vy, vz) => ({ k: 'spark', x: x0, y: y0, z: z0, vx, vy, vz, life: 0.2 + Math.random() * 0.25, max: 0.45, size: 0.03, col: [1, 0.6 + Math.random() * 0.25, 0.25], grav: 9 }));
       this.s.beam(px, py, pz, px + rx * 1.3, py + 0.12, pz + rz * 1.3, [1, 0.75, 0.45], 0.06, 0.03, 6);
@@ -337,7 +342,7 @@ export class Impacts {
     }
     // A slash flings it sideways along the swing; a round sprays back toward the shooter.
     const side = Math.random() < 0.5 ? -1 : 1, sx = melee ? -fz * side : fx, sz = melee ? fx * side : fz;
-    this.s.fieldFx.add('strike', x,y,z, blood, big ? .85 : .55);
+    this.s.fieldFx.add('strike', x,y,z, blood, big ? .85 : .55,Math.atan2(melee ? sz : -fz, melee ? sx : -fx));
     const n = (cls === 'chitin' ? 6 : 10) + (big ? 6 : 0);
     this.spray(n, x, y, z, sx * 0.8, 0.45, sz * 0.8, 0.55, melee ? 4.5 : 3.6, (x0, y0, z0, vx, vy, vz) => ({ k: 'drop', x: x0, y: y0, z: z0, vx, vy, vz, life: 0.9, max: 0.9, size: 0.022 + Math.random() * 0.03, col: blood, grav: 9.8 }));
     this.spray(4, x, y, z, sx, 0.2, sz, 0.4, 1.3, (x0, y0, z0, vx, vy, vz) => ({ k: 'mist', x: x0, y: y0, z: z0, vx, vy, vz, life: 0.3, max: 0.3, size: 0.26, col: [blood[0] * 2.5, blood[1] * 2.5, blood[2] * 2.5], grav: 0, drag: 4 }));
@@ -345,6 +350,16 @@ export class Impacts {
     this.bit({ k: 'glint', x: x + fx * 0.05, y, z: z + fz * 0.05, vx: 0, vy: 0, vz: 0, life: 0.07, max: 0.07, size: big ? 0.7 : 0.45, col: [0.5 + blood[0] * 2, 0.35 + blood[1] * 2, 0.4 + blood[2] * 2], grav: 0 });
     if (cls === 'chitin') this.spray(4, x, y, z, sx, 0.5, sz, 0.6, 3.5, (x0, y0, z0, vx, vy, vz) => ({ k: 'chip', x: x0, y: y0, z: z0, vx, vy, vz, life: 0.8, max: 0.8, size: 0.04, col: [0.3, 0.27, 0.23], mat: MAT.PLAIN, sub: SUB.METAL, grav: 9.8, spin: Math.random() * 25 }));
     if (melee) this.s.streak(x - sz * 0.4, y + 0.1, z + sx * 0.4, x + sx * 0.5, y - 0.15, z + sz * 0.5, 0.05, [blood[0] * 4, blood[1] * 4, blood[2] * 4], 1);
+  }
+  shards(x,y,z,col) {
+    this.spray(4,x,y,z,0,.9,0,1,2.6,(x,y,z,vx,vy,vz,i) => ({
+      k:'chip',x,y,z,vx,vy,vz,life:.58,max:.58,size:i===0?.14:.07,col,mat:MAT.GLOSS,grav:8,spin:5+i,
+    }));
+  }
+  frost(x,z,r,col) {
+    const floor=this.s.gy(x,z);
+    this.s.fieldFx.mark(FX.frost,x,floor,z,r,col,4);
+    this.shards(x,floor+.17,z,col);
   }
   acid(x, z, dx, dz, col) {
     const c = col || [0.5, 1, 0.2], y = BULLET_Y + this.s.gy(x, z);
@@ -419,7 +434,7 @@ export class Impacts {
       const f = m.life / m.max, h = f * f;
       // White-hot to orange to a dull red as it cools.
       const col = [1, 0.25 + 0.65 * h, 0.08 + 0.6 * h * h];
-      s.streak(m.x - m.tx * 0.2, m.y - m.ty * 0.2, m.z - m.tz * 0.2, m.x + m.tx * 0.12, m.y + m.ty * 0.12, m.z + m.tz * 0.12, 0.04, col, 5 * f);
+      s.streak(m.x - m.tx * 0.32, m.y - m.ty * 0.32, m.z - m.tz * 0.32, m.x + m.tx * 0.12, m.y + m.ty * 0.12, m.z + m.tz * 0.12, 0.04, col, 5 * f);
       s.glow(m.x, m.y, m.z, 0.12, col, 3 * f * f);
     }
   }

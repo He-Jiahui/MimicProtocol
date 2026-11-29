@@ -142,3 +142,107 @@ The six enemy silhouettes, moving parts and attack cues are original procedural 
 The field effects, garment and face meshes, hinged cabin panels and bed rims are original procedural work for DarkSignal (the procedural tree branchlets of that pass were later replaced by the plant billboards above). No effect pack, animation clip or third-party character model is included. The impact scar reuses the packed roughness of **Painted Plaster Wall**, Amal Kumar, [Poly Haven](https://polyhaven.com/a/painted_plaster_wall), [CC0 1.0](https://polyhaven.com/license); see the plaster source files above. The planting, fabric, ceramic, enamel and cab-glass maps retain their existing credits and terms above.
 
 `textures/meridian/courier-face.webp` is an original, opaque face plate made for DarkSignal with `gpt-image-2` via Niuma. It is a 256 px reduction of the returned 1254 px image (1024 px requested), projected over the front of the sculpt and graded by the actor's skin tone. It depicts no named person. It is generated project art, not a third-party or CC0 scan.
+
+## Raid effects: mask layers and presentation recipes
+
+[Pixelfx at 5294518](https://github.com/patch-gg/pixelfx/tree/5294518ce7c72e48b6100a744596e0acf57f2826), Patch and Hugo Duprez, MIT. These are locally baked mask derivatives, not original project art. Six opaque WebPs store light, coverage and tone in separate channels; the card shader supplies the ink. Upstream effect paths below are relative to `src/fx/`.
+
+| Shipped layer | Pinned Pixelfx source | Use in a raid |
+|---|---|---|
+| `assets/fx/muzzle.webp` | `projectiles/_lib.js: flashShape and flash; paired SMG hero/cool lobes` | barrel jet and end face |
+| `assets/fx/hit.webp` | `impacts/hit-spark` | oriented star at a classified surface or body contact; also the rail endpoint |
+| `assets/fx/fire.webp` | `explosions/_lib.js: fireBall` | upright hot core of blasts and area fire |
+| `assets/fx/smoke.webp` | `explosions/_lib.js: lobe, as used by smoke-bomb` | rolling coverage in gun wisps, blast smoke and clouds |
+| `assets/fx/collect.webp` | `pickups/collect-burst` | one short card in the colour of a non-small pickup |
+| `assets/fx/splash.webp` | `water/rain-splash: isolated crown` | an uncovered rain strike near the shoulder camera |
+
+Pixelfx recipe adaptations in `render/field-events.js` and `render/vfx.js`: `projectiles/muzzle-smg` (per-shot lobe pairs, decelerating smoke and lift); `explosions/_lib` (scorch and cooling crater); `impacts/ricochet` (cooling surface skid); `melee/sword-slash` (fast crescent then cooling edge); `scifi/emp-blast` and `scifi/scanner` (rolling scan lines and echoes); `holy/heal` (floor bloom, rising hoop and spiral motes). Same pin and MIT terms as the layers.
+
+The following presentations adapt software or design recipes by **mohamedachrefelouafi**, under **MIT**. Only the named behavior is carried over, in the existing WebGPU renderer. No bundled artwork, audio or character files are used.
+
+| Source and immutable revision | Adaptation used here |
+|---|---|
+| [LinearAbiltyCastingThreeJS](https://github.com/achrefelouafi/LinearAbiltyCastingThreeJS/tree/97f1de19617e9a2e3af3c8021c8c21c8f58b40f3) · `97f1de19617e9a2e3af3c8021c8c21c8f58b40f3` | Metre-based inner boundary for zones and lanes; rail core, sheath, moving discs and contact burn. |
+| [LinearAbiltyCastingExtendedThreeJS](https://github.com/achrefelouafi/LinearAbiltyCastingExtendedThreeJS/tree/8c377c886ac2c68b26bc65c8f3507905818b974a) · `8c377c886ac2c68b26bc65c8f3507905818b974a` | Caustic floor film for acid and poison, planar rift veins in scorch, and chips on plate break. |
+| [LinearAbilityExtThreeJS](https://github.com/achrefelouafi/LinearAbilityExtThreeJS/tree/bf58757ab9b6057515470aa074cdb4026bc54ed7) · `bf58757ab9b6057515470aa074cdb4026bc54ed7` | ReachRing ribbon segments for the operator’s sentry/grenade previews and persistent field rims; short body arcs on the voltaic cue. |
+| [AvatarCastingAbilitiesThreeJS](https://github.com/achrefelouafi/AvatarCastingAbilitiesThreeJS/tree/4f8bb5a03bdb4992fa5c4f6433d724efece00c34) · `4f8bb5a03bdb4992fa5c4f6433d724efece00c34` | GroundDecals cooling footprints and tapered travel ribbons on existing dashes/rushes. |
+| [AbilityCastingThreeJS](https://github.com/achrefelouafi/AbilityCastingThreeJS/tree/e856fac570a219df2f41ef204396a7cb97edff20) · `e856fac570a219df2f41ef204396a7cb97edff20` | LightningBolt leader/return-stroke appearance reduced to linear noise kinks, a restrike clock and halo on cast arcs. |
+| [HandCastAbilityThreeJS](https://github.com/achrefelouafi/HandCastAbilityThreeJS/tree/3431252f7ad88059681d4b9b6484cb7483f7d0d6) · `3431252f7ad88059681d4b9b6484cb7483f7d0d6` | A brighter nose with coverage and a fading additive wake measured along a straight cast or travelled segment. |
+| [SamuraiThirdPersonTemplateThreeJS](https://github.com/achrefelouafi/SamuraiThirdPersonTemplateThreeJS/tree/496862cda55bfba3be6d02eec5aee3ca808a31a3) · `496862cda55bfba3be6d02eec5aee3ca808a31a3` | BladeHeat hot edge, cooling after-edge and sparks for the existing melee sweep. |
+| [SoldierThirdPersonThreeJS](https://github.com/achrefelouafi/SoldierThirdPersonThreeJS/tree/814a5631aaff1fdb0623be8e1e9356fefe772b43) · `814a5631aaff1fdb0623be8e1e9356fefe772b43` | GunFX contact-aligned tracer, SmokeWisps accumulation and SlashTrails secondary edge; existing body ink and material handling retained. |
+| [GeometryPainterThreeJS](https://github.com/achrefelouafi/GeometryPainterThreeJS/tree/79c7556ab8c5d7bcf92fa92d7fc8063db298b5e1) · `79c7556ab8c5d7bcf92fa92d7fc8063db298b5e1` | Cooling warped fissures, a dominant ice chip plus satellite shards, and a light crest crossing static organic veins. |
+| [RainSystemThreeJS](https://github.com/achrefelouafi/RainSystemThreeJS/tree/6d13106d35bfd3a363f85685d90f0e88f83fdd3b) · `6d13106d35bfd3a363f85685d90f0e88f83fdd3b` | One GPU drop field wrapped around the observer, velocity-aligned streaks, and a shared distant-light pulse for sky and ambient. |
+| [SnowSystemThreeJS](https://github.com/achrefelouafi/SnowSystemThreeJS/tree/c7a3bfbd10c93f8d7b032c322c99b38326edeb80) · `c7a3bfbd10c93f8d7b032c322c99b38326edeb80` | Local frost accumulation and sparse ice sparkle on Rime impacts/pulse and at the Brine Locker. |
+| [WaterThreeJS](https://github.com/achrefelouafi/WaterThreeJS/tree/4f85f4a557da80a1dd24b9243869177f30c604c7) · `4f85f4a557da80a1dd24b9243869177f30c604c7` | Summed directional slopes and sparse crest glints on the existing canal. |
+| [OceanThreejs](https://github.com/achrefelouafi/OceanThreejs/tree/da18e9254a83a6e990c0077b5d752026f3d5c480) · `da18e9254a83a6e990c0077b5d752026f3d5c480` | Wave-fold foam reduced to a narrow band at quay and submerged object edges. |
+
+Source copies of the notices are under `assets/fx/licenses/`. The complete notices follow so both the Pages credits and the standalone HTML carry them.
+
+**Pixelfx and the Sprite Fusion adaptations**
+
+~~~text
+MIT License
+
+Copyright (c) 2026 Patch
+Copyright (c) 2026 Hugo Duprez
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+~~~
+
+**Pixelfx upstream notice**
+
+~~~text
+# Notices
+
+**Hugo Duprez.** `src/core/sim.js` and the effects that say so at the top of their file adapt Sprite Fusion's
+open-source pixel art VFX (https://www.spritefusion.com/pixel-art-vfx), Copyright (c) 2026 Hugo Duprez, MIT License.
+
+**Hollow Crown.** `src/core/act.js` adapts how Hollow Crown plays its skills (poses on 12 fps steps, hit-stops, the springy
+straw target), from
+https://github.com/rehan-remade/hollow-crown, Copyright (c) 2026 rehan-remade, MIT License.
+
+**Patch Pixel.** The font in `gallery/fonts` is Patch's own and is not covered by this repository's MIT license. See
+`gallery/fonts/NOTICE.md`.
+~~~
+
+**Casting, environment and combat recipes (identical licence in all thirteen repositories)**
+
+~~~text
+MIT License
+
+Copyright (c) 2026 mohamedachrefelouafi
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+~~~

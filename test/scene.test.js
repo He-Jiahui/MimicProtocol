@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Scene, DOOR_COL, ROUTE_COL, ROUTE_STOP } from '../src/render/scene.js';
-import { generateWorld, reachable, INST_FLOATS, SHAPE, MAT } from '../src/sim/world.js';
+import { generateWorld, generateDistrict, reachable, INST_FLOATS, SHAPE, MAT } from '../src/sim/world.js';
 import { Raid } from '../src/sim/raid.js';
 import { openDoor } from '../src/sim/doors.js';
 import { routeTargets, setRoute, routeAhead } from '../src/sim/route.js';
@@ -139,4 +139,103 @@ test('an airborne burst stays at contact height and a brief muzzle survives a sl
   assert.equal(sprites(f,FX.jet).length,0,'no stuck muzzle on the next slow frame');
   f=frame(s,new Raid({world:city,seed:19,mode:'sandbox'}));
   assert.equal(sprites(f,FX.flash).length,0,'a new raid does not inherit smoke from the last one');
+});
+
+function cards(f, kind) {
+  const result = [];
+  for (let o=0; o<f.spriteCount*12; o+=12) if (f.sprites[o+7]===kind) result.push(Array.from(f.sprites.subarray(o,o+12)));
+  return result;
+}
+const near = (a,b) => assert.ok(Math.abs(a-b)<.0001, `${a} should equal ${b}`);
+
+test('the jet uses a seeded pair of frames, while the tracer retains its actual endpoint', async () => {
+  const { FX }=await import('../src/render/field-events.js');
+  const raid=new Raid({world:city,seed:3,mode:'sandbox'}),s=new Scene(stub()),p=raid.player;
+  s.bindRaid(raid);
+  const variants=new Set();
+  for(let j=0;j<8;j++) {
+    s.handleEvents([{t:'muzzle',x:p.x+.9,z:p.z,y:1.3}]);
+    const f=frame(s,raid,.05), jet=cards(f,FX.jet).find(q=>q[8]===0);
+    assert.ok(jet && Number.isInteger(jet[9]) && jet[9]>=0 && jet[9]<8);
+    variants.add(jet[9]);
+    if(j) assert.ok(cards(f,FX.jet).some(q=>q[8]>.44 && q[8]<1),'preceding shot is on its cool frame');
+  }
+  assert.ok(variants.size>=6); assert.ok(s.fieldFx.live.length>1,'wisps persist between shots');
+  s.handleEvents([{t:'tracer',x:p.x,y:2,z:p.z,x2:p.x+6,y2:3,z2:p.z-2}]);
+  const trace=cards(frame(s,raid,.1),FX.tracer)[0];
+  for(const [i,v] of [p.x+6,3,p.z-2].entries()) near(trace[i]+trace[8+i]*trace[11],v);
+});
+
+test('blast marks stay on the event floor; airborne smoke rises and district changes clear both mark kinds', async () => {
+  const { FX }=await import('../src/render/field-events.js');
+  const {setStorey}=await import('../src/sim/towers.js');
+  const {districtPlan}=await import('../src/sim/districts.js');
+  const core=generateDistrict(3,districtPlan(3).findIndex(d=>d.preset==='city'));
+  const raid=new Raid({world:core,seed:13,mode:'sandbox'}),s=new Scene(stub());
+  const tower=raid.world.towers[0], upper=setStorey(raid.world,tower,2), {x,z}=upper.anchor;
+  Object.assign(raid.player,{x,z,fy:upper.y});s.bindRaid(raid);
+  const blast={t:'explode',x,z,r:3,col:[1,.45,.22]};
+  s.handleEvents([blast,{...blast,y:upper.y+4}]);
+  let f=frame(s,raid,.1),marks=cards(f,FX.scorch);
+  assert.equal(marks.length,1);near(marks[0][1],upper.y+.045);near(marks[0][3],blast.r);
+  for(let i=0;i<13;i++) f=frame(s,raid,.1);
+  assert.equal(cards(f,FX.fire).length,0);assert.ok(cards(f,FX.smoke).some(q=>q[1]>upper.y+4));
+  s.fx.frost(x,z,1.15,[.35,.85,1]);assert.ok(cards(frame(s,raid),FX.frost).length);
+  s.clearDistrictEffects();assert.equal(s.fieldFx.marks.length,0);assert.equal(s.fieldFx.live.length,0);
+  for(let i=0;i<50;i++) s.handleEvents([blast]);
+  assert.equal(s.fieldFx.marks.length,40);
+  s.fx.frost(x,z,1.15,[.35,.85,1]);
+  f=frame(s,new Raid({world:city,seed:8,mode:'sandbox'}));
+  assert.equal(cards(f,FX.smoke).length+cards(f,FX.scorch).length+cards(f,FX.frost).length,0);
+});
+
+test('measured cast boundaries, slash and scan preserve authored geometry; heal and large pickups keep their cues', async () => {
+  const { FX }=await import('../src/render/field-events.js'), { GO }=await import('../src/render/shaders.js');
+  const { SCAN_RANGE }=await import('../src/sim/data.js');
+  const raid=new Raid({world:city,seed:6,mode:'sandbox'}),s=new Scene(stub()),{x,z}=raid.player, col=[1,.35,.5];
+  s.bindRaid(raid);s.handleEvents([{t:'slash',x,z,r:3.7,angle:.2,half:.8,col},{t:'heal'},
+    {t:'pickup',x,z,small:true,col},{t:'pickup',x,z,col}]);
+  const lane={x,z,len:11.7,hw:1.38,ux:0,uz:1};
+  raid.addArea({kind:'tele',r:12.5,x,z,life:1,col});raid.addArea({kind:'tele',r:lane.len,x,z,life:1,col,lane});
+  raid.doScan();raid.scanFx.t=.12;let f=frame(s,raid,.1);
+  assert.equal(cards(f,FX.shimmer).length,1);
+  let q=cards(f,FX.sweep)[0];near(q[3],3.7);near(q[10],.2);near(q[11],.8);
+  assert.ok(cards(f,FX.stitch).length>=9 && cards(f,FX.bloom).length===1 && s.healFlash>0);
+  assert.equal(cards(f,FX.collect).length,1);
+  near(cards(f,FX.tell)[0][3],12.5);q=cards(f,4)[0];near(q[3],lane.hw);near(q[11],lane.len);
+  near(cards(f,FX.scan)[0][3],SCAN_RANGE*.12/.7);
+  raid.scanFx.t=.72;f=frame(s,raid);near(cards(f,FX.scan)[0][3],SCAN_RANGE);
+  near(s.r.globals[GO.scan+2],SCAN_RANGE);assert.ok(s.r.globals[GO.scan+3]>0);assert.equal(cards(f,FX.shimmer).length,0);
+});
+
+test('cast ribbons classify rails, arcs, tethers and existing travel lines from their event fields',async()=>{
+  const {FX,beamKind}=await import('../src/render/field-events.js');
+  for(const [width,life,col,kind] of [[.22,.22,null,FX.rail],[.2,.4,null,FX.rail],[.14,.3,null,FX.arc],
+    [.12,.45,null,FX.tether],[.16,.22,[.72,.53,1],FX.arc],[.10,.25,[.3,1,.4],FX.tether],[.30,.25,[1,.35,.5],FX.wake]])
+    assert.equal(beamKind(width,life,col),kind);
+});
+
+test('rain has a draw count independent of sprites and respects dry rooms, quality and steady light',async()=>{
+  const {GO}=await import('../src/render/shaders.js');
+  const raid=new Raid({world:city,seed:8,mode:'sandbox'}),s=new Scene(stub());
+  raid.nl=1;s.time=43.08;s.opts.rain=1.4;const f=frame(s,raid,0);
+  assert.ok(Math.abs(f.rainCount-1960)<=1);assert.ok(f.spriteCount<f.rainCount);assert.ok(s.r.globals[GO.lightCol+3]>0);
+  for(const [rain,steady,light] of [[.6,false,true],[.3,false,false],[1.4,true,false]]) {
+    Object.assign(s.opts,{rain,steady});frame(s,raid,0);assert.equal(s.r.globals[GO.lightCol+3]>0,light);
+  }
+  for(const indoors of ['annex','hub']) {
+    raid.world[indoors]=true;assert.equal(frame(s,raid,0).rainCount,0);assert.equal(s.r.globals[GO.world+3],0);raid.world[indoors]=false;
+  }
+});
+
+test('existing fire, cloud and pool footprints persist, cool and clear independently of their smoke',async()=>{
+  const {FX}=await import('../src/render/field-events.js');
+  const raid=new Raid({world:city,seed:17,mode:'sandbox'}),s=new Scene(stub()),{x,z}=raid.player;
+  for(const [i,kind] of ['fire','cloud','pool'].entries()) raid.addArea({kind,x:x+i*2,z,r:2+i,life:4,col:[.5,.9,.2]});
+  raid.areas.forEach(a=>a.t=.6);frame(s,raid,.1);
+  let f=frame(s,raid,.1);assert.equal(cards(f,FX.fire).length,1);assert.equal(cards(f,FX.smoke).length,3);
+  assert.deepEqual(cards(f,FX.slick).map(q=>q[3]).sort(),[3,4]);assert.equal(cards(f,FX.scorch).length,1);
+  raid.areas.length=0;frame(s,raid,.3);f=frame(s,raid,.3);
+  assert.equal(cards(f,FX.smoke).length+cards(f,FX.slick).length,0);
+  const [mark]=cards(f,FX.scorch);near(mark[3],2);assert.ok(mark[8]>0 && mark[8]<1);
 });

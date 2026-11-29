@@ -1,4 +1,6 @@
-import { vfxVertex, vfxFragment } from './vfx.js';
+import { canalWaves } from './canal.js';
+import { rainStages } from './weather.js';
+import { FX, vfxVertex, vfxFragment } from './vfx.js';
 // WGSL shaders (doc 11: dark ambient, bright emissive accents, wet reflective
 // ground, depth haze, bloom), with material maps layered over procedural geometry.
 import { foliageLit, foliageShadow } from './vegetation.js';
@@ -584,6 +586,10 @@ fn glyphs(uv: vec2f, seed: f32) -> f32 {
     let fres = pow(1.0 - max(dot(n, Vo), 0.0), 2.2);
     albedo = in.color.rgb * (0.07 + 0.2 * lump);
     emissive = in.color.rgb * in.emis * (0.05 + vein * pulse * 2.6 + fres * 0.35);
+    if (isStatic && mat==4u) {
+      let crest=pow(.5+.5*cos(dot(in.wpos,vec3f(.37,1.1,.42))-time*.8),7.);
+      emissive+=in.color.rgb*in.emis*vein*crest*.62;
+    }
     // Membrane is slick with fluid; chitin is harder and a little duller.
     rough = select(0.3, 0.4, mat == 8u); f0 = 0.035; porous = 0.0;
   } else if (mat == 5u) {
@@ -1091,7 +1097,8 @@ fn isRoad(id: u32) -> bool { return id == 1u || (id >= 7u && id <= 10u); }
 
   // Rain ripples perturb the normal where the surface is wet; water moves more.
   let rs = mix(2.2, 0.9, water);
-  let rip = vec2f(vnoise(p * rs + vec2f(0.0, time * 1.4)), vnoise(p * rs + vec2f(13.0, -time * 1.2))) - 0.5;
+  var rip = vec2f(vnoise(p * rs + vec2f(0.0, time * 1.4)), vnoise(p * rs + vec2f(13.0, -time * 1.2))) - 0.5;
+  ${canalWaves}
   let amp = mix(mix(0.05, 0.1, pool), 0.22, water) * wet;
   texN *= 1.0 - pool;
   let n = normalize(vec3f(rip.x * amp + texN.x * 0.45, 1.0, rip.y * amp - texN.y * 0.45));
@@ -1174,11 +1181,13 @@ struct VOut { @builtin(position) pos: vec4f, @location(0) ndc: vec2f }
   let c = max(dot(dir, G.lightDir.xyz), 0.0);
   col += (vec3f(0.75, 1.0, 0.95) * pow(c, 1800.0) * 26.0 + vec3f(0.2, 0.8, 0.75) * pow(c, 60.0) * 0.18
     + vec3f(0.15, 0.4, 0.6) * pow(c, 6.0) * 0.05) * G.misc.z;
+  col += vec3f(.63,.78,1.)*G.lightCol.w*(.25+.75*cloud);
   return vec4f(col, 1.0);
 }
 `;
 
 // ---- Additive sprites: glows, ground rings and telegraphs, streaks ----
+export const rainShader = common + rainStages;
 export const spriteShader = common + vfxFragment + /* wgsl */`
 struct VOut {
   @builtin(position) pos: vec4f,
@@ -1186,6 +1195,7 @@ struct VOut {
   @location(1) @interpolate(flat) color: vec4f,
   @location(2) @interpolate(flat) extra: vec4f,
   @location(3) fog: f32,
+  @location(4) @interpolate(flat) size: f32,
 }
 @vertex fn vs(@builtin(vertex_index) vi: u32, @location(0) a: vec4f, @location(1) b: vec4f, @location(2) c: vec4f) -> VOut {
   var q = array<vec2f, 6>(vec2f(-1, -1), vec2f(1, -1), vec2f(-1, 1), vec2f(-1, 1), vec2f(1, -1), vec2f(1, 1));
@@ -1217,16 +1227,19 @@ struct VOut {
   o.pos = G.viewProj * vec4f(wp, 1.0);
   o.uv = uv;
   o.color = b;
+  o.size = a.w;
   o.extra = c;
   let d = distance(wp, G.camPos.xyz);
   o.fog = exp(-max(d - 22.0, 0.0) * G.fogColor.a * 0.7);
+  if (kind==${FX.smoke}.) { o.fog *= smoothstep(-.04,.23,wp.y-c.z); }
   return o;
 }
 @fragment fn fs(in: VOut) -> @location(0) vec4f {
   let kind = in.color.w;
   let edgeAA=clamp(fwidth(length(in.uv)),.005,.03);
+  let footprint = max(fwidth(in.uv.x), fwidth(in.uv.y));
   if (kind >= 5.) {
-    let paint=fieldColor(kind,in.uv,in.extra,in.color.rgb,edgeAA);
+    let paint=fieldColor(kind,in.uv,in.extra,in.color.rgb,edgeAA,in.size,footprint);
     return vec4f(paint.rgb*in.fog,paint.a*in.fog);
   }
   var a = 0.0;
@@ -1252,9 +1265,10 @@ struct VOut {
   } else if (kind > 3.5) {
     // Ground lane: hard edges, a faint floor, and a fill swept up to extra.y of its length.
     let along = in.uv.y * 0.5 + 0.5;
-    let edge = max(smoothstep(0.86, 0.94, abs(in.uv.x)), smoothstep(0.97, 0.995, abs(in.uv.y)));
+    let back = min((1.-abs(in.uv.x))*in.size,min(along,1.-along)*in.extra.w);
+    let edge = 1.-smoothstep(.12,.16+footprint*in.size*.5,back);
     let sweep = 1.0 - step(in.extra.y, along);
-    let tread = smoothstep(.22,.78,cos(along*83. - abs(in.uv.x)*3.8));
+    let tread = smoothstep(.22,.78,cos((along*in.extra.w+abs(in.uv.x)*in.size*.65)*3.14));
     a = edge + (.045 + .28 * sweep * tread) * (1.0 - edge);
   } else {
     // Safety glass whitened around a hit (doc 31): a crushed white centre, cracks

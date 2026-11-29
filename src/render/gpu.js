@@ -6,12 +6,13 @@ import { appendWardrobe } from './wardrobe.js';
 // frame data; it never touches simulation state (doc 13, section 4).
 
 import { VegetationPass } from './vegetation.js';
-import { plantShader, plantShadowShader, boxShader, shadowShader, groundShader, skyShader, spriteShader, bloomShader, compositeShader, fxShader, GLOBALS_SIZE } from './shaders.js';
+import { plantShader, plantShadowShader, boxShader, shadowShader, groundShader, skyShader, rainShader, spriteShader, bloomShader, compositeShader, fxShader, GLOBALS_SIZE } from './shaders.js';
 import { INST_FLOATS, SHAPE_COUNT, SURF } from '../sim/world.js';
-import { loadFoliage, loadDetail, loadSceneMaterials, loadMaterials, loadSky, makeSignAtlas, placeholders } from './assets.js';
+import { loadEffectMasks, loadFoliage, loadDetail, loadSceneMaterials, loadMaterials, loadSky, makeSignAtlas, placeholders } from './assets.js';
 import { requestGraphicsDevice } from './device.js';
 import { assetUrl } from '../asset-source.js';
 import { appendCarMeshes, VEHICLE_PATH } from './vehicles.js';
+import { markWaterContacts } from './canal.js';
 import { coverOf } from './cover.js';
 import { lowerRampTreads } from './ramps.js';
 
@@ -144,8 +145,9 @@ export class Renderer {
     });
     const mBox = mod(boxShader, 'box'), mShadow = mod(shadowShader, 'shadow'), mGround = mod(groundShader, 'ground'), mSky = mod(skyShader, 'sky');
     const mSprite = mod(spriteShader, 'sprite'), mBloom = mod(bloomShader, 'bloom'), mComp = mod(compositeShader, 'composite'), mFx = mod(fxShader, 'fx');
+    const mRain = mod(rainShader, 'rain');
     const mPlant = mod(plantShader, 'planting'), mPlantShadow = mod(plantShadowShader, 'plant shadows');
-    for (const m of [mPlant, mPlantShadow, mBox, mShadow, mGround, mSky, mSprite, mBloom, mComp, mFx]) {
+    for (const m of [mRain, mPlant, mPlantShadow, mBox, mShadow, mGround, mSky, mSprite, mBloom, mComp, mFx]) {
       const info = await m.getCompilationInfo();
       for (const msg of info.messages) if (msg.type === 'error') throw new Error(await describeError(m, { message: `line ${msg.lineNum}: ${msg.message}` }));
     }
@@ -242,8 +244,27 @@ export class Renderer {
       depthStencil: depth(false, 'always'),
     });
     const particles = { color: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' }, alpha: additive.alpha };
+    this.rainPipe = d.createRenderPipeline({
+      label: 'rain', layout: sceneLayout, multisample: ms,
+      vertex: { module: mRain, entryPoint: 'vs' },
+      fragment: { module: mRain, entryPoint: 'fs', targets: [{ format: HDR, blend: additive }, noSurf] },
+      primitive: { topology: 'triangle-list' }, depthStencil: depth(false,'less-equal'),
+    });
+    const maskLayout = d.createBindGroupLayout({ entries: [
+      { binding: 0, visibility: GPUShaderStage.FRAGMENT, texture: { viewDimension: '2d-array' } },
+      { binding: 1, visibility: GPUShaderStage.FRAGMENT, sampler: { type: 'filtering' } },
+    ] });
+    const maskSampler = d.createSampler({ minFilter: 'linear', magFilter: 'linear', mipmapFilter: 'linear' });
+    const maskGroup = texture => d.createBindGroup({ layout: maskLayout, entries: [
+      { binding: 0, resource: texture.createView({ dimension: '2d-array' }) }, { binding: 1, resource: maskSampler },
+    ] });
+    const placeholder = d.createTexture({ label: 'effect mask placeholder', size: [1, 1, 1], textureBindingViewDimension: '2d-array', format: 'rgba8unorm', usage: GPUTextureUsage.TEXTURE_BINDING });
+    this.maskGroup = maskGroup(placeholder);
+    this.maskReady = loadEffectMasks(d, this.samples === 1 || matchMedia('(pointer: coarse)').matches).then(texture => {
+      this.maskGroup = maskGroup(texture); placeholder.destroy(); return true;
+    }).catch(error => { console.warn('Effect masks unavailable:', error.message); return false; });
     this.spritePipe = d.createRenderPipeline({
-      label: 'sprite', layout: sceneLayout, multisample: ms,
+      label: 'sprite', layout: d.createPipelineLayout({ bindGroupLayouts: [this.sceneBGL, maskLayout] }), multisample: ms,
       vertex: {
         module: mSprite, entryPoint: 'vs',
         buffers: [{ arrayStride: SPRITE_FLOATS * 4, stepMode: 'instance', attributes: [0, 1, 2].map((i) => ({ shaderLocation: i, offset: i * 16, format: 'float32x4' })) }],
@@ -384,6 +405,7 @@ export class Renderer {
         if (src[i] === SURF.ROAD) src[i] |= 128;
       }
     }
+    markWaterContacts(world,src,stride);
     d.queue.writeTexture({ texture: this.surfTex }, src, { bytesPerRow: stride }, [S, S]);
     // Rain shelter, built once per world: two bytes per texel, rows padded for the copy.
     if (this.coverTex) this.coverTex.destroy();
@@ -640,8 +662,10 @@ export class Renderer {
       pass.draw(this.meshRanges[0][1], xrayCount, this.meshRanges[0][0], xrayOff);
       draws++;
     }
+    if (frame.rainCount) { pass.setPipeline(this.rainPipe); pass.draw(6,frame.rainCount); draws++; }
     if (spriteCount) {
       pass.setPipeline(this.spritePipe);
+      pass.setBindGroup(1, this.maskGroup);
       pass.setVertexBuffer(0, this.spriteBuf);
       pass.draw(6, spriteCount);
       draws++;

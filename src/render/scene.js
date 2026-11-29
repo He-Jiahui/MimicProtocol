@@ -1,7 +1,8 @@
 import { drawCabinDoor, parkedDoorFrame } from './cabin.js';
 import { cabinPoint, SEAT_BLEND } from '../sim/parked-cabin.js';
 import { WEAR, tailoredBody } from './wardrobe.js';
-import { FieldEffects, FX } from './vfx.js';
+import { coldStore, stormLight } from './weather.js';
+import { FieldEffects, FX, beamKind, drawSockets } from './field-events.js';
 // Turns read-only simulation state into GPU instance data: camera, lights,
 // rigged characters, props, additive sprites and render-side particles.
 //
@@ -16,7 +17,7 @@ import { MAX_LIGHTS, MAX_BLOBS, GO } from './shaders.js';
 import { INST_FLOATS, SHAPE, SHAPE_COUNT, MAT } from '../sim/world.js';
 import { bodyEntry } from '../sim/gun.js';
 import { gunRaycast } from '../sim/gun-cover.js';
-import { SUB } from '../sim/emit.js';
+import { SUB, SURF } from '../sim/emit.js';
 import { activeWing, aircraft, grenadePreview, sentrySite } from '../sim/switchyard.js';
 import { routeAhead } from '../sim/route.js';
 import { BROOD, webVisible } from '../sim/brood.js';
@@ -112,6 +113,7 @@ export class Scene {
     this.pool = { n: 0, x: F(), y: F(), z: F(), vx: F(), vy: F(), vz: F(), life: F(), max: F(), size: F(), r: F(), g: F(), b: F(), grav: F(), fl: F() };
     this.flashes = []; this.rings = []; this.beams = []; this.ghosts = []; this.ripples = [];
     this.fieldFx = new FieldEffects();
+    this.coverage = []; this.coverageOrder = []; this.coverageCopy = new Float32Array(0);
     this.fx = new Impacts(this);   // impacts by material, muzzle flashes, tracer ends
     this.openAt = new Map(); this.animRaid = null;
     this.hitPulse = 0; this.opts = { shake: 1, distort: true, dof: true, rain: 1 };
@@ -341,9 +343,32 @@ export class Scene {
   sprite(x, y, z, size, r, g, b, kind = 0, ax = 0, ay = 0, az = 0, len = 0) {
     if (this.ns >= MAX_SPRITES) return;
     const d = this.sprites, o = this.ns++ * SPRITE_FLOATS;
+    if (kind === FX.vapor || kind === FX.flash || kind === FX.smoke) this.coverage.push(o);
     d[o] = x; d[o + 1] = y + this.by; d[o + 2] = z; d[o + 3] = size;
     d[o + 4] = r; d[o + 5] = g; d[o + 6] = b; d[o + 7] = kind;
     d[o + 8] = ax; d[o + 9] = ay; d[o + 10] = az; d[o + 11] = len;
+  }
+  sortCoverage() {
+    const slots=this.coverage, order=this.coverageOrder, d=this.sprites, n=slots.length;
+    if (n<2) return;
+    const [x,y,z]=this.cam.fwd, depth=o=>d[o]*x+d[o+1]*y+d[o+2]*z;
+    order.length=n;
+    for(let i=0;i<n;i++) order[i]=slots[i];
+    order.sort((a,b)=>depth(b)-depth(a));
+    if(this.coverageCopy.length<n*SPRITE_FLOATS) this.coverageCopy=new Float32Array(n*SPRITE_FLOATS*2);
+    const copy=this.coverageCopy;
+    for(let i=0;i<n;i++) for(let k=0;k<SPRITE_FLOATS;k++) copy[i*SPRITE_FLOATS+k]=d[order[i]+k];
+    for(let i=0;i<n;i++) for(let k=0;k<SPRITE_FLOATS;k++) d[slots[i]+k]=copy[i*SPRITE_FLOATS+k];
+  }
+  travelWake(body,fromX,fromZ,col) {
+    const dx=body.x-fromX,dz=body.z-fromZ,d=Math.hypot(dx,dz);
+    if(d<.12) return;
+    const k=Math.min(1,2.8/d);
+    this.streak(body.x-dx*k,.46,body.z-dz*k,body.x,.64,body.z,.26,col,1.4,FX.wake);
+  }
+  reachRing(x,z,r,col,k,dashed=false) {
+    const n=32, step=Math.PI*2/n;
+    for(let i=0;i<n;i+=dashed?2:1) this.sprite(x,.078,z,r,col[0]*k,col[1]*k,col[2]*k,FX.reach,0,0,i*step,(i+1)*step);
   }
   glow(x, y, z, size, col, k = 1) { this.sprite(x, y, z, size, col[0] * k, col[1] * k, col[2] * k, 0); }
   ring(x, z, radius, col, k = 1, inner = 0.9, fill = 0, halfArc = 0, angle = 0, y = 0.07) {
@@ -354,9 +379,9 @@ export class Scene {
   lane(x, z, ux, uz, len, hw, col, k = 1, sweep = 1, y = 0.08) {
     this.sprite(x, y, z, hw, col[0] * k, col[1] * k, col[2] * k, 4, ux, sweep, uz, len);
   }
-  streak(x0, y0, z0, x1, y1, z1, width, col, k = 1) {
+  streak(x0, y0, z0, x1, y1, z1, width, col, k = 1, kind = 2) {
     const dx = x1 - x0, dy = y1 - y0, dz = z1 - z0, l = Math.hypot(dx, dy, dz) || 1e-4;
-    this.sprite(x0, y0, z0, width, col[0] * k, col[1] * k, col[2] * k, 2, dx / l, dy / l, dz / l, l);
+    this.sprite(x0, y0, z0, width, col[0] * k, col[1] * k, col[2] * k, kind, dx / l, dy / l, dz / l, l);
   }
 
   // ---- particles and transient effects (render side only; may use Math.random) ----
@@ -383,7 +408,8 @@ export class Scene {
   shock(x, z, radius, col, life = 0.4, k = 2) { if (this.rings.length < 80) this.rings.push({ x, z, y: this.gy(x, z), radius, col, life, max: life, k }); }
   // The floor height at a point of the world being drawn (0 on flat ground).
   clearDistrictEffects() {
-    this.pool.n = 0; this.openAt.clear();
+    this.pool.n = 0; this.openAt.clear(); this.fieldFx.clear();
+    this.wakeDash = this.weatherWorld = this.coldDock = null;
     for (const list of [this.flashes, this.rings, this.beams, this.ghosts, this.ripples]) list.length = 0;
     this.fx = new Impacts(this);
   }
@@ -398,7 +424,7 @@ export class Scene {
     const f = (xi, zi) => { const v = w.fl(xi, zi) * 0.25; return Math.abs(v - fy) > 0.5 ? fy : v; };
     return (f(x0, z0) * (1 - tx) + f(x0 + 1, z0) * tx) * (1 - tz) + (f(x0, z0 + 1) * (1 - tx) + f(x0 + 1, z0 + 1) * tx) * tz;
   }
-  beam(x0, y0, z0, x1, y1, z1, col, life = 0.12, width = 0.12, k = 4) { if (this.beams.length < 160) this.beams.push({ x0, y0, z0, x1, y1, z1, col, life, max: life, width, k }); }
+  beam(x0, y0, z0, x1, y1, z1, col, life = 0.12, width = 0.12, k = 4, kind = FX.tracer) { if (this.beams.length < 160) this.beams.push({ x0, y0, z0, x1, y1, z1, col, life, max: life, width, k, kind }); }
 
   handleEvents(events) {
     let kills = 0;
@@ -429,12 +455,34 @@ export class Scene {
           }
           break;
         }
-        case 'explode': this.fieldFx.add('blast', e.x, this.ey+.8, e.z, e.col, e.r); this.flash(e.x, 2, e.z, e.col, e.r * 4, 4, 0.3); this.kick(e.shake ?? 0.25); this.ripple(e.x, 1, e.z, e.r * 1.6, 0.5 + (e.shake ?? 0.25)); break;
-        case 'ring': this.shock(e.x, e.z, e.r, e.col, e.life || 0.4, e.k || 2); break;
-        case 'beam': this.beam(e.x, e.y ?? 1.3 + this.ey, e.z, e.x2, e.y2 ?? 1.3 + this.gy(e.x2, e.z2), e.z2, e.col, e.life || 0.15, e.w || 0.12, e.k || 4); break;
+        case 'explode': {
+          const floor=e.fy ?? this.gy(e.x,e.z), y=e.y ?? floor+.8;
+          this.fieldFx.add('blast',e.x,y,e.z,e.col,e.r);
+          if((e.y===undefined || Math.abs(y-floor)<.08) && this.world?.surf(e.x,e.z)!==SURF.WATER) this.fieldFx.mark(FX.scorch,e.x,floor,e.z,e.r,e.col);
+          this.flash(e.x,2,e.z,e.col,e.r*4,4,.3); this.kick(e.shake??.25); this.ripple(e.x,1,e.z,e.r*1.6,.5+(e.shake??.25)); break;
+        }
+        case 'ring':
+          this.shock(e.x,e.z,e.r,e.col,e.life||.4,e.k||2);
+          if(e.col===AFFIXES.armored.color) this.fx.shards(e.x,this.ey+1.2,e.z,e.col);
+          else if(e.col===AFFIXES.voltaic.color) {
+            for(let j=0;j<3;j++) {
+              const a=j*2.1; this.beam(e.x+Math.cos(a)*.7,this.ey+.4,e.z+Math.sin(a)*.7,
+                e.x+Math.cos(a+1)*.6,this.ey+1.7,e.z+Math.sin(a+1)*.6,e.col,.18,.23,2,FX.arc);
+            }
+          } else if(e.col?.[0]===.35 && e.col[1]===.85 && e.col[2]===1 && e.life===.35) this.fx.frost(e.x,e.z,e.r,e.col);
+          break;
+        case 'beam': {
+          const w=e.w??.12, life=e.life??.15, kind=beamKind(w,life,e.col), floor=this.gy(e.x2,e.z2), y=e.y2??floor+1.3;
+          this.beam(e.x,e.y??this.ey+1.3,e.z,e.x2,y,e.z2,e.col,life,w,e.k??4,kind);
+          if(kind===FX.rail) {
+            this.fieldFx.add('strike',e.x2,y,e.z2,e.col,w*3,Math.atan2(e.z2-e.z,e.x2-e.x));
+            if(Math.abs(y-floor)<1.6) this.fieldFx.mark(FX.scorch,e.x2,floor,e.z2,w*3,e.col,1.4);
+          }
+          break;
+        }
         case 'slash': this.fieldFx.add('slash', e.x, this.ey+1.05, e.z, e.col, e.r, e.angle, e.half); break;
         case 'flare': this.burst(e.x, 1.4, e.z, 26, 9, 0.9, 0.2, [1.0, 0.3, 0.2], -6); this.flash(e.x, 3, e.z, [1.0, 0.3, 0.2], 30, 5, 0.6); break;
-        case 'pickup': this.burst(e.x, 0.6, e.z, e.small ? 3 : 10, 3, 0.6, 0.14, e.col || [0.3, 0.9, 1], -3); break;
+        case 'pickup': if (!e.small) this.fieldFx.add('collect',e.x,this.ey+.7,e.z,e.col || [.3,.9,1],.75); this.burst(e.x, 0.6, e.z, e.small ? 3 : 10, 3, 0.6, 0.14, e.col || [0.3, 0.9, 1], -3); break;
         case 'hurt': this.damageFlash = Math.min(0.6, this.damageFlash + 0.2 + e.amount * 0.012); this.kick(0.22); this.hitPulse = 1; break;
         case 'dodged': this.shock(e.x, e.z, 2.2, [0.6, 0.95, 1], 0.3, 4); break;
         case 'heal': this.healFlash = 0.2; this.fieldFx.add('heal', 0, 0, 0, [.31,1,.65]); break;
@@ -1931,6 +1979,8 @@ export class Scene {
   // splashing on the ground. Stateless: everything is a function of time.
   drawAmbience(w, t, fx, fz, nl) {
     const S = w.size, net = w.net, n = w.n, rainK = this.opts.rain;
+    if(this.weatherWorld!==w) { this.weatherWorld=w; this.coldDock=w.places?.find(p=>p.kind==='cold' && p.upper); }
+    if(this.coldDock && Math.hypot(fx-this.coldDock.x,fz-this.coldDock.z)<80) coldStore(this,this.coldDock,FX);
     if (net) {
       const period = 52, run = 30, k = Math.floor(t / period), ph = (t - k * period) / run;
       if (ph < 1) {
@@ -1979,10 +2029,11 @@ export class Scene {
       this.glow(x - 3, 150 + i * 40, z, 1.8, [1.0, 0.1, 0.08], 1.5);
     }
     const bx0 = clamp(Math.floor(fx / 100), 0, n - 1), bz0 = clamp(Math.floor(fz / 100), 0, n - 1);
-    let shafts = 0;
+    let shafts = 0, socketBudget = 24;
     for (let bz = Math.max(0, bz0 - 1); bz <= Math.min(n - 1, bz0 + 1); bz++) {
       for (let bx = Math.max(0, bx0 - 1); bx <= Math.min(n - 1, bx0 + 1); bx++) {
         const B = w.blocks[bz * n + bx];
+        if (socketBudget && (B.sparks || B.drips || B.embers)) socketBudget = drawSockets(this,B,fx,fz,t,socketBudget);
         // Steam rolling off vents, stalls and exhaust stacks.
         for (let vi = 0; vi < B.vents.length; vi++) {
           const v = B.vents[vi], dx = v.x - fx, dz = v.z - fz;
@@ -2015,6 +2066,8 @@ export class Scene {
       if (w.cell(x, z) === 1) continue;
       const gy = this.gy(x, z);
       if (shelterAt(cover, x, z, gy + 0.1) > 0.5) continue;   // none under a roof or an awning
+      if(this.cam.shoulder && f<.6 && Math.hypot(x-this.cam.ex,z-this.cam.ez)<9)
+        this.sprite(x,gy+.14,z,.19,.38,.47,.59,FX.splash,f/.6,i);
       this.ring(x, z, 0.03 + 0.15 * f, [0.5, 0.6, 0.75], (1 - f) * 0.2, 0.72, 0, 0, 0, 0.03 + gy);
     }
   }
@@ -2030,15 +2083,13 @@ export class Scene {
   bindRaid(raid) {
     if (this.animRaid === raid) return;
     this.animRaid = raid;
-    this.openAt.clear();
-    this.fieldFx.live.length = 0;
-    this.fx = new Impacts(this);
+    this.clearDistrictEffects();
     this.fx.raid = raid;
     this.world = raid.world;
   }
 
   build(raid, input, dt, aspect) {
-    this.counts.fill(0); this.ns = 0; this.nx = 0;
+    this.coverage.length = 0; this.counts.fill(0); this.ns = 0; this.nx = 0;
     this.time += dt;
     this.bindRaid(raid);
     this.raidRef = raid;
@@ -2056,6 +2107,10 @@ export class Scene {
       this.streak(a.hookX, a.ground + a.m + 0.18, a.hookZ, p.x, pY + 1.25, p.z, 0.055, [0.85, 0.59, 0.31], 0.65);
     }
     this.by = pY;
+    if(p.dash && (p.classId==='toxic' || (p.classId==='blade' && p.dash.onStep))) {
+      if(this.wakeDash!==p.dash) { this.wakeDash=p.dash; this.wakeX=p.x; this.wakeZ=p.z; }
+      this.travelWake(p,this.wakeX,this.wakeZ,CLASSES[p.classId].color);
+    }
     if (!raid.driving) this.drawPlayer(raid, t, input);
     // Enemies in view get full models; the horde beyond it is skipped.
     const view = c.shoulder ? 110 : 62, view2 = view * view;
@@ -2067,6 +2122,8 @@ export class Scene {
       // A body aloft is drawn at its height; a flier draws its own height over its shadow.
       this.by = e.ay !== undefined && !e.flier ? e.ay : H ? this.sfy(e.x, e.z, e.fy) : 0;
       this.drawEnemy(e, t);
+      const lane=e.mode==='charge'?e.lane:raid.boss?.e===e && raid.boss.rush?.t>raid.boss.rush?.lead?raid.boss.rush.lane:null;
+      if(lane) this.travelWake(e,lane.x,lane.z,[1,.40,.16]);
       if (e.broodLink && !e.broodLink.dead) this.wseg(e.x, 1.1, e.z, e.broodLink.x, 0.9, e.broodLink.z, 0.055, E, [0.95, 0.7, 0.32], 1.6, FAB, CYL);
     }
     // The freshly dead: they buckle, topple and sink.
@@ -2081,13 +2138,12 @@ export class Scene {
     if (p.classId === 'summoner' && raid.mode !== 'hub' && raid.skillBuild && Number.isFinite(input.aimX + input.aimZ)) {
       const site = sentrySite(raid,input), wing = activeWing(raid);
       if (site) {
-        onFloor(site.x,site.z); this.ring(site.x,site.z,0.65,cc,1.6,0.86);
+        onFloor(site.x,site.z); this.reachRing(site.x,site.z,.65,cc,1.6);
         if (site.outgoing) { const g=site.outgoing; onFloor(g.x,g.z); this.ring(g.x,g.z,1.4,[1,0.42,0.17],2.8,0.8); }
       }
       const { x, z, paid, radius } = grenadePreview(raid,input);
       onFloor(x,z);
-      if (paid) this.ring(x,z,radius,cc,1.8,0.97);
-      else for (let i=0;i<16;i++) this.ring(x,z,radius,cc,1.2,0.96,0,0.09,i*Math.PI/8);
+      this.reachRing(x,z,radius,cc,paid?1.8:1.2,!paid);
       if (wing) {
         onFloor(wing.x,wing.z);
         for (let i=0;i<wing.k.count;i++) {
@@ -2224,13 +2280,17 @@ export class Scene {
       if (e.kind === 'mote' && e.windupT > 0 && e.aimX !== undefined) this.streak(e.x, 2.3 + eY, e.z, e.aimX, 1.2 + this.gy(e.aimX, e.aimZ), e.aimZ, 0.05 + 0.1 * (1 - e.windupT / e.windupMax), [0.4, 0.9, 1], 1.5);
     }
 
+    // Draw lasting floor marks before the clouds and glows above them.
+    this.by = 0; this.fieldFx.drawMarks(this,dt);
     // -- sprites --
-    this.by = 0;
     for (const pr of raid.projectiles) {
       const col = pr.col;
       if (pr.kind === 'bullet') {
         const l = Math.hypot(pr.vx, pr.vz) || 1, y = pr.y ?? 1.3;
-        this.streak(pr.x - pr.vx / l * 1.8, y - (pr.vy || 0) / l * 1.8, pr.z - pr.vz / l * 1.8, pr.x, y, pr.z, 0.07, col, 5);
+        // Never extend a newborn tracer behind the muzzle. Following frames use its observed travel.
+        const origin=this.fx.trace.get(pr.id)?.origin || this.fx.lastMuzzle;
+        const trail=origin ? clamp(((pr.x-origin.x)*pr.vx+(pr.z-origin.z)*pr.vz)/l,0,1.8) : 0;
+        if (trail>.001) this.streak(pr.x-pr.vx/l*trail,y-(pr.vy || 0)/l*trail,pr.z-pr.vz/l*trail,pr.x,y,pr.z,.07,col,5,FX.tracer);
       } else {
         this.glow(pr.x, pr.y ?? 1.2, pr.z, pr.size || 0.5, col, 1.6);
         if (pr.owner === 'enemy') {
@@ -2259,10 +2319,10 @@ export class Scene {
         }
         const gain = 2.2 + last;
         this.sprite(a.x,.085,a.z,a.r,(col[0]+last)*gain,(col[1]+last)*gain,(col[2]+last)*gain,FX.tell,life,0,a.angle || 0,a.half || 0);
-        if (steady) this.ring(a.x, a.z, a.r, [1, 1, 1], 2.4, 0.95, 0, a.half || 0, a.angle || 0, 0.09);
+        if (steady) this.sprite(a.x,.09,a.z,a.r,2.4,2.4,2.4,FX.tell,life,1,a.angle || 0,a.half || 0);
       } else if (a.kind === 'stitch' || a.kind === 'shelter' || a.kind === 'sightpost') {
         const col = a.col, fade = Math.max(0, Math.min(1, a.life - a.t));
-        this.ring(a.x, a.z, a.r, col, (a.armed === false ? 0.5 : 1.4) * fade, 0.97, 0.09);
+        this.reachRing(a.x,a.z,a.r,col,(a.armed === false ? .5 : 1.4)*fade);
         if (a.kind === 'sightpost') this.streak(a.x, 0, a.z, a.x, 1.4, a.z, 0.055, col, 2 * fade);
         else for (let i = 0; i < 4; i++) { const an = i * Math.PI / 2;
           const dx = Math.cos(an) * a.r, dz = Math.sin(an) * a.r;
@@ -2270,18 +2330,20 @@ export class Scene {
         }
       } else if (a.kind === 'cloud') {
         const col = a.col, fade = Math.min(1, (a.life - a.t) * 2, a.t * 4);
-        this.ring(a.x, a.z, a.r, col, 0.8 * fade, 0.93, 0.1);
+        this.sprite(a.x,.07,a.z,a.r,col[0]*fade,col[1]*fade,col[2]*fade,FX.slick,life,a.id);
         for (let k = 0; k < 6; k++) {
           const an = k * 1.05 + t * 0.4 + a.id, rr = a.r * 0.55 * (0.4 + 0.6 * hash2(a.id, k));
           const ink=.5*fade;
-          this.sprite(a.x+Math.cos(an)*rr,.7+.43*Math.sin(t+k),a.z+Math.sin(an)*rr,a.r*.57,col[0]*ink,col[1]*ink,col[2]*ink,FX.vapor,t*.23,a.id+k);
+          this.sprite(a.x+Math.cos(an)*rr,.7+.43*Math.sin(t+k),a.z+Math.sin(an)*rr,a.r*.57,col[0]*ink,col[1]*ink,col[2]*ink,k<3?FX.smoke:FX.vapor,(t*.23+k*.29)%1,a.id+k,this.by);
         }
       } else {
         const col = a.col, fade = Math.min(1, (a.life - a.t) * 2);
-        this.ring(a.x, a.z, a.r, col, 1.0 * fade, 0.9, 0.22);
+        if(a.kind==='pool' || a.kind==='residue') this.sprite(a.x,.07,a.z,a.r,col[0]*fade,col[1]*fade,col[2]*fade,FX.slick,life,a.id);
+        else this.ring(a.x, a.z, a.r, col, 1.0 * fade, 0.9, 0.22);
+        if(a.kind==='fire') this.fieldFx.mark(FX.scorch,a.x,this.by,a.z,a.r,col,8,a);
         if (a.kind === 'fire') for (let j=0;j<4;j++) {
           const u=(a.t*.95+j*.25)%1, ang=j*2.4+a.id, k=(1-u)*fade;
-          this.sprite(a.x+Math.cos(ang)*a.r*.45,.27+u*.9,a.z+Math.sin(ang)*a.r*.45,a.r*(.35+.23*u),col[0]*k,col[1]*k,col[2]*k,FX.flash,u,j+a.id);
+          this.sprite(a.x+Math.cos(ang)*a.r*.45,.27+u*.9,a.z+Math.sin(ang)*a.r*.45,a.r*(.35+.23*u),col[0]*k,col[1]*k,col[2]*k,j===0?FX.fire:FX.flash,u,j+a.id);
         }
       }
     }
@@ -2331,9 +2393,9 @@ export class Scene {
     this.by = 0;
     for (let i = this.beams.length - 1; i >= 0; i--) {
       const b = this.beams[i];
-      b.life -= dt;
       if (b.life <= 0) { this.beams.splice(i, 1); continue; }
-      this.streak(b.x0, b.y0, b.z0, b.x1, b.y1, b.z1, b.width, b.col, b.k * (b.life / b.max));
+      this.streak(b.x0, b.y0, b.z0, b.x1, b.y1, b.z1, b.width*(b.kind===FX.arc?3.6:b.kind===FX.rail?2:1), b.col, b.k * (b.life / b.max),b.kind);
+      b.life -= dt;
     }
     const Pt = this.pool;
     for (let i = 0; i < Pt.n; i++) {
@@ -2356,26 +2418,16 @@ export class Scene {
     const wave = raid.scanFx;
     if (wave && wave.t < .85) {
       const k = Math.min(1, (.85-wave.t)*5);
-      this.sprite(wave.x,this.gy(wave.x,wave.z)+.24,wave.z,Math.max(.3,Math.min(1,wave.t/.7)*SCAN_RANGE),1.4*k,.32*k,1.3*k,FX.scan);
+      this.sprite(wave.x,this.gy(wave.x,wave.z)+.24,wave.z,Math.max(.3,Math.min(1,wave.t/.7)*SCAN_RANGE),1.4*k,.32*k,1.3*k,FX.scan,wave.t/.85);
+      if(wave.t<.4) this.sprite(wave.x,this.gy(wave.x,wave.z)+1.1,wave.z,1.15,.54*(1-wave.t/.4),.17*(1-wave.t/.4),.48*(1-wave.t/.4),FX.shimmer,wave.t/.4);
     }
 
     this.extra.length = 0;
-    if (!w.annex) this.drawAmbience(w, t, fx, fz, nl);
-
-    // Rain: world-anchored streaks wrapped around the camera target.
-    const wetness = w.annex ? 0 : 0.75 + 0.25 * nl;
-    if (!w.annex) {
-      const count = Math.floor((500 + 900 * nl) * this.opts.rain), span = 70, hgt = 17;
-      const towers = (w.towers || []).filter((k) => Math.abs((k.foot[0] + k.foot[2]) / 2 - c.tx) < 80 && Math.abs((k.foot[1] + k.foot[3]) / 2 - c.tz) < 80);
-      for (let i = 0; i < count; i++) {
-        const hx = hash2(i, 1) * span, hz = hash2(i, 2) * span, sp = 26 + hash2(i, 3) * 12;
-        const x = hx + span * Math.round((c.tx - hx) / span), z = hz + span * Math.round((c.tz - hz) / span);
-        const y = hgt - ((t * sp + hash2(i, 4) * hgt) % hgt) + this.py;
-        // None falls through the storeys of a mall tower: only onto its roof.
-        if (towers.some((k) => y < k.h - 1 && x >= k.foot[0] && z >= k.foot[1] && x < k.foot[2] && z < k.foot[3])) continue;
-        this.sprite(x, y, z, 0.02, 0.16, 0.2, 0.26, 2, 0.06, -1, 0.02, 0.9);
-      }
-    }
+    const dry = w.annex || w.hub;
+    if (!dry) this.drawAmbience(w,t,fx,fz,nl);
+    const wetness = dry ? 0 : .75+.25*nl;
+    this.frame.rainCount = dry ? 0 : Math.floor((500+900*nl)*this.opts.rain);
+    const lightning=stormLight(t,this.opts.rain,this.opts.steady,dry);
 
     // -- globals --
     const g = this.r.globals, annex = w.hub ? 2 : w.annex ? 1 : 0;   // 2: the Command Hub, roofed
@@ -2400,9 +2452,10 @@ export class Scene {
     const air = AIR[w.pocket && w.preset] || AIR.city;
     put4(GO.fog, lerp(0.045, 0.016, nl) * air[0], lerp(0.032, 0.026, nl) * air[1], lerp(0.07, 0.05, nl) * air[2], annex ? 0.002 : lerp(0.0045, 0.0065, nl));
     put4(GO.ambient, lerp(0.15, 0.07, nl) * air[0], lerp(0.13, 0.1, nl) * air[1], lerp(0.22, 0.18, nl) * air[2], nl);
+    g[GO.ambient]+=lightning*.46; g[GO.ambient+1]+=lightning*.56; g[GO.ambient+2]+=lightning*.7;
     put4(GO.world, w.size, w.n, annex, wetness);
     put4(GO.lightDir, Lx, Ly, Lz, this.r.opts.shadows ? 0.92 : 0);
-    put4(GO.lightCol, lerp(0.3, 0.14, nl), lerp(0.24, 0.27, nl), lerp(0.36, 0.34, nl), 0);
+    put4(GO.lightCol, lerp(0.3, 0.14, nl), lerp(0.24, 0.27, nl), lerp(0.36, 0.34, nl), lightning);
     const sf = raid.scanFx;
     if (sf && sf.t < 1.4) put4(GO.scan, sf.x, sf.z, Math.min(1, sf.t / 0.7) * SCAN_RANGE, clamp(1.4 - sf.t, 0, 1)); else g[GO.scan + 3] = 0;
 
@@ -2490,6 +2543,7 @@ export class Scene {
     post[12] = nr; post[13] = aspect; post[14] = 0; post[15] = 0;
 
     this.frame.xrayCount = this.nx;
+    this.sortCoverage();
     this.frame.spriteCount = this.ns;
     this.frame.focusX = fx; this.frame.focusZ = fz;
     this.frame.reach = c.shoulder ? 9 : 5;

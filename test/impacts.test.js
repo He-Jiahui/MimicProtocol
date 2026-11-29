@@ -50,3 +50,18 @@ test('plates and shells face forward; a disguise bleeds like a person', () => {
   assert.equal(bodyClass('walker', 0, 1, 0, false), 'flesh');
   assert.equal(bodyClass('skitter', 0, 1, 0, true), 'flesh');
 });
+
+test('each classified contact emits one oriented hit star in its own material or blood ink', async () => {
+  const {Impacts}=await import('../src/render/impacts.js');
+  const {FieldEffects,FX}=await import('../src/render/field-events.js');
+  const drawn=[],scene={gy:()=>0,fieldFx:new FieldEffects(),flash(){},beam(){},glow(){},sprite(...q){drawn.push(q)}};
+  const impacts=new Impacts(scene);
+  for(const [kind,col] of [['metal',[1,.64,.29]],['glass',[.54,.87,1]],['masonry',[.62,.55,.44]],['flesh',[.3,.03,.14]]]) {
+    scene.fieldFx.clear();drawn.length=0;
+    impacts.surface(3,1.3,4,0,0,1,{cls:kind,nx:0,ny:0,nz:-1},false);
+    scene.fieldFx.draw(scene,.1,{});
+    const stars=drawn.filter(q=>q[7]===FX.hit);assert.equal(stars.length,1,kind);
+    col.forEach((c,i)=>assert.ok(Math.abs(stars[0][4+i]-c*3.3)<1e-6));
+    assert.ok(Math.abs(stars[0][11])>.99,'long ray follows the strike');
+  }
+});
