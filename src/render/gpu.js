@@ -12,7 +12,8 @@ import { loadEffectMasks, loadFoliage, loadDetail, loadSceneMaterials, loadMater
 import { requestGraphicsDevice } from './device.js';
 import { PedestrianPass } from './pedestrian-pass.js';
 import { PEOPLE_ASSETS, decodePeople } from './people.js';
-import { assetBytes, assetUrl } from '../asset-source.js';
+import { assetBytes } from '../asset-source.js';
+import { appendFurniture, FURNITURE_PATH } from './packed-mesh.js';
 import { appendCityMeshes, drawPropRows, VEHICLE_PATH } from './vehicles.js';
 import { markWaterContacts } from './canal.js';
 import { coverOf } from './cover.js';
@@ -27,7 +28,7 @@ export const MAX_SPRITES = 16000;
 export const SPRITE_FLOATS = 12;
 
 // ---- unit meshes, all inside [-0.5, 0.5]^3: position + normal ----
-function buildMeshes(vehicles) {
+function buildMeshes(vehicles, furniture) {
   const out = [], ranges = [];
   const tri = (a, b, c, na, nb, nc) => { out.push(...a, ...na, ...b, ...nb, ...c, ...nc); };
   const begin = () => out.length / 6;
@@ -91,6 +92,7 @@ function buildMeshes(vehicles) {
   end(s);
   appendCoachwork(out, ranges);
   const cars = appendCityMeshes(vehicles, out, ranges);
+  appendFurniture(furniture, out, ranges);
   appendWardrobe(out, ranges);
   ranges.push(...cars);
   return { data: new Float32Array(out), ranges };
@@ -155,9 +157,8 @@ export class Renderer {
       for (const msg of info.messages) if (msg.type === 'error') throw new Error(await describeError(m, { message: `line ${msg.lineNum}: ${msg.message}` }));
     }
 
-    const vehicleFile = await fetch(assetUrl(VEHICLE_PATH));
-    if (!vehicleFile.ok) throw new Error(`Vehicle mesh: ${vehicleFile.status}`);
-    const meshes = buildMeshes(await vehicleFile.arrayBuffer());
+    const [vehicles, furniture] = await Promise.all([assetBytes(VEHICLE_PATH), assetBytes(FURNITURE_PATH)]);
+    const meshes = buildMeshes(vehicles, furniture);
     this.meshRanges = meshes.ranges;
     this.meshBuf = d.createBuffer({ size: meshes.data.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
     d.queue.writeBuffer(this.meshBuf, 0, meshes.data);

@@ -10,15 +10,17 @@ export const PROP_RANGES = {
 };
 // HOV1 follows PRP1. These are static material ranges of one display, never traffic.
 export const HOVER_RANGES = { HOVER_HULL: 'HULL', HOVER_CANOPY: 'CNPY', HOVER_TRIM: 'TRIM', HOVER_LENS: 'LENS', HOVER_TAIL: 'TAIL' };
+// FUR1 is a separate storey pack; the prefix keeps its tags distinct from street props.
+export const FURNITURE_TAGS = 'DESK RCK1 RCK2 RCK3 CORD GLOW RAIL TUBE STUL CART BREW CUPS SIGN DIAL HAND BOXX LEGS ARMS LNGE SOFA TBL1 BASE TBL2 CBNT CASE BOOK'.split(' ');
 export const SHAPE = { BOX: 0, SPHERE: 1, CYL: 2, CAPSULE: 3, CONE: 4, WEDGE: 5, COACH: 6,
-  ...Object.fromEntries(Object.keys({ ...PROP_RANGES, ...HOVER_RANGES }).map((name, i) => [name, 7 + i])) };
+  ...Object.fromEntries([...Object.keys(PROP_RANGES), ...Object.keys(HOVER_RANGES), ...FURNITURE_TAGS.map(tag => `FURN_${tag}`)].map((name, i) => [name, 7 + i])) };
 export const SHAPE_COUNT = Object.keys(SHAPE).length;
 export const MAT = { PLAIN: 0, FACADE: 1, EMISSIVE: 2, HOLO: 3, ORGANIC: 4, SIGN: 5, FOLIAGE: 6, GLOSS: 7, SHELL: 8, ENAMEL: 9, FREIGHT: 10 };
 export const STYLE = { OLDTOWN: 0, NEON: 1, ARCOLOGY: 2, CORPORATE: 3, DOCK: 4 };
 // Surface classes written to the 1 m surface map and read by the ground shader.
 export const SURF = { LOT: 0, ROAD: 1, WALK: 2, ALLEY: 3, PLAZA: 4, FLOOR: 5, WATER: 6, XWALK_X: 7, XWALK_Z: 8, LANE_X: 9, LANE_Z: 10, GRASS: 11 };
 // Sub-materials of MAT.PLAIN (instance parameter p0).
-export const SUB = { WALL: 1, TILE: 2, CAP: 4, FABRIC: 5, METAL: 6, RUBBER: 9, CORRUGATED: 10, BARS: 11, ROOFTILE: 12, TIMBER: 13, HAZARD: 14, BARK: 15, QUAY: 16, APRON: 17, PLANTER: 18, FACE: 19 };
+export const SUB = { WALL: 1, TILE: 2, CAP: 4, FABRIC: 5, METAL: 6, RUBBER: 9, CORRUGATED: 10, BARS: 11, ROOFTILE: 12, TIMBER: 13, HAZARD: 14, BARK: 15, QUAY: 16, APRON: 17, PLANTER: 18, FACE: 19, FURN_WOOD: 20, FURN_LEATHER: 21 };
 
 // Added to a material id: the ground itself (terraces, stairs, retaining walls and their
 // parapets), which the camera cut-away leaves standing (doc 64 Package 8).

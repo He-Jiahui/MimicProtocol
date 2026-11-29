@@ -678,7 +678,11 @@ fn glyphs(uv: vec2f, seed: f32) -> f32 {
     // Plain lit surface. The emissive value is a flat boost (hit flashes).
     emissive = in.color.rgb * in.emis;
     let px = in.params.x;
-    if (px == ${SUB.BARK}.0) { sceneLayer = ${district['street-bark']}; meters = 0.9; }
+    if (px == ${SUB.FURN_WOOD}.0 || px == ${SUB.FURN_LEATHER}.0) {
+      let wood = px == ${SUB.FURN_WOOD}.0;
+      surface = select(${detail['furniture-leather']}, ${detail['furniture-wood']}, wood);
+      meters = select(.32, .95, wood); rough = select(.68, .60, wood);
+    } else if (px == ${SUB.BARK}.0) { sceneLayer = ${district['street-bark']}; meters = 0.9; }
     else if (px == ${SUB.QUAY}.0) {
       sceneLayer = ${district['quay-stone']};
       let tide = (1.-smoothstep(-2.,-1.38,in.wpos.y))*f32(abs(n.y)<.4);
