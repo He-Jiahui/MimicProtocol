@@ -19,6 +19,7 @@ import { orderLines } from '../sim/contracts.js';
 import { BagScreen } from './bag.js';
 import { itemName, message, t, upper } from '../i18n/index.js';
 import { DISTRICTS } from '../sim/districts.js';
+import { inputHint, mapQuestHTML, questSummary } from './map-quests.js';
 import { filterHTML, markerVisible } from './map-filters.js';
 import { hitSite, pickSite } from './map-sites.js';
 import { drawSymbol, clocksHTML, legendHTML, markerStyle, symbolHTML } from './map-symbols.js';
@@ -30,7 +31,6 @@ function canvasPoint(canvas, clientX, clientY) {
   const r = canvas.getBoundingClientRect();
   return { x: (clientX - r.left) * canvas.width / r.width, y: (clientY - r.top) * canvas.height / r.height };
 }
-const inputHint = (hint, touch) => touch && hint?.touch ? t(hint.touch, hint.values) : t(hint);
 
 const $ = (id) => document.getElementById(id);
 const routeDistance = r => !r?.path.length || r.parked ? '' : r.arrived ? t('here') :
@@ -291,6 +291,7 @@ export class Hud {
   renderRoutes() {
     const raid = this.raid, p = raid.player, cur = raid.route && raid.route.target;
     $('mapDistrict').textContent = t(DISTRICTS[raid.world.preset]?.name || 'MERIDIAN SOUTH SECTOR');
+    this.set('mapQuests', 'html', mapQuestHTML(raid, this.touchMode));
     this.set('markerFilters', 'html', filterHTML(this.minimap.hiddenMarkers));
     this.routeList = routeTargets(raid).filter(o => markerVisible(o.kind, this.minimap.hiddenMarkers));
     this.routeShown = cur ? cur.key : '';
@@ -433,15 +434,10 @@ export class Hud {
       this.set('mapZoneDetail', 'text', details);
     }
     // Contracts or tutorial objective.
-    if (raid.script && raid.script.objective) {
-      const o = raid.script.objective();
-      this.set('questTitle', 'text', t('TRAINING {step}/{total}', { step: o.index + 1, total: o.total }));
-      this.set('objective', 'html', `<b>${t(o.title)}</b><div class="prog">${inputHint(o.progress, this.touchMode)}</div>`);
-      this.show('objective', true); this.show('contracts', false);
-    } else {
-      this.show('objective', false); this.show('contracts', raid.contracts.length > 0);
-      this.set('questTitle', 'text', t('CONTRACTS'));
-      this.set('contracts', 'html', raid.contracts.map((c) => `<div class="c${c.have >= c.need ? ' done' : ''}"><span>${c.stars ? '★★★ ' : ''}${t(c.label)}</span><span>${c.have}/${c.need}</span></div>`).join(''));
+    const summary = questSummary(raid, this.touchMode);
+    this.set('questTitle', 'text', summary.title);
+    for (const id of ['objective', 'contracts']) {
+      this.set(id, 'html', summary[id]); this.show(id, !!summary[id]);
     }
     // Keep Command's clock next to the minimap, including on touch during a boss fight.
     const call = raid.comms?.active, step = commTarget(raid);
