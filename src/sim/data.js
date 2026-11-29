@@ -276,6 +276,10 @@ export const GEAR_NAMES = {
 // affixes. The issue pack is always available, so losing a found pack never blocks a search.
 // Cargo space: 64/144/256 backpack cells and four separate one-piece quick slots.
 export const QUICK_CARGO = 4;
+// The bag bar (doc 61; John t298u item 8): dedicated slots a pack item is fitted into, apart from the
+// six worn slots. The raid carries one grid, so the bar has one bag slot today; an empty slot
+// deploys the Issue pack. The array shape lets a later packer span more than one bag.
+export const BAG_SLOTS = 1;
 export const PACKS = {
   issue: { name: 'Issue Field Pack', w: 8, h: 8, kg: 1, value: 0, tier: 1 },
   patrol: { name: 'Patrol Pack', w: 12, h: 12, kg: 1.4, value: 80, tier: 2, cash: 160 },
@@ -340,9 +344,12 @@ export const BROKER_SHARE = 0.8;
 // Insurance drones: bought at the Quartermaster, one assigned per deployment. After a death the
 // player packs whole pieces into the bay; it also returns Credits up to its allowance. It is spent
 // on any ending but an extraction, even if it lifts nothing.
+// A drone is a stash item: bought or opened from a case into the stash, fitted into the drone bay
+// at the Armory. value is what the Quartermaster pays for one (tuning guess: 40% of the price,
+// the same share a sealed case already sells for).
 export const DRONES = {
-  courier: { name: 'Courier Drone', w: 2, h: 2, credits: 150, cash: 120 },
-  hauler: { name: 'Hauler Drone', w: 2, h: 3, credits: 400, cash: 300 },
+  courier: { name: 'Courier Drone', w: 2, h: 2, credits: 150, cash: 120, value: 48 },
+  hauler: { name: 'Hauler Drone', w: 2, h: 3, credits: 400, cash: 300, value: 120 },
 };
 
 // Neon palette shared by signage and lights (doc 11: magenta, amber, cyan against teal).

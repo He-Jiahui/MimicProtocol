@@ -265,52 +265,83 @@ test('COUNTER: the Cash wares are for sale; Issue and Long-Range are listed but 
   click('buypack', { id: 'patrol' }); click('buymed', { id: 'trauma' }); click('buydrone', { id: 'courier' });
   assert.equal(p.cash, 1000 - 160 - 45 - 120);
   assert.equal(p.stash.filter((it) => it.kind === 'pack' && it.pack === 'patrol').length, 1);
-  assert.equal(p.pack, null, 'buying a pack does not assign it'); assert.deepEqual(p.medOrder, [], 'a bought dose is not ordered');
-  assert.equal(p.medStock.trauma, 1); assert.equal(p.drones.courier, 1);
+  assert.deepEqual(p.bags, [null], 'buying a pack does not fit it'); assert.equal(p.bay, null, 'buying a drone does not fit it');
+  assert.deepEqual(p.medOrder, [], 'a bought dose is not ordered');
+  // Every purchase is one warehouse item: a pack, a medkit stack of its quality, a ready drone.
+  assert.deepEqual(P.medStock(p), { trauma: 1 }); assert.deepEqual(p.stash.find((it) => it.kind === 'med'), { uid: 'med-trauma', kind: 'med', quality: 'trauma', name: 'Trauma Medkit', qty: 1 });
+  assert.deepEqual(p.stash.filter((it) => it.kind === 'drone').map((it) => [it.drone, it.unid]), [['courier', false]]);
   click('buypack', { id: 'ranger' }); click('buypack', { id: 'issue' });
   assert.equal(p.cash, 675); assert.ok(!p.stash.some((it) => it.pack === 'ranger'));
 });
 
-test('the counter, dispatch and walk-on lift show the same assignment; leaving the panel keeps stock untouched', () => {
+test('the counter, the Armory, dispatch and the walk-on lift show the same loadout; leaving a panel keeps stock untouched', () => {
   const { game, p } = setup(); p.tutorial.done = true; p.tierUnlocked = 3; p.cash = 600;
-  // Bought at the COUNTER...
+  // Bought at the COUNTER, into the stash...
   showStation(game, 'quartermaster'); assert.ok(text().includes('even on extraction'));
   click('buypack', { id: 'patrol' }); const pk = p.stash.find((it) => it.kind === 'pack');
-  assert.ok(pk && !p.pack); click('buymed', { id: 'field' }); click('buymed', { id: 'field' });
-  assert.equal(p.cash, 392); assert.deepEqual(p.medOrder, []); click('leave');
-  // ...assigned on the Threat Console's DEPLOYMENT column, for no Cash.
+  assert.ok(pk && !p.bags[0]); click('buymed', { id: 'field' }); click('buymed', { id: 'field' });
+  assert.equal(p.cash, 392); assert.deepEqual(p.medOrder, []); assert.equal(p.stash.filter((it) => it.kind === 'med').length, 1, 'doses of one quality stack');
+  click('leave');
+  // ...the Threat Console's DEPLOYMENT column orders doses for no Cash and only shows the fitted bag.
   showStation(game, 'dispatch');
-  assert.ok(text().includes('Raid loadout') && acts().includes('order') && acts().includes('pack'));
+  assert.ok(text().includes('Raid loadout') && acts().includes('order'));
+  assert.ok(!acts().includes('pack') && !acts().includes('drone') && !acts().includes('equip'), 'bags and drones are not chosen on the console');
   assert.ok(!acts().includes('buypack') && !acts().includes('buymed') && !acts().includes('buydrone'), 'the console sells nothing');
   assert.match(text(), /Issue Field Pack · 64 cells/); assert.match(text(), /RAID BACKPACK 0\/64 cells/); assert.match(text(), /MEDKIT POCKETS 2\/8/);
   click('order', { id: 'field', i: '1' }); click('order', { id: 'field', i: '1' });
-  assert.ok(el.innerHTML.includes(`data-act="pack" data-uid="${pk.uid}" disabled`), 'Tier I cannot take the Patrol');
-  click('tier', { id: '2' }); click('pack', { uid: pk.uid }); click('leave');
+  click('leave');
+  // ...and the Patrol is fitted into the bag bar at the Armory, once the selected tier allows it.
+  showStation(game, 'armory'); assert.match(text(), /BAG/); assert.match(text(), /DRONE BAY/);
+  click('select', { uid: pk.uid });
+  assert.ok(el.innerHTML.includes(`data-act="equip" data-uid="${pk.uid}" disabled`), 'Tier I cannot take the Patrol');
+  P.setTier(p, 2); showStation(game, 'armory'); click('equip', { uid: pk.uid });
+  assert.equal(p.bags[0], pk); assert.ok(!p.stash.includes(pk)); click('leave');
   showStation(game, 'dispatch');
   assert.equal(p.cash, 392); assert.match(text(), /Patrol Pack · 144 cells/); assert.ok(text().includes('2 issued + 2 Field paid = 4/8; 4 empty.'));
   assert.match(text(), /RAID BACKPACK 0\/144 cells/); assert.match(text(), /MEDKIT POCKETS 4\/8/);
-  click('tier', { id: '1' }); assert.match(text(), /Tier I: Issue Field Pack\. Patrol stays in stash\./);
+  click('tier', { id: '1' }); assert.match(text(), /Tier I: Issue Field Pack\. Patrol stays in stash\./); assert.ok(p.stash.includes(pk) && !p.bags[0]);
   assert.match(text(), /RAID BACKPACK 0\/64 cells/); click('leave');
   const r = new Raid({ world: hub, mode: 'hub' }), gate = hub.pois.find((q) => q.type === 'deploy');
   Object.assign(r.player, { x: gate.x, z: gate.z }); r.deployLabel = liftLabel(p);
   assert.match(t(r.findInteract().label), /Issue Field Pack · 64 cells · Medkits 4\/8 · Drone: none assigned/);
-  assert.equal(p.medStock.field, 2); assert.equal(p.medOrder.length, 2);
+  assert.equal(P.medStock(p).field, 2); assert.equal(p.medOrder.length, 2);
 });
 
-test('Threat Console: drones are assigned on DEPLOYMENT, and DEPLOY still starts the raid', () => {
+test('Armory: a drone item is fitted in the drone bay; the console shows it and DEPLOY still starts the raid', () => {
   const { game, p } = setup(); p.tutorial.done = true; p.tier = 1; p.tutorial.tierPicked = true; p.cash = 400;
   showStation(game, 'dispatch');
   assert.ok(text().includes('No insurance drone in stock.') && text().includes('No paid doses in stock.'));
   assert.ok(!acts().includes('drone'));
-  assert.ok(P.buyDrone(p, 'hauler').ok); assert.ok(P.assignDrone(p, null).ok);
+  assert.ok(P.buyItem(p, 'drone', 'hauler').ok); const d = p.stash.find((it) => it.kind === 'drone');
   showStation(game, 'dispatch'); assert.match(text(), /Insurance drone none assigned/);
-  click('drone', { id: 'hauler' }); assert.equal(P.deployedDrone(p), 'hauler'); assert.match(text(), /Insurance drone Hauler Drone/);
+  showStation(game, 'armory'); click('select', { uid: d.uid }); assert.ok(acts().includes('equip'));
+  click('equip', { uid: d.uid }); assert.equal(P.deployedDrone(p), 'hauler'); assert.equal(p.bay, d);
+  assert.ok(el.innerHTML.includes(`data-uid="${d.uid}"`), 'the bay shows the fitted drone');
+  showStation(game, 'dispatch'); assert.match(text(), /Insurance drone Hauler Drone/);
   assert.match(liftLabel(p), /Drone: Hauler Drone/);
-  click('drone', { id: '' }); assert.equal(P.deployedDrone(p), null); assert.equal(p.drones.hauler, 1, 'unassigning keeps the drone');
-  click('drone', { id: 'hauler' });
+  showStation(game, 'armory'); click('select', { uid: d.uid }); click('unequip', { uid: d.uid });
+  assert.equal(P.deployedDrone(p), null); assert.ok(p.stash.includes(d), 'removing keeps the drone in the stash');
+  click('equip', { uid: d.uid }); click('leave');
+  showStation(game, 'dispatch');
   assert.ok(!/data-act="deploy" disabled/.test(el.innerHTML));
   let started = 0; game.startRaid = () => { started++; };
   click('deploy'); assert.equal(started, 1); assert.equal(game.hubPanel, null);
+});
+
+test('warehouse: medkits show their quality colour on the shelf; the Lab opens a drone case in place; medkits are not bought back', () => {
+  const { game, p } = setup(); p.tutorial.done = true; p.cash = 400;
+  for (const q of ['standard', 'field', 'trauma', 'stabilizer']) assert.ok(P.buyItem(p, 'med', q).ok);
+  showStation(game, 'quartermaster');
+  for (const [q, css] of [['standard', '#b9c4cf'], ['field', '#4de1ff'], ['trauma', '#6c8cff'], ['stabilizer', '#ffc23d']]) {
+    assert.ok(new RegExp(`data-uid="med-${q}"[^>]*style="--rar:${css}"`).test(el.innerHTML), q);
+  }
+  click('select', { uid: 'med-trauma' }); assert.ok(!acts().includes('sell'), 'no resale of doses');
+  assert.equal(P.sellItem(p, 'med-trauma').ok, false); assert.equal(P.medStock(p).trauma, 1);
+  const kase = { uid: 'case1', kind: 'drone', drone: 'courier', unid: true, name: 'Sealed Drone Case', value: 48 }; p.stash.push(kase); p.samples = 1;
+  showStation(game, 'lab'); click('process', { uid: 'case1' });
+  assert.deepEqual([kase.unid, kase.name, p.stash.includes(kase)], [false, 'Courier Drone', true]);
+  showStation(game, 'lab'); assert.ok(!el.innerHTML.includes('data-uid="case1"'), 'an opened drone leaves the Lab shelf');
+  showStation(game, 'armory'); assert.ok(el.innerHTML.includes('data-uid="case1"'), 'and is fitted from the Armory shelf');
 });
 
 test('Threat Console: naming a district is optional, shows on the console and the lift, and never repeats a bank', () => {
