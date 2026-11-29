@@ -28,6 +28,7 @@ test('waist rarity sets pocket capacity; every deployment issues only two Standa
 test('fitting and removing a belt transfers the same spares in order, without changing carried weight', () => {
   const raid = raidWith(), p = raid.player;
   for (let i = 0; i < 7; i++) assert.ok(raid.stowMedkit());
+  for (const slot of [2, 3]) assert.ok(raid.bagPocket(p.inv[0].uid, slot));
   const ready = [...p.pockets], packed = [...p.inv], kg = p.kg;
   assert.equal(packed.length, 5);
   raid.setGear(belt(2));
@@ -44,7 +45,7 @@ test('fitting and removing a belt transfers the same spares in order, without ch
 
 test('a full pack retains belt overflow as visible spares and claims a freed grid cell before new cargo', () => {
   const raid = raidWith(belt(0)), p = raid.player;
-  for (let i = 0; i < 6; i++) assert.ok(raid.stowMedkit());
+  for (let i = 2; i < 8; i++) { const m = raid.medkit(); assert.ok(raid.stowMedkit(m) && raid.bagPocket(m.uid, i)); }
   fillCargo(raid, i => cargo('r' + i));
   const kg = p.kg, overflow = p.pockets.slice(4);
   raid.setGear(belt(null));
@@ -52,7 +53,7 @@ test('a full pack retains belt overflow as visible spares and claims a freed gri
   assert.equal(p.medkits, 4);
   assert.deepEqual(p.inv.filter((it) => it.kind === 'med' && !it.at), overflow);
   assert.match(bagHtml(raid), /PACKED SPARES/);
-  raid.bagDrop('r4');
+  raid.bagDrop('r0');
   assert.deepEqual(overflow[0].at, { x: 0, y: 0, r: 0 });
   assert.ok(!raid.addInv(cargo('extra')));
   raid.setGear(belt(0));
@@ -60,7 +61,7 @@ test('a full pack retains belt overflow as visible spares and claims a freed gri
   assert.ok(raid.addInv(cargo('extra')));
 });
 
-test('ground pickup prefers pockets, waits when full, and preserves quality through bag drops and automatic reloads', () => {
+test('ground medkits go straight to the grid, retain quality, and can be readied and reloaded', () => {
   const raid = raidWith(), p = raid.player;
   const grab = (quality) => {
     const k = raid.dropPickup('med', p.x, p.z, { item: raid.medkit(quality) });
@@ -68,8 +69,9 @@ test('ground pickup prefers pockets, waits when full, and preserves quality thro
     return k;
   };
   const a = grab('field'), b = grab('trauma'), c = grab('stabilizer');
-  assert.deepEqual(p.pockets.slice(2), [a.item, b.item]);
-  assert.deepEqual(p.inv, [c.item]);
+  assert.deepEqual(p.pockets.slice(2), [null, null]);
+  assert.deepEqual(p.inv, [a.item, b.item, c.item]);
+  assert.ok(raid.bagPocket(a.item.uid, 2) && raid.bagPocket(b.item.uid, 3));
   assert.ok(raid.bagPocket(b.item.uid, 0), 'choose the next quality in a full row');
   assert.equal(p.pockets[0], b.item);
   const filler = fillCargo(raid, i => cargo('r' + i));
@@ -90,9 +92,9 @@ test('ground pickup prefers pockets, waits when full, and preserves quality thro
   assert.ok(raid.bagPocket(c.item.uid, 1));
   assert.equal(p.pockets[1], c.item, 'a packed kit can swap with a full pocket');
   const spare = p.inv.find((it) => it.kind === 'med');
-  raid.bagDrop('r4');
-  assert.ok(raid.bagMove(c.item.uid, 1, 0));
-  assert.equal(p.pockets[1], spare, 'moving a kit to a cell also reloads the pocket');
+  const cell = filler[4].at; raid.bagDrop(filler[4].uid);
+  assert.ok(raid.bagMove(c.item.uid, cell.x, cell.y));
+  assert.equal(p.pockets[1], null); assert.ok(p.inv.includes(spare));
   raid.finish('extracted');
   assert.equal(raid.result.inv.length, filler.length - 1);
   assert.ok(raid.result.inv.every((it) => it.kind !== 'med'));

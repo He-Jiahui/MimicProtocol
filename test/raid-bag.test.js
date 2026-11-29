@@ -7,7 +7,7 @@ import { Rng } from '../src/core/rng.js';
 import { CONTAINER_KINDS, containerPrompt, searchNoise } from '../src/sim/containers.js';
 import { rollGear, packItem, publicView } from '../src/sim/loot.js';
 import { applyRaidResult, newProfile, loadProfile, saveProfile } from '../src/sim/profile.js';
-import { bagHtml } from '../src/ui/bag.js';
+import { BagScreen, bagHtml } from '../src/ui/bag.js';
 import { searchListHtml } from '../src/ui/hud.js';
 import { setLanguage, t } from '../src/i18n/index.js';
 
@@ -66,18 +66,17 @@ test('hidden seams sometimes roll the same premium and sometimes only ordinary c
   assert.ok(wins > 0 && wins < 80);
 });
 
-test('packed cargo swaps with clips atomically and both follow the same extraction and loss rules', () => {
+test('grid cargo swaps atomically, keeps its identity and follows extraction and loss rules', () => {
   for (const ending of ['extracted', 'dead']) {
     const r = raid(12, { drone: 'courier' }), p = r.player;
     const weapon = parcel(), sample = r.resource('sample');
     for (const it of [weapon, small('a'), small('b'), small('c'), sample]) assert.ok(r.addInv(it));
-    assert.equal(weapon.quick, 0); assert.deepEqual(sample.at, { x: 0, y: 0, r: 0 });
-    const kg = p.kg; assert.ok(r.bagQuick(sample.uid, 0)); assert.equal(p.kg, kg); assert.equal(sample.quick, 0); assert.ok(weapon.at && weapon.unid);
-    const filler = fillCargo(r, i => small('filler' + i));
-    assert.ok(!r.bagQuick(r.player.pockets[0].uid, 3)); assert.ok(!r.addInv(small('blocked')));
-    assert.ok(r.bagQuick(weapon.uid, 1)); // releases three cells: the displaced power cell is smaller
-    for (const id of ['h', 'i', 'j']) assert.ok(r.addInv(small(id)));
-    const before = structuredClone(p.inv); assert.ok(!r.bagQuick(filler[0].uid, 1)); assert.deepEqual(p.inv, before);
+    assert.deepEqual(weapon.at, { x: 0, y: 0, r: 0 }); assert.ok(sample.at);
+    const kg = p.kg;
+    assert.ok(r.bagSwap(sample.uid, 'a')); assert.equal(p.kg, kg);
+    fillCargo(r, i => small('filler' + i));
+    const before = structuredClone(p.inv); assert.ok(!r.bagSwap(weapon.uid, sample.uid));
+    assert.ok(!r.addInv(small('blocked'))); assert.deepEqual(p.inv, before);
     assert.ok(r.bagDrop(weapon.uid)); const floor = r.nearby().find((n) => n.item === weapon);
     assert.ok(floor && !('quick' in floor.item) && !('at' in floor.item)); assert.ok(r.bagTake(floor.ref, weapon.uid));
     assert.equal(r.samples, 1); assert.equal(r.brokerSell(sample.uid, true), 0);
@@ -90,31 +89,29 @@ test('packed cargo swaps with clips atomically and both follow the same extracti
   }
 });
 
-test('pack downsizing leaves only unplaced backpack cargo on the ground; quick bar and med pockets survive', () => {
+test('pack downsizing leaves only unplaced backpack cargo on the ground; med pockets survive', () => {
   const r = raid(10, { tier: 3 }), p = r.player, pockets = p.pockets.slice(), big = packItem(new Rng(3), 'ranger');
   r.swapPack(r.dropPickup('pack', p.x, p.z, { item: big }));
   const issue = r.pickups.find((k) => k.item?.starter);
-  const kept = r.quickSlots().length + issue.item.w * issue.item.h, total = kept + 12;
+  const kept = issue.item.w * issue.item.h, total = kept + 12;
   for (let i = 0; i < total; i++) assert.ok(r.addInv(small('cell' + i)));
-  const clips = r.quickSlots();
   assert.equal(r.swapPlan(issue.item).left.length, 12);
   assert.ok(!r.bagTake('f' + issue.id, issue.item.uid));
   assert.ok(!r.swapPack(issue, 'change'));
   assert.match(t(r.swapOffer(issue).label), /Confirm spill.*Leave here: Power Cell/);
   assert.ok(r.swapPack(issue, 'confirm'));
-  assert.deepEqual(r.quickSlots(), clips); assert.deepEqual(p.pockets, pockets); assert.equal(p.inv.length, kept);
+  assert.deepEqual(p.pockets, pockets); assert.equal(p.inv.length, kept);
   const left = r.pickups.filter((k) => k.kind === 'loot'); assert.equal(left.length, 12);
   assert.equal(new Set([...left.map((k) => k.item), ...p.inv]).size, total); assert.ok(!r.bagTake('f' + left[0].id, left[0].item.uid));
 });
 
-test('a full kitbox leaves its medkit inside; freeing a pocket accepts the same kit before any cargo slot', () => {
+test('a full kitbox leaves its medkit inside; freeing a bag cell accepts the same kit', () => {
   const r = raid(), p = r.player, c = world.containers.find((c) => c.kind === 'clinic'); stand(r, c);
-  while (p.pockets.includes(null)) assert.ok(r.stowMedkit());
   fillCargo(r, i => small('cell' + i));
   const st = r.cont[c.id]; r.openContainer(c, st); const med = st.items.find((i) => i.kind === 'med');
   assert.ok(med); const ref = 'c' + c.id; assert.ok(!r.bagTake(ref, med.uid));
   assert.match(bagHtml(r), /No fit · stays in container/); assert.ok(st.items.includes(med));
-  r.bagDrop(p.pockets[0].uid); assert.ok(r.bagTake(ref, med.uid)); assert.equal(p.pockets[0], med); assert.ok(!r.bagTake(ref, med.uid));
+  r.bagDrop('cell0'); assert.ok(r.bagTake(ref, med.uid)); assert.ok(p.inv.includes(med) && med.at); assert.ok(!r.bagTake(ref, med.uid));
 });
 
 test('old saved packs adopt current dimensions without changing identity or the selected pack', () => {
@@ -132,7 +129,7 @@ test('new fixture labels, result details and carry destinations localize without
     for (const [kind, k] of Object.entries(CONTAINER_KINDS)) if (k.name) {
       assert.notEqual(t(k.name), k.name); assert.ok(!t(containerPrompt({ kind }, { locked: true }).label).includes(k.name));
     }
-    for (const key of ['High-value find', 'No fit · stays in container', 'Quick bar', 'MEDKIT POCKETS', 'RAID BACKPACK', 'CARGO QUICK BAR', 'Banked on extraction']) assert.notEqual(t(key), key);
+    for (const key of ['High-value find', 'No fit · stays in container', 'MEDKIT POCKETS', 'RAID BACKPACK', 'Banked on extraction']) assert.notEqual(t(key), key);
   } finally { setLanguage('en'); }
 });
 
@@ -145,4 +142,37 @@ test('a floor core waits for space, can be dropped and retaken, and extracts as 
   assert.ok(r.bagDrop(k.item.uid)); assert.equal(r.cores, 0);
   const again = r.nearby().find((n) => n.item.uid === k.item.uid); assert.ok(r.bagTake(again.ref, k.item.uid));
   r.finish('extracted'); assert.equal(r.result.cores, 1); assert.ok(!r.result.inv.some((i) => i.kind === 'resource'));
+});
+
+test('container preview and take agree when an earlier incoming piece and scattered cargo must move', () => {
+  const r = raid(), p = r.player, c = world.containers.find(c => c.kind === 'clinic'); stand(r, c);
+  // Six isolated holes; a single can enter directly but the following parcel cannot.
+  for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
+    if (x % 2 === 0 && y % 2 === 0 && y * 8 + x <= 18) continue;
+    assert.ok(r.addInv(small(`cell-${x}-${y}`), { x, y, r: 0 }));
+  }
+  const chip = { ...small('chip'), value: 10000 }, box = parcel(), spare = r.medkit(), extra = { ...box, uid: 'second-parcel' };
+  const st = r.cont[c.id]; st.opened = true; st.items = [chip, box, extra, spare];
+  const before = structuredClone(p.inv), P = r.takePlan(st.items);
+  assert.deepEqual(P.fit.map(e => e.item), [chip, box, spare]); assert.deepEqual(p.inv, before);
+  assert.ok(P.moves.length); assert.ok(st.items.every(it => !it.at));
+  const kg = p.kg; r.take(st.items);
+  assert.deepEqual(st.items, [extra]); assert.equal(p.kg, Math.round((kg + P.kg) * 100) / 100);
+  for (const { item, at } of [...P.moves, ...P.fit]) assert.deepEqual(item.at, at);
+  assert.equal(new Set(p.inv).size, before.length + 3);
+  const full = structuredClone(p.inv); assert.equal(r.bagTake('c' + c.id, extra.uid), false);
+  assert.deepEqual(p.inv, full); assert.deepEqual(st.items, [extra]); assert.match(bagHtml(r), /No fit · stays in container/);
+});
+
+test('Auto-sort compacts scattered pieces without changing cargo, pockets, weight or value', () => {
+  const r = raid(), p = r.player, bar = { ...small('long'), name: 'Sensor Array' }, cell = small('cell');
+  assert.ok(r.addInv(bar, { x: 7, y: 5, r: 0 })); assert.ok(r.addInv(cell));
+  assert.deepEqual(bar.at, { x: 7, y: 5, r: 0 }, 'an ordinary pickup preserves a manual layout');
+  const kg = p.kg, value = r.carryValue(), pockets = p.pockets.slice();
+  assert.match(bagHtml(r), /data-bag="sort"[^>]*>Auto-sort/); assert.doesNotMatch(bagHtml(r), /CARGO QUICK BAR|data-quick/);
+  BagScreen.prototype.action.call({ raid: r, render() {} }, 'sort');
+  assert.equal(bar.at.y, 0); assert.equal(bar.at.r, 1); assert.equal(cell.at.y, 0);
+  assert.deepEqual([p.kg, r.carryValue(), p.pockets], [kg, value, pockets]);
+  assert.equal(p.inv[0], bar); assert.equal(p.inv[1], cell);
+  const sorted = structuredClone(p.inv); r.bagSort(); assert.deepEqual(p.inv, sorted);
 });

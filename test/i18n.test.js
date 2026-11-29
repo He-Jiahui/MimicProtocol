@@ -117,7 +117,7 @@ test('door, container and route text has Chinese entries', () => {
   for (const key of keys) assertTranslation(key);
 });
 
-test('literal messages have translations or the scheduled vehicle English fallback', () => {
+test('literal messages have translations or the scheduled English fallback', () => {
   const root = new URL('../src/', import.meta.url);
   const keys = new Set();
   for (const file of readdirSync(root, { recursive: true })) {
@@ -131,12 +131,13 @@ test('literal messages have translations or the scheduled vehicle English fallba
     if (/^sim[\\/]/.test(file)) for (const m of src.matchAll(/\.toast\('((?:\\'|[^'\\])*)'/g)) keys.add(m[1].replaceAll("\\'", "'"));
   }
   // t298u ships in English first. Once translated, these keys use the usual checks too.
-  const vehicleEnglish = ['Nav autodrive', 'Vehicle HP', 'On', 'Off',
-    'Autodrive stopped: vehicle path blocked.', 'Select a reachable nav route to autodrive.'];
+  const pendingEnglish = ['Nav autodrive', 'Vehicle HP', 'On', 'Off',
+    'Autodrive stopped: vehicle path blocked.', 'Select a reachable nav route to autodrive.',
+    'Auto-sort', 'Ready a packed medkit in a pocket. Using a kit reloads from the bag.'];
   try {
     setLanguage('zh-CN');
-    for (const key of new Set([...keys, ...vehicleEnglish])) {
-      if (vehicleEnglish.includes(key) && !Object.hasOwn(zhCN, key)) assert.equal(t(key), key);
+    for (const key of new Set([...keys, ...pendingEnglish])) {
+      if (pendingEnglish.includes(key) && !Object.hasOwn(zhCN, key)) assert.equal(t(key), key);
       else assertTranslation(key);
     }
   } finally { setLanguage('en'); }

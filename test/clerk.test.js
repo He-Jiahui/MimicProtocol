@@ -239,12 +239,12 @@ test('clerk: medkits, the line and the parcel need room or fail without charging
   p.credits = 1000;
   const kits = p.medkits;
   buy(raid, 'med');
-  assert.equal(p.credits, 976); assert.equal(p.medkits, kits + 1);
+  assert.equal(p.credits, 976); assert.equal(p.medkits, kits); assert.ok(p.inv.some(it => it.kind === 'med' && it.at));
   buy(raid, 'line');
   assert.equal(p.credits, 944); assert.equal(p.descentLines, 1);
   assert.equal(stallView(raid).rows.find((r) => r.id === 'line').left, 0, 'sold out until it leaves');
   assert.equal(stallPick(raid, 'line'), false);
-  // Fill every pocket, clip and cell, then try again.
+  // Fill every bag cell, then try again.
   for (let i = 0; i < 200; i++) if (!raid.addInv({ uid: `junk${i}`, kind: 'loot', name: 'Ration Pack', value: 1 })) break;
   for (let i = 0; i < 20; i++) if (!raid.addInv(raid.medkit('standard'))) break;
   const credits = p.credits, inv = p.inv.length, pockets = JSON.stringify(p.pockets);

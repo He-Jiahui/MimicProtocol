@@ -274,8 +274,6 @@ export const GEAR_NAMES = {
 };
 // Field packs (docs 61, 64): one is active, carried rather than worn, with no rating or
 // affixes. The issue pack is always available, so losing a found pack never blocks a search.
-// Cargo space: 64/144/256 backpack cells and four separate one-piece quick slots.
-export const QUICK_CARGO = 4;
 // The bag bar (doc 61; John t298u item 8): dedicated slots a pack item is fitted into, apart from the
 // six worn slots. The raid carries one grid, so the bar has one bag slot today; an empty slot
 // deploys the Issue pack. The array shape lets a later packer span more than one bag.
