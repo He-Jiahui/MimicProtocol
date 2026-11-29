@@ -316,6 +316,7 @@ const game = {
     return -clampElevation(-a);
   },
   toggleCamera() {
+    if (this.raid.driving) return;
     const c = this.scene.cam, p = this.raid.player;
     if (c.mode === 'top') {
       c.mode = 'shoulder';
@@ -399,7 +400,7 @@ const game = {
       if (!this.paused && !raid.over) {
         if (input.take('KeyV')) this.toggleCamera();
         // Left Alt (hold) is the temporary Aim view: start it looking where the operator faces.
-        if (input.take('AltLeft') && scene.cam.mode === 'top') { const f = raid.player.face; scene.cam.yaw = Math.atan2(Math.cos(f), -Math.sin(f)); scene.cam.pitch = this.aimPitch(); }
+        if (input.take('AltLeft') && !raid.driving && scene.cam.mode === 'top') { const f = raid.player.face; scene.cam.yaw = Math.atan2(Math.cos(f), -Math.sin(f)); scene.cam.pitch = this.aimPitch(); }
         if (input.take('KeyM')) this.toggleMap();
         if (!choosing && !this.hud.mapOpen) {
           if (input.take('Tab')) this.toggleBag();

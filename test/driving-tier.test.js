@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { generateWorld, SURF } from '../src/sim/world.js';
 import { Raid, stepRaid } from '../src/sim/raid.js';
-import { setRoute, updateRoute, routeAhead, routeTargets, ROUTE_EVERY } from '../src/sim/route.js';
-import { PARKED, OCCUPIED, TRAFFIC, tagRoadProp, updateTraffic, carInteract, drive, exitCell, footprint, initCars, parkStreetCar, useCar } from '../src/sim/cars.js';
+import { placePin, setRoute, updateRoute, routeAhead, routeTargets, ROUTE_EVERY } from '../src/sim/route.js';
+import { PARKED, OCCUPIED, TRAFFIC, SMALL_DRESS, CRUSHABLE, tagRoadProp, updateTraffic, carInteract, drive, exitCell, footprint, initCars, parkStreetCar, useCar } from '../src/sim/cars.js';
 
 const city = generateWorld(20261125), dt = 1 / 60;
 const step = (raid, frames, input = {}) => {
@@ -42,7 +42,7 @@ for (const [kind, x, z] of [['car', 117.3, 226], ['taxi', 291, 212.8]]) {
     assert.ok(raid.events.some(e => e.t === 'muzzle'), 'the foot weapon is usable after exiting');
     const next = new Raid({ world: city, seed: 17 });
     const fresh = next.cars.find(c => c.id === v.id);
-    assert.deepEqual([fresh.x, fresh.z, fresh.hp], [x, z, 80]);
+    assert.deepEqual([fresh.x, fresh.z, fresh.hp], [x, z, 90]);
     assert.deepEqual(city.grid, origin, 'the district template was never used as a parking save');
   });
 }
@@ -123,11 +123,11 @@ test('driving: a bumper damages hostiles and civilians; accidental contact defle
   for (const state of ['hunt', 'civ', 'disguised']) {
     const r = junction(), v = r.driving;
     const e = r.spawnEnemy('walker', v.x, v.z + 8, { state, isMimic: state !== 'civ' });
-    const hp = e.hp;
+    const hp = e.hp, before = v.hp;
     v.speed = 14; drive(r, 0.48, { throttle: 1 });
     if (state === 'disguised') { assert.equal(e.hp, hp); assert.equal(e.state, state); }
     else assert.ok(hp - e.hp >= 16 && hp - e.hp <= 28);
-    assert.ok(v.hp >= 66 && v.hp <= 72 && v.speed !== 0);
+    assert.ok(before - v.hp >= 8 && before - v.hp <= 14 && v.speed !== 0);
     const impact = v.z; drive(r, 0.25, { throttle: 1 });
     assert.ok(v.z > impact && r.world.circleFree(e.x, e.z, e.r), 'the car can follow through without pinning the body');
   }
@@ -135,8 +135,9 @@ test('driving: a bumper damages hostiles and civilians; accidental contact defle
 
 test('driving: repeated rams damage another car, bounce the driver and destroy a weakened target', () => {
   const r = junction(0, 50.5, 50.5, true), v = r.driving, other = r.cars[1];
+  const hp = other.hp, ownHP = v.hp;
   v.speed = 16; drive(r, 0.5, { throttle: 1 });
-  assert.ok(other.hp < 64 && other.hp >= 52 && v.hp < 80 && v.speed < 0);
+  assert.ok(hp - other.hp > 16 && hp - other.hp <= 28 && ownHP - v.hp === (hp - other.hp) / 2 && v.speed < 0);
   assert.ok(!v.cells.some(n => other.cells.includes(n)));
   other.hp = 5; v.speed = 14; drive(r, 0.1, { throttle: 1 });
   assert.equal(other.hp, 0); assert.deepEqual(other.cells, []);
@@ -190,7 +191,7 @@ test('driving: a fatal bumper impact empties the seat on legal ground and hurts 
   assert.deepEqual([p.x, p.z], [v.x, v.z]); assert.ok(r.world.circleFree(p.x, p.z, p.r));
 });
 
-test('driving: most kerb cars travel their own carriageway; most carpark bays stay occupied and stationary', () => {
+test('driving: most kerb cars travel the road network; most carpark bays stay occupied and stationary', () => {
   const r = new Raid({ world: city, seed: 17 }), w = r.world;
   const road = r.cars.filter(c => c.segment), traffic = road.filter(c => c.stamp === TRAFFIC);
   const lots = city.vehicles.filter(c => c.cells && c.carpark), parked = r.cars.filter(c => c.carpark);
@@ -203,7 +204,8 @@ test('driving: most kerb cars travel their own carriageway; most carpark bays st
     if (c.stamp === PARKED) { assert.equal(c.speed, 0); assert.deepEqual([c.x, c.z], poses.get(c)); }
     else {
       const { vert, c: center, half, a, b } = c.segment, at = vert ? c.z : c.x;
-      assert.ok(Math.abs((vert ? c.x : c.z) - center) + c.W / 2 <= half && at >= a && at <= b);
+      if (!c.edge?.junction) assert.ok(Math.abs((vert ? c.x : c.z) - center) + c.W / 2 <= half && at >= a && at <= b);
+      assert.ok(c.cells.every(n => [SURF.ROAD, SURF.ALLEY, SURF.XWALK_X, SURF.XWALK_Z, SURF.LANE_X, SURF.LANE_Z].includes(w.surface[n])));
       assert.ok(c.cells.every(n => w.zoneAt(n % w.size, Math.floor(n / w.size)) !== 0));
       assert.ok(!parked.includes(c));
     }
@@ -224,4 +226,108 @@ test('driving: a followed objective re-anchors the walking guide at the moving s
   assert.ok(next.ok && next.driving && !next.parked); assert.ok(routeAhead(next, p.x, p.z));
   assert.deepEqual(next.path[0], { x: v.x, z: v.z }); assert.ok(next.path[0].z > guide.path[0].z + 5);
   assert.ok(v.cells.every(n => r.world.grid[n] === OCCUPIED));
+});
+
+// Two bends and a tempting short street cut off by a wall. The rectangle between the
+// streets is pedestrian floor; a straight line to the pin would cross it.
+function trafficBlock(second = false) {
+  const r = junction(), w = r.world; w.grid.fill(0); w.surface.fill(SURF.FLOOR);
+  w.vehicles = []; w.roadSegments = []; r.enemies = [];
+  function road(vert, c, a, b, half, surface) {
+    const s = { vert, c, a, b, half }; w.roadSegments.push(s);
+    if (vert) w.paint(c-half, a-half, c+half, b+half, surface);
+    else w.paint(a-half, c-half, b+half, c+half, surface);
+    return s;
+  }
+  const first = road(false, 40, 30, 70, 4, SURF.ROAD);
+  const crossing = road(true, 70, 40, 80, 4, SURF.ROAD);
+  road(false, 80, 30, 70, 2, SURF.ALLEY);
+  road(true, 30, 40, 80, 4, SURF.ROAD);
+  road(false, 40, 70, 100, 4, SURF.ROAD);
+  w.paint(59, 36, 61, 44, SURF.XWALK_X); w.paint(70, 50, 71, 68, SURF.LANE_Z);
+  w.fillRect(77, 36, 78, 44, 1);
+  assert.ok(parkStreetCar(w, { kind: 'taxi', x: 45, z: 37.3, yaw: Math.PI/2, W: 2, L: 4.3, segment: first }));
+  if (second) assert.ok(parkStreetCar(w, { kind: 'car', x: 67.3, z: 65, yaw: Math.PI, W: 1.85, L: 4.3, segment: crossing }));
+  initCars(r); Object.assign(r.player, { x: 22, z: 32 });
+  return r;
+}
+
+test('traffic: ambient cars loop through intersections and a narrow alley without a pin', () => {
+  const r = trafficBlock(), w = r.world, [v] = r.traffic;
+  const visited = new Set();
+  for (let i = 0; i < 1800; i++) {
+    const { x, z, yaw } = v; updateTraffic(r, 0.05);
+    assert.ok((v.x - x)*Math.sin(yaw) + (v.z - z)*Math.cos(yaw) >= -1e-7, 'no reversing');
+    assert.ok(Math.abs(Math.atan2(Math.sin(v.yaw-yaw), Math.cos(v.yaw-yaw))) < 0.3, 'no heading snap');
+    assert.ok(v.cells.every(n => w.grid[n] === TRAFFIC && w.surface[n] !== SURF.FLOOR));
+    visited.add(v.segment);
+  }
+  assert.ok(visited.size === 4, 'circulates on all four connecting streets');
+  assert.ok(!visited.has(w.roadSegments[4]), 'did not enter blocked spur');
+});
+
+test('traffic: a followed map pin dispatches an NPC to a reachable road point; clearing it resumes traffic', () => {
+  const r = trafficBlock(), w = r.world, [v] = r.traffic;
+  const pin = placePin(r, 47, 84); assert.equal(r.route.target.key, `pin:${pin.id}`);
+  for (let i = 0; i < 450; i++) {
+    updateTraffic(r, 0.1);
+    assert.ok(v.cells.every(n => w.surface[n] !== SURF.FLOOR));
+  }
+  assert.ok(v.z > 79 && Math.hypot(v.x-pin.x, v.z-pin.z) < 7);
+  const arrived = [v.x, v.z]; updateTraffic(r, 1); assert.deepEqual([v.x, v.z], arrived);
+  setRoute(r, null); updateTraffic(r, 1); assert.notDeepEqual([v.x, v.z], arrived);
+  useCar(r, { st: v, stop: true }); useCar(r, { st: v });
+  placePin(r, 30, 42); const seat = [v.x, v.z, v.yaw];
+  updateTraffic(r, 5); assert.deepEqual([v.x, v.z, v.yaw], seat); assert.equal(r.trafficTrip, null);
+  drive(r, .5, { throttle: 1 }); assert.notEqual(v.x, seat[0], 'the driver still controls the car');
+});
+
+test('traffic: yields to a pedestrian, hostile and another car, then crosses small fixtures', () => {
+  const r = trafficBlock(), w = r.world, [v] = r.traffic;
+  const blocker = { x: 55, z: v.z, r: .5 };
+  Object.assign(r.player, blocker);
+  const tick = n => { for (let i=0; i<n; i++) updateTraffic(r, .1); };
+  tick(50); const stopped = [v.x, v.z, v.yaw];
+  assert.ok(v.x > 45 && v.x < 54);
+  r.player.z = 20; r.enemies.push(blocker); tick(20); assert.deepEqual([v.x, v.z, v.yaw], stopped);
+  r.enemies.length = 0;
+  const other = { stamp: PARKED }, n = Math.floor(v.z)*w.size + 54;
+  w.grid[n] = PARKED; r.carAt.set(n, other); tick(20);
+  assert.ok(v.x + v.L/2 <= 54); assert.equal(w.grid[n], PARKED);
+  r.carAt.delete(n); w.grid[n] = SMALL_DRESS;
+  tagRoadProp(w, [], 59, Math.floor(v.z), 60, Math.floor(v.z)+1, true);
+  tick(40); assert.ok(v.x > 62); assert.equal(w.grid[n], SMALL_DRESS); assert.equal(w.grid[n+5], CRUSHABLE);
+});
+
+test('driving: small dress and hydrants yield at crawling speed and retain their foot cover after parking', () => {
+  const r = junction(), w = r.world, v = r.driving, n = 56*w.size + 50;
+  w.grid[n] = SMALL_DRESS; tagRoadProp(w, [], 50, 57, 51, 58, true);
+  const hp = v.hp; for (let i = 0; i < 78; i++) drive(r, .1, { throttle: .05 });
+  assert.ok(v.z > 56 && v.z < 58); assert.equal(v.hp, hp);
+  useCar(r, carInteract(r)); assert.equal(w.grid[n], PARKED);
+  useCar(r, { st: v }); for (let i = 0; i < 90; i++) drive(r, .1, { throttle: .05 });
+  assert.ok(v.z > 62); assert.equal(w.grid[n], SMALL_DRESS); assert.equal(w.grid[n+w.size], CRUSHABLE);
+  assert.equal(w.cell(50, 56), 2); assert.equal(w.cell(50, 57), 2);
+});
+
+test('driving: a fast bumper breaks a tiny fixture once without stopping or leaving ghost cover', () => {
+  const r = junction(), w = r.world, v = r.driving, parts = [], hp = v.hp;
+  tagRoadProp(w, parts, 50, 58, 51, 59, true);
+  v.speed = 17; drive(r, 1, { throttle: 1 });
+  assert.deepEqual(w.crushedParts, [parts]); assert.equal(w.cell(50, 58), 0);
+  assert.ok(v.z > 65 && v.speed === 17); assert.equal(hp - v.hp, 14);
+});
+
+test('traffic: simultaneous approaches yield outside the junction and both cars finish their turn', () => {
+  const r = trafficBlock(true), [a, b] = r.traffic;
+  a.speed = b.speed = 5;
+  const first = new Map([[a, a.segment], [b, b.segment]]), crossed = new Set();
+  let queued = false;
+  for (let i = 0; i < 250; i++) {
+    updateTraffic(r, .05);
+    assert.ok(!a.cells.some(n => b.cells.includes(n)));
+    if (a.wait || b.wait) queued = true;
+    for (const c of [a,b]) if (c.segment !== first.get(c)) crossed.add(c);
+  }
+  assert.ok(queued); assert.equal(crossed.size, 2, 'one waiting bumper cannot trap the car already turning');
 });

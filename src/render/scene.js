@@ -529,12 +529,16 @@ export class Scene {
     const car = raid.driving;
     if (car) {
       // Follow turns while keeping any look offset the operator adds with mouse or stick.
+      if (!this.followCar) {
+        this.footLook = { yaw: c.yaw, pitch: c.pitch, blend: c.blend };
+        c.pitch = 0.18;
+      }
       c.yaw = this.followCar === car ? c.yaw + this.carYaw - car.yaw : Math.PI - car.yaw;
       this.carYaw = car.yaw;
-    }
+    } else if (this.followCar) Object.assign(c, this.footLook);
     this.followCar = car;
     const wantShoulder = c.mode === 'shoulder' || input.aimHeld;
-    c.blend = clamp(c.blend + (wantShoulder ? 1 : -1) * dt / 0.3, 0, 1);
+    c.blend = car ? 1 : clamp(c.blend + (wantShoulder ? 1 : -1) * dt / 0.3, 0, 1);
     const b = smoothstep(0, 1, c.blend);
     // The operator's floor (doc 64 Package 8), eased so a stair is a slope to the camera.
     const fy = w.hasHeight ? p.fy ?? w.floorAt(p.x, p.z) : 0;
@@ -2148,6 +2152,7 @@ export class Scene {
 
   bindRaid(raid) {
     if (this.animRaid === raid) return;
+    this.followCar = null;
     this.animRaid = raid;
     this.clearDistrictEffects();
     this.fx.raid = raid;
