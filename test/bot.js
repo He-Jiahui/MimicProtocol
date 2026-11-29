@@ -66,8 +66,12 @@ export function makeBot({ goal = null, scanEvery = 12, aggressive = true } = {})
       else { input.aimY = undefined; input.aimLine = false; }
       input.m1 = true; input.m2 = true;
       if (p.classId === 'summoner') {
-        input.m2 = !held && !p.dash && p.reserve >= 40 && p.cd.m2 <= 0 && raid.summons.filter(s => s.post).length < 2;
-        if (input.m2) { const l = dist(p.x, p.z, tgt.x, tgt.z) || 1; input.aimX = p.x + (tgt.x - p.x) / l * 3; input.aimZ = p.z + (tgt.z - p.z) / l * 3; input.m1 = false; }
+        // A gun sweeps only the fan it faces, so as a player would: Mark first, then post the
+        // first gun facing a Mark. A flier overhead is posted on at once; later guns follow the
+        // nearest Mark or target.
+        const mark = raid.nearestTarget(p.x, p.z, 30, (e) => e.st.markT > 0, true), posted = raid.summons.filter(s => s.post).length, at = mark || tgt;
+        input.m2 = !held && !p.dash && p.reserve >= 40 && p.cd.m2 <= 0 && posted < 2 && (posted > 0 || !!mark || aloft);
+        if (input.m2) { const l = dist(p.x, p.z, at.x, at.z) || 1; input.aimX = p.x + (at.x - p.x) / l * 3; input.aimZ = p.z + (at.z - p.z) / l * 3; input.m1 = false; }
       }
       // As a player would: the line goes to a body already Suppressed, so its burst pays;
       // Latchcut needs a fresh press and a reachable target.

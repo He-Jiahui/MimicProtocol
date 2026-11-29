@@ -18,6 +18,7 @@ import { rollRunItem, rollGear, gearStats, starterItem } from '../src/sim/loot.j
 import * as P from '../src/sim/profile.js';
 import { makeBot } from './bot.js';
 import { castSkill, witherCloudArea } from '../src/sim/skills.js';
+import { CLASS_RESOURCE, SUMMON_SHOTS } from '../src/sim/skill-data.js';
 
 const SEED = 20261125;
 const city = generateWorld(SEED);
@@ -649,15 +650,16 @@ test('blade: a fresh opening knocks one plate fragment loose; its barrier refres
   assert.deepEqual([r2.fragments.length, q.momentum], [0, 0]);
 });
 
-test('summoner: two posts share one body Mark; guns also cover their rear', () => {
-  const r=sandbox({classId:'summoner'}),p=r.player, e=bag(r,-4);
-  for (const z of [-2,2]) r.castM2({...idle,aimX:p.x,aimZ:p.z+z});
+test('summoner: two posts share one body Mark; a gun sweeps the fan it faces, never its rear', () => {
+  const r=sandbox({classId:'summoner'}),p=r.player, e=bag(r,6), rear=bag(r,-4), gap=SUMMON_SHOTS.sentry.shotInterval;
+  for (const z of [-1.2,1.2]) r.castM2({...idle,aimX:p.x+2.5,aimZ:p.z+z});
   assert.equal(r.summons.length,2); e.st.markT=5;
   r.updateSummons(0.31); near(e.maxHp-e.hp,14*1.4+14); assert.equal(e.st.markT,0);
-  assert.equal(r.payoffs.mark,1); near(p.radio,0);
-  const hp=e.hp;
-  r.updateSummons(0.25); near(e.hp,hp);
-  r.updateSummons(0.011); near(hp-e.hp,2*14,'both guns can fire again after 0.26 s');
+  assert.equal(r.payoffs.mark,1); near(p.radio,2*CLASS_RESOURCE.summoner.sweepRadio,'each sweep that hits restores Radio');
+  assert.equal(rear.hp,rear.maxHp,'a body behind both fans is never swept');
+  const hp=e.hp; assert.ok(gap<0.26);
+  r.updateSummons(gap-0.01); near(e.hp,hp);
+  r.updateSummons(0.011); near(hp-e.hp,2*14,`both guns sweep again after ${gap} s`);
 });
 
 test('toxic: a Wither Cloud ruptures each Venomed host once for the Venom still to come (64 Package 2)', () => {

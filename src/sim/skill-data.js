@@ -8,7 +8,8 @@ export const CLASS_RESOURCE = {
   rifleman: { cells: 6, roundsPerCell: 24, dodgeRounds: 8, tickRounds: 4 },
   // Momentum: falls 25 a second after 2 s without a hit. A clean dodge pays 25.
   blade: { max: 100, decayDelay: 2, decay: 25, dodge: 25, tick: 5 },
-  summoner: { reserveMax: 100, reserveStart: 80, passive: 1.5, travel: 0.6, radioMax: 80, refund: 12 },
+  // sweepRadio: Radio a sentry sweep restores when it hits anything (t273u tuning guess).
+  summoner: { reserveMax: 100, reserveStart: 80, passive: 1.5, travel: 0.6, radioMax: 80, refund: 12, sweepRadio: 0.3 },
   // Venom lives on the host and has no meter. A clean dodge Venoms every hostile within 4 m.
   toxic: { dodgeRadius: 4, tickRange: 6 },
 };
@@ -17,7 +18,11 @@ export const DODGE_REFUND = 0.4;
 
 const slot = (key, behavior, name, desc, params) => ({ key, behavior, name, desc, params });
 export const SUMMON_SHOTS = {
-  sentry: { shotRange: 16, shotInterval: 0.26, damage: 14, hp: 120, markMul: 1.4 },
+  // A sentry sweeps its fan (halfArc either side of its lane) with `pellets` rounds a cycle, each
+  // `pelletWidth` m either side of its line; a body takes at most one round a sweep. Tuning
+  // guesses (t273u): hp 180 (was 120), shotInterval 0.18 (was 0.26), pellets 31, pelletWidth 0.2.
+  // 31 rounds 0.2 m wide leave no gap a 0.32 m body could stand in at the 16 m range.
+  sentry: { shotRange: 16, shotInterval: 0.18, damage: 14, hp: 180, markMul: 1.4, halfArc: 0.9, pellets: 31, pelletWidth: 0.2 },
   drone: { shotRange: 14, shotInterval: 0.26, damage: 7 }, // Hive Core item
 };
 export const VENOM_DPS = 3; // per stack; Venom ticks at 4 Hz
@@ -88,14 +93,16 @@ export const SKILL_KITS = {
       'Lob a grenade that Marks up to five survivors for 5 s. During a flight, a solid ground ring buys a follow-up bomb for 20 Radio, even on empty ground. After scanning, aim within 2 m and hold Use for a Breech Knock with the stock.',
       { interval: 0.62, range: 22, flight: 0.42, rise: 3.2, radius: 3, damage: 26, targets: 5, brandTime: 5, noise: 14 }),
     slot('M2', 'deploySentry', 'Deploy Sentry',
-      'Spend 40 Reserve Power to post a gun for 42 s. Aim at a gun to rebuild it; at capacity, replace the oldest. Guns cover all directions and transmit Radio nearby.',
+      'Spend 40 Reserve Power to post a gun for 42 s, facing along your aim. Aim at a gun to rebuild it; at capacity, replace the oldest. Each gun sweeps a dense spray across a 100° fan ahead of it, never behind. A sweep that hits restores Radio; guns also transmit Radio nearby.',
       { cd: 3, range: 12, footprint: 1.5, capacity: 2, cost: 40, duration: 42, ...SUMMON_SHOTS.sentry }),
     slot('S', 'tacticalHop', 'Tactical Hop',
       'Hop 4 m. On landing, guns within 8 m fire 40% faster for 3 s. Follow-ups called in those 3 s fall in 0.30 s instead of 0.55 s.',
       { cd: 5, distance: 4, duration: 0.22, iframes: 0.24, buffRange: 8, buffTime: 3, buffSpeed: 1.4 }),
     slot('R', 'switchyardFlight', 'Switchyard Flight',
-      'Aim at occupied ground to spend 30 Radio: hit for 84 within 7 m and call five bombers for 9 s. Every 1.2 s, a grenade can spend 20 Radio to call a 56-damage bomb. Each paid pass returns 12 Reserve Power.',
-      { cd: 26, duration: 9, absent: 8, range: 22, count: 5, circuit: 16, area: 20, launch: 30, bomb: 20, beat: 1.2, opening: 84, openingRadius: 7, damage: 56, radius: 3.5, fall: 0.55, quickFall: 0.3 }),
+      'Aim at occupied ground to spend 30 Radio: hit for 84 within 7 m and call five bombers for 9 s. The wing then bombs random ground within 20 m every 0.75 s at no Radio cost. Every 1.2 s, a grenade can designate a 56-damage bomb for 20 Radio. Each designated pass returns 12 Reserve Power.',
+      // freeBeat, freeDamage and freeRadius shape the wing's own free bombing (t273u tuning guesses).
+      { cd: 26, duration: 9, absent: 8, range: 22, count: 5, circuit: 16, area: 20, launch: 30, bomb: 20, beat: 1.2, opening: 84, openingRadius: 7, damage: 56, radius: 3.5, fall: 0.55, quickFall: 0.3,
+        freeBeat: 0.75, freeDamage: 32, freeRadius: 4 }),
   ],
   toxic: [
     slot('M1', 'toxicSpit', 'Toxic Spit',

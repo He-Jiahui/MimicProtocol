@@ -1327,8 +1327,10 @@ export class Raid {
   }
   addSummon(kind, x, z, life, shot = SUMMON_SHOTS[kind] || SUMMON_SHOTS.drone, o = {}) {
     const p = this.player;
+    // A sentry keeps a fixed lane (its facing when posted); drones have none.
     const s = { id: this.nextId++, kind, x, z, face: p.face, t: o.post ? life : life * p.summonDur,
-      cd: 0.3, buffT: 0, shot, orbit: this.rCombat.range(0, 6.28), pow: o.pow ?? 1, post: !!o.post };
+      cd: 0.3, buffT: 0, shot, orbit: this.rCombat.range(0, 6.28), pow: o.pow ?? 1, post: !!o.post,
+      lane: o.lane ?? (kind === 'sentry' ? p.face : null) };
     if (o.post) {
       const k = CLASSES.summoner.skills[1].params;
       Object.assign(s, { hp: k.hp, maxHp: k.hp, t: Math.min(s.t, k.duration), r: 0.5, fired: -Infinity });
@@ -2298,6 +2300,64 @@ export class Raid {
   }
 
   // ---- summons ----
+  // A sentry sweeps its whole fan each cycle instead of picking one target: shot.pellets rounds
+  // spread evenly across shot.halfArc either side of its lane, never behind it, each out to
+  // shot.shotRange. A round stops in the first body it enters, so a near body shadows one straight
+  // behind it, and a body takes at most one round a sweep. As with other automatic fire, figures
+  // that still look human are never candidates: the rounds pass them. A sweep that hits restores
+  // Radio (CLASS_RESOURCE.summoner.sweepRadio).
+  sentrySweep(s) {
+    const p = this.player, k = s.shot, bodies = [];
+    for (const e of this.enemies) {
+      if (!this.isTarget(e) || dist(s.x, s.z, e.x, e.z) > k.shotRange + e.r) continue;
+      const line = this.summonLine(s, e);
+      if (line) bodies.push({ e, line });
+    }
+    if (!bodies.length) { s.cd = 0.15; return; }
+    s.cd = k.shotInterval;
+    const y = this.summonGunY(s), struck = new Map(), misses = [], repeats = [];
+    for (let i = 0; i < k.pellets; i++) {
+      const a = s.lane - k.halfArc + 2 * k.halfArc * i / (k.pellets - 1), c = Math.cos(a), sn = Math.sin(a);
+      let best = null, entry = Infinity;
+      for (const b of bodies) {
+        const dx = b.e.x - s.x, dz = b.e.z - s.z, along = dx * c + dz * sn, off = Math.abs(dx * sn - dz * c), r = b.e.r + k.pelletWidth;
+        if (along <= 0 || off > r) continue;
+        const t = Math.max(0, along - Math.sqrt(r * r - off * off));
+        if (t < entry) { entry = t; best = b; }
+      }
+      if (!best) misses.push(a);
+      else if (!struck.has(best.e)) struck.set(best.e, { ...best, a, entry });
+      else repeats.push({ ...best, a, entry });
+    }
+    const hits = [...struck.values()];
+    if (!hits.length) return;
+    // The turret turns to the body the single shot used to choose: an Order, a Mark, the nearest.
+    const lead = hits.find((b) => this.answersOrder(s, b.e)) || hits.find((b) => b.e.st.markT > 0) || hits.reduce((m, b) => (b.entry < m.entry ? b : m));
+    s.face = Math.atan2(lead.line.vz, lead.line.vx); s.elevation = Math.atan2(lead.line.vy, Math.hypot(lead.line.vx, lead.line.vz));
+    s.fired = this.time;
+    const col = CLASSES[p.classId].color, echo = s.echoShot ? new Map() : null;
+    this.sfx('sentry', s.x, s.z);
+    for (const { e, line, a, entry } of hits) {
+      this.emit({ t: 'tracer', x: s.x, y, z: s.z, x2: s.x + Math.cos(a) * entry, y2: line.y + line.vy * line.end, z2: s.z + Math.sin(a) * entry, target: e.id, col, life: 0.06, w: 0.05, k: 4 });
+      const marked = e.st.markT > 0, base = k.damage * (marked ? k.markMul : 1) * s.pow;
+      const hit = { m2: true, spend: marked ? 'mark' : null, fx: s.x, fz: s.z };
+      this.castCrits = echo;
+      this.playerHit(e, base, 'summon', hit);
+      this.castCrits = null;
+      if (marked) { e.st.markT = 0; this.consume(e); this.payoff('mark'); }
+      if (echo && !e.dead) { this.copyCrits = echo; this.playerHit(e, base * 0.4, 'summon', hit); this.copyCrits = null; }
+    }
+    s.echoShot = false;
+    // The rest of the spray: rounds into a body already struck end on it and deal nothing more;
+    // the others are drawn faintly to the first wall or full range.
+    for (const { line, a, entry } of repeats) this.emit({ t: 'tracer', x: s.x, y, z: s.z, x2: s.x + Math.cos(a) * entry, y2: line.y + line.vy * line.end, z2: s.z + Math.sin(a) * entry, col, life: 0.05, w: 0.03, k: 2 });
+    for (const a of misses) {
+      const x2 = s.x + Math.cos(a) * k.shotRange, z2 = s.z + Math.sin(a) * k.shotRange;
+      const f = Math.min(1, gunRaycast(this.world, s.x, s.z, x2, z2, y, y));
+      this.emit({ t: 'tracer', x: s.x, y, z: s.z, x2: s.x + (x2 - s.x) * f, y2: y, z2: s.z + (z2 - s.z) * f, col, life: 0.05, w: 0.03, k: 2 });
+    }
+    if (p.classId === 'summoner') p.radio = Math.min(CLASS_RESOURCE.summoner.radioMax, p.radio + CLASS_RESOURCE.summoner.sweepRadio);
+  }
   updateSummons(dt) {
     const p = this.player, list = this.summons;
     for (let i = list.length - 1; i >= 0; i--) {
@@ -2318,8 +2378,8 @@ export class Raid {
         s.cd = 0.5; this.heal(p.maxHp * 0.01);
         continue;
       }
-      // A sentry holds its lane: range 18 m, 0.9 rad either side of its facing. Drones have no lane,
-      // and answer an Order only when no sentry covers it.
+      if (s.kind === 'sentry') { this.sentrySweep(s); continue; }
+      // A drone has no lane, and answers an Order only when no sentry covers it.
       const inLane = (e) => this.summonCovers(s, e);
       const answers = (e) => this.answersOrder(s, e);
       // Priority: an Order it answers, then a Mark, then the nearest (doc 18, Summoner kit).
