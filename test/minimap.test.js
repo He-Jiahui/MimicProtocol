@@ -7,6 +7,7 @@ import { Raid } from '../src/sim/raid.js';
 import { routeTargets, setRoute, dropPin } from '../src/sim/route.js';
 import { inFoot } from '../src/sim/towers.js';
 import { jumpStorey, storeyInfo } from '../src/sim/stacks.js';
+import { carInteract, exitCell, PARKED, useCar } from '../src/sim/cars.js';
 import { hitSite, pickSite } from '../src/ui/map-sites.js';
 import { t } from '../src/i18n/index.js';
 
@@ -30,6 +31,40 @@ function recorder() {
 globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: () => recorder() }) };
 const { Minimap } = await import('../src/ui/minimap.js');
 const city = generateWorld(20261125);
+
+test('a located key stays on both maps after boarding, until its drawer is opened', () => {
+  const r = new Raid({ world: city, seed: 5 }), map = new Minimap(r.world);
+  const drawers = city.containers.filter(c => c.key >= 0);
+  const car = r.cars.find(v => v.stamp === PARKED && drawers.some(c => c.block === city.blockIndex(v.x, v.z)) && exitCell(r, v));
+  const c = drawers.find(c => c.block === city.blockIndex(car.x, car.z)), key = `lead:${c.key}`;
+  Object.assign(r.player, exitCell(r, car));
+  r.doors[c.key].lead = true;
+  useCar(r, carInteract(r));
+  assert.equal(r.driving, car);
+  assert.equal(r.doScan(), false);
+  assert.equal(r.doors[c.key].keyLocated, false);
+  useCar(r, carInteract(r));
+  assert.equal(r.doScan(), true);
+  const draw = () => {
+    map.drawFull(recorder(), 640, r);
+    map.draw(recorder(), 208, r);
+    return [map.fullSites, map.miniSites];
+  };
+  for (const mounted of [false, true]) {
+    if (mounted) useCar(r, carInteract(r));
+    assert.equal(!!r.driving, mounted);
+    for (const sites of draw()) {
+      const marker = sites.find(s => s.key === key);
+      assert.deepEqual([marker.x, marker.z, marker.color], [c.x, c.z, '#ffe894']);
+    }
+  }
+  useCar(r, carInteract(r));
+  r.openContainer(c, r.cont[c.id]);
+  for (const sites of draw()) {
+    assert.ok(!sites.some(s => s.key === key));
+    assert.ok(sites.some(s => s.key === `foundkey:${c.key}`));
+  }
+});
 
 test('minimap: seen doors are ticked in their state colour, and the route line is drawn whole', () => {
   const raid = new Raid({ world: city, seed: 5, mode: 'sandbox' }), map = new Minimap(city);

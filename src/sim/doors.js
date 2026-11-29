@@ -10,8 +10,8 @@
 // Keys are kept in raid.keys (door ids), never in the pack: they stay with this raid. A key cut by
 // the Margin Clerk (clerk.js) is the same kind of key and is held the same way.
 
-import { clamp } from '../core/math.js';
-import { BLOCK } from './data.js';
+import { clamp, dist } from '../core/math.js';
+import { BLOCK, SCAN_RANGE } from './data.js';
 import { message } from '../i18n/index.js';
 
 export const PUSH_OPEN = 0.8;    // seconds a hostile leans on a closed door before it gives
@@ -29,7 +29,7 @@ export const doorPlace = (d) => message('the {side} door of the {use} in {ref}',
 
 export function initDoors(raid) {
   const w = raid.world;
-  raid.doors = w.doors.map((d) => ({ state: d.kind, progress: 0, openT: -1, seen: false, lead: false, push: 0, pushT: -1 }));
+  raid.doors = w.doors.map((d) => ({ state: d.kind, progress: 0, openT: -1, seen: false, lead: false, keyLocated: false, push: 0, pushT: -1 }));
   // Breakable windows (doc 32): whole until someone breaks one, then a one-way drop.
   raid.windows = (w.windows || []).map(() => ({ broken: false, progress: 0, brokenT: -1 }));
   raid.keys = new Set();
@@ -226,10 +226,28 @@ export function breakWindow(raid, win) {
   return true;
 }
 
+// A notice lets Scan Pulse search the whole named block, including its far side.
+export function locateKeysOnScan(raid) {
+  const { world, player } = raid, block = world.blockIndex(player.x, player.z);
+  let count = 0;
+  for (const d of world.doors) {
+    const st = raid.doors[d.id];
+    if (!st.lead || st.keyLocated || d.key < 0 || raid.keys.has(d.id)) continue;
+    const c = world.containers[d.key];
+    if (raid.cont[c.id].opened) continue;
+    if (c.block !== block && dist(player.x, player.z, c.x, c.z) > SCAN_RANGE) continue;
+    st.keyLocated = true;
+    count++;
+  }
+  if (count) raid.doorVer++;
+  return count;
+}
+
 // Opening a container that holds a key hands it over, with the door it fits on its tag.
 export function takeKey(raid, c) {
   if (!(c.key >= 0) || raid.keys.has(c.key)) return;
   raid.keys.add(c.key);
+  raid.doors[c.key].keyLocated = false;
   raid.keySource.set(c.key, 'found');
   raid.doorVer++;
   raid.toast(message('Key found: it fits {door}', { door: doorPlace(raid.world.doors[c.key]) }), '#ffd76a', 'loot');

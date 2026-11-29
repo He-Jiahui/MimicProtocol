@@ -121,17 +121,19 @@ export function dropPin(raid, id) {
   if (raid.route?.target?.key === `pin:${id}`) setRoute(raid, null);
   return true;
 }
-// With a key, track its unopened door. With only the notice, track the key's block. A lead marks the
-// approach to that area, never the drawer the key is in (doc 36).
+// With a key, track its unopened door. A notice tracks the block until Scan Pulse locates the container.
 const doorTarget = (raid, d) => ({ kind: 'door', id: d.id, key: `door:${d.id}`, x: d.x, z: d.z, reach: 1.6, los: false, label: raid.keys.has(d.id) ? message('Locked door for your key, {ref}', { ref: d.ref }) : doorPlace(d) });
 function leadTarget(raid, d) {
   const c = raid.world.containers[d.key];
-  const w = raid.world, b = w.blockIndex(c.x, c.z);
+  const w = raid.world, ref = w.refAt(c.x, c.z);
+  const lead = { kind: 'lead', id: d.id, key: `lead:${d.id}`, linkTo: `door:${d.id}`, label: message('Key lead, {ref}', { ref }) };
+  if (raid.doors[d.id].keyLocated) return { ...lead, x: c.x, z: c.z, reach: 2 };
+  const b = w.blockIndex(c.x, c.z);
   const center = { x: ((b % w.n) + 0.5) * BLOCK, z: (Math.floor(b / w.n) + 0.5) * BLOCK };
   // Pick public pavement using only the *block*. A different drawer in the same block must give the same pin.
   const distance = (q) => Math.hypot(q.x - center.x, q.z - center.z);
   const approach = w.blocks[b].ped.reduce((best, q) => !best || distance(q) < distance(best) ? q : best, null) || center;
-  return { kind: 'lead', id: d.id, key: `lead:${d.id}`, linkTo: `door:${d.id}`, x: approach.x, z: approach.z, reach: 9, los: false, label: message('Key lead, {ref}', { ref: raid.world.refAt(c.x, c.z) }) };
+  return { ...lead, x: approach.x, z: approach.z, reach: 9, los: false };
 }
 // Is a followed target still something to go to?
 function stillOn(raid, T) {
