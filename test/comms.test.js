@@ -105,6 +105,21 @@ test('packet pickup immediately guides the handoff beside the independently foll
   nextCall(r, m);
 });
 
+test('locating a key leaves the followed extract and active burst guide in place', () => {
+  const r = fresh(2), exit = setRoute(r, routeTargets(r).find(s => s.kind === 'extract'));
+  start(r);
+  const burst = commTarget(r), c = world.containers.find(c => c.key >= 0);
+  r.doors[c.key].lead = true;
+  place(r, world.blocks[c.block].ped[0]);
+  assert.equal(r.doScan(), true);
+  updateRoute(r, 0);
+  const lead = knownSites(r).find(s => s.key === `lead:${c.key}`);
+  assert.deepEqual([lead.x, lead.z], [c.x, c.z]);
+  assert.equal(r.route.target.key, exit.key);
+  assert.equal(commTarget(r), burst);
+  assert.equal(r.comms.guide.result.target, burst);
+});
+
 test('leaving an unfinished burst across a one-way passage reserves its remaining airtime', () => {
   const r = fresh(2), m = start(r);
   place(r, r.world.passage); r.gateCleared = true; r.crossPassage();

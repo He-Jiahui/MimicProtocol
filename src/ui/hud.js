@@ -248,7 +248,7 @@ export class Hud {
           break;
         }
         case 'relay': this.relayQ.push(e.text); if (this.relayQ.length > 2) this.relayQ.shift(); this.relayT = Math.min(this.relayT, 1.2); break;
-        case 'scan': this.toast('var(--sense)', () => `${icon('scan')} ${t('Scan: {count} link{plural} opened', { count: e.links, plural: e.links === 1 ? '' : 's' })}${e.humans ? t(', {count} human', { count: e.humans }) : ''}${e.hosts ? t(', {count} Host', { count: e.hosts }) : ''}${e.promoted ? t(' · New elites: {count}', { count: e.promoted }) : ''}`); break;
+        case 'scan': this.toast('var(--sense)', () => `${icon('scan')} ${t('Scan: {count} link{plural} opened', { count: e.links, plural: e.links === 1 ? '' : 's' })}${e.humans ? t(', {count} human', { count: e.humans }) : ''}${e.hosts ? t(', {count} Host', { count: e.hosts }) : ''}${e.promoted ? t(' · New elites: {count}', { count: e.promoted }) : ''}${e.keysLocated ? t(' · Key containers located: {count}', { count: e.keysLocated }) : ''}`); break;
         case 'skill': { const s = this.skillEls.find((k) => k.slot === e.slot); if (s) { s.el.classList.remove('flash'); void s.el.offsetWidth; s.el.classList.add('flash'); } break; }
         case 'choice': this.openChoice(); break;
         case 'cell': this.gainT = 0.4; break;

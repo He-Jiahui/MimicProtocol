@@ -31,7 +31,7 @@ import { flightPass, rosterStrike } from './roster.js';
 import { hunterBrain, assignRole, flierTick, FLY, CHARGE_SPEED, CHARGE_TIME } from './behave.js';
 import { LURK, alertLurker, breakAway, fleeDisguised, frighten, helpRun, followCaller, lurkerTick } from './lurkers.js';
 import { initCars, updateTraffic, shotCar, damageCar, drive, carInteract, useCar, DRIVER_FIELD } from './cars.js';
-import { initDoors, updateDoors, doorInteract, completeDoor, takeKey, breakWindow, shotWindow, PASSABLE } from './doors.js';
+import { initDoors, updateDoors, doorInteract, completeDoor, locateKeysOnScan, takeKey, breakWindow, shotWindow, PASSABLE } from './doors.js';
 import { CONTAINER_KINDS, containerPrompt, kindContents, searchNoise } from './containers.js';
 import { initComms, updateComms, commInteract, completeCommStep } from './comms.js';
 import { extractLabel, updateRoute } from './route.js';
@@ -1688,6 +1688,7 @@ export class Raid {
 
   // Scan Pulse: traces Mimics through walls and opens a Resonance Link to each (doc 03).
   doScan() {
+    if (this.driving) return false;
     const p = this.player;
     if (p.cd.scan > 0) {
       // A spindle bearing is its own use of Scan and does not wait on the pulse.
@@ -1699,6 +1700,7 @@ export class Raid {
     this.scanFx = { x: p.x, z: p.z, t: 0 };
     this.sfx('scan');
     ordersOnScan(this);
+    const keysLocated = locateKeysOnScan(this);
     startSweep(this); scanWebs(this);
     let links = 0, humans = 0, promoted = 0;
     for (const e of this.enemies) {
@@ -1731,7 +1733,7 @@ export class Raid {
         }
       }
     }
-    this.emit({ t: 'scan', links, humans, hosts, promoted });
+    this.emit({ t: 'scan', links, humans, hosts, promoted, keysLocated });
     if (this.boss) this.boss.scanned = true;
     return true;
   }

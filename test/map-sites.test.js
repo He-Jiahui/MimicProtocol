@@ -4,6 +4,7 @@ import { generateWorld, generateDistrict } from '../src/sim/world.js';
 import { Raid } from '../src/sim/raid.js';
 import { EVENT, updateEvents } from '../src/sim/events.js';
 import { JOB, jobOf, updateJobs, handOffVan } from '../src/sim/jobs.js';
+import { SCAN_COOLDOWN } from '../src/sim/data.js';
 import { knownSites, visibleLinks } from '../src/ui/map-sites.js';
 import { extractLabel, routeTargets, setRoute, findRoute, placePin, dropPin, cycleRoute, updateRoute } from '../src/sim/route.js';
 import { landmarkTargets, PIN_MAX } from '../src/sim/landmarks.js';
@@ -39,10 +40,48 @@ test('a notice links its search block and door in either direction, only while f
   assert.deepEqual(links(door), []);
 });
 
+test('one pulse separates two Key leads on the same block, even with all user pins placed', () => {
+  const r = new Raid({ world: city, mode: 'sandbox' }), drawers = city.containers.filter(c => c.key >= 0);
+  const a = drawers.find(c => drawers.some(other => other !== c && other.block === c.block));
+  const b = drawers.find(c => c !== a && c.block === a.block);
+  const xy = q => [q.x, q.z];
+  const lead = c => knownSites(r).find(s => s.key === `lead:${c.key}`);
+  for (const c of [a, b]) r.doors[c.key].lead = true;
+  assert.deepEqual(xy(lead(a)), xy(lead(b)));
+  for (let i = 0; i < PIN_MAX; i++) placePin(r, 200 + i * 12, 300);
+  const pins = structuredClone(r.pins), followed = r.route.target.key;
+  Object.assign(r.player, city.blocks[a.block].ped[0]);
+  assert.equal(r.doScan(), true);
+  const checkLeads = () => {
+    for (const c of [a, b]) {
+      assert.deepEqual(xy(lead(c)), xy(c));
+      assert.deepEqual(markerStyle(r, lead(c)), { shape: 'key', color: '#ffe894' });
+    }
+    assert.equal(knownSites(r).filter(s => s.kind === 'lead').length, 2);
+  };
+  checkLeads();
+  for (let i = 0; i <= SCAN_COOLDOWN * 10; i++) r.step(0.1);
+  assert.equal(r.doScan(), true);
+  checkLeads();
+  assert.equal(r.route.target.key, followed);
+  assert.deepEqual(r.pins, pins);
+  r.openContainer(a, r.cont[a.id]);
+  assert.equal(lead(a), undefined);
+  const recovered = knownSites(r).find(s => s.key === `foundkey:${a.key}`);
+  assert.deepEqual(xy(recovered), xy(a));
+  assert.equal(recovered.linkTo, `door:${a.key}`);
+  assert.deepEqual(xy(lead(b)), xy(b));
+});
+
 test('opening the drawer for a bought key leaves its door on the map without a recovered key site or link', () => {
   const r = fresh(), d = city.doors.find((d) => d.kind === 'locked'), door = `door:${d.id}`;
   r.keys.add(d.id);
   r.keySource.set(d.id, 'bought');
+  r.doors[d.id].lead = true;
+  Object.assign(r.player, city.blocks[city.containers[d.key].block].ped[0]);
+  assert.equal(r.doScan(), true);
+  assert.equal(r.doors[d.id].keyLocated, false);
+  assert.ok(!keys(r).includes(`lead:${d.id}`));
   r.openContainer(city.containers[d.key], r.cont[d.key]);
   const sites = knownSites(r);
   assert.ok(r.cont[d.key].opened);
