@@ -27,7 +27,7 @@ export function coilBrain(raid, e, dt, d) {
   e.arcMark = { x: p.x, z: p.z, fy: raid.bodyY(p) };
   e.windupT = e.windupMax = raid.warn(base.windup);
   if (e.arcVia) spark(raid, e, from, e.windupMax, 0.045);
-  raid.addArea({ kind: 'tele', ...e.arcMark, r: ARC_RADIUS, life: e.windupT, col: ARC, src: e });
+  raid.addArea({ kind: 'tele', owner: 'enemy', ...e.arcMark, r: ARC_RADIUS, life: e.windupT, col: ARC, src: e });
   raid.sfx('charge', e.x, e.z);
 }
 
@@ -100,7 +100,7 @@ export function flightPass(raid, e, dt, d) {
     raid.enemyShots++;
     e.windupT = e.windupMax = raid.warn(base.windup);
     e.dropMark = ray ? { x: p.x, z: p.z, fy: raid.bodyY(p) } : { x: e.x, z: e.z, fy: w.floorAt(e.x, e.z) };
-    raid.addArea({ kind: 'tele', ...e.dropMark, src: e, r: ray ? DROP_RADIUS : base.range, life: e.windupT, col: ray ? AMBER : RIME });
+    raid.addArea({ kind: 'tele', owner: 'enemy', ...e.dropMark, src: e, r: ray ? DROP_RADIUS : base.range, life: e.windupT, col: ray ? AMBER : RIME });
     raid.sfx('warn', e.x, e.z);
   } else if (e.modeT >= (high ? 2.4 : base.recover)) {
     e.mode = high ? 'skim' : 'circle'; e.modeT = 0;

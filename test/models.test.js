@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { RANGE_RIM } from '../src/render/skill-range.js';
 import { Scene } from '../src/render/scene.js';
 import { animationFrame, decodePeople, PEOPLE_MESH, PEOPLE_META } from '../src/render/people.js';
 import { bakeGrip } from '../src/render/pedestrian-pass.js';
@@ -62,7 +63,10 @@ test('disguised gestures, hand lights, visible aura, suspicion and passive shimm
   person(s, { lurker: 'thief' }, .4); assert.equal(s.ns, 0, 'the radio blinks');
   assert.equal(person(s, { lurker: 'ambush', tellT: .2 }).animation, 'Interact'); assert.equal(s.ns, 1);
   person(s, { lurker: 'aura' }); assert.equal(s.ns, 0);
-  person(s, { lurker: 'aura', outlineT: 1 }); assert.equal(s.ns, 1); assert.equal(s.sprites[3], 9);
+  person(s, { lurker: 'aura', outlineT: 1 });
+  const aura = Array.from({length: s.ns}, (_, i) => s.sprites.subarray(i * 12, i * 12 + 12));
+  assert.ok(aura.some(c => c[7] === 1 && c[3] === 9), 'the revealed aura keeps its existing edge');
+  assert.ok(aura.some(c => c[7] === RANGE_RIM && c[3] === 9 && c[4] > c[5]), 'the revealed aura gains a hostile rim');
   assert.ok(person(s, { state: 'suspicious' }).row[7] > 0);
   assert.ok(Array.from({length: 50}, (_,i) => person(s,{ state: 'disguised', isMimic: true, shimmer: 1 }, i/9).row[7]).some(k => k > 0));
 });
