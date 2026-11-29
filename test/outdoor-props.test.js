@@ -157,9 +157,9 @@ test('raid 23 draws one hover display entirely on its plaza base and offers no s
     assert.ok(w.circleFree(visitor.player.x, visitor.player.z, visitor.player.r));
     assert.equal(carInteract(visitor), null);
   }
-  // Captured on the unmodified skill-VFX parent, including the carriageways after traffic spawns.
-  assert.equal(sha(w.grid), '18fb0277d75a765fdfb45384bf61ce533372f7f4f6262c2ab769522119d53bc8');
-  assert.equal(sha(JSON.stringify(template.vehicles)), '5d954bd777309804e3488e107e4dad53f9693396e456912fca14fcf6f603a71d');
+  // Seed 23 with the expanded tower lots, including the carriageways after traffic spawns.
+  assert.equal(sha(w.grid), 'd60eac62b165d096005cf1087a88d23b099bd017c65b4093ee078f39191533c2');
+  assert.equal(sha(JSON.stringify(template.vehicles)), '60271b6efcf541912ec7f1d384ca61224d5af0b55ba4f734bdbcc5b764a0d418');
 });
 
 test('tall outdoor supports and solid buildings retain a tactical cap; an overhead passage shelters the street only below it', () => {

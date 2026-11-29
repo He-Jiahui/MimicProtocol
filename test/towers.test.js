@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { generateDistrict } from '../src/sim/world.js';
+import { generateDistrict, SURF } from '../src/sim/world.js';
 import { districtPlan } from '../src/sim/districts.js';
 import { Raid, stepRaid } from '../src/sim/raid.js';
 import { TOWER, MALL, storeyGeometry, inFoot } from '../src/sim/towers.js';
@@ -48,13 +48,26 @@ export function enter(raid, t) { walk(raid, at(t, t.e0 + 2, 2.5)); go(raid, stai
 export const hold = (raid, n, input = idle) => { for (let k = 0; k < n; k++) stepRaid(raid, dt, { ...input, interact: true }); };
 
 test('Spindle Ward has several large buildings: twin 100 m towers and more at 50 m or over, each many storeys of 5 m', () => {
-  for (const seed of [3, 4, 22, 35]) {
+  // On 68 the first street plan fits the exchange but lacks a lot for Gimbal House.
+  for (const seed of [3, 4, 22, 35, 68]) {
     const w = coreOf(seed);
-    assert.ok(w.towers.length >= 3, `seed ${seed}: ${w.towers.length} large buildings`);
+    assert.deepEqual(w.towers.filter(t => t.twin === null).map(t => [t.name, t.h]), [[MALL.singles[0], 75], [MALL.singles[1], 60]]);
+    for (const lot of w.scenes.filter(s => s.kind === 'mall' || s.kind === 'stack')) {
+      const [x0, z0, x1, z1] = lot.foot;
+      for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++) assert.ok(w.zoneAt(x, z) > 0, `${lot.name}: lot crosses the Shelter`);
+      for (const { foot: [a, b, c, d] } of lot.towers) assert.ok(a >= x0 && b >= z0 && c <= x1 && d <= z1);
+    }
     const pair = w.towers.filter((t) => t.twin !== null);
     assert.deepEqual(pair.map((t) => t.h), [TOWER.CORE, TOWER.CORE]);
     assert.deepEqual(pair.map((t) => t.name), [MALL.a, MALL.b]);
     for (const t of w.towers) {
+      assert.ok(t.W >= 36 && t.D >= 40, `${t.name}: ${t.W} by ${t.D} m`);
+      assert.ok(t.void[2] - t.void[0] > 9, 'the court grew with the plate');
+      // Look straight out of the portal, past the forecourt and pavement to the carriageway.
+      let v = -0.5, surface = w.surf(...t.F.pt(t.e0 + 2, v));
+      while (v > -20 && [SURF.PLAZA, SURF.WALK].includes(surface)) surface = w.surf(...t.F.pt(t.e0 + 2, --v));
+      assert.ok([SURF.ROAD, SURF.LANE_X, SURF.LANE_Z, SURF.XWALK_X, SURF.XWALK_Z].includes(surface), `${t.name}: no street out front`);
+      assert.deepEqual(t.entry, at(t, t.e0 + 2, -1.5));
       assert.ok(t.h >= TOWER.LARGE, `${t.name} is ${t.h} m`);
       assert.equal(t.h / t.storeys, TOWER.STOREY);
       assert.ok(t.storeys >= 10 && t.layers.length === t.storeys + 1, `${t.name}: ${t.storeys} storeys and a roof`);
@@ -78,10 +91,33 @@ test('ordinary movement enters the exchange and climbs the stair to the roof; ev
   assert.equal(p.hp, p.maxHp, 'no fall on the way');
 });
 
+test('all four suites can be searched from the same stair landing', () => {
+  const L = A.layers.find(l => l.kind === 'suite' && !l.rooms.length);
+  const [a0, b0, a1, b1] = A.void;
+  const stock = L.containers.filter(c => {
+    const [u, v] = A.local(c.x, c.z);
+    return u > a0 && u < a1 && v > b0 && v < b1;
+  });
+  const raid = sandbox(core, A.layers[0].anchor);
+  assert.ok(jumpStorey(raid, L.k));
+  go(raid, stairHead(A, L.k));
+  const rooms = new Set();
+  for (const c of stock) {
+    assert.ok(['records', 'locker'].includes(c.kind));
+    const [u, v] = A.local(c.x, c.z);
+    rooms.add(`${u < (a0 + a1) / 2}:${v < (b0 + b1) / 2}`);
+    go(raid, c, 1.5);
+    assert.ok(Math.hypot(raid.player.x - c.x, raid.player.z - c.z) < 1.6);
+    assert.equal(raid.player.fy, L.y);
+  }
+  assert.equal(rooms.size, 4);
+  go(raid, stairHead(A, L.k));
+});
+
 test('the express lift serves the street, a low stop and the sky lobby half way up, and nothing above it', () => {
   for (const t of core.towers) {
     const plates = core.pois.filter((q) => q.type === 'lift' && q.tower === t.id);
-    assert.ok(plates.length >= 2);
+    assert.deepEqual([...new Set(plates.map(q => q.storey))].sort((a, b) => a - b), [0, Math.floor(t.mid / 2), t.mid]);
     assert.equal(Math.max(...t.express), t.mid); assert.equal(t.mid, Math.floor(t.storeys / 2));
     for (const q of plates) { assert.ok(q.toStorey <= t.mid && q.storey <= t.mid, `${t.name}: plate ${q.storey} -> ${q.toStorey}`); assert.ok(q.dest < t.h - TOWER.STOREY); }
     for (let k = t.mid + 1; k <= t.storeys; k++) assert.ok(!t.layers[k].pois.some((q) => q.type === 'lift'), `no car at storey ${k}`);
@@ -262,8 +298,12 @@ test('hunters keep to the step rule in a tower: they take the stair, and a store
   // Back down: it is on its storey again and hunts on, climbing after the operator this time.
   flight(raid, A, 5, false);
   assert.ok(raid.enemies.includes(e) && !e.dead);
-  for (let n = 0; n < 60 * 6; n++) stepRaid(raid, dt, idle);
-  flight(raid, A, 4);
+  // Wait on the first treads while the hunter crosses the enlarged floor. Only a
+  // hunter on the shared flight can follow the operator through the storey change.
+  walk(raid, at(A, c.u + 1, c.v + 4));
+  for (let n = 0; n < 60 * 16 && e.fy === 20; n++) stepRaid(raid, dt, idle);
+  assert.ok(e.fy > 20, 'the hunter reached the stair from across the floor');
+  walk(raid, at(A, c.u + 1, c.v + 13));
   let climbed = false;
   for (let n = 0; n < 60 * 14 && !climbed; n++) { stepRaid(raid, dt, idle); climbed = raid.enemies.includes(e) && e.fy > 24.4; }
   assert.ok(climbed, `the walker followed up the stair (at ${e.x.toFixed(1)},${e.z.toFixed(1)} +${e.fy} m)`);

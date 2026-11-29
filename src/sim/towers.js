@@ -21,7 +21,7 @@ import { slope } from './height.js';
 import { PLANT, patch } from './planting.js';
 import { lotFrame } from './scenes.js';
 import { Rng } from '../core/rng.js';
-import { NEON } from './data.js';
+import { BLOCK, NEON } from './data.js';
 import { clamp } from '../core/math.js';
 
 export const TOWER = { STOREY: 5, CORE: 100, LARGE: 50 };
@@ -29,6 +29,10 @@ export const TOWER = { STOREY: 5, CORE: 100, LARGE: 50 };
 export const MALL = { twin: 'Halyard Exchange', a: 'Halyard Exchange', b: 'Bobbin Court', bridge: 'Selvage Span', singles: ['Thimble Galleria', 'Gimbal House'] };
 // Heights of the additional large buildings, tallest first (each at least TOWER.LARGE).
 const SINGLE_H = [75, 60];
+// Footprint and lot dimensions are tuning guesses. Allow for the light well and setbacks
+// when choosing frontage so the minimum plate actually fits inside the selected lot.
+const MIN_W = 36, MAX_W = 44, MIN_D = 40, MAX_D = 48;
+const WELL = 8, TWIN_MARGIN = 2, STACK_MARGIN = 6, DEPTH_MARGIN = 7;
 const H = TOWER.STOREY, SLAB = 0.35, CEIL = H - SLAB, CUT = 2.58;
 const OPP = { 'x+': 'x-', 'x-': 'x+', 'z+': 'z-', 'z-': 'z+' };
 const CAP = [0.035, 0.038, 0.046], STEEL = [0.12, 0.14, 0.16], DARK = [0.05, 0.055, 0.06], BRASS = [0.45, 0.31, 0.17];
@@ -104,7 +108,9 @@ function kit(P, t, k) {
 // The plan every storey shares, in the tower's frame.
 function plan(W, D) {
   const cu = W - 6, cw = cu - 1, cv = Math.floor((D - 14) / 2);
-  const a0 = 8, a1 = Math.min(cw - 4, 17), b0 = 8, b1 = D - 8;
+  // Tuning guess: leave eight metres to the core wall for kiosks and the stair aisle.
+  // The rest of the extra width goes to the court, and to the suites above it.
+  const a0 = 8, a1 = cw - 8, b0 = 8, b1 = D - 8;
   // The front axis is kept clear on every storey: the entrance below, an open aisle above.
   const e0 = clamp(Math.floor(cw / 2) - 1, 7, cw - 8);
   return { W, D, core: { u: cu, wall: cw, v: cv }, shaft: { u: W - 4, v: cv - 4 }, void: [a0, b0, a1, b1], e0, lobby: cw - 3 };
@@ -224,7 +230,8 @@ function bays(T, office, skip) {
   }
   // What is worth searching: a container at the back of some bays.
   const kinds = office ? ['records', 'locker', 'tin', 'locker'] : ['till', 'locker', 'crate', 'basket', 'pantry'];
-  let want = rng.irange(2, 3);
+  // Tuning guess: stock half of the actual bays, after allowing for bridge and stock-room doors.
+  let want = Math.ceil(made.length / 2);
   for (const v of rng.shuffle(made.slice())) { if (want <= 0) break; if (bin(1, v, rng.pick(kinds))) want--; }
   return made;
 }
@@ -302,7 +309,8 @@ function concourse(T) {
   lamp(e0 + 2, 4, ICE, 16); lamp(cu, cv - 4, ICE, 15); lamp(cu, cv + 4, WARM, 15); lamp(t.lobby + 1, t.core.v + 7, WARM, 12); lamp(e0 + 2, D - 4, ICE, 14);
   dress(T, [[6, b1 + 2], [a1 + 1, b1 + 3]]);
   // Kiosks on the court, off the line from the doors to the column.
-  kiosk(T, a0 + 1, b0 + 2); kiosk(T, a1 - 3, b1 - 3);
+  // Tuning guess: two pairs of kiosks frame the central court, with an aisle between the pairs.
+  for (const u of [a0, a1 - 2]) for (const v of [b0 + 2, b1 - 3]) kiosk(T, u, v);
 }
 
 function gallery(T, mouths) {
@@ -322,9 +330,13 @@ function skylobby(T) {
   const { t, at, low, lamp, panel, bin, P, k } = T, { D, e0 } = t, [a0, b0, a1, b1] = t.void;
   // A long bar down the inner wall, seat islands on the old atrium floor under a glass lantern.
   for (let v = 3; v + 5 <= D - 3; v += 7) { low(3, v, 4, v + 5, 1.08, TIMBER, SUB.TIMBER); panel(2.94, v - 0.04, 4.06, v + 5.04, 1.08, 1.14, MAT.GLOSS, [0.05, 0.04, 0.04]); panel(1, v, 1.2, v + 5, 1.4, 2.5, MAT.EMISSIVE, WARM, 1.1, T.rng.float()); }
-  for (const [u, v] of [[a0, b0 + 1], [a1 - 2, b0 + 1], [a0, b1 - 2], [a1 - 2, b1 - 2]]) low(u, v, u + 2, v + 1, 0.46, [0.3, 0.1, 0.12], SUB.FABRIC);
+  // Tuning guess: face the lounge seats across tables at either end; the cache stays on the middle aisle.
+  for (const v of [b0 + 2, b1 - 4]) for (const u of [a0 + 1, a1 - 4]) {
+    low(u, v - 2, u + 2, v - 1, 0.46, [0.3, 0.1, 0.12], SUB.FABRIC);
+    tables(T, [[u + 1, v]]);
+  }
   panel(a0, b0, a1, b1, 0.004, 0.02, MAT.GLOSS, [0.05, 0.08, 0.1], 0, 1);
-  bin(1, 4, 'till'); bin(1, D - 5, 'locker'); bin(a1 + 1, D - 3, 'basket');
+  bin(1, 4, 'till'); bin(1, Math.floor(D / 2), 'pantry'); bin(1, D - 5, 'locker'); bin(a1 + 1, D - 3, 'basket');
   // A Supply Cache stands in the lounge: the climb above starts from here.
   const c = at(a0 + 0.5, (b0 + b1) / 2 + 0.5);
   if (P.zoneAt(c.x, c.z) >= 1) { P.pois.push({ id: P.pois.length, type: 'cache', x: Math.floor(c.x) + 0.5, z: Math.floor(c.z) + 0.5, zone: P.zoneAt(c.x, c.z), tower: t.id, storey: k }); P.fillRect(c.x - 0.5, c.z - 0.5, c.x + 0.5, c.z + 0.5, 2); }
@@ -333,14 +345,19 @@ function skylobby(T) {
 
 function suite(T, mouths) {
   const { t, wall, low, lamp, bin, panel, rng } = T, { D, e0 } = t, [a0, b0, a1, b1] = T.void, mid = Math.floor((b0 + b1) / 2);
-  // Where the atrium was: two walled units, each with a door onto the inner aisle.
-  wall(a0, b0, a1, b0 + 1); wall(a0, b1 - 1, a1, b1); wall(a0, mid, a1, mid + 1); wall(a1 - 1, b0 + 1, a1, b1 - 1);
+  // Tuning guess: four suites share a party wall where the atrium was. Each has its
+  // own outside door, with the desk and records at the back, away from the doorway.
+  const spine = Math.floor((a0 + a1) / 2);
+  wall(a0, b0, a1, b0 + 1); wall(a0, b1 - 1, a1, b1); wall(a0, mid, a1, mid + 1); wall(spine, b0 + 1, spine + 1, b1 - 1);
   for (const [v0, v1] of [[b0 + 1, mid], [mid + 1, b1 - 1]]) {
     const d = Math.floor((v0 + v1) / 2) - 1;
-    wall(a0, v0, a0 + 1, d); wall(a0, d + 2, a0 + 1, v1);
-    low(a1 - 3, v0 + 1, a1 - 1, v0 + 2, 0.76, TIMBER, SUB.TIMBER); panel(a1 - 2.4, v0 + 1.2, a1 - 1.8, v0 + 1.24, 0.76, 1.2, MAT.EMISSIVE, [0.5, 0.75, 1], 1.4, rng.float());
-    bin(a1 - 2, v1 - 1, rng.pick(['records', 'locker']));
-    lamp(a0 + 3, (v0 + v1) / 2, WARM, 9, 1.3);
+    for (const [side, desk] of [[a0, spine - 2], [a1 - 1, spine + 1]]) {
+      wall(side, v0, side + 1, d); wall(side, d + 2, side + 1, v1);
+      low(desk, v0 + 1, desk + 2, v0 + 2, 0.76, TIMBER, SUB.TIMBER);
+      panel(desk + 0.6, v0 + 1.2, desk + 1.2, v0 + 1.24, 0.76, 1.2, MAT.EMISSIVE, [0.5, 0.75, 1], 1.4, rng.float());
+      bin(desk, v1 - 1, rng.pick(['records', 'locker']));
+      lamp((side + spine) / 2, (v0 + v1) / 2, WARM, 9, 1.3);
+    }
   }
   bays(T, true, mouths);
   dress(T, [[e0 - 3, 2], [e0 + 5, 2], ...(T.room ? [] : [[6, D - 3], [a0 + 2, D - 3]])]);
@@ -355,6 +372,8 @@ function stockroom(T) {
   panel(a0 + 1, b1, a0 + 4, b1 + 1, 3, CEIL, MAT.PLAIN, t.wallCol, 0, SUB.WALL); panel(a0 + 1, b1 + 0.45, a0 + 4, b1 + 0.55, 2.86, 3, MAT.EMISSIVE, ALARM, 2.2);
   for (let u = 3; u + 4 <= W - 4; u += 6) { if (u < a0 + 5 && u + 4 > a0) continue; low(u, b1 + 3, u + 4, b1 + 4, 1.9, STEEL, SUB.METAL); for (const sy of [0.6, 1.2]) panel(u + 0.1, b1 + 2.96, u + 3.9, b1 + 4.04, sy, sy + 0.3, MAT.PLAIN, [0.3, 0.26, 0.2], 0, SUB.TIMBER); }
   bin(1, D - 2, 'crate'); bin(W - 3, D - 2, 'locker'); bin(Math.floor(W / 2), D - 2, 'crate');
+  // Tuning guess: a picking basket and a pantry bin at opposite ends of the longer rack row.
+  bin(3, b1 + 2, 'basket'); bin(W - 5, b1 + 2, 'pantry');
   lamp(a0 + 2.5, b1 + 3.5, ALARM, 12, 1.2); lamp(W - 6, b1 + 3.5, ALARM, 10, 1);
   const [x0, z0, x1, z1] = R(1, b1 + 1, W - 1, D - 1), c = at(a0 + 2.5, b1 + 4.5);
   T.out.rooms.push({ kind: 'stock', rect: [x0, z0, x1, z1], x: c.x, z: c.z, door: at(a0 + 2.5, b1 - 1.5) });
@@ -364,6 +383,12 @@ function roofDeck(T) {
   const { t, at, low, panel, P, k, y, fill } = T, { D } = t, c = t.core;
   // Plant along the inner parapet, cover blocks on the deck, a beacon mast at the far end.
   for (let v = 3; v + 3 <= D - 3; v += 8) { low(1, v, 3, v + 3, 1.7, [0.17, 0.18, 0.19], SUB.CORRUGATED); panel(1.2, v + 0.2, 2.8, v + 2.8, 1.7, 1.78, MAT.PLAIN, DARK, 0, SUB.BARS); }
+  // Tuning guess: two more service housings in the strip behind the stair core,
+  // clear of the beacon approach, deck markings and the boss arena.
+  for (const v of [3, D - 6]) {
+    low(t.W - 5, v, t.W - 2, v + 2, 1.2, STEEL, SUB.CORRUGATED);
+    panel(t.W - 4.8, v + 0.2, t.W - 2.2, v + 1.8, 1.2, 1.28, MAT.PLAIN, DARK, 0, SUB.BARS);
+  }
   const ax = (c.wall + 3) / 2, az = D / 2, hx = (c.wall - 3) / 2 - 1, hz = D / 2 - 3;
   for (const [du, dv] of [[-0.55, -0.6], [0.55, -0.6], [-0.55, 0.6], [0.55, 0.6]]) {
     const u = Math.round(ax + du * hx), v = Math.round(az + dv * hz);
@@ -560,8 +585,8 @@ function span(w, lot, t, u, v, gap, width, storey) {
 
 // The twin towers of the exchange: side by side on one lot, stair cores on the outer walls.
 export function mallTowers(w, rng, L, K) {
-  const lot = lotFrame(L.x0, L.z0, L.x1, L.z1, L.side), gap = 8, front = 3;
-  const tw = clamp(Math.floor((lot.W - gap - 2) / 2), 26, 32), td = clamp(lot.D - 7, 30, 38), left = Math.floor((lot.W - 2 * tw - gap) / 2);
+  const lot = lotFrame(L.x0, L.z0, L.x1, L.z1, L.side), gap = WELL, front = 3;
+  const tw = clamp(Math.floor((lot.W - gap - TWIN_MARGIN) / 2), MIN_W, MAX_W), td = clamp(lot.D - DEPTH_MARGIN, MIN_D, MAX_D), left = Math.floor((lot.W - 2 * tw - gap) / 2);
   w.paint(...lot.rect(0, 0, lot.W, lot.D), SURF.PLAZA);
   const a = tower(w, rng.fork('a'), lot, left, front, tw, td, TOWER.CORE, MALL.a, true, 1, true), b = tower(w, rng.fork('b'), lot, left + tw + gap, front, tw, td, TOWER.CORE, MALL.b, false, 0);
   a.twin = b.id; b.twin = a.id; a.v0 = b.v0 = front;
@@ -591,7 +616,7 @@ export function mallTowers(w, rng, L, K) {
 // One more large building of the core on its own lot: the same storeys, lift and stair, no span.
 export function stackTower(w, rng, L, K) {
   const lot = lotFrame(L.x0, L.z0, L.x1, L.z1, L.side), front = 3, n = w.scenes.filter((s) => s.kind === 'stack').length;
-  const tw = clamp(lot.W - 6, 26, 32), td = clamp(lot.D - 7, 30, 38), left = Math.floor((lot.W - tw) / 2);
+  const tw = clamp(lot.W - STACK_MARGIN, MIN_W, MAX_W), td = clamp(lot.D - DEPTH_MARGIN, MIN_D, MAX_D), left = Math.floor((lot.W - tw) / 2);
   w.paint(...lot.rect(0, 0, lot.W, lot.D), SURF.PLAZA);
   const t = tower(w, rng.fork('a'), lot, left, front, tw, td, SINGLE_H[n % SINGLE_H.length], MALL.singles[n % MALL.singles.length], false, null);
   t.v0 = front; w.curStyle = L.style;
@@ -603,19 +628,28 @@ export function stackTower(w, rng, L, K) {
 }
 
 // ---------------------------------------------------------------- choosing the lots
+function overlapsShelter(w, b) {
+  for (let x = b.x0; x < b.x1; x = (Math.floor(x / BLOCK) + 1) * BLOCK) {
+    for (let z = b.z0; z < b.z1; z = (Math.floor(z / BLOCK) + 1) * BLOCK) if (w.zoneAt(x, z) < 1) return true;
+  }
+  return false;
+}
 // The exchange takes the lot that best fits two towers and a light well, toward the middle
 // of the district and in Arcology Heights when there is one; two more large buildings take
 // lots of their own. All of them front a real street and stand outside the Shelter.
 export function pickTowerLots(w, net, bounds, hitsReserved, styleFor, taken) {
   const out = [], used = new Set(taken);
-  const want = [{ kind: 'mall', w: 62, d: 37, max: 110 }, { kind: 'stack', w: 32, d: 37, max: 80 }, { kind: 'stack', w: 32, d: 37, max: 80 }];
+  // Lot search limits are tuning guesses; larger street blocks can retain a wider plaza.
+  const stack = { kind: 'stack', w: MIN_W + STACK_MARGIN, d: MIN_D + DEPTH_MARGIN, max: 110 };
+  const want = [{ kind: 'mall', w: 2 * MIN_W + WELL + TWIN_MARGIN, d: MIN_D + DEPTH_MARGIN, max: 128 }, stack, stack];
   for (const k of want) {
     let best = null, bc = Infinity;
     for (let i = 0; i < net.xs.length - 1; i++) for (let j = 0; j < net.zs.length - 1; j++) {
       if (used.has(i * 1000 + j)) continue;
       const b = bounds(i, j);
       if (!b || b.x1 >= net.canalX || hitsReserved(w, b.x0, b.z0, b.x1, b.z1)) continue;
-      if ([[b.x0, b.z0], [b.x1 - 1, b.z0], [b.x0, b.z1 - 1], [b.x1 - 1, b.z1 - 1]].some(([x, z]) => w.zoneAt(x, z) < 1)) continue;
+      // A broad lot can span three zone blocks; its four corners can miss the Shelter.
+      if (overlapsShelter(w, b)) continue;
       const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2, style = styleFor(cx, cz), roads = [net.h[j][i], net.h[j + 1][i], net.v[i][j], net.v[i + 1][j]];
       for (let side = 0; side < 4; side++) {
         if (roads[side] < 2) continue;
@@ -625,7 +659,10 @@ export function pickTowerLots(w, net, bounds, hitsReserved, styleFor, taken) {
         const sector = style === 2 ? 0 : style === 3 || style === 1 ? 60 : 400;
         if (k.kind === 'stack' && sector >= 400) continue;
         const near = out.length ? Math.abs(Math.hypot(cx - (out[0].x0 + out[0].x1) / 2, cz - (out[0].z0 + out[0].z1) / 2) - 110) * 0.25 : 0;
-        const cost = sector + Math.abs(W - k.w - 6) * 0.6 + Math.abs(D - k.d - 6) * 0.6 + Math.hypot(cx - w.size * 0.42, cz - w.size * 0.36) * 0.2 - roads[side] * 4 + near;
+        // Tuning guess: give the wider exchange more preference for the district centre,
+        // where there is room for a high-rise neighbourhood around it on all sides.
+        const centreWeight = k.kind === 'mall' ? 0.6 : 0.2;
+        const cost = sector + Math.abs(W - k.w - 6) * 0.6 + Math.abs(D - k.d - 6) * 0.6 + Math.hypot(cx - w.size * 0.42, cz - w.size * 0.36) * centreWeight - roads[side] * 4 + near;
         if (cost < bc) { bc = cost; best = { kind: k.kind, i, j, side, style, ...b }; }
       }
     }
