@@ -150,6 +150,7 @@ export class Input {
       ndcY = this.planCursor.y = clamp(this.planCursor.y - ly * speed / innerHeight, -0.98, 0.98);
     } else if (!shoulder) { this.planCursor.x = ndcX; this.planCursor.y = ndcY; }
     const a = scene.aimPoint(ndcX, ndcY, raid);
+    s.vp = c.vp; // Latchcut uses the same camera frame as the cursor.
     // A bad camera frame must not poison the aim (and through it, the next camera).
     if (!Number.isFinite(a[0]) || !Number.isFinite(a[1])) { a[0] = raid.player.x; a[1] = raid.player.z - 1; a[2] = NaN; a[3] = null; }
     s.aimX = a[0]; s.aimZ = a[1]; s.aimY = a[2]; s.aimLine = shoulder; s.aimPick = a[3] ? a[3].id : 0;

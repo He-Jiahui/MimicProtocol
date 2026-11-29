@@ -165,6 +165,62 @@ test('full Reserve echoes damage without extra hardware or Radio, and ordinary g
   r.summons[0].t=dt; run(2); assert.equal(r.summons.length,0);
 });
 
+// Flat test camera: x and z map to the full bezel, centered on the room's start.
+const latchView = (radius=32) => [1/radius,0,0,0, 0,0,0,0, 0,1/radius,0,0, -100/radius,-100/radius,0,1];
+
+test('Latchcut starts on the first press for a hostile off the ray but inside the fan',()=>{
+  const {p,dummy,aim,run}=room('blade'); p.momentum=20;
+  const e=dummy(103,101.5); assert.ok(e.z-100 > e.r);
+  run(1,aim(110,100,{m2:true})); assert.equal(p.chain?.target,e); near(p.momentum,20);
+});
+
+test('Latchcut reaches the cursor target in one cue, then chains only within 4 m of the landing',()=>{
+  const {p,dummy,aim,run}=room('blade'); p.momentum=40;
+  const edge=dummy(103,101.8), target=dummy(120), next=dummy(118), outside=dummy(125.2);
+  target.face=0; outside.st.exposedT=4;
+  const foot=target.x+target.r+p.r+0.12;
+  run(1,aim(120,100,{m2:true,vp:latchView()})); assert.equal(p.chain?.target,target);
+  run(6); near(p.x,(100+foot)/2); near(target.hp,1000); near(p.momentum,40);
+  run(6); near(p.x,foot); near(p.z,100); near(target.hp,1000-(24+0.25*40)); near(p.momentum,20);
+  assert.ok(outside.x-foot>4); run(1); assert.equal(p.chain?.target,next);
+  run(12); near(next.hp,1000-(24+0.25*20)); near(outside.hp,1000); near(edge.hp,1000); near(p.momentum,0);
+});
+
+test('Latchcut requires a distant body inside both screen edges and in front of the camera',()=>{
+  const {r,p,aim,dummy}=room('blade'); p.momentum=20; const e=dummy(120);
+  const cast=vp=>castSkill(r,'m2',aim(e.x,e.z,{vp}));
+  const edge=latchView(20), above=[...edge], behind=[...edge]; above[13]+=1.01; behind[15]=-1;
+  for (const vp of [undefined,latchView(19),above,behind]) {
+    assert.equal(cast(vp),false); assert.ok(!p.chain); near(p.momentum,20);
+  }
+  cast(edge); assert.equal(p.chain?.target,e,'the bezel itself is in range');
+});
+
+test('Latchcut ignores a disguised body, a blocked hostile and a hostile outside the fan',()=>{
+  const {r,p,aim,dummy}=room('blade'); p.momentum=20;
+  const cast=()=>castSkill(r,'m2',aim(120,100,{vp:latchView()}));
+  r.spawnEnemy('walker',120,100,{state:'civ',isMimic:true}); dummy(110,108);
+  dummy(119,101); r.world.fillRect(114,99,115,103,1);
+  assert.equal(cast(),false); near(p.momentum,20);
+  const open=dummy(117,94); cast(); assert.equal(p.chain?.target,open);
+});
+
+test('Latchcut skips a visible body when the approach to its footholds clips cover',()=>{
+  const {r,p,aim,dummy}=room('blade'); p.momentum=20;
+  const blocked=dummy(120,100.2); blocked.face=-Math.PI/2;
+  r.world.fillRect(110,96,111,100,1);
+  assert.ok(r.seesBody(p.x,p.z,r.bodyY(p)+1,blocked));
+  const cast=()=>castSkill(r,'m2',aim(blocked.x,blocked.z,{vp:latchView()}));
+  assert.equal(cast(),false); near(p.momentum,20);
+  const open=dummy(116,104); cast(); assert.equal(p.chain?.target,open);
+});
+
+test('Latchcut breaks cursor-distance ties by ray distance, then by operator distance',()=>{
+  const {r,p,aim,dummy}=room('blade'); p.momentum=20;
+  dummy(120,105); dummy(125); const nearRay=dummy(115);
+  castSkill(r,'m2',aim(120,100,{vp:latchView()})); assert.equal(p.chain?.target,nearRay);
+});
+
 test('Latchcut snapshots the leap count, reads live momentum, permits revisits and requires a new press',()=>{
   const {r,p,dummy,aim,run}=room('blade'); const e=dummy(103); p.momentum=40;
   const held=aim(e.x,e.z,{m2:true}); run(1,held); assert.equal(p.momentum,40);

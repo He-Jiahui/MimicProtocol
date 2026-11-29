@@ -86,8 +86,8 @@ test('aim: the plan sight distinguishes a projected body, its shadow and empty s
   shot(raid, { aimX: civ.x, aimZ: civ.z, aimY: 1.3 }); assert.ok(civ.hp < hp, 'a deliberate level round stops in them');
 });
 
-function controls(shoulder) {
-  const raid = sandbox(yard()), scene = view(raid, shoulder ? 'shoulder' : 'top');
+function controls(shoulder, options) {
+  const raid = sandbox(yard(), options), scene = view(raid, shoulder ? 'shoulder' : 'top');
   const input = Object.assign(Object.create(Input.prototype), {
     keys: new Set(), sim: {}, mouse: { x: 800, y: 450, l: false, r: false }, dyaw: 0, dpitch: 0, locked: true,
     touch: { aim: { x: 0, y: 0 }, move: { x: 0, y: 0 }, active: () => false }, planCursor: { x: 0, y: 0.2 },
@@ -95,6 +95,19 @@ function controls(shoulder) {
   globalThis.innerWidth = 1600; globalThis.innerHeight = 900;
   return { raid, scene, input, look: (dt = DT) => input.build(scene, raid, dt) };
 }
+
+test('aim: a mouse press cues a distant Latchcut target in both plan and shoulder views', () => {
+  for (const shoulder of [false, true]) {
+    const { raid, scene, input, look } = controls(shoulder, { classId: 'blade' });
+    const p = raid.player, e = bag(raid, p.x + 1, p.z - 12);
+    const [x,y] = ndc(scene, e.x, raid.aimHeightOf(e), e.z);
+    assert.ok(Math.abs(x) < 1 && Math.abs(y) < 1);
+    input.locked = false;
+    input.mouse = { x: (1+x)*800, y: (1-y)*450, r: true };
+    p.momentum = 20; stepRaid(raid, DT, look());
+    assert.equal(p.chain?.target, e);
+  }
+});
 
 test('aim: mouse, keyboard, touch and right stick can look to both pitch stops without pulling the trigger', () => {
   for (const source of ['mouse', 'keyboard', 'touch', 'gamepad']) {
