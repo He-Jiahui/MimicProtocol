@@ -7,6 +7,7 @@
 // or stand in the street for anyone to see. Extracts, events, keys and jobs keep their own
 // reveal rules in route.js.
 import { message } from '../i18n/index.js';
+import { returnLiftAvailable } from './stacks.js';
 import { TOWER } from './towers.js';
 import { SURF } from './emit.js';
 
@@ -41,8 +42,8 @@ export function landmarkTargets(raid) {
     push('underground', `${m.si}.${m.i}`, m.x, m.z, message('{name}: underground entrance, -{m} m, {ref}', { name: message(name), m: m.s.depth, ref: w.refAt(m.x, m.z) }), { name });
   }
   // Lift plates the operator could walk to now: the street plate of a hotel or a tall shop,
-  // and the express car of a mall tower on the storey that is loaded.
-  const express = new Set();
+  // and each usable mall-tower shaft on the loaded storey.
+  const express = new Set(), returns = new Set();
   for (const poi of w.pois) {
     if (poi.type !== 'lift') continue;
     if (poi.express) {
@@ -50,6 +51,11 @@ export function landmarkTargets(raid) {
       if (!t || poi.storey !== layerOf(w, t) || express.has(t.id)) continue;
       express.add(t.id);
       push('lift', poi.id, poi.x, poi.z, message('{name}: express lift, street to +{m} m', { name: message(t.name), m: t.mid * H }), { reach: 1.6 });
+    } else if (poi.returnLift) {
+      if (returns.has(poi.tower) || !returnLiftAvailable(raid, poi)) continue;
+      returns.add(poi.tower);
+      const label = poi.up ? '{name}: return lift to visited floors' : '{name}: return lift to the street';
+      push('lift', poi.id, poi.x, poi.z, message(label, { name: message(towers[poi.tower].name) }), { reach: 1.6 });
     } else if (poi.up && Math.abs(w.floorAt(poi.x, poi.z)) < 0.5) {
       const top = poi.dest ?? Math.round(w.floorAt(poi.to.x, poi.to.z));
       push('lift', poi.id, poi.x, poi.z, message('Lift to +{m} m, {ref}', { m: top, ref: w.refAt(poi.x, poi.z) }), { reach: 1.6 });

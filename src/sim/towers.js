@@ -11,7 +11,7 @@
 // stands in the same cells on both, so a body on it is carried through the change of layer.
 // Even flights climb inward in the first column, odd flights climb back in the second, so
 // the climb zigzags inside the core from the street to the roof. The express lift runs only
-// from the street to the sky lobby half way up; above it there are stairs and the bridges.
+// from the street to the sky lobby half way up; the return shaft serves floors the operator has reached.
 //
 // Dimensions given for this work: a storey is 5 m, the core towers are 100 m, a large
 // building is at least 50 m. Everything else here is layout, not a balance value.
@@ -190,6 +190,40 @@ function skeleton(T, roof, gaps) {
         panel(s.u - 0.12, v - 0.14, s.u - 0.04, v + 0.14, 1.05, 1.4, MAT.EMISSIVE, dest > k ? ICE : WARM, 3);
       }
     } else panel(s.u - 0.05, s.v + 0.4, s.u, s.v + 2.6, 0, 2.4, MAT.PLAIN, DARK, 0, SUB.METAL);
+  }
+}
+// The return car stands against the front wall. On the concourse, walk along its
+// bank of call plates to pick a visited floor. Upstairs there is one street button.
+function returnLift(T, climbed) {
+  const { t, k, at, panel } = T, { u, v } = t.returnShaft;
+  const pitch = 0.5, width = t.storeys * pitch;
+  const buttonAt = floor => u + (floor - 0.5) * pitch;
+  // Recess the car into the solid perimeter so the approach aisle keeps its full width.
+  panel(u, 0.1, u + width, v + 0.01, 0, k === t.storeys ? 3 : CEIL, MAT.PLAIN, STEEL, 0, SUB.METAL);
+  const middle = u + width / 2, landing = at(middle, v + 0.9);
+  panel(middle - 1, v, middle + 1, v + 0.06, 0, 2.5, MAT.GLOSS, STEEL);
+  panel(middle - 0.04, v, middle + 0.04, v + 0.08, 0, 2.5, MAT.PLAIN, BRASS);
+  for (let floor = 1; floor <= (k ? 1 : t.storeys); floor++) {
+    const button = buttonAt(floor), dest = k ? 0 : floor;
+    const pos = k ? landing : at(button, v + 0.9);
+    T.P.pois.push({ type: 'lift', ...pos, zone: T.P.zoneAt(pos.x, pos.z), tower: t.id, storey: k,
+      returnLift: true, up: !k, toStorey: dest, dest: dest * H, to: k ? at(buttonAt(k), v + 0.9) : landing });
+    const x = k ? middle : button, lit = k || climbed?.has(dest);
+    panel(x - 0.17, v + 0.08, x + 0.17, v + 0.14, 1.12, 1.46, lit ? MAT.EMISSIVE : MAT.PLAIN, lit ? WARM : DARK, lit ? 3 : 0);
+  }
+}
+
+// A shutter across the first tread, beyond the shared landing. Its collision is
+// owned by the raid. Only the loaded, closed shutter needs resident geometry.
+function stairGate(T, closed) {
+  const { t, k, panel } = T, c = t.core, odd = k % 2;
+  const u = c.u + (odd ? 3 : 0), v = c.v + (odd ? 11 : 2);
+  const pos = T.at(u + 1, v + (odd ? 1.5 : -0.5));
+  T.out.gateRect = T.R(u, v, u + 2, v + 1);
+  T.P.pois.push({ type: 'stairGate', ...pos, zone: T.P.zoneAt(pos.x, pos.z), tower: t.id, storey: k });
+  if (closed) {
+    panel(u, v, u + 2, v + 1, 0.5, 2.9, MAT.PLAIN, STEEL, 0, SUB.CORRUGATED);
+    panel(u, v - 0.02, u + 2, v + 1.02, 1.5, 1.64, MAT.EMISSIVE, ALARM, 2.8);
   }
 }
 // Rectangles covering [0, W) x [0, D) but for the holes (each hole a rectangle, disjoint).
@@ -387,7 +421,7 @@ function roofDeck(T) {
 }
 
 // Lay storey k of a tower on the pad and report what it holds.
-function layStorey(P, t, k) {
+function layStorey(P, t, k, state) {
   const T = kit(P, t, k), roof = k === t.storeys;
   const mouths = t.bridges.filter((b) => b.storey === k).map((b) => [b.v, b.v + b.width]);
   T.out = { rooms: [], spawns: [] };
@@ -398,6 +432,8 @@ function layStorey(P, t, k) {
   T.open = kind === 'gallery';
   const door = k === 0 ? [[t.e0, t.e0 + 4]] : [];
   skeleton(T, roof, { front: door, back: door, inner: mouths });
+  returnLift(T, state?.climbed);
+  if (t.gates.includes(k)) stairGate(T, state?.closedGate === k);
   if (roof) roofDeck(T);
   else {
     // The mouth of a bridge: three metres of the inner wall open at this storey.
@@ -434,10 +470,10 @@ function bakeLayers(w, t) {
 }
 
 // Instances of storey k, authored again on the pad: held only while the storey is resident.
-export function storeyGeometry(w, t, k) {
+export function storeyGeometry(w, t, k, state) {
   const P = padOf(w);
   resetPad(P, t, true);
-  layStorey(P, t, k);
+  layStorey(P, t, k, state);
   let count = 0;
   const shapes = P.build.map((perBlock) => { const flat = perBlock.flat(); count += flat.length; return new Float32Array(flat); });
   // Indoor planters ride with the storey: understory patches only (render/vegetation.js draws them).
@@ -485,12 +521,16 @@ function tower(w, rng, lot, u0, v0, W, D, h, name, mirror, twin, roost = false) 
   const base = rng.pick([[0.07, 0.09, 0.12], [0.1, 0.12, 0.15], [0.09, 0.1, 0.12], [0.12, 0.13, 0.15]]);
   const t = {
     id: w.towers.length, name, foot, F, W, D, h, storeys: N, mid, twin, roost, seed: rng.fork('storeys').s >>> 0,
-    core: P.core, shaft: P.shaft, void: P.void, e0: P.e0, lobby: P.lobby, bridges: [], rooms: [],
+    core: P.core, shaft: P.shaft, returnShaft: { u: W - 2 - N * 0.5, v: 1 }, void: P.void, e0: P.e0, lobby: P.lobby, bridges: [], rooms: [],
     // The express car stops at the street, a quarter of the way up and the sky lobby: never above it.
     express: [...new Set([0, Math.floor(mid / 2), mid])],
     col: base.map((c) => c * tint), wallCol: PLASTER.map((c) => c * rng.range(0.8, 1.05)), coreCol: [0.2, 0.21, 0.23],
     local: (x, z) => { const s = lot.s, du = s < 2 ? x - foot[0] : z - foot[1], dv = s === 0 ? z - foot[1] : s === 1 ? foot[3] - z : s === 2 ? x - foot[0] : foot[2] - x, ru = s === 1 ? W - du : du; return [mirror ? W - ru : ru, dv]; },
   };
+  // Four storeys between guards is a tuning guess. Keep the lobby free for express arrivals.
+  const stride = 4;
+  t.gates = [];
+  for (let k = rng.fork('stair gates').irange(2, stride); k < N; k += stride) t.gates.push(k === mid ? k + 1 : k);
   // Stock rooms that answer an entry with a wave: one below the sky lobby, two above it.
   const rr = rng.fork('rooms'), pickIn = (a, b) => (b >= a ? rr.irange(a, b) : -1);
   t.rooms = [pickIn(2, mid - 1), pickIn(mid + 1, mid + Math.max(1, Math.floor((N - mid) / 2)) - 1), pickIn(mid + Math.floor((N - mid) / 2), N - 2)].filter((k, i, a) => k > 0 && a.indexOf(k) === i);

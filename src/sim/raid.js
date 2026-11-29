@@ -41,12 +41,12 @@ import { initClerk, updateClerk, clerkInteract, openStall, closeStall } from './
 import { JOB_REACH, initJobs, updateJobs, patientTick, jobInteract, completeJobInteract, exitInfo, flareInteract, fireFlare, radioIn, floatIn, revealJobs } from './jobs.js';
 import { DISTRICTS, CROSSING_SECONDS } from './districts.js';
 import { FALL_KIT } from './height.js';
-import { initStacks, updateStacks, rideLift, liftLabel, stackSpot, climbShare } from './stacks.js';
+import { initStacks, updateStacks, rideLift, returnLiftAvailable, liftLabel, stackSpot, climbShare, clearStairGate, ELITE_CLIMB } from './stacks.js';
 import { generateDistrict, STEP, FLOOR_UNIT, FALL_HURT, FALL_SERIOUS, FALL_SHARE } from './world.js';
 import { controlHint, message } from '../i18n/index.js';
 
 const FIELD = 160;                       // flow field window, cells (1 m)
-export const ELITE_CLIMB = 0.12;         // elite share added at the top of a 100 m climb: the night's own slope (start)
+export { ELITE_CLIMB };
 export const DESCENT_REACH = 12;         // a clip-on descent line takes one drop of up to 12 m (doc 32)
 // Melee hostiles that must reach the operator's level before they can strike.
 const MELEE = new Set(['walker', 'mite', 'skitter', 'brute', 'titan', 'hollow', 'slabback', 'buffer']);
@@ -1006,6 +1006,7 @@ export class Raid {
     e.dead = true;
     // On-kill items answer only a kill by a deliberate aimed hit (doc 59): never a tick, sentry or copy.
     if (e === this.gateGuard) { this.gateCleared = true; this.toast('Passage clear.', '#8fffb0', 'complete'); }
+    if (e.stairGuard) clearStairGate(this, e);
     const aimedKill = this.aimedBlow;
     const p = this.player, big = !!e.elite || e.kind === 'brute' || !!ENEMIES[e.kind].boss || e.kind === 'titan';
     this.emit({ t: 'kill', x: e.x, z: e.z, y: e.ay, big, elite: !!e.elite || !!ENEMIES[e.kind].boss, col: e.kind === 'spitter' ? [0.4, 1, 0.2] : e.kind === 'hollow' ? [1, 0.5, 0.1] : e.flier ? [0.75, 0.25, 1] : [1, 0.15, 0.55], body: { id: e.id, kind: e.kind, face: e.face, scale: e.scale, look: e.look, animT: e.animT, r: e.r, ay: e.ay, mode: e.mode, fy: e.fy, unmasked: e.wasDisguised, affixes: e.elite } });
@@ -2503,9 +2504,13 @@ export class Raid {
         case 'boss': ({ ok, need, label } = gateOffer(this)); break;
         // The Command Hub (hubworld.js): staff answer at once, the lift takes a held second.
         case 'station': label = message('Talk: {name}', { name: message(poi.name) }); need = 0.12; break;
+        case 'stairGate':
+          if (this.stacks[poi.tower].closedGate !== poi.storey || !w.hasLos(p.x, p.z, poi.x, poi.z)) continue;
+          label = 'Locked: eliminate the guard.'; ok = false; break;
         case 'lift':
+          if (poi.returnLift && !returnLiftAvailable(this, poi)) continue;
           if (!w.hasLos(p.x, p.z, poi.x, poi.z)) continue;
-          label = poi.express ? liftLabel(poi) : poi.dest ? message('Ride lift to +{m} m', { m: poi.dest }) : poi.up ? 'Ride lift to gallery' : 'Ride lift to lobby'; need = 0.9; break;
+          label = poi.express || poi.returnLift ? liftLabel(poi) : poi.dest ? message('Ride lift to +{m} m', { m: poi.dest }) : poi.up ? 'Ride lift to gallery' : 'Ride lift to lobby'; need = 0.9; break;
         // The roof beacon of a core tower: sounding it wakes the Finial Regent (boss.js).
         case 'roost': ok = !this.boss?.active; label = ok ? 'Sound the roof beacon (wakes the Finial Regent)' : 'The beacon is already sounding'; need = 1.5; break;
         case 'deploy': ok = !this.deployBlock; label = ok ? message('Deploy: {where}', { where: message(this.deployLabel || 'Meridian South Sector') }) : message(this.deployBlock); need = 1.4; break;
@@ -2912,7 +2917,7 @@ export class Raid {
         break;
       case 'station': this.emit({ t: 'station', id: it.poi.station }); break;
       case 'lift':
-        if (it.poi.express) rideLift(this, it.poi);
+        if (it.poi.express || it.poi.returnLift) rideLift(this, it.poi);
         else if (this.world.circleFree(it.poi.to.x, it.poi.to.z, p.r)) { Object.assign(p, it.poi.to); this.world.place(p); }
         break;
       case 'roost':
