@@ -4,6 +4,7 @@ import { Rng } from '../core/rng.js';
 import { clamp } from '../core/math.js';
 import { buildCarRoads, joinLane, advancePose, dispatchCar, circulatingLanes } from './car-route.js';
 import { STEP } from './height.js';
+import { crossesShelter } from './shelter.js';
 import { SURF } from './emit.js';
 import { controlHint } from '../i18n/index.js';
 
@@ -248,9 +249,19 @@ export function updateTraffic(raid, dt) {
       }
       const edge = v.edge, pose = advancePose(v, edge.points[v.point], Math.min(0.45, left));
       const { x, z, yaw } = pose, cells = laneCells(raid, v, x, z, yaw);
-      if (!cells || (!raid.driving && touches(p, cells, w.size)) || bodyInWay(raid, cells, x, z)) {
+      if (!cells || (!raid.driving && touches(p, cells, w.size))) {
         v.wait = 0.25; break;
       }
+      const body = pose.travel > 0 && bodyInWay(raid, cells, x, z);
+      if (body) {
+        // A stopped bumper cannot deliver fresh impacts to the same pinned body.
+        if (!raid.isTarget(body) || v.blockedBody === body || v.speed < 2) v.wait = 0.25;
+        else if (!ramBody(raid, v, body, cells, v.speed, (x - v.x) / pose.travel, (z - v.z) / pose.travel)) {
+          v.blockedBody = body; v.wait = 0.25;
+        }
+        break; // recheck the footprint next tick, including other bodies and a possible wreck
+      }
+      v.blockedBody = null;
       if (cells.length !== v.cells.length || cells.some((n, i) => n !== v.cells[i])) {
         stamp(raid, v, cells, TRAFFIC); w.trafficVer++;
       }
@@ -386,15 +397,23 @@ export function shotCar(raid, pr, nx, ny, nz, far) {
   return null;
 }
 
-// Deflect a surviving pedestrian sideways if the whole short shove is clear. A wall
-// behind them still wins; never resolve a ram by teleporting a body through cover.
+// Keep the whole body outside the Shelter. Use the same boundary as pursuit, including
+// its segment check, so a diagonal deflection cannot cut across the block's corner.
+function pushClear(raid, e, x, z) {
+  const w = raid.world, r = e.r;
+  return w.circleFree(x, z, r) && w.walkLine(e.x, e.z, x, z) && !crossesShelter(raid, e.x, e.z, x, z) &&
+    w.zoneAt(x - r, z - r) !== 0 && w.zoneAt(x + r, z - r) !== 0 &&
+    w.zoneAt(x - r, z + r) !== 0 && w.zoneAt(x + r, z + r) !== 0;
+}
+
+// A crawl or an accidental pedestrian hit only deflects sideways if it clears the bumper.
 function shove(raid, v, e, cells) {
   if (!e.speed) return false; // anchored enemies keep their ground
   const w = raid.world, c = Math.cos(v.yaw), s = Math.sin(v.yaw);
   const near = (e.x - v.x) * c - (e.z - v.z) * s >= 0 ? 1 : -1;
   for (const side of [near, -near]) for (let d = 0.2; d <= v.W + e.r + 1; d += 0.2) {
     const x = e.x + c * d * side, z = e.z - s * d * side;
-    if (!w.circleFree(x, z, e.r) || !w.walkLine(e.x, e.z, x, z)) break;
+    if (!pushClear(raid, e, x, z)) break;
     if (!touches({ ...e, x, z }, cells, w.size)) { e.x = x; e.z = z; w.place(e); return true; }
   }
   return false;
@@ -409,6 +428,27 @@ function damageRoadProp(raid, prop, hit, x, z) {
   return true;
 }
 const ramDamage = closing => 28 * Math.min(1, closing / TOP);
+
+// Tuning guess: a survivor travels 0.24 m per m/s of closing speed (4.08 m at top
+// speed). Resolve short axis steps separately so a wall only absorbs its normal component.
+function ramBody(raid, v, e, cells, closing, dx, dz) {
+  const hit = ramDamage(closing);
+  raid.damageEnemy(e, hit, { ram: true, fx: v.x, fz: v.z });
+  if (!e.dead && raid.humanLooking(e)) shove(raid, v, e, cells); // keep the pedestrian sidestep
+  else if (!e.dead && e.speed) {
+    const distance = 0.24 * Math.min(closing, TOP), steps = Math.ceil(distance / 0.16);
+    const sx = dx * distance / steps, sz = dz * distance / steps;
+    for (let i = 0; i < steps; i++) {
+      const x = e.x, z = e.z;
+      if (sx && pushClear(raid, e, x + sx, z)) e.x += sx;
+      if (sz && pushClear(raid, e, e.x, z + sz)) e.z += sz;
+      if (x === e.x && z === e.z) break;
+    }
+    raid.world.place(e);
+  }
+  damageCar(raid, v, hit * 0.5);
+  return e.dead || !touches(e, cells, raid.world.size);
+}
 
 export function drive(raid, dt, input) {
   const v = raid.driving, w = raid.world;
@@ -444,17 +484,19 @@ export function drive(raid, dt, input) {
     if (other || props.size || body) {
       // Relative velocity along the bumper: a head-on hit costs more than a following tap.
       const closing = Math.abs(v.speed - (other && !other.wait ? other.speed * Math.cos(v.yaw - other.yaw) : 0));
-      const hit = ramDamage(closing);
       let cleared = false;
       if (closing >= 2) {
         seat(raid); // blast and knockback use the last legal pose, even on a long frame
-        if (other) { damageCar(raid, other, hit); cleared = !other.hp; }
-        else if (body) { raid.damageEnemy(body, hit, { ram: true, fx: v.x, fz: v.z }); cleared = body.dead || shove(raid, v, body, cells); }
+        if (body) cleared = ramBody(raid, v, body, cells, closing, Math.sin(mid) * Math.sign(travel), Math.cos(mid) * Math.sign(travel));
         else {
-          cleared = true;
-          for (const prop of props) if (!damageRoadProp(raid, prop, hit, x, z)) cleared = false;
+          const hit = ramDamage(closing);
+          if (other) { damageCar(raid, other, hit); cleared = !other.hp; }
+          else {
+            cleared = true;
+            for (const prop of props) if (!damageRoadProp(raid, prop, hit, x, z)) cleared = false;
+          }
+          damageCar(raid, v, hit * 0.5);
         }
-        damageCar(raid, v, hit * 0.5);
       } else if (body) cleared = shove(raid, v, body, cells);
       if (v.hp) v.speed *= cleared ? 0.7 : -0.32;
       break;

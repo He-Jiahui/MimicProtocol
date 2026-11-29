@@ -133,6 +133,39 @@ test('driving: a bumper damages hostiles and civilians; accidental contact defle
   }
 });
 
+test('driving: a faster ram does more damage and carries a walker farther along travel, including in reverse', () => {
+  function impact(speed) {
+    const r = junction(), v = r.driving, x = v.x + 0.6, z = v.z + Math.sign(speed) * 4;
+    const e = r.spawnEnemy('walker', x, z), hp = e.hp;
+    v.speed = speed; drive(r, 0.8, { throttle: speed / (speed < 0 ? 6 : 17) });
+    assert.equal(e.x, x, 'an off-center hit does not push sideways');
+    assert.ok((e.z - z) * speed > 0);
+    return { distance: Math.abs(e.z - z), damage: hp - e.hp };
+  }
+  const slow = impact(4), fast = impact(16), reverse = impact(-4);
+  assert.ok(fast.distance > slow.distance && fast.damage > slow.damage);
+  assert.ok(Math.abs(reverse.distance - slow.distance) < 1e-6);
+});
+
+test('driving: an oblique ram slides a walker along a one-cell wall without crossing it', () => {
+  const r = junction(Math.PI / 4), v = r.driving, w = r.world;
+  const e = r.spawnEnemy('walker', 53.4, 53.4);
+  w.fillRect(54, 49, 55, 62, 1);
+  v.speed = 17; drive(r, 0.5, { throttle: 1 });
+  assert.ok(e.z > 55.4 && e.x + e.r <= 54);
+  assert.ok(w.circleFree(e.x, e.z, e.r));
+});
+
+test('driving: a ram toward the Shelter stops the walker on the street side of the boundary', () => {
+  const r = junction(0, 50.5, 94.5), v = r.driving, w = r.world;
+  w.zone[w.blockIndex(v.x, 100)] = 0;
+  const e = r.spawnEnemy('walker', v.x, 98), hp = e.hp;
+  v.speed = 17; drive(r, 0.5, { throttle: 1 });
+  assert.ok(e.hp < hp && e.z > 98 && e.z + e.r <= 100);
+  assert.notEqual(w.zoneAt(e.x, e.z), 0);
+  assert.ok(!e.kz, 'no deferred combat shove carries the body over the edge');
+});
+
 test('driving: repeated rams damage another car, bounce the driver and destroy a weakened target', () => {
   const r = junction(0, 50.5, 50.5, true), v = r.driving, other = r.cars[1];
   const hp = other.hp, ownHP = v.hp;
@@ -282,14 +315,58 @@ test('traffic: a followed map pin dispatches an NPC to a reachable road point; c
   drive(r, .5, { throttle: 1 }); assert.notEqual(v.x, seat[0], 'the driver still controls the car');
 });
 
-test('traffic: yields to a pedestrian, hostile and another car, then crosses small fixtures', () => {
+test('traffic: a taxi rams a walker along its lane and leaves a nearby off-road walker alone', () => {
+  const r = trafficBlock(), [v] = r.traffic, z = v.z;
+  const e = r.spawnEnemy('walker', 55, z), nearby = r.spawnEnemy('walker', 55, z - 4);
+  const hp = e.hp, carHP = v.hp, speed = v.speed;
+  for (let i = 0; i < 90 && e.hp === hp; i++) updateTraffic(r, 0.05);
+  assert.ok(Math.abs(hp - e.hp - 28 * speed / 17) < 1e-6);
+  assert.ok(Math.abs(carHP - v.hp - (hp - e.hp) / 2) < 1e-6);
+  assert.ok(e.x > 55 && e.z === z);
+  const impact = v.x; updateTraffic(r, 0.1); assert.ok(v.x > impact && v.z === z);
+  assert.deepEqual([nearby.x, nearby.hp], [55, nearby.maxHp]);
+});
+
+test('traffic: an anchored cyst takes a hit but a stopped taxi cannot repeatedly ram it', () => {
+  const r = trafficBlock(), [v] = r.traffic, x = 55, z = v.z;
+  const e = r.spawnEnemy('cyst', x, z);
+  for (let i = 0; i < 90; i++) updateTraffic(r, 0.05);
+  assert.ok(e.hp < e.maxHp && !e.dead && v.hp > 0);
+  assert.deepEqual([e.x, e.z], [x, z]);
+  const stopped = [v.x, v.hp, e.hp];
+  for (let i = 0; i < 30; i++) updateTraffic(r, 0.05);
+  assert.deepEqual([v.x, v.hp, e.hp], stopped);
+  e.dead = true; updateTraffic(r, 0.5); assert.ok(v.x > stopped[0]);
+});
+
+test('traffic: a fatal hostile ram detonates once and never stamps the destroyed taxi back onto the lane', () => {
+  const r = trafficBlock(), [v] = r.traffic;
+  r.spawnEnemy('cyst', 55, v.z); v.hp = 1;
+  const witness = r.spawnEnemy('walker', 53, v.z + 3), hp = witness.hp;
+  updateTraffic(r, 3); updateTraffic(r, 1);
+  assert.equal(v.hp, 0); assert.deepEqual(v.cells, []);
+  assert.ok(![...r.carAt.values()].includes(v) && witness.hp < hp);
+  assert.equal(r.events.filter(e => e.t === 'explode').length, 1);
+});
+
+test('traffic: yields to the on-foot player before a hostile at the same spot, then resumes after the lane clears', () => {
+  const r = trafficBlock(), [v] = r.traffic, p = r.player;
+  Object.assign(p, { x: 55, z: v.z });
+  const e = r.spawnEnemy('walker', p.x, p.z), hp = p.hp;
+  for (let i = 0; i < 60; i++) updateTraffic(r, 0.1);
+  assert.ok(v.x > 45 && v.x < p.x - v.L / 2);
+  assert.deepEqual([p.hp, p.x, p.z, v.hp, e.hp, e.x], [hp, 55, v.z, 90, e.maxHp, 55]);
+  p.z = 20; updateTraffic(r, 0.3); assert.ok(e.hp < e.maxHp && e.x > 55);
+});
+
+test('traffic: yields to a pedestrian, civilian and another car, then crosses small fixtures', () => {
   const r = trafficBlock(), w = r.world, [v] = r.traffic;
   const blocker = { x: 55, z: v.z, r: .5 };
   Object.assign(r.player, blocker);
   const tick = n => { for (let i=0; i<n; i++) updateTraffic(r, .1); };
   tick(50); const stopped = [v.x, v.z, v.yaw];
   assert.ok(v.x > 45 && v.x < 54);
-  r.player.z = 20; r.enemies.push(blocker); tick(20); assert.deepEqual([v.x, v.z, v.yaw], stopped);
+  r.player.z = 20; r.spawnEnemy('walker', blocker.x, blocker.z, { state: 'civ', isMimic: false }); tick(20); assert.deepEqual([v.x, v.z, v.yaw], stopped);
   r.enemies.length = 0;
   const other = { stamp: PARKED }, n = Math.floor(v.z)*w.size + 54;
   w.grid[n] = PARKED; r.carAt.set(n, other); tick(20);
