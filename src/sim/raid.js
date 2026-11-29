@@ -970,10 +970,13 @@ export class Raid {
     if (!o.dot && e.speed > 0) {
       // Impact: light bodies are shoved back and lose their wind-up; heavy ones barely move.
       const pl = this.player, mass = e.kind === 'slabback' || e.kind === 'brute' ? 6 : e.kind === 'buffer' ? 3 : e.kind === 'titan' || ENEMIES[e.kind].boss ? 30 : e.kind === 'lobber' ? 3 : e.kind === 'mite' ? 0.6 : e.elite ? 2.2 : e.flier ? 1.6 : 1;
-      const kx = e.x - (o.fx ?? pl.x), kz = e.z - (o.fz ?? pl.z), kl = Math.hypot(kx, kz) || 1;
-      // o.knock: a shove the attack itself adds (the Seamwright's thrust), on the same path.
-      const push = (Math.min(9, 2 + (amount / e.maxHp) * 16) + (o.knock || 0)) / mass * (o.crit ? 1.4 : 1);
-      e.kx = (e.kx || 0) + kx / kl * push; e.kz = (e.kz || 0) + kz / kl * push;
+      // A bumper resolves its own travel direction, wall slide and Shelter boundary.
+      if (!o.ram) {
+        const kx = e.x - (o.fx ?? pl.x), kz = e.z - (o.fz ?? pl.z), kl = Math.hypot(kx, kz) || 1;
+        // o.knock: a shove the attack itself adds (the Seamwright's thrust), on the same path.
+        const push = (Math.min(9, 2 + (amount / e.maxHp) * 16) + (o.knock || 0)) / mass * (o.crit ? 1.4 : 1);
+        e.kx = (e.kx || 0) + kx / kl * push; e.kz = (e.kz || 0) + kz / kl * push;
+      }
       if (mass <= 1 && e.state === 'hunt' && !e.leap && amount > e.maxHp * 0.18) { e.stunT = 0.22; if (e.windupT > 0 && e.kind !== 'hollow') { e.windupT = 0; e.atkCd = Math.max(e.atkCd, 0.6); this.cancelTele(e); } }
     }
     if (!o.dot) {
