@@ -352,7 +352,7 @@ export function useCar(raid, it) {
     if (it.stop || car.speed || car.stamp !== PARKED) return;
     raid.driving = car; seat(raid);
     stamp(raid, car, car.cells, OCCUPIED);
-    raid.toast(controlHint('W/S: drive or reverse. A/D: steer. Hold E to get out.', 'Move stick: up/down to drive or reverse, left/right to steer. Hold Use to get out.'));
+    raid.toast(controlHint('W/S: drive or reverse. A/D: steer. Press E to get out.', 'Move stick: up/down to drive or reverse, left/right to steer. Tap Use to get out.'));
   }
   parkingChanged(raid);
 }

@@ -12,6 +12,8 @@ import { routeTargets } from '../src/sim/route.js';
 const city = generateWorld(20261125), DT = 1 / 60;
 const idle = { mx: 0, mz: 0, aimX: 0, aimZ: 0, m1: false, m2: false, dodge: false, ult: false, scan: false, interact: false, quick1: false };
 const hold = { ...idle, interact: true };
+// Two presses of E, released between: a device that calls the horde or takes Credits asks twice.
+const confirm = (raid) => { for (const interact of [true, false, true, false]) stepRaid(raid, DT, { ...idle, interact }); };
 const run = (raid, s, input = idle) => { for (let i = 0; i < Math.round(s / DT); i++) stepRaid(raid, DT, input); };
 const quiet = (seed = 3, o = {}) => { const raid = new Raid({ world: city, seed, classId: 'rifleman', ...o }); raid.noLethal = true; raid.waveT = 1e9; raid.surgeT = 1e9; raid.eliteT = 1e9; raid.titanT = 1e9; raid.evts.dropAt = 1e9; raid.evts.debrisAt = 1e9; return raid; };
 // A raid that has an anchored event of the kind, and the operator standing at it.
@@ -69,6 +71,9 @@ test('siren: three waves inside its leash, then a cache of one item of three', (
   const { raid, e, p } = at('siren');
   assert.match(raid.prompt.label.source || raid.prompt.label, /Swarm Siren/);
   run(raid, 1.6, hold);
+  assert.equal(e.state, 'known', 'one press only arms the siren');
+  assert.ok(raid.prompt.armed);
+  confirm(raid);
   assert.equal(e.state, 'active');
   assert.equal(activeEvents(raid), 1);
   let waves = 0, most = 0;
@@ -91,7 +96,7 @@ test('siren: three waves inside its leash, then a cache of one item of three', (
 
 test('siren: walking off for more than 8 s forfeits the cache', () => {
   const { raid, e, p } = at('siren');
-  run(raid, 1.6, hold);
+  confirm(raid); run(raid, 1.5);
   p.x = e.x + EVENT.SIREN_LEASH + 5;
   if (!raid.world.isFree(p.x, p.z)) raid.world.resolveCircle(p, 1);
   for (let i = 0; i < 60 * (EVENT.SIREN_AWAY + 1) && e.state === 'active'; i++) { p.x = e.x + EVENT.SIREN_LEASH + 5; p.z = e.z; stepRaid(raid, DT, idle); }
@@ -172,7 +177,7 @@ test('wager terminal: the price climbs, three cards a terminal, and the odds are
     costs.push(wagerCost(e));
     const before = p.credits;
     run(raid, 0.2);
-    run(raid, 0.9, hold);
+    confirm(raid); run(raid, 0.85);
     assert.equal(before - p.credits >= 0 || e.last === 'refund', true);
     assert.ok(raid.choice && raid.choice.ids.length === 3 && raid.choice.cards.card1);
     raid.pickChoice(k);
@@ -233,16 +238,17 @@ test('compactor: three of one grade become one of the next, and it can be declin
 test('static shrine: the horde moves up 20 s, four answer, one item of three', () => {
   const { raid, e } = at('static');
   const press = raid.pressT;
-  run(raid, 0.9, hold);
+  confirm(raid); run(raid, 0.9 - 4 * DT);
   assert.equal(e.state, 'done');
-  assert.ok(Math.abs(raid.pressT - press - EVENT.STATIC_PRESS - 0.9) < 0.2);
+  // The confirmation fires on its second press, a few frames in: the move is the 20 s alone.
+  assert.ok(Math.abs(raid.pressT - press - EVENT.STATIC_PRESS) < 0.2);
   assert.equal(raid.enemies.filter((m) => raid.isHostile(m)).length, EVENT.STATIC_BURST);
   assert.equal(raid.choice.ids.length, 3);
 });
 
 test('greed shrine: a Wanted pack with a two-affix leader; the Prototype comes when it is dead', () => {
   const { raid, e, p } = at('greed');
-  run(raid, 0.9, hold);
+  confirm(raid); run(raid, 0.85);
   assert.equal(e.state, 'active');
   const pack = raid.enemies.filter((m) => m.group === e.g);
   assert.equal(pack.length, 4);

@@ -93,7 +93,7 @@ test('packet pickup immediately guides the handoff beside the independently foll
     assert.equal(r.route.target.key, exit.key);
     assert.ok(r.world.zoneAt(target.x, target.z) > 0 && r.world.blocks[r.world.blockIndex(target.x, target.z)].ped.some(q => q.x === target.x && q.z === target.z));
     if (target === pickup) { place(r, delivery); assert.notEqual(r.findInteract()?.type, 'comm', 'the second site cannot answer early'); }
-    place(r, target);
+    place(r, target); tick(r);   // let go of E: each site takes its own press
     for (let i = 0; i < 4; i++) tick(r, true);
     if (target === pickup) {
       assert.equal(commTarget(r), delivery);

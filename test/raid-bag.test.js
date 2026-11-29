@@ -45,8 +45,9 @@ test('forcing the transit case is audible before it opens; the search cannot rer
   const ear = r.spawnEnemy('walker', c.x + 23, c.z, { state: 'disguised' });
   r.updateInteract(0.1, { interact: true });
   assert.ok(ear.aware > 0 && st.progress > 0 && !st.opened); assert.equal(ear.state, 'disguised');
-  r.updateInteract(0.2, {}); assert.equal(st.progress, 0);
-  for (let i = 0; i < 250; i++) r.updateInteract(1 / 60, { interact: true });
+  const started = st.progress;
+  r.updateInteract(0.2, {}); assert.ok(st.progress > started && !st.opened, 'letting go of E does not stop a search in reach');
+  for (let i = 0; i < 250; i++) r.updateInteract(1 / 60, {});
   assert.ok(st.opened && !r.player.inv.length);
   const item = st.items.find((i) => i.uid === st.prize); assert.ok(item.unid && item.rarity >= 2);
   assert.equal(item.ilvl, 10 * r.tier + 2 * c.zone + 8);

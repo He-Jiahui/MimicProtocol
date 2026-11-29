@@ -12,6 +12,9 @@ import { layEgg, throwWeb, webVisible, spitFan, castRush, BROOD } from '../src/s
 const city = generateWorld(20261125), idle = { mx: 0, mz: 0, aimX: 0, aimZ: 0 }, dt = 1 / 60;
 const raid = () => { const r = new Raid({ world: city, seed: 31, lair: false }); r.autoPick = true; r.player.invuln = true; return r; };
 const run = (r, s, cmd = {}) => { for (let i = 0; i < Math.ceil(s / dt); i++) stepRaid(r, dt, { ...idle, ...cmd }); };
+// E is pressed, never held (interact.js): a fresh press, and two presses for a confirmation.
+const press = (r) => { stepRaid(r, dt, { ...idle }); stepRaid(r, dt, { ...idle, interact: true }); };
+const confirm = (r) => { press(r); press(r); stepRaid(r, dt, idle); };
 const at = (r, q) => { Object.assign(r.player, { x: q.x, z: q.z }); r.world.place(r.player); };
 const near = (x, y) => assert.ok(Math.abs(x - y) < 1e-6, `${x} vs ${y}`);
 function encounter() {
@@ -42,10 +45,10 @@ test('Threefold Return: three distinct fittings must be brought to the threshold
   const r = raid(), N = r.nest, G = city.boss.gate;
   assert.equal(routeTargets(r).filter((t) => t.kind === 'spindle').length, 3);
   at(r, N.threshold); run(r, 3.5, { interact: true }); assert.equal(r.boss, null); assert.equal(r.world.isFree(G.x, G.z), false);
-  for (const s of N.sites) { at(r, s); run(r, 2.6, { interact: true }); }
+  for (const s of N.sites) { at(r, s); press(r); run(r, 2.6); }
   assert.equal(N.fittings.size, 3); assert.ok(N.sites.every((s) => s.bearing === null)); assert.equal(N.opened, null);
-  at(r, N.threshold); run(r, 3.2, { interact: true }); assert.equal(N.opened, 'rite'); assert.ok(r.world.isFree(G.x, G.z)); assert.equal(r.boss, null);
-  at(r, N.gate); run(r, 3.2, { interact: true }); assert.ok(r.boss.active);
+  at(r, N.threshold); confirm(r); run(r, 3.2); assert.equal(N.opened, 'rite'); assert.ok(r.world.isFree(G.x, G.z)); assert.equal(r.boss, null);
+  at(r, N.gate); confirm(r); run(r, 3.2); assert.ok(r.boss.active);
 });
 test('three Null Spindles sweep independently: one or repeated bearings cannot open the seal; a crossing fix can', () => {
   const r = raid(), N = r.nest;
@@ -56,7 +59,7 @@ test('three Null Spindles sweep independently: one or repeated bearings cannot o
   }
   assert.equal(N.fittings.size, 0); assert.equal(N.opened, 'fix'); near(N.fix.x, N.gate.x); near(N.fix.z, N.gate.z);
   const bad = N.sites.map((s) => ({ ...s })); bad[2].bearing += Math.PI; assert.equal(spindleFix(bad), null);
-  at(r, N.gate); run(r, 3.1, { interact: true }); assert.ok(r.boss.active);
+  at(r, N.gate); confirm(r); run(r, 3.1); assert.ok(r.boss.active);
 });
 test('Bridle Eggs strengthen revealed bodies nearby, restore their stats when shot, and hatch if spared', () => {
   const { r, B } = encounter(); layEgg(r, B); const egg = B.eggs[0];

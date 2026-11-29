@@ -29,6 +29,8 @@ const DT = 1 / 60;
 const idle = { mx: 0, mz: 0, aimX: 0, aimZ: 0, m1: false, m2: false, dodge: false, ult: false, scan: false, interact: false, quick1: false };
 const sandbox = (o = {}) => { const r = new Raid({ world: city, seed: 5, mode: 'sandbox', ...o }); r.player.crit = 0; return r; };
 const run = (raid, seconds, input = idle) => { for (let i = 0; i < seconds * 60 && !raid.over; i++) stepRaid(raid, DT, typeof input === 'function' ? input(raid, DT) : input); };
+// Two presses of E, released between: what a confirmation takes (interact.js).
+const confirm = (raid) => { for (const interact of [true, false, true, false]) stepRaid(raid, DT, { ...idle, interact }); };
 const near = (actual, expected, msg = '') => assert.ok(Math.abs(actual - expected) < 1e-6, `${msg} ${actual} vs ${expected}`);
 const geared = (o, extra = {}) => { const r = new Raid({ world: city, seed: 5, mode: 'sandbox', gear: { ...gearStats(null), ...o }, ...extra }); r.player.crit = 0; return r; };
 const bag = (raid, dx = 3) => { const e = raid.spawnEnemy('dummy', raid.player.x + dx, raid.player.z); e.hp = e.maxHp = 1e6; return e; };
@@ -356,8 +358,12 @@ test('boss: the Matron runs three phases and drops her package (22, 23 section 4
   openNest(raid, 'fix');
   p.x = gate.x; p.z = gate.z;
   raid.noLethal = true;
-  run(raid, 3.3, { ...idle, interact: true });
-  assert.ok(raid.boss && raid.boss.active, 'holding E at the gate awakens the boss');
+  run(raid, 1, { ...idle, interact: true });
+  assert.equal(raid.boss, null, 'one press, however long it is held, only arms the gate');
+  assert.ok(raid.prompt.armed);
+  confirm(raid);
+  assert.ok(raid.boss && raid.boss.active, 'a second press at the gate awakens the boss');
+  run(raid, 2.3);
   const bot = makeBot({ scanEvery: 0 });
   const phases = new Set();
   let sealed = false;
@@ -386,7 +392,7 @@ test('boss: leaving before phase 2 resets the fight (22 commit rule)', () => {
   const p = raid.player, gate = city.pois.find((k) => k.type === 'boss');
   openNest(raid, 'fix');
   p.x = gate.x; p.z = gate.z; raid.noLethal = true;
-  run(raid, 3.3, { ...idle, interact: true });
+  confirm(raid); run(raid, 3.3);
   assert.ok(raid.boss);
   p.x = city.boss.x + 60; p.z = city.boss.z;
   run(raid, 0.2);

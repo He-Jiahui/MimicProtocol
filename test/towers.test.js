@@ -62,6 +62,8 @@ export function climb(raid, t, from, to) {
 // Enter through the actual street portal and walk to the front-inner stair.
 export function enter(raid, t) { walk(raid, at(t, t.e0 + 2, 2.5)); go(raid, stairHead(t, 0)); }
 export const hold = (raid, n, input = idle) => { for (let k = 0; k < n; k++) stepRaid(raid, dt, { ...input, interact: true }); };
+// Two presses of E, released between: what a confirmation takes (interact.js).
+export const confirm = (raid) => { for (const interact of [false, true, false, true, false]) stepRaid(raid, dt, { ...idle, interact }); };
 
 test('Spindle Ward has several large buildings: twin 100 m towers and more at 50 m or over, each many storeys of 5 m', () => {
   // On 68 the first street plan fits the exchange but lacks a lot for Gimbal House.
@@ -175,8 +177,9 @@ test('the express lift serves the street, a low stop and the sky lobby half way 
   const raid = sandbox(core, A.entry), p = raid.player, up = A.layers[0].pois.find((q) => q.express);
   walk(raid, at(A, A.e0 + 2, 2.5)); go(raid, { x: up.x, z: up.z });
   assert.equal(raid.findInteract().type, 'lift');
-  hold(raid, 15); assert.equal(p.fy, 0, 'a tap does not board');
-  hold(raid, 60); assert.equal(p.fy, A.express[1] * TOWER.STOREY); assert.equal(layerOf(raid, A), A.express[1]);
+  for (let k = 0; k < 15; k++) stepRaid(raid, dt, idle);
+  assert.equal(p.fy, 0, 'standing on the plate does not board');
+  hold(raid, 60); assert.equal(p.fy, A.express[1] * TOWER.STOREY, 'one press boards, and holding E does not ride on'); assert.equal(layerOf(raid, A), A.express[1]);
   stepRaid(raid, dt, idle);
   // The same plate position now offers the next stop; ride on to the sky lobby.
   const next = A.layers[A.express[1]].pois.find((q) => q.express && q.up);
@@ -280,7 +283,7 @@ function board(raid, plate) {
   assert.equal(raid.player.fy, plate.dest);
 }
 
-test('the return shaft takes a hold and offers only floors visited in this tower and raid', () => {
+test('the return shaft answers a press and offers only floors visited in this tower and raid', () => {
   const raid = sandbox(core, A.entry), p = raid.player, up = returnPlate(A, 0, 12), down = returnPlate(A, 12, 0);
   assert.ok(up && down && !up.express && !down.express);
   assert.ok(Math.hypot(up.x - A.layers[0].pois.find(q => q.express).x, up.z - A.layers[0].pois.find(q => q.express).z) > 2.3);
@@ -289,8 +292,7 @@ test('the return shaft takes a hold and offers only floors visited in this tower
   assert.equal(rideLift(raid, up), false);
   jumpStorey(raid, 12); stepRaid(raid, dt, idle);
   assert.equal(say(returnMark(raid, A).label), `${A.name}: return lift to the street`);
-  go(raid, down); hold(raid, 20); assert.equal(p.fy, 60);
-  stepRaid(raid, dt, idle);
+  go(raid, down); for (let k = 0; k < 20; k++) stepRaid(raid, dt, idle); assert.equal(p.fy, 60, 'standing on the plate does not ride');
   const cell = { x: Math.floor(down.to.x) + 0.5, z: Math.floor(down.to.z) + 0.5 };
   stackCell(raid, A, 0, cell.x, cell.z, 1);
   const origin = [p.x, p.z, p.fy];
@@ -565,6 +567,8 @@ test('the Finial Regent roosts on the roof of the exchange: woken at the beacon,
     go(raid, beacon, 1.6); stepRaid(raid, dt, idle);
     const it = raid.findInteract(); assert.equal(it.type, 'roost');
     hold(raid, 100);
+    assert.equal(raid.boss, null, 'one press only arms the beacon');
+    confirm(raid);
     const B = raid.boss, e = B.e;
     assert.ok(B.active && B.roof); assert.equal(e.kind, 'regent'); assert.equal(e.fy, TOWER.CORE);
     assert.ok(Math.abs(raid.bossArena.x - e.x) <= raid.bossArena.hx + 1 && inFoot(A, e.x, e.z));

@@ -23,8 +23,8 @@ export function makeTutorial() {
       'Relay: Comms check. WASD to move, mouse to aim. Reach the three markers, then press V to change camera.',
       'Relay: Left stick to move, right stick to aim. Press Fire to shoot. Reach three markers, then open the menu and toggle camera.') },
     { id: 'A2', title: 'Search', line: controlHint(
-      'Relay: Hold E to search. Open all three containers. Locked ones take longer.',
-      'Relay: Hold Use to search all three containers.') },
+      'Relay: Press E to search. Open all three containers. Locked ones take longer.',
+      'Relay: Tap Use to search all three containers.') },
     { id: 'A3', title: 'Attack and skill', line: controlHint(
       'Relay: Left mouse paints Suppression. Hit all five dummies, then right mouse: Piercing Line bursts around every Suppressed body it crosses.',
       'Relay: Aim and fire at five dummies to paint Suppression. Tap Skill: Piercing Line bursts around every Suppressed body it crosses.') },
@@ -39,8 +39,8 @@ export function makeTutorial() {
       'Relay: Tap Scan to trace the crowd in the east bay. Aim at the traced contacts and finish three.') },
     { id: 'A7', title: 'Elite', line: 'Relay: Elite. Armored plate soaks half your damage until it breaks. Burst it down.' },
     { id: 'A8', title: 'Extraction', line: controlHint(
-      'Relay: Good. Stand in the green ring and hold E for six seconds. Damage interrupts the channel.',
-      'Relay: Stand in the green ring and hold Use for six seconds. Damage interrupts extraction.') },
+      'Relay: Good. Stand in the green ring and press E once. Stay inside for six seconds.',
+      'Relay: Stand in the green ring and tap Use once. Stay inside for six seconds.') },
   ];
 
   const begin = (raid, i) => {
@@ -90,7 +90,7 @@ export function makeTutorial() {
         : S.sub === 1 ? controlHint('Right mouse while Piercing Line cools', 'Tap Skill while it cools') : controlHint('Press R', 'Tap Ultimate');
       if (S.stage === 5) prog = S.sub === 0 ? controlHint('Enter the east bay and press C to scan', 'Enter the east bay and tap Scan') : message('{count}/3 Mimics killed', { count: S.n });
       if (S.stage === 6) prog = 'Kill the elite';
-      if (S.stage === 7) prog = controlHint('Hold E in the green ring', 'Hold Use in the green ring');
+      if (S.stage === 7) prog = controlHint('Press E in the green ring, then stay inside', 'Tap Use in the green ring, then stay inside');
       return { id: st.id, title: st.title, progress: prog, index: S.stage, total: STAGES.length };
     },
     update(raid, dt) {

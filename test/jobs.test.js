@@ -16,6 +16,9 @@ const DT = 1 / 60;
 const idle = { mx: 0, mz: 0, aimX: 0, aimZ: 0, m1: false, m2: false, dodge: false, ult: false, scan: false, interact: false, quick1: false, aimHeld: false };
 const run = (raid, seconds, input = idle) => { for (let i = 0; i < seconds * 60 && !raid.over; i++) { stepRaid(raid, DT, input); raid.events.length = 0; } };
 const hold = { ...idle, interact: true };
+// E is pressed, never held (interact.js). A fresh press, and two for a confirmation.
+const release = (raid) => run(raid, DT);
+const confirm = (raid) => { for (const interact of [true, false, true, false]) stepRaid(raid, DT, { ...idle, interact }); };
 // A raid in which nothing hunts the operator unless a test asks for it.
 const quiet = (seed = 3, o = {}) => { const r = new Raid({ world: city, seed, ...o }); r.player.invuln = true; r.autoPick = true; return r; };
 // The patient needs an open walk. A sight line alone also passes over low obstacles.
@@ -90,7 +93,9 @@ test('exits: after clearance, the Shelter Gate is open; the others state their c
   run(raid, 0.1, hold);
   assert.equal(raid.prompt.ok, false, 'no Credits, no flare');
   raid.player.credits = 100;
-  run(raid, 1.6, hold);
+  release(raid); run(raid, 1.6, hold);
+  assert.equal(raid.jobs.flare, 0, 'one press arms the flare and spends nothing');
+  confirm(raid);
   assert.equal(raid.jobs.flare, 1);
   assert.equal(raid.player.credits, 100 - JOB.FLARE);
   assert.equal(exitInfo(raid, ex[3]).open, false, 'the dropship is still inbound');
@@ -113,9 +118,10 @@ test('relay: three waves while the operator holds the ring, then the Dock Boat a
   run(raid, 0.3);
   assert.equal(j.state, 'known');
   const banners = [];
-  for (let i = 0; i < 2.3 * 60; i++) { stepRaid(raid, DT, hold); for (const e of raid.events) if (e.t === 'banner') banners.push(e.title.source || e.title); raid.events.length = 0; }
-  assert.equal(j.state, 'active');
+  confirm(raid);
+  assert.equal(j.state, 'active', 'the second press deploys the relay');
   const press0 = raid.pressT, clock0 = raid.raidTime;
+  for (let i = 0; i < 2.3 * 60; i++) { stepRaid(raid, DT, idle); for (const e of raid.events) if (e.t === 'banner') banners.push(e.title.source || e.title); raid.events.length = 0; }
   for (let i = 0; i < (JOB.RELAY_HOLD + 3) * 60 && j.state === 'active'; i++) {
     // Keep the pack off the mast so the hold is a clean one.
     for (const e of raid.enemies) if (raid.isHostile(e) && Math.hypot(e.x - j.x, e.z - j.z) < 6) raid.killEnemy(e);
@@ -140,7 +146,7 @@ test('relay: three waves while the operator holds the ring, then the Dock Boat a
 
 test('relay: the meter waits while the operator is away, and a mast torn down fails the job (34)', () => {
   const raid = quiet(6), j = jobOf(raid, 'relay');
-  at(raid, j.x + 1.5, j.z); run(raid, 0.3); run(raid, 2.3, hold);
+  at(raid, j.x + 1.5, j.z); run(raid, 0.3); confirm(raid); run(raid, 2.3);
   run(raid, 5);
   const m = j.meter;
   assert.ok(m > 0.05);
@@ -222,15 +228,15 @@ test('van: clear the ramp, bring the radio, then ride it out or miss it (34, 31)
   st.items.splice(st.items.indexOf(radio), 1);
   assert.ok(raid.addInv(radio), 'it takes cells in the pack');
   assert.ok(jobTargets(raid).every((t) => t.kind !== 'jobradio'), 'the lead goes once the container is open');
-  run(raid, 1.3, hold);
+  release(raid); run(raid, 1.3, hold);
   assert.equal(j.delivered, true);
   assert.equal(p.inv.includes(radio), false);
   assert.equal(j.ready, false, 'the ramp is still held');
   for (const e of pack) raid.killEnemy(e);
   run(raid, 0.2);
   assert.equal(j.ready, false, 'dispatch waits for the operator to bridge the starter');
-  run(raid, 2.5, hold);
-  assert.equal(j.ready, true);
+  run(raid, DT, hold); run(raid, 2.5);
+  assert.equal(j.ready, true, 'one press bridges the starter while the operator stays by it');
   assert.equal(j.state, 'done');
   assert.equal(j.stars, 3, 'quick and clean');
   assert.ok(Math.abs(j.waitT - JOB.VAN_WAIT) < 1);
@@ -249,7 +255,7 @@ test('van: clear the ramp, bring the radio, then ride it out or miss it (34, 31)
   at(r2, v.x - v.dz * 2.6, v.z + v.dx * 2.6); run(r2, 0.3); run(r2, 1.3, hold);
   v.delivered = true;
   for (const e of r2.enemies) if (e.group === v.group) r2.killEnemy(e);
-  run(r2, 2.6, hold);
+  release(r2); run(r2, 2.6, hold);
   at(r2, v.x + 40, v.z + 40);
   for (const e of r2.enemies) e.dead = true;
   v.waitT = 0.3;

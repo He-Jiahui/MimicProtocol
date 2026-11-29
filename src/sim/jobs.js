@@ -373,7 +373,10 @@ export function jobInteract(raid) {
   const p = raid.player, J = raid.jobs;
   if (!J) return null;
   let best = null, bd = Infinity;
-  const offer = (j, d, o) => { if (d < bd) { bd = d; best = { key: 'job' + j.id + o.act, type: 'job', job: j, st: j, dist: d, ok: true, ...o }; } };
+  // Talking to a desk, a clinic or a driver answers on the press; bridging the starter and
+  // boarding the van are waits; deploying the relay starts three waves, so it asks twice.
+  const mode = (j, act) => (act === 'starter' || act === 'board' ? 'wait' : j.kind === 'relay' ? 'confirm' : 'instant');
+  const offer = (j, d, o) => { if (d < bd) { bd = d; best = { key: 'job' + j.id + o.act, type: 'job', job: j, st: j, dist: d, ok: true, mode: mode(j, o.act), ...o }; } };
   for (const j of J.list) {
     const d = dist(j.x, j.z, p.x, p.z);
     if (d > 3.6 || j.state === 'hidden' || j.state === 'failed' || !present(raid.world, j)) continue;

@@ -255,8 +255,8 @@ function keyDoor(raid, e, rng) {
 const keyLive = (raid, K) => K && K.left > 0 && raid.doors[K.door].state === 'locked' && !raid.keys.has(K.door);
 
 // ---------------------------------------------------------------- the counter
-// Hold Interact 0.8 s within 2.5 m, on the same floor, in sight. Never sets the held-interaction
-// pause on reinforcements (raid.updateInteract skips it for the stall).
+// Press Interact within 2.5 m, on the same floor, in sight. The counter opens on the press
+// (interact.js), so there is no wait and no pause on reinforcements.
 const stallReach = (raid, e) => {
   const p = raid.player;
   return dist(e.x, e.z, p.x, p.z) <= CLERK.REACH && raid.sameLevel(e, p) && raid.world.hasLos(p.x, p.z, e.x, e.z);

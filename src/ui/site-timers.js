@@ -47,9 +47,10 @@ export function siteTimers(raid, kind, id) {
   else if (kind === 'door') interaction = raid.doors[id];
   else if (['terminal', 'boss', 'cache', 'shrine', 'broker'].includes(kind)) interaction = raid.poi[id];
 
-  if (interaction && interaction === raid.interactRef && raid.interactT > 0 && raid.prompt?.progress > 0) {
-    const total = raid.prompt.need;
-    clocks.unshift(countdown('Hold', total - raid.interactT, total));
+  // A wait started with one press of E (interact.js); it counts back up while the operator is out of reach.
+  const total = raid.interactNeed || raid.prompt?.need;
+  if (interaction && interaction === raid.interactRef && raid.interactT > 0 && total > 0) {
+    clocks.unshift(countdown('Wait', total - raid.interactT, total));
   }
   return clocks;
 }

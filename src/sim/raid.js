@@ -47,6 +47,7 @@ import { FALL_KIT } from './height.js';
 import { initStacks, updateStacks, rideLift, returnLiftAvailable, liftLabel, stackSpot, climbShare, clearStairGate, ELITE_CLIMB } from './stacks.js';
 import { generateDistrict, STEP, FLOOR_UNIT, FALL_HURT, FALL_SERIOUS, FALL_SHARE } from './world.js';
 import { controlHint, message } from '../i18n/index.js';
+import { updateInteraction, dropWait } from './interact.js';
 
 const FIELD = 160;                       // flow field window, cells (1 m)
 export { ELITE_CLIMB };
@@ -156,7 +157,8 @@ export class Raid {
     this.fieldQ = new Int32Array(FIELD * FIELD);
     this.fieldX0 = 0; this.fieldZ0 = 0;
     this.scanFx = null; this.boss = null; this.bossArena = null; this.choice = null; this.prompt = null; this.markers = null;
-    this.interactKey = null; this.interactT = 0;
+    this.interactKey = null; this.interactRef = null; this.interactOffer = null; this.interactT = 0; this.interactNeed = 0;
+    this.confirmKey = null; this.confirmT = 0; this.interactDown = this.interactArmed = this.interactHold = false; this.focusOffer = null;
     this.groups = {};
     this.over = false; this.result = null;
     this.noLethal = mode === 'tutorial' || mode === 'hub';
@@ -2608,7 +2610,7 @@ export class Raid {
   // ---- spawn director (doc 03, section 6) ----
   updateDirector(dt) { updateHorde(this, dt); }
 
-  // ---- interaction (hold E) ----
+  // ---- interaction (press E: interact.js) ----
   progress(id, n = 1) {
     const c = this.contracts.find((k) => k.id === id);
     if (!c || c.have >= c.need) return;
@@ -2621,13 +2623,18 @@ export class Raid {
     }
   }
 
+  // The best offer in reach. A running wait (interactKey) is also looked for on its own and
+  // left in focusOffer when it is still in reach, even where something nearer outranks it.
   findInteract() {
+    const focus = this.interactKey;
+    this.focusOffer = null;
+    const keep = (o) => { if (focus && o && o.key === focus) this.focusOffer = o; return o; };
     if (this.driving) return carInteract(this);
     const p = this.player, w = this.world;
     if (p.air) return p.reels && !p.air.reeled && !(p.descentLines && p.air.m <= DESCENT_REACH)
       ? { key: 'deployReel', type: 'deployReel', st: p.air, need: 0.01, ok: !p.air.release, label: 'Deploy Spindle Reel' } : null;
-    const comm = commInteract(this);
-    if (comm && !this.cabinPose) return comm;
+    const comm = keep(commInteract(this)), early = comm && !this.cabinPose ? comm : null;
+    if (early && (!focus || focus === early.key)) return early;
     let best = null, bd = 2.3;
     // Every block within reach, not only the one the operator stands in: a container or an
     // exit just across a block line must still answer.
@@ -2642,8 +2649,8 @@ export class Raid {
       const st = this.cont[c.id];
       const d = dist(c.x, c.z, p.x, p.z);
       if (d >= 2.3 || !this.cargoReachable(c)) continue;
-      if (!st.opened) consider(d, { key: 'cont' + c.id, type: 'container', c, st, ...containerPrompt(c, st, p.searchRate) });
-      else if (st.items && st.items.length) consider(d, this.takeOffer('take' + c.id, st, st.items, null, c));
+      if (!st.opened) consider(d, keep({ key: 'cont' + c.id, type: 'container', c, st, ...containerPrompt(c, st, p.searchRate) }));
+      else if (st.items && st.items.length) consider(d, keep(this.takeOffer('take' + c.id, st, st.items, null, c)));
     }
     for (const k of this.pickups) {
       if (!k.item || k.kind === 'med') continue;
@@ -2653,25 +2660,26 @@ export class Raid {
     const seat = cabinOffer(this);
     if (seat && this.cabinPose) return seat;
     if (seat && seat.dist < bd) { bd = seat.dist; best = seat; }
-    const door = doorInteract(this);
+    const door = keep(doorInteract(this));
     if (door && door.dist < bd) { bd = door.dist; best = door; }
     // A job is worked from beside a van or a mast, so it reaches a little further than a drawer.
-    const fitting = nestInteract(this);
+    const fitting = keep(nestInteract(this));
     if (fitting && fitting.dist - 1 < bd) { bd = Math.max(0, fitting.dist - 1); best = fitting; }
-    const job = jobInteract(this);
+    const job = keep(jobInteract(this));
     if (job && job.dist - JOB_REACH < bd) { bd = Math.max(0, job.dist - JOB_REACH); best = job; }
-    const ev = eventInteract(this);
+    const ev = keep(eventInteract(this));
     if (ev && ev.dist - 0.6 < bd) { bd = Math.max(0, ev.dist - 0.6); best = ev; }
     const clerk = clerkInteract(this);
     if (clerk && clerk.dist - 0.6 < bd) { bd = Math.max(0, clerk.dist - 0.6); best = clerk; }
-    const node = orderInteract(this);
+    const node = keep(orderInteract(this));
     if (node && node.dist - 0.6 < bd) { bd = Math.max(0, node.dist - 0.6); best = node; }
     for (const bi of near) for (const poi of w.blocks[bi].pois) {
       const st = this.poi[poi.id];
       const target = gatePoint(this, poi), d = dist(target.x, target.z, p.x, p.z);
       const reach = poi.type === 'extract' || poi.type === 'boss' || poi.type === 'deploy' ? poi.r : poi.type === 'broker' ? 3.2 : 2.3;
       if (d > reach || (st.used && poi.type !== 'broker') || poi.type === 'nest' || !level(poi.x, poi.z)) continue;
-      if (d >= bd && poi.type !== 'extract' && poi.type !== 'boss' && poi.type !== 'deploy') continue;
+      const focused = focus === poi.type + poi.id, behind = d >= bd && poi.type !== 'extract' && poi.type !== 'boss' && poi.type !== 'deploy';
+      if (behind && !focused) continue;
       let label = '', need = 1, ok = true;
       switch (poi.type) {
         case 'cache': {
@@ -2715,10 +2723,12 @@ export class Raid {
         case 'deploy': ok = !this.deployBlock; label = ok ? message('Deploy: {where}', { where: message(this.deployLabel || 'Meridian South Sector') }) : message(this.deployBlock); need = 1.4; break;
         default: continue;
       }
+      const offer = keep({ key: poi.type + poi.id, type: poi.type, poi, st, need, label, ok });
+      if (behind) continue;
       bd = Math.min(bd, d);
-      best = { key: poi.type + poi.id, type: poi.type, poi, st, need, label, ok };
+      best = offer;
     }
-    // The Summoner has no aimed round. After a scan, a separate held interaction can
+    // The Summoner has no aimed round. After a scan, a separate press of E can
     // strike the traced figure on the aim line; firing M1 always throws a grenade that spares human-looking bodies.
     if (!best && p.classId === 'summoner') {
       const dx = Math.cos(p.face), dz = Math.sin(p.face);
@@ -2730,7 +2740,7 @@ export class Raid {
         best = e.outlineT > 0 && e.isMimic ? { key: 'strike' + e.id, type: 'strike', st: e, need: 0.4, ok: true, label: 'Breech Knock: strike traced contact' } : null;
       }
     }
-    return best || carInteract(this);
+    return early || best || carInteract(this);
   }
   // Command's own pieces (a Power Cell, a Sensor Probe) are not the broker's to buy.
   sellableValue() { let v = 0; for (const i of this.player.inv) if (i.kind === 'loot' && !i.key) v += i.value; return v; }
@@ -3013,38 +3023,10 @@ export class Raid {
     return credits;
   }
 
-  updateInteract(dt, input) {
-    const p = this.player;
-    if (p.dead || p.hidden) { this.prompt = null; return; }
-    const it = this.findInteract();
-    if (it?.signature !== this.pendingPackSwap) this.pendingPackSwap = null;
-    this.holding = false;
-    if (!input.interact) this.interactHold = false;
-    if (!it) { this.prompt = null; this.resetInteract(); return; }
-    if (this.interactKey !== it.key) { this.resetInteract(); this.interactKey = it.key; this.interactRef = it.st; }
-    const can = it.ok !== false;
-    // A take or a swap waits for a fresh press of E after the last interaction, so the
-    // preview (what fits, the added weight, the loaded speed) is read first (doc 61).
-    if (!input.interact) this.interactHold = false;
-    const fresh = !this.interactHold || (it.type !== 'take' && it.type !== 'swap' && it.type !== 'station' && it.type !== 'lift' && it.type !== 'car' && it.type !== 'strike' && it.type !== 'door' && it.type !== 'cabin');
-    if (input.interact && can && fresh) {
-      // Reinforcements pause while the operator is committed to an interaction;
-      // browsing the Margin Clerk's counter never pauses them, nor does a Breech Knock.
-      this.holding = it.type !== 'strike' && it.type !== 'clerk';
-      this.interactT += dt;
-      if (it.type === 'container' && it.st.locked && this.interactT - dt <= 0) { this.noise(it.c.x, it.c.z, searchNoise(it.c, it.st)); this.sfx('open', it.c.x, it.c.z); }
-      if (it.type === 'terminal' && Math.floor(this.interactT) !== Math.floor(this.interactT - dt)) this.noise(p.x, p.z, 22);
-      if (it.onHold) it.onHold(dt, this.interactT);
-      if (it.type === 'extract' && this.interactT - dt <= 0) this.sfx('extract');
-    } else this.interactT = Math.max(0, this.interactT - dt * 2);
-    it.st.progress = clamp(this.interactT / it.need, 0, 1);
-    this.prompt = { results: it.results, label: it.label, need: it.need, progress: it.st.progress, ok: can, type: it.type, want: it.want || 0, uids: it.items ? it.items.map((i) => i.uid) : null };
-    if (this.interactT >= it.need) { this.completeInteract(it); this.resetInteract(); this.interactHold = true; }
-  }
-  resetInteract() {
-    if (this.interactRef) this.interactRef.progress = 0;
-    this.interactKey = null; this.interactRef = null; this.interactT = 0;
-  }
+  // E is pressed, never held (interact.js): an instant fires, a wait runs while in reach,
+  // and a confirmation takes a second press.
+  updateInteract(dt, input) { updateInteraction(this, dt, input); }
+  resetInteract() { dropWait(this); this.confirmKey = null; this.confirmT = 0; }
 
   completeInteract(it) {
     const p = this.player, rl = this.rLoot;

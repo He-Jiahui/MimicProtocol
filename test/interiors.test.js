@@ -70,14 +70,16 @@ test('both hotel skybridges can be crossed between wings; two committed drops le
   assert.ok(!raid.over && p.hp > 0, 'can walk away from the second landing');
 });
 
-test('holding the hotel lift moves the operator between its own landings, once per press', () => {
+test('a press at the hotel lift moves the operator between its own landings, once per press', () => {
   const stop = city.pois.find(p => p.type === 'lift' && p.up && city.floorAt(p.to.x, p.to.z) === 12);
   const raid = sandbox(stop), p = raid.player;
   assert.equal(raid.findInteract().type, 'lift');
   const hold = n => { for (let k = 0; k < n; k++) stepRaid(raid, dt, { ...idle, interact: true }); };
-  hold(15); assert.equal(p.fy, 0, 'passing the doors or tapping does not board');
-  hold(180); assert.equal(p.fy, 12); assert.equal(p.fc, cell(city, stop.to));
-  stepRaid(raid, dt, idle); hold(70); assert.equal(p.fy, 0); assert.equal(p.fc, cell(city, stop));
+  for (let k = 0; k < 15; k++) stepRaid(raid, dt, idle);
+  assert.equal(p.fy, 0, 'passing the doors does not board');
+  hold(1); assert.equal(p.fy, 12, 'a single press boards'); assert.equal(p.fc, cell(city, stop.to));
+  hold(180); assert.equal(p.fy, 12, 'holding E does not ride back');
+  stepRaid(raid, dt, idle); hold(1); assert.equal(p.fy, 0); assert.equal(p.fc, cell(city, stop));
   assert.equal(p.hp, p.maxHp); assert.ok(!raid.events.some(e => e.t === 'fall'));
 });
 

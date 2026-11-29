@@ -15,7 +15,8 @@ function fight() {
   raid.noLethal = true; raid.autoPick = true;
   openNest(raid, 'fix');
   p.x = gate.x; p.z = gate.z;
-  run(raid, 3.3, { ...idle, interact: true });
+  for (const interact of [true, false, true, false]) stepRaid(raid, DT, { ...idle, interact });   // the gate asks twice
+  run(raid, 3.3);
   assert.ok(raid.boss && raid.boss.active);
   run(raid, 2.8);                       // her entrance
   raid.boss.atkT = 99;                  // hold her own rotation: the test calls the move
