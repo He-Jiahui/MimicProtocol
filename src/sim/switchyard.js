@@ -52,7 +52,9 @@ export function deploySentry(raid, p, input, k) {
   const site = sentrySite(raid, input);
   if (!site || p.reserve + 1e-9 < k.cost) return false;
   if (site.outgoing) raid.removeSummon(site.outgoing);
-  const gun = raid.addSummon('sentry', site.x, site.z, k.duration, k, { post: true });
+  // The gun faces along the operator's aim to its site and keeps that lane for its whole post.
+  const lane = dist(p.x, p.z, site.x, site.z) > 1e-6 ? Math.atan2(site.z - p.z, site.x - p.x) : p.face;
+  const gun = raid.addSummon('sentry', site.x, site.z, k.duration, k, { post: true, lane });
   p.reserve = Math.max(0, p.reserve - k.cost);
   raid.emit({ t: 'ring', x: gun.x, z: gun.z, r: 1.5, col: gold, k: 3 });
   raid.sfx('deploy'); raid.setCd('m2', k.cd);
@@ -84,9 +86,9 @@ function bombTargets(raid, x, z, radius) {
   });
   return found;
 }
-function explode(raid, x, z, radius, damage, targets = bombTargets(raid,x,z,radius)) {
+function explode(raid, x, z, radius, damage, targets = bombTargets(raid,x,z,radius), shake = 0.2) {
   for (const e of targets) raid.playerHit(e, damage, 'skill', { spend: 'mark', fx: x, fz: z });
-  raid.emit({ t: 'explode', cast: 'airstrike', x, z, r: radius, col: gold, shake: 0.2 }); raid.sfx('blast',x,z);
+  raid.emit({ t: 'explode', cast: 'airstrike', x, z, r: radius, col: gold, shake }); raid.sfx('blast',x,z);
 }
 function buyPass(raid, price) {
   raid.player.radio = Math.max(0, raid.player.radio - price); gainReserve(raid.player, R.refund); raid.payoff('bomb');
@@ -98,7 +100,8 @@ export function switchyardFlight(raid, p, input, k) {
   const targets = bombTargets(raid,x,z,k.openingRadius);
   if (!targets.length) return false;
   buyPass(raid, k.launch);
-  raid.wing = { x, z, k, start: raid.time, end: raid.time + k.duration, last: raid.time, passes: 1, cueUntil: -Infinity };
+  raid.wing = { x, z, k, start: raid.time, end: raid.time + k.duration, last: raid.time, passes: 1, cueUntil: -Infinity,
+    nextFree: raid.time + k.freeBeat, drops: 0, freeK: { ...k, damage: k.freeDamage, radius: k.freeRadius } };
   explode(raid,x,z,k.openingRadius,k.opening,targets); raid.sfx('ult'); raid.setCd('r',k.cd);
 }
 export function dropReady(raid, x, z, wing, at = raid.time) {
@@ -155,11 +158,29 @@ export function markerGrenade(raid, p, input, k) {
   }, k.rise, 'marker');
   raid.sfx('thump');
 }
+// Once called, the wing bombs random walkable ground inside its area every freeBeat seconds until
+// it leaves. These drops are free: no Radio, no Reserve refund, no payoff and no paid pass. Only a
+// grenade that designates a site (markerGrenade above) buys a pass. A drop that finds no
+// walkable ground in six tries is skipped; the next beat tries again.
+function freeDrop(raid, wing) {
+  const k = wing.k, rng = raid.rCombat;
+  wing.nextFree += k.freeBeat;
+  for (let tries = 0; tries < 6; tries++) {
+    const a = rng.range(0, 2 * Math.PI), d = k.area * Math.sqrt(rng.range(0, 1));
+    const x = wing.x + Math.cos(a) * d, z = wing.z + Math.sin(a) * d;
+    if (raid.world.cell(x,z) !== 0) continue;
+    const origin = aircraft(wing, wing.drops++ % k.count, raid.time);
+    (raid.bombs ??= []).push({ x,z, origin, start:raid.time, end:raid.time + k.fall, k:wing.freeK, fy:raid.world.floorAt(wing.x,wing.z), free:true });
+    return;
+  }
+}
 export function tickFlight(raid) {
-  if (!activeWing(raid)) raid.wing = null;
+  const wing = activeWing(raid);
+  if (!wing) raid.wing = null;
+  else while (raid.time + 1e-9 >= wing.nextFree) freeDrop(raid, wing);
   for (let i = (raid.bombs?.length || 0) - 1; i >= 0; i--) {
     const b = raid.bombs[i];
     if (raid.time + 1e-9 < b.end) continue;
-    raid.bombs.splice(i,1); explode(raid,b.x,b.z,b.k.radius,b.k.damage);
+    raid.bombs.splice(i,1); explode(raid,b.x,b.z,b.k.radius,b.k.damage,undefined,b.free ? 0.08 : 0.2);
   }
 }
