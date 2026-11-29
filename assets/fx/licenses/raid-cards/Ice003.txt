@@ -1,0 +1,5 @@
+Ice 003 from ambientCG (Lennart Demes), https://ambientcg.com/a/Ice003
+Licensed under Creative Commons CC0 1.0 Universal.
+https://creativecommons.org/publicdomain/zero/1.0/
+https://docs.ambientcg.com/license/
+The Color, Displacement and Roughness maps have been graded and reduced for a local ice stamp.

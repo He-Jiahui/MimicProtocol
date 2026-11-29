@@ -374,3 +374,32 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## Raid card art and combat samples
+
+`fx/raid-cards.webp` is a static 4 by 4 sheet. The renderer tints a subject inside an existing cast or contact. The first six Pixelfx layers are unchanged.
+
+[Particle Pack 1.1](https://kenney.nl/assets/particle-pack), Kenney Vleugels, [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Source ZIP SHA-256 `b631d4b07f7002549fdcf155f01141ad482f79f3440e4e301eed49ce5f1d8958`. Original notice: `fx/licenses/raid-cards/Kenney.txt`. Filter template contributors: Indigo Ray, Craig Nisbet, Zoltan Erdokovy, Heliagon, ThreeDee, Killst4r and Tim2501. Sources below are `PNG (Transparent)/<name>.png`; the sheet preserves tone and alpha separately, reduced to 120 px with a gutter in each cell.
+
+| Cell | Source | Raid use |
+|---|---|---|
+| 0, 1, 2 | `smoke_10`, `twirl_02`, `magic_02` | Breach rim, vortex currents, marked ground seal |
+| 3, 4 | `light_03`, `fire_02` | Organic projectile skin and hot marker/cinder seam |
+| 5, 6 | `smoke_08`, `smoke_05` | Lob trails and toxic vents; wall dust, blood mist and cloud vapor |
+| 7, 8 | `scorch_02`, `fire_01` | Burn footprint and rising blast/fire lobes |
+| 9, 10 | `spark_06`, `trace_05` | Electrical leader and wound cast filaments |
+| 11, 12 | `dirt_02`, `star_01` | Ejected material at the lip of a surface scar; field burst flecks |
+| 13 | [Ice 003](https://ambientcg.com/a/Ice003), ambientCG / Lennart Demes, CC0 1.0 | Color, displacement and roughness on Rime impacts and Brine Locker ice; [1K JPG archive](https://ambientcg.com/get?file=Ice003_1K-JPG.zip) SHA-256 `df5279cdfd8b2f9adac595086bc5a17a96492647eabd9459d2ccb77358f86325`. Contrast-adjusted, packed into RGB. [License](https://docs.ambientcg.com/license/); `fx/licenses/raid-cards/Ice003.txt`. |
+| 14 | `spark_02` | Last Brood breach interior |
+
+The following Oggs under `audio/raid/` are unmodified files from `Audio/` in Kenney's archives. All are by Kenney (Kenney Vleugels), CC0 1.0. The three original pack notices accompany the files.
+
+| Source | Downloaded ZIP SHA-256 | Original filename and event |
+|---|---|---|
+| [sci-fi-sounds](https://kenney.nl/assets/sci-fi-sounds) | `119340f351a5098ad814f78719438c0da355a9ce8a4c8a3af6a8d48aa3d49e04` | `laserLarge_000.ogg` → `rail`, `slime_000.ogg` → `spit`, `lowFrequency_explosion_001.ogg` → `blast`, `explosionCrunch_000.ogg` → `pop` |
+| [impact-sounds](https://kenney.nl/assets/impact-sounds) | `029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8` | `impactPlate_heavy_000.ogg` → `slam`, `impactSoft_heavy_000.ogg` → `thump`, `impactMetal_light_000.ogg` → `clank`, `impactPunch_medium_000.ogg` → `hurt`, `impactSoft_medium_000.ogg` → `kill`, `impactPunch_heavy_000.ogg` → `killbig` |
+| [rpg-audio](https://kenney.nl/assets/rpg-audio) | `6dbeaf8544da958d8f2adcb4a4a4b76c1ade34a05f8ab9edccd327da7375f38b` | `knifeSlice.ogg` → `slash`, `knifeSlice2.ogg` → `slash3`, `cloth4.ogg` → `dash`, `metalLatch.ogg` → `deploy`, `doorOpen_1.ogg` → `door`, `creak3.ogg` → `rattle`, `handleCoins2.ogg` → `coin` |
+
+`audio/raid/rifle-attack.ogg` (shot) and `cg1-attack.ogg` (sentry): from [Chaingun, pistol, rifle, shotgun shots](https://opengameart.org/content/chaingun-pistol-rifle-shotgun-shots), copyright Michel Baradari (apollo-music.de), submitted by qubodup, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Source `shots/rifle.wav` and `shots/cg1.wav` in [shots.7z](https://opengameart.org/sites/default/files/shots.7z), SHA-256 `4a5d78c7520396a4a1da7617d56c456031ac0041c77cb90a019fd75918bfb618`. Mixed to mono, cut to the first 220 ms / 170 ms respectively (no reload), faded the tail and encoded as Vorbis. Original `info.txt` is `audio/raid/shots-LICENSE.txt`.
+
+The Rime Pump's three facets also use the Ice 003 cell. Folded shields sample the existing Meridian `weave-color.webp`; the Matron's nest samples `membrane-color.webp` instead. Both tiles are project art from the Meridian entry above. Neither is a new generation.

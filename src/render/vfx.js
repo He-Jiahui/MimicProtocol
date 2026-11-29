@@ -1,5 +1,5 @@
 import { castVertex, castFragment } from './cast-shapes.js';
-import { MASK_LAYER } from './fx-masks.js';
+import { MASK_LAYER, RAID_CARD_LAYER, ART } from './fx-masks.js';
 import { FX } from './field-events.js';
 export { FX, FieldEffects } from './field-events.js';
 // For upstream recipes and their notices see assets/CREDITS.md and assets/fx/licenses/.
@@ -50,8 +50,16 @@ fn maskCell(uv:vec2f, cell:f32, layer:i32, footprint:f32) -> vec3f {
   let st = clamp(uv*.5+.5,vec2f(pad),vec2f(1.-pad));
   return textureSampleLevel(fxMasks,fxSampler,(grid+st)*.25,layer,lod).rgb;
 }
+// Static light, coverage and premultiplied tone (ice instead packs material channels).
+fn cardArt(uv:vec2f, cell:i32, footprint:f32) -> vec3f {
+  return maskCell(vec2f(uv.x,-uv.y), f32(cell), ${RAID_CARD_LAYER}, footprint);
+}
+fn turnUV(uv:vec2f, angle:f32) -> vec2f {
+  let cs=cos(angle); let sn=sin(angle); return vec2f(cs*uv.x-sn*uv.y,sn*uv.x+cs*uv.y);
+}
 fn fieldColor(kind:f32, uv:vec2f, c:vec4f, ink:vec3f, edgeAA:f32, size:f32, footprint:f32) -> vec4f {
   let r=length(uv); let age=c.x; let seed=c.y;
+  let hasArt = textureNumLayers(fxMasks) > ${RAID_CARD_LAYER}u;
   ${castFragment}
   let hasMasks = textureDimensions(fxMasks).x > 1u;
   let cell=min(15.,floor(clamp(age,0.,1.)*16.));
@@ -74,6 +82,37 @@ fn fieldColor(kind:f32, uv:vec2f, c:vec4f, ink:vec3f, edgeAA:f32, size:f32, foot
     let gain=max(ink.r,max(ink.g,ink.b));
     let white=select(.12,.64,kind==${FX.jet}. || kind==${FX.fire}. || kind==${FX.muzzleFace}.);
     return vec4f(mix(ink,vec3f(gain),white*hot*hot)*(m.r+m.b)*select(1.,upright,kind==${FX.fire}.),0.);
+  }
+  if(kind==${FX.fleck}.) {
+    if(hasArt) { return vec4f(ink*cardArt(uv,${ART.fleck},footprint).g,0.); }
+    return vec4f(ink*pow(max(0.,1.-r),2.2),0.);
+  }
+  if(hasArt && (kind==${FX.flash}. || kind==${FX.vapor}.)) {
+    let blast=kind==${FX.flash}.;
+    let st=turnUV(uv,seed+age*.34);
+    let m=cardArt(st,select(${ART.dust},${ART.blast},blast),footprint);
+    let gain=max(ink.r,max(ink.g,ink.b));
+    if(blast) {
+      let cooling=smoothstep(.15,.88,age);
+      let soot=m.g*cooling*(1.-age)*.82;
+      return vec4f(mix(ink,vec3f(gain),m.r*.55)*m.g*(1.-cooling)+vec3f(.055,.044,.04)*soot,soot);
+    }
+    let alpha=m.g*min(.8,gain*1.8);
+    return vec4f(ink*(.28+.72*m.r)*m.g,alpha);
+  }
+  if(hasArt && kind==${FX.scorch}.) {
+    let m=cardArt(turnUV(uv,seed),${ART.scorch},footprint);
+    let ash=min(1.,m.g*1.8)*(1.-smoothstep(.63,1.,age));
+    return vec4f((vec3f(.037,.029,.023)+ink*m.r*exp(-age*23.)*.74)*ash,ash*.86);
+  }
+  if(hasArt && (kind==${FX.frost}. || kind==${FX.frostWall}.)) {
+    let wall=kind==${FX.frostWall}.;
+    let st=select(turnUV(uv,seed),uv,wall)*.67;
+    let ice=cardArt(st,${ART.ice},footprint);
+    let edge=select(r,max(abs(uv.x),(uv.y+.6)*.83),wall);
+    let crust=(1.-smoothstep(.48,.93,edge+(ice.g-.5)*.45))*(1.-smoothstep(.63,1.,age));
+    let alpha=crust*(.12+.52*ice.g);
+    return vec4f(ink*alpha*(.25+.8*ice.r+.25*(1.-ice.b)),alpha);
   }
   if(kind==${FX.scorch}. || kind==${FX.frost}. || kind==${FX.frostWall}.) {
     // Warp on the floor plane. Angle-space noise makes all cracks meet at a spoke.
@@ -105,6 +144,13 @@ fn fieldColor(kind:f32, uv:vec2f, c:vec4f, ink:vec3f, edgeAA:f32, size:f32, foot
   if ((kind>=${FX.rail}. && kind<=${FX.tracer}.) || kind==${FX.wake}.) {
     let u=uv.y*.5+.5; let travel=u*c.w; let time=G.camPos.w;
     if(kind==${FX.arc}.) {
+      if(hasArt) {
+        // Fold alternate repeats back at their ends. A narrow spine lands on the traced bodies.
+        let repeats=max(1.,round(c.w/3.)); let phase=u*repeats;
+        let st=vec2f(uv.x*select(1.,-1.,fract(time*6.5)>.5),1.-abs(fract(phase*.5)*4.-2.));
+        let bolt=cardArt(st,${ART.arc},footprint*repeats);
+        return vec4f(ink*(bolt.g*1.25+.31*exp(-abs(uv.x)*12.)),0.);
+      }
       let phase=floor(time*13.)+dot(c.xyz,vec3f(13.,29.,17.));
       let k=travel*1.6; let jitter=mix(hash21(vec2f(floor(k),phase)),hash21(vec2f(floor(k)+1.,phase)),fract(k))-.5;
       let d=abs(uv.x-jitter*1.38*smoothstep(0.,.08,min(u,1.-u)));
@@ -125,6 +171,14 @@ fn fieldColor(kind:f32, uv:vec2f, c:vec4f, ink:vec3f, edgeAA:f32, size:f32, foot
     // Break the chipped lip with the roughness of the city's CC0 plaster scan. Only a
     // surface mark samples it: dust, bodies, steel sparks and smoke need no texture.
     let grain = select(.5,textureSampleLevel(texNrm,texSmp,uv*.11+fract(c.w),3,2.).b,G.misc.w>.5);
+    if(hasArt) {
+      let st=uv*select(vec2f(1.),vec2f(.90,1.65),c.w>=1.);
+      let debris=cardArt(turnUV(st,fract(c.w)*6.28),${ART.grit},footprint);
+      let pit=1.-smoothstep(.16,.38,length(st));
+      let lip=debris.g*(.45+.55*grain);
+      let chipped=select(select(vec3f(.30,.27,.23),vec3f(.25,.15,.076),c.w>=1.),vec3f(.36,.38,.40),c.w>=2.);
+      return vec4f(chipped*lip*(1.-pit)+ink*.38*pit,max(pit,lip));
+    }
     let tear = fbm(uv*5.+fract(c.w)*34.);
     let metal = c.w >= 2.;
     let wood = c.w >= 1. && !metal;
