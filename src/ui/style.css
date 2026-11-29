@@ -222,6 +222,11 @@ select { border-radius: 0; }
 .bagMain, .bagSide { min-width: 0; }
 .bagMain h3 small, .bagSide h3 small { font-family: var(--mono); letter-spacing: 0; color: var(--dim); margin-left: 6px; }
 .packGrid { --cell: 46px; --gap: 3px; position: relative; display: grid; grid-template-columns: repeat(var(--w), var(--cell)); grid-auto-rows: var(--cell); gap: var(--gap); width: max-content; }
+/* Use the bag column's actual width. Narrow screens can pan the grid without shrinking
+   its targets further or moving the quick bar, nearby list or drone bay. */
+.packScroll { container-type: inline-size; overflow-x: auto; padding-block: 3px; }
+.packScroll .packGrid { --cell: clamp(var(--cell-min, 24px), calc((100cqw + var(--gap)) / var(--w) - var(--gap)), 46px); }
+@media (pointer: coarse) { .packScroll { --cell-min: 36px; padding-bottom: 14px; } }
 .packGrid .slot, .pocket { background: rgba(255, 255, 255, 0.035); border: 1px dashed var(--edge-lo); }
 .packGrid .slot.ok { background: rgba(111, 224, 138, 0.25); border-color: var(--green); }
 .packGrid .slot.bad { background: rgba(224, 69, 63, 0.25); border-color: var(--red); }
@@ -238,7 +243,7 @@ select { border-radius: 0; }
 .piece[style*="--pw:1;"] .art { width: 16px; height: 16px; flex: none; }
 .piece[style*="--pw:1;"] span { writing-mode: vertical-rl; transform: rotate(180deg); max-height: 100%; overflow-wrap: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 9px; letter-spacing: -0.02em; }
 .piece.sel { outline: 2px solid var(--edge-hi); outline-offset: 1px; }
-.piece.drag { z-index: 5; opacity: 0.85; pointer-events: none; cursor: grabbing; }
+.near.drag, .piece.drag { z-index: 5; opacity: 0.85; pointer-events: none; cursor: grabbing; }
 .pockets { --cell: 46px; --gap: 3px; display: flex; flex-wrap: wrap; gap: var(--gap); align-items: center; margin-top: 10px; font-size: 11px; color: var(--dim); }
 .pockets > span { flex-basis: 100%; letter-spacing: 0.12em; }
 .pocket { position: relative; width: var(--cell); height: var(--cell); border-style: solid; border-color: #7dffa055; }

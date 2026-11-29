@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { fillCargo } from './pack-fixture.js';
 import { generateWorld, reachNear } from '../src/sim/world.js';
 import { Raid } from '../src/sim/raid.js';
 import { Rng } from '../src/core/rng.js';
@@ -72,7 +73,7 @@ test('packed cargo swaps with clips atomically and both follow the same extracti
     for (const it of [weapon, small('a'), small('b'), small('c'), sample]) assert.ok(r.addInv(it));
     assert.equal(weapon.quick, 0); assert.deepEqual(sample.at, { x: 0, y: 0, r: 0 });
     const kg = p.kg; assert.ok(r.bagQuick(sample.uid, 0)); assert.equal(p.kg, kg); assert.equal(sample.quick, 0); assert.ok(weapon.at && weapon.unid);
-    const filler = [small('d'), small('e'), small('f'), small('g')]; for (const it of filler) assert.ok(r.addInv(it));
+    const filler = fillCargo(r, i => small('filler' + i));
     assert.ok(!r.bagQuick(r.player.pockets[0].uid, 3)); assert.ok(!r.addInv(small('blocked')));
     assert.ok(r.bagQuick(weapon.uid, 1)); // releases three cells: the displaced power cell is smaller
     for (const id of ['h', 'i', 'j']) assert.ok(r.addInv(small(id)));
@@ -92,22 +93,24 @@ test('packed cargo swaps with clips atomically and both follow the same extracti
 test('pack downsizing leaves only unplaced backpack cargo on the ground; quick bar and med pockets survive', () => {
   const r = raid(10, { tier: 3 }), p = r.player, pockets = p.pockets.slice(), big = packItem(new Rng(3), 'ranger');
   r.swapPack(r.dropPickup('pack', p.x, p.z, { item: big }));
-  for (let i = 0; i < 24; i++) assert.ok(r.addInv(small('cell' + i)));
-  const clips = r.quickSlots(), issue = r.pickups.find((k) => k.item?.starter);
+  const issue = r.pickups.find((k) => k.item?.starter);
+  const kept = r.quickSlots().length + issue.item.w * issue.item.h, total = kept + 12;
+  for (let i = 0; i < total; i++) assert.ok(r.addInv(small('cell' + i)));
+  const clips = r.quickSlots();
   assert.equal(r.swapPlan(issue.item).left.length, 12);
   assert.ok(!r.bagTake('f' + issue.id, issue.item.uid));
   assert.ok(!r.swapPack(issue, 'change'));
   assert.match(t(r.swapOffer(issue).label), /Confirm spill.*Leave here: Power Cell/);
   assert.ok(r.swapPack(issue, 'confirm'));
-  assert.deepEqual(r.quickSlots(), clips); assert.deepEqual(p.pockets, pockets); assert.equal(p.inv.length, 12);
+  assert.deepEqual(r.quickSlots(), clips); assert.deepEqual(p.pockets, pockets); assert.equal(p.inv.length, kept);
   const left = r.pickups.filter((k) => k.kind === 'loot'); assert.equal(left.length, 12);
-  assert.equal(new Set([...left.map((k) => k.item), ...p.inv]).size, 24); assert.ok(!r.bagTake('f' + left[0].id, left[0].item.uid));
+  assert.equal(new Set([...left.map((k) => k.item), ...p.inv]).size, total); assert.ok(!r.bagTake('f' + left[0].id, left[0].item.uid));
 });
 
 test('a full kitbox leaves its medkit inside; freeing a pocket accepts the same kit before any cargo slot', () => {
   const r = raid(), p = r.player, c = world.containers.find((c) => c.kind === 'clinic'); stand(r, c);
   while (p.pockets.includes(null)) assert.ok(r.stowMedkit());
-  for (let i = 0; i < 12; i++) assert.ok(r.addInv(small('cell' + i)));
+  fillCargo(r, i => small('cell' + i));
   const st = r.cont[c.id]; r.openContainer(c, st); const med = st.items.find((i) => i.kind === 'med');
   assert.ok(med); const ref = 'c' + c.id; assert.ok(!r.bagTake(ref, med.uid));
   assert.match(bagHtml(r), /No fit · stays in container/); assert.ok(st.items.includes(med));
@@ -116,8 +119,8 @@ test('a full kitbox leaves its medkit inside; freeing a pocket accepts the same 
 
 test('old saved packs adopt current dimensions without changing identity or the selected pack', () => {
   const data = new Map(), store = { setItem: (k, v) => data.set(k, v), getItem: (k) => data.get(k), removeItem: (k) => data.delete(k) };
-  const p = newProfile(), bag = { ...packItem(new Rng(5), 'ranger'), w: 5, h: 5 }; p.tier = p.tierUnlocked = 3; p.stash.push(bag); p.pack = bag.uid;
-  saveProfile(store, p); const loaded = loadProfile(store); assert.equal(loaded.pack, bag.uid); assert.deepEqual(loaded.stash[0], { ...bag, w: 4, h: 5 });
+  const p = newProfile(), bag = { ...packItem(new Rng(5), 'ranger'), w: 4, h: 5 }; p.tier = p.tierUnlocked = 3; p.stash.push(bag); p.pack = bag.uid;
+  saveProfile(store, p); const loaded = loadProfile(store); assert.equal(loaded.pack, bag.uid); assert.deepEqual(loaded.stash[0], { ...bag, w: 16, h: 16 });
 });
 
 test('new fixture labels, result details and carry destinations localize without disclosing a seal', () => {
@@ -132,7 +135,7 @@ test('new fixture labels, result details and carry destinations localize without
 
 test('a floor core waits for space, can be dropped and retaken, and extracts as a core only', () => {
   const r = raid(), p = r.player;
-  for (let i = 0; i < 12; i++) assert.ok(r.addInv(small('p' + i)));
+  fillCargo(r, i => small('p' + i));
   const k = r.dropPickup('core', p.x, p.z), ref = 'f' + k.id;
   assert.ok(!r.bagTake(ref, k.item.uid)); r.updatePickups(1); assert.ok(r.pickups.includes(k));
   assert.ok(r.bagDrop('p6') && r.bagTake(ref, k.item.uid)); assert.ok(k.item.at); assert.equal(r.cores, 1);

@@ -653,8 +653,11 @@ test('summoner: two posts share one body Mark; guns also cover their rear', () =
   const r=sandbox({classId:'summoner'}),p=r.player, e=bag(r,-4);
   for (const z of [-2,2]) r.castM2({...idle,aimX:p.x,aimZ:p.z+z});
   assert.equal(r.summons.length,2); e.st.markT=5;
-  r.updateSummons(0.31); near(e.maxHp-e.hp,8*1.4+8); assert.equal(e.st.markT,0);
+  r.updateSummons(0.31); near(e.maxHp-e.hp,14*1.4+14); assert.equal(e.st.markT,0);
   assert.equal(r.payoffs.mark,1); near(p.radio,0);
+  const hp=e.hp;
+  r.updateSummons(0.25); near(e.hp,hp);
+  r.updateSummons(0.011); near(hp-e.hp,2*14,'both guns can fire again after 0.26 s');
 });
 
 test('toxic: a Wither Cloud ruptures each Venomed host once for the Venom still to come (64 Package 2)', () => {

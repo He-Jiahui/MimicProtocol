@@ -17,7 +17,7 @@ export const DODGE_REFUND = 0.4;
 
 const slot = (key, behavior, name, desc, params) => ({ key, behavior, name, desc, params });
 export const SUMMON_SHOTS = {
-  sentry: { shotRange: 16, shotInterval: 0.4, damage: 8, markMul: 1.4 },
+  sentry: { shotRange: 16, shotInterval: 0.26, damage: 14, hp: 120, markMul: 1.4 },
   drone: { shotRange: 14, shotInterval: 0.26, damage: 7 }, // Hive Core item
 };
 export const VENOM_DPS = 3; // per stack; Venom ticks at 4 Hz
@@ -89,13 +89,13 @@ export const SKILL_KITS = {
       { interval: 0.62, range: 22, flight: 0.42, rise: 3.2, radius: 3, damage: 26, targets: 5, brandTime: 5, noise: 14 }),
     slot('M2', 'deploySentry', 'Deploy Sentry',
       'Spend 40 Reserve Power to post a gun for 42 s. Aim at a gun to rebuild it; at capacity, replace the oldest. Guns cover all directions and transmit Radio nearby.',
-      { cd: 3, range: 12, footprint: 1.5, capacity: 2, cost: 40, hp: 72, duration: 42, ...SUMMON_SHOTS.sentry }),
+      { cd: 3, range: 12, footprint: 1.5, capacity: 2, cost: 40, duration: 42, ...SUMMON_SHOTS.sentry }),
     slot('S', 'tacticalHop', 'Tactical Hop',
-      'Hop 4 m. On landing, guns within 8 m fire 40% faster for 3 s. Follow-ups called in those 3 s fall in 0.30 s instead of 0.80 s.',
+      'Hop 4 m. On landing, guns within 8 m fire 40% faster for 3 s. Follow-ups called in those 3 s fall in 0.30 s instead of 0.55 s.',
       { cd: 5, distance: 4, duration: 0.22, iframes: 0.24, buffRange: 8, buffTime: 3, buffSpeed: 1.4 }),
     slot('R', 'switchyardFlight', 'Switchyard Flight',
-      'Aim at occupied ground to spend 30 Radio: hit for 56 within 7 m and call three bombers for 9 s. Grenades can buy another pass every 2 s. Each paid pass returns 12 Reserve Power.',
-      { cd: 26, duration: 9, absent: 8, range: 22, count: 3, circuit: 16, area: 20, launch: 30, bomb: 20, beat: 2, opening: 56, openingRadius: 7, damage: 38, radius: 3.5, fall: 0.8, quickFall: 0.3 }),
+      'Aim at occupied ground to spend 30 Radio: hit for 84 within 7 m and call five bombers for 9 s. Every 1.2 s, a grenade can spend 20 Radio to call a 56-damage bomb. Each paid pass returns 12 Reserve Power.',
+      { cd: 26, duration: 9, absent: 8, range: 22, count: 5, circuit: 16, area: 20, launch: 30, bomb: 20, beat: 1.2, opening: 84, openingRadius: 7, damage: 56, radius: 3.5, fall: 0.55, quickFall: 0.3 }),
   ],
   toxic: [
     slot('M1', 'toxicSpit', 'Toxic Spit',

@@ -102,7 +102,7 @@ export function switchyardFlight(raid, p, input, k) {
   explode(raid,x,z,k.openingRadius,k.opening,targets); raid.sfx('ult'); raid.setCd('r',k.cd);
 }
 export function dropReady(raid, x, z, wing, at = raid.time) {
-  return !!wing && activeWing(raid, at) === wing && wing.passes < 5 && at + 1e-9 >= wing.last + wing.k.beat && raid.player.radio + signalIncome(raid, Math.max(0, at - raid.time)) + 1e-9 >= wing.k.bomb && distance(wing,{x,z}) <= wing.k.area && raid.world.cell(x,z) === 0;
+  return !!wing && activeWing(raid, at) === wing && wing.passes < 8 && at + 1e-9 >= wing.last + wing.k.beat && raid.player.radio + signalIncome(raid, Math.max(0, at - raid.time)) + 1e-9 >= wing.k.bomb && distance(wing,{x,z}) <= wing.k.area && raid.world.cell(x,z) === 0;
 }
 export function grenadeSite(raid, input) {
   const k = raid.skillBuild.slots.m1.params, p = raid.player;

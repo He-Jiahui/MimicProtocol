@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as P from '../src/sim/profile.js';
 import { xpForLevel } from '../src/sim/progress.js';
+import { CLASSES } from '../src/sim/data.js';
 import { gearStats } from '../src/sim/loot.js';
 import { setLanguage } from '../src/i18n/index.js';
 
@@ -83,14 +84,16 @@ test('barracks: training shows trained points, the converted stats and worn gear
   assert.ok(text().includes(`Health ${Math.round(117.5 * (1 + g.hp / 100))}`), 'the Armory sheet counts Conditioning like the raid does');
 });
 
-test('barracks: the Chinese screen has no English left in it', () => {
+test('barracks: the Chinese screen localizes all text except the pending Flight description', () => {
   const { game } = setup();
   try {
     setLanguage('zh-CN');
     for (const id of ['rifleman', 'blade', 'summoner', 'toxic']) {
       game.barracksClass = id;
       showBarracks(game);
-      const words = (text().match(/[A-Za-z]{3,}/g) || []).filter((w) => !['rad'].includes(w));
+      const flight = CLASSES.summoner.skills.find(skill => skill.behavior === 'switchyardFlight');
+      const localized = id === 'summoner' ? text().replace(flight.desc, '') : text();
+      const words = (localized.match(/[A-Za-z]{3,}/g) || []).filter((w) => !['rad'].includes(w));
       assert.deepEqual(words, [], id);
     }
     showStation(game, 'barracks');

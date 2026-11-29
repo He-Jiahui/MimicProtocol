@@ -269,18 +269,18 @@ test('the counter, dispatch and walk-on lift show the same assignment; leaving t
   showStation(game, 'dispatch');
   assert.ok(text().includes('Raid loadout') && acts().includes('order') && acts().includes('pack'));
   assert.ok(!acts().includes('buypack') && !acts().includes('buymed') && !acts().includes('buydrone'), 'the console sells nothing');
-  assert.match(text(), /Issue Field Pack · 8 cells/); assert.match(text(), /RAID BACKPACK 0\/8 cells/); assert.match(text(), /MEDKIT POCKETS 2\/8/);
+  assert.match(text(), /Issue Field Pack · 64 cells/); assert.match(text(), /RAID BACKPACK 0\/64 cells/); assert.match(text(), /MEDKIT POCKETS 2\/8/);
   click('order', { id: 'field', i: '1' }); click('order', { id: 'field', i: '1' });
   assert.ok(el.innerHTML.includes(`data-act="pack" data-uid="${pk.uid}" disabled`), 'Tier I cannot take the Patrol');
   click('tier', { id: '2' }); click('pack', { uid: pk.uid }); click('leave');
   showStation(game, 'dispatch');
-  assert.equal(p.cash, 392); assert.match(text(), /Patrol Pack · 16 cells/); assert.ok(text().includes('2 issued + 2 Field paid = 4/8; 4 empty.'));
-  assert.match(text(), /RAID BACKPACK 0\/16 cells/); assert.match(text(), /MEDKIT POCKETS 4\/8/);
+  assert.equal(p.cash, 392); assert.match(text(), /Patrol Pack · 144 cells/); assert.ok(text().includes('2 issued + 2 Field paid = 4/8; 4 empty.'));
+  assert.match(text(), /RAID BACKPACK 0\/144 cells/); assert.match(text(), /MEDKIT POCKETS 4\/8/);
   click('tier', { id: '1' }); assert.match(text(), /Tier I: Issue Field Pack\. Patrol stays in stash\./);
-  assert.match(text(), /RAID BACKPACK 0\/8 cells/); click('leave');
+  assert.match(text(), /RAID BACKPACK 0\/64 cells/); click('leave');
   const r = new Raid({ world: hub, mode: 'hub' }), gate = hub.pois.find((q) => q.type === 'deploy');
   Object.assign(r.player, { x: gate.x, z: gate.z }); r.deployLabel = liftLabel(p);
-  assert.match(t(r.findInteract().label), /Issue Field Pack · 8 cells · Medkits 4\/8 · Drone: none assigned/);
+  assert.match(t(r.findInteract().label), /Issue Field Pack · 64 cells · Medkits 4\/8 · Drone: none assigned/);
   assert.equal(p.medStock.field, 2); assert.equal(p.medOrder.length, 2);
 });
 

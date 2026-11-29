@@ -11,7 +11,6 @@ import { icon } from './icons.js';
 import { itemName, t } from '../i18n/index.js';
 
 const $ = (id) => document.getElementById(id);
-const GAP = 3;
 const colour = (v) => v.kind === 'gear' ? RARITY[v.rarity].css : v.kind === 'med' ? '#7dffa0' : v.kind === 'pack' ? '#a9d3dc' : '#98adb3';
 const glyph = (v) => icon(v.kind === 'gear' ? 'unknown' : v.kind === 'med' ? 'medkit' : v.kind === 'pack' ? 'carry' : 'loot');
 
@@ -74,7 +73,7 @@ export function bagHtml(raid, sel = null, note = '', tips = {}) {
   return `<div class="bagMain">
       <h3>${t('RAID BACKPACK')} <small>${t('{used}/{total} cells', { used: filled, total: pk.w * pk.h })}</small></h3>
       <div class="bagLoad">${itemName(pk)} · ${load}</div>
-      <div class="packGrid" style="--w:${pk.w};--h:${pk.h}">${cells.join('')}${placed}</div>
+      <div class="packScroll"><div class="packGrid" style="--w:${pk.w};--h:${pk.h}">${cells.join('')}${placed}</div></div>
       <div class="pockets clips"><span>${t('CARGO QUICK BAR')} <small class="keyDesktop">${t('2-5 to inspect')}</small></span>${quick}</div>
       <div class="pockets"><span>${t('MEDKIT POCKETS')} ${p.medkits}/${p.pockets.length}</span>${pockets}</div>${overflow}
       <div class="bagTools"><button class="small" data-bag="rotate" ${sel && sel.src !== 'pocket' ? '' : 'disabled'}>${t('ROTATE')}</button><button class="small" data-bag="drop" ${carried ? '' : 'disabled'}>${t('DROP')}</button>${sale}<span class="bagValue">${t('Carried value {value}', { value: raid.carryValue() })}</span></div>
@@ -114,7 +113,7 @@ export class BagScreen {
     body.addEventListener('pointerdown', (e) => this.down(e));
     body.addEventListener('pointermove', (e) => this.move(e));
     body.addEventListener('pointerup', (e) => this.up(e));
-    body.addEventListener('pointercancel', () => { this.drag = null; this.render(); });
+    body.addEventListener('pointercancel', () => { if (this.drag) { this.drag = null; this.render(); } });
     body.addEventListener('contextmenu', (e) => { const el = e.target.closest('.piece[data-uid]'); if (!el) return; e.preventDefault(); this.select(el.dataset.uid, el.dataset.src); this.action('rotate'); });
   }
   get raid() { return this.hud.raid; }
@@ -125,12 +124,14 @@ export class BagScreen {
       ? t('Tap a piece, then a cell to move it there. You can also drag it; Rotate turns it.')
       : t('Select a piece, then a cell to move it there. Drag with the mouse; right-click or Rotate turns it.');
     this.note += ' ' + t('Select two carried pieces to swap them.');
-    this.render();
+    this.render(true);
   }
-  render() {
+  render(resetScroll = false) {
     if (!this.raid) return;
     this.hud.tip.classList.add('hidden');
-    $('invBody').innerHTML = bagHtml(this.raid, this.sel, this.note, this.hud.tips);
+    const body = $('invBody'), left = resetScroll ? 0 : body.querySelector('.packScroll')?.scrollLeft;
+    body.innerHTML = bagHtml(this.raid, this.sel, this.note, this.hud.tips);
+    if (left) body.querySelector('.packScroll').scrollLeft = left;
   }
   item(uid) { return this.raid.findCargo(uid)?.item || this.raid.nearby().find((n) => n.item.uid === uid)?.item || null; }
   select(uid, src) {
@@ -209,10 +210,10 @@ export class BagScreen {
   }
   // ---- dragging: the same move as select-then-cell, for mouse and touch alike ----
   grid() { return $('invBody').querySelector('.packGrid'); }
-  step(g) { const c = g.querySelector('.slot'); return c ? c.getBoundingClientRect().width + GAP : 46; }
+  step(g) { return g.children[1].getBoundingClientRect().left - g.firstElementChild.getBoundingClientRect().left; }
   cellAt(px, py, d) {
     const g = this.grid();
-    if (!g) return null;
+    if (!g || document.elementFromPoint(px, py)?.closest('.packGrid') !== g) return null;
     const rect = g.getBoundingClientRect(), st = this.step(g);
     if (px < rect.left || py < rect.top || px > rect.right || py > rect.bottom) return null;
     return { x: Math.floor((px - rect.left) / st) - d.ox, y: Math.floor((py - rect.top) / st) - d.oy };
@@ -233,9 +234,17 @@ export class BagScreen {
         const keep = this.sel?.uid === d.uid ? this.sel.r : null;
         this.select(d.uid, d.src);
         if (keep !== null && this.sel) this.sel.r = keep;
-        d.el.classList.add('drag');
+        // Keep the captured node in place; draw its drag image outside the scrolling grid.
+        if (d.el.closest('.packScroll')) {
+          const rect = d.el.getBoundingClientRect();
+          d.image = d.el.cloneNode(true);
+          Object.assign(d.image.style, { position: 'fixed', left: `${rect.left}px`, top: `${rect.top}px`, width: `${rect.width}px`, height: `${rect.height}px` });
+          d.image.classList.add('drag');
+          $('invBody').append(d.image);
+          d.el.style.visibility = 'hidden';
+        } else d.el.classList.add('drag');
       }
-      if (d.on) { d.el.style.transform = `translate(${e.clientX - d.x0}px, ${e.clientY - d.y0}px)`; this.preview(e.clientX, e.clientY, d); }
+      if (d.on) { (d.image || d.el).style.transform = `translate(${e.clientX - d.x0}px, ${e.clientY - d.y0}px)`; this.preview(e.clientX, e.clientY, d); }
     } else if (this.sel && e.pointerType === 'mouse') this.preview(e.clientX, e.clientY, { ox: 0, oy: 0 });
   }
   up(e) {

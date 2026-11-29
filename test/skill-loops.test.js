@@ -42,13 +42,13 @@ test('Radio continuously mixes spatial signals, ignoring walls and retaining the
   p.x=110; assert.deepEqual(signalLinks(r),[3,3]); run(60); near(p.radio,7.5);
   p.x=142; assert.deepEqual(signalLinks(r),[]); run(60); near(p.radio,7.5);
   p.x=112; r.summons[0].fy=18; near(signalLinks(r)[1],1.5);
-  for (const g of [...r.summons]) r.damagePost(g,72); run(60); near(p.radio,7.5);
+  for (const g of [...r.summons]) r.damagePost(g,g.hp); run(60); near(p.radio,7.5);
 });
 
 test('direct footprint rebuild precedes filling a slot; off-site replacement retires the oldest, atomically',()=>{
   const {r,p,aim,cast}=room(); const a=cast('m2',105,100); a.hp=3; a.t=1;
   const prev=sentrySite(r,aim(106.5,100)); assert.equal(prev.outgoing,a);
-  const b=cast('m2',106.5,100); assert.deepEqual([r.summons.length,b.x,b.hp,b.t,p.reserve],[1,105,72,42,0]);
+  const b=cast('m2',106.5,100); assert.deepEqual([r.summons.length,b.x,b.hp,b.t,p.reserve],[1,105,120,42,0]);
   const snapshot=()=>[...r.summons.map(g=>g.id),p.reserve,p.cd.m2];
   const unchanged=snapshot(); assert.equal(cast('m2',102,100),false); assert.deepEqual(snapshot(),unchanged);
   p.reserve=100; cast('m2',96,100); p.cd.m2=0; const before=snapshot();
@@ -69,9 +69,9 @@ test('a funded opening requires visible occupied ground and pays exactly once, e
   r.world.fillRect(109,99,110,102,1); p.radio=29; assert.equal(cast('r',108,100),false);
   assert.deepEqual([p.radio,p.reserve,p.cd.r,r.wing],[29,0,0,undefined]);
   p.radio=30; cast('r',108,100); assert.deepEqual([p.radio,p.reserve,p.cd.r,r.payoffs.bomb],[0,12,26,1]);
-  assert.deepEqual([1000-a.hp,1000-b.hp,1000-high.hp,civ.hp,a.st.markT],[56,0,0,civ.maxHp,5]);
-  p.x=80; const wing=r.wing; assert.equal(wing.k.count,3);
-  for (let i=0;i<3;i++) { const q=aircraft(wing,i,3); near(Math.hypot(q.x-wing.x,q.z-wing.z),16); }
+  assert.deepEqual([1000-a.hp,1000-b.hp,1000-high.hp,civ.hp,a.st.markT],[84,0,0,civ.maxHp,5]);
+  p.x=80; const wing=r.wing; assert.equal(wing.k.count,5);
+  for (let i=0;i<wing.k.count;i++) { const q=aircraft(wing,i,3); near(Math.hypot(q.x-wing.x,q.z-wing.z),16); }
   p.radio=80; assert.equal(cast('r',108,100),false); near(p.radio,80);
 });
 
@@ -80,8 +80,8 @@ test('grenades never queue a dry ring or spend across sorties; empty ground can 
   cast('m1',101,105); cast('r',104,100); run(120);
   assert.equal(r.payoffs.bomb,1); near(p.radio,20);
   cast('m1',100,110); run(26); assert.equal(r.payoffs.bomb,2); near(p.radio,0);
-  near(p.reserve,10+24+146*dt*1.5); assert.equal(r.bombs.length,1); near(r.bombs[0].end-r.bombs[0].start,0.8);
-  const lead=dummy(100,110); run(50); near(1000-lead.hp,38);
+  near(p.reserve,10+24+146*dt*1.5); assert.equal(r.bombs.length,1); near(r.bombs[0].end-r.bombs[0].start,0.55);
+  const lead=dummy(100,110); run(50); near(1000-lead.hp,56);
   run(90); cast('m1',104,100); run(26); assert.equal(r.payoffs.bomb,2); assert.ok(a.st.markT>0);
   const post=cast('m2',100,100); assert.ok(post); p.radio=19.9; run(12);
   assert.ok(p.radio>=20); assert.equal(r.payoffs.bomb,2,'a stale ring cannot spend newly earned Radio');
@@ -95,7 +95,7 @@ test('air intercept and out-of-area ground do not buy passes; a released bomb su
   p.x=120; cast('m1',135,100); run(26); assert.equal(r.payoffs.bomb,1);
   run(335); cast('m1',118,100); run(26); assert.equal(r.payoffs.bomb,2);
   const target=dummy(118); run(6); assert.equal(activeWing(r),null); assert.equal(r.bombs.length,1);
-  run(44); near(target.hp,962); assert.equal(r.bombs.length,0);
+  run(44); near(target.hp,944); assert.equal(r.bombs.length,0);
 });
 
 test('a clean landing refreshes gun speed and cues only newly released drops; no dodge payout fills Radio',()=>{
@@ -121,6 +121,22 @@ test('two live guns can fund four precisely timed follow-ups from one full Radio
   run(61); assert.ok(!activeWing(r));
 });
 
+test('Flight can release seven funded follow-ups on 1.2 s beats; the opening counts toward the eight-pass limit',()=>{
+  const {r,p,dummy,cast,aim,run}=room(); dummy(102); p.radio=30; cast('r',102,100);
+  // Isolate the flight schedule. Ordinary Radio income is covered by the full-bank test above.
+  for (let pass=2;pass<=8;pass++) {
+    p.radio=20;
+    run(46);
+    assert.equal(grenadePreview(r,aim(100,108)).paid,false,'this grenade would land before the beat');
+    run(1,aim(100,108,{m1:true})); run(25);
+    assert.equal(r.wing.passes,pass); near(p.radio,0);
+  }
+  near(r.time,8.4);
+  // Hold price, time and target eligible so only the pass limit can reject another drop.
+  p.radio=20; r.wing.last=r.time-1.2;
+  assert.equal(dropReady(r,100,108,r.wing),false);
+});
+
 test('held grenades can spend the last 20 on empty ground; the aim ring accounts for an airborne interception',()=>{
   const {r,p,dummy,cast,aim,run}=room(); dummy(104); p.radio=50; cast('r',104,100); run(110);
   const held=aim(100,88,{m1:true}); assert.ok(grenadePreview(r,held).paid);
@@ -134,17 +150,17 @@ test('shot attention prefers the closer reachable firing post and never redirect
   const {r,p,cast,run,aim}=room(); const g=cast('m2',105,100), h=cast('m2',108,100);
   const e=r.spawnEnemy('walker',105.5,100,{state:'hunt'}); e.role='rusher'; e.atkCd=0; e.speed=0;
   g.fired=h.fired=r.time; run(1); assert.equal(e.postTarget,g); assert.ok(e.windupT>0);
-  r.damagePost(g,72); p.x=g.x; const hp=p.hp; run(36,aim()); near(p.hp,hp); near(h.hp,72);
+  r.damagePost(g,g.hp); p.x=g.x; const hp=p.hp; run(36,aim()); near(p.hp,hp); near(h.hp,120);
   h.fired=r.time; e.operatorLos=true; e.x=100; p.x=101; assert.equal(r.choosePost(e,1),null);
   e.operatorLos=false; assert.equal(r.choosePost(e,1),h); r.time+=2.01; assert.equal(r.choosePost(e,1),null);
-  r.addArea({kind:'fire',owner:'enemy',x:h.x,z:h.z,r:1,dps:32,life:1}); r.updateAreas(0.25); near(h.hp,64);
-  const bank=p.reserve; r.enemyBlast(h.x,h.z,1,0.1,65); r.updateAreas(0.11); assert.ok(!r.summons.includes(h)); near(p.reserve,bank);
+  r.addArea({kind:'fire',owner:'enemy',x:h.x,z:h.z,r:1,dps:32,life:1}); r.updateAreas(0.25); near(h.hp,112);
+  const bank=p.reserve; r.enemyBlast(h.x,h.z,1,0.1,113); r.updateAreas(0.11); assert.ok(!r.summons.includes(h)); near(p.reserve,bank);
 });
 
 test('full Reserve echoes damage without extra hardware or Radio, and ordinary gear hooks cannot fund a wing',()=>{
   const {r,p,cast,dummy,run}=room('summoner',{gear:{...gearStats(null),aspects:['primed','twinned','siphoning']}});
   assert.deepEqual([p.reserve,p.radio],[100,0]); const e=dummy(104); const g=r.castM2({aimX:102,aimZ:100}); assert.ok(g);
-  r.updateSummons(0.31); near(e.hp,1000-8*1.4); assert.equal(r.summons.length,1);
+  r.updateSummons(0.31); near(e.hp,1000-14*1.4); assert.equal(r.summons.length,1);
   r.consume(e); r.killEnemy(e); r.fillResource(); near(p.radio,0); assert.equal(r.payoffs.bomb,undefined);
   r.summons[0].t=dt; run(2); assert.equal(r.summons.length,0);
 });
@@ -233,9 +249,9 @@ test('loading an old Posted Watch preset preserves its new routing in the active
 test('a Husk can hit a live post; nearby hostile shots and floor hazards share the same destructible HP',()=>{
   const {r,p,cast,run}=room(); const gun=cast('m2',106,100); gun.fired=r.time;
   const e=r.spawnEnemy('walker',106.7,100,{state:'hunt'}); e.dmg=9; e.atkCd=0; e.hp=e.maxHp=1e5; e.speed=0; e.role='rusher';
-  run(60); assert.equal(gun.hp,63); near(p.hp,p.maxHp);
+  run(60); assert.equal(gun.hp,111); near(p.hp,p.maxHp);
   r.projectiles.push({owner:'enemy',kind:'spit',x:105,z:100,y:1,vx:10,vz:0,r:0.4,life:1,dmg:9});
-  r.updateProjectiles(0.1); assert.equal(gun.hp,54); e.dead=true;
+  r.updateProjectiles(0.1); assert.equal(gun.hp,102); e.dead=true;
   const bank=p.radio; gun.t=dt/2; run(1); near(p.radio,bank+1.5*dt); assert.equal(r.summons.length,0);
   run(10); near(p.radio,bank+1.5*dt);
 });
