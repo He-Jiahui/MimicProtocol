@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readFile } from 'node:fs/promises';
+import { ART, RAID_CARD_PATH } from '../src/render/fx-masks.js';
+import { TEXTURE_PATHS } from '../src/render/assets.js';
+import { SAMPLED_CUES } from '../src/ui/sound-assets.js';
 import { Scene } from '../src/render/scene.js';
 import { CAST } from '../src/render/cast-shapes.js';
 import { FX } from '../src/render/vfx.js';
@@ -82,7 +86,7 @@ test('wave clocks cancel at a notch, a dead hatching cyst or an arena reset, and
   B.e.hp = B.e.maxHp * 0.69;
   updateBoss(r, 0.01);
   assert.equal(B.portal, null);
-  assert.ok(frame()(CAST.veil).length);
+  assert.equal(frame()(CAST.nest).length,12);
   updateBoss(r, 3.05);
   assert.equal(addCount(r), 0);
   B.hatchT = 0;
@@ -248,7 +252,7 @@ test('a voltaic wake follows observed turns and vanishes with the shot; a rime b
   pump.atkAngle = 0;
   pump.aimVy = 0;
   rosterStrike(r, pump);
-  assert.ok(frame()(CAST.facet).length >= 3);
+  assert.equal(frame()(CAST.iceBolt).length,3);
 });
 test('the gravity lens needs a real pull from an equipped magnet; ineligible cargo and other levels stay dark', () => {
   const { r, p, frame } = room();
@@ -293,4 +297,27 @@ test('a movement cast leaves ribbons only behind the distance actually covered; 
   assert.equal(r.events.filter((e) => e.t === 'wardBreak').length, 1);
   assert.ok(frame()(CAST.facet).length > 0);
   assert.equal(p.shield, 0);
+});
+
+
+test('a live marker selects the packed cinder cell in flight and the impact sample on landing', async () => {
+  const q = room('summoner');
+  assert.ok(TEXTURE_PATHS.includes(RAID_CARD_PATH));
+  const webp = await readFile(new URL('../' + RAID_CARD_PATH, import.meta.url));
+  assert.equal(webp.toString('ascii', 8, 12), 'WEBP');
+  q.cast('m1');
+  const shell = q.r.projectiles.at(-1);
+  close(shell.T, .42); close(q.p.cd.m1, .62); close(shell.h, 3.2);
+  q.r.updateProjectiles(.15);
+  const before = [shell.x, shell.y, shell.z, shell.life, q.p.reserve, q.p.cd.m1];
+  const [body] = q.frame()(CAST.globule);
+  assert.equal(body[10], ART.cinder);
+  for (const [i,v] of before.slice(0,3).entries()) close(body[i], v);
+  assert.deepEqual([shell.x, shell.y, shell.z, shell.life, q.p.reserve, q.p.cd.m1], before);
+  q.r.updateProjectiles(.28);
+  const impact = q.r.events.find(e => e.t === 'explode');
+  assert.equal(impact.r, 3);
+  assert.ok(q.r.events.some(e => e.t === 'sfx' && SAMPLED_CUES[e.name]?.file.endsWith('/explosionCrunch_000.ogg')));
+  const cards = q.frame();
+  assert.equal(cards(CAST.globule).length, 0); assert.ok(cards(FX.flash).length);
 });

@@ -1,4 +1,4 @@
-// Sampled interface cues and synthesised world audio share one volume and distance curve.
+// Sampled raid and interface cues and their synth fallbacks share one volume and distance curve.
 import { assetBytes } from '../asset-source.js';
 import { SAMPLED_CUES } from './sound-assets.js';
 

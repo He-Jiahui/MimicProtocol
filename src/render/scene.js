@@ -1,5 +1,5 @@
 import { CAST } from './cast-shapes.js';
-import { drawCastArea, drawEncounterCast, drawOperatorCast, drawPostCast, drawSkillShot, hasCastCore, drawBeamCast, drawEnemyCast } from './skill-effects.js';
+import { drawCastArea, drawEncounterCast, drawOperatorCast, drawPostCast, drawSkillShot, drawBeamCast, drawEnemyCast } from './skill-effects.js';
 import { drawCabinDoor, parkedDoorFrame } from './cabin.js';
 import { cabinPoint, SEAT_BLEND } from '../sim/parked-cabin.js';
 import { WEAR, tailoredBody } from './wardrobe.js';
@@ -2287,13 +2287,7 @@ export class Scene {
       this.ring(f.x, f.z, 0.85, FRAGMENT_COL, 0.12, 0.92, 0, 0, 0);
       this.ring(f.x, f.z, 0.85, FRAGMENT_COL, 0.95 * pulse, 0.8, 0, Math.max(0.05, Math.PI * life), f.face);
     }
-    // Rounds and shells carry their own height.
     this.by = 0;
-    for (const pr of raid.projectiles) {
-      if (pr.kind === 'bullet' || (hasCastCore(pr) && Math.abs(pr.x-fx)<view && Math.abs(pr.z-fz)<view)) continue;
-      const y = pr.y ?? 1.2, s = (pr.size || 0.5) * 0.42;
-      this.box(pr.x, y, pr.z, s, s, s, 0, E, pr.col, 5, 0, SPHERE);
-    }
     if (raid.markers) for (const m of raid.markers) { onFloor(m.x, m.z); this.ring(m.x, m.z, m.r || 2, m.col || [0.3, 0.9, 1], 1.4 + 0.5 * Math.sin(t * 4), 0.88, 0.05); this.streak(m.x, 0, m.z, m.x, 8, m.z, 0.4, m.col || [0.3, 0.9, 1], 0.5); }
     this.by = 0;
     this.drawRoute(raid, t);
@@ -2344,8 +2338,8 @@ export class Scene {
         const trail=origin ? clamp(((pr.x-origin.x)*pr.vx+(pr.z-origin.z)*pr.vz)/l,0,1.8) : 0;
         if (trail>.001) this.streak(pr.x-pr.vx/l*trail,y-(pr.vy || 0)/l*trail,pr.z-pr.vz/l*trail,pr.x,y,pr.z,.07,col,5,FX.tracer);
       } else {
-        if (Math.abs(pr.x-fx)<view && Math.abs(pr.z-fz)<view) drawSkillShot(this,pr,this.shotTrails);
-        this.glow(pr.x, pr.y ?? 1.2, pr.z, pr.size || 0.5, col, 1.6);
+        // Keep the projectile body at distance; only the nearby wake needs extra cards.
+        drawSkillShot(this, pr, this.shotTrails, Math.abs(pr.x-fx)<view && Math.abs(pr.z-fz)<view);
         if (pr.owner === 'enemy') {
           // The warning ring under an enemy shot lies on the floor beneath it.
           onFloor(pr.x, pr.z); this.ring(pr.x, pr.z, 0.55, col, 1.6, 0.6, 0.3); this.by = 0;
@@ -2465,7 +2459,7 @@ export class Scene {
       Pt.x[i] += Pt.vx[i] * dt; Pt.y[i] += Pt.vy[i] * dt; Pt.z[i] += Pt.vz[i] * dt;
       if (Pt.y[i] < Pt.fl[i] + 0.05) { Pt.y[i] = Pt.fl[i] + 0.05; Pt.vy[i] *= -0.3; Pt.vx[i] *= 0.6; Pt.vz[i] *= 0.6; }
       const f = Pt.life[i] / Pt.max[i];
-      this.sprite(Pt.x[i], Pt.y[i], Pt.z[i], Pt.size[i] * (0.5 + f), Pt.r[i] * f * 2.2, Pt.g[i] * f * 2.2, Pt.b[i] * f * 2.2, 0);
+      this.sprite(Pt.x[i], Pt.y[i], Pt.z[i], Pt.size[i] * (0.5 + f), Pt.r[i] * f * 2.2, Pt.g[i] * f * 2.2, Pt.b[i] * f * 2.2, FX.fleck);
     }
     this.by = 0;
     this.fx.update(raid, dt);

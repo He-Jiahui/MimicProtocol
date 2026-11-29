@@ -36,14 +36,15 @@ test('cue loads are independent; pending, missing and undecodable samples retain
   assert.deepEqual(requests.sort(), [...files.keys()].sort());
   a.play('scan'); assert.equal(tones.length,2); assert.equal(a.samples.size,0);
   resolveLoads(); await setImmediate();
-  assert.deepEqual([...a.samples.keys()].sort(),['pickup','scan']);
+  assert.deepEqual([...a.samples.keys()].sort(),Object.keys(SAMPLED_CUES).filter(k => k !== 'open' && k !== 'item').sort());
   started.length = tones.length = noises.length = 0; a.ctx.currentTime++;
   a.play('scan',10); a.play('pickup');
   assert.deepEqual(started.map(n => n.buffer), [files.get(SAMPLED_CUES.scan.file),files.get(SAMPLED_CUES.pickup.file)]);
   assert.equal(started[0].output.output, a.master); assert.ok(started[0].output.gain.value < SAMPLED_CUES.scan.gain);
   assert.deepEqual(tones.map(v => [v[0],v[4]]),[[240,1500]],'one rising scan signature');
   a.play('open'); a.play('item'); a.play('shot');
-  assert.equal(started.length,2); assert.equal(noises.length,2); assert.equal(tones.length,6);
+  assert.equal(started.length,3); assert.deepEqual(started[2].buffer,files.get(SAMPLED_CUES.shot.file));
+  assert.equal(noises.length,1); assert.equal(tones.length,5);
 });
 
 const ctx = () => {

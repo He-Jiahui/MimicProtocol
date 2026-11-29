@@ -1,5 +1,6 @@
 // A cast borrows its footprint, contacts, floor and lifetime from the raid. These
 // functions only submit sprites; they never choose a hit, roll a die or start a timer.
+import { ART } from './fx-masks.js';
 import { CAST } from './cast-shapes.js';
 import { clamp, lerp } from '../core/math.js';
 import { BOSS_INTRO, BOSS_TRANSITION } from '../sim/boss.js';
@@ -14,8 +15,8 @@ const unit = (v) => clamp(v, 0, 1);
 function card(s, kind, x, y, z, r, col, gain, a = 0, b = 0, c = 0, d = 0) {
   s.sprite(x, y, z, r, col[0] * gain, col[1] * gain, col[2] * gain, kind, a, b, c, d);
 }
-function veil(s, x, y, z, r, height, col, gain, t) {
-  for (let i = 0; i < 12; i++) card(s, CAST.veil, x, y, z, r, col, gain, t, height, (i * tau) / 12, ((i + 1) * tau) / 12);
+function veil(s, x, y, z, r, height, col, gain, t, kind = CAST.veil) {
+  for (let i = 0; i < 12; i++) card(s, kind, x, y, z, r, col, gain, t, height, (i * tau) / 12, ((i + 1) * tau) / 12);
 }
 function quills(s, x, y, z, r, col, gain, phase, n, height, angle = 0, half = Math.PI) {
   for (let i = 0; i < n; i++) {
@@ -46,7 +47,7 @@ export function drawEncounterCast(s, B, t) {
     if (!arrival && B.phase === 2) {
       // The nest seals inward; on the roost a stack of wind rings climbs instead.
       if (!B.roof) {
-        veil(s, e.x, y, e.z, r * (1 - 0.5 * f), 2.8 * lift, col, gain * 1.4, t);
+        veil(s, e.x, y, e.z, r * (1 - 0.5 * f), 2.8 * lift, col, gain * 1.4, t, CAST.nest);
       } else {
         for (let i = 0; i < 3; i++) {
           const u = (f + i / 3) % 1;
@@ -276,17 +277,18 @@ export function drawPostCast(s, post, col, t) {
   if (age >= 0 && age < 0.22) card(s, CAST.seal, post.x, 0.1, post.z, 1.05, col, 1.55 * (1 - age / 0.22), age, post.face);
 }
 
-export const hasCastCore = (p) => p.cast === 'cinder' || p.cast === 'ichor' || p.cast === 'marker';
+const straightShots = new Set(['spit', 'tox', 'indexRound', 'pin', 'stylus']);
 
 // Lob paths are analytic, so even a low frame rate samples the true arc. For a
 // steering shot keep a short history of OBSERVED centres, never a predicted target.
-export function drawSkillShot(s, p, trails) {
+export function drawSkillShot(s, p, trails, detailed = true) {
   const { x, z, col } = p,
     y = p.y ?? 1.2;
   if (p.kind === 'lob' && p.cast) {
     const f = unit(1 - p.life / p.T),
       fire = p.cast === 'cinder' || p.cast === 'marker';
-    if (hasCastCore(p)) card(s, CAST.globule, x, y, z, p.size * (0.75 + 0.26 * f), col, 1.7, f, p.id, fire ? 1 : 0);
+    card(s, CAST.globule, x, y, z, p.size * (0.75 + 0.26 * f), col, 1.7, f, p.id, fire ? ART.cinder : ART.shell);
+    if (!detailed) return;
     let xx = x,
       yy = y,
       zz = z;
@@ -304,6 +306,8 @@ export function drawSkillShot(s, p, trails) {
       if (!u) break;
     }
   } else if (p.seek) {
+    card(s, CAST.horizon, x, y, z, 0.62, col, 1.6, 0.6);
+    if (!detailed) return;
     let path = trails.get(p);
     if (!path) {
       path = [];
@@ -325,8 +329,7 @@ export function drawSkillShot(s, p, trails) {
       if ((path.length - i) % 2 === 0) card(s, CAST.horizon, q.x, q.y, q.z, 0.12 + 0.17 * u, col, 0.9 * u, 0);
       head = q;
     }
-    card(s, CAST.horizon, x, y, z, 0.62, col, 1.6, 0.6);
-  } else if (p.kind === 'spit' || p.kind === 'tox' || p.kind === 'indexRound' || p.kind === 'pin' || p.kind === 'stylus') {
+  } else if (straightShots.has(p.kind)) {
     // Straight-shot accents straddle the live body; the reach does not imply a second hit.
     const len = Math.hypot(p.vx, p.vy || 0, p.vz) || 1,
       dx = p.vx / len,
@@ -334,6 +337,10 @@ export function drawSkillShot(s, p, trails) {
       dz = p.vz / len;
     const cold = p.src?.kind === 'rimepump',
       dart = cold || p.kind === 'pin' || p.kind === 'indexRound' || p.kind === 'stylus';
+    if (!dart) {
+      card(s, CAST.globule, x, y, z, p.size * 0.62, col, 1.38, 0, p.id, ART.shell);
+      if (!detailed) return;
+    }
     const reach = cold ? 0.65 : dart ? 0.39 : 0.43;
     s.streak(
       x - dx * reach,
@@ -345,8 +352,9 @@ export function drawSkillShot(s, p, trails) {
       cold ? 0.34 : dart ? 0.14 : 0.27,
       col,
       2,
-      dart ? CAST.facet : CAST.flux
+      cold ? CAST.iceBolt : dart ? CAST.facet : CAST.flux
     );
+    if (!detailed) return;
     if (cold) {
       const from = trails.get(p);
       if (!from) trails.set(p, { x, y, z });
@@ -365,7 +373,9 @@ export function drawSkillShot(s, p, trails) {
     }
     if (cold)
       for (const side of [-1, 1])
-        s.streak(x - dx * 0.55 + dz * side * 0.22, y - 0.12, z - dz * 0.55 - dx * side * 0.22, x, y, z, 0.13, col, 1.35, CAST.facet);
+        s.streak(x - dx * 0.55 + dz * side * 0.22, y - 0.12, z - dz * 0.55 - dx * side * 0.22, x, y, z, 0.13, col, 1.35, CAST.iceBolt);
+  } else {
+    card(s, CAST.globule, x, y, z, (p.size ?? 0.5) * 0.62, col, 1.38, 0, p.id ?? 0, ART.shell);
   }
 }
 

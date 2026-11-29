@@ -1,6 +1,6 @@
 // Texture loading and generated atlases. Surface textures and the sky panorama are
 // credited in assets/CREDITS.md; the sign atlas is drawn here.
-import { MASK_NAMES } from './fx-masks.js';
+import { MASK_NAMES, RAID_CARD_PATH } from './fx-masks.js';
 import { bitmap as image } from '../asset-source.js';
 
 export const MATERIALS = ['asphalt', 'pavement', 'brick', 'plaster', 'facade', 'metal', 'cobble'];
@@ -23,8 +23,13 @@ const scenePaths = SCENE_MATERIALS.flatMap(name => ['color', 'nr'].map(kind =>
 // crowns seen from above, a shrub and its top, a grass tuft, seeding blades and the tuft from above.
 export const FOLIAGE_PATHS = ['tree-a', 'tree-b', 'crown-a', 'crown-b', 'shrub', 'shrub-top', 'tuft', 'blades', 'tuft-top'].map(name => `${MATERIAL_BASE}vegetation/${name}.webp`);
 export const FX_PATHS = MASK_NAMES.map(name => `assets/fx/${name}.webp`);
-export const loadEffectMasks = (device, compact) => loadPairs(device, FX_PATHS, compact ? 256 : 512, 'rgba8unorm', true, 'effect masks');
-export const TEXTURE_PATHS = [...MATERIALS.flatMap(name => materialPaths(MATERIAL_BASE, name)), SKY_PATH, ...detailPaths, ...scenePaths, ...FOLIAGE_PATHS, ...FX_PATHS];
+export async function loadEffectMasks(device, compact) {
+  // Publish the six original layers even if the optional static sheet is missing.
+  const cards = await image(RAID_CARD_PATH).catch(error => { console.warn('Raid cards unavailable:', error.message); return null; });
+  try { return await loadPairs(device, FX_PATHS, compact ? 256 : 512, 'rgba8unorm', true, 'effect masks', cards); }
+  finally { cards?.close(); }
+}
+export const TEXTURE_PATHS = [...MATERIALS.flatMap(name => materialPaths(MATERIAL_BASE, name)), SKY_PATH, ...detailPaths, ...scenePaths, ...FOLIAGE_PATHS, ...FX_PATHS, RAID_CARD_PATH];
 
 const mipCount = (w, h) => Math.floor(Math.log2(Math.max(w, h))) + 1;
 
@@ -70,8 +75,8 @@ export const loadSceneMaterials = (device, size) => loadPairs(device, scenePaths
 // Cutouts keep premultiplied display-space colour, so filtering across a leaf edge cannot darken it.
 export const loadFoliage = (device, compact) => loadPairs(device, FOLIAGE_PATHS, compact ? 512 : 1024, 'rgba8unorm', true);
 
-async function loadPairs(device, paths, size, format = 'rgba8unorm', premultiplied = false, label = '') {
-  const texture = device.createTexture({ label, size: [size, size, paths.length], format,
+async function loadPairs(device, paths, size, format = 'rgba8unorm', premultiplied = false, label = '', lastLayer = null) {
+  const texture = device.createTexture({ label, size: [size, size, paths.length + (lastLayer ? 1 : 0)], format,
     mipLevelCount: mipCount(size, size), usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT });
   try {
     for (const [layer, path] of paths.entries()) {
@@ -79,6 +84,7 @@ async function loadPairs(device, paths, size, format = 'rgba8unorm', premultipli
       uploadMips(device, texture, source, size, size, layer, premultiplied);
       source.close();
     }
+    if (lastLayer) uploadMips(device, texture, lastLayer, size, size, paths.length, premultiplied);
     return texture;
   } catch (error) { texture.destroy(); throw error; }
 }
