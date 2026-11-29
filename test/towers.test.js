@@ -245,7 +245,7 @@ import { floorGrade, rollGear } from '../src/sim/loot.js';
 import { Rng } from '../src/core/rng.js';
 import { ELITE_CLIMB } from '../src/sim/raid.js';
 import { jumpStorey, stackSpot, stackCell, rideLift, updateStacks } from '../src/sim/stacks.js';
-import { OPS, CONTRACTS, STACK_SECTOR, ensureOps, acceptContract, opsForRaid, commitOrders, eligible, SECTORS } from '../src/sim/contracts.js';
+import { scanMarkHint, OPS, CONTRACTS, STACK_SECTOR, ensureOps, acceptContract, opsForRaid, commitOrders, eligible, SECTORS } from '../src/sim/contracts.js';
 import { ENEMIES, ELITE_KINDS } from '../src/sim/data.js';
 import { INDOOR_KINDS } from '../src/sim/events.js';
 import { JOB, JOB_NAMES, jobOf } from '../src/sim/jobs.js';
@@ -504,7 +504,7 @@ test('the exchange holds events and a field job of its own, worked on the storey
   assert.equal(lj.state, 'failed');
 });
 
-test('a hub contract sends the operator up a tower; it counts only on the storey of each mark and commits on extraction', () => {
+test('a hub contract sends the operator up a tower; it counts only on the storey of each mark and pays even on death', () => {
   assert.equal(SECTORS[STACK_SECTOR].name, 'Arcology Heights');
   const C = CONTRACTS.stack;
   assert.equal(C.need, CONTRACTS.survey.need); assert.equal(C.cash, CONTRACTS.sensor.cash); assert.equal(C.samples, CONTRACTS.sensor.samples);
@@ -523,30 +523,24 @@ test('a hub contract sends the operator up a tower; it counts only on the storey
   // From the street under a mark, and from the wrong storey, a pulse does not reach it.
   const first = marks[0];
   p.x = first.x; p.z = first.z; raid.world.place(p); assert.equal(p.fy, 0);
+  assert.equal(scanMarkHint(raid), null);
   raid.doScan(); assert.equal(order.gained, 0, 'not from the street floor');
   for (const m of marks) {
     const tw = core.towers[m.tower];
     p.x = tw.layers[0].anchor.x; p.z = tw.layers[0].anchor.z; raid.world.place(p); stepRaid(raid, dt, idle);
     assert.ok(jumpStorey(raid, m.storey)); p.cd.scan = 0;
     assert.ok(Math.hypot(p.x - m.x, p.z - m.z) <= OPS.SURVEY_R);
+    stepRaid(raid, dt, idle);
+    assert.equal(scanMarkHint(raid).source, 'Stack mark in range. Press C to scan.');
+    assert.equal(scanMarkHint(raid).touch, 'Stack mark in range. Tap Scan.');
     raid.doScan(); assert.ok(m.done, `mark at +${m.y} m`);
+    assert.equal(scanMarkHint(raid), null);
   }
   assert.equal(order.gained, 3); assert.ok(raid.extractUnlocked, 'a finished contract clears extraction as the others do');
-  // Only an extraction commits it; a death adds nothing.
-  raid.finish('dead');
-  const mine = (l) => say(l.title).startsWith('Sound the stacks of Arcology Heights');
-  const lost = commitOrders(prof, raid.result).find(mine);
-  assert.ok(!lost.done && prof.ops.active.some((c) => c.type === 'stack' && c.have === 0));
-  const again = new Raid({ world: core, seed: 6, mode: 'raid', ...opsForRaid(prof) });
-  again.noLethal = true;
-  for (const m of again.ops.marks.filter((q) => q.kind === 'stack')) {
-    const tw = core.towers[m.tower], q = again.player;
-    q.x = tw.layers[0].anchor.x; q.z = tw.layers[0].anchor.z; again.world.place(q); stepRaid(again, dt, idle);
-    jumpStorey(again, m.storey); q.cd.scan = 0; again.doScan();
-  }
   const cash = prof.cash, samples = prof.samples;
-  again.finish('extracted');
-  const line = commitOrders(prof, again.result).find(mine);
+  raid.finish('dead');
+  assert.equal(raid.result.orders.find(o => o.type === 'stack').gained, 3);
+  const line = commitOrders(prof, raid.result).find(l => say(l.title).startsWith('Sound the stacks of Arcology Heights'));
   assert.ok(line.done && line.kept); assert.equal(prof.cash - cash, Math.round(C.cash * 1)); assert.equal(prof.samples - samples, C.samples);
   assert.ok(!prof.ops.active.some((c) => c.type === 'stack'));
 });

@@ -1,5 +1,5 @@
 // Hub contracts and sector states (doc 21, scaled by doc 64): the board, what a raid does
-// with the contracts it carries, what an extraction commits and a death loses, the gate on
+// with the contracts it carries, which work survives a raid ending, the gate on
 // the lair, and what each Intel level changes in the next raid.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -7,11 +7,11 @@ import { generateWorld } from '../src/sim/world.js';
 import { Raid, stepRaid } from '../src/sim/raid.js';
 import * as P from '../src/sim/profile.js';
 import {
-  SECTORS, OPS, CONTRACTS, LAIR_SECTOR, ensureOps, eligible, refreshBoard, acceptContract, abandonContract, opsForRaid, commitOrders,
-  sectorEffects, orderLines, orderTargets, carried, heldCount, securedCount,
+  SECTORS, OPS, CONTRACTS, LAIR_SECTOR, ensureOps, eligible, refreshBoard, acceptContract, abandonContract, opsForRaid,
+  sectorEffects, scanMarkHint, orderLines, orderTargets, carried, heldCount, securedCount,
 } from '../src/sim/contracts.js';
 import { routeTargets } from '../src/sim/route.js';
-import { SCAN_COOLDOWN } from '../src/sim/data.js';
+import { AUTO_CAP, SCAN_COOLDOWN } from '../src/sim/data.js';
 
 const city = generateWorld(20261125), DT = 1 / 60;
 const idle = { mx: 0, mz: 0, aimX: 0, aimZ: 0, m1: false, m2: false, dodge: false, ult: false, scan: false, interact: false, quick1: false };
@@ -78,6 +78,65 @@ test('survey: three marks in the sector, each taken by a Scan Pulse within 12 m;
   assert.deepEqual(res.orders, [{ id: 't-survey', type: 'survey', sector: 0, gained: 3, tried: 3 }]);
 });
 
+test('an undone Survey mark shows the Scan hint through cooldown and yields to a Sensor Probe', () => {
+  const raid = quiet({ orders: [order('survey', 0, 1), order('sensor', 1, 1)] });
+  const [mark, node] = raid.ops.marks, p = raid.player;
+  p.cd.scan = 5;
+  p.x = mark.x + OPS.SURVEY_R; p.z = mark.z;
+  assert.equal(scanMarkHint(raid).source, 'Survey mark in range. Press C to scan.');
+  assert.equal(scanMarkHint(raid).touch, 'Survey mark in range. Tap Scan.');
+  p.x += 0.01;
+  assert.equal(scanMarkHint(raid), null);
+  p.x = node.x; p.z = node.z;
+  mark.x = node.x; mark.z = node.z;
+  run(raid, 0.1);
+  assert.match(raid.prompt.label, /Sensor Probe/);
+  assert.equal(scanMarkHint(raid), null);
+  p.x += 5;
+  run(raid, 0.1);
+  assert.ok(scanMarkHint(raid));
+  p.cd.scan = 0; raid.doScan();
+  assert.equal(scanMarkHint(raid), null);
+});
+
+test('a pulse rolls once for overlapping Survey marks and fits the answering wave under the horde cap', () => {
+  for (const [answers, room] of [[true, 10], [true, 2], [true, 0], [false, 10]]) {
+    const raid = quiet({ orders: [order('survey', 0, 2)] }), p = raid.player;
+    const [a, b] = raid.ops.marks;
+    b.x = a.x; b.z = a.z;
+    let rolls = 0;
+    const chance = raid.rSpawn.chance.bind(raid.rSpawn);
+    raid.rSpawn.chance = odds => {
+      if (odds !== 1 / 3) return chance(odds);
+      rolls++; return answers;
+    };
+    const waves = [], spawn = raid.spawnWave.bind(raid);
+    raid.spawnWave = (n, opts) => {
+      assert.deepEqual(opts, { near: a, rmin: 16, rmax: 26 });
+      const pack = spawn(n, opts); waves.push(pack);
+      return pack;
+    };
+    raid.aliveHostile = AUTO_CAP - room;
+    const clocks = [raid.waveN, raid.waveT, raid.surgeT];
+    p.x = a.x + OPS.SURVEY_R + 1; p.z = a.z;
+    assert.ok(raid.doScan());
+    p.x = a.x;
+    assert.equal(raid.doScan(), false);
+    assert.equal(rolls, 0); assert.ok(!a.done && !b.done);
+    p.cd.scan = 0; assert.ok(raid.doScan());
+    assert.ok(a.done && b.done);
+    p.cd.scan = 0; assert.ok(raid.doScan());
+    assert.equal(rolls, 1);
+    const expected = answers ? Math.min(room, OPS.SENSOR_WAVE) : 0;
+    assert.deepEqual(waves.map(pack => pack.length), expected ? [expected] : []);
+    assert.ok(waves.flat().every(e => e.state === 'hunt'));
+    assert.equal(raid.aliveHostile, AUTO_CAP - room + expected);
+    assert.equal(raid.events.filter(e => e.t === 'sfx' && e.name === 'wave').length, expected ? 1 : 0);
+    assert.deepEqual([raid.waveN, raid.waveT, raid.surgeT], clocks);
+    assert.ok(!raid.events.some(e => e.t === 'wave'));
+  }
+});
+
 test('sensor: two probes in the pack, 20 s at a node with a wave at the half, nothing without a probe', () => {
   const raid = quiet({ orders: [order('sensor', 1)] }), p = raid.player, nodes = raid.ops.marks;
   assert.equal(nodes.length, 2);
@@ -122,6 +181,20 @@ test('purge and hunt: a marked brood wakes when approached; elites count only in
   assert.equal(orderLines(raid)[1].have, 3);
 });
 
+test('clearing the last marked brood just before death pays the Purge contract', () => {
+  const profile = P.newProfile();
+  profile.ops.active = [{ id: 'brood', type: 'purge', sector: 2, have: 1, need: 2 }];
+  const raid = quiet(opsForRaid(profile)), [mark] = raid.ops.marks;
+  raid.player.x = mark.x; raid.player.z = mark.z;
+  run(raid, 0.1);
+  for (const enemy of raid.enemies.filter(e => e.group === mark.g)) raid.killEnemy(enemy);
+  const stash = profile.stash.length;
+  const d = P.applyRaidResult(profile, out(raid, 'dead'));
+  assert.ok(d.ops[0].kept && d.ops[0].done);
+  assert.equal(profile.stash.length, stash + 1);
+  assert.equal(profile.ops.sectors[2], 3);
+});
+
 test('deliver: cells wait in the sector\'s containers with one spare, ride as cargo, and are Command\'s on the way out', () => {
   const raid = quiet({ orders: [order('deliver', 1)] }), p = raid.player;
   const holds = city.containers.filter((c) => raid.cont[c.id].cell);
@@ -141,27 +214,41 @@ test('deliver: cells wait in the sector\'s containers with one spare, ride as ca
   assert.equal(orderTargets(known).filter((t) => t.kind === 'cell').length, 4);
   const nearestCell = routeTargets(known).find(t => t.kind === 'cell');
   assert.equal(known.route.orders.get('t-deliver').target.id, nearestCell.id);
-  // Dying with them: nothing counted, and no cell for a drone to lift.
-  const lost = quiet({ orders: [order('deliver', 1)] });
+  // Carrying enough completes the contract even on death. Command cells never enter a drone lift.
+  const profile = P.newProfile();
+  const lost = quiet(opsForRaid(profile));
   for (const c of city.containers.filter((k) => lost.cont[k.id].cell)) { lost.openContainer(c, lost.cont[c.id]); for (const it of lost.cont[c.id].items.filter((i) => i.key)) lost.addInv(it); }
   const dead = out(lost, 'dead');
-  assert.equal(dead.orders[0].gained, 0);
+  assert.equal(dead.orders.find(o => o.type === 'deliver').gained, 3);
+  assert.deepEqual(dead.inv, []);
   assert.ok(!dead.cargo.some((i) => i.key));
+  const cash = profile.cash;
+  P.applyRaidResult(profile, dead);
+  assert.equal(profile.cash - cash, CONTRACTS.deliver.cash);
+  assert.equal(profile.ops.lair, false, 'cells alone cannot power the gate');
 });
 
-test('commit: only an extraction counts; a finished contract pays, raises the sector and leaves the board', () => {
+test('commit: extraction banks partial work, and a later raid can finish and pay on death', () => {
   const p = P.newProfile(), O = p.ops, survey = O.active.find((c) => c.type === 'survey');
-  p.tutorial.done = true;
-  const base = { mode: 'raid', tier: 2, classId: 'rifleman', value: 0, bonus: 0, contractPay: 0, bossCash: 0, credits: 0, creditCash: 0, penalty: 0, inv: [], cargo: [], samples: 0, cores: 0, kills: 0, elites: 0, civKills: 0, bossKilled: false, taken: 0, pack: null, packOut: null, classXp: { gain: 0 }, jobs: [], contracts: [], zmax: 1, nl: 0, clock: 19, seconds: 60 };
   const cash = p.cash, samples = p.samples;
-  let d = P.applyRaidResult(p, { ...base, outcome: 'dead', orders: [{ id: survey.id, gained: 0, tried: 3 }] });
+  function scanAndFinish(count, outcome) {
+    const raid = quiet({ ...opsForRaid(p), tier: 2 });
+    for (const m of raid.ops.marks.slice(0, count)) {
+      raid.player.x = m.x; raid.player.z = m.z; raid.player.cd.scan = 0; raid.doScan();
+    }
+    return out(raid, outcome);
+  }
+  const lost = scanAndFinish(2, 'dead');
+  assert.equal(lost.orders[0].gained, 0); assert.equal(lost.orders[0].tried, 2);
+  assert.equal(P.applyRaidResult(p, lost).ops[0].kept, false);
   assert.equal(survey.have, 0); assert.equal(O.sectors[0], 0);
-  assert.equal(d.ops[0].kept, false);
-  d = P.applyRaidResult(p, { ...base, outcome: 'extracted', orders: [{ id: survey.id, gained: 2 }] });
-  assert.equal(survey.have, 2, 'progress is kept between raids');
-  assert.equal(O.sectors[0], 0);
-  p.seq++;
-  d = P.applyRaidResult(p, { ...base, outcome: 'extracted', orders: [{ id: survey.id, gained: 1 }] });
+  const partial = scanAndFinish(2, 'extracted');
+  assert.equal(partial.orders[0].gained, 2);
+  assert.ok(P.applyRaidResult(p, partial).ops[0].kept);
+  assert.equal(survey.have, 2); assert.ok(O.active.includes(survey));
+  const last = scanAndFinish(1, 'dead');
+  assert.equal(last.orders[0].gained, 1);
+  const d = P.applyRaidResult(p, last);
   assert.equal(O.sectors[0], 1);
   assert.ok(!O.active.includes(survey));
   assert.equal(p.cash - cash, Math.round(250 * 1.15), 'paid at the tier it was finished on');
@@ -173,7 +260,7 @@ test('commit: only an extraction counts; a finished contract pays, raises the se
   assert.equal(sectorEffects(p)[0].effects.length, 1);
 });
 
-test('gate: the lair stays dark until Old Town is surveyed and three cells are home; then the Matron is the pinned work', () => {
+test('gate: the lair stays dark until Old Town is surveyed and the Power Cell contract is complete; then the Matron is the pinned work', () => {
   const p = P.newProfile(), O = p.ops;
   assert.equal(opsForRaid(p).lair, false);
   const dark = quiet({ ...opsForRaid(p) }), gate = city.pois.find((q) => q.type === 'boss');
@@ -182,10 +269,20 @@ test('gate: the lair stays dark until Old Town is surveyed and three cells are h
   assert.equal(dark.boss, null, 'finding it does not wake her');
   assert.equal(dark.prompt.ok, false);
   assert.match(dark.prompt.label.source || dark.prompt.label, /three Null Spindles/);
-  const deliver = O.active.find((c) => c.type === 'deliver'), survey = O.active.find((c) => c.type === 'survey');
-  commitOrders(p, { outcome: 'extracted', tier: 1, orders: [{ id: deliver.id, gained: 3 }] });
-  assert.equal(O.lair, false, 'cells alone are not enough');
-  const lines = commitOrders(p, { outcome: 'extracted', tier: 1, orders: [{ id: survey.id, gained: 3 }] });
+  for (const mark of dark.ops.marks) {
+    dark.player.x = mark.x; dark.player.z = mark.z; dark.player.cd.scan = 0; dark.doScan();
+  }
+  for (const c of city.containers.filter(c => dark.cont[c.id].cell)) {
+    dark.openContainer(c, dark.cont[c.id]);
+    for (const it of dark.cont[c.id].items.filter(i => i.key === 'cell')) dark.addInv(it);
+  }
+  assert.equal(O.lair, false);
+  const curfew = out(dark, 'curfew');
+  assert.deepEqual(curfew.orders.map(o => o.gained), [3, 3]);
+  assert.ok(!curfew.cargo.some(i => i.key));
+  const lines = P.applyRaidResult(p, curfew).ops;
+  assert.ok(lines.every(l => l.done && l.kept));
+  assert.ok(!p.stash.some(i => i.key === 'cell'));
   assert.equal(O.lair, true);
   assert.ok(lines.some((l) => /Reliquary gate/.test(l.title.source || l.title)));
   assert.deepEqual(O.active.filter((c) => c.pinned).map((c) => c.type), ['boss']);
@@ -195,11 +292,18 @@ test('gate: the lair stays dark until Old Town is surveyed and three cells are h
   open.player.x = gate.x; open.player.z = gate.z;
   run(open, 3.3, { ...idle, interact: true });
   assert.ok(open.boss && open.boss.active);
-  // Her death, carried home, secures the quarter.
-  const boss = O.active.find((c) => c.type === 'boss');
-  open.bossKilled = true; run(open, 0.1);
-  assert.equal(orderLines(open).find((l) => l.type === 'boss').have, 1);
-  commitOrders(p, { outcome: 'extracted', tier: 1, orders: [{ id: boss.id, gained: 1 }] });
+  // The confirmed kill pays even if the operator dies before the next simulation tick.
+  const cash = p.cash, samples = p.samples, cores = p.cores;
+  open.killEnemy(open.boss.e);
+  open.samples = 4; open.cores = 2;
+  const dead = out(open, 'dead');
+  assert.equal(dead.orders.find(o => o.type === 'boss').gained, 1);
+  const debrief = P.applyRaidResult(p, dead);
+  assert.equal(debrief.bossCash, 500);
+  assert.equal(p.cash - cash, 500);
+  assert.equal(p.samples - samples, CONTRACTS.boss.samples);
+  assert.equal(p.cores, cores);
+  assert.ok(!O.active.some(c => c.type === 'boss'));
   assert.equal(O.sectors[LAIR_SECTOR], 3);
   assert.equal(securedCount(p), 1);
   assert.ok(!eligible(p).some((c) => c.type === 'purge' && c.sector === LAIR_SECTOR));

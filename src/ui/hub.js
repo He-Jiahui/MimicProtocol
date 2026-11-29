@@ -345,7 +345,7 @@ function pinnedLine(p) {
   return c ? `${t('Contract')}: ${t(contractTitle(c))} · ${c.have}/${c.need}` : t('Relay has contracts on the board.');
 }
 function contractRow(p, c, held) {
-  return `<div class="opRow${c.pinned ? ' pinned' : held ? ' held' : ''}"><div class="ot"><b>${t(contractTitle(c))}</b><small>${t(contractTask(c))} ${t('Counts when you extract.')}</small>
+  return `<div class="opRow${c.pinned ? ' pinned' : held ? ' held' : ''}"><div class="ot"><b>${t(contractTitle(c))}</b><small>${t(contractTask(c))} ${t('Finished contracts pay even if you die. Extract to keep partial progress.')}</small>
       ${held ? `<div class="jm"><i style="width:${Math.round(100 * c.have / c.need)}%"></i></div>` : ''}</div>
     <div class="op">${held ? `${c.have}/${c.need}` : ''}<small>${rewardParts(c, p.tier).map((x) => t(x)).join(' · ')}</small>
       ${c.pinned ? `<small>${t('pinned by Command')}</small>` : held ? `<button class="small" data-act="abandon" data-id="${c.id}">${t('ABANDON')}</button>` : `<button class="small primary" data-act="accept" data-id="${c.id}" ${heldCount(p) >= OPS.HOLD ? 'disabled' : ''}>${t('ACCEPT')}</button>`}</div></div>`;
@@ -444,7 +444,7 @@ function stationBody(game, id) {
           <h3 class="sub">${t('KIT CONDITION')}</h3>${kitCondition(p)}
           <h3 class="sub">${t('CONTRACTS HELD')}</h3>${ensureOps(p).active.map((c) => statLine(contractTitle(c), `${c.have}/${c.need}`)).join('') || `<div class="empty">${t('No contract held.')}</div>`}
           <h3 class="sub">${t('SECTOR INTEL')}</h3>${sectorEffects(p).map((S) => statLine(S.name, t(S.intel))).join('')}
-          ${ensureOps(p).lair ? '' : `<div class="empty" style="margin-top:6px">${t('Survey Old Town and bank three Power Cells to speed the Threefold Return. The inner seal still needs fittings or a spindle fix.')}</div>`}
+          ${ensureOps(p).lair ? '' : `<div class="empty" style="margin-top:6px">${t('Survey Old Town and collect three Power Cells to speed the Threefold Return. The inner seal still needs fittings or a spindle fix.')}</div>`}
           <div class="acts"><button class="primary deploy${ready ? ' pulse' : ''}" data-act="deploy" ${ready ? '' : 'disabled'}>${t('DEPLOY')}</button></div>
           <div class="empty" style="margin-top:7px">${t(ready ? 'Or walk onto the Deployment Lift and hold the interact key.' : 'Finish the checklist to unlock the first raid.')}</div>`);
     }
@@ -838,6 +838,13 @@ function classXpLines(d, line) {
     ${up ? `<div class="statline"><span style="color:#ffc23d">${t('Level {level} reached', { level: x.to })}</span><span>${x.max ? t('Level {level} (max)', { level: x.to }) : `${x.xp}/${x.need}`}</span></div>` : ''}`;
 }
 
+function operationResult(o) {
+  if (o.done) return [t('done'), ...(o.reward || []).map(part => t(part))].join(' · ');
+  if (!o.kept && o.tried) return t('Partial progress lost: {have}/{need} banked', o);
+  const progress = `${o.have}/${o.need}`;
+  return o.gained ? `+${o.gained} · ${progress}` : progress;
+}
+
 export function showDebrief(game, d) {
   const p = game.profile;
   const win = d.outcome === 'extracted', tut = d.mode === 'tutorial';
@@ -861,7 +868,7 @@ export function showDebrief(game, d) {
       ${d.contracts.map((c) => line(t('Contract: {name}', { name: t(c.label) }), t(c.done ? (win ? 'paid' : 'forfeit') : 'not done'), c.done && win ? '#6fe08a' : '#98adb3')).join('')}
       ${win && d.contractPay ? line('Contract payouts', `+${d.contractPay}¤`, '#6fe08a') : ''}
       ${(d.jobs || []).map((j) => line(t('Job: {name}', { name: t(j.name) }), j.failed ? t('failed') : '★'.repeat(j.stars) + '☆'.repeat(3 - j.stars), j.failed ? '#98adb3' : '#ffd76a')).join('')}
-      ${(d.ops || []).map((o) => line(t('Operation: {title}', { title: t(o.title) }), o.done ? `${t('done')} · ${(o.reward || []).map((x) => t(x)).join(' · ')}` : o.kept ? (o.gained ? `+${o.gained} · ${o.have}/${o.need}` : `${o.have}/${o.need}`) : t('not counted: no extraction'), o.done ? '#6fe08a' : o.kept && o.gained ? '#9fe8ff' : '#98adb3')).join('')}
+      ${(d.ops || []).map(o => line(t('Operation: {title}', { title: t(o.title) }), operationResult(o), o.done ? '#6fe08a' : o.gained ? '#9fe8ff' : '#98adb3')).join('')}
       ${win && d.exit ? line('Left by', t(d.exit), '#6fe08a') : ''}
       ${d.bossCash ? line('Matron bounty', `+${d.bossCash}¤`, '#6fe08a') : ''}
       ${d.penalty ? line(`${t('Civilian penalty')} (${d.civKills})`, `-${d.penalty}¤`, '#e0453f') : ''}

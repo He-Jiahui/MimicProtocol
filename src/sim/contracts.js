@@ -1,8 +1,8 @@
 // Hub contracts and sector states (doc 21), scaled to the one district (doc 64). The 500 m
 // district is five sectors, its five quarters. Each has an Intel level from 0 to 3 that is
 // fixed when a raid is generated and changes what that raid is like. Contracts taken at the
-// hub span raids: their progress counts only when the operator extracts, and a death loses
-// what that raid added. The pinned work restores Command power to the
+// hub span raids. Finished contracts pay on any ending. Extraction also banks partial work.
+// The pinned work restores Command power to the
 // Reliquary. Finding the hidden entrance itself is per-raid work (nest.js).
 //
 // Pure data and rules. The first half is the profile's side (board, accept, commit); the
@@ -13,7 +13,7 @@ import { Rng } from '../core/rng.js';
 import { dist } from '../core/math.js';
 import { ZONES, AUTO_CAP } from './data.js';
 import { rollGear } from './loot.js';
-import { message } from '../i18n/index.js';
+import { controlHint, message } from '../i18n/index.js';
 import { present } from './towers.js';
 
 export const SECTORS = [
@@ -37,7 +37,7 @@ export const CONTRACTS = {
   sensor: { title: 'Instrument {sector}', task: 'Set Sensor Probes on the marked nodes in {sector}: 20 s each, loud, and a wave answers.', need: 2, cash: 400, samples: 2, intel: 2 },
   purge: { stars: 3, title: 'Purge {sector}', task: 'Destroy the marked broods in {sector}.', need: 2, samples: 3, gear: 1, intel: 3 },
   hunt: { stars: 3, title: 'Hunt in {sector}', task: 'Kill elites in {sector}.', need: 3, cash: 350, gear: 0 },
-  deliver: { title: 'Power for the Reliquary gate', task: 'Bring Power Cells home from containers in {sector}.', need: 3, cash: 400, pinned: true },
+  deliver: { title: 'Power for the Reliquary gate', task: 'Carry Power Cells from containers in {sector}.', need: 3, cash: 400, pinned: true },
   boss: { stars: 3, title: 'The Matron of Hollows', task: 'Kill her in the Reliquary works.', need: 1, samples: 2, intel: 3, pinned: true },
   // Stack survey (towers.js): go up a mall tower and scan beside the marks on its floors. The
   // count is a survey's, the reach a survey mark's, the pay an instrumenting contract's.
@@ -119,17 +119,18 @@ export function sectorEffects(p) {
   const O = ensureOps(p);
   return SECTORS.map((S) => ({ ...S, level: O.sectors[S.id], intel: INTEL[O.sectors[S.id]].name, effects: INTEL.slice(1, O.sectors[S.id] + 1).flatMap((I) => I.effects) }));
 }
-// Commit a raid's contract work (doc 21, section 5): only an extraction counts. Returns the
-// lines the debrief shows. The board is redrawn either way.
+// Each contract settles separately. Extraction also keeps unfinished work for the next raid.
+const keepsWork = (extracted, work, left) => extracted || work >= left;
 export function commitOrders(p, res) {
   const O = ensureOps(p), out = [];
   const extracted = res.outcome === 'extracted';
   for (const r of res.orders || []) {
     const c = O.active.find((k) => k.id === r.id);
     if (!c) continue;
-    const T = CONTRACTS[c.type], line = { title: contractTitle(c), gained: r.gained, have: c.have, need: c.need, done: false, kept: extracted, reward: [] };
-    if (extracted && r.gained > 0) {
-      c.have = Math.min(c.need, c.have + r.gained);
+    const work = r.tried ?? r.gained, kept = keepsWork(extracted, work, c.need - c.have);
+    const T = CONTRACTS[c.type], line = { title: contractTitle(c), gained: kept ? work : 0, tried: work, have: c.have, need: c.need, done: false, kept, reward: [] };
+    if (line.gained > 0) {
+      c.have = Math.min(c.need, c.have + line.gained);
       line.have = c.have;
       if (c.have >= c.need) {
         line.done = true; line.reward = rewardParts(c, res.tier);
@@ -251,7 +252,7 @@ function credit(raid, m) {
 }
 function note(raid, c) {
   const full = c.gained >= c.left;
-  raid.toast(message(full ? '{title}: done here. It counts when you extract.' : '{title}: {have} of {need}', { title: message(c.name, { sector: message(SECTORS[c.sector].name) }), have: c.gained, need: c.left }), '#9fe8ff', full ? 'complete' : undefined);
+  raid.toast(message(full ? 'Contract complete: {title}.' : '{title}: {have} of {need}', { title: message(c.name, { sector: message(SECTORS[c.sector].name) }), have: c.gained, need: c.left }), '#9fe8ff', full ? 'complete' : undefined);
   raid.emit({ t: 'order', id: c.id });
   if (full) {
     raid.unlockExtraction();
@@ -260,11 +261,31 @@ function note(raid, c) {
     raid.sfx('level');
   }
 }
-// A Scan Pulse reaches every survey mark within 12 m.
+const scanHints = {
+  survey: controlHint('Survey mark in range. Press C to scan.', 'Survey mark in range. Tap Scan.'),
+  stack: controlHint('Stack mark in range. Press C to scan.', 'Stack mark in range. Tap Scan.'),
+};
+function scanMarkInRange(raid, m) {
+  return (m.kind === 'survey' || m.kind === 'stack') && !m.done && present(raid.world, m) &&
+    dist(m.x, m.z, raid.player.x, raid.player.z) <= OPS.SURVEY_R;
+}
+export function scanMarkHint(raid) {
+  if (raid.prompt) return null;
+  const mark = raid.ops?.marks.find(m => scanMarkInRange(raid, m));
+  return mark ? scanHints[mark.kind] : null;
+}
 export function ordersOnScan(raid) {
   if (!raid.ops) return;
-  const p = raid.player;
-  for (const m of raid.ops.marks) if ((m.kind === 'survey' || m.kind === 'stack') && !m.done && present(raid.world, m) && dist(m.x, m.z, p.x, p.z) <= OPS.SURVEY_R) credit(raid, m);
+  const marks = raid.ops.marks.filter(m => scanMarkInRange(raid, m));
+  for (const mark of marks) credit(raid, mark);
+  // Starting tuning guesses: one chance in three per pulse, up to a Sensor Probe's six hostiles.
+  if (marks.length && raid.rSpawn.chance(1 / 3)) {
+    const n = Math.min(OPS.SENSOR_WAVE, AUTO_CAP - raid.aliveHostile);
+    if (n > 0) {
+      raid.aliveHostile += raid.spawnWave(n, { near: marks[0], rmin: 16, rmax: 26 }).length;
+      raid.sfx('wave');
+    }
+  }
 }
 export function ordersOnKill(raid, e) {
   if (!e.elite) return;
@@ -272,7 +293,7 @@ export function ordersOnKill(raid, e) {
 }
 // A Power Cell waits in its container with the rest of the contents.
 export function ordersOnOpen(raid, c, st) {
-  if (st.cell) { st.items.push(cell(raid, c)); raid.toast('A Power Cell: Command wants it home', '#9fe8ff'); }
+  if (st.cell) { st.items.push(cell(raid, c)); raid.toast('Power Cell found for the Reliquary gate', '#9fe8ff'); }
 }
 export const carried = (raid, key) => raid.player.inv.filter((i) => i.key === key).length;
 
@@ -319,7 +340,10 @@ export function ordersResult(raid, cargo, extracted) {
   for (const c of O.list) {
     let gained = c.gained;
     if (c.type === 'deliver') { gained = Math.min(c.left, cells); cells -= gained; }
-    out.push({ id: c.id, type: c.type, sector: c.sector, gained: extracted ? gained : 0, tried: gained });
+    // A kill can end the objective before updateOrders gets another tick.
+    if (c.type === 'boss' && raid.bossKilled) gained = 1;
+    if (c.type === 'purge') gained += c.marks.filter(m => !m.done && m.g && raid.groups[m.g].alive <= 0).length;
+    out.push({ id: c.id, type: c.type, sector: c.sector, gained: keepsWork(extracted, gained, c.left) ? gained : 0, tried: gained });
   }
   return { orders: out, cargo: cargo.filter((i) => !i.key) };
 }

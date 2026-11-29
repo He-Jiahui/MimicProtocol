@@ -595,11 +595,11 @@ export function applyRaidResult(p, res, { choose = false } = {}) {
   // Class experience is banked on every ending: dying keeps it.
   const classXp = gainClassXp(p.classes, res);
   // Unspent raid Credits convert to Cash once, on extraction (the raid computed the share).
-  let cashGain = res.creditCash || 0, droneCredits = 0;
+  let cashGain = (res.creditCash || 0) + (res.bossCash || 0), droneCredits = 0;
   if (res.outcome === 'extracted') {
     p.stats.extractions++;
     p.tutorial.done = true;
-    cashGain += res.bonus + res.contractPay + res.bossCash;
+    cashGain += res.bonus + res.contractPay;
     p.samples += res.samples;
     p.cores += res.cores;
     if (res.bossKilled) {
@@ -625,7 +625,7 @@ export function applyRaidResult(p, res, { choose = false } = {}) {
   }
   cashGain -= res.penalty;
   p.cash = Math.max(0, p.cash + cashGain);
-  // Contract work counts only when the operator came home; the board is redrawn either way (doc 21).
+  // Include cash from completed Relay contracts in the debrief on any ending.
   const cashBefore = p.cash, ops = commitOrders(p, res);
   cashGain += p.cash - cashBefore;
   for (const it of res.inv) p.stash.push(it);

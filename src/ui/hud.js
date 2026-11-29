@@ -15,7 +15,7 @@ import { lateStreet, TRACE_SECONDS } from '../sim/pressure.js';
 import { storeyInfo } from '../sim/stacks.js';
 import { exitInfo, jobLines } from '../sim/jobs.js';
 import { eventLines, CURSES } from '../sim/events.js';
-import { orderLines } from '../sim/contracts.js';
+import { orderLines, scanMarkHint } from '../sim/contracts.js';
 import { BagScreen } from './bag.js';
 import { itemName, message, t, upper } from '../i18n/index.js';
 import { DISTRICTS } from '../sim/districts.js';
@@ -463,7 +463,7 @@ export class Hud {
     const jobs = jobLines(raid);
     this.set('jobs', 'html', jobs.map((j) => `<div class="job ${j.state}"><div class="jh"><b>${t(j.name)}</b>${j.state === 'done' ? `<span class="stars">${'★'.repeat(j.stars)}${'☆'.repeat(3 - j.stars)}</span>` : j.state === 'failed' ? `<span class="stars bad">${t('FAILED')}</span>` : ''}</div>
       <div class="jl">${j.kind === 'van' && j.state === 'done' && !raid.jobs.list[j.id].gone ? '' : t(j.line)}</div>${clocksHTML(siteTimers(raid, 'job', j.id))}${j.meter !== null && j.kind !== 'relay' ? `<div class="jm"><i style="width:${Math.round(j.meter * 100)}%"></i></div>` : ''}${j.state === 'known' ? `<div class="jt">${t(j.terms[0])}<br>${t(j.terms[1])}<br>${t('Three stars: Backtrace Levy +75s.')}</div>` : ''}</div>`).join(''));
-    // Hub contracts carried into this raid (doc 21): what is done here, counted on extraction.
+    // Hub contracts carried into this raid (doc 21): progress toward the remaining work.
     this.set('orders', 'html', orderLines(raid).map((o) => `<div class="c op${o.done ? ' done' : ''}"><span>${o.stars ? '★★★ ' : ''}${t(o.title)}${o.note ? ` <small>${t(o.note)}</small>` : ''}</span><span>${o.have}/${o.need}</span></div>`).join(''));
     // Events that are running (doc 20): the same tracker, one block each.
     this.set('events', 'html', eventLines(raid).map((e) => `<div class="job active${e.deadline ? ' clerk' : ''}"><div class="jh"><b>${t(e.name)}</b>${raid.evts.list[e.id] ? `<span>${raid.world.refAt(raid.evts.list[e.id].x, raid.evts.list[e.id].z)}</span>` : ''}</div><div class="jl">${e.state === 'active' || e.deadline ? t(e.line) : ''}</div>${clocksHTML(siteTimers(raid, 'event', e.id))}${e.meter !== null && (e.state === 'active' || e.deadline) ? `<div class="jm"><i style="width:${Math.round(e.meter * 100)}%"></i></div>` : ''}<div class="jt">${t(e.terms[0])}</div></div>`).join(''));
@@ -510,6 +510,7 @@ export class Hud {
     }
     this.renderStall(raid);
     // Prompt.
+    this.set('scanMarkHint', 'text', inputHint(scanMarkHint(raid), this.touchMode));
     const pr = raid.prompt;
     this.set('prompt', 'class', pr ? (pr.ok ? '' : 'bad') : 'hidden');
     if (pr) {

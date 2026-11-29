@@ -37,7 +37,7 @@ test('experience: 20 x (raid level - 1) + 2 x kills + 30 x elites + 150 boss + 6
   raid.finish('dead');
   assert.deepEqual(raid.result.classXp, { level: 60, kills: 50, elites: 30, boss: 150, extract: 0, jobs: 0, total: 290 });
   assert.equal(raidXp({ jobs: 75 }).total, 75, 'field jobs pay 25 a star');
-  assert.equal(raid.result.bossKilled, false, 'the boss bounty still needs an extraction');
+  assert.equal(raid.result.bossKilled, false, 'the extracted kill statistic still needs an extraction');
 });
 
 test('experience is banked on the class that ran, kept on death, and shown at debrief', () => {
