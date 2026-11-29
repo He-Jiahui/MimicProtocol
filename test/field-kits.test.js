@@ -127,7 +127,7 @@ test('Offset Reader: a dart steers onto the hostile at the cursor and marks it; 
   markShot(r, aim, b, cast); assert.equal(b.st.offsetMark, true); assert.equal(a.st.offsetMark, false); assert.deepEqual(p.readerMarks, [b]);
   const h = setup('surveyor'), d = h.target(4, 0, 'disguised'); aimAt(h.aim, d); h.cast('m1');
   assert.equal(h.r.projectiles.at(-1).home, undefined, 'no lock on a human-looking body');
-  fly(h.r); assert.equal(d.cover, 40); assert.ok(!d.st.offsetMark); assert.equal(h.p.readerMarks, undefined);
+  fly(h.r); assert.equal(d.cover, 19, 'an aimed dart still wears the disguise'); assert.ok(!d.st.offsetMark); assert.equal(h.p.readerMarks, undefined);
 });
 
 test('Offset Reader: Offset Break stuns and slows around every mark, spends them, skips human-looking bodies and refuses without a mark', () => {

@@ -449,13 +449,22 @@ test('hunters keep to the step rule in a tower: they take the stair, and a store
   assert.ok(raid.enemies.includes(e) && !e.dead);
   // Wait while the hunter crosses the enlarged floor, then climb with the step rule.
   for (let n = 0; n < 60 * 16 && e.fy === 20; n++) stepRaid(raid, dt, idle);
+  // Draw it onto the flight before the latch so a late attack does not leave it on the floor.
+  go(raid, stairHead(A, 4, false));
+  {
+    const dest = stairHead(A, 4, true), dx = dest.x - p.x, dz = dest.z - p.z, d = Math.hypot(dx, dz) || 1;
+    walk(raid, { x: p.x + dx / d * 3, z: p.z + dz / d * 3 });
+  }
+  for (let n = 0; n < 60 * 8 && !onFlight(A, 4, e.x, e.z); n++) stepRaid(raid, dt, idle);
+  assert.ok(onFlight(A, 4, e.x, e.z), 'the hunter entered the flight before the latch');
   let lastY = e.fy;
   const checkStep = () => {
     assert.ok(raid.enemies.includes(e) && Math.abs(e.fy - lastY) <= STEP * FLOOR_UNIT, `hunter stepped from ${lastY} to ${e.fy}`);
     if (e.fy > 20 && e.fy < 25) assert.ok(onFlight(A, 4, e.x, e.z));
     lastY = e.fy;
   };
-  flight(raid, A, 4, true, checkStep);
+  walk(raid, stairHead(A, 4, true), checkStep);
+  assert.equal(layerOf(raid, A), 5);
   let climbed = false;
   for (let n = 0; n < 60 * 14 && !climbed; n++) { stepRaid(raid, dt, idle); checkStep(); climbed = raid.enemies.includes(e) && e.fy > 24.4; }
   assert.ok(climbed, `the walker followed up the stair (at ${e.x.toFixed(1)},${e.z.toFixed(1)} +${e.fy} m)`);

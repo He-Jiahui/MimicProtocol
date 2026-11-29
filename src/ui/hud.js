@@ -2,7 +2,7 @@
 // answering a pending choice through raid.pickChoice and the bag screen's raid.bag* actions.
 
 import { CLASSES, ZONES, BANDS, ITEMS, RARITY, ENEMIES, AFFIXES, TIERS, CHEST, SCAN_COOLDOWN } from '../sim/data.js';
-import { PLAYS } from '../sim/lurkers.js';
+import { overhead } from '../sim/lurkers.js';
 import { activeWing, signalLinks } from '../sim/switchyard.js';
 import { nextMedkit, medSpec, medSeconds } from '../sim/meds.js';
 import { CLASS_TREES, CLASS_RESOURCE } from '../sim/skill-data.js';
@@ -257,7 +257,7 @@ export class Hud {
           break;
         }
         case 'relay': this.relayQ.push(e.text); if (this.relayQ.length > 2) this.relayQ.shift(); this.relayT = Math.min(this.relayT, 1.2); break;
-        case 'scan': this.toast('var(--sense)', () => `${icon('scan')} ${t('Scan: {count} link{plural} opened', { count: e.links, plural: e.links === 1 ? '' : 's' })}${e.humans ? t(', {count} human', { count: e.humans }) : ''}${e.hosts ? t(', {count} Host', { count: e.hosts }) : ''}${e.promoted ? t(' · New elites: {count}', { count: e.promoted }) : ''}${e.keysLocated ? t(' · Key containers located: {count}', { count: e.keysLocated }) : ''}`); break;
+        case 'scan': this.toast('var(--sense)', () => `${icon('scan')} ${t('Scan: {count} link{plural} opened', { count: e.links, plural: e.links === 1 ? '' : 's' })}${e.humans ? t(', {count} human', { count: e.humans }) : ''}${e.hosts ? t(', {count} Host', { count: e.hosts }) : ''}${e.promoted ? t(' · New elites: {count}', { count: e.promoted }) : ''}${e.keysLocated ? t(' · Key containers located: {count}', { count: e.keysLocated }) : ''}${e.traces ? t(', {count} uniform tracing', { count: e.traces }) : ''}`); break;
         case 'skill': { const s = this.skillEls.find((k) => k.slot === e.slot); if (s) { s.el.classList.remove('flash'); void s.el.offsetWidth; s.el.classList.add('flash'); } break; }
         case 'choice': this.openChoice(); break;
         case 'cell': this.gainT = 0.4; break;
@@ -809,8 +809,9 @@ export class Hud {
     for (const e of raid.enemies) {
       if (e.dead || e.untargetable) continue;
       const hostile = e.state === 'hunt' || e.state === 'revealing' || e.state === 'static';
-      const linked = e.isMimic && raid.humanLooking(e) && (e.linkT > 0 || e.outlineT > 0);
-      if (!hostile && !linked && !(e.humanT > 0)) continue;
+      // Over a body that still looks human, only a completed Scan names anything (lurkers.js).
+      const tag = hostile ? null : overhead(raid, e);
+      if (!hostile && !tag) continue;
       // Bars hang just over each creature's real height, including a flying target and the Order cone.
       const top = (hostile ? bodyTop(e) : (e.fy || 0) + 1.9) + 0.25;
       if (!scene.toScreen(e.x, top, e.z, W, H, s)) continue;
@@ -853,26 +854,35 @@ export class Hud {
         if (st.bleedT > 0) pip(1, '#ff3b3b');
         // What a Wither Cloud would rupture from this host now.
         if (st.venom > 0 && p.classId === 'toxic') { g.font = '600 10px ui-monospace, Menlo'; g.fillStyle = '#c8ff9a'; g.textAlign = 'left'; g.fillText(String(Math.round(raid.rupturePreview(e))), px + 1, y + 7); g.textAlign = 'center'; }
-      } else if (linked) {
-        // Awareness arc that fills while the Resonance Link is open.
-        g.lineWidth = 3;
-        g.strokeStyle = 'rgba(0,0,0,0.6)'; g.beginPath(); g.arc(x, y - 4, 9, 0, 6.283); g.stroke();
-        g.strokeStyle = e.aware > 0.7 ? '#ff4d5a' : '#ff2e9a';
-        g.beginPath(); g.arc(x, y - 4, 9, -Math.PI / 2, -Math.PI / 2 + 6.283 * clamp(e.aware, 0, 1)); g.stroke();
-        if (e.outlineT > 0) {
-          g.font = '600 10px ui-sans-serif, system-ui'; g.fillStyle = '#ff8ac6';
-          const label = `${upper(ENEMIES[e.kind].name)} ${Math.round(e.aware * 100)}%`;
-          if (e.elite) drawSignal(g, this.signals, 'elite', x - g.measureText(label).width / 2 - 13, y - 32, 12);
-          g.fillText(label, x, y - 22);
-          if (PLAYS[e.lurker]) g.fillText(upper(PLAYS[e.lurker]), x, y + 16);
-          if (e.hp < e.maxHp) {
-            g.fillStyle = 'rgba(0,0,0,0.7)'; g.fillRect(x - 19, y + 20, 38, 4);
-            g.fillStyle = '#ff8ac6'; g.fillRect(x - 18, y + 21, 36 * e.hp / e.maxHp, 2);
-          }
-        }
       } else {
-        g.font = '600 10px ui-sans-serif, system-ui'; g.fillStyle = '#b8c8d6';
-        g.fillText(t('HUMAN'), x, y - 4);
+        // The same plain bar on the same apparent body for a hurt innocent and a hurt disguise.
+        if (tag.hurt !== null) {
+          g.fillStyle = 'rgba(0,0,0,0.6)'; g.fillRect(x - 15, y + 8, 30, 4);
+          g.fillStyle = '#c9d3db'; g.fillRect(x - 14, y + 9, 28 * clamp(tag.hurt, 0, 1), 2);
+        }
+        g.font = '600 10px ui-sans-serif, system-ui';
+        if (tag.tag === 'traced') {
+          // Scan result only: the awareness arc while the Resonance Link is open, then the name.
+          g.lineWidth = 3;
+          g.strokeStyle = 'rgba(0,0,0,0.6)'; g.beginPath(); g.arc(x, y - 4, 9, 0, 6.283); g.stroke();
+          g.strokeStyle = tag.aware > 0.7 ? '#ff4d5a' : '#ff2e9a';
+          g.beginPath(); g.arc(x, y - 4, 9, -Math.PI / 2, -Math.PI / 2 + 6.283 * clamp(tag.aware, 0, 1)); g.stroke();
+          if (tag.kind) {
+            g.fillStyle = '#ff8ac6';
+            const label = `${upper(tag.kind)} ${tag.pct}%`;
+            if (tag.elite) drawSignal(g, this.signals, 'elite', x - g.measureText(label).width / 2 - 13, y - 32, 12);
+            g.fillText(label, x, y - 22);
+            if (tag.play) g.fillText(upper(tag.play), x, y + 16);
+          }
+        } else if (tag.tag === 'trace') {
+          // A uniform's longer trace: the same readout for the real soldier and an impostor.
+          g.fillStyle = 'rgba(0,0,0,0.6)'; g.fillRect(x - 19, y - 2, 38, 4);
+          g.fillStyle = '#9fe8ff'; g.fillRect(x - 18, y - 1, 36 * clamp(tag.share, 0, 1), 2);
+          g.fillText(t('TRACING {s}s', { s: tag.s }), x, y - 10);
+        } else if (tag.tag === 'human') {
+          g.fillStyle = '#b8c8d6';
+          g.fillText(t('HUMAN'), x, y - 4);
+        }
       }
     }
 

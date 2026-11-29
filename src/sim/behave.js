@@ -140,16 +140,16 @@ function land(raid, e) {
 }
 
 // Roles give the same archetype different habits.
-export function assignRole(raid, e) {
-  const r = raid.rAi.float();
+export function assignRole(raid, e, rng = raid.rAi) {
+  const r = rng.float();
   if (e.kind === 'walker') e.role = r < 0.45 ? 'rusher' : r < 0.8 ? 'flanker' : 'stalker';
   else if (e.kind === 'slabback' || e.kind === 'buffer') e.role = 'rusher';
   else if (e.kind === 'mite') e.role = r < 0.5 ? 'weaver' : 'rusher';
   else e.role = 'default';
-  e.mode = 'approach'; e.modeT = 0; e.orbit = raid.rAi.chance(0.5) ? 1 : -1;
-  e.patience = raid.rAi.range(1.2, 3.6); e.chargeCd = raid.rAi.range(3, 7); e.weave = raid.rAi.range(0, 6.28);
+  e.mode = 'approach'; e.modeT = 0; e.orbit = rng.chance(0.5) ? 1 : -1;
+  e.patience = rng.range(1.2, 3.6); e.chargeCd = rng.range(3, 7); e.weave = rng.range(0, 6.28);
   // Nothing attacks the instant it arrives.
-  e.atkCd = raid.rAi.range(0.9, 1.8);
+  e.atkCd = rng.range(0.9, 1.8);
 }
 
 function steer(raid, e, tx, tz, speed, dt, face = true) {

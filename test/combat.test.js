@@ -223,14 +223,14 @@ test('reveal: aimed rounds stop in the first human-looking body; automatic fire 
   run(raid, 0.3);
   assert.equal(c.hp, 30, 'automatic fire passes by');
   assert.equal(behind.maxHp - behind.hp, 10, 'and hits what is behind');
-  // Piercing Line is a piercing round too: it finishes a disguise in its way and stops.
+  // Piercing Line is a piercing round too: it breaks a disguise in its way and stops there.
   const line = sandbox(), q = line.player;
   const d = disguise(line, 3, 0, { elite: ['leeching'] }), far = dummy(line, 6);
-  d.hp = 20; // a wounded elite, directly on the aim line
+  d.cover = 20; // a wounded contact, directly on the aim line
   run(line, 1 / 60, { ...idle, aimX: far.x, aimZ: far.z, m2: true });
-  assert.ok(d.dead && d.elite && d.hp === 0, '46 finishes the wounded contact');
+  assert.ok(!d.dead && d.elite && d.cover === 0 && d.wasDisguised, '46 breaks the coat: the creature stands up alive');
   assert.equal(far.hp, far.maxHp);
-  assert.equal(line.kills, 1, 'one body, one kill');
+  assert.equal(line.kills, 0, 'one body, and the reveal is no kill');
   void q;
 });
 
@@ -247,18 +247,22 @@ test('reveal: a melee swing can wound only the body nearest the aim line (64 sec
   assert.deepEqual([c2.hp, c2.state], [40 - 22, 'flee'], 'aimed straight at one, the cut is deliberate');
 });
 
-test('reveal: a lesser hit sends a disguise fleeing, still disguised; the finishing hit exposes the Mimic (64 section 1)', () => {
+test('reveal: a lesser hit sends a disguise fleeing, still disguised; the finishing hit stands the Mimic up alive (64 section 1, t218u)', () => {
   const raid = sandbox(), p = raid.player;
-  const d = disguise(raid, 6, 0, { elite: ['leeching'] }), hp = d.hp;
+  const d = disguise(raid, 6, 0, { elite: ['leeching'] }), cover = d.cover;
   raid.fireBullet(p.x + 1, p.z, 1, 0, { dmg: 30 });
   run(raid, 0.2);
-  near(d.hp, hp - 30); assert.equal(d.state, 'flee');
+  near(d.cover, cover - 30); assert.equal(d.hp, d.maxHp); assert.equal(d.state, 'flee');
   run(raid, 4.6);
   assert.ok(raid.humanLooking(d) && !d.dead && !d.wasDisguised);
   assert.ok(Math.hypot(d.x - (p.x + 6), d.z - p.z) <= 8.1, 'bounded escape sprint');
   raid.fireBullet(p.x + 1, p.z, (d.x - p.x - 1) / Math.hypot(d.x - p.x - 1, d.z - p.z), (d.z - p.z) / Math.hypot(d.x - p.x - 1, d.z - p.z), { dmg: 200, range: 200 });
-  run(raid, 1);
-  assert.ok(d.wasDisguised && d.elite && d.dead); assert.equal(d.hp, 0);
+  run(raid, 0.2);
+  // Struck down before it showed itself: a living elite, no kill for the coat.
+  assert.ok(d.wasDisguised && d.elite && !d.dead && d.hp === d.maxHp && !raid.humanLooking(d));
+  assert.deepEqual([raid.kills, raid.elites, raid.civKills], [0, 0, 0]);
+  raid.damageEnemy(d, 1e7, { aimed: true });
+  assert.ok(d.dead && d.hp <= 0);
   assert.deepEqual([raid.kills, raid.elites, raid.civKills], [1, 1, 0]);
   // The Husk role once called "lurker" is now the stalker.
   const roles = new Set();
@@ -277,7 +281,10 @@ test('lurkers: revealed, an elite of this zone and hour with a sure drop (64 Pac
   const { hpMul, dmgMul } = raid.scaleAt('walker', l.x, l.z);
   near(l.maxHp, 48 * hpMul * 3, 'health of the hour');
   near(l.dmg, 9 * dmgMul * 1.15, 'damage of the hour');
-  assert.ok(l.dead && l.hp === 0 && l.elite.includes('armored'));
+  assert.ok(!l.dead && l.wasDisguised && l.hp === l.maxHp, 'the finishing shot reveals it alive');
+  assert.ok(!raid.pickups.some((k) => k.kind === 'item'), 'the reveal itself pays nothing');
+  raid.damageEnemy(l, 1e7, { aimed: true });
+  assert.ok(l.dead && l.hp <= 0 && l.elite.includes('armored'));
   const kinds = raid.pickups.map((k) => k.kind);
   assert.ok(kinds.includes('item') && kinds.includes('gear'), kinds.join());
   assert.ok(raid.pickups.find((k) => k.kind === 'item').rarity >= 1, 'an Enhanced-or-better item');
