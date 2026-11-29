@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { bootTemplate } from './boot-template.mjs';
 import { build } from 'esbuild';
 import { FURNITURE_PATH } from '../src/render/packed-mesh.js';
 import { recastDefine } from './recast-bundle.mjs';
@@ -15,12 +16,7 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const dist = join(root, 'dist');
 const entry = 'src/main.js';
 const stylesheet = 'src/ui/style.css';
-const template = await readFile(join(root, 'index.html'), 'utf8');
-const scriptTag = `<script type="module" src="${entry}"></script>`;
-const styleTag = `<link rel="stylesheet" href="${stylesheet}">`;
-if (!template.includes(scriptTag) || !template.includes(styleTag)) {
-  throw new Error('index.html is missing the expected stylesheet or entry script tag.');
-}
+const template = bootTemplate(await readFile(join(root, 'index.html'), 'utf8'));
 
 await rm(dist, { recursive: true, force: true });
 async function emit(path, bytes) {
@@ -42,9 +38,8 @@ const [js, css, assets] = await Promise.all([
 ]);
 // Keep the URL map in the index so changing an image never invalidates the JS bundle.
 const manifest = JSON.stringify(Object.fromEntries(assets)).replaceAll('<', '\\u003c');
-const html = template
-  .replace(styleTag, `<link rel="stylesheet" href="${css}">`)
-  .replace(scriptTag, () => `<!-- Asset credits: assets/CREDITS.md -->\n<script type="application/json" id="asset-paths">${manifest}</script>\n<script type="module" src="${js}"></script>`);
+const html = template.render({ style: `<link rel="stylesheet" href="${css}">`, moduleUrl: `./${js}`,
+  assets: `<!-- Asset credits: assets/CREDITS.md -->\n<script type="application/json" id="asset-paths">${manifest}</script>` });
 await copyFile(join(root, 'assets/CREDITS.md'), join(dist, 'assets/CREDITS.md'));
 await writeFile(join(dist, 'index.html'), html);
 console.log(`Built dist/index.html (${Buffer.byteLength(html)} bytes), JS, CSS and ${assets.length} assets.`);

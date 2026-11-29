@@ -26,7 +26,7 @@ export const FX_PATHS = MASK_NAMES.map(name => `assets/fx/${name}.webp`);
 export async function loadEffectMasks(device, compact) {
   // Publish the six original layers even if the optional static sheet is missing.
   const cards = await image(RAID_CARD_PATH).catch(error => { console.warn('Raid cards unavailable:', error.message); return null; });
-  try { return await loadPairs(device, FX_PATHS, compact ? 256 : 512, 'rgba8unorm', true, 'effect masks', cards); }
+  try { return await loadPairs(device, FX_PATHS, compact ? 256 : 512, { premultiplied: true, label: 'effect masks', lastLayer: cards }); }
   finally { cards?.close(); }
 }
 export const TEXTURE_PATHS = [...MATERIALS.flatMap(name => materialPaths(MATERIAL_BASE, name)), SKY_PATH, ...detailPaths, ...scenePaths, ...FOLIAGE_PATHS, ...FX_PATHS, RAID_CARD_PATH];
@@ -48,7 +48,7 @@ function uploadMips(device, texture, source, w, h, layer = 0, premultipliedAlpha
 }
 
 // Colour array (sRGB) and a packed array: normal xy in RG, roughness in B.
-export async function loadMaterials(device, base = MATERIAL_BASE) {
+export async function loadMaterials(device, base = MATERIAL_BASE, onLayer) {
   const usage = GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT;
   const size = [TEX, TEX, MATERIALS.length], mipLevelCount = mipCount(TEX, TEX);
   const col = device.createTexture({ size, format: 'rgba8unorm-srgb', usage, mipLevelCount });
@@ -64,25 +64,29 @@ export async function loadMaterials(device, base = MATERIAL_BASE) {
     for (let i = 0; i < a.data.length; i += 4) { a.data[i + 2] = b[i]; a.data[i + 3] = 255; }
     g.putImageData(a, 0, 0);
     uploadMips(device, nrm, cv, TEX, TEX, layer);
+    onLayer?.();
   }));
   return { col, nrm };
 }
 
 // Small mesh detail uses its own 256px array instead of padding every layer to 1K.
-export const loadDetail = device => loadPairs(device, detailPaths, 256);
-export const loadSceneMaterials = (device, size) => loadPairs(device, scenePaths, size);
+export const DETAIL_LAYERS = detailPaths.length;
+export const SCENE_LAYERS = scenePaths.length;
+export const loadDetail = (device, onLayer) => loadPairs(device, detailPaths, 256, { onLayer });
+export const loadSceneMaterials = (device, size, onLayer) => loadPairs(device, scenePaths, size, { onLayer });
 
 // Cutouts keep premultiplied display-space colour, so filtering across a leaf edge cannot darken it.
-export const loadFoliage = (device, compact) => loadPairs(device, FOLIAGE_PATHS, compact ? 512 : 1024, 'rgba8unorm', true);
+export const loadFoliage = (device, compact, onLayer) => loadPairs(device, FOLIAGE_PATHS, compact ? 512 : 1024, { premultiplied: true, onLayer });
 
-async function loadPairs(device, paths, size, format = 'rgba8unorm', premultiplied = false, label = '', lastLayer = null) {
-  const texture = device.createTexture({ label, size: [size, size, paths.length + (lastLayer ? 1 : 0)], format,
+async function loadPairs(device, paths, size, { premultiplied = false, label = '', lastLayer = null, onLayer } = {}) {
+  const texture = device.createTexture({ label, size: [size, size, paths.length + (lastLayer ? 1 : 0)], format: 'rgba8unorm',
     mipLevelCount: mipCount(size, size), usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT });
   try {
     for (const [layer, path] of paths.entries()) {
       const source = await image(path);
       uploadMips(device, texture, source, size, size, layer, premultiplied);
       source.close();
+      onLayer?.();
     }
     if (lastLayer) uploadMips(device, texture, lastLayer, size, size, paths.length, premultiplied);
     return texture;
