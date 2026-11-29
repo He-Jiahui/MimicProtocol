@@ -13,7 +13,7 @@ import {
 import { gearStats, rollGear, floorGrade, rollRunItem, rollSellable, worth, publicView, issuePack, packItem, droneCase } from './loot.js';
 import { footprint, weight, occupancy, mark, fitsAt, findSpot, planFit, loadKg, speedMul } from './pack.js';
 import { tickBlade, tickFray } from './blade.js';
-import { tickDouble } from './field-skills.js';
+import { tickDouble, updateTrapLinks } from './field-skills.js';
 import { fieldIncome, tickFlight, gainReserve } from './switchyard.js';
 import { clearRoute, lobHeight } from './skill-movement.js';
 import { MEDS, ISSUED_MEDS, rollMedQuality, medSpec, medSeconds, nextMedkit, pocketCapacity, syncPockets } from './meds.js';
@@ -230,6 +230,7 @@ export class Raid {
     this.world = next.overlay(); this.districtStep++;
     // World-local entities and delayed attacks cannot follow the operator. Packed gear,
     // health, cooldowns, kills, clock, currencies and clearance stay on the same raid.
+    this.seamTraps?.clear();
     for (const list of [this.enemies, this.summons, this.projectiles, this.pickups, this.fragments, this.areas, this.timers, this.events]) list.length = 0;
     this.groups = {}; this.route = this.gateGuard = this.scanFx = this.prompt = this.boss = this.bossArena = null;
     this.gateCleared = this.relayHold = this.holding = false;
@@ -1400,7 +1401,7 @@ export class Raid {
     return { y, vx, vy, vz, end };
   }
   damagePost(s, amount) {
-    if (s.dead || !s.post) return;
+    if (s.dead || !s.post || s.kind === 'double') return;
     s.hp = Math.max(0, s.hp - amount);
     if (s.hp <= 0) this.removeSummon(s);
   }
@@ -2436,6 +2437,7 @@ export class Raid {
       }
       if (a.t >= a.life) { list.splice(i, 1); if (a.end) a.end(); }
     }
+    if (p.classId === 'seamwright') updateTrapLinks(this);
   }
 
   // ---- summons ----

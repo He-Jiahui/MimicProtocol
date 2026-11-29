@@ -802,6 +802,10 @@ export class Hud {
     for (const gun of raid.summons) {
       if (!gun.post || !scene.toScreen(gun.x,raid.bodyY(gun)+1.9,gun.z,W,H,s)) continue;
       const [x,y] = s;
+      if (gun.kind === 'double') {
+        g.fillStyle = '#60e8c7'; g.font = '600 10px ui-monospace, Menlo';
+        g.fillText(t('{seconds}s', { seconds: Math.ceil(gun.t) }), x, y-8); continue;
+      }
       g.fillStyle = '#091318'; g.fillRect(x-20,y-2,40,5);
       g.fillStyle = '#ffcf4a'; g.fillRect(x-19,y-1,38*gun.hp/gun.maxHp,3);
       g.font = '600 10px ui-monospace, Menlo'; g.fillText(t('{hp} HP · {time}s',{hp:Math.ceil(gun.hp),time:Math.ceil(gun.t)}),x,y-8);

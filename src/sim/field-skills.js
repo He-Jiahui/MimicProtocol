@@ -55,37 +55,75 @@ function thrust(raid, from, a, m, deliberate) {
   raid.emit({ t: 'beam', x: from.x + dx * 0.5, z: from.z + dz * 0.5, x2: from.x + dx * m.range, z2: from.z + dz * m.range, col: seam, life: 0.12, w: 0.16, k: 4 });
   return struck;
 }
+function rejoinOperator(raid, s) {
+  if (!s?.rejoin) return;
+  Object.assign(s, point(raid, raid.player), { rejoin: false, dash: null, link: null });
+  raid.world.place(s);
+}
+function activeDouble(raid) {
+  const s = raid.summons.find(s => s.kind === 'double');
+  rejoinOperator(raid, s);
+  return s;
+}
+function doubleThrust(raid, s, angle, m) {
+  s.face = angle; s.swingT = 0.2; s.cd = raid.skillBuild.slots.r.params.interval;
+  thrust(raid, s, angle, m, false); raid.sfx('slash', s.x, s.z);
+}
 function seamThrust(raid, p, _input, m) {
   p.cd.m1 = m.interval;
   const struck = thrust(raid, p, p.face, m, true);
   if (struck) addCombo(raid, p, m.combo * (raid.skillBuild.rules.crowdSeam ? Math.min(SEAM.combo, struck) : 1));
+  const s = activeDouble(raid);
+  if (s) { s.mimicked = true; doubleThrust(raid, s, p.face, m); }
   p.swingT = 0.2;
   raid.sfx('slash'); raid.noise(p.x, p.z, m.noise);
 }
 
-// Traps still on the floor, oldest first. Each links to the one set just before it when both
-// stand on one level within linkRange with nothing solid between them.
-const traps = (raid) => raid.areas.filter((a) => a.kind === 'trap' && a.t < a.life);
-const linkable = (raid, a, b, m) => !!b && raid.sameLevel(a, b) && dist(a.x, a.z, b.x, b.z) <= m.linkRange && raid.world.raycast(a.x, a.z, b.x, b.z) >= 1;
+const traps = (raid) => raid.areas.filter(a => a.kind === 'trap' && a.t < a.life);
+const wireReach = (a, b) => Math.hypot(b.x - a.x, b.z - a.z, (b.fy ?? 0) - (a.fy ?? 0));
+// Each newer trap owns the edge to every older neighbour. Resolve the graph after area
+// expiry, so a removed endpoint can neither draw a wire nor deal a final cut.
+export function updateTrapLinks(raid) {
+  const m = raid.skillBuild.slots.m2.params, live = traps(raid);
+  for (const a of live) {
+    a.links = live.filter(b => b.id < a.id && wireReach(a, b) <= m.linkRange);
+    for (const b of a.links) cutLine(raid, a, b, m, a.share);
+  }
+}
 // A hostile whose body touches a live line takes a cut, at most once every linkCd.
 function cutLine(raid, a, b, m, share) {
   const sx = b.x - a.x, sz = b.z - a.z, l2 = sx * sx + sz * sz || 1e-6, fy = a.fy;
   for (const e of raid.enemies) {
     if (!raid.isTarget(e) || raid.time < (e.seamCutT ?? -Infinity)) continue;
-    if (fy !== undefined && !raid.inReachY(e, fy)) continue;
     const t = Math.max(0, Math.min(1, ((e.x - a.x) * sx + (e.z - a.z) * sz) / l2)), cx = a.x + sx * t, cz = a.z + sz * t;
+    if (!raid.inReachY(e, (fy ?? 0) + ((b.fy ?? 0) - (fy ?? 0)) * t)) continue;
     if (Math.hypot(e.x - cx, e.z - cz) > e.r + m.linkWidth) continue;
     e.seamCutT = raid.time + m.linkCd;
     raid.playerHit(e, m.linkDamage * share, 'skill', { m2: true, fx: cx, fz: cz });
   }
 }
-// Wreckage: walk over it to bank it for the double (up to wreckMax).
+// Spend each remnant immediately on a live double, including those carried into the cast.
+function spendWreck(raid, s) {
+  const extra = raid.skillBuild.slots.r.params.perWreck * raid.player.summonDur;
+  s.t += extra; s.life += extra;
+  // Fan consecutive placements around the double; its feet remain a legal fallback in tight spaces.
+  const k = raid.skillBuild.slots.r.params, a = s.face + s.wreck++ * Math.PI / 3;
+  doubleTrap(raid, s, Math.cos(a) * k.wreckRadius, Math.sin(a) * k.wreckRadius);
+}
+function collectWreck(raid, p) {
+  const s = activeDouble(raid);
+  if (s) spendWreck(raid, s);
+  else if (p.wreckage < SEAM.wreckMax) p.wreckage++;
+  else return false;
+  return true;
+}
 function dropWreck(raid, x, z) {
   const m = raid.skillBuild.slots.m2.params, p = raid.player;
   const w = raid.addArea({ kind: 'wreck', x, z, r: 0.6, life: m.wreckLife, col: seam,
     step: () => {
-      if (p.dead || p.classId !== 'seamwright' || p.wreckage >= SEAM.wreckMax || dist(x, z, p.x, p.z) > m.pickup || !raid.sameLevel(w, p)) return;
-      p.wreckage++; w.life = w.t;
+      if (p.dead || p.classId !== 'seamwright' || dist(x, z, p.x, p.z) > m.pickup || !raid.sameLevel(w, p)) return;
+      if (!collectWreck(raid, p)) return;
+      w.life = w.t;
       raid.emit({ t: 'pickup', x, z, col: seam }); raid.sfx('pickup'); raid.payoff('wreck');
     } });
   return w;
@@ -96,6 +134,13 @@ function dropWreck(raid, x, z) {
 function setTrap(raid, x, z, share = 1, by = 'operator') {
   const m = raid.skillBuild.slots.m2.params, short = raid.skillBuild.rules.shortFuse;
   const linger = short ? m.quickLinger : m.linger;
+  // Keep the budget across loaded and dormant floors. Expire in place: wreckage pickups can
+  // deploy traps while updateAreas is iterating, and must not shift its current index.
+  const budget = raid.seamTraps ??= new Set();
+  if (budget.size >= m.maxTraps) {
+    const oldest = budget.values().next().value;
+    oldest.kind = 'spentTrap'; oldest.life = oldest.t; oldest.links = []; budget.delete(oldest);
+  }
   const fire = () => {
     a.fired = true; a.life = a.t + linger;
     raid.forRadius(x, z, a.r, (e) => {
@@ -108,21 +153,27 @@ function setTrap(raid, x, z, share = 1, by = 'operator') {
     raid.emit({ t: 'explode', x, z, r: a.r, col: seam, shake: 0.04 });
     raid.sfx('pop', x, z); raid.payoff('trap');
   };
-  const a = raid.addArea({ kind: 'trap', x, z, r: m.radius, life: m.life, col: seam, delay: short ? m.quickDelay : m.delay, fired: false, link: null, by,
+  const a = raid.addArea({ kind: 'trap', x, z, r: m.radius, life: m.life, col: seam, delay: short ? m.quickDelay : m.delay, fired: false, links: [], by, share,
     step: () => {
+      if (a.t >= a.life) return;
       if (!a.fired && a.t >= a.delay - 1e-9) {
         let hostile = false;
         raid.forRadius(x, z, a.r, (e) => { hostile ||= raid.isTarget(e); });
         if (hostile) fire();
       }
-      const list = traps(raid), i = list.indexOf(a);
-      a.link = i > 0 && linkable(raid, a, list[i - 1], m) ? list[i - 1] : null;
-      if (a.link) cutLine(raid, a, a.link, m, share);
     },
-    end: () => dropWreck(raid, x, z),
+    end: () => { budget.delete(a); if (by === 'operator') dropWreck(raid, x, z); },
   });
+  budget.add(a);
+  a.links = traps(raid).filter(b => b !== a && wireReach(a, b) <= m.linkRange);
   raid.sfx('deploy', x, z);
   return a;
+}
+function doubleTrap(raid, s, dx, dz) {
+  const aim = { aimX: s.x + dx, aimZ: s.z + dz };
+  const [x, z] = landing(raid, s, ...clampAim(s, aim, raid.skillBuild.slots.m2.params.range));
+  if (raid.world.circleFree(x, z, 0.25)) setTrap(raid, x, z, 1, 'double');
+  else setTrap(raid, s.x, s.z, 1, 'double');
 }
 function fuseTack(raid, p, input, m) {
   if (!raid.copying && !(p.charges > 0)) return false;
@@ -130,29 +181,36 @@ function fuseTack(raid, p, input, m) {
   if (!raid.world.circleFree(x, z, 0.25)) return false;
   if (!raid.copying) { p.charges--; settleCombo(raid, p); }
   setTrap(raid, x, z, raid.powerMul);
+  const s = !raid.copying && activeDouble(raid);
+  if (s) { s.mimicked = true; doubleTrap(raid, s, input.aimX - p.x, input.aimZ - p.z); }
   raid.setCd('m2', m.cd);
 }
 // A plain dash. Scrap Step (tree) turns one charge into banked wreckage as it goes.
 function slipStep(raid, p, input, m) {
-  if (raid.skillBuild.rules.scrapStep && p.charges > 0 && p.wreckage < SEAM.wreckMax) {
-    p.charges--; p.wreckage++; settleCombo(raid, p);
+  if (raid.skillBuild.rules.scrapStep && p.charges > 0 && collectWreck(raid, p)) {
+    p.charges--; settleCombo(raid, p);
     raid.emit({ t: 'pickup', x: p.x, z: p.z, col: seam });
   }
   dodge(raid, input, m);
+  const s = activeDouble(raid);
+  if (s) {
+    const { vx, vz, t } = p.dash;
+    s.mimicked = true; s.dash = { vx, vz, t }; s.face = Math.atan2(vz, vx);
+  }
 }
 
-// The double is a posted body: hostiles may choose it as a target and their blows land on it.
+// The double draws attacks like a post, but only its timer or a recast can retire it.
 // One at a time; a new cast replaces it and spends the banked wreckage on its time.
 function patternDouble(raid, p, _input, m) {
   for (const s of raid.summons.filter((s) => s.kind === 'double')) raid.removeSummon(s);
-  const wreck = Math.min(SEAM.wreckMax, p.wreckage || 0), life = (m.life + m.perWreck * wreck) * p.summonDur;
+  const wreck = Math.min(SEAM.wreckMax, p.wreckage || 0), life = m.life * p.summonDur;
   p.wreckage = 0;
   const side = p.face + Math.PI / 2, ox = p.x + Math.cos(side) * 0.9, oz = p.z + Math.sin(side) * 0.9;
   const open = raid.world.circleFree(ox, oz, 0.45) && raid.world.raycast(p.x, p.z, ox, oz) >= 1;
-  const s = { id: raid.nextId++, kind: 'double', x: open ? ox : p.x, z: open ? oz : p.z, r: 0.5, face: p.face, t: life, life, wreck,
-    hp: m.hp, maxHp: m.hp, post: true, fired: raid.time, cd: 0.2, trapCd: m.trapWait, traps: m.traps, swingT: 0, animT: 0, moving: false, buffT: 0, link: null };
+  const s = { id: raid.nextId++, kind: 'double', x: open ? ox : p.x, z: open ? oz : p.z, r: 0.5, face: p.face, t: life, life, wreck: 0, post: true, fired: raid.time, cd: 0.2, trapCd: m.trapWait, traps: m.traps, swingT: 0, animT: 0, moving: false, buffT: 0, link: null };
   if (raid.world.hasHeight) s.fy = raid.bodyY(p);
   raid.summons.push(s);
+  for (let i = 0; i < wreck; i++) spendWreck(raid, s);
   raid.emit({ t: 'ring', x: s.x, z: s.z, r: 1.4, col: seam, life: 0.35, k: 4 });
   raid.sfx('ult'); raid.setCd('r', m.cd);
   return true;
@@ -160,7 +218,7 @@ function patternDouble(raid, p, _input, m) {
 function stepToward(raid, s, x, z, speed, dt) {
   const w = raid.world, dx = x - s.x, dz = z - s.z, d = Math.hypot(dx, dz);
   s.moving = false;
-  if (d < 0.05) return;
+  if (d < 1e-9) return;
   const k = Math.min(d, speed * dt) / d, nx = s.x + dx * k, nz = s.z + dz * k;
   if (w.hasHeight && w.walkDrop(s.x, s.z, nx, nz) !== 0) return;
   s.x = nx; s.z = nz; w.resolveCircle(s, s.r * 0.8);
@@ -172,25 +230,34 @@ function stepToward(raid, s, x, z, speed, dt) {
 // past the leash. Its thrusts are never deliberate and pay the operator no combo.
 export function tickDouble(raid, s, dt) {
   const p = raid.player, B = raid.skillBuild, m1 = B.slots.m1.params, m2 = B.slots.m2.params, k = B.slots.r.params;
+  rejoinOperator(raid, s);
   s.fired = raid.time; // it keeps drawing fire for as long as it stands
   s.cd -= dt; s.trapCd -= dt; if (s.swingT > 0) s.swingT -= dt;
+  const mimic = s.mimicked || !!s.dash;
+  s.mimicked = false;
+  if (s.dash) {
+    const dash = s.dash, step = Math.min(dt, dash.t), speed = Math.hypot(dash.vx, dash.vz);
+    // Sweep in small steps even on a slow frame; do not dash across walls or drops.
+    const n = Math.max(1, Math.ceil(speed * step / 0.25));
+    for (let i = 0; i < n; i++) stepToward(raid, s, s.x + dash.vx * step / n, s.z + dash.vz * step / n, speed, step / n);
+    if ((dash.t -= step) <= 1e-9) s.dash = null;
+  }
   const away = dist(s.x, s.z, p.x, p.z), stray = away > k.leash;
-  const tgt = stray ? null : raid.nearestTarget(s.x, s.z, k.seek, (e) => raid.sameLevel(e, s), true);
+  const tgt = mimic || stray ? null : raid.nearestTarget(s.x, s.z, k.seek, (e) => raid.sameLevel(e, s), true);
   if (tgt) {
     const d = dist(s.x, s.z, tgt.x, tgt.z);
     s.face = Math.atan2(tgt.z - s.z, tgt.x - s.x);
     if (d > m1.range * 0.6 + tgt.r) stepToward(raid, s, tgt.x, tgt.z, k.speed, dt); else s.moving = false;
     if (s.cd <= 0 && d <= m1.range + tgt.r) {
-      s.cd = k.interval; s.swingT = 0.2;
-      thrust(raid, s, s.face, m1, false); raid.sfx('slash', s.x, s.z);
+      doubleThrust(raid, s, s.face, m1);
     }
     if (!B.rules.wireWalker && s.traps > 0 && s.trapCd <= 0 && d <= m2.range && raid.world.circleFree(tgt.x, tgt.z, 0.25)) { s.traps--; setTrap(raid, tgt.x, tgt.z, 1, 'double'); }
-  } else if (away > 2.2) { s.face = Math.atan2(p.z - s.z, p.x - s.x); stepToward(raid, s, p.x, p.z, k.speed * (stray ? 1.4 : 1), dt); }
-  else s.moving = false;
+  } else if (!mimic && away > 2.2) { s.face = Math.atan2(p.z - s.z, p.x - s.x); stepToward(raid, s, p.x, p.z, k.speed * (stray ? 1.4 : 1), dt); }
+  else if (!s.dash) s.moving = false;
   // Wire Walker (tree): a live line from the newest trap to the double, wherever it walks.
   if (B.rules.wireWalker) {
     const last = traps(raid).at(-1);
-    s.link = linkable(raid, s, last, m2) ? last : null;
+    s.link = last && raid.sameLevel(s, last) && wireReach(s, last) <= m2.linkRange && raid.world.raycast(s.x, s.z, last.x, last.z) >= 1 ? last : null;
     if (s.link) cutLine(raid, s.link, s, m2, 1);
   }
 }

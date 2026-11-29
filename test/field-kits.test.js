@@ -37,8 +37,8 @@ test('Seamwright: the basic is a melee thrust that shoves hostiles back and buil
   assert.equal(d.cover, 40, 'a figure off the aim line is not struck'); assert.equal(p.comboPoints, 2);
   cast('m1'); assert.deepEqual([p.charges, p.comboPoints], [2, 0]);
   r.fillResource(); for (let i = 0; i < 4; i++) cast('m1');
-  assert.deepEqual([p.charges, p.comboPoints], [3, 3], 'at full charges the third point waits for room');
-  assert.ok(r.castM2(aim)); assert.deepEqual([p.charges, p.comboPoints], [3, 0], 'spending a charge pays the waiting combo');
+  assert.deepEqual([p.charges, p.comboPoints], [6, 3], 'at full charges the third point waits for room');
+  assert.ok(r.castM2(aim)); assert.deepEqual([p.charges, p.comboPoints], [6, 0], 'spending a charge pays the waiting combo');
   p.charges = 0; assert.equal(r.castM2(aim), false, 'no charge, no trap'); assert.equal(traps(r).length, 1);
 });
 
@@ -51,14 +51,14 @@ test('Seamwright trap: fires only after its delay with damage, paralysis and slo
   r.updateAreas(0.41); assert.ok(trap.fired);
   assert.deepEqual([e.hp, e.stunT, e.st.slowT], [960, 1.2, 2]);
   assert.deepEqual([d.cover, d.stunT || 0, c.hp, c.st.slowT], [40, 0, hp, 0], 'the blast skips human-looking figures');
-  r.updateAreas(2.9); assert.ok(r.areas.includes(trap), 'it holds after firing');
+  r.updateAreas(11.9); assert.ok(r.areas.includes(trap), 'it holds after firing');
   r.updateAreas(0.2); assert.ok(!r.areas.includes(trap));
   const wreck = r.areas.find(a => a.kind === 'wreck');
   assert.ok(wreck); assert.equal(p.wreckage, 0);
   p.x = wreck.x; p.z = wreck.z; r.updateAreas(0.01);
   assert.equal(p.wreckage, 1); assert.ok(!r.areas.includes(wreck));
   // A trap nobody steps into still breaks into wreckage when its life runs out.
-  e.dead = true; p.x -= 5; r.fillResource(); r.castM2(aim); r.updateAreas(9.9);
+  e.dead = true; p.x -= 5; r.fillResource(); r.castM2(aim); r.updateAreas(29.9);
   assert.ok(traps(r).length === 1 && !traps(r)[0].fired); r.updateAreas(0.2);
   assert.equal(traps(r).length, 0); assert.ok(r.areas.some(a => a.kind === 'wreck'));
 });
@@ -69,33 +69,87 @@ test('Seamwright links: two traps draw a live line that cuts a hostile on it onc
   assert.ok(r.castM2(at(-4))); assert.ok(r.castM2(at(4)));
   const [a, b] = traps(r), e = hostile(target, 2), d = target(2, 1, 'disguised'), c = target(2, -1, 'civ'), hp = c.hp;
   r.updateAreas(0.01);
-  assert.equal(b.link, a); assert.equal(a.link, null); assert.equal(e.hp, 986);
+  assert.deepEqual(b.links, [a]); assert.deepEqual(a.links, []); assert.equal(e.hp, 986);
   r.updateAreas(0.01); assert.equal(e.hp, 986, 'one cut per crossing cooldown');
   r.time += 0.61; r.updateAreas(0.01); assert.equal(e.hp, 972);
   assert.deepEqual([d.cover, c.hp], [40, hp]);
   assert.ok(!a.fired && !b.fired, 'the line alone does not fire the traps');
 });
 
-test('Seamwright double: banked wreckage extends it, it thrusts and sets a private trap, draws fire, and one stands at a time', () => {
+test('Seamwright double draws lethal attacks, auto-casts when idle, and expires on its extended timer', () => {
   const { r, p, target, cast } = setup('seamwright');
-  p.wreckage = 4; assert.ok(cast('r'));
-  let dbl = r.summons.find(s => s.kind === 'double');
-  assert.ok(dbl && dbl.post); assert.equal(dbl.t, 12); assert.equal(dbl.hp, 72); assert.equal(p.wreckage, 0); assert.equal(p.cd.r, 24);
+  p.wreckage = 4; cast('r');
+  const [dbl] = r.summons;
+  assert.equal(dbl.t, 26); assert.equal(p.wreckage, 0); assert.equal(p.cd.r, 24);
+  assert.equal(traps(r).length, 4, 'one trap per banked remnant, even without a target');
   const e = hostile(target, 3), d = target(3, 0.9, 'disguised');
   dbl.x = e.x - 2; dbl.z = e.z; dbl.face = 0;
   const before = [p.charges, p.comboPoints];
-  r.updateSummons(0.25); assert.ok(e.hp < 1000, 'it thrusts'); assert.equal(d.cover, 40);
-  r.updateSummons(0.3);
-  assert.equal(traps(r).filter(a => a.by === 'double').length, 1); assert.equal(dbl.traps, 0);
-  assert.deepEqual([p.charges, p.comboPoints], before, 'it never spends or earns the operator resource');
-  assert.equal(r.choosePost(e, 3), dbl, 'hostiles may choose it as a target');
-  r.strikeContact(e, dbl, 30); assert.equal(dbl.hp, 42);
-  p.wreckage = 9; cast('r');
-  assert.equal(r.summons.filter(s => s.kind === 'double').length, 1); dbl = r.summons.find(s => s.kind === 'double');
-  assert.equal(dbl.t, 6 + 1.5 * 6, 'wreckage spent is capped at six');
-  r.strikeContact(e, dbl, 100); assert.ok(!r.summons.includes(dbl));
-  assert.equal(compileSkills('seamwright').slots.r.params.cd, 24);
+  r.updateSummons(0.25); assert.equal(e.hp, 980); assert.equal(d.cover, 40);
+  r.updateSummons(0.3); assert.equal(traps(r).length, 5, 'one independent trap in addition to wreckage traps');
+  assert.deepEqual([p.charges, p.comboPoints], before);
+  assert.equal(r.choosePost(e, 3), dbl);
+  r.strikeContact(e, dbl, 10000); r.hitPosts(dbl.x, dbl.z, 3, 10000);
+  assert.ok(r.summons.includes(dbl)); assert.equal(dbl.t, 25.45);
+  cast('r'); assert.equal(r.summons.length, 1); assert.ok(dbl.dead, 'recast replaces the original');
+  assert.equal(r.summons[0].t, 20);
+  r.updateSummons(19.99); assert.equal(r.summons.length, 1);
+  r.updateSummons(0.01); assert.equal(r.summons.length, 0);
   assert.ok(compileSkills('seamwright', { gear: { cdr: 100 }, items: { coolant: 100 } }).slots.r.params.cd >= 10);
+});
+
+test('Seamwright double mirrors successful thrust, tack and directional dodge on cast, independently of its AI', () => {
+  const { r, p, aim, target, cast } = setup('seamwright');
+  cast('r'); const [s] = r.summons;
+  s.x = p.x; s.z = p.z + 4; s.cd = 99;
+  const e = hostile(target, 2, 4);
+  r.useSkills(0.01, { ...aim, m1: true, m2: true });
+  assert.equal(e.hp, 980, 'a target only in reach of the copy takes the thrust on the input frame');
+  assert.deepEqual([p.comboPoints, p.charges], [0, 0]);
+  const [op, copy] = traps(r);
+  assert.deepEqual([op.by, copy.by, copy.x, copy.z], ['operator', 'double', op.x, op.z + 4]);
+  assert.deepEqual(copy.links, [op]);
+  assert.equal(r.castM2(aim), false); assert.equal(traps(r).length, 2, 'a failed player cast has no copy');
+  r.updateSummons(0.01); assert.equal(e.hp, 980);
+  const x = s.x, z = s.z;
+  r.useSkills(0.01, { ...aim, mx: -1, mz: 0, dodge: true });
+  assert.ok(s.dash && p.dash); assert.equal(s.dash.vx, p.dash.vx);
+  r.updateSummons(0.1); assert.equal(s.x, x - 2);
+  r.updateSummons(0.1); assert.deepEqual([s.x, s.z, s.dash], [x - 4, z, null]);
+});
+
+test('Seamwright links include all nearby pairs and preserve chains without adding long shortcuts', () => {
+  const { r, p } = setup('seamwright');
+  r.world.fillRect(65, 90, 134, 112, 0); r.world.setFloor(65, 90, 134, 112, 0);
+  r.fillResource();
+  const place = (x,z) => { p.x = x; p.z = z; r.world.place(p); assert.ok(r.castM2({ aimX:x, aimZ:z })); return traps(r).at(-1); };
+  const a = place(75,100), far = place(115,100), b = place(85,100), c = place(95,100);
+  r.updateAreas(0.01);
+  assert.deepEqual(b.links, [a]); assert.deepEqual(c.links, [a, far, b]); assert.deepEqual(far.links, []);
+  const e = r.spawnEnemy('dummy', 90, 100, { state:'static' }); e.hp = 1000;
+  r.updateAreas(0.01); assert.equal(e.hp, 986, 'overlapping wires cut only once');
+  a.life = a.t; r.updateAreas(0.01); assert.deepEqual(c.links, [far, b]);
+});
+
+test('Seamwright cap covers both owners; a late operator remnant extends the active double and clone traps leave none', () => {
+  const { r, p, aim, cast } = setup('seamwright');
+  cast('r'); const [s] = r.summons; r.fillResource();
+  for (let i = 0; i < 6; i++) assert.ok(r.castM2(aim));
+  const [oldOp, oldClone] = traps(r);
+  assert.equal(traps(r).length, 12);
+  r.fillResource(); assert.ok(r.castM2(aim));
+  assert.equal(traps(r).length, 12); assert.ok(!traps(r).includes(oldOp) && !traps(r).includes(oldClone));
+  r.updateAreas(0.01);
+  assert.equal(traps(r).reduce((n,a) => n+a.links.length,0), 66, 'all twelve in range share one wire per pair');
+  assert.equal(r.areas.filter(a => a.kind === 'wreck').length, 1, 'only the retired operator trap drops wreckage');
+  p.x = oldOp.x; p.z = oldOp.z;
+  const newest = traps(r).at(-1); r.updateAreas(0.01);
+  assert.equal(s.t, 21.5); assert.equal(p.wreckage, 0); assert.equal(traps(r).length, 12);
+  assert.ok(traps(r).at(-1).id > newest.id && traps(r).at(-1).by === 'double');
+  // Move away before the rest expire. No natural clone expiry can generate another remnant.
+  p.x -= 5; const operators = traps(r).filter(a => a.by === 'operator').length;
+  r.updateAreas(30.1); assert.equal(traps(r).length, 0);
+  assert.equal(r.areas.filter(a => a.kind === 'wreck').length, operators);
 });
 
 test('Seamwright modifications: crowded thrusts pay per body, short fuses fire early, Scrap Step banks a charge and Wire Walker drags a line', () => {
@@ -104,14 +158,16 @@ test('Seamwright modifications: crowded thrusts pay per body, short fuses fire e
   assert.deepEqual([p.charges, p.comboPoints], [2, 0]);
   for (const e of r.enemies) e.dead = true;
   const e = hostile(target, 5); r.castM2(aim); const trap = r.areas.at(-1);
-  r.updateAreas(0.31); assert.ok(trap.fired); r.updateAreas(0.7); assert.ok(r.areas.includes(trap)); r.updateAreas(0.31); assert.ok(!r.areas.includes(trap));
+  r.updateAreas(0.31); assert.ok(trap.fired); r.updateAreas(5.7); assert.ok(r.areas.includes(trap)); r.updateAreas(0.31); assert.ok(!r.areas.includes(trap));
   cast('s'); assert.deepEqual([p.charges, p.wreckage], [0, 1]); cast('s'); assert.equal(p.wreckage, 1, 'no charge, nothing banked');
   e.dead = true; r.fillResource(); const far = { aimX: p.x + 5, aimZ: p.z + 4, mx: 1, mz: 0 };
   r.castM2(far); const newest = r.areas.at(-1);
   cast('r'); const dbl = r.summons.find(s => s.kind === 'double');
-  assert.equal(dbl.t, 6 + 1.5, 'the banked wreckage paid for time');
-  const walker = hostile(target, 5, 2); dbl.x = p.x + 5; dbl.z = p.z; dbl.cd = 99; r.updateSummons(0.6);
-  assert.equal(dbl.link, newest); assert.equal(walker.hp, 986, 'the dragged line cuts'); assert.equal(traps(r).filter(a => a.by === 'double').length, 0);
+  assert.equal(dbl.t, 21.5, 'the banked wreckage paid for time');
+  const copy = traps(r).at(-1); assert.equal(copy.by, 'double'); assert.deepEqual(copy.links, [newest]);
+  const walker = hostile(target, (copy.x - p.x + 5) / 2, (copy.z - p.z) / 2); dbl.x = p.x + 5; dbl.z = p.z; dbl.cd = 99; r.updateSummons(0.6);
+  assert.equal(dbl.link, copy); assert.equal(walker.hp, 986, 'the dragged line cuts'); assert.equal(traps(r).filter(a => a.by === 'double').length, 1);
+  r.castM2(aim); assert.equal(traps(r).at(-1).by, 'double', 'Wire Walker still mirrors Fuse Tack');
 });
 
 const aimAt = (aim, e) => { aim.aimX = e.x; aim.aimZ = e.z; };

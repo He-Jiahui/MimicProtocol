@@ -264,6 +264,23 @@ function onStorey(t, k, o = {}) {
   return raid;
 }
 
+test('Seamwright double follows a storey change; dormant traps still count toward twelve', () => {
+  const r = onStorey(A, 2, { classId: 'seamwright', mode: 'sandbox' }), p = r.player;
+  const aim = () => ({ aimX: p.x, aimZ: p.z, mx: 0, mz: 0 });
+  r.useSkills(dt, { ...aim(), ult: true });
+  const [clone] = r.summons;
+  r.fillResource();
+  for (let i = 0; i < 6; i++) assert.ok(r.castM2(aim()));
+  assert.ok(jumpStorey(r, 4)); r.updateSummons(dt);
+  assert.deepEqual([clone.x, clone.z, clone.fy], [p.x, p.z, p.fy]);
+  assert.ok(r.summons.includes(clone)); assert.ok(!r.areas.some(a => a.kind === 'trap'));
+  r.fillResource(); assert.ok(r.castM2(aim()));
+  assert.equal(r.areas.filter(a => a.kind === 'trap').length, 2);
+  assert.ok(jumpStorey(r, 2)); r.updateAreas(dt);
+  assert.equal(r.areas.filter(a => a.kind === 'trap').length, 10, 'two downstairs traps retired to make room upstairs');
+  assert.equal(r.areas.filter(a => a.kind === 'wreck').length, 1, 'only the retired operator trap left wreckage');
+});
+
 const returnPlate = (t, k, dest) => t.layers[k].pois.find(q => q.returnLift && q.toStorey === dest);
 const returnMark = (raid, t) => landmarkTargets(raid).find(m => m.kind === 'lift' && core.pois[m.id].returnLift && core.pois[m.id].tower === t.id);
 

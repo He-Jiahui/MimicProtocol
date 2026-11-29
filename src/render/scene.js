@@ -2413,13 +2413,13 @@ export class Scene {
         if (steady) this.sprite(a.x,.09,a.z,a.r,2.4,2.4,2.4,FX.tell,life,1,a.angle || 0,a.half || 0);
       } else if (a.kind === 'trap') {
         // Dashed and dim while the fuse runs, bright once armed, faint after it fires. The live
-        // line runs to the trap set before it, at shin height.
+        // lines join every nearby pair at shin height.
         const col = a.col, fade = Math.max(0, Math.min(1, a.life - a.t)), armed = a.t >= a.delay;
         this.reachRing(a.x,a.z,a.r,col,(a.fired ? .6 : armed ? 1.4 : .55)*fade,!armed);
         for (let i = 0; i < 3; i++) { const an = i * 2.094 + a.id, dx = Math.cos(an) * 0.34, dz = Math.sin(an) * 0.34;
           this.streak(a.x, 0.06, a.z, a.x + dx, 0.06, a.z + dz, 0.05, col, (a.fired ? 0.8 : 2) * fade); }
         if (!a.fired) this.glow(a.x, 0.14, a.z, 0.36, col, armed ? 1.2 + 0.5 * Math.sin(t * 9) : 0.5);
-        if (a.link) this.streak(a.x, 0.22, a.z, a.link.x, 0.22, a.link.z, 0.06, col, 2.6 * Math.min(fade, Math.max(0, Math.min(1, a.link.life - a.link.t))));
+        for (const b of a.links) if (b.t < b.life) this.streak(a.x, 0.22, a.z, b.x, 0.22 + (b.fy ?? 0) - (a.fy ?? 0), b.z, 0.06, col, 2.6 * Math.min(fade, b.life - b.t));
       } else if (a.kind === 'wreck') {
         // Broken trap plates on the floor, waiting to be walked over.
         const col = a.col, fade = Math.max(0, Math.min(1, (a.life - a.t) * 0.5));
