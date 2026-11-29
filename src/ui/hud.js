@@ -22,7 +22,7 @@ import { DISTRICTS } from '../sim/districts.js';
 import { hitSite, pickSite } from './map-sites.js';
 import { drawSymbol, clocksHTML, legendHTML, markerStyle, symbolHTML } from './map-symbols.js';
 import { siteTimers } from './site-timers.js';
-import { commTarget, extractLabel, routeAhead, routeTargets, setRoute, dropPin } from '../sim/route.js';
+import { commTarget, extractLabel, nextOrderSite, routeAhead, routeTargets, selectOrderRoute, updateOrderRoutes, setRoute, dropPin } from '../sim/route.js';
 import { stallView, stallPick, stallAmount, stallBorrow, stallConfirm, stallBack, closeStall, loanText, clerkClock, CLERK } from '../sim/clerk.js';
 
 function canvasPoint(canvas, clientX, clientY) {
@@ -90,6 +90,7 @@ export class Hud {
     // Route choice on the map screen: the list under the map, or a click near a marker.
     $('bigMap').addEventListener('click', (e) => this.mapPick(e));
     $('bigMap').addEventListener('contextmenu', (e) => this.mapUnpin(e));
+    $('mapOrders').onclick = (e) => this.pickOrder(e);
     $('mapRoutes').onclick = (e) => this.pickRoute(e);
     // The Margin Clerk's counter: live, never modal. Pointer, touch and keys share one handler.
     $('stall').onclick = (e) => { const b = e.target.closest('button[data-stall]'); if (b) { this.stallAct(b.dataset.stall); b.blur(); } };
@@ -278,11 +279,12 @@ export class Hud {
     $('choice').classList.remove('hidden');
   }
 
-  toggleMap() { this.hoverKey = null; this.minimap.hover.full = null; $('mapTip').textContent = ''; this.mapOpen = !this.mapOpen; $('mapModal').classList.toggle('hidden', !this.mapOpen); if (this.mapOpen) { this.minimap.drawFull(this.big, 640, this.raid); this.renderRoutes(); } }
+  toggleMap() { this.hoverKey = null; this.minimap.hover.full = null; $('mapTip').textContent = ''; this.mapOpen = !this.mapOpen; $('mapModal').classList.toggle('hidden', !this.mapOpen); if (this.mapOpen) { updateOrderRoutes(this.raid); this.minimap.drawFull(this.big, 640, this.raid); this.renderRoutes(); } }
   // The known activities the operator can follow, nearest first (doc 36).
   renderRoutes() {
     const raid = this.raid, p = raid.player, cur = raid.route && raid.route.target;
     $('mapDistrict').textContent = t(DISTRICTS[raid.world.preset]?.name || 'MERIDIAN SOUTH SECTOR');
+    this.renderMapOrders();
     this.routeList = routeTargets(raid);
     this.routeShown = cur ? cur.key : '';
     const r = raid.route?.result;
@@ -296,6 +298,26 @@ export class Hud {
     const items = this.routeList.map((o, i) => `<span class="rt"><button data-i="${i}" class="${cur && cur.key === o.key ? 'on' : ''}"><span>${symbolHTML(markerStyle(raid, o))}${t(o.label)}${clocksHTML(siteTimers(raid, o.kind, o.id))}</span><small>${cur?.key === o.key ? routeDistance(r) : `${Math.round(Math.hypot(o.x - p.x, o.z - p.z))} m`}</small></button>${unpin(o)}</span>`).join('');
     const how = this.touchMode ? 'Tap a marker to follow it. Tap open ground to drop a pin.' : 'Click a marker to follow it. Click open ground to drop a pin; right-click a pin to remove it.';
     $('mapRoutes').innerHTML = `<div class="rtTitle">${t('FOLLOW A ROUTE')}<span class="keyDesktop"> · ${t('G next · X clear')}</span></div><div class="rtHint">${t(how)}</div>${items}<button data-i="-1" class="${cur ? '' : 'on'}">${t('No route')}</button>`;
+  }
+  renderMapOrders() {
+    const raid = this.raid;
+    $('mapOrders').innerHTML = orderLines(raid).map((o, i) => {
+      const guide = raid.route?.orders?.get(o.id);
+      const site = guide?.target || nextOrderSite(raid, raid.ops.list[i]);
+      const detail = o.done ? t('Counts when you extract.') : site ?
+        [t(site.label), routeDistance(guide?.result), routeReason(guide?.result)].filter(Boolean).join(' · ') : '';
+      return `<button data-order="${i}" ${site ? '' : 'disabled'}><strong>${o.stars ? '★★★ ' : ''}${t(o.title)}</strong><small class="${o.done ? 'done' : ''}">${o.have}/${o.need}${o.note ? ` · ${t(o.note)}` : ''}</small>${detail ? `<small>${detail}</small>` : ''}</button>`;
+    }).join('') || `<div class="empty">${t('No contract held.')}</div>`;
+  }
+  pickOrder(e) {
+    const button = e.target.closest('button[data-order]');
+    if (!button) return;
+    const index = Number(button.dataset.order), order = this.raid.ops.list[index];
+    if (!order) return;
+    selectOrderRoute(this.raid, order.id);
+    this.renderMapOrders();
+    $('mapOrders').children[index].focus({ preventScroll: true });
+    this.minimap.drawFull(this.big, 640, this.raid);
   }
   pickRoute(e) {
     const gone = e.target.closest('button[data-unpin]');

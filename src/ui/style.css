@@ -786,7 +786,18 @@ html:not(.touchUI) #hud.driving #prompt { top: auto; bottom: 127px; }
 /* The line keeps its height when empty, so the map does not move under the pointer on a first click. */
 #mapWalk { min-height: 16px; }
 /* Hung from the top rather than centred: a pin adds a row under the map and must not move it. */
-@media (min-width: 741px) { #mapModal .modalBox { align-self: start; margin-top: 3vh; } }
+#mapModal .modalBox { width: min(94vw, 940px); min-width: 0; align-self: start; scrollbar-gutter: stable; }
+@media (min-width: 741px) { #mapModal .modalBox { margin-top: 3vh; } }
+.mapColumns { display: grid; grid-template-columns: minmax(0, 1fr) clamp(140px, 20vw, 210px); gap: 14px; align-items: start; }
+.mapSheet #bigMap { max-width: 100%; height: auto; }
+.mapContracts { margin-top: 22px; border-left: 1px solid var(--edge); padding-left: 12px; }
+.mapContracts h3 { margin: 0 0 9px; font: 600 11px var(--mono); letter-spacing: .14em; color: var(--edge-hi); }
+#mapOrders { display: grid; gap: 5px; }
+#mapOrders button { display: grid; gap: 4px; text-align: left; padding: 7px; font-size: 12px; letter-spacing: 0; }
+#mapOrders button:focus { outline: 1px solid #4ff2d8; }
+#mapOrders button:disabled { opacity: 1; color: var(--dim); cursor: default; }
+#mapOrders small { color: var(--dim); font: 11px/1.35 var(--mono); }
+#mapOrders .done { color: var(--green); }
 #mapRoutes .siteSymbol { margin-right: 4px; }
 #mapRoutes .rtHint { flex: 1 0 100%; text-align: center; font: 11px var(--mono); color: var(--dim); }
 #mapRoutes .rt { display: inline-flex; align-items: stretch; }
