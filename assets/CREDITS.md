@@ -56,13 +56,35 @@ These repeating WebP pairs are adapted from CC0 1.0 sources. The diffuse map is 
 | `wheel-rubber-{color,nr}.webp` | Rubber Tiles (Amal Kumar) | https://polyhaven.com/a/rubber_tiles | [diff](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rubber_tiles/rubber_tiles_diff_1k.jpg) / [GL](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rubber_tiles/rubber_tiles_nor_gl_1k.jpg) / [rough](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rubber_tiles/rubber_tiles_rough_1k.jpg) | CC0 | 256 square | Parked vehicle wheels and other static rubber |
 | `plant-steel-{color,nr}.webp` | Metal Plate 02 (Rob Tuytel) | https://polyhaven.com/a/metal_plate_02 | [diff](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/metal_plate_02/metal_plate_02_diff_1k.jpg) / [GL](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/metal_plate_02/metal_plate_02_nor_gl_1k.jpg) / [rough](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/metal_plate_02/metal_plate_02_rough_1k.jpg) | CC0 | 256 square | Rail, bollards, pipework and dressed metal |
 
-### Mall tower interiors (2026-11-28)
+### Mall tower interiors (2026-11-29)
 
-The storeys of the Spindle Ward mall towers (`src/sim/towers.js`) add no asset file. Their floors
-name two of the scans above through the mesh shader's tile override: `lobby-terrazzo` on the street
-concourse and the sky lobby, `arcade-slate` on the galleries, suites, stair landings and the spans.
-Shop boards and way-finding come from the generated sign atlas (`src/render/assets.js`). Nothing
-here comes from a commercial engine or a brand.
+Spindle Ward streams `assets/models/furniture.bin` with its active and neighbouring tower storeys (`src/sim/towers.js`, `src/sim/tower-furniture.js`). Floors still use `lobby-terrazzo` and `arcade-slate`; shop boards use the generated sign atlas. Each mesh below is [Poly Haven CC0 1.0](https://polyhaven.com/license). The 1K glTF and its geometry buffer were checked against their API MD5s; only reduced positions, normals and indices ship.
+
+| Furniture pack ranges | Model, author and API identity | In-raid placement |
+|---|---|---|
+| `DESK` | [Metal Office Desk](https://polyhaven.com/a/metal_office_desk), Ulan Cabanilla ([files](https://api.polyhaven.com/files/metal_office_desk)) | Suite office-bay desk under the terminal |
+| `RCK1` | [Steel Frame Shelves 01](https://polyhaven.com/a/steel_frame_shelves_01), James Ray Cock ([files](https://api.polyhaven.com/files/steel_frame_shelves_01)) | Stockroom narrow shelving beside the drawer rack |
+| `RCK2` | [Steel Frame Shelves 02](https://polyhaven.com/a/steel_frame_shelves_02), James Ray Cock ([files](https://api.polyhaven.com/files/steel_frame_shelves_02)) | Wall rack in each suite office bay |
+| `RCK3` | [Steel Frame Shelves 03](https://polyhaven.com/a/steel_frame_shelves_03), Ulan Cabanilla ([files](https://api.polyhaven.com/files/steel_frame_shelves_03)) | Stockroom wide rack with drawers |
+| `CORD, GLOW` | [Modern Ceiling Lamp 01](https://polyhaven.com/a/modern_ceiling_lamp_01), James Ray Cock ([files](https://api.polyhaven.com/files/modern_ceiling_lamp_01)) | Pendant over the concourse entry |
+| `RAIL, TUBE` | [Mounted Fluorescent Lights](https://polyhaven.com/a/mounted_fluorescent_lights), Ulan Cabanilla ([files](https://api.polyhaven.com/files/mounted_fluorescent_lights)) | Gallery and stockroom ceiling strips |
+| `STUL` | [Metal Stool 02](https://polyhaven.com/a/metal_stool_02), Ulan Cabanilla ([files](https://api.polyhaven.com/files/metal_stool_02)) | Food gallery cafe seat |
+| `CART, BREW, CUPS` | [Coffee Cart 01](https://polyhaven.com/a/CoffeeCart_01), Joe Seabuhr ([files](https://api.polyhaven.com/files/CoffeeCart_01)) | First concourse concession bay |
+| `SIGN` | [Wet Floor Sign 01](https://polyhaven.com/a/WetFloorSign_01), Fran Calvente ([files](https://api.polyhaven.com/files/WetFloorSign_01)) | Cleaning sign beside the coffee cart |
+| `DIAL, HAND` | [Wall Clock](https://polyhaven.com/a/wall_clock), PierreB3D ([files](https://api.polyhaven.com/files/wall_clock)) | Concourse front wall by the concession |
+| `BOXX` | [Cardboard Box 01](https://polyhaven.com/a/cardboard_box_01), Rahul Chaudhary ([files](https://api.polyhaven.com/files/cardboard_box_01)) | Carton at the end of each stockroom rack |
+| `LEGS, ARMS` | [Modern Arm Chair 01](https://polyhaven.com/a/modern_arm_chair_01), Vibrant Nordic ([files](https://api.polyhaven.com/files/modern_arm_chair_01)) | Upholstered chair at a sky lobby seating island |
+| `LNGE` | [Mid Century Lounge Chair](https://polyhaven.com/a/mid_century_lounge_chair), Kuutti Siitonen ([files](https://api.polyhaven.com/files/mid_century_lounge_chair)) | Leather chair at the opposite sky lobby islands |
+| `SOFA` | [Sofa 02](https://polyhaven.com/a/sofa_02), Kirill Sannikov ([files](https://api.polyhaven.com/files/sofa_02)) | Seeded bench sites in concourse, galleries and suites |
+| `TBL1` | [Modern Coffee Table 01](https://polyhaven.com/a/modern_coffee_table_01), Amin ([files](https://api.polyhaven.com/files/modern_coffee_table_01)) | Compact rectangular cafe table on upper galleries |
+| `BASE, TBL2` | [Modern Coffee Table 02](https://polyhaven.com/a/modern_coffee_table_02), Amin ([files](https://api.polyhaven.com/files/modern_coffee_table_02)) | Inlaid low table beside each sky lobby chair |
+| `CBNT` | [Modern Wooden Cabinet](https://polyhaven.com/a/modern_wooden_cabinet), Patrik Pangerl ([files](https://api.polyhaven.com/files/modern_wooden_cabinet)) | Low cabinet in the second suite unit |
+
+`CASE, BOOK` in the same pack adapt the parametric carcass, plinth, divider, shelf compartments and books from [BookcaseThreeJS](https://github.com/achrefelouafi/BookcaseThreeJS/tree/7998b850187d996f6eec4877b3e22cfab88fc866) (`src/bookcase.js`, `src/books.js`), copyright (c) 2026 **mohamedachrefelouafi**, [MIT](https://github.com/achrefelouafi/BookcaseThreeJS/blob/7998b850187d996f6eec4877b3e22cfab88fc866/LICENSE). The full MIT notice for this author appears below. The first suite unit has the reduced two-column case. No upstream runtime, physics or editor is distributed.
+
+`assets/textures/meridian/furniture-wood-{color,nr}.webp` and `furniture-leather-{color,nr}.webp`: **ambientCG**, [Wood 027](https://ambientcg.com/view?id=Wood027) and [Leather 025](https://ambientcg.com/view?id=Leather025), [CC0 1.0](https://docs.ambientcg.com/license/). The Color, NormalGL and Roughness JPGs from [the pinned public directory](https://github.com/achrefelouafi/BookcaseThreeJS/tree/7998b850187d996f6eec4877b3e22cfab88fc866/public) match the corresponding files in the ambientCG 1K-JPG archives byte for byte. The wood finish is box-projected on the case, cabinet, armchair legs and tables; leather on the book spines and lounge chair. Two 256 px pairs hold tint modulation and normal XY / roughness.
+
+**Rebuild:** Put each model's 1K glTF and its referenced BIN in `SCRATCH/<API ID>/` and the six pinned JPGs in `SCRATCH/bookcase/`. With Python 3.12, numpy 2.5.5, meshoptimizer 0.2.30a0 and Pillow 13.0.0, run `python -B tools/furniture.py SCRATCH assets`. `tools/furniture-sources.json` pins every input by SHA-256. The bookcase geometry is built by the same command.
 
 ## District planting (Poly Haven, 2026-11-28)
 

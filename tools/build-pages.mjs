@@ -3,6 +3,7 @@ import { copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
+import { FURNITURE_PATH } from '../src/render/packed-mesh.js';
 import { VEHICLE_PATH } from '../src/render/vehicles.js';
 import { TEXTURE_PATHS } from '../src/render/assets.js';
 import { PEOPLE_ASSETS } from '../src/render/people.js';
@@ -32,7 +33,7 @@ async function emit(path, bytes) {
 }
 
 const bundle = await build({ absWorkingDir: root, entryPoints: [entry], bundle: true, format: 'esm', minify: true, write: false });
-const paths = [VEHICLE_PATH, ...PEOPLE_ASSETS, ...CUE_FILES, ...TEXTURE_PATHS, ...Object.values(HUD_ATLASES), RELAY_AVATAR, FIELD_CARGO];
+const paths = [VEHICLE_PATH, FURNITURE_PATH, ...PEOPLE_ASSETS, ...CUE_FILES, ...TEXTURE_PATHS, ...Object.values(HUD_ATLASES), RELAY_AVATAR, FIELD_CARGO];
 const [js, css, assets] = await Promise.all([
   emit('assets/main.js', bundle.outputFiles[0].contents),
   readFile(join(root, stylesheet)).then(bytes => emit('assets/style.css', bytes)),

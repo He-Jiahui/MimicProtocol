@@ -9,7 +9,7 @@ const MATERIAL_BASE = 'assets/textures/';
 const SKY_PATH = 'assets/sky/night.jpg';
 const materialPaths = (base, name) => ['col', 'nrm', 'rgh'].map((kind) => `${base}${name}_${kind}.jpg`);
 // Consecutive layers hold colour modulation and packed normal XY / roughness.
-export const DETAIL_MATERIALS = ['weave', 'ceramic', 'chitin', 'membrane', 'enamel', 'freight', 'rainbed', 'shutter'];
+export const DETAIL_MATERIALS = ['weave', 'ceramic', 'chitin', 'membrane', 'enamel', 'freight', 'rainbed', 'shutter', 'furniture-wood', 'furniture-leather'];
 const detailPaths = DETAIL_MATERIALS.flatMap(name => ['color', 'nr'].map(kind => `${MATERIAL_BASE}meridian/${name}-${kind}.webp`));
 // The last detail layer is an unpaired, non-repeating facial colour plate.
 export const FACE_LAYER = detailPaths.length;

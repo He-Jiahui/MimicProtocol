@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
+import { FURNITURE_PATH } from '../src/render/packed-mesh.js';
 import { VEHICLE_PATH } from '../src/render/vehicles.js';
 import { TEXTURE_PATHS } from '../src/render/assets.js';
 
@@ -16,7 +17,7 @@ const [template, css, credits, textures, bundle] = await Promise.all([
   readFile(new URL('index.html', root), 'utf8'),
   readFile(new URL(stylesheet, root), 'utf8'),
   readFile(new URL('assets/CREDITS.md', root), 'utf8'),
-  Promise.all([VEHICLE_PATH, ...PEOPLE_ASSETS, ...CUE_FILES, ...TEXTURE_PATHS, ...Object.values(HUD_ATLASES), RELAY_AVATAR, FIELD_CARGO].map(async (path) => [path, (await readFile(new URL(path, root))).toString('base64')])),
+  Promise.all([VEHICLE_PATH, FURNITURE_PATH, ...PEOPLE_ASSETS, ...CUE_FILES, ...TEXTURE_PATHS, ...Object.values(HUD_ATLASES), RELAY_AVATAR, FIELD_CARGO].map(async (path) => [path, (await readFile(new URL(path, root))).toString('base64')])),
   build({
     absWorkingDir: fileURLToPath(root),
     entryPoints: [entry],

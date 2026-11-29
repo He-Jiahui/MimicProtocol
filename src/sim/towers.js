@@ -17,6 +17,7 @@
 // building is at least 50 m. Everything else here is layout, not a balance value.
 
 import { MAT, SUB, SURF, SHAPE_COUNT, NO_CUT, box, boxMM, cyl, ball, light } from './emit.js';
+import { furnish } from './tower-furniture.js';
 import { slope } from './height.js';
 import { PLANT, patch } from './planting.js';
 import { lotFrame } from './scenes.js';
@@ -71,6 +72,7 @@ const SINK = { push() {} };
 function resetPad(P, t, keep) {
   const S = P.size, [x0, z0, x1, z1] = t.foot;
   for (let z = z0; z < z1; z++) { P.grid.fill(0, z * S + x0, z * S + x1); P.floor.fill(0, z * S + x0, z * S + x1); P.hmark.fill(0, z * S + x0, z * S + x1); }
+  P.keepGeometry = keep;
   P.containers = []; P.pois = []; P.windows = []; P.doors = []; P.plantPatches = [];
   P.blocks = Array.from({ length: P.n * P.n }, () => ({ lights: [], containers: [], pois: [], ped: [], vents: [], doors: [], perches: [] }));
   P.build = Array.from({ length: SHAPE_COUNT }, () => Array.from({ length: P.n * P.n }, () => (keep ? [] : SINK)));
@@ -91,7 +93,11 @@ function kit(P, t, k) {
     if (top > CUT) panel(u0 + 0.03, v0 + 0.03, u1 - 0.03, v1 - 0.03, 0, CUT, MAT.PLAIN, CAP, 0, SUB.CAP);
   };
   const low = (u0, v0, u1, v1, h, col, sub = SUB.METAL, mat = MAT.PLAIN) => { fill(u0, v0, u1, v1, 2); panel(u0, v0, u1, v1, 0, h, mat, col, 0, sub); };
-  const lamp = (u, v, col, reach = 14, power = 1.7) => { const p = at(u, v); light(P, p.x, y + 3.5, p.z, col, reach, power); panel(u - 0.5, v - 0.5, u + 0.5, v + 0.5, CEIL - 0.12, CEIL - 0.04, MAT.EMISSIVE, col, 2.6); };
+  const lamp = (u, v, col, reach = 14, power = 1.7, fixture = null) => {
+    const p = at(u, v); light(P, p.x, y + 3.5, p.z, col, reach, power);
+    if (fixture) furnish({ P, F, y }, fixture, u, v, CEIL - (fixture === 'pendant' ? .95 : .05), 'in', col);
+    else panel(u - 0.5, v - 0.5, u + 0.5, v + 0.5, CEIL - 0.12, CEIL - 0.04, MAT.EMISSIVE, col, 2.6);
+  };
   const free = (u, v) => { const p = at(u + 0.5, v + 0.5); return P.cell(p.x, p.z) === 0 && P.floorAt(p.x, p.z) === y; };
   const bin = (u, v, kind, extra = {}) => {
     if (!free(u, v)) return null;
@@ -212,10 +218,14 @@ function bays(T, office, skip) {
     if (skip.some(([s0, s1]) => v < s1 + 1 && v + 4 > s0 - 1)) continue;
     const col = rng.pick(NEON);
     if (office) {
-      low(2, v + 1, 4, v + 2, 0.76, TIMBER, SUB.TIMBER); panel(2.3, v + 1.2, 2.9, v + 1.24, 0.76, 1.2, MAT.EMISSIVE, [0.5, 0.75, 1], 1.4, rng.float());
-      low(1, v + 3, 2, v + 4, 1.4, [0.24, 0.25, 0.22], SUB.METAL);
+      T.fill(2, v + 1, 4, v + 2, 2); furnish(T, 'desk', 3, v + 1.5);
+      panel(2.3, v + 1.2, 2.9, v + 1.24, 0.76, 1.2, MAT.EMISSIVE, [0.5, 0.75, 1], 1.4, rng.float());
+      T.fill(1, v + 3, 2, v + 4, 2); furnish(T, 'narrowRack', 1.5, v + 3.5, 0, 'across');
     } else {
-      low(3, v, 4, v + 3, 1.0, STEEL, SUB.METAL); panel(2.94, v - 0.04, 4.06, v + 3.04, 1.0, 1.06, MAT.GLOSS, [0.05, 0.05, 0.06]);
+      if (v === 2 && T.k === 0) {
+        T.fill(3, v, 4, v + 3, 2);
+        furnish(T, 'sign', 3.5, v + .45); furnish(T, 'cart', 3.5, v + 1.99, 0, 'across');
+      } else { low(3, v, 4, v + 3, 1.0, STEEL, SUB.METAL); panel(2.94, v - 0.04, 4.06, v + 3.04, 1.0, 1.06, MAT.GLOSS, [0.05, 0.05, 0.06]); }
       // Wall shelving behind the counter and a lit fascia over the mouth of the bay.
       for (const sy of [0.7, 1.25, 1.8]) panel(1, v + 0.2, 1.3, v + 3.8, sy, sy + 0.24, MAT.EMISSIVE, col, 0.5, rng.float());
       panel(4.9, v + 0.3, 5, v + 3.7, 2.02, 2.5, MAT.SIGN, col, 2.6, rng.float(), 0);
@@ -237,7 +247,7 @@ function dress(T, spots) {
     if (v < t.void[1] && u + 2 > t.e0 && u < t.e0 + 4) continue;
     if (!free(u, v) || !free(u + 1, v)) continue;
     const r = rng.float();
-    if (r < 0.4) { low(u, v, u + 2, v + 1, 0.46, TIMBER, SUB.TIMBER); panel(u, v + 0.02, u + 2, v + 0.14, 0.46, 0.9, MAT.PLAIN, DARK, 0, SUB.METAL); }
+    if (r < 0.4) { T.fill(u, v, u + 2, v + 1, 2); furnish(T, 'sofa', u + 1, v + .5); }
     else if (r < 0.75) { low(u, v, u + 1, v + 1, 0.6, [0.2, 0.2, 0.21], SUB.PLANTER); const p = T.at(u + 0.5, v + 0.5); patch(T.P, PLANT.SHRUB, p.x, T.y + 0.6, p.z, 1.05, 0.95, rng.float() * 6.283, 0.94, 0.1); }
     else { low(u, v, u + 1, v + 1, 1.9, [0.1, 0.12, 0.14], SUB.METAL, MAT.ENAMEL); panel(u + 0.08, v + 0.92, u + 0.92, v + 1.0, 0.5, 1.7, MAT.EMISSIVE, rng.pick(NEON), 1.6, rng.float()); }
   }
@@ -256,15 +266,12 @@ function kiosk(T, u, v, alongU = true) {
   panel(u + 0.2, v + 0.2, u1 - 0.2, v1 - 0.2, 1.1, 1.3, MAT.EMISSIVE, col, 0.7, rng.float());
   return true;
 }
-// Food-hall seating: a round table on its own cell with two stools drawn beside it.
+// A cafe table and stool share the food hall's existing one-cell stamp.
 function tables(T, spots) {
-  const { P, y, fill, free, at } = T;
   for (const [u, v] of spots) {
-    if (!free(u, v)) continue;
-    fill(u, v, u + 1, v + 1, 2);
-    const c = at(u + 0.5, v + 0.5);
-    cyl(P, c.x, y, y + 0.72, c.z, 0.06, MAT.PLAIN, DARK, 0, SUB.METAL); cyl(P, c.x, y + 0.72, y + 0.77, c.z, 0.46, MAT.PLAIN, TIMBER, 0, SUB.TIMBER);
-    for (const [du, dv] of [[-0.75, 0], [0.75, 0]]) { const q = at(u + 0.5 + du, v + 0.5 + dv); cyl(P, q.x, y, y + 0.45, q.z, 0.17, MAT.PLAIN, [0.3, 0.1, 0.12], 0, SUB.FABRIC); }
+    if (!T.free(u, v)) continue;
+    T.fill(u, v, u + 1, v + 1, 2);
+    furnish(T, 'longTable', u + .275, v + .5); furnish(T, 'stool', u + .78, v + .5);
   }
 }
 
@@ -286,6 +293,7 @@ function concourse(T) {
     panel(e0 - 0.2, v, e0 + 4.2, v + 1, 3.4, CEIL, MAT.PLAIN, t.wallCol, 0, SUB.WALL); panel(e0, v + 0.4, e0 + 4, v + 0.6, 3.2, 3.36, MAT.EMISSIVE, ICE, 2.6);
   }
   bays(T, false, []);
+  furnish(T, 'clock', 3.5, 1.03, 2.05);
   // The court under the atrium: a lit column with a ring seat, planters at its corners.
   const cu = Math.floor((a0 + a1) / 2), cv = Math.floor((b0 + b1) / 2), c = at(cu, cv);
   fill(cu - 1, cv - 1, cu + 1, cv + 1, 1);
@@ -299,7 +307,7 @@ function concourse(T) {
   low(e0 + 5, 3, e0 + 6, 6, 1.05, [0.16, 0.17, 0.19], SUB.METAL); panel(e0 + 4.96, 2.96, e0 + 6.04, 6.04, 1.05, 1.11, MAT.GLOSS, [0.05, 0.05, 0.06]);
   panel(e0 + 5.3, 4, e0 + 5.36, 5, 1.11, 1.6, MAT.EMISSIVE, WARM, 1.6);
   T.out.desk = at(e0 + 4.5, 4.5);
-  lamp(e0 + 2, 4, ICE, 16); lamp(cu, cv - 4, ICE, 15); lamp(cu, cv + 4, WARM, 15); lamp(t.lobby + 1, t.core.v + 7, WARM, 12); lamp(e0 + 2, D - 4, ICE, 14);
+  lamp(e0 + 2, 4, ICE, 16, 1.7, 'pendant'); lamp(cu, cv - 4, ICE, 15); lamp(cu, cv + 4, WARM, 15); lamp(t.lobby + 1, t.core.v + 7, WARM, 12); lamp(e0 + 2, D - 4, ICE, 14);
   dress(T, [[6, b1 + 2], [a1 + 1, b1 + 3]]);
   // Kiosks on the court, off the line from the doors to the column.
   kiosk(T, a0 + 1, b0 + 2); kiosk(T, a1 - 3, b1 - 3);
@@ -315,14 +323,19 @@ function gallery(T, mouths) {
   if (t.lobby - a1 >= 5) for (let v = b0 + 2; v + 2 <= b1 - 2; v += 6) kiosk(T, a1 + 2, v, false);
   // Above the sky lobby the galleries are a food hall: tables at both ends of the floor.
   if (food) tables(T, [[e0 - 5, 4], [e0 - 5, 6], [e0 + 6, 4], [e0 + 6, 6], ...(T.room ? [] : [[a0 + 5, D - 5], [a0 + 8, D - 3], [a1 + 2, D - 5]])]);
-  lamp(e0 + 2, 4, col, 15); lamp(6.5, (b0 + b1) / 2, col, 13); lamp(t.lobby + 1, t.core.v + 7, WARM, 12); if (!T.room) lamp(a0 + 2, D - 4, col, 14);
+  lamp(e0 + 2, 4, col, 15); lamp(6.5, (b0 + b1) / 2, col, 13, 1.7, 'strip'); lamp(t.lobby + 1, t.core.v + 7, WARM, 12); if (!T.room) lamp(a0 + 2, D - 4, col, 14);
 }
 
 function skylobby(T) {
   const { t, at, low, lamp, panel, bin, P, k } = T, { D, e0 } = t, [a0, b0, a1, b1] = t.void;
   // A long bar down the inner wall, seat islands on the old atrium floor under a glass lantern.
   for (let v = 3; v + 5 <= D - 3; v += 7) { low(3, v, 4, v + 5, 1.08, TIMBER, SUB.TIMBER); panel(2.94, v - 0.04, 4.06, v + 5.04, 1.08, 1.14, MAT.GLOSS, [0.05, 0.04, 0.04]); panel(1, v, 1.2, v + 5, 1.4, 2.5, MAT.EMISSIVE, WARM, 1.1, T.rng.float()); }
-  for (const [u, v] of [[a0, b0 + 1], [a1 - 2, b0 + 1], [a0, b1 - 2], [a1 - 2, b1 - 2]]) low(u, v, u + 2, v + 1, 0.46, [0.3, 0.1, 0.12], SUB.FABRIC);
+  // Face the chairs into the lounge with an inlaid coffee table beside each.
+  for (const [u, v] of [[a0, b0 + 1], [a1 - 2, b0 + 1], [a0, b1 - 2], [a1 - 2, b1 - 2]]) {
+    T.fill(u, v, u + 2, v + 1, 2);
+    furnish(T, u === a0 ? 'armchair' : 'lounge', u + .44, v + .5, 0, v === b0 + 1 ? 'in' : 'out');
+    furnish(T, 'inlayTable', u + 1.45, v + .5);
+  }
   panel(a0, b0, a1, b1, 0.004, 0.02, MAT.GLOSS, [0.05, 0.08, 0.1], 0, 1);
   bin(1, 4, 'till'); bin(1, D - 5, 'locker'); bin(a1 + 1, D - 3, 'basket');
   // A Supply Cache stands in the lounge: the climb above starts from here.
@@ -332,13 +345,15 @@ function skylobby(T) {
 }
 
 function suite(T, mouths) {
-  const { t, wall, low, lamp, bin, panel, rng } = T, { D, e0 } = t, [a0, b0, a1, b1] = T.void, mid = Math.floor((b0 + b1) / 2);
+  const { t, wall, lamp, bin, panel, rng } = T, { D, e0 } = t, [a0, b0, a1, b1] = T.void, mid = Math.floor((b0 + b1) / 2);
   // Where the atrium was: two walled units, each with a door onto the inner aisle.
   wall(a0, b0, a1, b0 + 1); wall(a0, b1 - 1, a1, b1); wall(a0, mid, a1, mid + 1); wall(a1 - 1, b0 + 1, a1, b1 - 1);
   for (const [v0, v1] of [[b0 + 1, mid], [mid + 1, b1 - 1]]) {
     const d = Math.floor((v0 + v1) / 2) - 1;
     wall(a0, v0, a0 + 1, d); wall(a0, d + 2, a0 + 1, v1);
-    low(a1 - 3, v0 + 1, a1 - 1, v0 + 2, 0.76, TIMBER, SUB.TIMBER); panel(a1 - 2.4, v0 + 1.2, a1 - 1.8, v0 + 1.24, 0.76, 1.2, MAT.EMISSIVE, [0.5, 0.75, 1], 1.4, rng.float());
+    T.fill(a1 - 3, v0 + 1, a1 - 1, v0 + 2, 2);
+    // Set the case back within the old desk stamp, facing into the unit.
+    furnish(T, v0 === b0 + 1 ? 'bookcase' : 'cabinet', a1 - 2, v0 + 1.3 + .15 * rng.float());
     bin(a1 - 2, v1 - 1, rng.pick(['records', 'locker']));
     lamp(a0 + 3, (v0 + v1) / 2, WARM, 9, 1.3);
   }
@@ -349,13 +364,19 @@ function suite(T, mouths) {
 
 // A stock room across the back of the floor: one door, racking, and what was left in it.
 function stockroom(T) {
-  const { t, wall, low, lamp, bin, panel, R, at } = T, { W, D } = t, [a0, , , b1] = t.void;
+  const { t, wall, lamp, bin, panel, R, at } = T, { W, D } = t, [a0, , , b1] = t.void;
   // Where the wall meets the end of the stair core, the core's own wall carries on.
   wall(1, b1, a0 + 1, b1 + 1); wall(a0 + 4, b1, b1 === t.core.v + 14 ? t.core.wall : W - 1, b1 + 1);
   panel(a0 + 1, b1, a0 + 4, b1 + 1, 3, CEIL, MAT.PLAIN, t.wallCol, 0, SUB.WALL); panel(a0 + 1, b1 + 0.45, a0 + 4, b1 + 0.55, 2.86, 3, MAT.EMISSIVE, ALARM, 2.2);
-  for (let u = 3; u + 4 <= W - 4; u += 6) { if (u < a0 + 5 && u + 4 > a0) continue; low(u, b1 + 3, u + 4, b1 + 4, 1.9, STEEL, SUB.METAL); for (const sy of [0.6, 1.2]) panel(u + 0.1, b1 + 2.96, u + 3.9, b1 + 4.04, sy, sy + 0.3, MAT.PLAIN, [0.3, 0.26, 0.2], 0, SUB.TIMBER); }
+  for (let u = 3; u + 4 <= W - 4; u += 6) {
+    if (u < a0 + 5 && u + 4 > a0) continue;
+    T.fill(u, b1 + 3, u + 4, b1 + 4, 2);
+    furnish(T, 'wideRack', u + 1.13, b1 + 3.5);
+    furnish(T, 'tallRack', u + 2.83, b1 + 3.5);
+    furnish(T, 'carton', u + 3.72, b1 + 3.5);
+  }
   bin(1, D - 2, 'crate'); bin(W - 3, D - 2, 'locker'); bin(Math.floor(W / 2), D - 2, 'crate');
-  lamp(a0 + 2.5, b1 + 3.5, ALARM, 12, 1.2); lamp(W - 6, b1 + 3.5, ALARM, 10, 1);
+  lamp(a0 + 2.5, b1 + 3.5, ALARM, 12, 1.2); lamp(W - 6, b1 + 3.5, ALARM, 10, 1, 'strip');
   const [x0, z0, x1, z1] = R(1, b1 + 1, W - 1, D - 1), c = at(a0 + 2.5, b1 + 4.5);
   T.out.rooms.push({ kind: 'stock', rect: [x0, z0, x1, z1], x: c.x, z: c.z, door: at(a0 + 2.5, b1 - 1.5) });
 }

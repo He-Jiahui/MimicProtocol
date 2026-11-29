@@ -59,7 +59,7 @@ def accessor(doc, buf, i):
     )
 
 
-def mesh(doc, buf, pattern):
+def mesh(doc, buf, pattern, material=None):
     import numpy as np
 
     points, triangles, offset = [], [], 0
@@ -72,7 +72,9 @@ def mesh(doc, buf, pattern):
         xyz = q[:3]
         for p in doc["meshes"][node["mesh"]]["primitives"]:
             name = doc["materials"][p["material"]]["name"]
-            if name.endswith(("_glass", "_bulb")):
+            if material is not None and not re.fullmatch(material, name):
+                continue
+            if material is None and name.endswith(("_glass", "_bulb")):
                 continue  # The raid emitter supplies the lens and its light.
             v = accessor(doc, buf, p["attributes"]["POSITION"]) * np.array(node.get("scale", [1.0, 1.0, 1.0]))
             v += 2 * np.cross(xyz, np.cross(xyz, v) + q[3] * v)
@@ -122,7 +124,12 @@ def reduce_part(pos, faces, target):
             points.append(v)
             triangles.append(f + offset)
             offset += len(v)
-    pos, faces = np.vstack(points), np.vstack(triangles)
+    return encode_part(np.vstack(points), np.vstack(triangles))
+
+
+def encode_part(pos, faces, bounds=None):
+    import numpy as np
+
     # Rebuild normals in metres; preserve hard edges at sheet-metal folds.
     pts = pos[faces]
     area = np.cross(pts[:, 1] - pts[:, 0], pts[:, 2] - pts[:, 0])
@@ -134,7 +141,7 @@ def reduce_part(pos, faces, target):
     for i, tri in enumerate(faces):
         for j in tri:
             adjacent[j].append(i)
-    lo, hi = pos.min(axis=0), pos.max(axis=0)
+    lo, hi = bounds if bounds is not None else (pos.min(axis=0), pos.max(axis=0))
     size = hi - lo
     xyz = np.rint(32766 * ((pos - lo) / size - 0.5)).astype(int)
     vertices, indices = {}, []
