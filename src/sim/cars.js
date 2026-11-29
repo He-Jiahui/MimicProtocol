@@ -12,8 +12,9 @@ export const PARKED = 4, OCCUPIED = 6, TRAFFIC = 8, CRUSHABLE = 10, SMALL_DRESS 
 // Pursuit may spread out from the driver's seat, but never through NPC traffic.
 export const DRIVER_FIELD = Uint8Array.of(1, 0, 0, 1, 0, 0, 1);
 // Starting tuning guesses for passenger cars and kerb fixtures.
-const CAR_HP = 90, PROP_HP = 24, BLAST_RADIUS = 5.5, BLAST_SHARE = 0.45;
-const TOP = 17, REVERSE = 6, ACCEL = 7, BRAKE = 14, DRAG = 5, AXLE = 2.65;
+export const CAR_HP = 1000, CAR_TOP = 17, CAR_REVERSE = 6;
+const PROP_HP = 24, BLAST_RADIUS = 5.5, BLAST_DAMAGE = 240, OPERATOR_BLAST_SHARE = 0.45;
+const ACCEL = 7, BRAKE = 14, DRAG = 5, AXLE = 2.65;
 
 // Separating axes of the car and a one-metre square. Testing the full area catches a
 // post midway along a sill as well as a corner; grazing a grid line costs no extra cell.
@@ -189,16 +190,23 @@ function clearEdge(raid, edge, currentCar) {
   return ok;
 }
 
-function touches(body, cells, size) {
+function touches(body, cells, size, pad = 0) {
   if (!body || body.dead || Math.abs(body.ay ?? body.fy ?? 0) > 1.8) return false;
   for (const n of cells) {
     const i = n % size, j = Math.floor(n / size);
-    if ((body.x - clamp(body.x, i, i + 1)) ** 2 + (body.z - clamp(body.z, j, j + 1)) ** 2 < body.r ** 2) return true;
+    if ((body.x - clamp(body.x, i, i + 1)) ** 2 + (body.z - clamp(body.z, j, j + 1)) ** 2 < (body.r + pad) ** 2) return true;
   }
   return false;
 }
-function bodyInWay(raid, cells, x, z) {
-  return raid.enemies.find(e => !e.untargetable && Math.abs(x - e.x) < 4 + e.r && Math.abs(z - e.z) < 4 + e.r && touches(e, cells, raid.world.size));
+// Distance to the near side of the oriented passenger body, for radial and melee reach.
+export function hullDistance(v, x, z) {
+  const dx = x - v.x, dz = z - v.z, c = Math.cos(v.yaw), s = Math.sin(v.yaw);
+  return Math.hypot(Math.max(0, Math.abs(dx * c - dz * s) - v.W / 2), Math.max(0, Math.abs(dx * s + dz * c) - v.L / 2));
+}
+function bodyInWay(raid, cells, x, z, car = null) {
+  return raid.enemies.find(e => !e.untargetable && Math.abs(x - e.x) < 4 + e.r && Math.abs(z - e.z) < 4 + e.r && touches(e, cells, raid.world.size) &&
+    // Let a driver retreat from an existing overlap, still checking all other bodies.
+    !(car?.contacts.has(e) && touches(e, car.cells, raid.world.size) && (x - car.x) * (e.x - car.x) + (z - car.z) * (e.z - car.z) < 0));
 }
 
 function nextEdge(raid, v) {
@@ -341,7 +349,7 @@ export function useCar(raid, it) {
   if (!car.hp) return;
   if (raid.driving) {
     if (!it.exit || raid.driving !== car) return;
-    car.speed = 0; raid.driving = null;
+    car.speed = 0; car.autodrive = false; car.contacts.clear(); raid.driving = null;
     stamp(raid, car, car.cells, PARKED);
     Object.assign(raid.player, it.exit); w.place(raid.player);
   } else if (car.stamp === TRAFFIC) {
@@ -350,7 +358,7 @@ export function useCar(raid, it) {
     raid.toast('Vehicle stopped. Use again to get in.');
   } else {
     if (it.stop || car.speed || car.stamp !== PARKED) return;
-    raid.driving = car; seat(raid);
+    raid.driving = car; car.contacts = new Set(); seat(raid);
     stamp(raid, car, car.cells, OCCUPIED);
     raid.toast(controlHint('W/S: drive or reverse. A/D: steer. Hold E to get out.', 'Move stick: up/down to drive or reverse, left/right to steer. Hold Use to get out.'));
   }
@@ -361,8 +369,8 @@ export function damageCar(raid, car, amount) {
   if (!car.hp || !(amount > 0)) return;
   car.hp = Math.max(0, car.hp - amount);
   if (car.hp) return;
-  const { x, z } = car, p = raid.player, damage = p.maxHp * BLAST_SHARE;
-  if (raid.driving === car) { seat(raid); raid.driving = null; }
+  const { x, z } = car, p = raid.player, damage = BLAST_DAMAGE;
+  if (raid.driving === car) { seat(raid); car.autodrive = false; raid.driving = null; }
   clearCover(raid, car); car.cells = []; car.speed = 0;
   parkingChanged(raid);
   raid.emit({ t: 'explode', x, z, r: BLAST_RADIUS, col: [1, 0.44, 0.13], shake: 0.2 });
@@ -373,7 +381,7 @@ export function damageCar(raid, car, amount) {
     if (Math.hypot(s.x - x, s.z - z) > BLAST_RADIUS || !raid.sameLevel(car, s, 2.5)) continue;
     if (s.post) raid.damagePost(s, damage); else raid.removeSummon(s); // temporary summons have no HP
   }
-  if (Math.hypot(p.x - x, p.z - z) <= BLAST_RADIUS + p.r * 0.5 && raid.sameLevel(car, p, 2.5)) raid.damagePlayer(damage, x, z, { area: true });
+  if (!raid.driving && Math.hypot(p.x - x, p.z - z) <= BLAST_RADIUS + p.r * 0.5 && raid.sameLevel(car, p, 2.5)) raid.damagePlayer(p.maxHp * OPERATOR_BLAST_SHARE, x, z, { area: true });
   for (const other of raid.cars) if (other.hp && Math.hypot(other.x - x, other.z - z) <= BLAST_RADIUS) damageCar(raid, other, damage);
 }
 
@@ -427,16 +435,16 @@ function damageRoadProp(raid, prop, hit, x, z) {
   parkingChanged(raid); raid.sfx('break', x, z);
   return true;
 }
-const ramDamage = closing => 28 * Math.min(1, closing / TOP);
+const ramDamage = closing => 28 * Math.min(1, closing / CAR_TOP);
 
 // Tuning guess: a survivor travels 0.24 m per m/s of closing speed (4.08 m at top
 // speed). Resolve short axis steps separately so a wall only absorbs its normal component.
 function ramBody(raid, v, e, cells, closing, dx, dz) {
-  const hit = ramDamage(closing);
+  const hit = v === raid.driving ? 8 + 20 * Math.min(1, closing / CAR_TOP) : ramDamage(closing);
   raid.damageEnemy(e, hit, { ram: true, fx: v.x, fz: v.z });
   if (!e.dead && raid.humanLooking(e)) shove(raid, v, e, cells); // keep the pedestrian sidestep
-  else if (!e.dead && e.speed) {
-    const distance = 0.24 * Math.min(closing, TOP), steps = Math.ceil(distance / 0.16);
+  else if (!e.dead && e.speed && closing > 0) {
+    const distance = 0.24 * Math.min(closing, CAR_TOP), steps = Math.ceil(distance / 0.16);
     const sx = dx * distance / steps, sz = dz * distance / steps;
     for (let i = 0; i < steps; i++) {
       const x = e.x, z = e.z;
@@ -450,16 +458,33 @@ function ramBody(raid, v, e, cells, closing, dx, dz) {
   return e.dead || !touches(e, cells, raid.world.size);
 }
 
+function stopAtObstacle(raid, v) {
+  v.speed = 0;
+  if (v.autodrive) { v.autodrive = false; raid.toast('Autodrive stopped: vehicle path blocked.'); }
+}
+
 export function drive(raid, dt, input) {
   const v = raid.driving, w = raid.world;
   const throttle = clamp(input.throttle || 0, -1, 1), steer = clamp(input.steer || 0, -1, 1);
-  const target = throttle * (throttle < 0 ? REVERSE : TOP);
+  const target = throttle * (throttle < 0 ? CAR_REVERSE : CAR_TOP);
   const change = (!throttle ? DRAG : v.speed * throttle < 0 ? BRAKE : ACCEL) * dt;
   v.speed += clamp(target - v.speed, -change, change);
   const travel = v.speed * dt;
   const turn = -travel / AXLE * steer * 0.48 / (1 + 0.012 * v.speed ** 2);
-  // Bound corner travel, including rotation. Stop on the last legal pose, not at the start
-  // of the frame, so reversing away from a kerb never requires an unsticking teleport.
+  // Remember a continuous bumper contact. The swept candidate can occupy one more
+  // grid cell than the last legal pose, so release only after a full cell of clearance.
+  for (const e of v.contacts) if (!touches(e, v.cells, w.size, 1)) v.contacts.delete(e);
+  if (!travel) {
+    for (const e of raid.enemies) {
+      if (e.untargetable || Math.abs(v.x - e.x) > 4 + e.r || Math.abs(v.z - e.z) > 4 + e.r ||
+          v.contacts.has(e) || !touches(e, v.cells, w.size)) continue;
+      v.contacts.add(e); ramBody(raid, v, e, v.cells, 0, 0, 0);
+      if (!v.hp) break;
+    }
+    if (raid.driving) seat(raid);
+    return;
+  }
+  // Bound corner travel, including rotation, and stop on the last legal pose.
   const steps = Math.ceil((Math.abs(travel) + Math.hypot(v.L, v.W) / 2 * Math.abs(turn)) / 0.16);
   for (let k = 0; k < steps; k++) {
     const mid = v.yaw + turn / steps / 2, yaw = v.yaw + turn / steps;
@@ -479,16 +504,24 @@ export function drive(raid, dt, input) {
       else if (raw === CRUSHABLE) props.add(w.roadProps.get(n));
       else { solid = true; break; }
     }
-    if (solid) { v.speed = 0; break; }
-    const body = !other && !props.size && bodyInWay(raid, cells, x, z);
+    if (solid) {
+      stopAtObstacle(raid, v);
+      break;
+    }
+    const body = !other && !props.size && bodyInWay(raid, cells, x, z, v);
     if (other || props.size || body) {
       // Relative velocity along the bumper: a head-on hit costs more than a following tap.
       const closing = Math.abs(v.speed - (other && !other.wait ? other.speed * Math.cos(v.yaw - other.yaw) : 0));
       let cleared = false;
-      if (closing >= 2) {
+      if (body || closing >= 2) {
         seat(raid); // blast and knockback use the last legal pose, even on a long frame
-        if (body) cleared = ramBody(raid, v, body, cells, closing, Math.sin(mid) * Math.sign(travel), Math.cos(mid) * Math.sign(travel));
-        else {
+        if (body) {
+          if (!v.contacts.has(body)) {
+            v.contacts.add(body);
+            cleared = ramBody(raid, v, body, cells, closing, Math.sin(mid) * Math.sign(travel), Math.cos(mid) * Math.sign(travel));
+            if (cleared) v.contacts.delete(body);
+          }
+        } else {
           const hit = ramDamage(closing);
           if (other) { damageCar(raid, other, hit); cleared = !other.hp; }
           else {
@@ -497,8 +530,9 @@ export function drive(raid, dt, input) {
           }
           damageCar(raid, v, hit * 0.5);
         }
-      } else if (body) cleared = shove(raid, v, body, cells);
-      if (v.hp) v.speed *= cleared ? 0.7 : -0.32;
+      }
+      if (v.autodrive && !cleared) stopAtObstacle(raid, v);
+      else if (v.hp) v.speed *= cleared ? 0.7 : -0.32;
       break;
     }
     if (brushed) {

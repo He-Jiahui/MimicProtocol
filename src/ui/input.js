@@ -169,6 +169,8 @@ export class Input {
     s.dodge = k.has('ShiftLeft') || k.has('ShiftRight');
     s.ult = k.has('KeyR'); s.scan = k.has('KeyC'); s.interact = k.has('KeyE'); s.quick1 = k.has('Digit1');
     for (const action of ['m1', 'm2', 'dodge', 'ult', 'scan', 'interact', 'quick1']) s[action] ||= this.touch.active(action);
+    if (!s.ult) this.releaseUlt = false;
+    else if (raid.driving || this.releaseUlt) { this.releaseUlt = true; s.ult = false; }
     // The look stick doubles as Fire on foot. Dismounting while looking must not shoot
     // a bystander: require a fresh press after the driver releases that stick or button.
     if (!s.m1) this.releaseFire = false;

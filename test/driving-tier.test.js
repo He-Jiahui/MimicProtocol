@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { generateWorld, SURF } from '../src/sim/world.js';
 import { Raid, stepRaid } from '../src/sim/raid.js';
 import { placePin, setRoute, updateRoute, routeAhead, routeTargets, ROUTE_EVERY } from '../src/sim/route.js';
-import { PARKED, OCCUPIED, TRAFFIC, SMALL_DRESS, CRUSHABLE, tagRoadProp, updateTraffic, carInteract, drive, exitCell, footprint, initCars, parkStreetCar, useCar } from '../src/sim/cars.js';
+import { toggleAutodrive } from '../src/sim/vehicle-guide.js';
+import { damageCar, PARKED, OCCUPIED, TRAFFIC, SMALL_DRESS, CRUSHABLE, tagRoadProp, updateTraffic, carInteract, drive, exitCell, footprint, initCars, parkStreetCar, useCar } from '../src/sim/cars.js';
 
 const city = generateWorld(20261125), dt = 1 / 60;
 const step = (raid, frames, input = {}) => {
@@ -42,7 +43,7 @@ for (const [kind, x, z] of [['car', 117.3, 226], ['taxi', 291, 212.8]]) {
     assert.ok(raid.events.some(e => e.t === 'muzzle'), 'the foot weapon is usable after exiting');
     const next = new Raid({ world: city, seed: 17 });
     const fresh = next.cars.find(c => c.id === v.id);
-    assert.deepEqual([fresh.x, fresh.z, fresh.hp], [x, z, 90]);
+    assert.deepEqual([fresh.x, fresh.z, fresh.hp], [x, z, 1000]);
     assert.deepEqual(city.grid, origin, 'the district template was never used as a parking save');
   });
 }
@@ -197,6 +198,7 @@ test('driving: a shot detonates a weakened car immediately and hits every nearby
   useCar(r, carInteract(r)); Object.assign(p, { x: x - 5, z }); r.world.place(p);
   const hostile = r.spawnEnemy('brute', x, z + 4, { state: 'hunt' });
   const lurker = r.spawnEnemy('brute', x + 3, z + 1, { state: 'disguised' });
+  lurker.hp = lurker.maxHp = 300; // survives the 240-damage blast without shedding the disguise
   const civ = r.spawnEnemy('walker', x + 2, z, { state: 'civ', isMimic: false });
   const far = r.spawnEnemy('walker', x, z + 8), outside = far.hp;
   const post = r.addSummon('sentry', x, z + 2, 10, undefined, { post: true });
@@ -210,9 +212,9 @@ test('driving: a shot detonates a weakened car immediately and hits every nearby
   r.world.grid[wall] = 0; shoot(1.3);
   assert.equal(v.hp, 0); assert.ok(cells.every(n => !r.world.grid[n] && !r.carAt.has(n)));
   assert.ok(Math.abs(hp - p.hp - damage * (1 - p.dr)) < 1e-6);
-  assert.ok(hostile.hp < eh); assert.equal(lurker.hp, lh - damage); assert.equal(lurker.state, 'disguised');
+  assert.ok(hostile.hp < eh); assert.equal(lurker.hp, lh - 240); assert.equal(lurker.state, 'disguised');
   assert.ok(civ.dead && r.civKills === 1); assert.equal(far.hp, outside);
-  assert.equal(post.hp, Math.max(0, sh - damage)); assert.ok(drone.dead);
+  assert.equal(post.hp, Math.max(0, sh - 240)); assert.ok(drone.dead);
   assert.equal(carInteract(r), null); shoot(1.3);
   assert.equal(r.events.filter(e => e.t === 'explode').length, 1);
 });
@@ -355,7 +357,7 @@ test('traffic: yields to the on-foot player before a hostile at the same spot, t
   const e = r.spawnEnemy('walker', p.x, p.z), hp = p.hp;
   for (let i = 0; i < 60; i++) updateTraffic(r, 0.1);
   assert.ok(v.x > 45 && v.x < p.x - v.L / 2);
-  assert.deepEqual([p.hp, p.x, p.z, v.hp, e.hp, e.x], [hp, 55, v.z, 90, e.maxHp, 55]);
+  assert.deepEqual([p.hp, p.x, p.z, v.hp, e.hp, e.x], [hp, 55, v.z, 1000, e.maxHp, 55]);
   p.z = 20; updateTraffic(r, 0.3); assert.ok(e.hp < e.maxHp && e.x > 55);
 });
 
@@ -407,4 +409,89 @@ test('traffic: simultaneous approaches yield outside the junction and both cars 
     for (const c of [a,b]) if (c.segment !== first.get(c)) crossed.add(c);
   }
   assert.ok(queued); assert.equal(crossed.size, 2, 'one waiting bumper cannot trap the car already turning');
+});
+
+test('autodrive: follows the selected pin, rams a hostile on the guide and stops at arrival', () => {
+  const r = junction(), v = r.driving;
+  toggleAutodrive(r); assert.ok(!v.autodrive);
+  const pin = placePin(r, 50, 79);
+  const e = r.spawnEnemy('walker', v.x, v.z + 12), hp = e.hp;
+  const pass = () => { r.updatePlayer(dt, {}); updateRoute(r, dt); };
+  toggleAutodrive(r); assert.ok(v.autodrive);
+  for (let i = 0; i < 30; i++) pass();
+  toggleAutodrive(r); const stop = v.z; pass(); assert.equal(v.z, stop);
+  toggleAutodrive(r);
+  for (let i = 0; i < 650 && v.autodrive; i++) pass();
+  assert.ok(e.hp < hp, 'automatic driving uses the live bumper');
+  assert.ok(Math.hypot(v.x-pin.x, v.z-pin.z) <= 2, `stopped at ${v.x},${v.z}`);
+  assert.ok(!v.autodrive && !v.speed);
+  assert.deepEqual([v.x, v.z], [r.player.x, r.player.z]);
+});
+
+test('autodrive: turns with the guide, follows a new pin, stops if cleared or the hull cannot fit', () => {
+  const r = junction(), v = r.driving;
+  placePin(r, 50, 95); toggleAutodrive(r);
+  const tick = n => { for (let i = 0; i < n; i++) { r.updatePlayer(dt, {}); updateRoute(r, dt); } };
+  tick(90); const turn = v.x;
+  placePin(r, 85, 85); tick(140); assert.ok(v.x > turn + 5 && v.yaw > .5);
+  setRoute(r, null); tick(1);
+  assert.ok(!v.autodrive && !v.speed); const before = [v.x, v.z]; tick(30); assert.deepEqual([v.x, v.z], before);
+  placePin(r, 100, 85); toggleAutodrive(r);
+  const wall = Math.ceil(v.x) + 6; r.world.fillRect(wall, 25, wall + 1, 100, 1);
+  // Keep this guide to simulate a new obstacle between navigation refreshes.
+  for (let i = 0; i < 180 && v.autodrive; i++) r.updatePlayer(dt, {});
+  assert.ok(!v.autodrive && !v.speed && v.x < wall && v.cells.every(n => n % r.world.size < wall));
+});
+
+test('driving: a started, stationary car hits each touching body once until separation', () => {
+  const r = junction(), v = r.driving;
+  const e = r.spawnEnemy('cyst', v.x, v.z + 2.7);
+  const civ = r.spawnEnemy('walker', v.x + 1.6, v.z, { state: 'civ', isMimic: false });
+  const hp = e.hp, civHp = civ.hp;
+  for (let i = 0; i < 120; i++) drive(r, dt, {});
+  assert.deepEqual([v.speed, v.hp, e.hp, civ.hp], [0, 992, hp-8, civHp-8]);
+  e.z += 5; drive(r, dt, {}); e.z -= 5; drive(r, dt, {}); assert.equal(e.hp, hp-16);
+  useCar(r, carInteract(r)); const parked = v.hp; r.updatePlayer(dt, {}); assert.equal(v.hp, parked);
+});
+
+test('driving: hull absorbs melee, edge blasts, pools and hostile rounds; exits restore operator damage', () => {
+  const r = junction(), v = r.driving, p = r.player, hp = p.hp;
+  p.shield = 20;
+  const e = r.spawnEnemy('walker', v.x, v.z + 3.4);
+  r.strikeContact(e, p, 21);
+  r.enemyBlast(v.x, v.z + 3, 1, 0, 18);
+  const area = r.addArea({ kind: 'pool', x:v.x, z:v.z + 3, r:1, owner:'enemy', life:4, dps:40, venom:true });
+  area.tick = 0; r.updateAreas(.01);
+  assert.equal(v.hp, 951);
+  const shoot = y => {
+    r.projectiles.push({ kind:'orb', owner:'enemy', x:v.x-8, z:v.z+1.9, vx:30, vz:0, y, r:.1, life:1, dmg:25 });
+    r.updateProjectiles(.5);
+  };
+  shoot(3); assert.equal(v.hp, 951);
+  r.world.fillRect(46, 51, 47, 54, 1); shoot(1); assert.equal(v.hp, 951);
+  r.world.fillRect(46, 51, 47, 54, 0); shoot(1); assert.equal(v.hp, 926);
+  assert.deepEqual([p.hp, p.shield], [hp, 20]);
+  useCar(r, carInteract(r)); r.damagePlayer(50, v.x, v.z); assert.ok(p.hp < hp && !p.shield);
+});
+
+test('driving: a nearby vehicle blast hits an occupied hull only once and spares its seated driver', () => {
+  const r = junction(0, 50.5, 50.5, true), v = r.driving, other = r.cars[1];
+  // Close the gap before detonating the parked target.
+  drive(r, .8, { throttle: 1 }); drive(r, .1, { throttle: 1 });
+  const hp = r.player.hp, hull = v.hp;
+  assert.ok(Math.hypot(v.x-other.x, v.z-other.z) <= 5.5);
+  damageCar(r, other, 1000);
+  assert.deepEqual([v.hp, r.player.hp], [hull-240, hp]);
+});
+
+test('autodrive: takes a bend around a wall that blocks the straight line to the destination', () => {
+  const r = junction(), v = r.driving;
+  r.world.fillRect(57, 49, 70, 65, 1);
+  // A surveyed polyline with room to turn; a follower aiming directly at the pin hits the wall.
+  const path = [{ x:v.x, z:v.z }, { x:v.x, z:77 }, { x:82, z:77 }];
+  r.route = { target: path.at(-1), result: { ok:true, path } };
+  toggleAutodrive(r);
+  for (let i = 0; i < 900 && v.autodrive; i++) r.updatePlayer(dt, {});
+  assert.ok(Math.hypot(v.x-82, v.z-77) <= 1.1, `stopped at ${v.x},${v.z}`);
+  assert.ok(!v.autodrive && v.speed === 0);
 });
