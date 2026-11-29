@@ -21,7 +21,7 @@ import { FLOOR_UNIT, STEP, FLOOR_MIN, FLOOR_MAX, EYE, emitHeight, heightTestYard
 import * as HT from './height.js';
 import { pickSceneLots, laundryCourt, recordsTower } from './scenes.js';
 import { streetInterior, hotelTowers, underpass } from './interiors.js';
-import { mallTowers, stackTower, pickTowerLots, sealTowers, coreHeight } from './towers.js';
+import { MALL, mallTowers, stackTower, pickTowerLots, sealTowers, coreHeight } from './towers.js';
 import { buildHub } from './hubworld.js';
 import { reliquaryWorks, WORKS } from './works.js';
 
@@ -1834,8 +1834,9 @@ export function generateDistrict(raidSeed, step = 0, opts = {}) {
   for (let i = 0; ; i++) {
     const seed = i ? rng.fork(`streets ${i}`).s : leg.seed;
     const w = generateWorld(seed, { ...opts, preset: leg.preset, pocket, zoneSeed: leg.seed, raidSeed, nextDistrict });
+    // A street plan that fits the exchange but loses a named stack also needs another draw.
     if (w.dispatch && (!nextDistrict || w.passage) && w.extractions[0] && w.circleFree(w.insertion.x, w.insertion.z, 0.6)
-        && (w.preset !== 'city' || w.boss?.hx === WORKS.HX && w.boss?.hz === WORKS.HZ && w.scenes.some((s) => s.kind === 'mall'))
+        && (w.preset !== 'city' || w.boss?.hx === WORKS.HX && w.boss?.hz === WORKS.HZ && w.core && w.scenes.filter(s => s.kind === 'stack').length === MALL.singles.length)
         && DISTRICTS[w.preset].features.every(k => w.places.some(q => q.kind === k && q.named && reachNear(w, w.reach, q.x, q.z, 2)))
         && requiredPlaces(w).every(p => reachNear(w, w.reach, p.x, p.z, placeReach(p)))) return w;
     if (i === 3) {

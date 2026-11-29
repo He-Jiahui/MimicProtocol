@@ -160,9 +160,10 @@ test('raid 23 draws one hover display entirely on its plaza base and offers no s
     assert.ok(w.circleFree(visitor.player.x, visitor.player.z, visitor.player.r));
     assert.equal(carInteract(visitor), null);
   }
-  // The full grid includes the mall stair cores. Only tower interiors changed from the skill-VFX parent.
-  assert.equal(sha(footGrid(w.grid)), '1edd837374fdbc4501eed1538b474b3fa83afbba5fcae6b7ba19a33738d623a0');
-  assert.equal(sha(JSON.stringify(template.vehicles)), '5d954bd777309804e3488e107e4dad53f9693396e456912fca14fcf6f603a71d');
+  // Combined layout: opposite-diagonal stair cores and expanded tower lots, including
+  // carriageways after traffic spawns. Hashes are taken from this merged world.
+  assert.equal(sha(footGrid(w.grid)), '3310c2fb52387d0f3486dd7a20759dbec3ef3e5fea1759d494c9a13f710887b8');
+  assert.equal(sha(JSON.stringify(template.vehicles)), '60271b6efcf541912ec7f1d384ca61224d5af0b55ba4f734bdbcc5b764a0d418');
 });
 
 test('tall outdoor supports and solid buildings retain a tactical cap; an overhead passage shelters the street only below it', () => {

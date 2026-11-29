@@ -56,7 +56,9 @@ test('burst comms only run on deployment; time at insertion never pays down the 
 });
 
 test('an unanswered confirm keeps the channel until timeout, without fines, traffic or cargo changes', () => {
-  const r = fresh(1), m = start(r), target = commTarget(r);
+  const r = fresh(1);
+  r.comms.rng.chance = () => false; // Request a confirm regardless of how many pavement samples the district offers.
+  const m = start(r), target = commTarget(r);
   assert.equal(m.duration, 75); assert.equal(m.steps.length, 1);
   place(r, target); tick(r, true);
   assert.ok(r.prompt.progress > 0 && r.prompt.progress < 1);
@@ -119,6 +121,7 @@ test('leaving an unfinished burst across a one-way passage reserves its remainin
 
 test('a confirm completes with Use even when both event slots are occupied', () => {
   const r = fresh(1);
+  r.comms.rng.chance = () => false;
   for (const e of r.evts.list.slice(0, 2)) e.state = 'active';
   assert.equal(activeEvents(r), 2);
   leave(r); updateComms(r, 0); updateComms(r, r.comms.wait);
