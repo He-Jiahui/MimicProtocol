@@ -22,27 +22,96 @@ function setup(classId, tree = {}) {
 }
 const fly = (r, n = 20) => { for (let i = 0; i < n; i++) r.updateProjectiles(1 / 60); };
 
-test('Seamwright: a hostile trips the stitch; bystanders cannot trip it or take splash; recovery and shelter compete for the same stitch', () => {
+const hostile = (target, dx, dz = 0) => { const e = target(dx, dz, 'hunt'); e.hp = e.maxHp = 1000; return e; };
+const traps = (r) => r.areas.filter(a => a.kind === 'trap');
+
+test('Seamwright: the basic is a melee thrust that shoves hostiles back and builds combo; three points load a trap charge', () => {
   const { r, p, aim, target, cast } = setup('seamwright');
-  const d = target(5, 0, 'disguised'), c = target(5, 1, 'civ'), hp = c.hp;
-  assert.ok(r.castM2(aim)); assert.equal(p.ferrules, 0); assert.equal(r.castM2(aim), false);
-  r.updateAreas(0.26); assert.equal(r.payoffs.stitch, undefined);
-  const e = target(5, -1); r.updateAreas(0.26);
-  assert.deepEqual([e.hp, e.st.slowT, d.cover, c.hp, c.st.slowT], [960, 2, 40, hp, 0]);
-  d.dead = c.dead = true; e.z = p.z; cast('m1'); fly(r); assert.equal(p.ferrules, 1);
-  r.castM2(aim); cast('s'); p.x = aim.aimX; p.dash.onEnd(); assert.equal(p.ferrules, 1);
-  r.castM2(aim); cast('r'); r.updateAreas(0.26);
-  assert.equal(p.cd.r, 24); assert.equal(p.shield, 12);
-  assert.equal(r.areas.filter(a => a.kind === 'shelter').length, 2); assert.ok(!r.areas.some(a => a.kind === 'stitch'));
+  const m1 = r.skillBuild.slots.m1;
+  assert.equal(m1.behavior, 'seamThrust'); assert.equal(m1.params.range, 3.4); assert.equal(m1.params.interval, 0.36);
+  const far = target(8); cast('m1');
+  assert.equal(r.projectiles.length, 0, 'no pin leaves the hand'); assert.equal(far.hp, 1000); assert.equal(p.comboPoints, 0);
+  const e = hostile(target, 2); cast('m1');
+  assert.equal(e.hp, 980); assert.ok(e.kx > 5 && Math.abs(e.kz) < 1e-9, 'shoved on along the thrust'); assert.equal(p.comboPoints, 1);
+  const d = target(1.6, 1.2, 'disguised'); cast('m1');
+  assert.equal(d.cover, 40, 'a figure off the aim line is not struck'); assert.equal(p.comboPoints, 2);
+  cast('m1'); assert.deepEqual([p.charges, p.comboPoints], [2, 0]);
+  r.fillResource(); for (let i = 0; i < 4; i++) cast('m1');
+  assert.deepEqual([p.charges, p.comboPoints], [3, 3], 'at full charges the third point waits for room');
+  assert.ok(r.castM2(aim)); assert.deepEqual([p.charges, p.comboPoints], [3, 0], 'spending a charge pays the waiting combo');
+  p.charges = 0; assert.equal(r.castM2(aim), false, 'no charge, no trap'); assert.equal(traps(r).length, 1);
 });
 
-test('Seamwright modifications: a full driver embeds a stitch, Heel Plate waits for departure, Backstitch spends on departure and Walking Hem preserves traps', () => {
-  const { r, p, aim, target, cast } = setup('seamwright', { spillSpool: 1, heelPlate: 1, trailSeam: 1, walkingHem: 1 });
-  r.fillResource(); target(4); cast('m1'); fly(r); assert.equal(p.ferrules, 2);
-  const enemy = target(0); r.castM2(aim); const plate = r.areas.at(-1); assert.equal(plate.x, p.x);
-  r.updateAreas(0.25); assert.equal(enemy.hp, 1000); p.z += 4; r.updateAreas(0.25); assert.ok(enemy.hp < 1000);
-  cast('s'); assert.equal(p.ferrules, 0); const trap = r.areas.at(-1);
-  cast('r'); assert.equal(r.areas.at(-1).follow, p); assert.ok(!trap.spent);
+test('Seamwright trap: fires only after its delay with damage, paralysis and slow, lingers, then breaks into wreckage the operator collects', () => {
+  const { r, p, aim, target } = setup('seamwright');
+  const e = hostile(target, 5), d = target(5, 1, 'disguised'), c = target(5, -1, 'civ'), hp = c.hp;
+  assert.ok(r.castM2(aim)); assert.equal(p.charges, 0);
+  const trap = r.areas.at(-1);
+  r.updateAreas(0.4); assert.equal(e.hp, 1000); assert.ok(!trap.fired);
+  r.updateAreas(0.41); assert.ok(trap.fired);
+  assert.deepEqual([e.hp, e.stunT, e.st.slowT], [960, 1.2, 2]);
+  assert.deepEqual([d.cover, d.stunT || 0, c.hp, c.st.slowT], [40, 0, hp, 0], 'the blast skips human-looking figures');
+  r.updateAreas(2.9); assert.ok(r.areas.includes(trap), 'it holds after firing');
+  r.updateAreas(0.2); assert.ok(!r.areas.includes(trap));
+  const wreck = r.areas.find(a => a.kind === 'wreck');
+  assert.ok(wreck); assert.equal(p.wreckage, 0);
+  p.x = wreck.x; p.z = wreck.z; r.updateAreas(0.01);
+  assert.equal(p.wreckage, 1); assert.ok(!r.areas.includes(wreck));
+  // A trap nobody steps into still breaks into wreckage when its life runs out.
+  e.dead = true; p.x -= 5; r.fillResource(); r.castM2(aim); r.updateAreas(9.9);
+  assert.ok(traps(r).length === 1 && !traps(r)[0].fired); r.updateAreas(0.2);
+  assert.equal(traps(r).length, 0); assert.ok(r.areas.some(a => a.kind === 'wreck'));
+});
+
+test('Seamwright links: two traps draw a live line that cuts a hostile on it once per crossing cooldown, never a human-looking figure', () => {
+  const { r, p, target } = setup('seamwright'); r.fillResource();
+  const at = (dz) => ({ aimX: p.x + 2, aimZ: p.z + dz, mx: 1, mz: 0 });
+  assert.ok(r.castM2(at(-4))); assert.ok(r.castM2(at(4)));
+  const [a, b] = traps(r), e = hostile(target, 2), d = target(2, 1, 'disguised'), c = target(2, -1, 'civ'), hp = c.hp;
+  r.updateAreas(0.01);
+  assert.equal(b.link, a); assert.equal(a.link, null); assert.equal(e.hp, 986);
+  r.updateAreas(0.01); assert.equal(e.hp, 986, 'one cut per crossing cooldown');
+  r.time += 0.61; r.updateAreas(0.01); assert.equal(e.hp, 972);
+  assert.deepEqual([d.cover, c.hp], [40, hp]);
+  assert.ok(!a.fired && !b.fired, 'the line alone does not fire the traps');
+});
+
+test('Seamwright double: banked wreckage extends it, it thrusts and sets a private trap, draws fire, and one stands at a time', () => {
+  const { r, p, target, cast } = setup('seamwright');
+  p.wreckage = 4; assert.ok(cast('r'));
+  let dbl = r.summons.find(s => s.kind === 'double');
+  assert.ok(dbl && dbl.post); assert.equal(dbl.t, 12); assert.equal(dbl.hp, 72); assert.equal(p.wreckage, 0); assert.equal(p.cd.r, 24);
+  const e = hostile(target, 3), d = target(3, 0.9, 'disguised');
+  dbl.x = e.x - 2; dbl.z = e.z; dbl.face = 0;
+  const before = [p.charges, p.comboPoints];
+  r.updateSummons(0.25); assert.ok(e.hp < 1000, 'it thrusts'); assert.equal(d.cover, 40);
+  r.updateSummons(0.3);
+  assert.equal(traps(r).filter(a => a.by === 'double').length, 1); assert.equal(dbl.traps, 0);
+  assert.deepEqual([p.charges, p.comboPoints], before, 'it never spends or earns the operator resource');
+  assert.equal(r.choosePost(e, 3), dbl, 'hostiles may choose it as a target');
+  r.strikeContact(e, dbl, 30); assert.equal(dbl.hp, 42);
+  p.wreckage = 9; cast('r');
+  assert.equal(r.summons.filter(s => s.kind === 'double').length, 1); dbl = r.summons.find(s => s.kind === 'double');
+  assert.equal(dbl.t, 6 + 1.5 * 6, 'wreckage spent is capped at six');
+  r.strikeContact(e, dbl, 100); assert.ok(!r.summons.includes(dbl));
+  assert.equal(compileSkills('seamwright').slots.r.params.cd, 24);
+  assert.ok(compileSkills('seamwright', { gear: { cdr: 100 }, items: { coolant: 100 } }).slots.r.params.cd >= 10);
+});
+
+test('Seamwright modifications: crowded thrusts pay per body, short fuses fire early, Scrap Step banks a charge and Wire Walker drags a line', () => {
+  const { r, p, aim, target, cast } = setup('seamwright', { crowdSeam: 1, shortFuse: 1, scrapStep: 1, wireWalker: 1 });
+  target(2); target(2, 0.6); target(2, -0.6); cast('m1');
+  assert.deepEqual([p.charges, p.comboPoints], [2, 0]);
+  for (const e of r.enemies) e.dead = true;
+  const e = hostile(target, 5); r.castM2(aim); const trap = r.areas.at(-1);
+  r.updateAreas(0.31); assert.ok(trap.fired); r.updateAreas(0.7); assert.ok(r.areas.includes(trap)); r.updateAreas(0.31); assert.ok(!r.areas.includes(trap));
+  cast('s'); assert.deepEqual([p.charges, p.wreckage], [0, 1]); cast('s'); assert.equal(p.wreckage, 1, 'no charge, nothing banked');
+  e.dead = true; r.fillResource(); const far = { aimX: p.x + 5, aimZ: p.z + 4, mx: 1, mz: 0 };
+  r.castM2(far); const newest = r.areas.at(-1);
+  cast('r'); const dbl = r.summons.find(s => s.kind === 'double');
+  assert.equal(dbl.t, 6 + 1.5, 'the banked wreckage paid for time');
+  const walker = hostile(target, 5, 2); dbl.x = p.x + 5; dbl.z = p.z; dbl.cd = 99; r.updateSummons(0.6);
+  assert.equal(dbl.link, newest); assert.equal(walker.hp, 986, 'the dragged line cuts'); assert.equal(traps(r).filter(a => a.by === 'double').length, 0);
 });
 
 test('Offset Reader: bearings require displacement at launch; delayed volley follows the strafe but ignores human-looking bodies; echo stays at the post', () => {

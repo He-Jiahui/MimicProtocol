@@ -18,10 +18,10 @@ const cells = Object.fromEntries(Object.entries(sheets).flatMap(([sheet, [size, 
 
 // The field instruments use engraved line symbols, tinted by the same kit palette.
 const fieldGlyphs = {
-  ferruleDriver: 'M4 19l10-10 2 2L6 21z M12 7l5 5 3-3-5-5z M17 3l4 4',
-  treadStitch: 'M3 18h18 M5 18V9l3 2 4-5 4 5 3-2v9 M8 18l4-6 4 6',
-  heelFold: 'M3 7l6 4-6 4 M10 5l4 8 7 2-1 4H9l-2-5',
-  shelterHem: 'M2 16l10-11 10 11 M5 14v5h14v-5 M9 18l3-6 3 6',
+  seamThrust: 'M3 8h3 M3 12h5 M3 16h3 M9 12h8 M17 9l4 3-4 3z',
+  fuseTack: 'M3 19h18 M6 19a6 4 0 0 1 12 0 M12 15V9 M10 5l2 4 2-4 M9 3h6',
+  slipStep: 'M3 7l5 5-5 5 M10 7l5 5-5 5 M19 6v12',
+  patternDouble: 'M6 3h3v3H6z M4 21l1-7-2-3 3-3h3l3 3-2 3 1 7 M15 3h3v3h-3z M14 8h3l3 3-2 3 1 7 M15 21l1-4',
   indexStylus: 'M4 20l2-6L17 3l4 4L10 18z M8 13l4 4 M16 4l4 4',
   offsetTrain: 'M3 20l5-5 M7 21l3-3 M6 12l4-4 2 2-4 4z M12 8l5-5 3 3-5 5z M15 14l4-4',
   tripodStep: 'M4 19l6-9 5 9 M10 10V5h5 M13 13h7m-3-3l3 3-3 3',

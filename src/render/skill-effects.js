@@ -168,9 +168,7 @@ export function drawCastArea(s, a, t) {
         a.id + i
       );
     }
-  } else if (a.kind === 'shelter') {
-    veil(s, x, 0.09, z, r * 0.97, 1.35 * unit(0.15 + a.t * 3), col, 0.83 * end, t);
-  } else if (a.kind === 'stitch' && a.armed && !a.spent) {
+  } else if (a.kind === 'trap' && a.t >= a.delay && !a.fired) {
     card(s, CAST.seal, x, 0.1, z, r * 0.76, col, 0.82 * end, f, a.id);
   } else if (a.kind === 'sightpost') {
     card(s, CAST.seal, x, 0.1, z, r, col, 1.15 * end, f, a.id + t * 0.45);

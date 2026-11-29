@@ -242,7 +242,7 @@ test('shrike: each class\'s bot deals with two of them and lives', () => {
     assert.ok(pair.every((e) => e.dead), `${classId} brought both down`);
     assert.equal(raid.over, false, `${classId} lived`);
     assert.ok(p.hp > p.maxHp * 0.5, `${classId} kept out of most dives (${Math.round(p.hp)}/${p.maxHp})`);
-    if (classId === 'blade') assert.equal(air, 0, 'the Blade cut them down on the ground');
+    if (classId === 'blade' || classId === 'seamwright') assert.equal(air, 0, `the ${classId} cut them down on the ground`);
     else assert.ok(air > 0, `${classId} hit them in the air`);
   }
 });

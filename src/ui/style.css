@@ -408,6 +408,9 @@ html:not(.touchUI) #prompt:has(#searchList:not(:empty)) { left: 15px; top: 50%; 
 .orbPips { position: absolute; left: 9px; bottom: 10px; display: flex; gap: 3px; align-items: center; }
 .orbPips .pip { width: 9px; height: 9px; border: 1px solid var(--orb); }
 .orbPips .pip.on { background: var(--orb); box-shadow: 0 0 6px var(--orb); }
+/* Seamwright combo ticks toward the next charge: smaller, after the charge pips. */
+.orbPips .pip.combo { width: 5px; height: 5px; opacity: .8; }
+.orbPips .pip:not(.combo) + .pip.combo { margin-left: 4px; }
 @keyframes pipBack { to { opacity: .25; } }
 .skill.armed { box-shadow: inset 0 0 0 2px var(--kit); }
 /* Statuses on the operator, above the health strip: each its own chip, never one combined meter. */
@@ -665,6 +668,7 @@ canvas#gpu, canvas#overlay { height: 100dvh; }
   .orbPips { left: 14px; top: 27px; bottom: auto; gap: 4px; }
   .orbPips .pip { width: 15px; height: 6px; border: 1px solid var(--orb); background: transparent; transform: skewX(-22deg); box-shadow: none; }
   .orbPips .pip.on { background: var(--orb); box-shadow: 0 0 8px var(--orb); }
+  .orbPips .pip.combo { width: 6px; height: 4px; }
   /* States: red and blinking when low, a cyan cap line while a barrier holds, kit-coloured when ready. */
   .orb.low { --orb: #ff3b30; border-color: #ff3b30; animation: flatLow .7s steps(2, jump-none) infinite; }
   @keyframes flatLow { 50% { border-color: #5a1a17; } }

@@ -42,8 +42,9 @@ export function makeBot({ goal = null, scanEvery = 12, aggressive = true } = {})
     // A Shrike in the air (doc 64 Package 9): the guns aim at its height on their own (the aim
     // point on its shadow), sentries and drones reach it, and a Blade waits for it to land:
     // it keeps moving through the dive warning and cuts it while it lies grounded.
-    const blade = p.classId === 'blade', reach = (e) => !raid.aloft(e, 2.2);
-    const tgt = (blade && (raid.nearestTarget(p.x, p.z, 30, reach, true) || raid.nearestTarget(p.x, p.z, 12, reach)))
+    // The Seamwright's thrust is melee too: it waits for a flier to come down like the Blade.
+    const blade = p.classId === 'blade', close = blade || p.classId === 'seamwright', reach = (e) => !raid.aloft(e, 2.2);
+    const tgt = (close && (raid.nearestTarget(p.x, p.z, 30, reach, true) || raid.nearestTarget(p.x, p.z, 12, reach)))
       || raid.nearestTarget(p.x, p.z, 30, null, true) || raid.nearestTarget(p.x, p.z, 12);
     const aloft = !!tgt && raid.aloft(tgt);
     input.m1 = input.m2 = input.dodge = input.ult = input.scan = input.interact = input.quick1 = false;
@@ -75,21 +76,21 @@ export function makeBot({ goal = null, scanEvery = 12, aggressive = true } = {})
       else if (blade) input.m2 = !held && !p.chain && p.momentum >= 20 && dist(p.x,p.z,tgt.x,tgt.z) <= 4;
       else if (p.classId === 'rifleman' && p.cd.m2 > 0) { input.m2 = p.cells > 0 && cellT <= 0 && !held; if (input.m2) cellT = 0.8; }
       const d = dist(p.x, p.z, tgt.x, tgt.z);
-      const melee = blade && !aloft;
+      const melee = close && !aloft;
       const want = melee ? 2 : 11;
       const dx = (tgt.x - p.x) / (d || 1), dz = (tgt.z - p.z) / (d || 1);
       if (aloft) { input.mx = -dz * side; input.mz = dx * side; } // under a flier: keep moving, never stand still for its dive
       else if (d > want + 2) { input.mx = dx; input.mz = dz; }
       else if (d < want - 2 && !melee) { input.mx = -dx + -dz * side * 0.6; input.mz = -dz + dx * side * 0.6; }
       else { input.mx = -dz * side; input.mz = dx * side; }
-      if (blade && aloft) input.m1 = input.m2 = false;
+      if (close && aloft) input.m1 = input.m2 = false;
       // A plate fragment on the floor is worth a step: walk onto the nearest one.
       if (blade && raid.fragments.length) {
         let f = null, fd = 7;
         for (const k of raid.fragments) { const kd = dist(k.x, k.z, p.x, p.z); if (kd < fd) { fd = kd; f = k; } }
         if (f) { input.mx = (f.x - p.x) / (fd || 1); input.mz = (f.z - p.z) / (fd || 1); }
       }
-      if (raid.hostileCount() >= 3 || (aloft && !blade)) input.ult = true;
+      if (raid.hostileCount() >= 3 || (aloft && !close)) input.ult = true;
       // Dodge when standing in a telegraph or when something is winding up nearby.
       for (const a of raid.areas) if (a.kind === 'tele' && dist(a.x, a.z, p.x, p.z) < a.r + 0.5 && a.life - a.t < 0.35) input.dodge = true;
     } else {
