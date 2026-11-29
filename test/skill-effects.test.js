@@ -8,7 +8,7 @@ import { startBoss, updateBoss, slam } from '../src/sim/boss.js';
 import { castSkill } from '../src/sim/skills.js';
 import { rosterStrike } from '../src/sim/roster.js';
 import { AUTO_CAP } from '../src/sim/data.js';
-import { generateWorld } from '../src/sim/world.js';
+import { generateWorld, INST_FLOATS, MAT, SHAPE } from '../src/sim/world.js';
 
 const map = generateWorld(192, { annex: true });
 map.fillRect(45, 60, 159, 139, 0);
@@ -186,6 +186,71 @@ test('rail light ends at the traced wall; Latchcut and Switchyard only mark succ
       .some((c) => c[0] === 106)
   );
 });
+test('Shearwake carries turning cuts between pulses on the operator floor until the storm ends', () => {
+  const { r, p, cast, frame } = room('blade');
+  r.time = 17.3;
+  assert.equal(frame()(FX.sweep).length, 0);
+  cast('r');
+  const start = frame(), radius = p.storm.k.radius;
+  assert.ok(start(CAST.facet).length, 'cast pulse');
+  const bearings = start(FX.sweep).map(c => c[10]);
+  assert.equal(bearings.length, 3);
+  r.time += 0.45;
+  p.x += 1.1;
+  p.z -= 0.8;
+  frame(0.45);
+  const between = frame(), cuts = between(FX.sweep);
+  assert.equal(between(CAST.facet).length, 0, 'pulse has faded');
+  assert.equal(cuts.length, bearings.length);
+  for (const [i, c] of cuts.entries()) {
+    close(c[0], p.x); close(c[2], p.z);
+    assert.ok(c[1] > p.fy && c[1] < p.fy + 1.5 && c[3] <= radius + 1e-5);
+    assert.ok(Math.abs(c[10] - bearings[i]) > 0.5 && c[4] > c[6], 'turning rose edge');
+  }
+  assert.ok(between(1).some(c => Math.abs(c[3] - radius) < 1e-5 && Math.abs(c[0] - p.x) < 1e-5));
+  assert.deepEqual(frame()(FX.sweep), cuts, 'raid clock held');
+  r.time = p.storm.end - 0.01;
+  assert.equal(frame()(FX.sweep).length, 3);
+  r.time = p.storm.end;
+  assert.equal(frame()(FX.sweep).length, 0);
+});
+
+test('Shearwake turns the walking operator and held edge through a hop, then restores the ordinary pose', () => {
+  const { r, p, s, input, cast } = room('blade');
+  p.moving = true; p.animT = 1.2; p.face = 0.7;
+  const pose = () => {
+    s.counts.fill(0);
+    s.drawPlayer(r, 3, input);
+    const boxes = s.dyn[SHAPE.BOX];
+    for (let i = 0; i < s.counts[SHAPE.BOX] * INST_FLOATS; i += INST_FLOATS) {
+      if (boxes[i + 3] === MAT.EMISSIVE && boxes[i + 5] > 0.8) {
+        return { yaw: Math.atan2(s.Fw[2], s.Fw[0]), edge: [boxes[i] - p.x, boxes[i + 1], boxes[i + 2] - p.z] };
+      }
+    }
+    assert.fail('missing held blade');
+  };
+  const ordinary = pose();
+  cast('r');
+  r.time += 0.25;
+  const a = pose();
+  r.time += 0.2;
+  const b = pose();
+  assert.ok(Math.cos(b.yaw - a.yaw) < 0.3, 'body turned');
+  assert.ok(Math.hypot(b.edge[0] - a.edge[0], b.edge[2] - a.edge[2]) > 1, 'held blade swept through space');
+  p.momentum = 100;
+  r.spawnEnemy('walker', p.x + 3, p.z);
+  cast('m2');
+  r.time = p.chain.due - p.chain.k.spacing / 2;
+  const aloft = pose();
+  p.chain = null;
+  const ground = pose();
+  close(aloft.yaw, ground.yaw);
+  assert.ok(aloft.edge[1] > ground.edge[1] + 0.45, 'held blade rises with the hop');
+  close(p.face, 0.7);
+  r.time = p.storm.end;
+  assert.deepEqual(pose(), ordinary);
+});
+
 test('field kits retain their measured footprints and casts and shields expire independently', () => {
   const q = room('seamwright');
   q.cast('m2');
