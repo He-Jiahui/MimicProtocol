@@ -13,7 +13,7 @@ import { Rng } from '../core/rng.js';
 import { dist } from '../core/math.js';
 import { ZONES, AUTO_CAP } from './data.js';
 import { rollGear } from './loot.js';
-import { message } from '../i18n/index.js';
+import { controlHint, message } from '../i18n/index.js';
 import { present } from './towers.js';
 
 export const SECTORS = [
@@ -259,11 +259,31 @@ function note(raid, c) {
     raid.sfx('level');
   }
 }
-// A Scan Pulse reaches every survey mark within 12 m.
+const scanHints = {
+  survey: controlHint('Survey mark in range. Press C to scan.', 'Survey mark in range. Tap Scan.'),
+  stack: controlHint('Stack mark in range. Press C to scan.', 'Stack mark in range. Tap Scan.'),
+};
+function scanMarkInRange(raid, m) {
+  return (m.kind === 'survey' || m.kind === 'stack') && !m.done && present(raid.world, m) &&
+    dist(m.x, m.z, raid.player.x, raid.player.z) <= OPS.SURVEY_R;
+}
+export function scanMarkHint(raid) {
+  if (raid.prompt) return null;
+  const mark = raid.ops?.marks.find(m => scanMarkInRange(raid, m));
+  return mark ? scanHints[mark.kind] : null;
+}
 export function ordersOnScan(raid) {
   if (!raid.ops) return;
-  const p = raid.player;
-  for (const m of raid.ops.marks) if ((m.kind === 'survey' || m.kind === 'stack') && !m.done && present(raid.world, m) && dist(m.x, m.z, p.x, p.z) <= OPS.SURVEY_R) credit(raid, m);
+  const marks = raid.ops.marks.filter(m => scanMarkInRange(raid, m));
+  for (const mark of marks) credit(raid, mark);
+  // Starting tuning guesses: one chance in three per pulse, up to a Sensor Probe's six hostiles.
+  if (marks.length && raid.rSpawn.chance(1 / 3)) {
+    const n = Math.min(OPS.SENSOR_WAVE, AUTO_CAP - raid.aliveHostile);
+    if (n > 0) {
+      raid.aliveHostile += raid.spawnWave(n, { near: marks[0], rmin: 16, rmax: 26 }).length;
+      raid.sfx('wave');
+    }
+  }
 }
 export function ordersOnKill(raid, e) {
   if (!e.elite) return;

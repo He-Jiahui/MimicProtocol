@@ -8,10 +8,10 @@ import { Raid, stepRaid } from '../src/sim/raid.js';
 import * as P from '../src/sim/profile.js';
 import {
   SECTORS, OPS, CONTRACTS, LAIR_SECTOR, ensureOps, eligible, refreshBoard, acceptContract, abandonContract, opsForRaid, commitOrders,
-  sectorEffects, orderLines, orderTargets, carried, heldCount, securedCount,
+  sectorEffects, scanMarkHint, orderLines, orderTargets, carried, heldCount, securedCount,
 } from '../src/sim/contracts.js';
 import { routeTargets } from '../src/sim/route.js';
-import { SCAN_COOLDOWN } from '../src/sim/data.js';
+import { AUTO_CAP, SCAN_COOLDOWN } from '../src/sim/data.js';
 
 const city = generateWorld(20261125), DT = 1 / 60;
 const idle = { mx: 0, mz: 0, aimX: 0, aimZ: 0, m1: false, m2: false, dodge: false, ult: false, scan: false, interact: false, quick1: false };
@@ -76,6 +76,65 @@ test('survey: three marks in the sector, each taken by a Scan Pulse within 12 m;
   assert.equal(orderTargets(raid).length, 0);
   const res = out(raid);
   assert.deepEqual(res.orders, [{ id: 't-survey', type: 'survey', sector: 0, gained: 3, tried: 3 }]);
+});
+
+test('an undone Survey mark shows the Scan hint through cooldown and yields to a Sensor Probe', () => {
+  const raid = quiet({ orders: [order('survey', 0, 1), order('sensor', 1, 1)] });
+  const [mark, node] = raid.ops.marks, p = raid.player;
+  p.cd.scan = 5;
+  p.x = mark.x + OPS.SURVEY_R; p.z = mark.z;
+  assert.equal(scanMarkHint(raid).source, 'Survey mark in range. Press C to scan.');
+  assert.equal(scanMarkHint(raid).touch, 'Survey mark in range. Tap Scan.');
+  p.x += 0.01;
+  assert.equal(scanMarkHint(raid), null);
+  p.x = node.x; p.z = node.z;
+  mark.x = node.x; mark.z = node.z;
+  run(raid, 0.1);
+  assert.match(raid.prompt.label, /Sensor Probe/);
+  assert.equal(scanMarkHint(raid), null);
+  p.x += 5;
+  run(raid, 0.1);
+  assert.ok(scanMarkHint(raid));
+  p.cd.scan = 0; raid.doScan();
+  assert.equal(scanMarkHint(raid), null);
+});
+
+test('a pulse rolls once for overlapping Survey marks and fits the answering wave under the horde cap', () => {
+  for (const [answers, room] of [[true, 10], [true, 2], [true, 0], [false, 10]]) {
+    const raid = quiet({ orders: [order('survey', 0, 2)] }), p = raid.player;
+    const [a, b] = raid.ops.marks;
+    b.x = a.x; b.z = a.z;
+    let rolls = 0;
+    const chance = raid.rSpawn.chance.bind(raid.rSpawn);
+    raid.rSpawn.chance = odds => {
+      if (odds !== 1 / 3) return chance(odds);
+      rolls++; return answers;
+    };
+    const waves = [], spawn = raid.spawnWave.bind(raid);
+    raid.spawnWave = (n, opts) => {
+      assert.deepEqual(opts, { near: a, rmin: 16, rmax: 26 });
+      const pack = spawn(n, opts); waves.push(pack);
+      return pack;
+    };
+    raid.aliveHostile = AUTO_CAP - room;
+    const clocks = [raid.waveN, raid.waveT, raid.surgeT];
+    p.x = a.x + OPS.SURVEY_R + 1; p.z = a.z;
+    assert.ok(raid.doScan());
+    p.x = a.x;
+    assert.equal(raid.doScan(), false);
+    assert.equal(rolls, 0); assert.ok(!a.done && !b.done);
+    p.cd.scan = 0; assert.ok(raid.doScan());
+    assert.ok(a.done && b.done);
+    p.cd.scan = 0; assert.ok(raid.doScan());
+    assert.equal(rolls, 1);
+    const expected = answers ? Math.min(room, OPS.SENSOR_WAVE) : 0;
+    assert.deepEqual(waves.map(pack => pack.length), expected ? [expected] : []);
+    assert.ok(waves.flat().every(e => e.state === 'hunt'));
+    assert.equal(raid.aliveHostile, AUTO_CAP - room + expected);
+    assert.equal(raid.events.filter(e => e.t === 'sfx' && e.name === 'wave').length, expected ? 1 : 0);
+    assert.deepEqual([raid.waveN, raid.waveT, raid.surgeT], clocks);
+    assert.ok(!raid.events.some(e => e.t === 'wave'));
+  }
 });
 
 test('sensor: two probes in the pack, 20 s at a node with a wave at the half, nothing without a probe', () => {

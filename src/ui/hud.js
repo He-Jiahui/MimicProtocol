@@ -15,7 +15,7 @@ import { lateStreet, TRACE_SECONDS } from '../sim/pressure.js';
 import { storeyInfo } from '../sim/stacks.js';
 import { exitInfo, jobLines } from '../sim/jobs.js';
 import { eventLines, CURSES } from '../sim/events.js';
-import { orderLines } from '../sim/contracts.js';
+import { orderLines, scanMarkHint } from '../sim/contracts.js';
 import { BagScreen } from './bag.js';
 import { itemName, message, t, upper } from '../i18n/index.js';
 import { DISTRICTS } from '../sim/districts.js';
@@ -488,6 +488,7 @@ export class Hud {
     }
     this.renderStall(raid);
     // Prompt.
+    this.set('scanMarkHint', 'text', inputHint(scanMarkHint(raid), this.touchMode));
     const pr = raid.prompt;
     this.set('prompt', 'class', pr ? (pr.ok ? '' : 'bad') : 'hidden');
     if (pr) {

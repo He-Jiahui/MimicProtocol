@@ -159,7 +159,7 @@ import { floorGrade, rollGear } from '../src/sim/loot.js';
 import { Rng } from '../src/core/rng.js';
 import { ELITE_CLIMB } from '../src/sim/raid.js';
 import { jumpStorey, stackSpot } from '../src/sim/stacks.js';
-import { OPS, CONTRACTS, STACK_SECTOR, ensureOps, acceptContract, opsForRaid, commitOrders, eligible, SECTORS } from '../src/sim/contracts.js';
+import { scanMarkHint, OPS, CONTRACTS, STACK_SECTOR, ensureOps, acceptContract, opsForRaid, commitOrders, eligible, SECTORS } from '../src/sim/contracts.js';
 import { ENEMIES } from '../src/sim/data.js';
 import { INDOOR_KINDS } from '../src/sim/events.js';
 import { JOB, JOB_NAMES, jobOf } from '../src/sim/jobs.js';
@@ -339,13 +339,18 @@ test('a hub contract sends the operator up a tower; it counts only on the storey
   // From the street under a mark, and from the wrong storey, a pulse does not reach it.
   const first = marks[0];
   p.x = first.x; p.z = first.z; raid.world.place(p); assert.equal(p.fy, 0);
+  assert.equal(scanMarkHint(raid), null);
   raid.doScan(); assert.equal(order.gained, 0, 'not from the street floor');
   for (const m of marks) {
     const tw = core.towers[m.tower];
     p.x = tw.layers[0].anchor.x; p.z = tw.layers[0].anchor.z; raid.world.place(p); stepRaid(raid, dt, idle);
     assert.ok(jumpStorey(raid, m.storey)); p.cd.scan = 0;
     assert.ok(Math.hypot(p.x - m.x, p.z - m.z) <= OPS.SURVEY_R);
+    stepRaid(raid, dt, idle);
+    assert.equal(scanMarkHint(raid).source, 'Stack mark in range. Press C to scan.');
+    assert.equal(scanMarkHint(raid).touch, 'Stack mark in range. Tap Scan.');
     raid.doScan(); assert.ok(m.done, `mark at +${m.y} m`);
+    assert.equal(scanMarkHint(raid), null);
   }
   assert.equal(order.gained, 3); assert.ok(raid.extractUnlocked, 'a finished contract clears extraction as the others do');
   // Only an extraction commits it; a death adds nothing.
