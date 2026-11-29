@@ -5,7 +5,9 @@ import { build } from 'esbuild';
 import { VEHICLE_PATH } from '../src/render/vehicles.js';
 import { TEXTURE_PATHS } from '../src/render/assets.js';
 
-import { HUD_ATLASES } from '../src/ui/icons.js';
+import { PEOPLE_ASSETS } from '../src/render/people.js';
+import { CUE_FILES } from '../src/ui/sound-assets.js';
+import { HUD_ATLASES, RELAY_AVATAR, FIELD_CARGO } from '../src/ui/icons.js';
 
 const root = new URL('../', import.meta.url);
 const stylesheet = 'src/ui/style.css';
@@ -14,7 +16,7 @@ const [template, css, credits, textures, bundle] = await Promise.all([
   readFile(new URL('index.html', root), 'utf8'),
   readFile(new URL(stylesheet, root), 'utf8'),
   readFile(new URL('assets/CREDITS.md', root), 'utf8'),
-  Promise.all([VEHICLE_PATH, ...TEXTURE_PATHS, ...Object.values(HUD_ATLASES)].map(async (path) => [path, (await readFile(new URL(path, root))).toString('base64')])),
+  Promise.all([VEHICLE_PATH, ...PEOPLE_ASSETS, ...CUE_FILES, ...TEXTURE_PATHS, ...Object.values(HUD_ATLASES), RELAY_AVATAR, FIELD_CARGO].map(async (path) => [path, (await readFile(new URL(path, root))).toString('base64')])),
   build({
     absWorkingDir: fileURLToPath(root),
     entryPoints: [entry],

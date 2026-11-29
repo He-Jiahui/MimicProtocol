@@ -10,7 +10,9 @@ import { plantShader, plantShadowShader, boxShader, shadowShader, groundShader, 
 import { INST_FLOATS, SHAPE, SHAPE_COUNT, SURF } from '../sim/world.js';
 import { loadEffectMasks, loadFoliage, loadDetail, loadSceneMaterials, loadMaterials, loadSky, makeSignAtlas, placeholders } from './assets.js';
 import { requestGraphicsDevice } from './device.js';
-import { assetUrl } from '../asset-source.js';
+import { PedestrianPass } from './pedestrian-pass.js';
+import { PEOPLE_ASSETS, decodePeople } from './people.js';
+import { assetBytes, assetUrl } from '../asset-source.js';
 import { appendCityMeshes, drawPropRows, VEHICLE_PATH } from './vehicles.js';
 import { markWaterContacts } from './canal.js';
 import { coverOf } from './cover.js';
@@ -209,13 +211,14 @@ export class Renderer {
     // The surface buffer (normal, roughness, mirror weight): written by lit geometry only.
     const noSurf = { format: SURF_FMT, writeMask: 0 };
 
-    this.boxPipe = d.createRenderPipeline({
+    const lit = {
       label: 'mesh', layout: sceneLayout, multisample: ms,
       vertex: { module: mBox, entryPoint: 'vs', buffers: meshBuffers },
       fragment: { module: mBox, entryPoint: 'fs', targets: [{ format: HDR }, { format: SURF_FMT }] },
       primitive: { topology: 'triangle-list', cullMode: 'back' },
       depthStencil: depth(true, 'less'),
-    });
+    };
+    this.boxPipe = d.createRenderPipeline(lit);
     this.xrayPipe = d.createRenderPipeline({
       label: 'xray', layout: sceneLayout, multisample: ms,
       vertex: { module: mBox, entryPoint: 'vs', buffers: meshBuffers },
@@ -223,12 +226,19 @@ export class Renderer {
       primitive: { topology: 'triangle-list', cullMode: 'back' },
       depthStencil: depth(false, 'always'),
     });
-    this.shadowPipe = d.createRenderPipeline({
+    const shadow = {
       label: 'shadow', layout: d.createPipelineLayout({ bindGroupLayouts: [this.shadowBGL] }),
       vertex: { module: mShadow, entryPoint: 'vs', buffers: meshBuffers },
       primitive: { topology: 'triangle-list', cullMode: 'none' },
       depthStencil: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'less', depthBias: 2, depthBiasSlopeScale: 2.5 },
-    });
+    };
+    this.shadowPipe = d.createRenderPipeline(shadow);
+    let pack;
+    try {
+      const [mesh, metadata] = await Promise.all(PEOPLE_ASSETS.map(assetBytes));
+      pack = decodePeople(mesh, JSON.parse(new TextDecoder().decode(metadata)));
+    } catch (error) { console.warn('Using procedural pedestrians:', error.message); }
+    if (pack) this.people = new PedestrianPass(d, pack, meshBuffers[1], lit, shadow, this.sceneBGL, this.shadowBGL);
     // Ground planes (doc 64 Package 8): per instance a rectangle and its height and kind.
     this.groundPipe = d.createRenderPipeline({
       label: 'ground', layout: sceneLayout, multisample: ms,
@@ -613,7 +623,7 @@ export class Renderer {
       frame.offsets[s] = off;
       if (n > 0) { q.writeBuffer(this.dynBuf, off * INST_FLOATS * 4, frame.dyn[s], 0, n * INST_FLOATS); off += n; }
     }
-    total = off;
+    total = off + (frame.people ? this.people.upload(q, frame.people) : 0);
     const xrayCount = Math.min(frame.xrayCount, MAX_DYN - off);
     const xrayOff = off;
     if (xrayCount > 0) q.writeBuffer(this.dynBuf, off * INST_FLOATS * 4, frame.xray, 0, xrayCount * INST_FLOATS);
@@ -632,6 +642,7 @@ export class Renderer {
     if (this.opts.shadows) {
       if (this.world) draws += this.drawStatic(sp, frame.focusX, frame.focusZ, 1)[0];
       draws += this.drawDynamic(sp, frame);
+      if (frame.people) draws += this.people.draw(sp, frame.people, true);
       if (this.plants) draws += this.plants.draw(sp, frame.focusX, frame.focusZ, true)[0];
     }
     sp.end();
@@ -656,6 +667,7 @@ export class Renderer {
     if (this.world) { const r = this.drawStatic(pass, frame.focusX, frame.focusZ, Math.max(2, Math.round((frame.reach || 10) * this.opts.reach)), frame.cull); draws += r[0]; inst += r[1]; }
     if (this.world?.stacks?.length) { const r = this.drawStoreys(pass); draws += r[0]; inst += r[1]; }
     draws += this.drawDynamic(pass, frame);
+    if (frame.people) draws += this.people.draw(pass, frame.people, false);
     if (this.plants) {
       const [calls, patches] = this.plants.draw(pass, frame.focusX, frame.focusZ, false, this.samples === 1 || this.opts.reach < .75, frame.cull, this.world);
       draws += calls; inst += patches;

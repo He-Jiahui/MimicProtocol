@@ -33,6 +33,7 @@ import { Impacts } from './impacts.js';
 import { rampSlabs, RAMP_SLAB } from './ramps.js';
 import { drawFixture, hasFixture } from './fixtures.js';
 import { coverOf, shelterAt } from './cover.js';
+import { PeopleBatch, PEOPLE_CAP } from './people.js';
 import { drawCars, vehicleCaps } from './vehicles.js';
 
 const CAP = [6000, 6000, 3000, 9000, 4000, 1200, ...Array(SHAPE_COUNT - 6).fill(0), ...Object.keys(WEAR).map(k => k === 'cloth' ? 2400 : 480), ...vehicleCaps]; // per-shape instance capacity (wedges also skin Shrike wings, 32 each)
@@ -98,7 +99,8 @@ export class Scene {
     this.nx = 0;
     this.sprites = new Float32Array(MAX_SPRITES * SPRITE_FLOATS);
     this.ns = 0;
-    this.frame = { dyn: this.dyn, counts: this.counts, xray: this.xray, xrayCount: 0, sprites: this.sprites, spriteCount: 0, focusX: 0, focusZ: 0, reach: 9 };
+    this.people = renderer.people ? new PeopleBatch(renderer.people.meta) : null;
+    this.frame = { people: this.people, dyn: this.dyn, counts: this.counts, xray: this.xray, xrayCount: 0, sprites: this.sprites, spriteCount: 0, focusX: 0, focusZ: 0, reach: 9 };
     this.cam = {
       mode: 'top', blend: 0, yaw: 0, pitch: 0.18, dist: 36, free: null,
       ex: 0, ey: 30, ez: 0, tx: 0, ty: 0, tz: 0, fov: 0.63,
@@ -826,6 +828,37 @@ export class Scene {
     // blinks amber in its hand, or a faint ring of disturbance spreads 9 m round it.
     const lure = !fleeing && !fall ? e.lurker : null, beckon = lure === 'assimilate' && !e.taken, brace = e.tellT > 0, thief = lure === 'thief';
     const umbrella = L % 3 === 0 && !fleeing && !fall && !beckon && !brace && !thief && !e.uniform;
+    if (lure === 'aura' && e.outlineT > 0) this.ring(e.x, e.z, LURK.aura, [0.55, 0.45, 1], 1, 0.977, 0.025);
+    if (this.people) {
+      const batch = this.people, named = e.outfit ? batch.meta.models.findIndex(m => m.name === e.outfit) : -1;
+      const index = named < 0 ? batch.choose(L, female) : named, model = batch.meta.models[index], n = batch.counts[index];
+      // A crowded bucket can still use a procedural body; never leave a contact invisible.
+      if (n < PEOPLE_CAP) {
+        const height = (model.name.startsWith('woman_') ? 1.69 : 1.79) * s, scale = height / model.height;
+        const clip = fall ? 'Death' : brace ? 'Interact' : beckon ? 'Wave' : fleeing || thief ? 'Run' : e.moving ? 'Walk' : 'Idle';
+        let phase = t + L * .17;
+        if (fall) {
+          const death = batch.meta.sets[model.set].clips.Death;
+          phase = Math.min(1, fall) * (death.frames - 1) / death.fps;
+        } else if (e.moving && (clip === 'Walk' || clip === 'Run')) phase = e.animT / (clip === 'Run' ? 10 : 3.6);
+        batch.emit(index, e.x, this.by, e.z, Math.PI / 2 - e.face, scale, coat, em, clip, phase);
+        const blink = thief && Math.sin(t * 9 + e.id) > 0;
+        if (umbrella || blink || brace) {
+          // Interpolate the grip at exactly the two pose rows uploaded for this instance.
+          const data = batch.data[index], off = n * INST_FLOATS + 16, grip = this.r.people.grip;
+          const a = data[off] * 3, b = data[off+1] * 3, u = data[off+2];
+          const hand = [0, 1, 2].map(k => lerp(grip[a+k], grip[b+k], u) * scale);
+          this.begin(e.x, e.z, e.face);
+          if (umbrella) this.drawUmbrella(hand, height + .28 * s, L, em);
+          if (blink || brace) {
+            const [x, y, z] = this.L(...hand);
+            if (blink) this.glow(x, y, z, .35, [1, .7, .2], 1.6);
+            if (brace) this.glow(x, y, z, .28, [1, .43, .26], 1.8);
+          }
+        }
+        return;
+      }
+    }
     this.begin(e.x, e.z, e.face, -fall * fall * 0.25, -fall * 1.45, 0, 0);
     const J = this.rig({
       s, wide, a: e.animT, m: e.moving ? (fleeing ? 1.25 : thief ? 1.1 : 0.8) : 0, lean: fleeing ? 0.3 : e.state === 'suspicious' ? -0.05 : 0.04 + Math.sin(t * 1.3 + e.id) * 0.01,
@@ -834,7 +867,6 @@ export class Scene {
     });
     if (thief && Math.sin(t * 9 + e.id) > 0) { this.L(J.ha[1][0], J.ha[1][1], J.ha[1][2]); this.glow(this.w[0], this.w[1], this.w[2], 0.35, [1, 0.7, 0.2], 1.6); }
     if (brace) { this.L(...J.ha[1]); this.glow(this.w[0], this.w[1], this.w[2], 0.28, [1, 0.43, 0.26], 1.8); }
-    if (lure === 'aura' && e.outlineT > 0) this.ring(e.x, e.z, LURK.aura, [0.55, 0.45, 1], 1, 0.977, 0.025);
     tailoredBody(this,J,coat,pants,skin,em,wide*(female?.97:1.03),outfit===1?.92:.66);
     const pv = J.pel, c = J.chest, d = J.sd, h = J.head;
     for (let i = 0; i < 2; i++) {
@@ -865,12 +897,14 @@ export class Scene {
     // Carried things: a bag, a briefcase, an umbrella.
     if (e.uniform) { /* staff carry nothing */ } else if (L % 5 === 2) { this.blob(-0.2 * s * wide, pv[1] + 0.05, pv[2] - 0.05, 0.1, 0.3, 0.26, P, [0.12, 0.08, 0.05], em, RUB, BOX); this.seg(-0.2 * s * wide, pv[1] + 0.2, pv[2], 0.18 * s, c[1], c[2], 0.012, P, [0.08, 0.06, 0.04], em, RUB); }
     else if (L % 5 === 4 && !fleeing && !umbrella) this.blob(J.ha[0][0], J.ha[0][1] - 0.18, J.ha[0][2], 0.08, 0.26, 0.36, P, [0.07, 0.06, 0.05], em, RUB, BOX);
-    if (umbrella) {
-      const R = J.ha[1], uc = COATS[(L >> 2) % COATS.length], col = [uc[0] * 1.5 + 0.06, uc[1] * 1.5 + 0.06, uc[2] * 1.5 + 0.06], ty = h[1] + 0.5 * s;
-      this.seg(R[0], R[1] - 0.05, R[2], R[0] - 0.05, ty, R[2] - 0.08, 0.012, P, [0.05, 0.05, 0.05], 0, ARM, CYL);
-      this.blob(R[0] - 0.05, ty, R[2] - 0.08, 1.2, 0.33, 1.2, P, col, em, FAB, WEAR.canopy);
-      for (let k = 0; k < 8; k++) { const an = k * Math.PI / 4; this.seg(R[0] - 0.05, ty + 0.14, R[2] - 0.08, R[0] - 0.05 + Math.cos(an) * 0.6, ty - 0.14, R[2] - 0.08 + Math.sin(an) * 0.6, 0.008, P, [0.03, 0.03, 0.03], 0, ARM, CYL); }
-    }
+    if (umbrella) this.drawUmbrella(J.ha[1], h[1] + .5 * s, L, em);
+  }
+
+  drawUmbrella(R, ty, look, em) {
+    const uc = COATS[(look >> 2) % COATS.length], col = uc.map(v => v * 1.5 + .06);
+    this.seg(R[0], R[1] - 0.05, R[2], R[0] - 0.05, ty, R[2] - 0.08, 0.012, P, [0.05, 0.05, 0.05], 0, ARM, CYL);
+    this.blob(R[0] - 0.05, ty, R[2] - 0.08, 1.2, 0.33, 1.2, P, col, em, FAB, WEAR.canopy);
+    for (let k = 0; k < 8; k++) { const an = k * Math.PI / 4; this.seg(R[0] - 0.05, ty + 0.14, R[2] - 0.08, R[0] - 0.05 + Math.cos(an) * 0.6, ty - 0.14, R[2] - 0.08 + Math.sin(an) * 0.6, 0.008, P, [0.03, 0.03, 0.03], 0, ARM, CYL); }
   }
 
   // ---- field jobs and conditional exits (doc 34) ----
@@ -1072,6 +1106,11 @@ export class Scene {
       // Rear doors stand open on the ramp, and the driver waits by the cab in a hi-vis vest.
       for (const b of [-1.25, 1.25]) part(-2.75, b, 1.25, 0.9, 1.7, 0.05, MAT.ENAMEL, body);
       const [px, pz] = at(1.6, 1.75), sway = Math.sin(t * 1.3) * 0.02;
+      if (this.people) {
+        const player = this.raidRef?.player, face = player && Math.hypot(player.x - px, player.z - pz) < 9 ? Math.atan2(player.z - pz, player.x - px) : Math.atan2(j.dx, -j.dz);
+        this.drawCivilian({ id: 700 + j.id, look: 4, outfit: 'man_worker', uniform: [.85, .5, .05], x: px, z: pz, face, animT: 0, moving: false, state: 'civ' }, t, 0);
+        return;
+      }
       this.box(px, 0.45, pz, 0.34, 0.9, 0.26, yaw, P, [0.08, 0.09, 0.12], 0, FAB, CAPSULE);
       this.box(px + sway, 1.2, pz, 0.46, 0.66, 0.3, yaw, P, [0.85, 0.5, 0.05], 0.25, FAB, CAPSULE);
       this.box(px + sway, 1.24, pz, 0.48, 0.07, 0.32, yaw, E, [0.9, 0.95, 0.8], 1.5);
@@ -1832,7 +1871,7 @@ export class Scene {
         let cur = F[p.id] ?? p.face, d = want - cur;
         while (d > Math.PI) d -= 6.2832; while (d < -Math.PI) d += 6.2832;
         cur = F[p.id] = cur + d * 0.1;
-        this.drawCivilian({ id: 500 + p.id, look: p.look, uniform: p.uniform, x: p.nx, z: p.nz, face: cur, animT: 0, moving: false, state: 'civ', isMimic: false, shimmer: 0 }, t, 0);
+        this.drawCivilian({ id: 500 + p.id, look: p.look, outfit: p.outfit, uniform: p.uniform, x: p.nx, z: p.nz, face: cur, animT: 0, moving: false, state: 'civ', isMimic: false, shimmer: 0 }, t, 0);
         const here = dn < 3.6;
         if (this.raidRef && this.raidRef.hubNext === p.station) this.streak(x, 0, z, x, 6, z, 0.45, [1.0, 0.76, 0.24], 0.5);
         this.ring(x, z, 0.85, p.col, here ? 1.6 : 0.8, 0.84, here ? 0.08 : 0.0);
@@ -2096,6 +2135,7 @@ export class Scene {
   }
 
   build(raid, input, dt, aspect) {
+    this.people?.counts.fill(0);
     this.coverage.length = 0; this.counts.fill(0); this.ns = 0; this.nx = 0;
     this.time += dt;
     this.bindRaid(raid);

@@ -1,5 +1,8 @@
 // Atlas slots are explicit so reordering a kit or inventory table cannot change its art.
 export const HUD_ATLASES = { kit: 'assets/ui/kits.webp', signal: 'assets/ui/signals.webp', item: 'assets/ui/items.webp', gear: 'assets/ui/gear.svg', stores: 'assets/ui/stores.svg' };
+export const RELAY_AVATAR = 'assets/ui/relay-avatar.webp';
+// Preserved artwork; inventory continues to use the stores and gear sheets.
+export const FIELD_CARGO = 'assets/ui/field-cargo.webp';
 const sheets = {
   stores: [4, 'cash sample_vial boss_core power_cell medical_crate chip_stack optics sensor ration data_case ledger intel_shard radio sealed_gear drone_case salvage'],
   kit: [4, 'burstRifle piercingLine tacticalRoll barrage threeStrike latchcut lunge shearwake markerGrenade deploySentry tacticalHop switchyardFlight toxicSpit witherCloud acidSlide plagueBurst'],

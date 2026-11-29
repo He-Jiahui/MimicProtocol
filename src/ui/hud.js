@@ -6,7 +6,8 @@ import { PLAYS } from '../sim/lurkers.js';
 import { activeWing, signalLinks } from '../sim/switchyard.js';
 import { nextMedkit, medSpec, medSeconds } from '../sim/meds.js';
 import { CLASS_TREES, CLASS_RESOURCE } from '../sim/skill-data.js';
-import { HUD_ATLASES, icon, drawSignal } from './icons.js';
+import { drawScanEdges } from './scan-display.js';
+import { HUD_ATLASES, RELAY_AVATAR, icon, drawSignal } from './icons.js';
 import { assetUrl } from '../asset-source.js';
 import { clamp } from '../core/math.js';
 import { bodyTop } from '../render/scene.js';
@@ -51,6 +52,8 @@ export function searchListHtml(results, touch) {
 export class Hud {
   constructor() {
     this.root = $('hud');
+    this.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    $('relayAvatar').src = assetUrl(RELAY_AVATAR);
     for (const [sheet, path] of Object.entries(HUD_ATLASES)) {
       const url = assetUrl(path);
       document.documentElement.style.setProperty(`--art-${sheet}`, `url("${url}")`);
@@ -359,6 +362,11 @@ export class Hud {
   }
   renderInv() { this.bag.render(); }
 
+  scanEffectsOn(raid) {
+    return this.signalEffects && !this.reducedMotion.matches && !this.root.classList.contains('controlsBlocked')
+      && (raid.mode === 'raid' || raid.mode === 'tutorial');
+  }
+
   update(raid, scene, dt, input) {
     const p = raid.player, cam = scene.cam;
     if (this.tipBuild !== raid.skillBuild) this.buildSkillTips();
@@ -515,13 +523,15 @@ export class Hud {
     this.set('camHint', 'text', t(raid.mode === 'hub' ? '[WASD] walk · [E] talk · [V] view · [Esc] settings' : cam.shoulder ? '[V] top-down view · [arrows] look' : '[V] shoulder view · [wheel] zoom · [M] map · [Tab] bag'));
     // Minimap (10 Hz is plenty).
     this.miniT = (this.miniT || 0) - dt;
-    if (this.miniT <= 0 || this.miniComm !== step) {
+    const signalFx = this.scanEffectsOn(raid);
+    if (this.miniT <= 0 || this.miniComm !== step || this.lastScopeFx !== signalFx) {
+      this.lastScopeFx = signalFx;
       this.miniComm = step;
       this.miniT = 0.1;
       const at = !this.touchMode && !input.locked && !this.mapOpen && !this.invOpen && canvasPoint(this.mini.canvas, input.mouse.x, input.mouse.y);
       this.minimap.hover.mini = at && Math.hypot(at.x - 104, at.y - 104) < 104 ? at : null;
       this.minimap.syncStoreys();
-      this.minimap.draw(this.mini, 208, raid, raid.world.annex ? 80 : 110);
+      this.minimap.draw(this.mini, 208, raid, raid.world.annex ? 80 : 110, signalFx);
       // What the marker under the pointer means, beside the minimap.
       const over = this.minimap.hover.mini && hitSite(this.minimap.miniSites, at.x, at.y, 2);
       this.set('miniTip', 'text', over ? t(over.label) : '');
@@ -529,7 +539,7 @@ export class Hud {
       if (this.mapOpen) this.minimap.drawFull(this.big, 640, raid);
     }
 
-    this.drawOverlay(raid, scene, dt, input);
+    this.drawOverlay(raid, scene, dt, input, signalFx);
   }
 
   // ---- the Margin Clerk's counter (sim/clerk.js) ----
@@ -708,7 +718,7 @@ export class Hud {
   }
 
   // ---- world-space overlay: bars, awareness arcs, numbers, reticle ----
-  drawOverlay(raid, scene, dt, input) {
+  drawOverlay(raid, scene, dt, input, signalFx) {
     const cv = this.overlay, dpr = Math.min(window.devicePixelRatio || 1, 2);
     const W = cv.clientWidth, H = cv.clientHeight;
     if (cv.width !== Math.floor(W * dpr) || cv.height !== Math.floor(H * dpr)) { cv.width = Math.floor(W * dpr); cv.height = Math.floor(H * dpr); }
@@ -716,6 +726,19 @@ export class Hud {
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, W, H);
     g.textAlign = 'center'; g.textBaseline = 'middle';
+
+    if (signalFx && raid.scanFx) {
+      // The tactical reticle can follow the pointer right to either edge. Reserve its
+      // ticks, resource pips and aim label before drawing the visor under the HUD.
+      const rx = (1 + input.ndcX) * W / 2, ry = (1 - input.ndcY) * H / 2;
+      const margin = Math.min(W * .12, 112) + 60;
+      const nearEdge = rx < margin || rx > W - margin;
+      if (nearEdge) {
+        g.save(); g.beginPath(); g.rect(0, 0, W, H); g.rect(rx - 60, ry - 48, 120, 96); g.clip('evenodd');
+      }
+      drawScanEdges(g, W, H, raid);
+      if (nearEdge) g.restore();
+    }
 
     // Command Hub: each station's name and its staff's post, over the figure, in the
     // station's colour. The one the checklist points to carries a marker.

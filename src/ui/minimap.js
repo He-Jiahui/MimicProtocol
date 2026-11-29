@@ -2,6 +2,7 @@
 // the canal and building footprints are all visible. The zone field is known from
 // the start (Command satellite data) and tints the map (doc 17).
 
+import { drawScope } from './scan-display.js';
 import { COMM_COLOR } from '../sim/comms.js';
 import { drawSites, drawLandmarks } from './map-sites.js';
 import { CLASSES, ZONES } from '../sim/data.js';
@@ -194,12 +195,13 @@ export class Minimap {
     ctx.restore();
   }
 
-  draw(ctx, size, raid, radius = 110) {
+  draw(ctx, size, raid, radius = 110, signalFx = false) {
     const p = raid.player, scale = size / (radius * 2), ox = p.x - radius, oz = p.z - radius;
     ctx.fillStyle = '#05070a';
     ctx.fillRect(0, 0, size, size);
     ctx.imageSmoothingEnabled = true;
     ctx.drawImage(this.img, ox / RES, oz / RES, radius * 2 / RES, radius * 2 / RES, 0, 0, size, size);
+    if (signalFx) drawScope(ctx, size, raid, scale);
     this.marks(ctx, raid, scale, ox, oz, size, false);
     this.drawCue(ctx, size, raid, radius, scale, ox, oz);
   }

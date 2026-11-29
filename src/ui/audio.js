@@ -1,7 +1,9 @@
-// Synthesised WebAudio only: no audio files (doc 13, section 10 leaves this open).
+// Sampled interface cues and synthesised world audio share one volume and distance curve.
+import { assetBytes } from '../asset-source.js';
+import { SAMPLED_CUES } from './sound-assets.js';
 
 export class AudioSys {
-  constructor() { this.ctx = null; this.vol = 0.6; this.last = {}; }
+  constructor() { this.ctx = null; this.vol = 0.6; this.last = {}; this.samples = new Map(); }
   start() {
     if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
     const AC = window.AudioContext || window.webkitAudioContext;
@@ -11,6 +13,11 @@ export class AudioSys {
     this.master.gain.value = this.vol;
     const comp = ctx.createDynamicsCompressor();
     this.master.connect(comp); comp.connect(ctx.destination);
+    // Start independently of the downloads. Each cue keeps its synth voice until decoded.
+    for (const [name, cue] of Object.entries(SAMPLED_CUES)) {
+      assetBytes(cue.file).then(bytes => ctx.decodeAudioData(bytes))
+        .then(buffer => this.samples.set(name, buffer)).catch(() => {});
+    }
     // Shared noise buffer.
     const len = ctx.sampleRate * 2, buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
     let b = 0;
@@ -52,6 +59,15 @@ export class AudioSys {
     this.last[name] = now;
     const a = 1 / (1 + (dist * dist) / 500);
     if (a < 0.04) return;
+    const buffer = this.samples.get(name);
+    if (buffer) {
+      const voice = this.ctx.createBufferSource(), gain = this.ctx.createGain();
+      voice.buffer = buffer; gain.gain.value = SAMPLED_CUES[name].gain * a;
+      voice.connect(gain); gain.connect(this.master); voice.start();
+      // The radio breakup is the attack; retain the rising scan signature behind it.
+      if (name === 'scan') this.tone(240, 0.6, 'sine', 0.10 * a, 1500);
+      return;
+    }
     switch (name) {
       case 'shot': this.noise(0.07, 0.22 * a, 2400); this.tone(190, 0.06, 'square', 0.08 * a, 70); break;
       case 'sentry': this.noise(0.05, 0.1 * a, 3200); break;

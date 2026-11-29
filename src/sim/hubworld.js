@@ -12,15 +12,15 @@ const HAZ = [0.78, 0.52, 0.06], WHITE = [0.85, 0.92, 1.0];
 
 export const HUB = { X0: 28, X1: 72, Z0: 36, Z1: 66, GATE: { x: 50, z: 31.5, r: 3.2 } };
 
-// Who stands where. `look` picks the figure's build, hair and cut of coat from the same
-// tables the street uses; `uniform` is the coat's colour, so staff read as staff.
+// Each station names an outfit and uniform tint. The look also seeds its animation
+// phase and the procedural stand-in when the pedestrian pack is unavailable.
 export const STATIONS = {
-  liaison: { name: 'Relay', role: 'Liaison', col: [0.35, 0.85, 1.0], look: 8, uniform: [0.16, 0.32, 0.4] },
-  dispatch: { name: 'Threat Console', role: 'Dispatcher', col: [1.0, 0.76, 0.24], look: 5, uniform: [0.12, 0.16, 0.3] },
-  armory: { name: 'Armory', role: 'Armorer', col: [1.0, 0.55, 0.2], look: 11, uniform: [0.34, 0.2, 0.1] },
-  lab: { name: 'Containment Lab', role: 'Lab technician', col: [0.5, 1.0, 0.6], look: 1, uniform: [0.8, 0.85, 0.85] },
-  quartermaster: { name: 'Quartermaster', role: 'Quartermaster', col: [0.8, 0.86, 0.4], look: 31, uniform: [0.26, 0.3, 0.16] },
-  barracks: { name: 'Barracks', role: 'Instructor', col: [1.0, 0.38, 0.42], look: 23, uniform: [0.38, 0.1, 0.1] },
+  liaison: { name: 'Relay', role: 'Liaison', col: [0.35, 0.85, 1.0], look: 8, outfit: 'woman_suit', uniform: [0.16, 0.32, 0.4] },
+  dispatch: { name: 'Threat Console', role: 'Dispatcher', col: [1.0, 0.76, 0.24], look: 5, outfit: 'man_suit', uniform: [0.12, 0.16, 0.3] },
+  armory: { name: 'Armory', role: 'Armorer', col: [1.0, 0.55, 0.2], look: 11, outfit: 'man_worker', uniform: [0.34, 0.2, 0.1] },
+  lab: { name: 'Containment Lab', role: 'Lab technician', col: [0.5, 1.0, 0.6], look: 1, outfit: 'woman_formal', uniform: [0.8, 0.85, 0.85] },
+  quartermaster: { name: 'Quartermaster', role: 'Quartermaster', col: [0.8, 0.86, 0.4], look: 31, outfit: 'man_casual_hoodie', uniform: [0.26, 0.3, 0.16] },
+  barracks: { name: 'Barracks', role: 'Instructor', col: [1.0, 0.38, 0.42], look: 23, outfit: 'woman_casual', uniform: [0.38, 0.1, 0.1] },
 };
 export const STATION_IDS = Object.keys(STATIONS);
 
@@ -107,7 +107,7 @@ export function buildHub(w, rng, K) {
     counter(w, sx + ux * 1.3, sz + uz * 1.3, ux, uz, len, S.col);
     board(w, ux > 0 ? X0 + 0.1 : ux < 0 ? X1 - 0.1 : sx, uz > 0 ? Z0 + 0.1 : sz, ux, uz, S.col);
     light(w, sx + ux * 1.6, 3.2, sz + uz * 1.6, S.col, 9, 1.1);
-    const poi = K.addPoi(w, 'station', sx + ux * 2.75, sz + uz * 2.75, { station: id, name: S.name, role: S.role, nx: sx, nz: sz, face: Math.atan2(uz, ux), look: S.look, uniform: S.uniform, col: S.col });
+    const poi = K.addPoi(w, 'station', sx + ux * 2.75, sz + uz * 2.75, { station: id, name: S.name, role: S.role, nx: sx, nz: sz, face: Math.atan2(uz, ux), look: S.look, outfit: S.outfit, uniform: S.uniform, col: S.col });
     stations.push(poi);
     return poi;
   };
@@ -209,8 +209,8 @@ export function buildHub(w, rng, K) {
   }
   // Staff who are only there to be there: a guard at the lift, a hand at the crates.
   const staff = [
-    { id: 901, x: gx + 4.2, z: Z0 + 1.4, face: HALF, look: 35, uniform: [0.14, 0.17, 0.2] },
-    { id: 902, x: 36, z: 62.9, face: -HALF * 0.6, look: 22, uniform: [0.3, 0.26, 0.12] },
+    { id: 901, x: gx + 4.2, z: Z0 + 1.4, face: HALF, look: 35, outfit: 'man_suit', uniform: [0.14, 0.17, 0.2] },
+    { id: 902, x: 36, z: 62.9, face: -HALF * 0.6, look: 22, outfit: 'woman_worker', uniform: [0.3, 0.26, 0.12] },
   ];
   w.insertion = { x: cx, z: Z1 - 8 };
   w.hubData = { stations, gate, staff };
