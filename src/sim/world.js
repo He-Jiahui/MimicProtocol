@@ -1145,7 +1145,8 @@ function genLot(w, net, rng, i, j) {
   if (kind === 4 && w.places.some((q) => q.kind === 'market')) kind = 3;
   if (kind === 5 && w.places.filter((q) => q.kind === 'site').length >= 2) kind = 0;
   if (kind && !hitsReserved(w, x0, z0, x1, z1) && (x1 - x0) * (z1 - z0) < 9000) {
-    w.places.push({ kind: ['', 'park', 'carpark', 'square', 'market', 'site'][kind], x: cx, z: cz });
+    const place = { kind: ['', 'park', 'carpark', 'square', 'market', 'site'][kind], x: cx, z: cz };
+    w.places.push(place);
     if (kind === 1) {
       const px = cx - (x1 - x0) / 4, pz = cz + (z1 - z0) / 4, pr = Math.min(4, (x1 - x0) / 8, (z1 - z0) / 8);
       if (pr > 1.5) (w.parkPonds ??= []).push({x:px, z:pz, r:pr+.45});
@@ -1208,7 +1209,11 @@ function genLot(w, net, rng, i, j) {
       w.paint(x0, z0, x1, z1, SURF.PLAZA);
       for (const [a, b] of [[x0 + 3, z0 + 3], [x1 - 3, z0 + 3], [x0 + 3, z1 - 3], [x1 - 3, z1 - 3]]) tree(w, rng, Math.floor(a) + 0.5, Math.floor(b) + 0.5);
       const col = rng.pick(NEON);
-      cyl(w, cx, 0, 0.6, cz, 2.2, MAT.PLAIN, [0.14, 0.14, 0.15], 0, 1); cyl(w, cx, 0.6, 4.5, cz, 0.35, MAT.EMISSIVE, col, 3.5);
+      cyl(w, cx, 0, 0.6, cz, 2.2, MAT.PLAIN, [0.14, 0.14, 0.15], 0, 1);
+      if ((style === STYLE.NEON || style === STYLE.CORPORATE) && !w.places.some(p => p.hoverDisplay)) {
+        place.hoverDisplay = true;
+        D.hoverDisplay(w, cx, cz);
+      } else cyl(w, cx, 0.6, 4.5, cz, 0.35, MAT.EMISSIVE, col, 3.5);
       w.fillRect(cx - 2, cz - 2, cx + 2, cz + 2, 2);
       light(w, cx, 3, cz, col, 26, 2.0);
       cyl(w, cx, 0.5, 0.56, cz, 2.0, MAT.GLOSS, [0.03, 0.08, 0.1], 0);

@@ -43,21 +43,24 @@ def checked(path, sha):
     return data
 
 
-def mesh(doc, buf, pattern):
+def accessor(doc, buf, i):
     import numpy as np
 
-    def accessor(i):
-        a = doc["accessors"][i]
-        view = doc["bufferViews"][a["bufferView"]]
-        dtype = np.dtype({5126: "<f4", 5123: "<u2", 5125: "<u4"}[a["componentType"]])
-        n = {"SCALAR": 1, "VEC3": 3}[a["type"]]
-        return np.ndarray(
-            (a["count"], n),
-            dtype,
-            buf,
-            view.get("byteOffset", 0) + a.get("byteOffset", 0),
-            (view.get("byteStride", dtype.itemsize * n), dtype.itemsize),
-        )
+    a = doc["accessors"][i]
+    view = doc["bufferViews"][a["bufferView"]]
+    dtype = np.dtype({5126: "<f4", 5123: "<u2", 5125: "<u4"}[a["componentType"]])
+    n = {"SCALAR": 1, "VEC3": 3}[a["type"]]
+    return np.ndarray(
+        (a["count"], n),
+        dtype,
+        buf,
+        view.get("byteOffset", 0) + a.get("byteOffset", 0),
+        (view.get("byteStride", dtype.itemsize * n), dtype.itemsize),
+    )
+
+
+def mesh(doc, buf, pattern):
+    import numpy as np
 
     points, triangles, offset = [], [], 0
     for index in doc["scenes"][doc.get("scene", 0)]["nodes"]:
@@ -71,11 +74,11 @@ def mesh(doc, buf, pattern):
             name = doc["materials"][p["material"]]["name"]
             if name.endswith(("_glass", "_bulb")):
                 continue  # The raid emitter supplies the lens and its light.
-            v = accessor(p["attributes"]["POSITION"]) * np.array(node.get("scale", [1.0, 1.0, 1.0]))
+            v = accessor(doc, buf, p["attributes"]["POSITION"]) * np.array(node.get("scale", [1.0, 1.0, 1.0]))
             v += 2 * np.cross(xyz, np.cross(xyz, v) + q[3] * v)
             v += node.get("translation", [0, 0, 0])
             points.append(v)
-            triangles.append(accessor(p["indices"]).astype(np.int32).reshape(-1, 3) + offset)
+            triangles.append(accessor(doc, buf, p["indices"]).astype(np.int32).reshape(-1, 3) + offset)
             offset += len(v)
     pts, weld = np.unique(np.vstack(points).round(7), axis=0, return_inverse=True)
     return pts, weld[np.vstack(triangles)].astype(np.int32)
@@ -153,8 +156,22 @@ def reduce_part(pos, faces, target):
     )
 
 
+def section_end(data, start, magic):
+    if data[start:start + 4] != magic:
+        raise ValueError(f"Missing {magic!r} mesh section")
+    count, = struct.unpack_from("<H", data, start + 4)
+    at = start + 6
+    for _ in range(count):
+        verts, indices = struct.unpack_from("<HH", data, at + 4)
+        at += 8 + verts * 9 + indices * 2
+    if at > len(data):
+        raise ValueError(f"Incomplete {magic!r} mesh section")
+    return at
+
+
 def build(source, output):
-    cars = output.read_bytes()[:CAR_BYTES]
+    existing = output.read_bytes()
+    cars = existing[:CAR_BYTES]
     pins = json.loads((HERE / "props-sources.json").read_text())
     if hashlib.sha256(cars).hexdigest() != CAR_SHA:
         raise ValueError("Unexpected original CAR1 ranges")
@@ -169,7 +186,8 @@ def build(source, output):
         data, n, lo, hi = reduce_part(p, f, target)
         trailer += tag.encode("ascii") + data
         print(tag, asset, len(f), n, lo, hi)
-    output.write_bytes(cars + trailer)
+    end = section_end(existing, CAR_BYTES, b"PRP1") if len(existing) > CAR_BYTES else CAR_BYTES
+    output.write_bytes(cars + trailer + existing[end:])
 
 
 if __name__ == "__main__":

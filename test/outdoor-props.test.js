@@ -7,14 +7,15 @@ import { spawnSync } from 'node:child_process';
 import { appendCityMeshes, drawPropRows, VEHICLE_PATH } from '../src/render/vehicles.js';
 import { buildCover, shelterAt } from '../src/render/cover.js';
 import { surfaceClass } from '../src/render/impacts.js';
-import { MAT, INST_FLOATS, PROP_RANGES, SHAPE, SUB, SURF } from '../src/sim/emit.js';
+import { HOVER_RANGES, MAT, INST_FLOATS, PROP_RANGES, SHAPE, SUB, SURF } from '../src/sim/emit.js';
 import { generateDistrict, generateWorld } from '../src/sim/world.js';
 import { Raid } from '../src/sim/raid.js';
+import { carInteract, footprint } from '../src/sim/cars.js';
 
 const bytes = readFileSync(new URL('../' + VEHICLE_PATH, import.meta.url));
 const sha = (x) => createHash('sha256').update(x).digest('hex');
 const template = generateDistrict(23),
-  w = new Raid({ world: template, seed: 23 }).world;
+  raid = new Raid({ world: template, seed: 23 }), w = raid.world;
 function* instances(world, shape) {
   const data = world.shapes[shape].data;
   for (let i = 0; i < data.length; i += INST_FLOATS) yield data.subarray(i, i + INST_FLOATS);
@@ -38,12 +39,14 @@ test('the offline prop packer rejects a changed source before replacing any game
 
 test('the shared pack preserves both cars and loads one bounded, indexed range per outdoor shape', () => {
   assert.equal(sha(bytes.subarray(0, 60468)), '9782338b517dadc567e240246b9d4dce191f00c127050c907a61c4319a062623');
+  // The complete CAR1 + PRP1 pack from the parent, including every outdoor fixture.
+  assert.equal(sha(bytes.subarray(0, 377918)), '030c060de934527049fce525c2f2092fb5f991ce35a3801b5d32e145e9976a7f');
   const ab = Uint8Array.from(bytes).buffer,
     verts = [],
     props = [];
   const cars = appendCityMeshes(ab, verts, props);
   assert.equal(cars.length, 14);
-  assert.equal(props.length, Object.keys(PROP_RANGES).length);
+  assert.equal(props.length, Object.keys(PROP_RANGES).length + Object.keys(HOVER_RANGES).length);
   for (const [start, count] of props) {
     assert.ok(count > 0 && count % 3 === 0 && count / 3 <= 4000);
     for (let i = start * 6; i < (start + count) * 6; i += 6) {
@@ -130,6 +133,33 @@ test('a deployed city uses all packed ranges; covers are flush and kerb fixtures
     for (const data of instances(w, s)) assert.equal(surfaceClass({ mat: data[3] & 15, sub: data[16], data, o: 0 }), kind);
   }
   assert.ok(w.blocks.some((b) => b.sparks?.length) && w.blocks.some((b) => b.drips?.length));
+});
+
+test('raid 23 draws one hover display entirely on its plaza base and offers no seat', () => {
+  const [[x, y, z, , width, height, depth]] = instances(w, SHAPE.HOVER_HULL);
+  assert.ok(w.places.some(p => p.kind === 'square' && p.x === x && p.z === z));
+  assert.ok(y - height / 2 > 0.6 && Math.hypot(width, depth) / 2 < 2.2, 'the model clears and fits the stone base');
+  for (const key of Object.keys(HOVER_RANGES)) {
+    const parts = [...instances(w, SHAPE[key])];
+    assert.equal(parts.length, 1, key);
+    assert.deepEqual([...parts[0].slice(0, 3)], [x, y, z]);
+    assert.deepEqual([...parts[0].slice(4, 7)], [width, height, depth]);
+  }
+  for (const [i, j] of footprint({ x, z, W: width, L: depth, yaw: 0 })) {
+    const k = j * w.size + i;
+    assert.equal(w.surf(i, j), SURF.PLAZA);
+    assert.equal(w.grid[k], 2, 'ordinary plinth cover');
+    assert.ok(!raid.carAt.has(k) && !raid.wreckCells.has(k) && !w.roadProps.has(k));
+  }
+  const visitor = new Raid({ world: template, seed: 23 });
+  for (const [dx, dz] of [[2.7, 0], [-2.7, 0], [0, 2.7], [0, -2.7]]) {
+    Object.assign(visitor.player, { x: x + dx, z: z + dz });
+    assert.ok(w.circleFree(visitor.player.x, visitor.player.z, visitor.player.r));
+    assert.equal(carInteract(visitor), null);
+  }
+  // Captured on the unmodified skill-VFX parent, including the carriageways after traffic spawns.
+  assert.equal(sha(w.grid), '18fb0277d75a765fdfb45384bf61ce533372f7f4f6262c2ab769522119d53bc8');
+  assert.equal(sha(JSON.stringify(template.vehicles)), '5d954bd777309804e3488e107e4dad53f9693396e456912fca14fcf6f603a71d');
 });
 
 test('tall outdoor supports and solid buildings retain a tactical cap; an overhead passage shelters the street only below it', () => {

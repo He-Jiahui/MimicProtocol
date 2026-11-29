@@ -8,8 +8,10 @@ export const PROP_RANGES = {
   HYDRANT: 'HYDR', KERB_CABINET: 'CAB1', SERVICE_CABINET: 'CAB2', TRASH_CAN: 'BINS', SECURITY_LIGHT: 'SCON',
   CLAY_POT: 'CLAY', FLOODLIGHT: 'FLOD', HAND_TRUCK: 'DOLY', STORAGE_CART: 'CART', BARREL: 'DRUM',
 };
+// HOV1 follows PRP1. These are static material ranges of one display, never traffic.
+export const HOVER_RANGES = { HOVER_HULL: 'HULL', HOVER_CANOPY: 'CNPY', HOVER_TRIM: 'TRIM', HOVER_LENS: 'LENS', HOVER_TAIL: 'TAIL' };
 export const SHAPE = { BOX: 0, SPHERE: 1, CYL: 2, CAPSULE: 3, CONE: 4, WEDGE: 5, COACH: 6,
-  ...Object.fromEntries(Object.keys(PROP_RANGES).map((name, i) => [name, 7 + i])) };
+  ...Object.fromEntries(Object.keys({ ...PROP_RANGES, ...HOVER_RANGES }).map((name, i) => [name, 7 + i])) };
 export const SHAPE_COUNT = Object.keys(SHAPE).length;
 export const MAT = { PLAIN: 0, FACADE: 1, EMISSIVE: 2, HOLO: 3, ORGANIC: 4, SIGN: 5, FOLIAGE: 6, GLOSS: 7, SHELL: 8, ENAMEL: 9, FREIGHT: 10 };
 export const STYLE = { OLDTOWN: 0, NEON: 1, ARCOLOGY: 2, CORPORATE: 3, DOCK: 4 };

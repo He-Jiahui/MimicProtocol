@@ -815,6 +815,18 @@ export function dressRail(w, rng, railZ, canalX) {
   }
 }
 
+// A stationary showroom piece floating just above the square's existing stone base.
+// All five exterior ranges share the source origin; +X is the long axis.
+export function hoverDisplay(w, x, z) {
+  const part = (shape, mat, tint, emission = 0, sub = 0) =>
+    prim(w, shape, x, 1.26, z, 3.84, 0.94, 1.81, mat, tint, emission, sub);
+  part(SHAPE.HOVER_HULL, MAT.ENAMEL, [0.32, 0.085, 0.12]);
+  part(SHAPE.HOVER_CANOPY, MAT.GLOSS, [0.037, 0.061, 0.082], 0, 1);
+  part(SHAPE.HOVER_TRIM, MAT.PLAIN, STEEL, 0, SUB.METAL);
+  part(SHAPE.HOVER_LENS, MAT.EMISSIVE, [0.54, 0.82, 0.86], 0.72);
+  part(SHAPE.HOVER_TAIL, MAT.EMISSIVE, [0.7, 0.13, 0.045], 0.55);
+}
+
 // ---------------------------------------------------------------- landmarks
 // The Shelter: a held position. Barriers, tents, floodlights, stacked supplies.
 export function dressShelter(w, rng, ix, iz) {

@@ -1,6 +1,6 @@
 // Two instanced CC0 meshes, each split into material ranges so they share the city's
 // wet enamel, glazing and light shaders. Only nearby cars enter the dynamic buffer.
-import { MAT, PROP_RANGES, SHAPE_COUNT, SUB } from '../sim/emit.js';
+import { HOVER_RANGES, MAT, PROP_RANGES, SHAPE_COUNT, SUB } from '../sim/emit.js';
 import { WEAR } from './wardrobe.js';
 
 export const VEHICLE_PATH = 'assets/models/vehicles.bin';
@@ -31,12 +31,14 @@ export function appendCityMeshes(buffer, out, ranges) {
     return range;
   }
   const cars = Array.from({ length: 2 * PARTS }, readRange);
-  const tags = Object.values(PROP_RANGES);
-  if (tag(at) !== 'PRP1' || view.getUint16(at + 4, true) !== tags.length) throw new Error('Invalid outdoor prop pack');
-  at += 6;
-  for (const name of tags) {
-    if (tag(at) !== name) throw new Error(`Missing outdoor mesh: ${name}`);
-    at += 4; ranges.push(readRange());
+  for (const [magic, shapes] of [['PRP1', PROP_RANGES], ['HOV1', HOVER_RANGES]]) {
+    const tags = Object.values(shapes);
+    if (tag(at) !== magic || view.getUint16(at + 4, true) !== tags.length) throw new Error(`Invalid ${magic} mesh section`);
+    at += 6;
+    for (const name of tags) {
+      if (tag(at) !== name) throw new Error(`Missing outdoor mesh: ${name}`);
+      at += 4; ranges.push(readRange());
+    }
   }
   if (at !== buffer.byteLength) throw new Error('Unexpected city mesh length');
   // Static ranges must stay contiguous. The car bytes precede props on disk only.
@@ -59,7 +61,7 @@ export function drawCars(scene, raid) {
   }
 }
 
-// The static buffer is already ordered by block. With sixteen fixture ranges, drawing
+// The static buffer is already ordered by block. With multiple fixture ranges, drawing
 // each visible block separately costs more submissions than the small meshes need.
 // Fuse touching instance ranges only; a culled block with instances always splits a run.
 export function drawPropRows(pass, vertices, range, n, x0, x1, z0, z1, cull) {
