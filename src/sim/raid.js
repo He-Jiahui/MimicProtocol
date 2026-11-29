@@ -3053,7 +3053,7 @@ export class Raid {
     const done = ordersResult(this, p.inv.filter((i) => i.kind !== 'med' && i.kind !== 'resource').map(({ at, quick, ...it }) => it), extracted), cargo = done.cargo;
     this.result = {
       mode: this.mode, outcome, tier: this.tier, classId: p.classId,
-      value, bonus, contractPay, bossCash: extracted ? this.bossCash : 0,
+      value, bonus, contractPay, bossCash: this.bossCash,
       credits: p.credits, creditCash: extracted ? Math.floor(p.credits * CREDIT_CASH) : 0, drone: this.drone, taken: Math.round(this.taken),
       penalty: this.civKills * 50, inv: extracted ? cargo : [], cargo: extracted ? [] : cargo, lost: extracted ? 0 : cargo.length,
       pack: extracted ? { ...p.pack } : null, packOut: this.packOut, packName: p.pack.name,

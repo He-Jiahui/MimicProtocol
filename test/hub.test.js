@@ -12,7 +12,7 @@ import { t } from '../src/i18n/index.js';
 
 const el = { innerHTML: '', classList: { add() {}, remove() {}, toggle() {} } };
 globalThis.document ??= { getElementById: () => el, querySelectorAll: () => [] };
-const { showStation, closeStation, nextStation, hubBar } = await import('../src/ui/hub.js');
+const { showStation, showDebrief, closeStation, nextStation, hubBar } = await import('../src/ui/hub.js');
 const text = () => el.innerHTML.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 const acts = () => [...el.innerHTML.matchAll(/data-act="([a-z]+)"/gi)].map((m) => m[1]);
 const click = (act, extra = {}) => { const target = { dataset: { act, ...extra }, disabled: false, closest: () => target }; el.onclick({ target }); };
@@ -141,6 +141,18 @@ test('station panels: Relay keeps the record and the profile controls', () => {
   assert.ok(acts().includes('settings') && acts().includes('reset'));
 });
 
+test('debrief shows a completed Operation and its reward alongside partial work lost at curfew', () => {
+  const { p, game } = setup();
+  const raid = new Raid({ world: generateWorld(21), seed: 1 });
+  raid.finish('curfew');
+  const d = P.applyRaidResult(p, { ...raid.result, orders: p.ops.active.map(c => ({
+    id: c.id, tried: c.type === 'survey' ? c.need : 1, gained: c.type === 'survey' ? c.need : 0,
+  })) });
+  showDebrief(game, d);
+  assert.match(text(), /Operation: Survey Old Town\s+done .*250/);
+  assert.match(text(), /Operation: Power for the Reliquary gate\s+Partial progress lost: 0\/3 banked/);
+});
+
 test('station panels: Relay\'s board shows what is held and offered; accept and abandon work from it', () => {
   const { p, game } = setup();
   p.tutorial.done = true;
@@ -148,6 +160,7 @@ test('station panels: Relay\'s board shows what is held and offered; accept and 
   let s = text();
   assert.ok(s.includes('Survey Old Town') && s.includes('Power for the Reliquary gate') && s.includes('pinned by Command'));
   assert.ok(!s.includes('[object') && s.includes('powers the Reliquary gate'), 'rewards are spelled out');
+  assert.ok(s.includes('Finished contracts pay even if you die. Extract to keep partial progress.'));
   assert.ok(s.includes('Reliquary gate dark') && s.includes('Sectors secured 0/5'));
   assert.equal((el.innerHTML.match(/data-act="accept"/g) || []).length, 5);
   assert.equal((el.innerHTML.match(/data-act="abandon"/g) || []).length, 1, 'the pinned contract cannot be abandoned');

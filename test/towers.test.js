@@ -320,7 +320,7 @@ test('the exchange holds events and a field job of its own, worked on the storey
   assert.equal(lj.state, 'failed');
 });
 
-test('a hub contract sends the operator up a tower; it counts only on the storey of each mark and commits on extraction', () => {
+test('a hub contract sends the operator up a tower; it counts only on the storey of each mark and pays even on death', () => {
   assert.equal(SECTORS[STACK_SECTOR].name, 'Arcology Heights');
   const C = CONTRACTS.stack;
   assert.equal(C.need, CONTRACTS.survey.need); assert.equal(C.cash, CONTRACTS.sensor.cash); assert.equal(C.samples, CONTRACTS.sensor.samples);
@@ -353,21 +353,10 @@ test('a hub contract sends the operator up a tower; it counts only on the storey
     assert.equal(scanMarkHint(raid), null);
   }
   assert.equal(order.gained, 3); assert.ok(raid.extractUnlocked, 'a finished contract clears extraction as the others do');
-  // Only an extraction commits it; a death adds nothing.
-  raid.finish('dead');
-  const mine = (l) => say(l.title).startsWith('Sound the stacks of Arcology Heights');
-  const lost = commitOrders(prof, raid.result).find(mine);
-  assert.ok(!lost.done && prof.ops.active.some((c) => c.type === 'stack' && c.have === 0));
-  const again = new Raid({ world: core, seed: 6, mode: 'raid', ...opsForRaid(prof) });
-  again.noLethal = true;
-  for (const m of again.ops.marks.filter((q) => q.kind === 'stack')) {
-    const tw = core.towers[m.tower], q = again.player;
-    q.x = tw.layers[0].anchor.x; q.z = tw.layers[0].anchor.z; again.world.place(q); stepRaid(again, dt, idle);
-    jumpStorey(again, m.storey); q.cd.scan = 0; again.doScan();
-  }
   const cash = prof.cash, samples = prof.samples;
-  again.finish('extracted');
-  const line = commitOrders(prof, again.result).find(mine);
+  raid.finish('dead');
+  assert.equal(raid.result.orders.find(o => o.type === 'stack').gained, 3);
+  const line = commitOrders(prof, raid.result).find(l => say(l.title).startsWith('Sound the stacks of Arcology Heights'));
   assert.ok(line.done && line.kept); assert.equal(prof.cash - cash, Math.round(C.cash * 1)); assert.equal(prof.samples - samples, C.samples);
   assert.ok(!prof.ops.active.some((c) => c.type === 'stack'));
 });

@@ -489,5 +489,5 @@ export function bossKilled(raid, e) {
   // Boss Cache: choose 1 of 3 Prototype run items.
   const protos = raid.rLoot.shuffle(ITEM_IDS.filter((id) => ITEMS[id].rarity === 3)).slice(0, 3);
   raid.after(1.2, () => raid.offerChoice('BOSS CACHE: choose one Prototype item', protos, (id) => raid.giveItem(id)));
-  raid.relay(message('Relay: Confirmed kill. {cash} Cash bounty pays on extraction.', { cash: raid.bossCash }));
+  raid.relay(message('Relay: Confirmed kill. You earned the {cash} Cash bounty.', { cash: raid.bossCash }));
 }
