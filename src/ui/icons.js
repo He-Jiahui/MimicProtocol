@@ -22,10 +22,12 @@ const fieldGlyphs = {
   treadStitch: 'M3 18h18 M5 18V9l3 2 4-5 4 5 3-2v9 M8 18l4-6 4 6',
   heelFold: 'M3 7l6 4-6 4 M10 5l4 8 7 2-1 4H9l-2-5',
   shelterHem: 'M2 16l10-11 10 11 M5 14v5h14v-5 M9 18l3-6 3 6',
-  indexStylus: 'M4 20l2-6L17 3l4 4L10 18z M8 13l4 4 M16 4l4 4',
-  offsetTrain: 'M3 20l5-5 M7 21l3-3 M6 12l4-4 2 2-4 4z M12 8l5-5 3 3-5 5z M15 14l4-4',
-  tripodStep: 'M4 19l6-9 5 9 M10 10V5h5 M13 13h7m-3-3l3 3-3 3',
-  splitBaseline: 'M3 20l2-6 2 6 M17 20l2-6 2 6 M5 12l4-8 M19 12l3-6 M7 17h10',
+  // Offset Reader: a curving dart onto a ringed mark, a mark breaking outward, a plain step, a
+  // stake with tether lines.
+  tracerIndex: 'M3 20c4-1 7-5 9-11 M10 8l2 1 1-2 M17 7a3 3 0 1 0 0.01 0 M17 4v1.5 M17 8.5V10 M14 7h1.5 M18.5 7H20',
+  offsetBreak: 'M12 12m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0 M12 3v4 M12 17v4 M3 12h4 M17 12h4 M5.5 5.5l2.8 2.8 M15.7 15.7l2.8 2.8 M18.5 5.5l-2.8 2.8 M8.3 15.7l-2.8 2.8',
+  chainStep: 'M4 18h5 M7 14h4 M13 12h7m-3-3l3 3-3 3 M4 10a2 2 0 1 0 4 0 2 2 0 1 0-4 0',
+  datumStake: 'M12 3v15 M9 18l3 3 3-3 M12 8L3 12 M12 8l9 4 M12 8l-6 9 M12 8l6 9',
 };
 
 export function icon(key) {

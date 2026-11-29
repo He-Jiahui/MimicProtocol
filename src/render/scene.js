@@ -2374,10 +2374,14 @@ export class Scene {
         const gain = 2.2 + last;
         this.sprite(a.x,.085,a.z,a.r,(col[0]+last)*gain,(col[1]+last)*gain,(col[2]+last)*gain,FX.tell,life,0,a.angle || 0,a.half || 0);
         if (steady) this.sprite(a.x,.09,a.z,a.r,2.4,2.4,2.4,FX.tell,life,1,a.angle || 0,a.half || 0);
-      } else if (a.kind === 'stitch' || a.kind === 'shelter' || a.kind === 'sightpost') {
+      } else if (a.kind === 'stitch' || a.kind === 'shelter' || a.kind === 'stake') {
         const col = a.col, fade = Math.max(0, Math.min(1, a.life - a.t));
         this.reachRing(a.x,a.z,a.r,col,(a.armed === false ? .5 : 1.4)*fade);
-        if (a.kind === 'sightpost') this.streak(a.x, 0, a.z, a.x, 1.4, a.z, 0.055, col, 2 * fade);
+        if (a.kind === 'stake') {
+          // The stake itself and one taut line to each tethered body.
+          this.streak(a.x, 0, a.z, a.x, 1.4, a.z, 0.055, col, 2 * fade);
+          for (const e of a.tethers) if (!e.dead) this.streak(a.x, 1.1, a.z, e.x, (H ? raid.bodyY(e) - this.by : 0) + 1.0, e.z, 0.035, col, 1.6 * fade);
+        }
         else for (let i = 0; i < 4; i++) { const an = i * Math.PI / 2;
           const dx = Math.cos(an) * a.r, dz = Math.sin(an) * a.r;
           this.streak(a.x + dx * 0.77, 0.06, a.z + dz * 0.77, a.x + dx, 0.06, a.z + dz, 0.05, col, 2 * fade);

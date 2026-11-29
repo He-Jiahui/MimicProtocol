@@ -3,7 +3,8 @@
 // Numbers the plan marks (start) are tuning guesses, not tested results.
 export const CLASS_RESOURCE = {
   seamwright: { max: 3, start: 1, meter: 'ferrules', label: 'FERRULES' },
-  surveyor: { max: 3, start: 0, meter: 'bearings', label: 'BEARINGS' },
+  // Death marks: a carry max of six so the HUD pips work (tuning guess, not a Cap system).
+  surveyor: { max: 6, start: 0, meter: 'deathMarks', label: 'DEATH MARKS' },
   // Cells: one per 24 landed M1 rounds (start), no decay. A clean dodge pays 8 rounds.
   rifleman: { cells: 6, roundsPerCell: 24, dodgeRounds: 8, tickRounds: 4 },
   // Momentum: falls 25 a second after 2 s without a hit. A clean dodge pays 25.
@@ -38,15 +39,20 @@ export const SKILL_KITS = {
     slot('R', 'shelterHem', 'Shelter Hem', 'Unroll a six-second shelter here and at each untripped stitch. Inside, regain a barrier; hostiles are slowed.',
       { cd: 24, minCd: 10, life: 6, radius: 3.2, shield: 12, shieldTime: 1.5, slow: 0.6 }),
   ],
+  // Offset Reader: mark, break, stake. Every number is a tuning guess. lock: how far from the
+  // cursor a dart picks its hostile; turn: how fast it steers (rad/s); marks: how many bodies
+  // hold a mark at once. window: how long after a break a death still pays; ultCut: what it
+  // takes off the R clock. seek: stake reach; leash: how close a tether is held; throw: metres
+  // the expiry knocks a tether off the stake.
   surveyor: [
-    slot('M1', 'indexStylus', 'Index Stylus', 'Land a survey dart to log a bearing. Move at least 3 m from the last paid shot to log another; hold three.',
-      { interval: 0.48, range: 29, speed: 64, damage: 21, baseline: 3 }),
-    slot('M2', 'offsetTrain', 'Offset Train', 'Fire down your sightline. Spend all bearings for trailing rounds on the same heading; strafe to shift their launch points.',
-      { cd: 4, range: 30, speed: 68, damage: 34, spacing: 0.32 }),
-    slot('S', 'tripodStep', 'Tripod Step', 'Step 5 m in your movement direction to establish a new firing position.',
+    slot('M1', 'tracerIndex', 'Tracer Index', 'Fire a seeking survey dart that steers onto the hostile nearest your cursor. A hit marks it; you hold one mark, and a new mark clears the old one.',
+      { interval: 0.48, range: 29, speed: 64, damage: 21, lock: 4, turn: 6, marks: 1 }),
+    slot('M2', 'offsetBreak', 'Offset Break', 'Break every mark: hostiles within 3.2 m of each are stunned for 1.2 s and slowed for 2 s. A marked hostile that dies breaks the same way. A hostile that dies inside a break pays a death mark and takes 3 s off Datum Stake.',
+      { cd: 4, radius: 3.2, stun: 1.2, slow: 2, window: 1.2, ultCut: 3, pop: 0 }),
+    slot('S', 'chainStep', 'Chain Step', 'Dash 5 m in your movement direction.',
       { cd: 4, distance: 5, duration: 0.24, iframes: 0.25 }),
-    slot('R', 'splitBaseline', 'Split Baseline', 'Leave a seven-second sight post here. Each basic shot also fires a parallel dart from the post; echoes log no bearings.',
-      { cd: 22, minCd: 10, life: 7, echo: 0.75 }),
+    slot('R', 'datumStake', 'Datum Stake', 'Spend death marks to drive a stake here. It tethers one hostile within 12 m per mark, pays only for those it reaches and burns them for 5 s. A tethered death refunds its mark and breaks. When the stake lifts, tethers take 34 and are thrown clear.',
+      { cd: 22, minCd: 10, seek: 12, life: 5, dps: 8, leash: 1.6, burst: 34, throw: 5 }),
   ],
   rifleman: [
     slot('M1', 'burstRifle', 'Burst Rifle',
@@ -129,7 +135,7 @@ export const TREE_GATES = [0, 1, 3, 5];
 // Every switch a rule effect may set, with its allowed values.
 export const TREE_RULES = {
   staple: [true], railRelay: [true], catchEdge: [true], crossStep: [true], rinse: [true], residue: [true],
-  spillSpool: [true], heelPlate: [true], trailSeam: [true], walkingHem: [true], subjectLedger: [true], fixedIndex: [true], reverseScale: [true], converge: [true],
+  spillSpool: [true], heelPlate: [true], trailSeam: [true], walkingHem: [true], backsight: [true],
   m2Burst: ['line'], roll: ['cover'], barragePaint: [true], fragment: ['ahead', 'behind'],
   ink: ['pin', 'fork'], swap: ['near', 'far'], parting: [true], cloud: ['spread', 'cultivate'],
 };
@@ -234,10 +240,10 @@ CLASS_TREES.seamwright = [
   trial('r', 'Shelter work', mod('walkingHem', 'Walking Hem', 'The shelter follows you instead of covering fixed ground. Your stitches stay armed.')),
 ];
 CLASS_TREES.surveyor = [
-  trial('m1', 'Field notes', mod('subjectLedger', 'Subject Ledger', 'Log a bearing for changing hostile targets instead of moving between shots.')),
-  trial('m2', 'Sight lines', mod('fixedIndex', 'Fixed Index', 'Trailing rounds leave from the first shot position instead of following your strafe.')),
-  trial('s', 'Survey steps', mod('reverseScale', 'Reverse Scale', 'Step straight back along your sightline instead of following movement input.')),
-  trial('r', 'Baseline work', mod('converge', 'Closing Angle', 'Each echo fires from the post toward your cursor instead of parallel to the basic shot.')),
+  trial('m1', 'Field notes', node('secondIndex', 'Second Index', 'Hold {to} marks at once instead of {from}. A mark past the limit clears the oldest.', [P('m1', 'marks', 1)])),
+  trial('m2', 'Breaks', node('wideBreak', 'Wide Break', 'Each break stuns and slows within {to} m instead of {from} m.', [P('m2', 'radius', 1)])),
+  trial('s', 'Survey steps', mod('backsight', 'Backsight Step', 'Dash straight back from your aim instead of along your movement.')),
+  trial('r', 'Stake work', node('longLine', 'Long Line', 'The stake reaches hostiles within {to} m instead of {from} m.', [P('r', 'seek', 4)])),
 ];
 const fieldMods = {
   rifleman: [mod('staple', 'Staple Round', 'On an already Suppressed hostile, the last round of a burst slows instead of adding Suppression.'),
@@ -261,7 +267,7 @@ export const FIELD_PATTERNS = {
   summoner: { name: 'Posted Watch', desc: 'Pin a survivor for the guns. Replace the near post as you advance and boost the one you leave when you Hop.', tree: { pinInk: 1, forwardSwap: 1, partingSignal: 1 } },
   toxic: { name: 'Cold Trail', desc: 'Slow a dosed host with spit, then rupture it to slow the pack behind it.', tree: { rinse: 1, residue: 1 } },
   seamwright: { name: 'Retreat Stitch', desc: 'Leave a trap as you dash away. Carry your shelter with you while the trap guards your retreat.', tree: { trailSeam: 1, walkingHem: 1 } },
-  surveyor: { name: 'Fixed Crossing', desc: 'Leave a volley covering one lane as you cross. Aim back into it with a converging sight post.', tree: { fixedIndex: 1, converge: 1 } },
+  surveyor: { name: 'Double Break', desc: 'Hold two marks and break them wider: two stunned pockets feed death marks to the stake.', tree: { secondIndex: 1, wideBreak: 1 } },
 };
 
 // Design catalog only. These B variants need new behaviors before they can be

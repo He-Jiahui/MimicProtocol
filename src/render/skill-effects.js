@@ -172,7 +172,7 @@ export function drawCastArea(s, a, t) {
     veil(s, x, 0.09, z, r * 0.97, 1.35 * unit(0.15 + a.t * 3), col, 0.83 * end, t);
   } else if (a.kind === 'stitch' && a.armed && !a.spent) {
     card(s, CAST.seal, x, 0.1, z, r * 0.76, col, 0.82 * end, f, a.id);
-  } else if (a.kind === 'sightpost') {
+  } else if (a.kind === 'stake') {
     card(s, CAST.seal, x, 0.1, z, r, col, 1.15 * end, f, a.id + t * 0.45);
     s.ring(x, z, r * 0.42, col, 1.2 * end, 0.86, 0, 0, 0, 0.94 + 0.18 * Math.sin(t * 2));
   } else if (a.kind === 'tele' && (a.cast === 'sporeFall' || a.cast === 'downburst')) {
@@ -326,14 +326,14 @@ export function drawSkillShot(s, p, trails) {
       head = q;
     }
     card(s, CAST.horizon, x, y, z, 0.62, col, 1.6, 0.6);
-  } else if (p.kind === 'spit' || p.kind === 'tox' || p.kind === 'indexRound' || p.kind === 'pin' || p.kind === 'stylus') {
+  } else if (p.kind === 'spit' || p.kind === 'tox' || p.kind === 'pin' || p.kind === 'readerDart') {
     // Straight-shot accents straddle the live body; the reach does not imply a second hit.
     const len = Math.hypot(p.vx, p.vy || 0, p.vz) || 1,
       dx = p.vx / len,
       dy = (p.vy || 0) / len,
       dz = p.vz / len;
     const cold = p.src?.kind === 'rimepump',
-      dart = cold || p.kind === 'pin' || p.kind === 'indexRound' || p.kind === 'stylus';
+      dart = cold || p.kind === 'pin' || p.kind === 'readerDart';
     const reach = cold ? 0.65 : dart ? 0.39 : 0.43;
     s.streak(
       x - dx * reach,
