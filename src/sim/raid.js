@@ -34,7 +34,7 @@ import { initCars, updateTraffic, shotCar, damageCar, drive, carInteract, useCar
 import { initDoors, updateDoors, doorInteract, completeDoor, takeKey, breakWindow, shotWindow, PASSABLE } from './doors.js';
 import { CONTAINER_KINDS, containerPrompt, kindContents, searchNoise } from './containers.js';
 import { initComms, updateComms, commInteract, completeCommStep } from './comms.js';
-import { extractLabel, updateRoute } from './route.js';
+import { extractLabel, updateOrderRoutes, updateRoute } from './route.js';
 import { OPS, initOrders, updateOrders, ordersOnScan, ordersOnKill, ordersOnOpen, orderInteract, completeOrderInteract, ordersResult } from './contracts.js';
 import { initEvents, updateEvents, eventInteract, completeEventInteract, hasCurse } from './events.js';
 import { initClerk, updateClerk, clerkInteract, openStall, closeStall } from './clerk.js';
@@ -128,6 +128,7 @@ export class Raid {
     this.initPack(pack, paidMeds);
     initOrders(this, this.pendingOrders);
     this.nest = initNest(this);
+    updateOrderRoutes(this);
     initClerk(this, clerk);
     this.drone = drone;       // insurance drone type assigned at the hub, or null (doc 62)
     this.taken = 0;           // health lost to hits: it wears the body piece (doc 63)
@@ -237,6 +238,7 @@ export class Raid {
     this.jobs.xp += prevJobs.xp;
     Object.assign(this.evts, { curses: prevEvents.curses, done: prevEvents.done, fallen: prevEvents.fallen, dropped: prevEvents.dropped });
     initOrders(this, this.pendingOrders, prevOrders);
+    updateOrderRoutes(this);
     this.pressT += CROSSING_SECONDS;
     this.threat = { ...this.threat, zone: this.zone, alive: 0, heat: this.pressT / 60 };
     this.dirT = this.fieldT = this.aliveHostile = this.aliveAmbient = 0;

@@ -4,7 +4,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { generateWorld, generateDistrict } from '../src/sim/world.js';
 import { Raid } from '../src/sim/raid.js';
-import { routeTargets, setRoute, dropPin } from '../src/sim/route.js';
+import { routeTargets, selectOrderRoute, setRoute, dropPin, cycleRoute, updateRoute } from '../src/sim/route.js';
+import { updateComms, COMM_COLOR } from '../src/sim/comms.js';
 import { inFoot } from '../src/sim/towers.js';
 import { jumpStorey, storeyInfo } from '../src/sim/stacks.js';
 import { hitSite, pickSite } from '../src/ui/map-sites.js';
@@ -193,4 +194,29 @@ test('a click on any marker follows it; a click on open ground drops a pin; both
   // A click the district has no ground for is refused with a reason, and places nothing.
   const none = pickSite({ ...raid, world: Object.create(w, { circleFree: { value: () => false } }), pins: [] }, [], 5, 5, 3, world);
   assert.match(t(none.refused), /No open ground/);
+});
+
+test('both maps draw two Relay walks beside the burst guide through G, X and contract selection', () => {
+  const orders = [0, 1].map(sector => ({ id: `survey${sector}`, type: 'survey', sector, left: 2 }));
+  const raid = new Raid({ world: ward, seed: 1, orders }), map = new Minimap(raid.world);
+  const street = ward.blocks.flatMap(b => b.ped).find(q => ward.zoneAt(q.x, q.z) === 1);
+  Object.assign(raid.player, { x: street.x, z: street.z });
+  raid.world.place(raid.player);
+  updateComms(raid, 0); updateComms(raid, raid.comms.wait);
+  updateRoute(raid, 1);
+  const burst = raid.comms.guide;
+  assert.ok(burst.result.ok);
+  const ordinary = cycleRoute(raid);
+  for (const o of orders) selectOrderRoute(raid, o.id);
+  assert.equal(raid.route.target, ordinary);
+  setRoute(raid, null);
+  assert.equal(raid.comms.guide, burst);
+  for (const full of [false, true]) {
+    const ctx = recorder();
+    if (full) map.drawFull(ctx, 640, raid); else map.draw(ctx, 208, raid);
+    const walks = ctx.strokes.filter(s => s.style === '#4ff2d8');
+    assert.equal(walks.length, 2);
+    assert.notDeepEqual(walks[0].points.at(-1), walks[1].points.at(-1));
+    assert.ok(ctx.strokes.some(s => s.style === COMM_COLOR && s.points.length === burst.result.path.length));
+  }
 });

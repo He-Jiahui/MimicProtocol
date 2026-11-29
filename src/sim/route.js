@@ -3,7 +3,7 @@ import { DISTRICTS } from './districts.js';
 import { nestTargets, gatePoint } from './nest.js';
 import { jobTargets, jobTargetOn, exitInfo } from './jobs.js';
 import { eventTargets, eventTargetOn } from './events.js';
-import { orderTargets, orderTargetOn } from './contracts.js';
+import { orderHave, orderTargets, orderTargetOn } from './contracts.js';
 import { BLOCK } from './data.js';
 import { doorPlace } from './doors.js';
 import { message } from '../i18n/index.js';
@@ -77,6 +77,11 @@ function blockReason(raid, b) {
 export function extractLabel(raid, poi, { cond } = exitInfo(raid, poi)) {
   return cond ? message('{name}: {cond}', { name: message(poi.name), cond: typeof cond === 'string' ? message(cond) : cond }) : message(poi.name);
 }
+function lairTarget(raid, poi) {
+  if (!poi || !raid.poi[poi.id].known || raid.poi[poi.id].used || raid.bossKilled) return null;
+  const g = gatePoint(raid, poi);
+  return { kind: 'boss', id: poi.id, x: g.x, z: g.z, reach: 2.5, label: message('{name} (lair gate)', { name: message(poi.name) }) };
+}
 // Everything the operator knows of and could be led to, nearest first.
 export function routeTargets(raid) {
   const w = raid.world, p = raid.player, out = [], seen = raid.surveyed || new Set();
@@ -84,7 +89,7 @@ export function routeTargets(raid) {
     const st = raid.poi[poi.id], ref = w.refAt(poi.x, poi.z);
     if (poi.type === 'extract' && st.known) out.push({ kind: 'extract', id: poi.id, x: poi.x, z: poi.z, reach: Math.max(2, (poi.r || 6) - 1.5), label: extractLabel(raid, poi) });
     else if (poi.type === 'passage') out.push({ kind: 'passage', id: poi.id, x: poi.x, z: poi.z, reach: 1.8, label: message('{gate} to {district}', { gate: message(poi.name), district: message(DISTRICTS[w.nextDistrict].name) }) });
-    else if (poi.type === 'boss' && st.known && !st.used && !raid.bossKilled) { const g = gatePoint(raid, poi); out.push({ kind: 'boss', id: poi.id, x: g.x, z: g.z, reach: 2.5, label: message('{name} (lair gate)', { name: message(poi.name) }) }); }
+    else if (poi.type === 'boss') { const gate = lairTarget(raid, poi); if (gate) out.push(gate); }
     else if (poi.type === 'broker' && st.known) out.push({ kind: 'broker', id: poi.id, x: poi.x, z: poi.z, reach: 2.6, label: message('{name}, {ref}', { name: message(poi.name), ref }) });
     else if (!st.used && seen.has(poi.id)) {
       const name = { terminal: 'Intel Terminal', shrine: 'Signal Shrine', cache: 'Supply Cache', nest: 'Nest' }[poi.type];
@@ -190,6 +195,52 @@ export function cycleRoute(raid) {
   return setRoute(raid, i + 1 < list.length ? list[i + 1] : null);
 }
 
+// Each held Relay contract can guide one walk. Site discovery and progress stay with the order.
+export function nextOrderSite(raid, order) {
+  if (orderHave(raid, order) >= order.left) return null;
+  if (order.type === 'boss') return lairTarget(raid, raid.world.pois.find(poi => poi.type === 'boss'));
+  let nearest = null;
+  for (const site of orderTargets(raid, order)) {
+    if (!nearest || distance(site, raid.player) < distance(nearest, raid.player)) nearest = site;
+  }
+  return nearest;
+}
+
+function refreshOrderRoute(raid, order) {
+  const routes = routeState(raid).orders ??= new Map();
+  const target = nextOrderSite(raid, order);
+  if (!target) { routes.delete(order.id); return null; }
+  let guide = routes.get(order.id);
+  if (!guide || guide.target.id !== target.id) {
+    guide = {};
+    routes.set(order.id, guide);
+  }
+  guide.target = target;
+  refresh(raid, guide);
+  return guide;
+}
+
+export function selectOrderRoute(raid, id) {
+  const order = raid.ops?.list.find(c => c.id === id);
+  return order ? refreshOrderRoute(raid, order) : null;
+}
+
+export function updateOrderRoutes(raid, dt) {
+  if (!raid.ops?.list.length) return;
+  const R = routeState(raid);
+  R.orderT = dt === undefined ? 0 : (R.orderT || 0) - dt;
+  const due = R.orderT <= 0, parked = !canGuide(raid);
+  if (due) R.orderT = ROUTE_EVERY;
+  for (const order of raid.ops.list) {
+    const g = R.orders?.get(order.id);
+    // Discovery and movement use the normal walking cadence. A consumed site drops this tick.
+    if (due || (g && (!stillOn(raid, g.target) || orderHave(raid, order) >= order.left ||
+        g.ver !== raid.doorVer || g.parked !== parked || g.sealed !== !!raid.bossArena?.sealed))) {
+      refreshOrderRoute(raid, order);
+    }
+  }
+}
+
 // The burst channel has its own target and walk; G and X only change the followed route.
 // A one-way crossing leaves the old sites behind, but the call still owns its time slot.
 export function commTarget(raid) {
@@ -215,6 +266,7 @@ export function updateRoute(raid, dt) {
   const parked = !canGuide(raid);
   if (!parked) { const origin = raid.driving || p; R.originX = origin.x; R.originZ = origin.z; }
   updateCommRoute(raid, dt, parked);
+  updateOrderRoutes(raid, dt);
   if (!R.target) return;
   // A target that is used up, opened or unlocked ends the route. Finding the key turns
   // a lead into a route to its door.

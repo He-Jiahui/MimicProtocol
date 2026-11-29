@@ -214,7 +214,8 @@ export function initOrders(raid, orders, previous = null) {
       // The cells wait in ordinary containers of the sector: one spare, so a Host or a bad
       // street does not end the errand. Guaranteed every raid (doc 21, section 5).
       const rng = raid.rEvent.fork(`cells${o.sector}`), pool = rng.shuffle(w.containers.filter((k) => !k.storey && w.styleAt(k.x, k.z) === o.sector && !raid.cont[k.id].host));
-      for (const k of pool.slice(0, o.left + OPS.CELL_SPARE)) { raid.cont[k.id].cell = true; if (raid.sectorLevel(k.x, k.z) >= 1) raid.cont[k.id].cellKnown = true; }
+      c.cells = pool.slice(0, o.left + OPS.CELL_SPARE);
+      for (const k of c.cells) { raid.cont[k.id].cell = true; if (raid.sectorLevel(k.x, k.z) >= 1) raid.cont[k.id].cellKnown = true; }
     }
     O.list.push(c);
   }
@@ -324,11 +325,12 @@ export function ordersResult(raid, cargo, extracted) {
 }
 
 // ---------------------------------------------------------------- what the HUD and the map show
+export const orderHave = (raid, c) => c.type === 'deliver' ? Math.min(c.left, carried(raid, 'cell')) : c.gained;
 export function orderLines(raid) {
   const out = [];
   if (!raid.ops) return out;
   for (const c of raid.ops.list) {
-    const have = c.type === 'deliver' ? Math.min(c.left, carried(raid, 'cell')) : c.gained;
+    const have = orderHave(raid, c);
     out.push({ id: c.id, type: c.type, stars: CONTRACTS[c.type].stars, title: message(c.name, { sector: message(SECTORS[c.sector].name) }), have, need: c.left, done: have >= c.left,
       note: c.type === 'deliver' ? 'carried' : c.type === 'sensor' ? message('{count} probe{plural} in the pack', { count: carried(raid, 'probe'), plural: carried(raid, 'probe') === 1 ? '' : 's' }) : null });
   }
@@ -336,13 +338,13 @@ export function orderLines(raid) {
 }
 // Marks, nodes and woken broods as route targets; a cell's container once Command knows of it.
 const knownCell = (st) => st.cell && (st.opened ? st.items?.some((i) => i.key === 'cell') : st.cellKnown);
-export function orderTargets(raid) {
+export function orderTargets(raid, order = null) {
   const out = [];
   if (!raid.ops) return out;
   const names = { survey: 'Survey mark', sensor: 'Sensor node', purge: 'Marked brood', stack: 'Stack mark' };
-  for (const m of raid.ops.marks) if (!m.done) out.push({ kind: 'order', id: m.id, x: m.x, z: m.z, reach: m.kind === 'sensor' ? 2.4 : m.kind === 'purge' ? 8 : OPS.SURVEY_R - 2, los: false,
+  for (const m of (order ? order.marks : raid.ops.marks)) if (!m.done) out.push({ kind: 'order', id: m.id, x: m.x, z: m.z, reach: m.kind === 'sensor' ? 2.4 : m.kind === 'purge' ? 8 : OPS.SURVEY_R - 2, los: false,
     label: m.kind === 'stack' ? message('{name}, {ref} · +{m} m', { name: message(names[m.kind]), ref: raid.world.refAt(m.x, m.z), m: m.y }) : message('{name}, {ref}', { name: message(names[m.kind]), ref: raid.world.refAt(m.x, m.z) }) });
-  for (const c of raid.world.containers) { const st = raid.cont[c.id]; if (knownCell(st)) out.push({ kind: 'cell', id: c.id, x: c.x, z: c.z, reach: 2, los: false, label: message('Power Cell, {ref}', { ref: raid.world.refAt(c.x, c.z) }) }); }
+  for (const c of (order ? order.cells || [] : raid.world.containers)) { const st = raid.cont[c.id]; if (knownCell(st)) out.push({ kind: 'cell', id: c.id, x: c.x, z: c.z, reach: 2, los: false, label: message('Power Cell, {ref}', { ref: raid.world.refAt(c.x, c.z) }) }); }
   return out;
 }
 export function orderTargetOn(raid, T) {

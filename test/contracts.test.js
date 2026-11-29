@@ -139,6 +139,8 @@ test('deliver: cells wait in the sector\'s containers with one spare, ride as ca
   // With the sector surveyed, the containers are marked.
   const known = quiet({ orders: [order('deliver', 1)], sectors: { 1: 1 } });
   assert.equal(orderTargets(known).filter((t) => t.kind === 'cell').length, 4);
+  const nearestCell = routeTargets(known).find(t => t.kind === 'cell');
+  assert.equal(known.route.orders.get('t-deliver').target.id, nearestCell.id);
   // Dying with them: nothing counted, and no cell for a drone to lift.
   const lost = quiet({ orders: [order('deliver', 1)] });
   for (const c of city.containers.filter((k) => lost.cont[k.id].cell)) { lost.openContainer(c, lost.cont[c.id]); for (const it of lost.cont[c.id].items.filter((i) => i.key)) lost.addInv(it); }
@@ -228,4 +230,30 @@ test('intel: each level changes the next raid as posted', () => {
   assert.ok(two3 > 0, 'Secured does not strip the extra affix');
   const items = (o) => { const r = quiet(o); let k = 0; for (const c of city.containers) if (city.styleAt(c.x, c.z) === 4 && !r.cont[c.id].host) { r.openContainer(c, r.cont[c.id]); k += (r.cont[c.id].items || []).length; } return k; };
   assert.ok(items({ sectors: { 4: 3 } }) > items({}), 'a Secured sector pays in volume');
+});
+
+test('deployment guides each held survey immediately and a scan retargets only the completed site', () => {
+  const profile = P.newProfile(), other = profile.ops.board.find(c => c.type === 'survey');
+  assert.ok(acceptContract(profile, other.id).ok);
+  const raid = quiet(opsForRaid(profile)), [survey, deliver] = profile.ops.active, guides = raid.route.orders;
+  assert.deepEqual(orderLines(raid).map(o => o.id), profile.ops.active.map(c => c.id));
+  assert.equal(raid.route.target, null);
+  assert.deepEqual([...guides.keys()], [survey.id, other.id]);
+  assert.ok(!guides.has(deliver.id));
+  const marks = raid.ops.list.find(c => c.id === survey.id).marks;
+  const nearest = () => marks.filter(m => !m.done).sort((a, b) =>
+    Math.hypot(a.x - raid.player.x, a.z - raid.player.z) - Math.hypot(b.x - raid.player.x, b.z - raid.player.z))[0];
+  for (let i = 0; i < marks.length; i++) {
+    const mark = nearest(), guide = guides.get(survey.id);
+    assert.equal(guide.target.id, mark.id);
+    assert.ok(guide.result.path.length > 1);
+    Object.assign(raid.player, { x: mark.x, z: mark.z });
+    stepRaid(raid, DT, idle);
+    raid.player.cd.scan = 0;
+    stepRaid(raid, DT, { ...idle, scan: true });
+    assert.ok(mark.done);
+    assert.ok(guides.has(other.id));
+  }
+  assert.ok(!guides.has(survey.id));
+  assert.ok(orderLines(raid).find(o => o.id === survey.id).done);
 });

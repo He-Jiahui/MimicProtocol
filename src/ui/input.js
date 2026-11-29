@@ -25,7 +25,8 @@ export class Input {
     this.dyaw = 0; this.dpitch = 0;
 
     addEventListener('keydown', (e) => {
-      if (e.code !== 'Escape' && (e.target.closest?.('input, select, button') || !document.getElementById('pause').classList.contains('hidden'))) return;
+      const mapShortcut = ['KeyM', 'KeyG', 'KeyX'].includes(e.code) && e.target.closest?.('#mapOrders');
+      if (e.code !== 'Escape' && ((!mapShortcut && e.target.closest?.('input, select, button')) || !document.getElementById('pause').classList.contains('hidden'))) return;
       this.setTouchMode(false);
       if (['Tab', 'AltLeft', 'AltRight', 'Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
       if (e.repeat) return;

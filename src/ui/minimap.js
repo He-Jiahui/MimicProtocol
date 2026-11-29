@@ -163,8 +163,8 @@ export class Minimap {
       for (const k of raid.pickups) if (k.kind !== 'xp') dot(k.x, k.z, 2, '#fff');
     }
     // The followed route, whole: teal on the way, amber with a cross where it stops at a blocker.
-    const rr = raid.route && raid.route.target && raid.route.result;
-    if (rr && rr.path.length > 1) {
+    const drawWalk = (rr) => {
+      if (!rr || rr.path.length < 2) return;
       ctx.save(); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
       const col = rr.ok ? '#4ff2d8' : '#ffa040', end = rr.path[rr.path.length - 1];
       for (const [lw, c] of [[full ? 5 : 4, 'rgba(0,0,0,0.7)'], [full ? 2.5 : 2, col]]) {
@@ -174,7 +174,9 @@ export class Minimap {
         ctx.stroke();
       }
       ctx.restore();
-    }
+    };
+    for (const guide of raid.route?.orders?.values() || []) drawWalk(guide.result);
+    drawWalk(raid.route?.result);
     // Dashes leave both colors visible where the Command walk shares the followed route.
     const comm = raid.comms?.guide?.result;
     if (comm?.ok && !comm.parked && !comm.arrived) {

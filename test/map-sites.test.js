@@ -233,3 +233,63 @@ test('the operator pins the map: a pin snaps to open ground, is followed, listed
   Object.assign(r.player, { x: w.passage.x, z: w.passage.z }); w.place(r.player); r.gateCleared = true; r.crossPassage();
   assert.equal(r.districtStep, 1); assert.deepEqual(r.pins, []); assert.equal(r.route, null);
 });
+
+test('held contracts use only known sites for Power Cells and the Matron, and none for a hunt', () => {
+  const orders = [ ['cargo', 'deliver', 1], ['matron', 'boss', 3], ['hunt', 'hunt', 2] ]
+    .map(([id, type, sector]) => ({ id, type, sector, left: 1 }));
+  const raid = new Raid({ world: city, seed: 7, orders }), guides = raid.route.orders;
+  const gate = knownSites(raid).find(s => s.kind === 'boss');
+  assert.deepEqual([...guides.keys()], ['matron']);
+  const target = guides.get('matron').target;
+  assert.deepEqual([target.kind, target.id, target.x, target.z], [gate.kind, gate.id, gate.x, gate.z]);
+  assert.deepEqual([target.x, target.z], [raid.nest.threshold.x, raid.nest.threshold.z]);
+  raid.poi[gate.id].known = false;
+  updateRoute(raid, 0.01);
+  assert.equal(guides.size, 0);
+  assert.ok(!knownSites(raid).some(s => s.kind === 'cell'));
+  const cell = city.containers.find(c => raid.cont[c.id].cell);
+  raid.openContainer(cell, raid.cont[cell.id]);
+  updateRoute(raid, 0.5);
+  assert.equal(guides.get('cargo').target.id, cell.id);
+  assert.deepEqual(knownSites(raid).filter(s => s.kind === 'cell').map(s => s.id), [cell.id]);
+  assert.ok(raid.addInv(raid.cont[cell.id].items.find(i => i.key === 'cell')));
+  updateRoute(raid, 0.01);
+  assert.equal(guides.size, 0, 'enough cells carried');
+});
+
+test('opening the map lists exactly the held Relay contracts and each selection refreshes its own walk', async (context) => {
+  const { Hud } = await import('../src/ui/hud.js');
+  const orders = ['survey', 'sensor', 'hunt', 'deliver'].map((type, sector) => ({ id: type, type, sector, left: 2 }));
+  const raid = new Raid({ world: city, seed: 7, orders });
+  const elements = new Map(), get = id => {
+    if (!elements.has(id)) elements.set(id, { classList: { toggle() {} }, children: orders.map(() => ({ focus() {} })) });
+    return elements.get(id);
+  };
+  const previous = globalThis.document;
+  globalThis.document = { getElementById: get };
+  context.after(() => { if (previous) globalThis.document = previous; else delete globalThis.document; });
+  const hud = Object.assign(Object.create(Hud.prototype), { raid, minimap: { hover: {}, drawFull() {} } });
+  hud.toggleMap();
+  const rows = get('mapOrders').innerHTML.match(/<button\b[^>]*>.*?<\/button>/g);
+  assert.equal(rows.length, 4);
+  for (const [i, title] of ['Survey Old Town', 'Instrument Neon Strip', 'Hunt in Arcology Heights', 'Power for the Reliquary gate'].entries()) {
+    assert.ok(rows[i].includes(title) && rows[i].includes('0/2'));
+    assert.equal(rows[i].includes('disabled'), i >= 2);
+  }
+  assert.match(get('mapRoutes').innerHTML, /FOLLOW A ROUTE/);
+  // A selection can restore a missing walk and recompute it from the operator's position.
+  raid.route.orders.clear();
+  const choose = i => hud.pickOrder({ target: { closest: () => ({ dataset: { order: String(i) } }) } });
+  choose(0);
+  assert.match(get('mapOrders').innerHTML, /data-order="1"\s*>/, 'a known site remains selectable before its line exists');
+  choose(1);
+  assert.deepEqual([...raid.route.orders.keys()], ['survey', 'sensor']);
+  const mark = raid.ops.list[0].marks.find(m => m.id !== raid.route.orders.get('survey').target.id);
+  Object.assign(raid.player, { x: mark.x, z: mark.z });
+  choose(0);
+  assert.equal(raid.route.orders.get('survey').target.id, mark.id);
+  assert.equal(raid.route.orders.size, 2);
+  assert.equal(raid.route.target, null);
+  hud.raid = fresh(); hud.renderMapOrders();
+  assert.match(get('mapOrders').innerHTML, /No contract held\./);
+});
