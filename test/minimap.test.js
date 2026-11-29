@@ -268,7 +268,7 @@ test('following, clearing and filtering keep independent pin walks and the magen
   const lines = (full) => {
     const ctx = recorder();
     if (full) map.drawFull(ctx, 640, r); else map.draw(ctx, 208, r);
-    return ['#4ff2d8', '#ff5ad6', '#e2ebef', '#fff1b6'].map(color => ctx.strokes.filter(s => s.style === color && s.points.length >= 2).length);
+    return ['#4ff2d8', '#ff5ad6', '#e2ebef', '#83f1ad'].map(color => ctx.strokes.filter(s => s.style === color && s.points.length >= 2).length);
   };
   for (const full of [true, false]) {
     const [follow, comm, pins, resident] = lines(full);
@@ -279,4 +279,18 @@ test('following, clearing and filtering keep independent pin walks and the magen
   map.hiddenMarkers.clear(); dropPin(r, a.id); assert.equal(lines(true)[2], 1);
   setRoute(r, { key: `pin:${b.id}` }); assert.equal(lines(true)[2], 0);
   assert.equal(r.route.target.id, b.id); assert.equal(r.comms.guide.target, step);
+});
+
+test('clearance captions are on the dash and disappear with either endpoint or the links filter', () => {
+  const r = new Raid({ world: ward, seed: 2 }), map = new Minimap(r.world);
+  const terminal = r.world.dispatch, ex = r.world.extractions[0];
+  for (const p of r.world.pois) if (p.type === 'terminal' && p !== terminal) r.poi[p.id].used = true;
+  for (const e of r.world.extractions) if (e) r.poi[e.id].known = e === ex;
+  const label = () => texts(map, r, true).find(s => s.text === 'Hack for clearance');
+  const l = label(), get = key => map.fullSites.find(s => s.key === key);
+  const a = get(`terminal:${terminal.id}`), b = get(`extract:${ex.id}`), dx = b.px-a.px, dy = b.py-a.py;
+  assert.ok(l && Math.abs((l.x-a.px)*dy - (l.y-a.py)*dx)/Math.hypot(dx,dy) <= 6, 'caption stays on its offset dash');
+  for (const filter of ['terminal','extract','links']) { map.hiddenMarkers.add(filter); assert.equal(label(), undefined); map.hiddenMarkers.delete(filter); }
+  map.focusLinks = true; setRoute(r, a); assert.ok(label());
+  setRoute(r, get('spindle:0')); assert.equal(label(), undefined);
 });

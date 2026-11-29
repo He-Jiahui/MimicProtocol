@@ -117,17 +117,19 @@
   <div id="combatOpts"></div>
   <div class="row"><button id="resumeBtn" class="primary">Resume</button><button id="abandonBtn" class="danger">Abandon raid</button></div>
 </div></div>
-<div id="mapModal" class="modal hidden"><div class="modalBox wide">
-  <h2><span id="mapDistrict" data-i18n="MERIDIAN SOUTH SECTOR">MERIDIAN SOUTH SECTOR</span> <small data-i18n="M to close">M to close</small></h2>
+<div id="mapModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="mapDistrict"><div class="modalBox wide">
+  <h2><span id="mapDistrict" data-i18n="MERIDIAN SOUTH SECTOR">MERIDIAN SOUTH SECTOR</span><button id="closeMap" data-i18n="Close">Close</button></h2>
+  <fieldset class="mapFilterBar"><legend id="mapFilterTitle">Map info filters</legend><div id="markerFilters"></div></fieldset>
   <div class="mapSheet">
-    <div class="mapPlot"><canvas id="bigMap" width="640" height="640"></canvas><div id="mapTip"></div><div id="mapWalk" role="status"></div><div id="mapZoneDetail" class="touchOnly"></div></div>
-    <aside class="mapSidebar"><section id="mapQuests"></section>
+    <div class="mapPlot"><div class="mapViewport" id="mapViewport"><canvas id="bigMap" width="640" height="640"></canvas></div><button id="mapZoom" aria-pressed="false">Zoom map</button><button id="mapFocusLinks" aria-pressed="false" disabled>Only followed links</button><div id="mapTip"></div><div id="mapWalk" role="status"></div><div id="mapZoneDetail" class="touchOnly"></div>
+      <details><summary id="legendTitle">Map legend</summary><div id="mapLegend"></div></details>
+    </div>
+    <aside class="mapSidebar" aria-labelledby="questHeading"><h3 id="questHeading">Quest list</h3>
+      <section id="mapQuests"></section><section id="mapConnections"></section>
       <section class="mapContracts" aria-labelledby="heldHeading"><h3 id="heldHeading" data-i18n="CONTRACTS HELD">CONTRACTS HELD</h3><div id="mapOrders"></div></section>
-      <details id="markerOptions"><summary data-i18n="Map markers">Map markers</summary><div id="markerFilters"></div><div id="mapLegend"></div></details>
-      <div id="mapRoutes"></div>
+      <details><summary data-i18n="FOLLOW A ROUTE">FOLLOW A ROUTE</summary><div id="mapRoutes"></div></details>
     </aside>
   </div>
-  <button class="modalClose touchOnly" id="closeMap" data-i18n="Close">Close</button>
 </div></div>
 <div id="invModal" class="modal hidden"><div class="modalBox wide"><h2><span data-i18n="CARRIED">CARRIED</span> <small data-i18n="Tab to close">Tab to close</small></h2><div id="invBody"></div><button class="modalClose touchOnly" id="closeInv" data-i18n="Close">Close</button></div></div>
 

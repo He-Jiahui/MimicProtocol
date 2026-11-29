@@ -19,7 +19,7 @@ const keys = (raid) => knownSites(raid).map((s) => s.key);
 test('a notice links its search block and door while both endpoints are known, without focus', () => {
   const r = fresh(), d = city.doors.find((d) => d.kind === 'locked'), st = r.doors[d.id];
   const door = `door:${d.id}`, lead = `lead:${d.id}`;
-  const links = () => visibleLinks(knownSites(r)).filter(([a]) => a.kind === 'lead' || a.kind === 'foundkey').map(([a, b]) => [a.key, b.key]);
+  const links = () => visibleLinks(r, knownSites(r)).filter(([a]) => a.kind === 'lead' || a.kind === 'foundkey').map(([a, b]) => [a.key, b.key]);
   assert.ok(!keys(r).includes(door) && !keys(r).includes(lead));
   st.seen = true;
   assert.ok(keys(r).includes(door) && !keys(r).includes(lead));
@@ -82,7 +82,7 @@ test('opening the drawer for a bought key leaves its door on the map without a r
   assert.ok(r.cont[d.key].opened);
   assert.ok(sites.some((s) => s.key === door));
   assert.ok(!sites.some((s) => s.key === `foundkey:${d.id}`));
-  assert.ok(!visibleLinks(sites).some(([a,b]) => a.key === door || b.key === door));
+  assert.ok(!visibleLinks(r, sites).some(([a,b]) => a.key === door || b.key === door));
 });
 
 test('secondary sites follow their job phase and never disclose a hidden pickup or exit', () => {
@@ -91,11 +91,11 @@ test('secondary sites follow their job phase and never disclose a hidden pickup 
   for (const k of [job, radio, ramp, `extract:${dock.id}`]) assert.ok(!keys(r).includes(k));
   van.state = relay.state = 'known';
   assert.ok(keys(r).includes(job) && !keys(r).includes(radio) && !keys(r).includes(ramp));
-  assert.deepEqual(visibleLinks(knownSites(r)).filter(([a]) => a.key === `job:${relay.id}`), []);
+  assert.deepEqual(visibleLinks(r, knownSites(r)).filter(([a,b]) => a.key === `job:${relay.id}` && b.key === `extract:${dock.id}`), []);
   r.poi[dock.id].known = true;
-  assert.equal(visibleLinks(knownSites(r)).filter(([,b]) => b.key === `extract:${dock.id}`).length, 1);
+  assert.equal(visibleLinks(r, knownSites(r)).filter(([a,b]) => a.key === `job:${relay.id}` && b.key === `extract:${dock.id}`).length, 1);
   van.state = 'active';
-  const links = () => visibleLinks(knownSites(r)).filter(([,b]) => b.key === job).map(([a]) => a.key).sort();
+  const links = () => visibleLinks(r, knownSites(r)).filter(([a,b]) => ['jobradio','jobramp'].includes(a.kind) && b.key === job).map(([a]) => a.key).sort();
   assert.deepEqual(links(), [radio, ramp]);
   r.openContainer(city.containers[van.radio], r.cont[van.radio]);
   assert.deepEqual(links(), [radio, ramp], 'the radio is still in the opened container');
@@ -263,8 +263,15 @@ test('the operator pins the map: a pin snaps to open ground, is followed, listed
   assert.match(t(full.refused), /pins are placed: remove one first/); assert.equal(r.pins.length, PIN_MAX);
   dropPin(r, 3); assert.equal(placePin(r, 260, 260).id, 3);
   // Pins are this district's: the crossing starts the far bank with a clean map.
+  const prior = r.nest, held = prior.sites[0].item;
+  prior.fittings.add(held); prior.sites[0].taken = true;
   Object.assign(r.player, { x: w.passage.x, z: w.passage.z }); w.place(r.player); r.gateCleared = true; r.crossPassage();
   assert.equal(r.districtStep, 1); assert.deepEqual(r.pins, []); assert.equal(r.route, null);
+  assert.equal(r.nest?.gate, r.world.pois.find(poi => poi.type === 'boss'), 'only the far bank can supply a fitting destination');
+  if (r.nest) {
+    assert.ok(r.nest.fittings.has(held)); assert.notEqual(r.nest.gate, prior.gate);
+    assert.ok(!knownSites(r).some(s => s.kind === 'fitting'), 'carried equipment has no pickup location in the new district');
+  }
 });
 
 test('held contracts use only known sites for Power Cells and the Matron, and none for a hunt', () => {
@@ -329,14 +336,99 @@ test('opening the map lists exactly the held Relay contracts and each selection 
 
 test('boss unlock and lone temporary missions have resident indications through their reveal lifecycle', () => {
   const r = fresh(), gate = r.nest.gate, event = r.evts.list[0];
-  const links = () => visibleLinks(knownSites(r), r.player);
+  const links = () => visibleLinks(r, knownSites(r), r.player);
   r.poi[gate.id].known = false;
   assert.ok(links().some(([a,b]) => a === r.player && b.kind === 'spindle'));
   assert.ok(!links().some(([a,b]) => a.kind === 'boss' || b.kind === 'boss'));
   r.poi[gate.id].known = true;
   assert.equal(links().filter(([a,b]) => a.kind === 'spindle' && b.kind === 'boss').length, r.nest.sites.length);
-  event.state = 'known';
+  event.kind = 'drop'; event.state = 'known';
   assert.ok(links().some(([a,b]) => a === r.player && b.kind === 'event' && b.id === event.id));
   event.state = 'failed';
   assert.ok(!links().some(([,b]) => b.kind === 'event' && b.id === event.id));
+});
+
+test('dispatch and field prerequisites connect to every disclosed exit until actual clearance', () => {
+  const r = new Raid({ world: ward, seed: 7, orders: [{ id: 'survey', type: 'survey', sector: 0, left: 2 }] });
+  const w = r.world, terminal = w.dispatch, exits = w.extractions.filter(Boolean);
+  const job = jobOf(r, 'escort'); job.state = 'known';
+  const host = w.containers[0]; r.cont[host.id].hostKnown = true;
+  const e = Object.assign(r.evts.list[0], { state: 'known', kind: 'greed' });
+  const dests = (from, sites = knownSites(r)) => visibleLinks(r, sites).filter(([a,b,,kind]) => a.key === from && b.kind === 'extract' && kind === 'clearance').map(([,b]) => b.id).sort();
+  const sources = [`terminal:${terminal.id}`, `container:${host.id}`, `event:${e.id}`, `job:${job.id}`, `order:${r.ops.marks[0].id}`];
+  for (const ex of exits) r.poi[ex.id].known = false;
+  for (const ex of exits) {
+    r.poi[ex.id].known = true;
+    const expected = exits.filter(q => r.poi[q.id].known).map(q => q.id).sort();
+    for (const src of sources) assert.deepEqual(dests(src), expected, src);
+    const filtered = knownSites(r).filter(s => !(s.kind === 'extract' && s.id === ex.id));
+    assert.ok(!dests(sources[0], filtered).includes(ex.id));
+  }
+  r.completeInteract({ type: 'terminal', poi: terminal, st: r.poi[terminal.id] });
+  assert.ok(r.extractUnlocked);
+  for (const src of sources) assert.deepEqual(dests(src), []);
+  const dock = exits.find(e => e.idx === 1), relay = jobOf(r, 'relay');
+  if (dock && relay) assert.ok(visibleLinks(r, knownSites(r)).some(([a,b,l]) => a.key === `job:${relay.id}` && b.id === dock.id && l === 'Call dock boat'));
+});
+
+test('a recovered fitting still points to the gate; a disclosed cell affects the future rite, not immediate clearance', () => {
+  const r = new Raid({ world: city, seed: 7, lair: false, orders: [{ id: 'cells', type: 'deliver', sector: 1, left: 1 }] });
+  const station = r.nest.sites[0], c = r.ops.list[0].cells[0];
+  station.taken = true; station.bearing = 0; r.nest.fittings.add(station.item);
+  r.openContainer(c, r.cont[c.id]);
+  const links = () => visibleLinks(r, knownSites(r)).map(([a,b,l]) => [a.kind,b.kind,l]);
+  assert.ok(links().some(([a,b,l]) => a === 'fitting' && b === 'boss' && l === 'Seat recovered fitting'));
+  assert.ok(links().some(([a,b,l]) => a === 'cell' && b === 'boss' && l === 'Powers future rite'));
+  assert.ok(!links().some(([a,b]) => a === 'cell' && b === 'extract'));
+  r.poi[r.nest.gate.id].known = false;
+  assert.ok(!links().some(([,b]) => b === 'boss'));
+  r.nest.opened = 'fix'; assert.ok(!knownSites(r).some(s => ['fitting', 'spindle'].includes(s.kind)));
+});
+
+test('event slots, clerk offers and packet handoffs link only at the disclosed phase', () => {
+  const r = fresh(), [a,b,c] = r.evts.list, d = r.world.doors.find(d => d.kind === 'locked');
+  const edges = () => visibleLinks(r, knownSites(r)).map(([a,b,label]) => [a.key,b.key,label]);
+  const matches = label => edges().filter(edge => edge[2] === label);
+  Object.assign(a, { kind: 'clerk', state: 'open', stock: { key: { left: 1, door: d.id } } });
+  Object.assign(b, { kind: 'drop', state: 'falling' }); Object.assign(c, { kind: 'siren', state: 'known' });
+  assert.deepEqual(matches('Frees event slot').map(([from,to]) => `${from}->${to}`).sort(), [a,b].map(e => `event:${e.id}->event:${c.id}`).sort());
+  b.state = 'gone'; assert.deepEqual(matches('Frees event slot'), []);
+  r.doors[d.id].seen = true; assert.deepEqual(matches('Sells door key'), []);
+  a.stockSeen = true; assert.deepEqual(matches('Sells door key'), [[`event:${a.id}`,`door:${d.id}`,'Sells door key']]);
+  a.state = 'gone'; assert.deepEqual(matches('Sells door key'), []);
+  const steps = [0,1].map(i => ({ x: 200 + 10*i, z: 220, kind: 'comm', id: 1, key: `comm:1:${i}`, label: i ? 'Deliver the packet' : 'Recover the packet' }));
+  r.comms.active = { id: 1, district: r.districtStep, steps, step: 0 };
+  assert.ok(!keys(r).includes('comm:1:1')); assert.deepEqual(matches('Deliver packet'), []);
+  r.comms.active.step = 1; assert.deepEqual(matches('Deliver packet'), [['packet:1','comm:1:1','Deliver packet']]);
+  r.comms.active = null; assert.deepEqual(matches('Deliver packet'), []);
+});
+
+test('a tower job links the disclosed floor to its desk without identifying the unopened cabinet', () => {
+  const r = new Raid({ world: ward, seed: 2 }), desk = jobOf(r, 'stack');
+  const box = r.world.containers[desk.box];
+  const site = () => knownSites(r).find(s => s.kind === 'jobbox');
+  desk.state = 'known'; assert.equal(site(), undefined);
+  desk.state = 'active';
+  const anchor = r.world.towers[desk.tower].layers[box.storey].anchor;
+  assert.deepEqual([site().x,site().z], [anchor.x,anchor.z]);
+  assert.ok(visibleLinks(r, knownSites(r)).some(([a,b,l]) => a.kind === 'jobbox' && b.id === desk.id && l === 'Return float box'));
+  const st = r.cont[box.id]; st.opened = true; st.items = [{ name: 'Float Box' }];
+  assert.deepEqual([site().x,site().z], [box.x,box.z]);
+  r.player.inv.push(st.items.pop()); assert.equal(site(), undefined);
+});
+
+test('passage and boss locks end at the right exits and retire with the encounter', () => {
+  const r = new Raid({ world: ward, seed: 2 }), g = r.world.passage;
+  const edges = () => visibleLinks(r, knownSites(r));
+  Object.assign(r.player, { x: g.x, z: g.z }); r.world.place(r.player); r.updatePassage();
+  assert.ok(edges().some(([a,b,l]) => a.kind === 'guard' && b.key === `passage:${g.id}` && l === 'Defeat guard to pass'));
+  r.killEnemy(r.gateGuard); assert.ok(!edges().some(([a]) => a.kind === 'guard'));
+  const [x,z] = [g.x,g.z];
+  r.boss = { active: true, enc: { body: 'matron', name: 'Matron of Hollows' }, cysts: [{ id: 99, x,z }] };
+  r.bossArena = { x,z };
+  assert.ok(edges().some(([a,b]) => a.key === 'cyst:99' && b.key === 'fight:matron'));
+  const locked = edges().filter(([a]) => a.kind === 'fight').map(([,b]) => b.key);
+  assert.ok(locked.includes(`passage:${g.id}`));
+  for (const ex of r.world.extractions.filter(Boolean)) assert.equal(locked.includes(`extract:${ex.id}`), r.poi[ex.id].known);
+  r.boss.active = false; assert.ok(!edges().some(([a,b]) => a.kind === 'fight' || b.kind === 'fight'));
 });

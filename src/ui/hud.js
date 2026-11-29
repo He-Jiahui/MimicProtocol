@@ -21,7 +21,7 @@ import { itemName, message, t, upper } from '../i18n/index.js';
 import { DISTRICTS } from '../sim/districts.js';
 import { inputHint, mapQuestHTML, questSummary } from './map-quests.js';
 import { filterHTML, markerVisible } from './map-filters.js';
-import { hitSite, pickSite } from './map-sites.js';
+import { knownSites, visibleLinks, hitSite, pickSite } from './map-sites.js';
 import { drawSymbol, clocksHTML, legendHTML, markerStyle, symbolHTML } from './map-symbols.js';
 import { siteTimers } from './site-timers.js';
 import { commTarget, extractLabel, nextOrderSite, routeAhead, routeTargets, selectOrderRoute, updateOrderRoutes, setRoute, dropPin } from '../sim/route.js';
@@ -91,6 +91,23 @@ export class Hud {
     // Route choice on the map screen: the list under the map, or a click near a marker.
     $('bigMap').addEventListener('click', (e) => this.mapPick(e));
     $('bigMap').addEventListener('contextmenu', (e) => this.mapUnpin(e));
+    $('mapZoom').onclick = () => {
+      const on = $('mapViewport').classList.toggle('zoomed');
+      $('mapZoom').setAttribute('aria-pressed', String(on));
+      this.minimap.drawFull(this.big, 640, this.raid);
+    };
+    $('mapFocusLinks').onclick = () => {
+      this.minimap.focusLinks = !this.minimap.focusLinks;
+      $('mapFocusLinks').setAttribute('aria-pressed', String(this.minimap.focusLinks));
+      this.minimap.drawFull(this.big, 640, this.raid);
+    };
+    $('mapQuests').onclick = e => {
+      const key = e.target.closest('button[data-site]')?.dataset.site;
+      const site = this.routeList.find(s => s.key === key);
+      if (!site) return;
+      setRoute(this.raid, site); this.renderRoutes(); this.minimap.drawFull(this.big, 640, this.raid);
+      $('mapQuests').querySelector(`button[data-site="${key}"]`)?.focus({ preventScroll: true });
+    };
     $('mapOrders').onclick = (e) => this.pickOrder(e);
     $('markerFilters').onchange = ({ target }) => {
       const hidden = this.minimap.hiddenMarkers;
@@ -287,15 +304,26 @@ export class Hud {
     $('choice').classList.remove('hidden');
   }
 
-  toggleMap() { this.hoverKey = null; this.minimap.hover.full = null; $('mapTip').textContent = ''; this.mapOpen = !this.mapOpen; $('mapModal').classList.toggle('hidden', !this.mapOpen); if (this.mapOpen) { updateOrderRoutes(this.raid); this.minimap.drawFull(this.big, 640, this.raid); this.renderRoutes(); } }
+  toggleMap() { this.hoverKey = null; this.minimap.hover.full = null; $('mapTip').textContent = ''; this.mapOpen = !this.mapOpen; $('mapModal').classList.toggle('hidden', !this.mapOpen); if (this.mapOpen) { $('closeMap').focus?.({ preventScroll: true }); updateOrderRoutes(this.raid); this.minimap.drawFull(this.big, 640, this.raid); this.renderRoutes(); } }
   // The known activities the operator can follow, nearest first (doc 36).
   renderRoutes() {
     const raid = this.raid, p = raid.player, cur = raid.route && raid.route.target;
     $('mapDistrict').textContent = t(DISTRICTS[raid.world.preset]?.name || 'MERIDIAN SOUTH SECTOR');
+    const comm = commTarget(raid);
+    this.routeList = [...routeTargets(raid), ...(comm ? [comm] : [])].filter(o => markerVisible(o.kind, this.minimap.hiddenMarkers));
+    const focusButton = $('mapFocusLinks');
+    focusButton.disabled = !cur || !markerVisible(cur.kind, this.minimap.hiddenMarkers) || this.minimap.hiddenMarkers.has('links');
+    if (focusButton.disabled) this.minimap.focusLinks = false;
+    focusButton.setAttribute?.('aria-pressed', String(!!this.minimap.focusLinks));
     this.renderMapOrders();
-    this.set('mapQuests', 'html', mapQuestHTML(raid, this.touchMode));
+    for (const [id, key] of Object.entries({ mapFilterTitle: 'Map info filters', questHeading: 'Quest list', legendTitle: 'Map legend', mapZoom: 'Zoom map', mapFocusLinks: 'Only followed links' })) this.set(id, 'text', t(key));
+    this.set('mapQuests', 'html', mapQuestHTML(raid, this.touchMode, this.routeList));
     this.set('markerFilters', 'html', filterHTML(this.minimap.hiddenMarkers));
-    this.routeList = routeTargets(raid).filter(o => markerVisible(o.kind, this.minimap.hiddenMarkers));
+    const hidden = this.minimap.hiddenMarkers;
+    const linked = cur && !hidden.has('links') ? visibleLinks(raid, knownSites(raid).filter(s => markerVisible(s.kind, hidden)))
+      .filter(([a, b]) => a.key === cur.key || b.key === cur.key) : [];
+    this.set('mapConnections', 'html', linked.length ? `<h4>${t('Linked sites')}</h4><ul>${linked.map(([a, b, label]) =>
+      `<li>${t(label)} · ${t(a.key === cur.key ? b.label : a.label)}</li>`).join('')}</ul>` : '');
     this.routeShown = cur ? cur.key : '';
     const r = raid.route?.result;
     $('mapWalk').textContent = cur ? [t(cur.label), routeDistance(r), routeReason(r)].filter(Boolean).join(' · ') : '';
@@ -313,7 +341,8 @@ export class Hud {
     const raid = this.raid;
     $('mapOrders').innerHTML = orderLines(raid).map((o, i) => {
       const guide = raid.route?.orders?.get(o.id);
-      const site = guide?.target || nextOrderSite(raid, raid.ops.list[i]);
+      const next = guide?.target || nextOrderSite(raid, raid.ops.list[i]);
+      const site = next && markerVisible(next.kind, this.minimap.hiddenMarkers) ? next : null;
       const detail = o.done ? t('Counts when you extract.') : site ?
         [t(site.label), routeDistance(guide?.result), routeReason(guide?.result)].filter(Boolean).join(' · ') : '';
       return `<button data-order="${i}" ${site ? '' : 'disabled'}><strong>${o.stars ? '★★★ ' : ''}${t(o.title)}</strong><small class="${o.done ? 'done' : ''}">${o.have}/${o.need}${o.note ? ` · ${t(o.note)}` : ''}</small>${detail ? `<small>${detail}</small>` : ''}</button>`;

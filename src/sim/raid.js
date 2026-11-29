@@ -244,6 +244,14 @@ export class Raid {
     this.jobs.xp += prevJobs.xp;
     Object.assign(this.evts, { curses: prevEvents.curses, done: prevEvents.done, fallen: prevEvents.fallen, dropped: prevEvents.dropped });
     initOrders(this, this.pendingOrders, prevOrders);
+    // The far bank has its own works: never join last district's fittings to this gate.
+    const previousNest = this.nest;
+    this.nest = initNest(this);
+    if (this.nest && previousNest) {
+      this.nest.fittings = previousNest.fittings;
+      for (const s of this.nest.sites) if (this.nest.fittings.has(s.item)) s.taken = s.carriedIn = true;
+      if (previousNest.opened) openNest(this, previousNest.opened);
+    }
     updateOrderRoutes(this);
     this.pressT += CROSSING_SECONDS;
     this.threat = { ...this.threat, zone: this.zone, alive: 0, heat: this.pressT / 60 };

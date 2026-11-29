@@ -7,6 +7,7 @@ import { orderHave, orderTargets, orderTargetOn } from './contracts.js';
 import { BLOCK } from './data.js';
 import { doorPlace } from './doors.js';
 import { message } from '../i18n/index.js';
+import { objectiveTargets } from './map-objectives.js';
 import { arenaOutside } from './boss.js';
 import { navMesh, traversable, corridor, shortcut, walkingPath } from './navmesh.js';
 import { recastPath, recastVersion } from './recast-path.js';
@@ -120,7 +121,7 @@ export function routeTargets(raid) {
     if (st.seen || st.lead || raid.keys.has(d.id)) out.push(doorTarget(raid, d));
     if (!raid.keys.has(d.id) && st.lead && d.key >= 0) out.push(leadTarget(raid, d));
   }
-  out.push(...jobTargets(raid), ...nestTargets(raid));
+  out.push(...objectiveTargets(raid), ...jobTargets(raid), ...nestTargets(raid));
   out.push(...eventTargets(raid));
   out.push(...orderTargets(raid));
   // The operator's own pins are ordinary targets: listed, cycled and followed like the rest.
@@ -131,7 +132,7 @@ export function routeTargets(raid) {
 // Everything on the map that can be followed: the known activities and pins above, and the
 // surveyed landmarks (named places, ways underground, lifts, mall towers). The landmarks are
 // chosen on the map; they stay out of the activity list and the G cycle.
-export const mapTargets = (raid) => [...routeTargets(raid), ...landmarkTargets(raid)];
+export const mapTargets = (raid) => [...routeTargets(raid), ...landmarkTargets(raid), ...[commTarget(raid)].filter(Boolean)];
 // Drop a pin at a point of the map and follow it; take one away, and the route with it.
 export function placePin(raid, x, z) {
   const pin = addPin(raid, x, z);
@@ -169,7 +170,7 @@ function stillOn(raid, T) {
     case 'door': return raid.doors[T.id].state === 'locked';
     case 'lead': return raid.doors[T.id].state === 'locked';
     case 'spindle': return nestTargets(raid).some((s) => s.id === T.id);
-    case 'patients': case 'job': case 'jobradio': case 'jobramp': case 'jobshelter': return jobTargetOn(raid, T);
+    case 'jobbox': case 'patients': case 'job': case 'jobradio': case 'jobramp': case 'jobshelter': return jobTargetOn(raid, T);
     case 'event': return eventTargetOn(raid, T) && raid.evts.list[T.id].state !== 'hidden';
     case 'order': case 'cell': return orderTargetOn(raid, T);
     case 'pin': return (raid.pins || []).some((p) => p.id === T.id);
@@ -216,8 +217,8 @@ function refresh(raid, R) {
   if (raid.driving) R.result.driving = true;
 }
 // Next known activity after the current one, nearest first; past the last, none.
-export function cycleRoute(raid) {
-  const list = routeTargets(raid), cur = routeState(raid).target;
+export function cycleRoute(raid, list = routeTargets(raid)) {
+  const cur = routeState(raid).target;
   if (!list.length) { raid.toast('Nothing known to follow yet', '#98adb3'); return null; }
   const i = cur ? list.findIndex((o) => o.key === cur.key) : -1;
   return setRoute(raid, i + 1 < list.length ? list[i + 1] : null);

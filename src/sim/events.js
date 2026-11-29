@@ -127,10 +127,11 @@ function add(raid, kind, x, z, extra = {}) {
 }
 export const eventsOf = (raid, kind) => (raid.evts ? raid.evts.list.filter((e) => e.kind === kind) : []);
 // A broadcasting Margin Clerk (clerk.js) holds one of the two running slots while it is open.
-const running = (e) => e.state === 'active' || e.state === 'falling' || e.state === 'landed' || e.state === 'open';
+export const eventRunning = (e) => e.state === 'active' || e.state === 'falling' || e.state === 'landed' || e.state === 'open';
+export const needsEventSlot = e => e.kind === 'siren' || e.kind === 'greed';
 const gone = (e) => e.state === 'hidden' || e.state === 'done' || e.state === 'failed' || e.state === 'gone';
 const openClerk = (raid) => raid.evts && raid.evts.list.find((e) => e.kind === 'clerk' && e.state === 'open');
-export const activeEvents = (raid) => (raid.evts ? raid.evts.list.filter(running).length : 0);
+export const activeEvents = (raid) => (raid.evts ? raid.evts.list.filter(eventRunning).length : 0);
 const room = (raid, want) => Math.max(0, Math.min(want, AUTO_CAP - raid.aliveHostile));
 
 // ---------------------------------------------------------------- the clock
@@ -147,7 +148,7 @@ export function updateEvents(raid, dt) {
       if (d < EVENT.SEE || (scanned && d < raid.scanFx.r + 20)) { e.state = 'known'; raid.emit({ t: 'event', id: e.id, state: 'known' }); }
       continue;
     }
-    if (!running(e)) continue;
+    if (!eventRunning(e)) continue;
     e.t += dt;
     // The stall has its own clock (clerk.js): no hold, no wave, no completion credit.
     if (e.kind === 'clerk') continue;
@@ -290,7 +291,7 @@ export function eventInteract(raid) {
     if (e.state !== 'known' || !KINDS[e.kind] || !present(raid.world, e)) continue;
     const d = dist(e.x, e.z, p.x, p.z);
     if (d > 2.6 || d >= bd) continue;
-    const full = activeEvents(raid) >= EVENT.MAX_ACTIVE, starts = e.kind === 'siren' || e.kind === 'greed';
+    const full = activeEvents(raid) >= EVENT.MAX_ACTIVE, starts = needsEventSlot(e);
     let ok = true, need = 0.8, label;
     switch (e.kind) {
       case 'siren': need = 1.5; label = 'Sound the Swarm Siren (three waves, loud)'; break;
@@ -433,7 +434,7 @@ export function eventLines(raid) {
   const out = [];
   if (!raid.evts) return out;
   for (const e of raid.evts.list) {
-    if (!running(e)) continue;
+    if (!eventRunning(e)) continue;
     const o = { id: e.id, kind: e.kind, name: e.name, state: e.state, meter: e.progress, terms: [EVENT_TERMS[e.kind]], line: null };
     if (e.kind === 'clerk') { o.line = message('{ref} · Leaves in {time} · raid Credits only', { ref: e.ref, time: clock(e.leaveAt - raid.time) }); o.meter = Math.max(0, (e.leaveAt - raid.time) / e.stay); o.deadline = true; }
     else if (e.kind === 'siren') o.line = message('Wave {n}/{total} · {left} left', { n: e.wave, total: EVENT.SIREN_WAVES.length, left: Math.max(0, raid.groups[e.g].alive) });

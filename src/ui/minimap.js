@@ -151,7 +151,6 @@ export class Minimap {
     // Named places, ways underground, lifts and tower storey counts (sim/landmarks.js).
     const pixelScale = size / (ctx.canvas?.clientWidth || size);
     const base = drawLandmarks(ctx, raid, X, Z, size, full, pixelScale, this.hiddenMarkers);
-    if (markerVisible('boss', this.hiddenMarkers) && raid.boss?.active && w.boss && inView(w.boss.x, w.boss.z)) dot(w.boss.x, w.boss.z, 7, '#ff2e9a');
     if (!full) {
       for (const e of raid.enemies) {
         if (e.dead) continue;
@@ -166,7 +165,7 @@ export class Minimap {
     }
     const s = Math.max(full ? 7 : 6, pixelScale * (full ? 5.5 : 4.5));
     const sites = drawSites(ctx, raid, X, Z, size, full, pixelScale, s, base.filter((m) => m.kind === 'tower'), this.hiddenMarkers,
-      () => this.drawRoutes(ctx, raid, X, Z, full));
+      () => this.drawRoutes(ctx, raid, X, Z, full), full && this.focusLinks && raid.route?.target?.key);
     // Everything a pointer can land on, for the hover label and the click.
     this[full ? 'fullSites' : 'miniSites'] = sites.concat(base);
     ctx.save();

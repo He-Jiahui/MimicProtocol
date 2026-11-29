@@ -270,6 +270,7 @@ export function clerkInteract(raid) {
 }
 export function openStall(raid, e) {
   if (!e || e.state !== 'open' || raid.stall) return false;
+  e.stockSeen = true; // The map may now relate this offer to an independently known door.
   raid.stall = { id: e.id, armed: false, pending: null, request: null, amount: null, note: null, hits: raid.hits, busy: false };
   raid.sfx('stall');
   raid.emit({ t: 'stall', open: true });

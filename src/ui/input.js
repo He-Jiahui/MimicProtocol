@@ -25,7 +25,10 @@ export class Input {
     this.dyaw = 0; this.dpitch = 0;
 
     addEventListener('keydown', (e) => {
-      const mapShortcut = ['KeyM', 'KeyG', 'KeyX'].includes(e.code) && e.target.closest?.('#mapOrders');
+      // Let Tab, Space, Enter and the arrows operate the native map controls.
+      const mapOpen = !document.getElementById('mapModal').classList.contains('hidden');
+      const mapShortcut = mapOpen && ['KeyM', 'KeyG', 'KeyX'].includes(e.code);
+      if (mapOpen && !mapShortcut && e.code !== 'Escape') return;
       if (e.code !== 'Escape' && ((!mapShortcut && e.target.closest?.('input, select, button')) || !document.getElementById('pause').classList.contains('hidden'))) return;
       this.setTouchMode(false);
       if (['Tab', 'AltLeft', 'AltRight', 'Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
