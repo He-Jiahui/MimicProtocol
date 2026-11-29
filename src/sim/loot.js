@@ -101,7 +101,12 @@ export function rollSignature(rng, o = {}) {
 // A sealed drone case: cargo now, a drone for a later deployment once the Lab opens it (doc 62).
 export function droneCase(rng) {
   const id = rng.chance(0.25) ? 'hauler' : 'courier';
-  return { uid: uid(rng), kind: 'drone', drone: id, unid: true, name: 'Sealed Drone Case', value: Math.round(DRONES[id].cash * 0.4) };
+  return { uid: uid(rng), kind: 'drone', drone: id, unid: true, name: 'Sealed Drone Case', value: DRONES[id].value };
+}
+// A ready insurance drone: a stash item, bought at the counter or opened from a case.
+export function droneItem(rng, type) {
+  const D = DRONES[type];
+  return { uid: uid(rng), kind: 'drone', drone: type, unid: false, name: D.name, value: D.value };
 }
 
 // Share of drops whose slot can carry an Aspect, weighted by the slot odds.

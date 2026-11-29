@@ -1,10 +1,12 @@
-// The Quartermaster's COUNTER sells; the Threat Console's DEPLOYMENT assigns and previews.
+// The Quartermaster's COUNTER sells into the stash; the Armory fits bags and drones; the Threat
+// Console's DEPLOYMENT orders doses and previews.
 // Both, and the walk-on lift, read the same departure preview.
-import { CLASSES, CARRY_FREE_KG, DRONES, PACKS, QUICK_CARGO, packAllowed, packCells, tierNumeral } from '../sim/data.js';
+import { CLASSES, CARRY_FREE_KG, DRONES, PACKS, QUICK_CARGO, RARITY, packAllowed, packCells, tierNumeral } from '../sim/data.js';
 import { MEDS, ISSUED_MEDS } from '../sim/meds.js';
 import { gearStats, issuePack } from '../sim/loot.js';
 import { loadKg, speedMul } from '../sim/pack.js';
-import { medCapacity, raidLoadout, hubTutorialActive, deployedDrone, deployment } from '../sim/profile.js';
+import { medCapacity, medStock, raidLoadout, hubTutorialActive, deployedDrone, deployment } from '../sim/profile.js';
+import { ownedCount } from '../sim/items.js';
 import { icon } from './icons.js';
 import { t, itemName } from '../i18n/index.js';
 import { DISTRICTS, cleanItinerary } from '../sim/districts.js';
@@ -37,54 +39,51 @@ export function liftLabel(p) {
   });
   return p.packNotice ? `${label} · ${t(p.packNotice)}` : label;
 }
-// The COUNTER: every ware the Quartermaster already prices in Cash. A bought pack is a stash
-// copy, a dose joins medical stock, a drone joins the bay; none of it is put on the next
-// deployment here. Free and found packs are listed for reference with no price to pay.
+// The COUNTER: every ware the Quartermaster prices in Cash. Each purchase is one warehouse item
+// in the stash, whatever its kind; nothing bought is fitted or ordered here. Free and found packs
+// are listed for reference with no price to pay.
 export function counterWares(p) {
   const guided = hubTutorialActive(p);
-  const row = (art, name, facts, buttons = '') => `<div class="supplyRow ware"><b>${icon(art)}${name}</b><small>${facts}</small>${buttons ? `<div>${buttons}</div>` : ''}</div>`;
+  const row = (art, name, facts, buttons = '', col = '') => `<div class="supplyRow ware"><b${col ? ` style="color:${col}"` : ''}>${icon(art)}${name}</b><small>${facts}</small>${buttons ? `<div>${buttons}</div>` : ''}</div>`;
   const packs = Object.entries(PACKS).map(([id, spec]) => {
-    const owned = p.stash.filter((it) => it.kind === 'pack' && it.pack === id).length;
+    const owned = ownedCount(p, 'pack', id);
     const price = id === 'issue' ? t('Free issue') : spec.cash ? `${spec.cash}¤` : t('Find in Tier III and extract');
     const open = packAllowed(id, p.tierUnlocked);
     const facts = `${spec.w}×${spec.h} · ${t('Tier {tier}', { tier: tierNumeral(spec.tier) })} · ${price}${id === 'issue' ? '' : ` · ${t('{count} owned', { count: owned })}`}${spec.cash && !open ? ` · ${t('Unlock Tier II to buy')}` : ''}`;
     return row('pack', t(spec.name), facts, spec.cash ? `<button class="small" data-act="buypack" data-id="${id}" ${!guided && open && p.cash >= spec.cash ? '' : 'disabled'}>${t('Buy one')} · ${spec.cash}¤</button>` : '');
   }).join('');
-  const kits = Object.entries(MEDS).map(([id, spec]) => row('medkit', t(spec.name), t('{count} in stock', { count: p.medStock[id] || 0 }),
-    `<button class="small" data-act="buymed" data-id="${id}" ${guided || p.cash < spec.cash ? 'disabled' : ''}>${t('Buy one')} · ${spec.cash}¤</button>`)).join('');
-  const drones = Object.entries(DRONES).map(([id, D]) => row('drone_' + id, t(D.name), `${t('Bay {w}x{h} · returns up to {credits} Credits', { w: D.w, h: D.h, credits: D.credits })} · ${t('{count} owned', { count: p.drones?.[id] || 0 })}`,
+  const stock = medStock(p);
+  const kits = Object.entries(MEDS).map(([id, spec]) => row('medkit', t(spec.name), t('{count} in stock', { count: stock[id] || 0 }),
+    `<button class="small" data-act="buymed" data-id="${id}" ${guided || p.cash < spec.cash ? 'disabled' : ''}>${t('Buy one')} · ${spec.cash}¤</button>`, RARITY[spec.rarity].css)).join('');
+  const drones = Object.entries(DRONES).map(([id, D]) => row('drone_' + id, t(D.name), `${t('Bay {w}x{h} · returns up to {credits} Credits', { w: D.w, h: D.h, credits: D.credits })} · ${t('{count} owned', { count: ownedCount(p, 'drone', id) })}`,
     `<button class="small" data-act="buydrone" data-id="${id}" ${!guided && p.cash >= D.cash ? '' : 'disabled'}>${t('BUY')} ${D.cash}¤</button>`)).join('');
   return `${guided ? `<p>${t('Purchases open after the training checklist.')}</p>` : ''}
-    <div class="empty">${t('Packs go to the stash, doses to medical stock, drones to the bay. Choose what leaves at the Threat Console.')}</div>
+    <div class="empty">${t('Every purchase goes to the stash as an item. Fit packs and drones at the Armory.')}</div>
     <h3 class="sub">${t('Field pack')}</h3>${packs}
     <h3 class="sub">${t('Medical stock')}</h3><p>${t('Two Standards are issued each raid. Bought doses stay here until deployed. All deployed kits expire at raid end, even on extraction; no resale, refund or drone recovery.')}</p>${kits}
     <h3 class="sub">${t('Insurance drone')}</h3>${drones}`;
 }
 
-// The Threat Console's Raid loadout: which pack, which paid doses and which drone leave with
-// the operator. Nothing here costs Cash; stock is spent only when a raid starts.
+// The Threat Console's Raid loadout, kept as it was until deployment moves to the lift: the
+// fitted bag and drone are shown, not chosen (they are equipment, fitted at the Armory), and
+// the paid doses ordered from the stash's medkits. Nothing here costs Cash; stock is spent
+// only when a raid starts.
 export function deploymentChoices(p) {
-  const summary = loadoutSummary(p), on = deployedDrone(p);
-  const packs = Object.entries(PACKS).map(([id, spec]) => {
-    const issue = id === 'issue', copies = p.stash.filter((it) => it.kind === 'pack' && it.pack === id);
-    const selected = issue ? !p.pack : copies.some((it) => it.uid === p.pack);
-    const facts = `${spec.w}×${spec.h} · ${t('Tier {tier}', { tier: tierNumeral(spec.tier) })} · ${issue ? t('Free issue') : t('{count} owned', { count: copies.length })}`;
-    return `<div class="supplyRow${selected ? ' on' : ''}"><b>${t(spec.name)}</b><small>${facts}</small>
-      <div><button class="small" data-act="pack" data-uid="${issue ? '' : copies[0]?.uid || ''}" ${selected || !packAllowed(id, p.tier) || (!issue && !copies.length) ? 'disabled' : ''}>${t(selected ? 'deploying' : 'Take on next deployment')}</button></div></div>`;
-  }).join('');
-  const stocked = Object.entries(MEDS).filter(([id]) => p.medStock[id] > 0 || p.medOrder.includes(id));
+  const summary = loadoutSummary(p), on = deployedDrone(p), stock = medStock(p);
+  const fitted = `<div class="supplyRow on"><b>${icon('pack')}${summary.pack}</b><small>${t('Fit packs and drones at the Armory.')}</small></div>`;
+  const stocked = Object.entries(MEDS).filter(([id]) => stock[id] > 0 || p.medOrder.includes(id));
   const kits = stocked.map(([id, spec]) => {
-    const stock = p.medStock[id] || 0, count = p.medOrder.filter((q) => q === id).length;
-    return `<div class="supplyRow"><b>${t(spec.name)}</b><small>${t('{count} in stock', { count: stock })} · ${t('{count} ordered', { count })}</small>
-      <div><button class="small" data-act="order" data-id="${id}" data-i="1" ${count < stock && summary.ready < summary.cap ? '' : 'disabled'}>${t('Pack +1')}</button>
+    const have = stock[id] || 0, count = p.medOrder.filter((q) => q === id).length;
+    return `<div class="supplyRow"><b style="color:${RARITY[spec.rarity].css}">${t(spec.name)}</b><small>${t('{count} in stock', { count: have })} · ${t('{count} ordered', { count })}</small>
+      <div><button class="small" data-act="order" data-id="${id}" data-i="1" ${count < have && summary.ready < summary.cap ? '' : 'disabled'}>${t('Pack +1')}</button>
       <button class="small" data-act="order" data-id="${id}" data-i="-1" ${count ? '' : 'disabled'}>${t('Pack −1')}</button></div></div>`;
   }).join('') || `<div class="empty">${t('No paid doses in stock. The Quartermaster sells them at the COUNTER.')}</div>`;
-  const drones = Object.entries(DRONES).filter(([id]) => p.drones?.[id] > 0).map(([id, D]) => `<div class="drone${on === id ? ' sel' : ''}"><div><b>${icon('drone_' + id)}${t(D.name)}</b> ×${p.drones[id]}<small>${t('Bay {w}x{h} · returns up to {credits} Credits', { w: D.w, h: D.h, credits: D.credits })}</small></div>
-      <span><button class="small" data-act="drone" data-id="${on === id ? '' : id}">${t(on === id ? 'UNASSIGN' : 'ASSIGN')}</button></span></div>`).join('')
-    || `<div class="empty">${t('No insurance drone in stock. The Quartermaster sells them at the COUNTER.')}</div>`;
-  return `${packs}${p.packNotice ? `<p>${t(p.packNotice)}</p>` : ''}
+  const D = on && DRONES[on];
+  const drone = D ? `<div class="drone sel"><div><b>${icon('drone_' + on)}${t(D.name)}</b><small>${t('Bay {w}x{h} · returns up to {credits} Credits', { w: D.w, h: D.h, credits: D.credits })}</small></div></div>`
+    : `<div class="empty">${t(ownedCount(p, 'drone', 'courier') + ownedCount(p, 'drone', 'hauler') ? 'none assigned' : 'No insurance drone in stock. The Quartermaster sells them at the COUNTER.')}</div>`;
+  return `${fitted}${p.packNotice ? `<p>${t(p.packNotice)}</p>` : ''}
     <h3 class="sub">${t('Medical stock')}</h3><p>${summary.meds}</p>${kits}
-    <h3 class="sub">${t('Insurance drone')}</h3>${drones}
+    <h3 class="sub">${t('Insurance drone')}</h3>${drone}
     <div class="empty" style="margin-top:6px">${t('One drone per deployment. If you die it lifts what fits its bay and is spent; after an extraction it comes back unused.')}</div>`;
 }
 

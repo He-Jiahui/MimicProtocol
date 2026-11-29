@@ -9,7 +9,8 @@ import {
   CLASSES, CLASS_IDS, RARITY, SLOTS, SLOT_LABEL, SLOT_BASE, GEAR_AFFIXES, packAllowed, tierNumeral, TIERS, ZONES, enhanceCost, REROLL_CASH, REROLL_SAMPLES,
   PROCESS_SAMPLES, gearRating, ASPECTS, DRONES, CREDIT_CASH, CARRY_FREE_KG, LATENTS,
 } from '../sim/data.js';
-import { pocketCapacity } from '../sim/meds.js';
+import { pocketCapacity, MEDS } from '../sim/meds.js';
+import { itemColour, itemQty, itemQuality } from '../sim/items.js';
 import { packAll, dims } from '../sim/pack.js';
 import { loadoutSummary, counterWares, deploymentChoices, departureBag, itineraryLabel } from './loadout.js';
 import { DISTRICTS } from '../sim/districts.js';
@@ -18,8 +19,8 @@ import { slotBaseValue, gearStats, sealedBid, sealedView, issuePack, worth, cond
 import { compareGear } from '../sim/compare.js';
 import { itemName, t, upper } from '../i18n/index.js';
 import {
-  totalRating, saveLoadout, useLoadout, sellItem, processItem, equipItem, removeWaist, enhanceItem, rerollAffix, setClass, setTier, setItinerary, choosePack, activePack, buyPack, buyMed, orderMed,
-  buyDrone, assignDrone, resolveLift, salePrice, repairItem,
+  totalRating, saveLoadout, useLoadout, sellItem, processItem, equipItem, unequipItem, removeWaist, enhanceItem, rerollAffix, setClass, setTier, setItinerary, buyItem, orderMed,
+  resolveLift, salePrice, repairItem,
   hubChecklist, hubReady, hubTutorialActive, syncHubTutorial, setTree, trainingState, trainPoint, resetTraining, deployment,
 } from '../sim/profile.js';
 import {
@@ -69,11 +70,12 @@ export function stashView(stash, f = {}, page = 0) {
   const { slot = 'all', state = 'all', quality = 'all' } = f;
   const list = stash.filter((it) => {
     const gear = it.kind === 'gear', sealed = (gear || it.kind === 'drone') && it.unid;
-    if (slot === 'salvage' ? it.kind !== 'loot' : slot === 'packs' ? it.kind !== 'pack' : slot !== 'all' && (!gear || sealed || it.slot !== slot)) return false;
+    const kindFilter = { salvage: 'loot', packs: 'pack', drones: 'drone', meds: 'med' }[slot];
+    if (kindFilter ? it.kind !== kindFilter : slot !== 'all' && (!gear || sealed || it.slot !== slot)) return false;
     if (state === 'sealed' ? !sealed : state === 'identified' && (!gear || sealed)) return false;
-    return quality === 'all' || (gear && it.rarity === Number(quality));
+    return quality === 'all' || itemQuality(it) === Number(quality);
   });
-  const rank = (it) => (it.kind === 'gear' ? (it.unid ? 1 : 0) : it.kind === 'pack' ? 2 : 3);
+  const rank = (it) => (it.kind === 'gear' ? (it.unid ? 1 : 0) : ({ pack: 2, drone: 3, med: 4 })[it.kind] ?? 5);
   // Stash entries are appended on return; newest means most recently shelved.
   if (f.sort === 'newest') list.reverse();
   else list.sort((a, b) => rank(a) - rank(b) || (rank(a) === 0 ? SLOTS.indexOf(a.slot) - SLOTS.indexOf(b.slot) : 0)
@@ -131,6 +133,8 @@ export function itemTip(p, it, equipped = false) {
   if (it.kind === 'loot') {
     return `<div class="tipName">${itemName(it)}</div><div class="tipType">${t('Salvage')}</div><div class="tipBody">${t('Sells to the Quartermaster.')}</div><div class="tipFoot"><span>${t('Sell value')}</span><span>${it.value}¤</span></div>`;
   }
+  if (it.kind === 'med') return `<div class="tipName" style="color:${itemColour(it)}">${itemName(it)} ×${itemQty(it)}</div><div class="tipType">${medInfo(it)}</div><div class="tipBody">${t('Two Standards are issued each raid. Bought doses stay here until deployed. All deployed kits expire at raid end, even on extraction; no resale, refund or drone recovery.')}</div>`;
+  if (it.kind === 'drone' && !it.unid) return `<div class="tipName">${itemName(it)}</div><div class="tipType">${droneInfo(it)}</div><div class="tipBody">${t('One drone per deployment. If you die it lifts what fits its bay and is spent; after an extraction it comes back unused.')}</div><div class="tipFoot"><span>${t('Sell value')}</span><span>${it.value || 0}¤</span></div>`;
   if (it.kind === 'drone') return `<div class="tipName">${itemName(it)}</div><div class="tipType">${t('Sealed cargo · 2x2')}</div><div class="tipBody">${t('An insurance drone in its case. The Lab opens it for a later deployment; it never insures the trip it was found on.')}</div><div class="tipFoot"><span>${t('Process')} ${PROCESS_SAMPLES}⬢</span><span>${it.value}¤</span></div>`;
   if (it.kind === 'pack') return `<div class="tipName">${itemName(it)}</div><div class="tipType">${packInfo(it)}</div><div class="tipBody">${t('A field pack is carried, not worn. It drops on death.')}</div><div class="tipFoot"><span>${t('Sell value')}</span><span>${it.value || 0}¤</span></div>`;
   const col = RARITY[it.rarity].css;
@@ -156,6 +160,15 @@ function sealedInfo(it) {
   return t('Item Power {power} · {w}x{h} cells · {kg} kg', { power: v.ilvl, w: v.w, h: v.h, kg: v.kg });
 }
 
+function medInfo(it) {
+  const M = MEDS[it.quality];
+  return `${t(RARITY[M.rarity].name)} · ${t('{count} in stock', { count: itemQty(it) })} · +${Math.round(M.heal * 100)}% · ${t('{seconds}s', { seconds: M.time })}`;
+}
+function droneInfo(it) {
+  const D = DRONES[it.drone];
+  return t('Bay {w}x{h} · returns up to {credits} Credits', { w: D.w, h: D.h, credits: D.credits });
+}
+
 function packInfo(it) {
   return t('Field pack · {w}x{h} cells · {kg} kg empty', { w: it.w, h: it.h, kg: it.kg });
 }
@@ -173,7 +186,8 @@ const salvageArt = {
 function shelfArt(it) {
   if (it.kind === 'gear') return it.unid ? 'sealed_gear' : 'slot_' + it.slot;
   if (it.kind === 'pack') return 'pack';
-  if (it.kind === 'drone') return 'drone_case';
+  if (it.kind === 'drone') return it.unid ? 'drone_case' : 'drone_' + it.drone;
+  if (it.kind === 'med') return 'medkit';
   return salvageArt[it.name] || 'salvage';
 }
 
@@ -182,39 +196,48 @@ function cell(game, it, opts = {}) {
   if (!it) return `<div class="cell empty">${opts.slot ? `${slotArt(opts.slot)}<span class="slotName">${upper(SLOT_LABEL[opts.slot])}</span>` : ''}</div>`;
   tips[`it-${it.uid}`] = itemTip(p, it, opts.equipped);
   // No upgrade arrow: a single score hides what would change (doc 26).
-  const gear = it.kind === 'gear', col = gear ? RARITY[it.rarity].css : it.kind === 'pack' ? '#a9d3dc' : '#98adb3';
-  const label = gear ? t(it.unid ? 'Sealed' : SLOT_LABEL[it.slot]) : it.kind === 'drone' ? t('Drone case')
+  const gear = it.kind === 'gear', col = itemColour(it);
+  const label = gear ? t(it.unid ? 'Sealed' : SLOT_LABEL[it.slot]) : it.kind === 'drone' && it.unid ? t('Drone case')
+    : it.kind === 'med' ? `${t(MEDS[it.quality].label)} ×${itemQty(it)}`
     : it.name === 'Black-Market Chips' ? t('Chips') : itemName(it);
   return `<button type="button" class="cell${game.hubSel === it.uid ? ' sel' : ''}" data-act="select" data-uid="${it.uid}" data-tip="it-${it.uid}" aria-label="${itemName(it)}${gear ? ` · ${t('Item Power {power}', { power: it.ilvl })}` : ''}" aria-pressed="${game.hubSel === it.uid}" style="--rar:${col}">
     ${icon(shelfArt(it))}${it.enh && !it.unid ? `<span class="lv">+${it.enh}</span>` : ''}${it.prime && !it.unid ? '<span class="tag">P</span>' : ''}
-    ${opts.equipped && !it.starter ? `<span class="cond${wearMul(it) < 1 ? ' low' : ''}" style="--c:${condition(it)}%"></span>` : ''}
+    ${opts.equipped && !opts.carry && !it.starter ? `<span class="cond${wearMul(it) < 1 ? ' low' : ''}" style="--c:${condition(it)}%"></span>` : ''}
     ${opts.slot ? `<span class="slotName">${upper(SLOT_LABEL[opts.slot])}</span>` : `<span class="cellLabel">${label}</span>`}</button>`;
 }
 
 // The selected piece and what this station can do with it. A verb another station owns is
 // named, not offered: the Lab does not sell and the Quartermaster does not enhance.
 function detail(game, station = null) {
-  const p = game.profile, uid = game.hubSel, verbs = station ? PANEL[station].verbs || [] : ['equip', 'enhance', 'reroll', 'repair', 'process', 'sell', 'pack'];
+  const p = game.profile, uid = game.hubSel, verbs = station ? PANEL[station].verbs || [] : ['equip', 'enhance', 'reroll', 'repair', 'process', 'sell'];
   const can = (v) => verbs.includes(v);
   const elsewhere = (text) => `<div class="empty" style="margin-top:8px">${t(text)}</div>`;
   const free = hubTutorialActive(p), fee = (cost) => free ? t('FREE') : cost;
   let it = p.stash.find((i) => i.uid === uid), equipped = false;
-  if (!it) { it = SLOTS.map((s) => p.equipped[s]).find((i) => i && i.uid === uid); equipped = !!it; }
+  if (!it) { it = [...SLOTS.map((s) => p.equipped[s]), ...p.bags, p.bay].find((i) => i && i.uid === uid); equipped = !!it; }
   if (!it) {
     const instruction = station === 'armory' ? 'Select a piece to wear, enhance, reroll or repair it.' : station === 'lab' ? 'Select a sealed piece to process it.' : 'Select an item to inspect it.';
     const shortcut = station === 'armory' ? 'Right-click a shelf piece to wear it.' : station === 'lab' ? 'Right-click to process it.' : 'Right-click gear to review an offer.';
     return `<div class="empty">${t(instruction)} <span class="keyDesktop">${t(shortcut)}</span></div>`;
   }
   if (it.kind === 'loot') return `<div class="detail"><div class="nm">${itemName(it)}</div><div class="meta">${t('Salvage')}</div><div class="acts">${can('sell') ? `<button data-act="sell" data-uid="${it.uid}">${t('SELL')} ${it.value}¤</button>` : ''}</div></div>`;
+  // A fitted bag or drone comes off at the Armory; one on the shelf is fitted there or sold.
+  const fitButtons = (fit, allowed = true) => `${!can('equip') ? '' : fit ? `<button data-act="unequip" data-uid="${it.uid}">${t('REMOVE')}</button>`
+    : `<button class="primary" data-act="equip" data-uid="${it.uid}" ${allowed ? '' : 'disabled'}>${t('EQUIP')}</button>`}${fit || !can('sell') ? '' : `<button data-act="sell" data-uid="${it.uid}">${t('SELL')} ${it.value || 0}¤</button>`}`;
+  const fitNote = can('equip') ? '' : elsewhere('Fit packs and drones at the Armory.');
+  if (it.kind === 'med') return `<div class="detail"><div class="nm" style="color:${itemColour(it)}">${itemName(it)} ×${itemQty(it)}</div><div class="meta">${medInfo(it)}</div>
+    <div class="tipBody" style="margin:6px 0">${t('Two Standards are issued each raid. Bought doses stay here until deployed. All deployed kits expire at raid end, even on extraction; no resale, refund or drone recovery.')}</div></div>`;
+  if (it.kind === 'drone' && !it.unid) return `<div class="detail"><div class="nm">${itemName(it)}</div><div class="meta">${droneInfo(it)}${equipped ? ` · ${t('equipped')}` : ''}</div>
+    <div class="acts">${fitButtons(equipped)}</div>${fitNote}</div>`;
   if (it.kind === 'drone') return `<div class="detail"><div class="nm">${itemName(it)}</div><div class="meta">${t('Sealed cargo · 2x2')}</div>
     <div class="tipBody" style="margin:6px 0">${t('Sell the case as it is, or have the Lab open it: the drone joins your stock for a later deployment.')}</div>
     <div class="acts">${can('process') ? `<button class="primary" data-act="process" data-uid="${it.uid}" ${free || p.samples >= PROCESS_SAMPLES ? '' : 'disabled'}>${t('PROCESS')} · ${fee(`${PROCESS_SAMPLES}⬢`)}</button>` : ''}${can('sell') ? `<button data-act="sell" data-uid="${it.uid}">${t('SELL')} ${it.value}¤</button>` : ''}</div>
     ${can('process') ? '' : elsewhere('The Containment Lab opens cases.')}</div>`;
   if (it.kind === 'pack') {
-    const on = p.pack === it.uid;
-    return `<div class="detail"><div class="nm">${itemName(it)}</div><div class="meta">${packInfo(it)}${on ? ` · ${t('deploying')}` : ''}</div>
-      <div class="acts">${!can('pack') ? '' : on ? `<button data-act="pack" data-uid="">${t('USE THE ISSUE PACK')}</button>` : `<button class="primary" data-act="pack" data-uid="${it.uid}" ${packAllowed(it.pack, p.tier) ? '' : 'disabled'}>${t('Take on next deployment')}</button>`}
-      ${can('sell') ? `<button data-act="sell" data-uid="${it.uid}">${t('SELL')} ${it.value || 0}¤</button>` : ''}</div></div>`;
+    const allowed = packAllowed(it.pack, p.tier);
+    return `<div class="detail"><div class="nm">${itemName(it)}</div><div class="meta">${packInfo(it)}${equipped ? ` · ${t('deploying')}` : ''}</div>
+      ${equipped || allowed ? '' : `<div class="meta">${t('Not allowed at the selected tier')}</div>`}
+      <div class="acts">${fitButtons(equipped, allowed)}</div>${fitNote}</div>`;
   }
   const col = RARITY[it.rarity].css;
   if (it.unid) {
@@ -310,8 +333,9 @@ export function showLift(game, note = '') {
 const PANEL = {
   liaison: { title: 'RELAY', steps: [] },
   dispatch: { title: 'THREAT CONSOLE', steps: ['tier'] },
-  armory: { title: 'ARMORY', steps: ['equip', 'enhance', 'reroll'], verbs: ['equip', 'enhance', 'reroll', 'repair'], quick: 'equip', lists: (it) => it.kind === 'gear' && !it.unid },
-  lab: { title: 'CONTAINMENT LAB', steps: ['process'], verbs: ['process'], quick: 'process', lists: (it) => (it.kind === 'gear' && it.unid) || it.kind === 'drone' },
+  // The Armory fits everything that is fitted: worn gear, bags on the bag bar, a drone in its bay.
+  armory: { title: 'ARMORY', steps: ['equip', 'enhance', 'reroll'], verbs: ['equip', 'enhance', 'reroll', 'repair'], quick: 'equip', lists: (it) => ['gear', 'pack', 'drone'].includes(it.kind) && !it.unid },
+  lab: { title: 'CONTAINMENT LAB', steps: ['process'], verbs: ['process'], quick: 'process', lists: (it) => (it.kind === 'gear' || it.kind === 'drone') && it.unid },
   quartermaster: { title: 'QUARTERMASTER', steps: ['sell'], verbs: ['sell'], quick: 'sell', lists: () => true },
   barracks: { title: 'BARRACKS', steps: ['class'] },
 };
@@ -363,6 +387,14 @@ function sectorList(p) {
     <div class="statline" style="margin-top:8px"><span>${t('Reliquary gate')}</span><span class="${O.lair ? 'up' : 'down'}">${t(O.lair ? 'powered' : 'dark')}</span></div>
     <div class="statline"><span>${t('Sectors secured')}</span><span>${securedCount(p)}/${SECTORS.length}</span></div>`;
 }
+// The bag bar, beside the worn slots: dedicated bag slots for pack items and the drone bay.
+// An empty bag slot deploys the Issue Field Pack; an empty bay deploys without insurance.
+function bagBar(game) {
+  const p = game.profile;
+  const slot = (it, art, label) => `<div class="carrySlot">${it ? cell(game, it, { equipped: true, carry: true }) : `<div class="cell empty">${icon(art)}</div>`}<span class="slotName">${upper(label)}</span></div>`;
+  return `<div class="bagBar">${p.bags.map((it) => slot(it, 'pack', 'Bag')).join('')}${slot(p.bay, 'drone_case', 'Drone bay')}</div>
+    ${p.bags.some(Boolean) ? '' : `<div class="empty" style="margin-top:4px">${t('An empty bag slot deploys the Issue Field Pack.')}</div>`}`;
+}
 function operatorSheet(game) {
   const p = game.profile, cls = CLASSES[p.classId], st = gearStats(p.equipped);
   return `<div class="doll" style="--cls:${cls.css}">
@@ -370,6 +402,7 @@ function operatorSheet(game) {
       <div class="emblem"><div><div class="sig">${classArt(p.classId)}</div><div class="nm">${upper(cls.name)}</div><div class="gr">${t('Gear Rating')} ${totalRating(p)}</div></div></div>
       ${SLOTS.slice(1).map((s) => cell(game, p.equipped[s], { equipped: true, slot: s })).join('')}
     </div>
+    ${bagBar(game)}
     <div style="margin-top:26px">
       ${statLine('Health', Math.round((cls.hp + trainingStats(p.classId, p.classes[p.classId].train).direct.hp) * (1 + st.hp / 100)))}${statLine('Damage', `+${st.dmg.toFixed(1)}%`)}${statLine('Skill damage', `+${st.skill.toFixed(1)}%`)}
       ${statLine('Attack speed', `+${st.aspd.toFixed(1)}%`)}${statLine('Critical chance', `${(5 + st.crit).toFixed(1)}%`)}${statLine('Damage reduction', `${(cls.dr * 100 + st.dr).toFixed(1)}%`)}
@@ -380,13 +413,13 @@ function operatorSheet(game) {
 function shelf(game, id) {
   const p = game.profile, S = PANEL[id], mine = p.stash.filter(S.lists);
   game.hubFilter ||= { slot: 'all', state: 'all', quality: 'all' };
-  const f = id === 'lab' ? { sort: game.hubFilter.sort, slot: 'all', state: 'all', quality: 'all' } : id === 'armory' ? { ...game.hubFilter, state: 'all', slot: ['packs', 'salvage'].includes(game.hubFilter.slot) ? 'all' : game.hubFilter.slot } : game.hubFilter;
+  const f = id === 'lab' ? { sort: game.hubFilter.sort, slot: 'all', state: 'all', quality: 'all' } : id === 'armory' ? { ...game.hubFilter, state: 'all', slot: ['salvage', 'meds'].includes(game.hubFilter.slot) ? 'all' : game.hubFilter.slot } : game.hubFilter;
   const V = stashView(mine, f, game.hubPage || 0);
   game.hubPage = V.page;
   const opt = (k, v, label) => `<option value="${v}" ${f[k] === v ? 'selected' : ''}>${t(label)}</option>`;
   const sort = `<select data-filter="sort" aria-label="${t('Sort order')}">${opt('sort', 'type', 'By type')}${opt('sort', 'newest', 'Newest first')}</select>`;
   const filters = !mine.length ? '' : `<div class="filters">${id === 'lab' ? '' : `
-    <select data-filter="slot" aria-label="${t('Slot')}">${opt('slot', 'all', 'All slots')}${SLOTS.map((s) => opt('slot', s, SLOT_LABEL[s])).join('')}${id === 'armory' ? '' : opt('slot', 'packs', 'Packs') + opt('slot', 'salvage', 'Salvage')}</select>
+    <select data-filter="slot" aria-label="${t('Slot')}">${opt('slot', 'all', 'All slots')}${SLOTS.map((s) => opt('slot', s, SLOT_LABEL[s])).join('')}${opt('slot', 'packs', 'Packs') + opt('slot', 'drones', 'Drones')}${id === 'armory' ? '' : opt('slot', 'meds', 'Medkits') + opt('slot', 'salvage', 'Salvage')}</select>
     ${id === 'armory' ? '' : `<select data-filter="state" aria-label="${t('State')}">${opt('state', 'all', 'All states')}${opt('state', 'sealed', 'Sealed')}${opt('state', 'identified', 'Identified')}</select>`}
     <select data-filter="quality" aria-label="${t('Quality')}">${opt('quality', 'all', 'Any quality')}${RARITY.map((r, i) => opt('quality', String(i), r.name)).join('')}</select>`}${sort}</div>`;
   const arrow = (delta, label, disabled) => `<button type="button" data-act="page" data-id="${delta}" aria-label="${t(label)}" title="${t(label)}" ${disabled ? 'disabled' : ''}>${delta < 0 ? '‹' : '›'}</button>`;
@@ -521,12 +554,11 @@ export function showStation(game, id, note = '') {
       case 'useLoadout': res = useLoadout(p, Number(i)); break;
       case 'class': res = setClass(p, id2); break;
       case 'qmtab': game.qmTab = id2; showStation(game, id); return;
-      case 'pack': res = choosePack(p, uid || null); break;
-      case 'buypack': res = buyPack(p, id2); if (res.ok) game.audio.play('coin'); break;
-      case 'buymed': res = buyMed(p, id2); if (res.ok) game.audio.play('coin'); break;
+      // One purchase flow: every ware becomes a stash item.
+      case 'buypack': case 'buymed': case 'buydrone':
+        res = buyItem(p, { buypack: 'pack', buymed: 'med', buydrone: 'drone' }[name], id2); if (res.ok) game.audio.play('coin'); break;
       case 'order': res = orderMed(p, id2, Number(i)); break;
-      case 'buydrone': res = buyDrone(p, id2); if (res.ok) game.audio.play('coin'); break;
-      case 'drone': res = assignDrone(p, id2 || null); break;
+      case 'unequip': res = unequipItem(p, uid); if (res.ok) game.audio.play('item'); break;
       case 'tier': res = setTier(p, Number(id2)); break;
       case 'leg': res = setItinerary(p, id2, i || null); break;
       case 'accept': res = acceptContract(p, id2); if (res.ok) game.audio.play('item'); break;
@@ -556,7 +588,7 @@ export function showStation(game, id, note = '') {
         break;
       case 'sellall': for (const it of p.stash.filter((s) => s.kind === 'loot')) sellItem(p, it.uid); game.audio.play('coin'); res = { ok: true }; break;
       // Process keeps the piece selected: the Lab shows what it turned out to be (doc 63).
-      case 'process': res = processItem(p, uid); if (res.ok) { game.audio.play('scan'); game.hubSel = res.drone ? null : uid; } break;
+      case 'process': res = processItem(p, uid); if (res.ok) { game.audio.play('scan'); game.hubSel = uid; } break;
       case 'equip':
         res = equipItem(p, uid);
         if (res.ok) {

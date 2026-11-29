@@ -183,12 +183,14 @@ test('drone case: found as cargo, opened at the Lab for a later deployment (62)'
   const p = P.newProfile(); p.tutorial.done = true; p.samples = 1;
   P.applyRaidResult(p, raid.result);
   assert.ok(p.stash.some((i) => i.uid === c.uid));
-  assert.equal(p.drones[c.drone], 0);
+  assert.equal(P.deployedDrone(p), null, 'a case insures nothing');
   const out = P.processItem(p, c.uid);
   assert.equal(out.ok, true);
-  assert.equal(p.drones[c.drone], 1);
   assert.equal(p.samples, 0);
-  assert.equal(p.stash.some((i) => i.uid === c.uid), false);
+  // The case opens in place into a ready drone item with the same uid, fitted at the Armory.
+  const d = p.stash.find((i) => i.uid === c.uid);
+  assert.deepEqual([d.kind, d.unid, d.drone, d.name, d.value], ['drone', false, c.drone, DRONES[c.drone].name, DRONES[c.drone].value]);
+  assert.ok(P.equipItem(p, c.uid).ok); assert.equal(P.deployedDrone(p), c.drone);
 });
 
 test('comparison: training and the class tree are in the baseline on both sides (26, 52)', () => {

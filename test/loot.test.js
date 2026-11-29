@@ -8,7 +8,7 @@ import { generateWorld } from '../src/sim/world.js';
 import { Raid } from '../src/sim/raid.js';
 import { Rng } from '../src/core/rng.js';
 import { RARITY, SLOTS, SLOT_LABEL, SLOT_BASE, GEAR_NAMES, GEAR_AFFIXES, ASPECTS, CLASSES, ENEMIES, SEALED, SEALED_BID, SELLABLES, PACKS, DRONES } from '../src/sim/data.js';
-import { affixRange, rollGear, sealedBid, sealedView, expectedValue, worth, gearStats, gearValue, starterItem, packItem, condition, repairCost } from '../src/sim/loot.js';
+import { affixRange, rollGear, sealedBid, sealedView, expectedValue, worth, gearStats, gearValue, starterItem, packItem, droneItem, condition, repairCost } from '../src/sim/loot.js';
 import { footprint, weight, speedMul, packAll } from '../src/sim/pack.js';
 import { itemName, t } from '../src/i18n/index.js';
 import { itemTip, compareHtml, stashView, keepInView, kitCondition, wearNote } from '../src/ui/hub.js';
@@ -298,19 +298,19 @@ test('pack: a found pack is swapped in the street; the old one and leftovers sta
   assert.ok(!raid.pickups.includes(k) && raid.pickups.some((q) => q.kind === 'pack' && q.item.starter), 'the issue pack stays on the floor');
   raid.finish('extracted');
   assert.equal(raid.result.pack.uid, big.uid);
-  // At home: the found pack joins the stash and is chosen for next time.
+  // At home: the found pack is fitted into the empty bag slot for next time.
   const prof = P.newProfile();
   prof.tier = prof.tierUnlocked = 3; prof.tutorial.done = true;
   P.applyRaidResult(prof, raid.result);
-  assert.ok(prof.stash.some((i) => i.uid === big.uid) && prof.pack === big.uid);
+  assert.ok(!prof.stash.some((i) => i.uid === big.uid) && prof.bags[0].uid === big.uid);
   assert.equal(P.activePack(prof).uid, big.uid);
-  // Deployed again and lost: the stash copy goes with it.
+  // Deployed again and lost: the fitted copy goes with it.
   const again = new Raid({ world: city, seed: 6, mode: 'sandbox', tier: prof.tier, ...P.raidLoadout(prof) });
   P.commitDeparture(prof, memory());
   assert.deepEqual([again.player.pack.w, again.player.pack.h], [16, 16]);
   again.finish('dead');
   P.applyRaidResult(prof, again.result);
-  assert.ok(!prof.stash.some((i) => i.uid === big.uid) && prof.pack === null);
+  assert.ok(!prof.stash.some((i) => i.uid === big.uid) && prof.bags[0] === null);
 });
 
 test('bot: with a full pack it drops cheap cargo for a better piece and does not stall (61)', () => {
@@ -328,6 +328,11 @@ test('bot: with a full pack it drops cheap cargo for a better piece and does not
   assert.ok(raid.carryValue() > before, 'the trade raised the carried value');
 });
 
+// Fit n ready drones of a type: one in the bay, the rest in the stash.
+const withDrones = (prof, type, n) => {
+  for (let i = 0; i < n; i++) { const d = droneItem(new Rng(90 + i), type); if (!prof.bay) prof.bay = d; else prof.stash.push(d); }
+  return prof;
+};
 // A raid result through the profile, with a fresh profile past training unless one is given.
 const settle = (raid, prof = Object.assign(P.newProfile(), { cash: 0 }), opts) => { prof.tutorial.done = true; P.applyRaidResult(prof, raid.result, opts); return prof; };
 
@@ -342,11 +347,11 @@ test('endings: extraction brings kit, pack and cargo home and converts unspent C
   assert.equal(r.creditCash, 45);
   assert.deepEqual(r.inv.map((i) => i.uid), [parcel.uid, crate.uid]);
   assert.ok(r.inv.every((i) => !('at' in i)), 'cargo goes home without its grid place');
-  const prof = Object.assign(P.newProfile(), { cash: 0, drones: { courier: 1, hauler: 0 }, drone: 'courier' });
+  const prof = withDrones(Object.assign(P.newProfile(), { cash: 0 }), 'courier', 1);
   settle(raid, prof);
   assert.equal(prof.cash, 45 + r.bonus + r.contractPay);
   assert.ok(prof.stash.some((i) => i.uid === parcel.uid && i.unid), 'the parcel arrives still sealed');
-  assert.deepEqual([prof.drones.courier, prof.drone], [1, 'courier'], 'an unused drone comes back');
+  assert.deepEqual([P.deployedDrone(prof), prof.stash.filter((i) => i.kind === 'drone').length], ['courier', 0], 'an unused drone comes back, still in its bay');
   assert.deepEqual(prof.equipped, P.newProfile().equipped);
 });
 
@@ -375,27 +380,27 @@ test('endings: an assigned drone lifts whole pieces that fit its bay plus Credit
   // Headless default: greedy by sealed bid. A Courier bay is 2 by 2: the best parcel, nothing else.
   const best = loud({ uid: 'best', rarity: 4, ilvl: 30 }), mid = loud({ uid: 'mid', rarity: 2, ilvl: 30 }), chip = sell('Black-Market Chips');
   let raid = dying('courier', 90, [mid, best, chip]);
-  let prof = settle(raid, Object.assign(P.newProfile(), { cash: 0, drones: { courier: 1, hauler: 0 }, drone: 'courier' }));
+  let prof = settle(raid, withDrones(Object.assign(P.newProfile(), { cash: 0 }), 'courier', 1));
   assert.deepEqual(prof.stash.map((i) => i.uid), ['best']);
   assert.ok(prof.stash[0].unid, 'a lift neither identifies nor cleans');
   assert.equal(prof.cash, 45, '90 Credits under a 150 allowance: all 90 return, converted once at 50%');
-  assert.deepEqual([prof.drones.courier, prof.drone], [0, null], 'the drone is spent');
+  assert.deepEqual([prof.bay, prof.stash.some((i) => i.kind === 'drone')], [null, false], 'the drone is spent');
   // The player's own choice: a 2 by 3 Hauler bay takes a parcel and a 1 by 2 case, not two parcels.
   const caseA = sell('Sealed Data Case');
   raid = dying('hauler', 1000, [best, mid, caseA]);
-  prof = settle(raid, Object.assign(P.newProfile(), { cash: 0, drones: { courier: 0, hauler: 2 }, drone: 'hauler' }), { choose: true });
+  prof = settle(raid, withDrones(Object.assign(P.newProfile(), { cash: 0 }), 'hauler', 2), { choose: true });
   assert.ok(prof.pendingLift && prof.pendingLift.cargo.length === 3, 'the cargo waits for the player');
   assert.equal(prof.cash, 200, 'Credits stop at the 400 allowance');
   assert.equal(P.resolveLift(prof, ['best', 'mid', caseA.uid]).ok, false, 'two parcels and a case do not pack into 2 by 3');
   assert.ok(P.resolveLift(prof, ['mid', caseA.uid]).ok);
-  assert.deepEqual(prof.stash.map((i) => i.uid).sort(), ['mid', caseA.uid].sort());
+  assert.deepEqual(prof.stash.filter((i) => i.kind !== 'drone').map((i) => i.uid).sort(), ['mid', caseA.uid].sort());
   assert.equal(prof.lastDebrief.lost, 1);
-  assert.deepEqual([prof.drones.hauler, prof.drone], [1, 'hauler'], 'one spent, the next stays assigned');
+  assert.deepEqual([P.deployedDrone(prof), prof.stash.some((i) => i.kind === 'drone')], ['hauler', false], 'one spent, the next of its type is fitted from the stash');
   // Choosing nothing still spends the drone; curfew is the same ending.
   raid = sandbox({ drone: 'courier' }); raid.addInv(loud()); raid.finish('curfew');
-  prof = settle(raid, Object.assign(P.newProfile(), { drones: { courier: 1, hauler: 0 }, drone: 'courier' }), { choose: true });
+  prof = settle(raid, withDrones(P.newProfile(), 'courier', 1), { choose: true });
   assert.ok(P.resolveLift(prof, []).ok);
-  assert.deepEqual([prof.stash.length, prof.drones.courier, prof.pendingLift], [0, 0, null]);
+  assert.deepEqual([prof.stash.length, prof.bay, prof.pendingLift], [0, null, null]);
   // The bay is a packing problem, rotation included.
   assert.ok(packAll(2, 2, [sell('Sealed Data Case'), sell('Power Cell'), sell('Ration Pack')]));
   assert.equal(packAll(2, 2, [sell('Sensor Array')]), null, 'a rigid 1 by 3 never fits a 2 by 2 bay');
@@ -420,17 +425,22 @@ test('endings: the street broker pays 80% of a piece\'s bid in raid Credits, not
   assert.equal(settle(raid).cash, 0, `the ${credits} broker Credits died with the operator`);
 });
 
-test('drones: bought at the Quartermaster for Cash, one assigned per deployment (62, 64)', () => {
+test('drones: bought at the Quartermaster into the stash as items, one fitted in the bay per deployment (62, 64)', () => {
   const prof = P.newProfile();
-  assert.equal(P.buyDrone(prof, 'courier').ok, false, 'not during the training checklist');
+  assert.equal(P.buyItem(prof, 'drone', 'courier').ok, false, 'not during the training checklist');
   prof.tutorial.done = true; prof.cash = 500;
-  assert.ok(P.buyDrone(prof, 'courier').ok && P.buyDrone(prof, 'hauler').ok);
+  assert.ok(P.buyItem(prof, 'drone', 'courier').ok && P.buyItem(prof, 'drone', 'hauler').ok);
   assert.equal(prof.cash, 500 - 120 - 300);
-  assert.equal(P.buyDrone(prof, 'hauler').ok, false, 'needs 300 Cash');
-  assert.equal(P.deployedDrone(prof), 'courier', 'the first drone bought is assigned');
-  assert.ok(P.assignDrone(prof, 'hauler').ok);
-  assert.equal(P.deployedDrone(prof), 'hauler');
-  assert.ok(P.assignDrone(prof, null).ok && P.deployedDrone(prof) === null);
+  assert.equal(P.buyItem(prof, 'drone', 'hauler').ok, false, 'needs 300 Cash');
+  const [courier, hauler] = prof.stash;
+  assert.deepEqual([courier.kind, courier.drone, courier.unid, hauler.drone], ['drone', 'courier', false, 'hauler'], 'each purchase is one ready drone in the stash');
+  assert.equal(P.deployedDrone(prof), null, 'buying fits nothing');
+  assert.ok(P.equipItem(prof, courier.uid).ok); assert.equal(P.deployedDrone(prof), 'courier'); assert.deepEqual(prof.stash, [hauler]);
+  assert.ok(P.equipItem(prof, hauler.uid).ok); assert.equal(P.deployedDrone(prof), 'hauler'); assert.deepEqual(prof.stash, [courier], 'the replaced drone returns to the stash');
+  assert.ok(P.unequipItem(prof, hauler.uid).ok && P.deployedDrone(prof) === null); assert.equal(prof.stash.length, 2);
+  // A ready drone sells back for its value; a sealed case cannot be fitted.
+  assert.equal(P.salePrice(courier), DRONES.courier.value);
+  const sealed = { ...droneItem(new Rng(4), 'courier'), unid: true }; prof.stash.push(sealed); assert.equal(P.equipItem(prof, sealed.uid).ok, false);
   assert.deepEqual([DRONES.courier.w, DRONES.courier.h, DRONES.courier.credits, DRONES.hauler.w, DRONES.hauler.h, DRONES.hauler.credits], [2, 2, 150, 2, 3, 400]);
 });
 

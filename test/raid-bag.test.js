@@ -120,7 +120,10 @@ test('a full kitbox leaves its medkit inside; freeing a pocket accepts the same 
 test('old saved packs adopt current dimensions without changing identity or the selected pack', () => {
   const data = new Map(), store = { setItem: (k, v) => data.set(k, v), getItem: (k) => data.get(k), removeItem: (k) => data.delete(k) };
   const p = newProfile(), bag = { ...packItem(new Rng(5), 'ranger'), w: 4, h: 5 }; p.tier = p.tierUnlocked = 3; p.stash.push(bag); p.pack = bag.uid;
-  saveProfile(store, p); const loaded = loadProfile(store); assert.equal(loaded.pack, bag.uid); assert.deepEqual(loaded.stash[0], { ...bag, w: 16, h: 16 });
+  // A save from before itemization named the pack by uid; it loads fitted in the bag slot.
+  saveProfile(store, p); const loaded = loadProfile(store); assert.deepEqual(loaded.bags, [{ ...bag, w: 16, h: 16 }]); assert.deepEqual(loaded.stash, []);
+  // A fitted pack also adopts current dimensions.
+  const again = { ...loaded, bags: [{ ...loaded.bags[0], w: 3, h: 3 }] }; saveProfile(store, again); assert.deepEqual(loadProfile(store).bags[0], { ...bag, w: 16, h: 16 });
 });
 
 test('new fixture labels, result details and carry destinations localize without disclosing a seal', () => {

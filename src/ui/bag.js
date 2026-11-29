@@ -5,13 +5,15 @@
 
 import { RARITY, ITEMS } from '../sim/data.js';
 import { publicView, worth } from '../sim/loot.js';
+import { itemColour } from '../sim/items.js';
 import { footprint, dims, occupancy, fitsAt } from '../sim/pack.js';
 import { CONTAINER_KINDS } from '../sim/containers.js';
 import { icon } from './icons.js';
 import { itemName, t } from '../i18n/index.js';
 
 const $ = (id) => document.getElementById(id);
-const colour = (v) => v.kind === 'gear' ? RARITY[v.rarity].css : v.kind === 'med' ? '#7dffa0' : v.kind === 'pack' ? '#a9d3dc' : '#98adb3';
+// Gear by rarity, medkits by their quality tier; packs and the rest stay neutral.
+const colour = (v) => itemColour(v);
 const glyph = (v) => icon(v.kind === 'gear' ? 'unknown' : v.kind === 'med' ? 'medkit' : v.kind === 'pack' ? 'carry' : 'loot');
 
 // What a piece shows: name, handling facts and worth. Sealed pieces show quality and Item

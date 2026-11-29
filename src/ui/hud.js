@@ -5,6 +5,7 @@ import { CLASSES, ZONES, BANDS, ITEMS, RARITY, ENEMIES, AFFIXES, TIERS, CHEST, S
 import { overhead } from '../sim/lurkers.js';
 import { activeWing, signalLinks } from '../sim/switchyard.js';
 import { nextMedkit, medSpec, medSeconds } from '../sim/meds.js';
+import { itemColour } from '../sim/items.js';
 import { CLASS_TREES, CLASS_RESOURCE } from '../sim/skill-data.js';
 import { drawScanEdges } from './scan-display.js';
 import { HUD_ATLASES, RELAY_AVATAR, icon, drawSignal } from './icons.js';
@@ -184,11 +185,13 @@ export class Hud {
     this.cache.medSlot = key;
     this.set('medCount', 'text', count);
     this.set('medQuality', 'text', t(kit ? medSpec(kit).label : 'Empty'));
+    // The ready kit's quality tier shows by colour, as in the bag and the stash.
+    $('medQuality')?.style?.setProperty('color', kit ? itemColour(kit) : '');
     const name = kit ? itemName(kit) : t('Medkit');
     const effect = kit ? t('Restores {pct}% of maximum health over {seconds} s.', {
       pct: Math.round(medSpec(kit).heal * factor * 100), seconds: Number(medSeconds(kit, quick).toFixed(2)),
     }) : '';
-    this.tips['skill-med'] = `<div class="tipName" style="color:#ff5a6a">${name}</div><div class="tipType">${t('QUICK POCKETS')} ${count}<span class="keyDesktop"> · 1</span></div><div class="tipBody">${effect} ${t('Packed medkits refill empty pockets automatically.')}</div>`;
+    this.tips['skill-med'] = `<div class="tipName" style="color:${kit ? itemColour(kit) : '#ff5a6a'}">${name}</div><div class="tipType">${t('QUICK POCKETS')} ${count}<span class="keyDesktop"> · 1</span></div><div class="tipBody">${effect} ${t('Packed medkits refill empty pockets automatically.')}</div>`;
     const slot = $('medCount').parentElement;
     slot.querySelector('button').setAttribute('aria-label', `${name} · ${count}`);
     if (!this.tip.classList.contains('hidden') && slot.matches(':hover')) this.showTip(slot, this.tips['skill-med']);

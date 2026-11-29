@@ -2026,4 +2026,15 @@ export default {
   'Broker': '掮客',
   'Burst': '突发通讯',
   'Escort': '护送',
+
+  // TODO(codex): translate. Warehouse itemization (t298u item 8) added these English keys; the
+  // value repeats the English until the translation pass. The i18n test accepts only keys listed here.
+  'REMOVE': 'REMOVE',
+  'An empty bag slot deploys the Issue Field Pack.': 'An empty bag slot deploys the Issue Field Pack.',
+  'Every purchase goes to the stash as an item. Fit packs and drones at the Armory.': 'Every purchase goes to the stash as an item. Fit packs and drones at the Armory.',
+  'Fit packs and drones at the Armory.': 'Fit packs and drones at the Armory.',
+  'Drone bay': 'Drone bay',
+  'Drones': 'Drones',
+  'Medkits': 'Medkits',
+  'The Quartermaster does not buy back medkits': 'The Quartermaster does not buy back medkits',
 };
