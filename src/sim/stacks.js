@@ -72,7 +72,11 @@ export function shiftStorey(raid, t, k) {
   const held = {};
   for (const key of ['enemies', 'pickups', 'fragments', 'areas', 'summons']) {
     const keep = [], away = [];
-    for (const o of raid[key]) ((key === 'summons' && !o.post) || stays(o) ? keep : away).push(o);
+    for (const o of raid[key]) {
+      if ((key === 'summons' && !o.post) || stays(o)) keep.push(o);
+      else if (o.kind === 'double') { o.rejoin = true; keep.push(o); } // Follow the operator after landing.
+      else away.push(o);
+    }
     raid[key] = keep; held[key] = away;
   }
   raid.projectiles = raid.projectiles.filter((q) => !inFoot(t, q.x, q.z));

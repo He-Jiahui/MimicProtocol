@@ -269,9 +269,12 @@ test('field kits retain their measured footprints and casts and shields expire i
   q.cast('m2');
   const next = q.r.areas.at(-1);
   q.r.updateAreas(0.01);
-  assert.equal(next.link, trap);
+  assert.deepEqual(next.links, [trap]);
   const line = q.frame()(2).filter((c) => Math.abs(c[0] - next.x) < 1e-3 && Math.abs(c[3] - 0.06) < 1e-4 && Math.abs(c[11] - Math.hypot(next.x - trap.x, next.z - trap.z)) < 1e-3);
   assert.equal(line.length, 1, 'the live line runs between the two traps');
+  q.input.aimX = 98; q.cast('m2');
+  const third = q.r.areas.at(-1);
+  assert.equal(q.frame()(2).filter(c => Math.abs(c[0] - third.x) < 1e-3 && Math.abs(c[3] - 0.06) < 1e-4).length, 2, 'the third trap draws both wires');
   q.cast('r');
   q.frame();
   q.p.shield = 12;

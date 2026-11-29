@@ -4,7 +4,7 @@
 export const CLASS_RESOURCE = {
   // Charges pay for M2. Each thrust that lands on a hostile adds a combo point; three load one
   // charge. Wreckage left by spent traps is banked for the double (start values).
-  seamwright: { max: 3, start: 1, meter: 'charges', label: 'CHARGES', combo: 3, wreckMax: 6 },
+  seamwright: { max: 6, start: 1, meter: 'charges', label: 'CHARGES', combo: 3, wreckMax: 6 },
   // Death marks: a carry max of six so the HUD pips work (tuning guess, not a Cap system).
   surveyor: { max: 6, start: 0, meter: 'deathMarks', label: 'DEATH MARKS' },
   // Cells: one per 24 landed M1 rounds (start), no decay. A clean dodge pays 8 rounds.
@@ -41,16 +41,14 @@ export const SKILL_KITS = {
     slot('M1', 'seamThrust', 'Seam Thrust', 'Thrust the driver into the bodies ahead and shove them back. A thrust that lands on a hostile adds a combo point; three load a trap charge.',
       { interval: 0.36, range: 3.4, halfArc: 1.0, damage: 20, knock: 5, noise: 8, combo: 1 }),
     // A trap is armed after delay, fires once on the hostiles inside, holds for linger, then
-    // breaks into wreckage; one never fired breaks after life. Traps link to the one set before.
-    slot('M2', 'fuseTack', 'Fuse Tack', 'Spend a charge to tack a trap at the cursor. After 0.8 s it fires on the hostiles inside: damage, 1.2 s of paralysis and a slow. It holds 3 s, then breaks into wreckage. Traps link with a live line that cuts hostiles crossing it.',
-      { cd: 2, range: 7, radius: 2.6, delay: 0.8, damage: 40, stun: 1.2, slow: 2, linger: 3, life: 10,
-        linkDamage: 14, linkCd: 0.6, linkRange: 12, linkWidth: 0.2, wreckLife: 20, pickup: 1.1, quickDelay: 0.3, quickLinger: 1 }),
+    // breaks into wreckage; one never fired breaks after life. Every pair within linkRange shares a live line.
+    slot('M2', 'fuseTack', 'Fuse Tack', 'Spend a charge to tack a trap at the cursor. After 0.8 s it fires on the hostiles inside: damage, 1.2 s of paralysis and a slow. It holds 12 s after firing, or 30 s unfired. Up to 12 traps share live lines with every trap within 20 m. Your traps leave wreckage.',
+      { cd: 2, range: 7, radius: 2.6, delay: 0.8, damage: 40, stun: 1.2, slow: 2, linger: 12, life: 30, maxTraps: 12,
+        linkDamage: 14, linkCd: 0.6, linkRange: 20, linkWidth: 0.2, wreckLife: 20, pickup: 1.1, quickDelay: 0.3, quickLinger: 6 }),
     slot('S', 'slipStep', 'Slip Step', 'Dash 4 m in your movement direction.',
       { cd: 4, distance: 4, duration: 0.2, iframes: 0.23 }),
-    // The double: life + perWreck for each banked wreckage, spent at the cast. It thrusts every
-    // interval, sets up to `traps` traps of its own and draws hostile fire like a posted gun.
-    slot('R', 'patternDouble', 'Pattern Double', 'Cut a double of yourself for 6 s, +1.5 s for each wreckage you carry (all spent). It thrusts at hostiles, sets one trap of its own and draws their fire.',
-      { cd: 24, minCd: 10, life: 6, perWreck: 1.5, hp: 72, traps: 1, interval: 0.6, speed: 5.6, seek: 10, leash: 9, trapWait: 0.5 }),
+    slot('R', 'patternDouble', 'Pattern Double', 'Summon a double for 20 s. It draws fire without taking damage, copies your thrust, trap and dash, and fights on its own. Each piece of wreckage carried or collected adds 1.5 s and a trap. Its traps leave no wreckage.',
+      { cd: 24, minCd: 10, life: 20, perWreck: 1.5, wreckRadius: 2, traps: 1, interval: 0.6, speed: 5.6, seek: 10, leash: 9, trapWait: 0.5 }),
   ],
   // Offset Reader: mark, break, stake. Every number is a tuning guess. lock: how far from the
   // cursor a dart picks its hostile; turn: how fast it steers (rad/s); marks: how many bodies
@@ -251,9 +249,9 @@ const mod = (id, name, desc) => node(id, name, desc, [rule(id, true)]);
 const trial = (slot, name, tactic) => ({ slot, name, gate: 0, tactics: [tactic] });
 CLASS_TREES.seamwright = [
   trial('m1', 'Thrust work', mod('crowdSeam', 'Crowded Seam', 'Each hostile a thrust strikes adds a combo point, up to three, instead of one point a thrust.')),
-  trial('m2', 'Fuse work', mod('shortFuse', 'Short Fuse', 'Traps fire 0.3 s after they land instead of 0.8 s, but hold only 1 s before they break.')),
-  trial('s', 'Salvage work', mod('scrapStep', 'Scrap Step', 'Spend one trap charge as you dash to leave a piece of wreckage where you started.')),
-  trial('r', 'Double work', mod('wireWalker', 'Wire Walker', 'Your double sets no trap. Instead it drags a live line from your newest trap wherever it goes.')),
+  trial('m2', 'Fuse work', mod('shortFuse', 'Short Fuse', 'Traps fire 0.3 s after they land instead of 0.8 s, but hold only 6 s after firing.')),
+  trial('s', 'Salvage work', mod('scrapStep', 'Scrap Step', 'Spend one trap charge as you dash to gain a piece of wreckage.')),
+  trial('r', 'Double work', mod('wireWalker', 'Wire Walker', 'Instead of setting its own idle trap, your double drags a live line from the newest trap. It still copies Fuse Tack and places traps from wreckage.')),
 ];
 CLASS_TREES.surveyor = [
   trial('m1', 'Field notes', node('secondIndex', 'Second Index', 'Hold {to} marks at once instead of {from}. A mark past the limit clears the oldest.', [P('m1', 'marks', 1)])),
