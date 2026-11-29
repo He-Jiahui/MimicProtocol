@@ -1656,7 +1656,7 @@ export class Raid {
       this.zone = z;
       const Z = ZONES[z];
       if (this.mode === 'raid') {
-        const title = message('{zone}: {name}', { zone: Z.label, name: message(Z.name.toUpperCase()) });
+        const title = message('{zone}: {name}', { zone: message(Z.label), name: message(Z.name.toUpperCase()) });
         const sub = z === 0 ? 'No Mimics inside the Shelter.' : message('Health x{hp}  Damage x{damage}  Loot x{loot}', {
           hp: Z.hp.toFixed(1), damage: Z.dmg.toFixed(2), loot: Z.loot.toFixed(1),
         });

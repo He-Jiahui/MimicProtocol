@@ -36,6 +36,7 @@ function updateLanguage(locale) {
   document.documentElement.lang = language;
   document.title = t('MIMIC PROTOCOL');
   for (const el of document.querySelectorAll('[data-i18n]')) el.textContent = t(el.dataset.i18n);
+  for (const el of document.querySelectorAll('[data-i18n-aria]')) el.setAttribute('aria-label', t(el.dataset.i18nAria));
   $('language').value = language;
 }
 

@@ -1,11 +1,16 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { test } from 'node:test';
 import { itemName, message, selectLanguage, setLanguage, t } from '../src/i18n/index.js';
 import zhCN from '../src/i18n/zh-CN.js';
-import { ASPECTS, CLASSES, ITEMS, SLOT_LABEL, SLOT_BASE, GEAR_NAMES, PACKS, DRONES, SELLABLES, RARITY } from '../src/sim/data.js';
+import { ASPECTS, CLASSES, ITEMS, SLOT_LABEL, SLOT_BASE, GEAR_NAMES, PACKS, DRONES, SELLABLES, RARITY, ZONES } from '../src/sim/data.js';
 import { loadProfile, newProfile, saveProfile } from '../src/sim/profile.js';
-import { CLASS_TREES, FIELD_PATTERNS } from '../src/sim/skill-data.js';
+import { CLASS_RESOURCE, CLASS_TREES, FIELD_PATTERNS, PLANNED_VARIANTS } from '../src/sim/skill-data.js';
+import { CONTRACTS } from '../src/sim/contracts.js';
+import { ENCOUNTERS } from '../src/sim/encounters.js';
+import { JOB_NAMES, JOB_TERMS } from '../src/sim/jobs.js';
+import { MALL } from '../src/sim/towers.js';
+import { trainingContainerItem } from '../src/sim/tutorial.js';
 import { treeReason } from '../src/sim/progress.js';
 
 test('language selection prefers an explicit choice over the browser language', () => {
@@ -51,9 +56,10 @@ test('existing gear names localize without rewriting the saved profile', () => {
 
 test('the Chinese catalogue covers static controls and gameplay descriptions', () => {
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  const keys = [...html.matchAll(/data-i18n="([^"]+)"/g)].map((match) => match[1]);
+  const keys = [...html.matchAll(/data-i18n(?:-aria)?="([^"]+)"/g)].map((match) => match[1]);
   const records = [
     ...Object.values(CLASSES).flatMap((record) => [record, ...record.skills]),
+    ...Object.values(PLANNED_VARIANTS).flatMap(Object.values),
     ...Object.values(ITEMS),
     ...Object.values(ASPECTS),
   ];
@@ -65,48 +71,17 @@ test('the Chinese catalogue covers static controls and gameplay descriptions', (
   for (const pattern of Object.values(FIELD_PATTERNS)) keys.push(pattern.name, pattern.desc);
   for (const branches of Object.values(CLASS_TREES)) for (const b of branches) keys.push(b.name, ...[b.enh, ...(b.pair || []), b.passive, ...(b.tactics || [])].filter(Boolean).flatMap((n) => [n.name, n.desc]));
   for (const code of ['unknown', 'rank', 'parent', 'exclusive', 'gate', 'points', 'other']) keys.push(treeReason('rifleman', { code, id: 'broadAperture', need: 'lingeringFire', other: 'crowdBurst', branch: 1 }).source);
-  // These revised English sources use the normal fallback until the next translation pass.
-  const pending = new Set([
-    'Aim at an on-screen hostile in the fan along your cursor. The first leap can reach any such hostile. Each landing spends 20 momentum and deals 24 plus a quarter of your momentum before payment. Fresh targets come first; Lunge breaks the chain.',
-    'Map markers',
-    'Opening page',
-    'Hop 4 m. On landing, guns within 8 m fire 40% faster for 3 s. Follow-ups called in those 3 s fall in 0.30 s instead of 0.55 s.',
-    'Aim at occupied ground to spend 30 Radio: hit for 84 within 7 m and call five bombers for 9 s. The wing then bombs random ground within 20 m every 0.75 s at no Radio cost. Every 1.2 s, a grenade can designate a 56-damage bomb for 20 Radio. Each designated pass returns 12 Reserve Power.',
-    'Spend 40 Reserve Power to post a gun for 42 s, facing along your aim. Aim at a gun to rebuild it; at capacity, replace the oldest. Each gun sweeps a dense spray across a 100° fan ahead of it, never behind. A sweep that hits restores Radio; guns also transmit Radio nearby.',
-    // TODO(codex): translate. The Offset Reader mark / break / stake kit (t278u), English only for now.
-    'Field marking specialist',
-    'Mark a hostile with seeking darts, then break the mark to stun and slow the crowd around it. Kills inside a break earn death marks; spend them to stake the pack down.',
-    'Tracer Index',
-    'Fire a seeking survey dart that steers onto the hostile nearest your cursor. A hit marks it; you hold one mark, and a new mark clears the old one.',
-    'Offset Break',
-    'Break every mark: hostiles within 3.2 m of each are stunned for 1.2 s and slowed for 2 s. A marked hostile that dies breaks the same way. A hostile that dies inside a break pays a death mark and takes 3 s off Datum Stake.',
-    'Chain Step',
-    'Dash 5 m in your movement direction.',
-    'Datum Stake',
-    'Spend death marks to drive a stake here. It tethers one hostile within 12 m per mark, pays only for those it reaches and burns them for 5 s. A tethered death refunds its mark and breaks. When the stake lifts, tethers take 34 and are thrown clear.',
-    'Double Break',
-    'Hold two marks and break them wider: two stunned pockets feed death marks to the stake.',
-    'Second Index',
-    'Hold {to} marks at once instead of {from}. A mark past the limit clears the oldest.',
-    'Breaks',
-    'Wide Break',
-    'Each break stuns and slows within {to} m instead of {from} m.',
-    'Backsight Step',
-    'Dash straight back from your aim instead of along your movement.',
-    'Stake work',
-    'Long Line',
-    'The stake reaches hostiles within {to} m instead of {from} m.',
-  ]);
-  // The Seamwright kit redo (t270u) is English-only until the next translation pass.
-  const seam = CLASSES.seamwright;
-  for (const s of seam.skills) pending.add(s.name).add(s.desc);
-  pending.add(seam.blurb).add(FIELD_PATTERNS.seamwright.name).add(FIELD_PATTERNS.seamwright.desc);
-  for (const b of CLASS_TREES.seamwright) { pending.add(b.name); for (const n of b.tactics || []) pending.add(n.name).add(n.desc); }
-  for (const key of keys) {
-    if (pending.has(key) && !Object.hasOwn(zhCN, key)) continue;
-    assert.ok(Object.hasOwn(zhCN, key) && zhCN[key], `Missing translation: ${key}`);
-  }
+  keys.push(...ZONES.flatMap(z => [z.name, z.name.toUpperCase(), z.label]), ...Object.values(MALL).flat(), trainingContainerItem(1).name);
+  keys.push(...Object.values(CLASS_RESOURCE).map(r => r.label).filter(Boolean));
+  keys.push(...Object.values(ENCOUNTERS).flatMap(e => [e.name, e.opening, e.title].filter(Boolean)));
+  keys.push(...Object.values(CONTRACTS).flatMap(c => [c.title, c.task]), ...Object.values(JOB_NAMES), ...Object.values(JOB_TERMS).flat());
+  for (const key of keys) assertTranslation(key);
 });
+
+function assertTranslation(key) {
+  assert.ok(Object.hasOwn(zhCN, key) && zhCN[key].trim(), `Missing translation: ${key}`);
+  assert.notEqual(zhCN[key].trim(), key.trim(), `Untranslated English: ${key}`);
+}
 
 test('door, container and route text has Chinese entries', () => {
   const keys = new Set(['Locked door', 'No surveyed way through', 'Nothing but stale biscuits', 'Nothing worth taking', 'north', 'south', 'west', 'east', 'shop', 'bar', 'office', 'flat',
@@ -116,5 +91,63 @@ test('door, container and route text has Chinese entries', () => {
     for (const re of [/message\('([^']+)'/g, /toast\('([^']+)'/g, /label(?::| =) '([^']+)'/g, /lockLabel: '([^']+)'/g, /return '([^']+)'/g]) for (const m of src.matchAll(re)) keys.add(m[1]);
   }
   assert.ok(keys.size > 40);
-  for (const key of keys) assert.ok(Object.hasOwn(zhCN, key) && zhCN[key], `Missing translation: ${key}`);
+  for (const key of keys) assertTranslation(key);
+});
+
+test('literal player messages and loading stages have Chinese entries', () => {
+  const root = new URL('../src/', import.meta.url);
+  const keys = new Set();
+  for (const file of readdirSync(root, { recursive: true })) {
+    if (!file.endsWith('.js') || /^i18n[\\/]/.test(file)) continue;
+    const src = readFileSync(new URL(file, root), 'utf8');
+    // Only the first argument is a message key. A control hint and a banner can have two.
+    for (const m of src.matchAll(/\b(?:t|upper|message|stage|stream|readFiles|relay|countdown)\(\s*'((?:\\'|[^'\\])*)'/g)) keys.add(m[1].replaceAll("\\'", "'"));
+    for (const m of src.matchAll(/\b(?:controlHint|banner)\(\s*'((?:\\'|[^'\\])*)'(?:,\s*'((?:\\'|[^'\\])*)')?/g)) {
+      for (const key of m.slice(1).filter(Boolean)) keys.add(key.replaceAll("\\'", "'"));
+    }
+    if (/^sim[\\/]/.test(file)) for (const m of src.matchAll(/\.toast\('((?:\\'|[^'\\])*)'/g)) keys.add(m[1].replaceAll("\\'", "'"));
+  }
+  for (const key of keys) assertTranslation(key);
+});
+
+test('indirect prompts, map labels, encounter hints and startup help have Chinese entries', () => {
+  // These keys reach the display through conditional expressions or intermediate records.
+  const keys = [
+    'Lift', 'Named place', 'Roof Beacon', 'Tower floors', 'Underground entrance', 'Your pin',
+    'Ride express lift to +{m} m', 'Ride express lift to the street', 'Ride lift to the street',
+    '{name}: return lift to visited floors', '{name}: return lift to the street',
+    'Stop taxi', 'Stop car', '[arrows] look around the car', 'Stack mark',
+    'Trace complete: an impostor in uniform', 'Trace complete: the soldier is human',
+    'Confirm the signal', 'Recover the packet', 'Deliver the packet', 'Command: burst complete. Copy received.',
+    'Command: burst timed out. No penalty.', 'Command burst: confirm the marked signal in {ref}.',
+    'Command burst: recover the packet in {ref}, then deliver it.', 'Command: packet recovered. Hand it off at the mark in {ref}.',
+    'click to follow', 'click to follow, right-click to remove', 'tap to follow', '{m} m along guide',
+    'No open ground there for a pin', 'Tap a marker to follow it. Tap open ground to drop a pin.',
+    'Click a marker to follow it. Click open ground to drop a pin; right-click a pin to remove it.',
+    'Lair gate and fittings', 'Marked Host', 'Passage', 'Broker', 'Contract complete: {title}.',
+    'Float Box', 'Set the float box on the desk', 'The float box is on the desk', 'The desk lost its standby power',
+    'Sound the roof beacon (wakes the Finial Regent)', 'The beacon is already sounding', 'The Regent settles back onto its roost.',
+    'Shrikes dive where their shadow grows. Keep moving between its slams.', 'Three slams in a line. The downdraft rings come faster.',
+    'FIRST DISTRICT', 'FAR BANK', "Command's draw", 'ITINERARY', 'The far bank must be a different district',
+    'Not a loan', 'Terms do not match', 'One draw per raid', 'Cash is still owed', 'Not enough Cash in the bank',
+    'HUD scan effects', 'WRECKAGE x{count}', 'Skill', 'Scan',
+    'Open the demo over trusted HTTPS. For local Wi-Fi, run npm run dev:lan on the host and open its HTTPS address on the phone. Plain HTTP on a LAN address cannot enable WebGPU.',
+    'Open the HTTPS page directly in an updated browser. This browser or embedded viewer does not provide the WebGPU API.',
+    'The browser could not supply a core or compatibility adapter. Check for OS and browser updates, or try a device with WebGPU support.',
+    'The browser found a GPU but could not start it. Reload the page or try another WebGPU device.',
+    'The WebGPU renderer could not start on this device.',
+    'This browser does not expose WebGPU.',
+    'This browser could not create a WebGPU canvas.',
+  ];
+  for (const key of keys) assertTranslation(key);
+});
+
+test('catalogue values retain the source placeholders', () => {
+  const tokens = text => (text.match(/\{\w+\}|%s/g) || []).sort();
+  for (const [key, value] of Object.entries(zhCN)) {
+    assertTranslation(key);
+    // Chinese counters do not need the optional English plural suffix.
+    const expected = tokens(key).filter(token => token !== '{plural}' || value.includes(token));
+    assert.deepEqual(tokens(value), expected, key);
+  }
 });

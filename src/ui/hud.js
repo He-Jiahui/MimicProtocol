@@ -384,7 +384,7 @@ export class Hud {
     const x = at.x / canvas.width * w.size, z = at.y / canvas.height * w.size;
     const Z = ZONES[w.zoneAt(x, z)], T = TIERS[this.raid.tier];
     $('mapTip').textContent = t('{zone} {name}: health x{hp}  elite share {elite}%  loot x{loot}', {
-      zone: Z.label, name: t(Z.name), hp: (Z.hp * T.hp).toFixed(2), elite: Math.round(this.raid.eliteShare(w.zoneAt(x, z)) * 100), loot: Z.loot.toFixed(1),
+      zone: t(Z.label), name: t(Z.name), hp: (Z.hp * T.hp).toFixed(2), elite: Math.round(this.raid.eliteShare(w.zoneAt(x, z)) * 100), loot: Z.loot.toFixed(1),
     });
   }
   toggleInv() {
@@ -445,9 +445,9 @@ export class Hud {
     const Z = ZONES[raid.zone], T = TIERS[raid.tier];
     if (raid.mode === 'raid') {
       const details = t('T{tier} {zone}  HP x{hp}  LOOT x{loot}', {
-        tier: raid.tier, zone: Z.label, hp: Math.min(8, Z.hp * (1 + 0.6 * raid.nl) * T.hp).toFixed(2), loot: Z.loot.toFixed(1),
+        tier: raid.tier, zone: t(Z.label), hp: Math.min(8, Z.hp * (1 + 0.6 * raid.nl) * T.hp).toFixed(2), loot: Z.loot.toFixed(1),
       });
-      this.set('zoneChip', 'text', this.touchMode ? `T${raid.tier} ${Z.label}` : details);
+      this.set('zoneChip', 'text', this.touchMode ? `T${raid.tier} ${t(Z.label)}` : details);
       this.set('mapZoneDetail', 'text', details);
       this.set('zoneChip', 'color', Z.css);
     } else {
