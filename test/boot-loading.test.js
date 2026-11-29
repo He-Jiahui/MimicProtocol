@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { test } from 'node:test';
-import { bootTemplate } from '../tools/boot-template.mjs';
+import zhCN from '../src/i18n/zh-CN.js';
+import { bootTemplate, withBootLocale } from '../tools/boot-template.mjs';
 import { bootProgress } from '../src/ui/boot-progress.js';
 
 const source = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
@@ -79,3 +80,31 @@ test('paint timing gate ignores a blank first paint and starts on buffered text 
   observe({ getEntriesByName: name => name === 'first-contentful-paint' ? [{}] : [] });
   assert.ok(disconnected && started);
 });
+
+for (const [format, html] of [['dev', withBootLocale(source)], ['Pages', pages], ['offline', offline]]) {
+  test(`${format} localizes the first paint and loader before the game can start`, () => {
+    const gate = html.match(/<script>\s*(function loadEngine[\s\S]*?)<\/script>/)[1];
+    for (const [stored, browser, chinese] of [[null, 'zh-SG', true], ['zh-CN', 'en', true], ['en', 'zh-CN', false]]) {
+      const doc = documentStub(), get = id => doc.getElementById(id);
+      doc.documentElement = { lang: 'en' };
+      const stage = get('boot-stage'), title = get('boot-title');
+      title.textContent = title.dataset.i18n = 'MIMIC PROTOCOL';
+      stage.textContent = stage.dataset.i18n = 'Opening page';
+      const context = { document: doc, navigator: { language: browser }, localStorage: { getItem: () => stored }, requestAnimationFrame() {} };
+      runInNewContext(gate, context);
+      assert.equal(doc.documentElement.lang, chinese ? 'zh-CN' : 'en');
+      const check = (el, key) => {
+        assert.ok(zhCN[key] && zhCN[key] !== key, key);
+        assert.equal(el.textContent, chinese ? zhCN[key] : key);
+      };
+      check(title, 'MIMIC PROTOCOL');
+      check(stage, 'Opening page');
+      doc.createElement = () => ({});
+      get('boot-entry').replaceWith = () => {};
+      runInNewContext('loadEngine()', context);
+      check(stage, 'Loading engine');
+      context.setBootText(stage, 'Failed to start. Reload to try again.');
+      check(stage, 'Failed to start. Reload to try again.');
+    }
+  });
+}

@@ -856,7 +856,7 @@ export function showDebrief(game, d) {
   } else {
     body = `
       ${line('Survived', t('{minutes}m {seconds}s · exit {time}', { minutes: Math.floor(d.seconds / 60), seconds: Math.floor(d.seconds % 60), time: fmtClock(d.clock) }))}
-      ${line('Deepest zone', `${ZONES[d.zmax].label}`, ZONES[d.zmax].css)}
+      ${line('Deepest zone', t(ZONES[d.zmax].label), ZONES[d.zmax].css)}
       ${line('Kills / elites', `${d.kills} / ${d.elites}`)}
       ${line('Level / run items', `${d.level} / ${d.items}`)}
       ${line('Carried value', `${d.value}`, '#ffc23d')}

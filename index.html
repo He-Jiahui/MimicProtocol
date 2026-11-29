@@ -48,9 +48,9 @@
       <div id="links" class="hidden"><span id="linkIcon"></span> <span id="linkText"></span></div>
       <div id="routeChip" class="hidden"><div id="routeHead"><span id="routeSymbol"></span><span id="routeName"></span><span id="routeDist"></span></div><div id="routeClocks"></div><div id="routeWhy"></div></div>
     </div>
-    <button id="touchMenu" class="touchOnly" aria-label="Pause game"></button>
+    <button id="touchMenu" class="touchOnly" aria-label="Pause game" data-i18n-aria="Pause game"></button>
     <div id="mapWrap">
-      <div id="mapRing"><canvas id="minimap" width="208" height="208"></canvas><span class="north">N</span><button class="slotTrigger touchOnly" id="openMap" aria-label="Open sector map"></button></div>
+      <div id="mapRing"><canvas id="minimap" width="208" height="208"></canvas><span class="north">N</span><button class="slotTrigger touchOnly" id="openMap" aria-label="Open sector map" data-i18n-aria="Open sector map"></button></div>
       <div id="miniTip" class="hidden" role="status"></div>
       <div id="clockRow"><span id="clockTime">18:30</span><span id="clockBand">DUSK</span></div>
       <div id="nightBar"><i id="nightFill"></i><b style="left:26.7%"></b><b style="left:53.3%"></b><b style="left:80%"></b></div>
@@ -67,7 +67,7 @@
   </div>
   <div id="stall" class="frame hidden" role="dialog" aria-live="polite"></div>
   <div id="scanMarkHint"></div>
-  <div id="prompt" class="hidden"><span class="key"><span class="keyDesktop">E</span><span id="holdUse" class="touchOnly">Hold Use</span></span><span id="promptText"></span><span id="promptClocks"></span><div id="searchList"></div><div id="promptBar"><i id="promptFill"></i></div><button class="slotTrigger touchOnly" data-action="interact" aria-labelledby="holdUse promptText"></button></div>
+  <div id="prompt" class="hidden"><span class="key"><span class="keyDesktop">E</span><span id="holdUse" class="touchOnly" data-i18n="Hold Use">Hold Use</span></span><span id="promptText"></span><span id="promptClocks"></span><div id="searchList"></div><div id="promptBar"><i id="promptFill"></i></div><button class="slotTrigger touchOnly" data-action="interact" aria-labelledby="holdUse promptText"></button></div>
 
   <div id="actionBar">
     <div id="statusRow"></div>
@@ -97,8 +97,8 @@
   <h2 id="pauseTitle">PAUSED</h2>
   <div id="touchNav" class="touchOnly">
     <button id="touchView" data-i18n="Toggle camera">Toggle camera</button>
-    <button id="touchMap">Map</button><button id="touchInv">Bag</button>
-    <details id="touchSkills"><summary>Skill details</summary><div id="touchSkillGuide"></div></details>
+    <button id="touchMap" data-i18n="Map">Map</button><button id="touchInv" data-i18n="Bag">Bag</button>
+    <details id="touchSkills"><summary data-i18n="Skill details">Skill details</summary><div id="touchSkillGuide"></div></details>
   </div>
   <table class="keys">
     <tr><td>WASD</td><td data-i18n="Move">Move</td><td data-i18n="Mouse">Mouse</td><td data-i18n="Aim">Aim</td></tr>
@@ -148,7 +148,7 @@ try {
 } catch (error) {
   console.error(error);
   const stage = document.getElementById('boot-stage');
-  stage.textContent = stage.dataset.i18n = 'Failed to start. Reload to try again.';
+  setBootText(stage, 'Failed to start. Reload to try again.');
   document.getElementById('boot-meter').hidden = true;
 }
 </script>
@@ -157,11 +157,27 @@ function loadEngine() {
   const entry = document.getElementById('boot-entry');
   if (!entry) return;
   const stage = document.getElementById('boot-stage');
-  stage.textContent = stage.dataset.i18n = 'Loading engine';
+  setBootText(stage, 'Loading engine');
   const script = document.createElement('script');
   script.type = 'module';
   script.textContent = entry.textContent;
   entry.replaceWith(script);
+}
+// The dev server and both builds inline these few labels for the first paint.
+const bootChinese = /* boot locale */ {};
+let bootPreference;
+try { bootPreference = localStorage.getItem('mimicprotocol.language.v1'); } catch {}
+const bootIsChinese = bootPreference === 'zh-CN' || (bootPreference !== 'en' && /^zh(?:-|$)/i.test(globalThis.navigator?.language));
+function setBootText(el, key) {
+  el.dataset.i18n = key;
+  el.textContent = (bootIsChinese && bootChinese[key]) || key;
+}
+if (bootIsChinese) {
+  document.documentElement.lang = 'zh-CN';
+  const title = document.getElementById('boot-title');
+  setBootText(title, title.dataset.i18n);
+  document.title = title.textContent;
+  setBootText(document.getElementById('boot-stage'), 'Opening page');
 }
 // Frame callbacks can precede the compositor presenting its first frame. When
 // top-level paint timing is available, wait for the actual text paint instead.

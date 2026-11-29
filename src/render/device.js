@@ -1,3 +1,5 @@
+import { t } from '../i18n/index.js';
+
 // Let the browser choose a GPU, including mobile GPUs that expose only compatibility mode.
 export async function requestGraphicsDevice(secure, gpu) {
   const fail = (code, message) => Object.assign(new Error(message), { code });
@@ -9,7 +11,7 @@ export async function requestGraphicsDevice(secure, gpu) {
     catch (error) { reason = error; }
     if (!adapter) continue;
     try { return { device: await adapter.requestDevice(), compatibility }; }
-    catch (error) { throw fail('device', `The GPU adapter could not create a device: ${error.message}`); }
+    catch (error) { throw fail('device', t('The GPU adapter could not create a device: {reason}', { reason: error.message })); }
   }
-  throw reason ? fail('adapter', `WebGPU adapter request failed: ${reason.message}`) : fail('adapter', 'The browser returned no GPU adapter.');
+  throw reason ? fail('adapter', t('WebGPU adapter request failed: {reason}', { reason: reason.message })) : fail('adapter', 'The browser returned no GPU adapter.');
 }

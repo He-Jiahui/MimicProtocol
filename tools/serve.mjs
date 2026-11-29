@@ -7,6 +7,7 @@
 // opening http://<this-machine-ip>:port gets no navigator.gpu at all, so --lan serves
 // https with a self-signed certificate (created once with openssl in tools/.cert).
 import { build } from 'esbuild';
+import { withBootLocale } from './boot-template.mjs';
 import { recastDefine } from './recast-bundle.mjs';
 import { createServer } from 'node:http';
 import { createServer as createHttps } from 'node:https';
@@ -46,7 +47,7 @@ async function handle(req, res) {
     res.writeHead(200, {
       'Content-Type': types[extname(file)] || 'application/octet-stream',
       'Cache-Control': 'no-store',
-    }).end(body);
+    }).end(path === '/index.html' ? withBootLocale(body.toString('utf8')) : body);
   } catch {
     res.writeHead(404, { 'Content-Type': 'text/plain' }).end('Not found');
   }
