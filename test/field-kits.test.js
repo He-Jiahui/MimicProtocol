@@ -130,64 +130,88 @@ test('Offset Reader: a dart steers onto the hostile at the cursor and marks it; 
   fly(h.r); assert.equal(d.cover, 19, 'an aimed dart still wears the disguise'); assert.ok(!d.st.offsetMark); assert.equal(h.p.readerMarks, undefined);
 });
 
-test('Offset Reader: Offset Break stuns and slows around every mark, spends them, skips human-looking bodies and refuses without a mark', () => {
+test('Offset Break locks each footprint for half a second and pays for empty and nonlethal blasts', () => {
   const { r, p, aim, target, cast } = setup('surveyor', { secondIndex: 1 });
   const a = target(6, 4), b = target(6, -4);
-  markShot(r, aim, a, cast); markShot(r, aim, b, cast); assert.deepEqual(p.readerMarks, [a, b]);
-  const near = target(6, 6), far = target(14, 0), human = target(7, 4.5, 'disguised');
-  assert.notEqual(r.castM2(aim), false);
-  for (const e of [a, b, near]) assert.deepEqual([e.stunT, e.st.slowT, !!e.st.offsetMark], [1.2, 2, false]);
-  assert.ok(!(far.stunT > 0)); assert.ok(!(human.stunT > 0)); assert.equal(human.st.slowT, 0);
-  assert.equal(a.hp, 979, 'the break itself deals no damage'); assert.deepEqual(p.readerMarks, []); assert.equal(p.cd.m2, 4);
-  p.cd.m2 = 0; assert.equal(r.castM2(aim), false); assert.equal(p.cd.m2, 0);
+  markShot(r, aim, a, cast); markShot(r, aim, b, cast);
+  const near = target(6, 14), far = target(6, 15), human = target(7, 4.5, 'disguised');
+  assert.ok(r.castM2(aim)); assert.equal(p.cd.m2, 1); assert.deepEqual(p.readerMarks, []);
+  const blasts = () => r.events.filter((ev) => ev.t === 'explode');
+  a.x += 40; b.x += 40; // both escape; the southern footprint is now empty
+  r.updateAreas(0.49); assert.deepEqual([near.hp, p.deathMarks, blasts().length], [1000, 0, 0]);
+  r.updateAreas(0.01); assert.deepEqual([near.hp, near.stunT, near.st.slowT], [976, 1.2, 2]);
+  assert.deepEqual(blasts().map(e => [e.x, e.z, e.r]).sort(), [[a.x - 40, a.z, 10], [b.x - 40, b.z, 10]].sort());
+  assert.equal(p.deathMarks, 2); assert.ok(!far.stunT && !human.stunT); assert.equal(human.cover, 40);
+  assert.equal(a.hp, 979); assert.equal(b.hp, 979); assert.equal(r.castM2(aim), false);
 });
 
-test('Offset Reader: a marked death breaks on its own; a death inside a break pays a death mark and cuts Datum Stake, never under the floor', () => {
+test('a marked death arms a break; its blast and each kill pay separately up to the bank cap', () => {
   const { r, p, aim, target, cast } = setup('surveyor');
-  const a = target(6, 0), n = target(7.6, 0), m = target(7, 1.6);
-  markShot(r, aim, a, cast); a.hp = 5; markShot(r, aim, a, cast);
-  assert.ok(a.dead); assert.equal(p.deathMarks, 0, 'the marked body itself died outside a break');
-  for (const e of [n, m]) assert.equal(e.stunT, 1.2);
-  r.setCd('r', 22); n.hp = 1; r.playerHit(n, 10, 'skill');
-  assert.ok(n.dead); assert.equal(p.deathMarks, 1); assert.equal(p.cd.r, 19);
-  p.cd.r = 11; m.hp = 1; r.playerHit(m, 10, 'skill'); assert.equal(p.deathMarks, 2); assert.equal(p.cd.r, 10);
-  const late = target(20, 0); late.st.breakUntil = r.time - 0.5; late.hp = 1; r.playerHit(late, 10, 'skill');
-  assert.equal(p.deathMarks, 2, 'a break window that has closed pays nothing');
-  p.deathMarks = 6; const cap = target(7, -1.6); cap.st.breakUntil = r.time + 1; cap.hp = 1; r.playerHit(cap, 10, 'skill');
-  assert.equal(p.deathMarks, 6);
+  const a = target(6), victim = target(7), survivor = target(7, 2), late = target(8, -1);
+  markShot(r, aim, a, cast); r.killEnemy(a); victim.hp = 1; r.setCd('r', 22);
+  assert.equal(p.deathMarks, 0); r.updateAreas(0.5);
+  assert.ok(victim.dead); assert.equal(p.deathMarks, 2); assert.equal(p.cd.r, 19);
+  p.cd.r = 11; r.killEnemy(survivor); assert.equal(p.deathMarks, 3); assert.equal(p.cd.r, 10);
+  r.time += 1.3; r.killEnemy(late); assert.equal(p.deathMarks, 3);
+  const extra = target(5, 2); markShot(r, aim, extra, cast); cast('m2');
+  p.deathMarks = 5; extra.hp = 1; r.updateAreas(0.5); assert.ok(extra.dead); assert.equal(p.deathMarks, 6);
 });
 
-test('Offset Reader: Datum Stake needs death marks, pulls only as many as it reaches, burns them, refunds and breaks on a tethered death, then throws the rest clear', () => {
-  const { r, p, target, cast } = setup('surveyor');
-  const out = target(30), human = target(4, -2, 'disguised');
-  p.deathMarks = 3; assert.equal(cast('r'), false, 'no hostile in reach: nothing spent'); assert.equal(p.deathMarks, 3);
-  const a = target(5), b = target(8, 3), nb = target(9, 4);
-  p.deathMarks = 0; assert.equal(cast('r'), false, 'zero death marks: no stake'); assert.equal(p.cd.r, 0);
-  p.deathMarks = 3; assert.notEqual(cast('r'), false);
-  const stake = r.areas.find((k) => k.kind === 'stake');
-  assert.equal(p.deathMarks, 0, 'three marks, three hostiles in reach'); assert.equal(p.cd.r, 22);
-  assert.deepEqual(new Set(stake.tethers), new Set([a, b, nb])); assert.ok(!out.readerTether && !human.readerTether);
-  assert.ok(a.kx < 0 && b.kz < 0, 'tethers are pulled toward the stake');
-  r.updateAreas(0.01); assert.equal(a.hp, 998); assert.equal(human.hp, human.maxHp);
-  b.hp = 1; r.updateAreas(0.25);
-  assert.ok(b.dead); assert.equal(p.deathMarks, 1, 'a tethered death refunds its mark'); assert.equal(nb.stunT, 1.2, 'and breaks around the body');
-  assert.ok(!stake.tethers.includes(b));
-  r.updateAreas(5);
-  assert.ok(!r.areas.includes(stake)); assert.ok(a.hp <= 998 - 2 - 34); assert.ok(a.kx > 0, 'thrown away from the stake');
-  assert.equal(a.readerTether, null); assert.equal(p.deathMarks, 1, 'the lift burst is not a tethered death');
-  for (const id of ['seamwright', 'surveyor']) assert.ok(compileSkills(id, { gear: { cdr: 100 }, items: { coolant: 100 } }).slots.r.params.cd >= 10);
+test('Datum Stake spends old and new marks one per target, reserves excess, and releases at 15 s', () => {
+  const { r, p, aim, target, cast } = setup('surveyor');
+  const out = target(48), human = target(3, 1, 'disguised');
+  assert.notEqual(cast('r'), false, 'can plant without a mark');
+  const stake = r.areas.find(a => a.kind === 'stake'); assert.equal(stake.life, 15);
+  p.deathMarks = 2; r.updateAreas(0.1); assert.equal(p.deathMarks, 2, 'no target to spend on');
+  const far = target(29); r.updateAreas(0.1); assert.equal(far.readerTether, stake); assert.equal(p.deathMarks, 1);
+  const a = target(5), next = target(7), waiting = target(9);
+  r.updateAreas(0.1); assert.equal(a.readerTether, stake); assert.ok(!next.readerTether); assert.equal(p.deathMarks, 0);
+  markShot(r, aim, a, cast); cast('m2'); r.updateAreas(0.5);
+  assert.equal(next.readerTether, stake, 'the active stake spent the break payout'); assert.ok(!waiting.readerTether);
+  r.killEnemy(a); assert.equal(p.deathMarks, 1, 'one refund even though both tethered and broken');
+  r.updateAreas(0.1); assert.equal(waiting.readerTether, stake); assert.equal(p.deathMarks, 0);
+  assert.ok(!out.readerTether && !human.readerTether); assert.equal(human.cover, 40);
+  assert.equal(cast('r'), false, 'cooldown cuts cannot overlap active stakes');
+  for (let i = 0; i < 140; i++) r.updateAreas(0.1);
+  assert.ok(r.areas.includes(stake)); r.updateAreas(0.2); assert.ok(!r.areas.includes(stake));
+  assert.equal(far.readerTether, null); const hp = far.hp; r.updateAreas(1); assert.equal(far.hp, hp);
+  assert.ok(Math.abs(hp - (1000 - 8 * 14.9)) < 1e-6, 'only the held portion of the 15 s window burns');
+  p.deathMarks = 1; target(4); r.updateAreas(0.5); assert.equal(p.deathMarks, 1);
   assert.equal(compileSkills('surveyor').slots.r.params.cd, 22);
+});
+
+test('Datum Stake accelerates over successive steps and pulls strong targets more weakly while burning both', () => {
+  const { r, p, cast } = setup('surveyor');
+  // Open footing so displacement measures only the pull, independent of enemy AI.
+  p.x = 250; p.z = 395; r.world.place(p);
+  const light = r.spawnEnemy('walker', 250, 387), heavy = r.spawnEnemy('titan', 250, 387);
+  const start = light.z, hp = heavy.hp; p.deathMarks = 2; cast('r');
+  assert.equal(light.z, start); assert.equal(heavy.z, start);
+  r.updateAreas(0.1); const first = light.z - start;
+  assert.ok(first > 0 && first < 0.1); assert.ok(heavy.z > start && heavy.z < light.z);
+  r.updateAreas(0.1); assert.ok(light.z - start - first > first * 2);
+  r.updateAreas(0.05); assert.equal(heavy.hp, hp - 2); r.updateAreas(0.25); assert.equal(heavy.hp, hp - 4);
+});
+
+test('Datum Stake cannot drag a hunter across the Shelter line or move one waiting there', () => {
+  const r = new Raid({ world, classId: 'surveyor' }), p = r.player;
+  p.x = 250; p.z = 404; r.world.place(p);
+  const hunter = r.spawnEnemy('walker', 250, 399.9); p.deathMarks = 1; castSkill(r, 'r', {});
+  for (let i = 0; i < 30; i++) { r.updateAreas(1 / 60); assert.notEqual(r.world.zoneAt(hunter.x, hunter.z), 0); }
+  r.updateEnemies(1 / 60); assert.equal(hunter.mode, 'shelterWait'); const edge = hunter.z;
+  for (let i = 0; i < 60; i++) { r.updateEnemies(1 / 60); r.updateAreas(1 / 60); assert.equal(hunter.z, edge); }
+  assert.ok(hunter.hp < hunter.maxHp && !hunter.dead);
 });
 
 test('reader modifications hold a second mark, widen the break, back the dash out along aim and reach farther with the stake', () => {
   const { r, p, aim, target, cast } = setup('surveyor', { secondIndex: 1, wideBreak: 1, backsight: 1, longLine: 1 });
-  const k = r.skillBuild.slots; assert.deepEqual([k.m1.params.marks, k.m2.params.radius, k.r.params.seek], [2, 4.2, 16]);
+  const k = r.skillBuild.slots; assert.deepEqual([k.m1.params.marks, k.m2.params.radius, k.r.params.seek], [2, 11, 44]);
   const a = target(6, 2), b = target(6, -2), c = target(6, 0);
   markShot(r, aim, a, cast); markShot(r, aim, b, cast); markShot(r, aim, c, cast);
   assert.deepEqual(p.readerMarks, [b, c]); assert.equal(a.st.offsetMark, false);
   cast('s'); assert.ok(p.dash.vx < 0);
   const plain = setup('surveyor'); plain.cast('s'); assert.ok(plain.p.dash.vx > 0);
-  const far = target(15, 0); p.x = r.player.x; p.deathMarks = 6; cast('r'); assert.ok(far.readerTether);
+  const far = target(43, 0); p.deathMarks = 6; cast('r'); assert.ok(far.readerTether);
 });
 
 test('every hub pattern deploys with its advertised point budget and refuses one point short', () => {

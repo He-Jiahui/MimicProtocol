@@ -52,20 +52,16 @@ export const SKILL_KITS = {
     slot('R', 'patternDouble', 'Pattern Double', 'Cut a double of yourself for 6 s, +1.5 s for each wreckage you carry (all spent). It thrusts at hostiles, sets one trap of its own and draws their fire.',
       { cd: 24, minCd: 10, life: 6, perWreck: 1.5, hp: 72, traps: 1, interval: 0.6, speed: 5.6, seek: 10, leash: 9, trapWait: 0.5 }),
   ],
-  // Offset Reader: mark, break, stake. Every number is a tuning guess. lock: how far from the
-  // cursor a dart picks its hostile; turn: how fast it steers (rad/s); marks: how many bodies
-  // hold a mark at once. window: how long after a break a death still pays; ultCut: what it
-  // takes off the R clock. seek: stake reach; leash: how close a tether is held; throw: metres
-  // the expiry knocks a tether off the stake.
+  // Offset Reader: the stake's acceleration and top speed both scale down with target strength.
   surveyor: [
     slot('M1', 'tracerIndex', 'Tracer Index', 'Fire a seeking survey dart that steers onto the hostile nearest your cursor. A hit marks it; you hold one mark, and a new mark clears the old one.',
       { interval: 0.48, range: 29, speed: 64, damage: 21, lock: 4, turn: 6, marks: 1 }),
-    slot('M2', 'offsetBreak', 'Offset Break', 'Break every mark: hostiles within 3.2 m of each are stunned for 1.2 s and slowed for 2 s. A marked hostile that dies breaks the same way. A hostile that dies inside a break pays a death mark and takes 3 s off Datum Stake.',
-      { cd: 4, radius: 3.2, stun: 1.2, slow: 2, window: 1.2, ultCut: 3, pop: 0 }),
+    slot('M2', 'offsetBreak', 'Offset Break', 'Detonate each mark after 0.5 s. The 10 m blast damages, stuns and slows hostiles. Gain one death mark per explosion, plus one for each hostile killed in its break window. Each such kill takes 3 s off Datum Stake.',
+      { cd: 1, delay: 0.5, radius: 10, stun: 1.2, slow: 2, window: 1.2, ultCut: 3, pop: 24 }),
     slot('S', 'chainStep', 'Chain Step', 'Dash 5 m in your movement direction.',
       { cd: 4, distance: 5, duration: 0.24, iframes: 0.25 }),
-    slot('R', 'datumStake', 'Datum Stake', 'Spend death marks to drive a stake here. It tethers one hostile within 12 m per mark, pays only for those it reaches and burns them for 5 s. A tethered death refunds its mark and breaks. When the stake lifts, tethers take 34 and are thrown clear.',
-      { cd: 22, minCd: 10, seek: 12, life: 5, dps: 8, leash: 1.6, burst: 34, throw: 5 }),
+    slot('R', 'datumStake', 'Datum Stake', 'Plant a stake here for 15 s. It automatically spends each available death mark to tether another hostile within 40 m. Tethers draw enemies inward and burn them; stronger enemies resist the pull. A tethered death refunds its mark and triggers a break.',
+      { cd: 22, minCd: 10, seek: 40, life: 15, dps: 8, tick: 0.25, leash: 1.6, accel: 12, maxSpeed: 8, referenceHp: 48 }),
   ],
   rifleman: [
     slot('M1', 'burstRifle', 'Burst Rifle',

@@ -3,6 +3,7 @@
 import { angleDiff, dist } from '../core/math.js';
 import { CHEST, CLASSES, ENEMIES, MELEE_UP } from './data.js';
 import { CLASS_RESOURCE } from './skill-data.js';
+import { atShelter } from './shelter.js';
 import { aimDir, clampAim, landing, dodge } from './skill-movement.js';
 
 const seam = CLASSES.seamwright.color, ink = CLASSES.surveyor.color, SEAM = CLASS_RESOURCE.seamwright;
@@ -197,11 +198,9 @@ export function tickDouble(raid, s, dt) {
 
 // ---- Offset Reader: mark, break, stake ----
 // A mark is the reader's own field (st.offsetMark), never Suppression or a Summoner Mark.
-// Only valid targets are marked, broken, tethered or thrown: a human-looking body never is.
+// Only valid targets are marked, broken, tethered: a human-looking body never is.
 const BREAK = [0.86, 0.72, 1];
 const marked = (p) => (p.readerMarks = (p.readerMarks || []).filter((e) => !e.dead && e.st.offsetMark));
-// Heavy bodies are tethered and burned but do not slide (start: bosses and Titans).
-const anchored = (e) => !!ENEMIES[e.kind]?.boss || e.kind === 'titan';
 function markBody(raid, p, e) {
   if (e.st.offsetMark || !raid.isTarget(e)) return;
   const list = marked(p), cap = raid.skillBuild.slots.m1.params.marks;
@@ -209,34 +208,38 @@ function markBody(raid, p, e) {
   while (list.length > cap) list.shift().st.offsetMark = false;
   raid.emit({ t: 'ring', x: e.x, z: e.z, r: 1.1, col: ink, k: 3 });
 }
-// A break: stun and slow every valid target around (x, z). A death inside its window pays.
-function breakAt(raid, x, z, around = null) {
-  const m = raid.skillBuild.slots.m2.params, until = raid.time + m.window;
-  raid.forRadius(x, z, m.radius, (e) => {
-    if (!raid.isTarget(e)) return;
-    e.stunT = Math.max(e.stunT || 0, m.stun); slow(e, m.slow);
-    e.st.breakUntil = Math.max(e.st.breakUntil || 0, until);
-    if (m.pop > 0) raid.playerHit(e, m.pop, 'skill', { m2: true, noProc: true, fx: x, fz: z });
-  }, around);
-  raid.emit({ t: 'explode', x, z, r: m.radius, col: BREAK, shake: 0.05 });
-  raid.sfx('pop', x, z); raid.payoff('break');
-}
 const gainDeathMark = (p) => { p.deathMarks = Math.min(CLASS_RESOURCE.surveyor.max, p.deathMarks + 1); };
-// Called from killEnemy for every death while the reader is in the field. A tethered death
-// refunds its mark; otherwise a death inside a break pays one. Either way a body pays at most
-// one mark. A death inside a break also cuts the R clock, never under the ten-second floor.
+// Lock the position and height when armed. Moving out before the fuse ends dodges the blast.
+function armBreak(raid, e, share = 1) {
+  const m = raid.skillBuild.slots.m2.params, { x, z } = e;
+  const fy = raid.aloft(e) ? e.ay : raid.bodyY(e);
+  raid.addArea({ kind: 'readerFuse', x, z, fy, r: m.radius, life: m.delay, col: BREAK, end: () => {
+    gainDeathMark(raid.player);
+    raid.forRadius(x, z, m.radius, (body) => {
+      if (!raid.isTarget(body)) return;
+      body.stunT = Math.max(body.stunT || 0, m.stun); slow(body, m.slow);
+      // Tag before damage so a lethal blast earns the additional mark too.
+      body.st.breakUntil = Math.max(body.st.breakUntil || 0, raid.time + m.window);
+      raid.playerHit(body, share * m.pop, 'skill', { m2: true, noProc: true, fx: x, fz: z });
+    }, { y: fy });
+    raid.emit({ t: 'explode', x, z, y: fy + 0.8, r: m.radius, col: BREAK, shake: 0.05 });
+    raid.sfx('pop', x, z); raid.payoff('break');
+  } });
+}
+// A break victim or tethered death pays once, even if both apply. A marked or tethered
+// body also leaves one delayed break; its guaranteed payout comes when it explodes.
 export function offsetDeath(raid, e) {
   const p = raid.player;
   if (p.classId !== 'surveyor') return;
-  const stake = e.readerTether && !e.readerTether.done ? e.readerTether : null, inBreak = e.st.breakUntil > 0 && e.st.breakUntil >= raid.time - 1e-9, wasMarked = !!e.st.offsetMark;
+  const stake = e.readerTether, inBreak = e.st.breakUntil > 0 && e.st.breakUntil >= raid.time - 1e-9, wasMarked = !!e.st.offsetMark;
   e.st.offsetMark = false; e.readerTether = null;
-  if (stake) stake.tethers = stake.tethers.filter((o) => o !== e);
+  if (stake) stake.tethers.delete(e);
   if (stake || inBreak) gainDeathMark(p);
   if (inBreak) {
     const floor = Math.max(0, (p.ultFloorUntil || 0) - raid.time);
     if (p.cd.r > floor) p.cd.r = Math.max(floor, p.cd.r - raid.skillBuild.slots.m2.params.ultCut);
   }
-  if (wasMarked || stake) breakAt(raid, e.x, e.z, raid.around(e));
+  if (wasMarked || stake) armBreak(raid, e);
 }
 
 function tracerIndex(raid, p, input, m) {
@@ -251,57 +254,66 @@ function offsetBreak(raid, p, _input, m) {
   const list = marked(p);
   if (!list.length) return false;
   p.readerMarks = [];
-  for (const e of list) { e.st.offsetMark = false; breakAt(raid, e.x, e.z, raid.around(e)); }
+  for (const e of list) { e.st.offsetMark = false; armBreak(raid, e, raid.powerMul); }
   raid.noise(p.x, p.z, 14); raid.setCd('m2', m.cd);
 }
 function chainStep(raid, p, input, m) {
   const [dx, dz] = aimDir(p);
   dodge(raid, raid.skillBuild.rules.backsight ? { mx: -dx, mz: -dz } : input, m);
 }
-// Pull a tether in toward the stake through the knockback slide (it travels about v / 9).
-function tug(e, a, m) {
-  if (anchored(e)) return;
-  const dx = a.x - e.x, dz = a.z - e.z, d = Math.hypot(dx, dz);
-  if (d <= m.leash) return;
-  const v = 9 * (d - m.leash * 0.6);
-  e.kx = dx / d * v; e.kz = dz / d * v;
-}
-function datumStake(raid, p, _input, m) {
-  if (!(p.deathMarks > 0)) return false;
+// Reserve marks until there is a distinct target for each. Re-scan from the planted stake,
+// so unspent marks can catch later arrivals and new marks can join an ongoing pull.
+function recruit(raid, p, stake, m) {
+  if (!p.deathMarks) return;
   const near = [];
-  raid.forRadius(p.x, p.z, m.seek, (e) => { if (raid.isTarget(e) && !e.readerTether && raid.sameLevel(e, p)) near.push(e); });
-  if (!near.length) return false;
-  near.sort((a, b) => dist(a.x, a.z, p.x, p.z) - dist(b.x, b.z, p.x, p.z));
-  const pulled = near.slice(0, p.deathMarks);
-  p.deathMarks -= pulled.length;
-  const stake = raid.addArea({ kind: 'stake', ...point(raid, p), r: m.leash, life: m.life, col: ink, tethers: pulled,
-    onPulse: (a) => {
-      for (const e of [...a.tethers]) {
-        if (e.dead) continue;
-        raid.playerHit(e, m.dps * 0.25, 'dot');
-        if (!e.dead) tug(e, a, m);
-      }
-    },
-    // On expiry the stake lets go first, so the burst is not a tethered death.
-    end: () => {
-      stake.done = true;
-      const held = stake.tethers; stake.tethers = [];
-      for (const e of held) {
-        if (e.readerTether === stake) e.readerTether = null;
-        if (e.dead) continue;
-        raid.playerHit(e, m.burst, 'skill', { noProc: true, fx: stake.x, fz: stake.z });
-        if (e.dead || anchored(e)) continue;
-        const dx = e.x - stake.x, dz = e.z - stake.z, l = Math.hypot(dx, dz);
-        const [ux, uz] = l > 1e-3 ? [dx / l, dz / l] : [Math.cos(p.face), Math.sin(p.face)];
-        e.kx = ux * 9 * m.throw; e.kz = uz * 9 * m.throw;
-      }
-      raid.emit({ t: 'explode', x: stake.x, z: stake.z, r: m.leash * 2, col: ink, shake: 0.12 });
-      raid.sfx('pop', stake.x, stake.z);
-    } });
-  for (const e of pulled) {
-    e.readerTether = stake; tug(e, stake, m);
+  raid.forRadius(stake.x, stake.z, m.seek, (e) => {
+    if (raid.isTarget(e) && !e.readerTether && raid.sameLevel(e, stake)) near.push(e);
+  }, { y: stake.fy });
+  const range = (e) => dist(e.x, e.z, stake.x, stake.z);
+  near.sort((a, b) => range(a) - range(b) || a.id - b.id);
+  for (const e of near.slice(0, p.deathMarks)) {
+    // A standard Husk gets full acceleration; even a boss has a nonzero response.
+    const strength = 2 / (1 + Math.sqrt(e.maxHp / m.referenceHp));
+    stake.tethers.set(e, { strength, speed: 0, burn: 0 });
+    p.deathMarks--; e.readerTether = stake;
     raid.emit({ t: 'beam', cast: 'chain', x: stake.x, y: stake.fy + CHEST, z: stake.z, x2: e.x, y2: raid.aimHeightOf(e), z2: e.z, col: ink, life: 0.25, w: 0.12, k: 5 });
   }
+}
+function pull(raid, stake, e, line, m, dt) {
+  const dx = stake.x - e.x, dz = stake.z - e.z, d = Math.hypot(dx, dz);
+  // Shelter owns approach/wait movement. Revealing bodies get their ground movement
+  // on becoming hunters, when stepEnemy applies the same boundary as pursuit.
+  if (d <= m.leash || atShelter(e) || (raid.mode === 'raid' && e.state !== 'hunt' && e.state !== 'boss')) {
+    line.speed = 0; return;
+  }
+  const accel = m.accel * line.strength, top = m.maxSpeed * line.strength;
+  const ramp = Math.min(dt, (top - line.speed) / accel);
+  const travel = Math.min(d - m.leash, line.speed * ramp + 0.5 * accel * ramp * ramp + top * (dt - ramp));
+  line.speed = Math.min(top, line.speed + accel * dt);
+  if (raid.aloft(e)) raid.moveFlier(e, dx / d, dz / d, travel / dt, dt);
+  else raid.stepEnemy(e, dx / d * travel, dz / d * travel);
+}
+function datumStake(raid, p, _input, m) {
+  if (raid.areas.some((a) => a.kind === 'stake')) return false;
+  const stake = raid.addArea({ kind: 'stake', ...point(raid, p), r: m.leash, life: m.life, col: ink, tethers: new Map(),
+    step: (a, dt) => {
+      const active = Math.min(dt, a.life - (a.t - dt));
+      if (active <= 0) return;
+      recruit(raid, p, a, m);
+      for (const [e, line] of a.tethers) {
+        if (!raid.isTarget(e)) { e.readerTether = null; a.tethers.delete(e); continue; }
+        pull(raid, a, e, line, m, active);
+        line.burn += active;
+        if (line.burn >= m.tick - 1e-9 || a.t >= a.life) {
+          raid.playerHit(e, m.dps * line.burn, 'dot'); line.burn = 0;
+        }
+      }
+    },
+    end: () => {
+      for (const e of stake.tethers.keys()) e.readerTether = null;
+      stake.tethers.clear();
+    } });
+  recruit(raid, p, stake, m);
   raid.sfx('ult'); raid.setCd('r', m.cd);
 }
 export const fieldSkills = { seamThrust, fuseTack, slipStep, patternDouble, tracerIndex, offsetBreak, chainStep, datumStake };
