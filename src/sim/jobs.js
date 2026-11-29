@@ -516,7 +516,16 @@ function radioSite(raid, j) {
   const c = raid.world.containers[j.radio], st = c && raid.cont[c.id];
   if (st && (!st.opened || st.items?.some((i) => i.name === 'Dispatch Radio'))) return c;
   // Cargo left on the ground by the operator is a known pickup, even after leaving the ramp.
-  return raid.pickups.find((k) => k.item?.uid === `radio-job${j.id}`);
+  return raid.pickups.find((k) => k.item?.uid === `radio-job${raid.districtStep}:${j.id}`);
+}
+// The concierge discloses the tower and floor, not a cabinet. Use the floor's public
+// anchor until the operator actually opens the cabinet or sets the box down.
+function boxSite(raid, j) {
+  if (j.state !== 'active' || j.delivered || raid.player.inv.some(i => i.name === 'Float Box')) return null;
+  const c = raid.world.containers[j.box], st = raid.cont[c.id];
+  if (!st.opened) return raid.world.towers[j.tower].layers[c.storey].anchor;
+  if (st.items?.some(i => i.name === 'Float Box')) return c;
+  return raid.pickups.find(k => k.item?.uid === `float-job${raid.districtStep}:${j.id}`);
 }
 export function jobTargets(raid) {
   const out = [];
@@ -525,8 +534,12 @@ export function jobTargets(raid) {
     const site = { kind: 'job', id: j.id, x: j.x, z: j.z, reach: 3, los: false, label: message('{name}, {ref}', { name: message(j.name), ref: raid.world.refAt(j.x, j.z) }) };
     out.push(site);
     if (j.kind === 'relay' && raid.world.extractions[1]) site.linkTo = `extract:${raid.world.extractions[1].id}`;
-    const part = (kind, pos, name, reach) => out.push({ kind, id: j.id, x: pos.x, z: pos.z, reach, los: false, label: message('{name}, {ref}', { name: message(name), ref: raid.world.refAt(pos.x, pos.z) }), linkTo: `job:${j.id}` });
+    const part = (kind, pos, name, reach) => out.push({ kind, id: j.id, x: pos.x, z: pos.z, reach, los: false, label: message('{name}, {ref}', { name: typeof name === 'string' ? message(name) : name, ref: raid.world.refAt(pos.x, pos.z) }), linkTo: `job:${j.id}` });
     if (j.state !== 'active') continue;
+    if (j.kind === 'stack') {
+      const box = boxSite(raid, j);
+      if (box) part('jobbox', box, message('Desk: the float box is at +{m} m', { m: raid.world.containers[j.box].level }), 2);
+    }
     if (j.kind === 'escort') part('jobshelter', raid.world.insertion, 'Shelter', 15);
     if (j.kind === 'van') {
       if (!j.cleared) part('jobramp', rampSite(j), 'Loading ramp', 4);
@@ -539,6 +552,7 @@ export function jobTargets(raid) {
 export function jobTargetOn(raid, T) {
   const j = raid.jobs?.list[T.id];
   if (!j || j.state === 'hidden' || j.state === 'failed') return false;
+  if (T.kind === 'jobbox') { const site = boxSite(raid, j); return !!site && T.x === site.x && T.z === site.z; }
   if (T.kind === 'jobradio') { const site = radioSite(raid, j); return !!site && T.x === site.x && T.z === site.z; }
   if (T.kind === 'jobramp') return j.state === 'active' && !j.cleared;
   if (T.kind === 'jobshelter') return j.state === 'active';

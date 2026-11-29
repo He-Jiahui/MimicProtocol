@@ -3,6 +3,8 @@ import { landmarkTargets } from '../sim/landmarks.js';
 import { markerVisible } from './map-filters.js';
 import { markerStyle, drawSymbol } from './map-symbols.js';
 import { siteTimers } from './site-timers.js';
+import { visibleLinks, linkColors } from './map-links.js';
+export { visibleLinks } from './map-links.js';
 import { t } from '../i18n/index.js';
 
 // Followed routes and the current Command broadcast are known. No link lookup may manufacture
@@ -10,6 +12,16 @@ import { t } from '../i18n/index.js';
 export function knownSites(raid) {
   const sites = routeTargets(raid), comm = commTarget(raid);
   if (comm) sites.push(comm);
+  if (comm && raid.comms.active.step > 0) {
+    const pickup = raid.comms.active.steps[0]; // disclosed during the previous step
+    sites.push({ ...pickup, kind: 'packet', key: `packet:${pickup.id}`, label: 'Packet recovered', linkTo: comm.key });
+  }
+  // A fully worked spindle no longer offers an interaction, but its recovered fitting
+  // still belongs at the gate. Keep its disclosed origin until the gate opens.
+  if (raid.nest && !raid.nest.opened) for (const station of raid.nest.sites) {
+    if (station.taken && !station.carriedIn && station.bearing !== null) sites.push({ key: `fitting:${station.id}`, kind: 'fitting', id: station.id,
+      x: station.x, z: station.z, label: station.item, linkTo: `boss:${raid.nest.gate.id}` });
+  }
   for (const o of sites.slice()) {
     if (o.kind !== 'door' || !raid.keys.has(o.id) || raid.keySource.get(o.id) === 'bought') continue;
     const c = raid.world.containers[raid.world.doors[o.id].key];
@@ -20,22 +32,6 @@ export function knownSites(raid) {
   sites.push(...landmarkTargets(raid));
   return sites;
 }
-// Draw relationships between disclosed sites. An unpaired fitting, gate or mission gets
-// a bearing from the operator; a missing key endpoint never becomes a drawer location.
-export function visibleLinks(sites, operator) {
-  const byKey = new Map(sites.map(s => [s.key, s]));
-  const gate = sites.find(s => s.kind === 'boss');
-  const links = [], paired = new Set();
-  for (const s of sites) {
-    const other = s.kind === 'spindle' ? gate : byKey.get(s.linkTo);
-    if (other) { links.push([s, other]); paired.add(s); paired.add(other); }
-  }
-  if (operator) for (const s of sites) {
-    if (!paired.has(s) && (['boss', 'spindle', 'event', 'lead', 'foundkey'].includes(s.kind) || s.kind.startsWith('job'))) links.push([operator, s]);
-  }
-  return links;
-}
-
 // Shift a crowded symbol just far enough to clear the player and nearby pins. A fine
 // stem preserves its real location. Use the rendered centers for both hits and links.
 function place(m, placed, size, full) {
@@ -95,8 +91,51 @@ function nameLandmarks(ctx, marks, size) {
     ctx.fillStyle = '#e6d6ff'; ctx.fillText(text, spot[0], spot[1] + h / 2);
   }
 }
+// Place each caption on its dash, trying other points along the segment before
+// accepting a collision. Clip the candidate interval to the radar as well: a
+// link entering the scope can be read even when its midpoint is off screen.
+function drawLinkLines(ctx, links, unit, size, full, placed) {
+  const labels = [], taken = placed.map(m => [m.px, m.py, m.radius, m.radius]);
+  const overlaps = (x, y, w, h) => taken.reduce((n, [cx, cy, cw, ch]) =>
+    n + Math.max(0, Math.min(w, cw, (w + cw - Math.abs(x - cx)) / 2)) * Math.max(0, Math.min(h, ch, (h + ch - Math.abs(y - cy)) / 2)), 0);
+  ctx.font = `600 ${Math.max(9, Math.round(10 * unit))}px system-ui, sans-serif`;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (const [a, b, label, kind] of links) {
+    const dx = b.px - a.px, dy = b.py - a.py, len = Math.hypot(dx, dy);
+    if (!len) continue;
+    const k = Math.min(5 * unit / len, 0.2), color = linkColors[kind];
+    // Offset from the walk so the two lines can share a destination.
+    const x = a.px + dy * k, y = a.py - dx * k;
+    ctx.setLineDash([4.5 * unit, 3 * unit]);
+    for (const [width, ink] of [[3.2, '#142026'], [1.7, color]]) {
+      ctx.lineWidth = width * unit; ctx.strokeStyle = ink;
+      ctx.beginPath(); ctx.moveTo(a.px, a.py); ctx.lineTo(x + dx * k, y + dy * k);
+      ctx.lineTo(x + dx * (1 - k), y + dy * (1 - k)); ctx.lineTo(b.px, b.py); ctx.stroke();
+    }
+    const text = t(label), w = ctx.measureText(text).width + 6 * unit, h = 13 * unit;
+    let lo = k, hi = 1 - k;
+    for (const [start, d, inset] of [[x, dx, w / 2], [y, dy, h / 2]]) {
+      if (!d) { if (start < inset || start > size - inset) hi = -1; continue; }
+      const l = (inset - start) / d, r = (size - inset - start) / d;
+      lo = Math.max(lo, Math.min(l, r)); hi = Math.min(hi, Math.max(l, r));
+    }
+    // Short edge beside a border: anchor the caption to that edge inside the frame.
+    if (full && lo > hi) lo = hi = 0.5;
+    let best, score = Infinity;
+    if (lo <= hi) for (const f of [0.5, 0.35, 0.65, 0.2, 0.8, 0.05, 0.95]) {
+      const at = lo + f * (hi - lo), cx = Math.max(w / 2, Math.min(size - w / 2, x + dx * at)), cy = Math.max(h / 2, Math.min(size - h / 2, y + dy * at));
+      if (!full && Math.hypot(Math.abs(cx - size / 2) + w / 2, Math.abs(cy - size / 2) + h / 2) > size / 2) continue;
+      const cost = overlaps(cx, cy, w / 2, h / 2);
+      if (cost < score) { best = { text, x: cx, y: cy, w, h, color }; score = cost; }
+      if (!cost) break;
+    }
+    if (best) { labels.push(best); taken.push([best.x, best.y, w / 2, h / 2]); }
+  }
+  ctx.setLineDash([]);
+  return labels;
+}
 // reserved: base-map marks a pin should not cover (a tower's storey count).
-export function drawSites(ctx, raid, X, Z, size, full, scale, playerSize, reserved = [], hidden, drawRoutes) {
+export function drawSites(ctx, raid, X, Z, size, full, scale, playerSize, reserved = [], hidden, drawRoutes, focusKey) {
   const unit = siteUnit(full, scale);
   const marks = knownSites(raid).filter((site) => !site.base && markerVisible(site.kind, hidden)).map((site) => {
     const clocks = siteTimers(raid, site.kind, site.id), x0 = X(site.x), y0 = Z(site.z);
@@ -110,23 +149,13 @@ export function drawSites(ctx, raid, X, Z, size, full, scale, playerSize, reserv
   ctx.save();
   ctx.strokeStyle = '#b8c7cd'; ctx.lineWidth = unit;
   for (const m of visible) if (m.x0 !== m.px || m.y0 !== m.py) segment(ctx, m.x0, m.y0, m.px, m.py);
-  ctx.setLineDash([4.5 * unit, 3 * unit]);
-  for (const [a, b] of visibleLinks(marks, placed[0])) {
-    const dx = b.px - a.px, dy = b.py - a.py, length = Math.hypot(dx, dy);
-    if (!length) continue;
-    // Tuning guesses: offset the bearing on the opposite side from pin walks. Bring
-    // both ends into the symbol so coincident walks still show the relationship.
-    const k = Math.min(5 * unit / length, 0.2);
-    for (const [width, color] of [[3.2, '#142026'], [1.7, '#fff1b6']]) {
-      ctx.lineWidth = width * unit; ctx.strokeStyle = color;
-      ctx.beginPath(); ctx.moveTo(a.px, a.py);
-      ctx.lineTo(a.px + (dx + dy) * k, a.py + (dy - dx) * k);
-      ctx.lineTo(b.px + (dy - dx) * k, b.py - (dx + dy) * k);
-      ctx.lineTo(b.px, b.py); ctx.stroke();
-    }
-  }
-  ctx.setLineDash([]);
+  const links = hidden?.has('links') ? [] : visibleLinks(raid, marks, placed[0]);
+  const labels = drawLinkLines(ctx, focusKey ? links.filter(([a, b]) => a.key === focusKey || b.key === focusKey) : links, unit, size, full, placed);
   drawRoutes?.();
+  for (const { text, x, y, w, h, color } of labels) {
+    ctx.fillStyle = '#09151def'; ctx.fillRect(x - w / 2, y - h / 2, w, h);
+    ctx.fillStyle = color; ctx.fillText(text, x, y);
+  }
   for (const m of visible) m.clocks.forEach((clock, i) => {
     const radius = (10 + i * 4) * unit;
     for (const [fraction, width, color] of [[1, 3.7, '#0c1a22'], [1, 1.6, '#51646c'], [clock.fraction, 2.3, clock.color]]) {
@@ -154,7 +183,7 @@ export function hitSite(marks, x, y, padding) {
 // metres. Returns what happened, for the map screen to show.
 export function pickSite(raid, marks, x, y, padding, world) {
   const hit = hitSite(marks, x, y, padding);
-  if (hit) return { target: setRoute(raid, { key: hit.kind === 'foundkey' ? hit.linkTo : hit.key }) };
+  if (hit) return { target: setRoute(raid, { key: ['packet', 'foundkey', 'fitting'].includes(hit.kind) ? hit.linkTo : hit.key }) };
   const at = world(x, y), pin = placePin(raid, at.x, at.z);
   return pin.refused ? { refused: pin.refused } : { pin, target: raid.route.target };
 }

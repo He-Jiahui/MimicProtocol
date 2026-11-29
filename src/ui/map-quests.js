@@ -1,8 +1,8 @@
 import { t } from '../i18n/index.js';
 import { jobLines } from '../sim/jobs.js';
 import { eventLines } from '../sim/events.js';
-import { orderLines } from '../sim/contracts.js';
-import { commTarget } from '../sim/route.js';
+import { fieldContractAt } from './map-links.js';
+import { commTarget, routeTargets } from '../sim/route.js';
 
 export const inputHint = (hint, touch) => touch && hint?.touch ? t(hint.touch, hint.values) : t(hint);
 
@@ -14,12 +14,39 @@ export function questSummary(raid, touch) {
     `<div class="c${c.have >= c.need ? ' done' : ''}"><span>${c.stars ? '★★★ ' : ''}${t(c.label)}</span><span>${c.have}/${c.need}</span></div>`).join('') };
 }
 
-export function mapQuestHTML(raid, touch) {
-  const { title, objective, contracts } = questSummary(raid, touch);
-  const row = (name, detail) => `<div class="c"><span>${t(name)}</span><span>${detail}</span></div>`;
-  const orders = orderLines(raid).map(o => row(o.title, `${o.have}/${o.need}`));
-  const missions = [...jobLines(raid), ...eventLines(raid)].map(m => row(m.name, t(m.line)));
+// Follow controls use keys from the visible list. Unlocated contracts keep their
+// progress row, but never guess a site or re-enable a marker the operator hid.
+export function mapQuestHTML(raid, touch, sites = [...routeTargets(raid), ...[commTarget(raid)].filter(Boolean)]) {
+  const cur = raid.route?.target?.key;
+  const row = (name, detail, site, done = false) => {
+    const body = `<strong>${t(name)}</strong><small>${detail}</small>`;
+    return site ? `<button class="questRow" data-site="${site.key}" aria-pressed="${cur === site.key}">${body}<span>${t(cur === site.key ? 'Following' : 'Follow site')} →</span></button>`
+      : `<div class="questRow${done ? ' done' : ''}">${body}</div>`;
+  };
+  const heading = key => `<h4>${t(key)}</h4>`, sections = [];
+  if (raid.script?.objective?.()) {
+    const { title, objective } = questSummary(raid, touch);
+    const site = sites.find(s => s.kind === 'training' || (!raid.script.blockExtract && s.kind === 'extract'));
+    sections.push(heading(title), objective);
+    if (site) sections.push(row(site.label, '', site));
+  } else if (raid.contracts.length) {
+    sections.push(heading('CONTRACTS'), ...raid.contracts.map(c => row(c.label,
+      `${c.have}/${c.need}`, c.have < c.need && sites.find(s => fieldContractAt(raid, s) === c.id), c.have >= c.need)));
+  }
+  const lair = sites.find(s => s.kind === 'boss');
+  const fitting = sites.find(s => s.kind === 'spindle');
+  if (raid.nest && !raid.nest.opened && (lair || fitting)) {
+    sections.push(heading('Lair gate and fittings'));
+    const n = raid.nest.fittings.size, b = raid.nest.sites.filter(s => s.bearing !== null).length;
+    if (fitting && n < 3) sections.push(row(fitting.label, '', fitting));
+    if (lair) sections.push(row(lair.label, t(n === 3 ? 'Seat the fittings: Threefold Return' : '{items}/3 fittings · {rays}/3 bearings', { items: n, rays: b }), lair));
+  }
+  const missions = jobLines(raid);
+  if (missions.length) sections.push(heading('Field jobs'), ...missions.map(j => row(j.name, t(j.line), sites.find(s => s.linkTo === `job:${j.id}`) || sites.find(s => s.key === `job:${j.id}`), j.state === 'done')));
+  const running = new Map(eventLines(raid).map(e => [e.id, e.line]));
+  const events = raid.evts?.list.filter(e => e.state === 'known' || running.has(e.id)) || [];
+  if (events.length) sections.push(heading('Events'), ...events.map(e => row(e.name, t(running.get(e.id) || 'Discovered'), sites.find(s => s.key === `event:${e.id}`))));
   const step = commTarget(raid);
-  const rows = [objective, contracts, ...orders, ...missions, step && row(step.label, t('Burst comm'))].filter(Boolean);
-  return `<h3>${title}</h3>${rows.join('') || t('No active objectives.')}`;
+  if (step) sections.push(heading('Burst comm'), row(step.label, t('Burst comm'), sites.find(s => s.key === step.key)));
+  return sections.join('') || t('No active objectives.');
 }

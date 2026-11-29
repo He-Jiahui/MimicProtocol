@@ -419,7 +419,7 @@ const game = {
         if (raid.driving && !choosing && !this.hud.mapOpen && !this.hud.invOpen && input.take('KeyR')) toggleAutodrive(raid);
         if (this.hud.invOpen && input.take('KeyR')) this.hud.bag.action('rotate');
         // Route guidance: G follows the next known activity, X puts the route away.
-        if (input.take('KeyG')) cycleRoute(raid);
+        if (input.take('KeyG')) cycleRoute(raid, this.hud.mapOpen ? this.hud.routeList : undefined);
         if (input.take('KeyX') && raid.route && raid.route.target) setRoute(raid, null);
       }
       const blocked = this.paused || this.hud.mapOpen || this.hud.invOpen || raid.choice || raid.over;

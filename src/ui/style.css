@@ -907,24 +907,43 @@ html:not(.touchUI) .mission :is(#questPanel, #links, #routeChip) { position: sta
 .touchUI #stall button { min-height: 44px; }
 @media (prefers-reduced-motion: reduce) { #stall { transition: none; } }
 
-/* Tuning guesses for filter spacing in the map panel. */
-#markerOptions { margin: 8px auto; font-size: 13px; }
-#markerOptions summary, #markerFilters label { cursor: pointer; }
-#markerFilters { display: flex; flex-wrap: wrap; gap: 4px 12px; }
-#markerFilters label { display: inline-flex; align-items: center; }
-
-/* Tuning guesses for the landscape map: reserve a readable right rail at every size. */
+/* District map: filters stay above the plot; the objective log scrolls independently. */
 #mapModal .modalBox { width: min(96vw, 1100px); min-width: 0; }
-.mapSheet { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); gap: clamp(8px, 2vw, 24px); align-items: start; }
-.mapPlot { min-width: 0; }
-#mapModal #bigMap { width: min(100%, 68dvh, 640px); height: auto; aspect-ratio: 1; }
-.mapSidebar { min-width: 0; max-height: 75dvh; overflow: auto; overscroll-behavior: contain; padding: 0 8px; border-left: 1px solid var(--edge); }
-.mapSidebar .mapContracts { margin-top: 14px; border-left: 0; padding-left: 0; }
-#mapQuests { font-size: 13px; line-height: 1.4; }
-#mapQuests h3 { margin: 0 0 6px; font: 600 12px var(--mono); color: var(--edge-hi); }
-#mapQuests .c { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; border-bottom: 1px solid var(--edge); }
-#mapQuests .c span:last-child { text-align: right; color: var(--dim); }
-#mapQuests .done { color: var(--green); }
+#mapModal h2 { margin-bottom: 5px; }
+#mapModal summary { cursor: pointer; font: 600 12px var(--mono); color: var(--edge-hi); padding: 8px 0; }
+.mapFilterBar { min-width: 0; margin: 0 0 10px; padding: 4px 8px; border: 1px solid var(--edge); }
+.mapFilterBar legend, #questHeading { color: var(--edge-hi); font: 600 14px var(--display); letter-spacing: .05em; }
+#markerFilters { display: flex; flex-wrap: wrap; gap: 4px; overflow-y: auto; max-height: 112px; overscroll-behavior: contain; }
+#markerFilters label { display: inline-flex; align-items: center; gap: 4px; padding: 3px 7px; min-height: 28px; cursor: pointer; border: 1px solid var(--edge); font: 12px var(--mono); }
+#markerFilters input { accent-color: var(--edge-hi); margin: 0; }
+.mapSheet { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); gap: clamp(6px, 1vw, 14px); align-items: start; }
+.mapPlot { min-width: 0; text-align: center; }
+.mapViewport { overflow: auto; max-height: 61dvh; overscroll-behavior: contain; }
+#mapModal #bigMap { width: min(100%, 61dvh, 640px); height: auto; aspect-ratio: 1; }
+#mapModal .zoomed #bigMap { width: 800px; max-width: none; }
+#mapFocusLinks[aria-pressed=true] { border-color: var(--edge-hi); color: var(--edge-hi); }
+#mapZoom, #mapFocusLinks { margin-top: 4px; padding: 5px 10px; font-size: 12px; }
+.mapSidebar { min-width: 0; max-height: 69dvh; overflow: auto; overscroll-behavior: contain; padding: 0 7px; border-left: 1px solid var(--edge); overflow-wrap: anywhere; }
+#questHeading { position: sticky; top: 0; z-index: 1; background: #101d26; margin: 0; padding: 8px 4px; }
+.mapSidebar .mapContracts { margin: 12px 0; border-left: 0; padding-left: 0; }
+#mapQuests { font-size: 13px; }
+#mapConnections ul { padding-inline-start: 18px; margin: 0; font: 12px/1.5 var(--mono); }
+#mapConnections h4, #mapQuests h4 { margin: 10px 0 4px; font: 600 11px var(--mono); color: var(--edge-hi); }
+.questRow { display: grid; gap: 2px; width: 100%; text-align: left; padding: 5px 6px; border-bottom: 1px solid var(--edge); font: 13px/1.3 var(--mono); text-transform: none; letter-spacing: 0; }
+.questRow small { color: var(--dim); }
+.questRow span, .questRow[aria-pressed=true], #mapQuests .done { color: var(--green); }
+@media (max-width: 600px) {
+  #mapModal .modalBox { padding: 8px; width: 100%; }
+  .mapFilterBar { padding: 3px; }
+  #markerFilters { max-height: 70px; }
+  #markerFilters label { min-height: 32px; }
+  .mapSidebar { padding: 0 4px; }
+}
+@media (max-height: 540px) {
+  #markerFilters { max-height: 36px; }
+  .mapViewport, .mapSidebar { max-height: 54dvh; }
+  #mapModal .mapViewport:not(.zoomed) #bigMap { width: min(100%, 54dvh); }
+}
 
 /* Tuning guess for the pin-route legend stroke. */
 #mapLegend i.pinWalk { border-top: 2px dotted #e2ebef; }
