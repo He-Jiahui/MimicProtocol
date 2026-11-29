@@ -1,11 +1,18 @@
-import { angleDiff, dist } from '../core/math.js';
+import { angleDiff, dist, dist2, project } from '../core/math.js';
 import { MELEE_UP, LOW_TOP } from './data.js';
 import { clearRoute } from './skill-movement.js';
 
 const pink = [1, 0.35, 0.5];
 const distance = (a,b) => dist(a.x,a.z,b.x,b.z);
 const visible = (raid,p,e) => raid.world.raycast(p.x,p.z,e.x,e.z,raid.bodyY(p)+1,raid.aimHeightOf(e),true,LOW_TOP) >= 1;
-const reachable = (raid,p,e,k) => raid.isTarget(e) && distance(p,e) <= k.range && raid.inReachY(e,raid.bodyY(p),MELEE_UP) && visible(raid,p,e);
+function reachable(raid,p,e,k,firstView) {
+  if (!raid.isTarget(e) || !raid.inReachY(e,raid.bodyY(p),MELEE_UP)) return false;
+  if (firstView) {
+    const [x,y,w] = project(firstView,e.x,raid.aimHeightOf(e),e.z,[]);
+    if (!(w > 0 && Math.abs(x) <= 1 && Math.abs(y) <= 1)) return false;
+  } else if (distance(p,e) > k.range) return false;
+  return visible(raid,p,e);
+}
 // Use the target's front, not a return point saved at cast. Repeated visits must change footing.
 function foothold(raid,p,e) {
   const r = e.r + p.r + 0.12;
@@ -19,13 +26,15 @@ function foothold(raid,p,e) {
 function firstTarget(raid,p,input,k) {
   const dx = input.aimX-p.x, dz = input.aimZ-p.z, l = Math.hypot(dx,dz);
   if (!l) return null;
+  const bearing = Math.atan2(dz,dx);
   const hits = raid.enemies.filter(e => {
-    if (e.dead || e.untargetable || !raid.inReachY(e,raid.bodyY(p),MELEE_UP)) return false;
-    const x = e.x-p.x, z = e.z-p.z, along = (x*dx+z*dz)/l;
-    return along >= 0 && distance(p,e) <= k.range && Math.abs(x*dz-z*dx)/l <= e.r && visible(raid,p,e);
-  }).sort((a,b) => distance(p,a)-distance(p,b));
-  const e = hits[0];
-  return e && raid.isTarget(e) && foothold(raid,p,e) ? e : null;
+    const x = e.x-p.x, z = e.z-p.z;
+    return raid.isTarget(e) && x*dx+z*dz > 0 && Math.abs(angleDiff(bearing,Math.atan2(z,x))) <= k.halfArc;
+  });
+  const cursor = e => dist2(e.x,e.z,input.aimX,input.aimZ);
+  const perp = e => Math.abs((e.x-p.x)*dz-(e.z-p.z)*dx)/l;
+  hits.sort((a,b) => cursor(a)-cursor(b) || perp(a)-perp(b) || distance(p,a)-distance(p,b));
+  return hits.find(e => reachable(raid,p,e,k,input.vp) && foothold(raid,p,e));
 }
 function nextTarget(raid,p,c) {
   const heading = e => Math.abs(angleDiff(p.face, Math.atan2(e.z-p.z,e.x-p.x)));
@@ -43,6 +52,8 @@ export function latchcut(raid,p,input,k) {
   const target = firstTarget(raid,p,input,k);
   if (!target) return false;
   const c = p.chain = { k, left: Math.floor(p.momentum/k.cost), visits:new Map(), landings:0, echo:raid.asp.has('twinned') && p.momentum >= 100 };
+  // Keep the cast frame for the first cue as the camera follows the leap.
+  c.firstView = input.vp?.slice();
   cue(raid,c,target);
 }
 function pulse(raid,p,k) {
@@ -90,7 +101,7 @@ export function tickBlade(raid,p) {
     const next = nextTarget(raid,p,c);
     if (next) cue(raid,c,next); else p.chain = null;
   } else if (c?.target) {
-    const e = c.target, site = reachable(raid,c.from,e,c.k) && foothold(raid,c.from,e);
+    const e = c.target, site = reachable(raid,c.from,e,c.k,c.landings ? null : c.firstView) && foothold(raid,c.from,e);
     if (!site || p.momentum < c.k.cost) {
       // Return to the last paid footprint. A body moving or dying mid-leap cannot buy a slash.
       if (raid.world.circleFree(c.from.x,c.from.z,p.r)) { p.x=c.from.x; p.z=c.from.z; raid.world.place(p); }
