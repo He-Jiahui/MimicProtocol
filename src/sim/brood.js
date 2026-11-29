@@ -78,7 +78,7 @@ export function castRush(raid, B) {
   const token = B.token, lead = raid.warn(1.2), lane = { x: e.x, z: e.z, ux, uz, len, hw: 1.8 };
   B.rush = { lane, lead, t: 0, token, hit: false }; B.busy = lead + len / 18 + 0.6;
   e.face = a; e.windupT = e.windupMax = lead;
-  raid.addArea({ kind: 'tele', x: e.x, z: e.z, r: len, life: lead, col: AMBER, lane, encounter: B, cancel: () => B.token !== token }); raid.sfx('charge', e.x, e.z);
+  raid.addArea({ kind: 'tele', owner: 'enemy', x: e.x, z: e.z, r: len, life: lead, col: AMBER, lane, encounter: B, cancel: () => B.token !== token }); raid.sfx('charge', e.x, e.z);
   return true;
 }
 function rushTick(raid, B, dt) {

@@ -1136,7 +1136,7 @@ export class Raid {
 
   // Telegraphed enemy area attack: a warning ring, then damage if the player is inside.
   enemyBlast(x, z, r, delay, dmg, col = [1, 0.15, 0.1], o = {}) {
-    const a = this.addArea({ kind: 'tele', cast: o.cast, x, z, r, life: delay, col, cancel: o.cancel, encounter: o.encounter, half: o.half || 0, angle: o.angle || 0 });
+    const a = this.addArea({ kind: 'tele', owner: 'enemy', cast: o.cast, x, z, r, life: delay, col, cancel: o.cancel, encounter: o.encounter, half: o.half || 0, angle: o.angle || 0 });
     a.end = () => {
       if ((o.encounter && (this.boss !== o.encounter || !o.encounter.active)) || (o.cancel && o.cancel())) return;
       const p = this.player;

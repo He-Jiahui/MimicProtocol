@@ -1,3 +1,4 @@
+import { drawSkillRange } from './skill-range.js';
 import { CAST } from './cast-shapes.js';
 import { drawShearwake, shearwakePose } from './shearwake.js';
 import { drawCastArea, drawEncounterCast, drawOperatorCast, drawPostCast, drawSkillShot, drawBeamCast, drawEnemyCast } from './skill-effects.js';
@@ -866,7 +867,10 @@ export class Scene {
     // blinks amber in its hand, or a faint ring of disturbance spreads 9 m round it.
     const lure = !fleeing && !fall ? e.lurker : null, beckon = lure === 'assimilate' && !e.taken, brace = e.tellT > 0, thief = lure === 'thief';
     const umbrella = L % 3 === 0 && !fleeing && !fall && !beckon && !brace && !thief && !e.uniform;
-    if (lure === 'aura' && e.outlineT > 0) this.ring(e.x, e.z, LURK.aura, [0.55, 0.45, 1], 1, 0.977, 0.025);
+    if (lure === 'aura' && e.outlineT > 0) {
+      drawSkillRange(this, 'enemy', { x: e.x, z: e.z, r: LURK.aura });
+      this.ring(e.x, e.z, LURK.aura, [0.55, 0.45, 1], 1, 0.977, 0.025);
+    }
     if (this.people) {
       const batch = this.people, named = e.outfit ? batch.meta.models.findIndex(m => m.name === e.outfit) : -1;
       const index = named < 0 ? batch.choose(L, female) : named, model = batch.meta.models[index], n = batch.counts[index];
@@ -2230,11 +2234,14 @@ export class Scene {
     if (p.classId === 'summoner' && raid.mode !== 'hub' && raid.skillBuild && Number.isFinite(input.aimX + input.aimZ)) {
       const site = sentrySite(raid,input), wing = activeWing(raid);
       if (site) {
-        onFloor(site.x,site.z); this.reachRing(site.x,site.z,.65,cc,1.6);
+        onFloor(site.x,site.z);
+        drawSkillRange(this, 'player', { x: site.x, z: site.z, r: 0.65 });
+        this.reachRing(site.x,site.z,.65,cc,1.6);
         if (site.outgoing) { const g=site.outgoing; onFloor(g.x,g.z); this.ring(g.x,g.z,1.4,[1,0.42,0.17],2.8,0.8); }
       }
       const { x, z, paid, radius } = grenadePreview(raid,input);
       onFloor(x,z);
+      drawSkillRange(this, 'player', { x, z, r: radius }, paid ? 1 : 0.65, !paid);
       this.reachRing(x,z,radius,cc,paid?1.8:1.2,!paid);
       if (wing) {
         onFloor(wing.x,wing.z);
@@ -2248,7 +2255,9 @@ export class Scene {
       for (const b of raid.bombs || []) {
         const f=clamp((raid.time-b.start)/(b.end-b.start),0,1); this.by=0;
         this.box(lerp(b.origin.x,b.x,f),lerp(b.fy+6,this.gy(b.x,b.z)+0.1,f*f),lerp(b.origin.z,b.z,f),0.25,0.5,0.25,0,E,cc,4,0,SPHERE);
-        onFloor(b.x,b.z); this.ring(b.x,b.z,b.k.radius,cc,2,0.95);
+        onFloor(b.x,b.z);
+        drawSkillRange(this, 'player', { x: b.x, z: b.z, r: b.k.radius });
+        this.ring(b.x,b.z,b.k.radius,cc,2,0.95);
       }
     }
     for (const s of raid.summons) {
@@ -2339,7 +2348,12 @@ export class Scene {
       if (e.dead) continue;
       const eY = H ? this.sfy(e.x, e.z, e.fy) : 0;
       this.by = eY;
-      if (e.stamp) { onFloor(e.stamp.x, e.stamp.z); this.ring(e.stamp.x, e.stamp.z, LURK.stamp, [0.95, 0.65, 0.22], 1.4, 0.97); this.by = eY; }
+      if (e.stamp) {
+        onFloor(e.stamp.x, e.stamp.z);
+        drawSkillRange(this, 'enemy', { x: e.stamp.x, z: e.stamp.z, r: LURK.stamp });
+        this.ring(e.stamp.x, e.stamp.z, LURK.stamp, [0.95, 0.65, 0.22], 1.4, 0.97);
+        this.by = eY;
+      }
       if (e.caller && !e.caller.dead && !e.caller.taken && e.caller.state !== 'flee' && e.state === 'civ') {
         this.by = 0; this.streak(e.x, 0.9 + eY, e.z, e.caller.x, 1.3 + (e.caller.fy || 0), e.caller.z, 0.055, [0.68, 0.45, 0.82], 0.75); this.by = eY;
       }
@@ -2385,7 +2399,9 @@ export class Scene {
         drawSkillShot(this, pr, this.shotTrails, Math.abs(pr.x-fx)<view && Math.abs(pr.z-fz)<view);
         if (pr.owner === 'enemy') {
           // The warning ring under an enemy shot lies on the floor beneath it.
-          onFloor(pr.x, pr.z); this.ring(pr.x, pr.z, 0.55, col, 1.6, 0.6, 0.3); this.by = 0;
+          onFloor(pr.x, pr.z);
+          drawSkillRange(this, pr.owner, { x: pr.x, z: pr.z, r: 0.55 });
+          this.ring(pr.x, pr.z, 0.55, col, 1.6, 0.6, 0.3); this.by = 0;
           if (pr.vx || pr.vz) this.streak(pr.x - pr.vx * 0.12, (pr.y ?? 1.2) - (pr.vy || 0) * 0.12, pr.z - pr.vz * 0.12, pr.x, pr.y ?? 1.2, pr.z, 0.16, col, 1.5);
         }
       }
@@ -2396,6 +2412,7 @@ export class Scene {
       const life = a.life > 0 ? clamp(a.t / a.life, 0, 1) : 0;
       drawCastArea(this,a,t);
       if (a.kind === 'tele') {
+        drawSkillRange(this, a.owner, a);
         // Danger zone: a hard outline, a faint floor, a fill that sweeps out to the edge,
         // and a white flash in the last moments so the timing reads at a glance.
         // The steady-edge setting replaces the final flash with a constant high-contrast outline.
@@ -2415,6 +2432,7 @@ export class Scene {
         // Dashed and dim while the fuse runs, bright once armed, faint after it fires. The live
         // line runs to the trap set before it, at shin height.
         const col = a.col, fade = Math.max(0, Math.min(1, a.life - a.t)), armed = a.t >= a.delay;
+        drawSkillRange(this, a.owner, a, (a.fired ? 0.4 : armed ? 1 : 0.55) * fade, !armed);
         this.reachRing(a.x,a.z,a.r,col,(a.fired ? .6 : armed ? 1.4 : .55)*fade,!armed);
         for (let i = 0; i < 3; i++) { const an = i * 2.094 + a.id, dx = Math.cos(an) * 0.34, dz = Math.sin(an) * 0.34;
           this.streak(a.x, 0.06, a.z, a.x + dx, 0.06, a.z + dz, 0.05, col, (a.fired ? 0.8 : 2) * fade); }
@@ -2428,12 +2446,14 @@ export class Scene {
         this.ring(a.x, a.z, a.r, col, 0.7 * fade, 0.86);
       } else if (a.kind === 'stake') {
         const col = a.col, fade = Math.max(0, Math.min(1, a.life - a.t));
+        drawSkillRange(this, a.owner, a, (a.armed === false ? 0.5 : 1) * fade);
         this.reachRing(a.x,a.z,a.r,col,(a.armed === false ? .5 : 1.4)*fade);
         // The stake itself and one taut line to each tethered body.
         this.streak(a.x, 0, a.z, a.x, 1.4, a.z, 0.055, col, 2 * fade);
         for (const e of a.tethers) if (!e.dead) this.streak(a.x, 1.1, a.z, e.x, (H ? raid.bodyY(e) - this.by : 0) + 1.0, e.z, 0.035, col, 1.6 * fade);
       } else if (a.kind === 'cloud') {
         const col = a.col, fade = Math.min(1, (a.life - a.t) * 2, a.t * 4);
+        drawSkillRange(this, a.owner, a, fade);
         this.sprite(a.x,.07,a.z,a.r,col[0]*fade,col[1]*fade,col[2]*fade,FX.slick,life,a.id);
         for (let k = 0; k < 6; k++) {
           const an = k * 1.05 + t * 0.4 + a.id, rr = a.r * 0.55 * (0.4 + 0.6 * hash2(a.id, k));
@@ -2442,6 +2462,7 @@ export class Scene {
         }
       } else {
         const col = a.col, fade = Math.min(1, (a.life - a.t) * 2);
+        drawSkillRange(this, a.owner, a, fade);
         if(a.kind==='pool' || a.kind==='residue') this.sprite(a.x,.07,a.z,a.r,col[0]*fade,col[1]*fade,col[2]*fade,FX.slick,life,a.id);
         else this.ring(a.x, a.z, a.r, col, 1.0 * fade, 0.9, 0.22);
         if(a.kind==='fire') this.fieldFx.mark(FX.scorch,a.x,this.by,a.z,a.r,col,8,a);
@@ -2456,6 +2477,7 @@ export class Scene {
       if (!webVisible(w)) continue;
       onFloor(w.x, w.z);
       const col = w.seen > 0 ? [0.25, 0.92, 1] : [0.72, 0.8, 0.85], r = BROOD.webR;
+      drawSkillRange(this, 'enemy', { x: w.x, z: w.z, r });
       this.ring(w.x, w.z, r, col, 1.4, 0.93, 0.12);
       for (let k = 0; k < 3; k++) { const dx = Math.cos(k * Math.PI / 3) * r, dz = Math.sin(k * Math.PI / 3) * r;
         this.streak(w.x - dx, 0.12, w.z - dz, w.x + dx, 0.12, w.z + dz, 0.065, col, 0.9); }

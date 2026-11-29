@@ -5,6 +5,7 @@ import { ART, RAID_CARD_PATH } from '../src/render/fx-masks.js';
 import { TEXTURE_PATHS } from '../src/render/assets.js';
 import { SAMPLED_CUES } from '../src/ui/sound-assets.js';
 import { Scene } from '../src/render/scene.js';
+import { RANGE_RIM, LANE_RIM } from '../src/render/skill-range.js';
 import { CAST } from '../src/render/cast-shapes.js';
 import { FX } from '../src/render/vfx.js';
 import { Raid } from '../src/sim/raid.js';
@@ -190,6 +191,41 @@ test('rail light ends at the traced wall; Latchcut and Switchyard only mark succ
       .some((c) => c[0] === 106)
   );
 });
+test('range rims follow ownership, including a friendly wind-up and two identically colored pools', () => {
+  const { r, s, frame } = room();
+  const col = [0.1, 0.8, 1], base = { x: 99, z: 100, r: 2.2, life: 1, col };
+  const attack = r.enemyBlast(base.x, base.z, base.r, base.life, 10, col, { half: 0.11, angle: -1.8 });
+  attack.t = 0.9;
+  r.addArea({ ...base, kind: 'tele', x: 102 });
+  r.addArea({ ...base, kind: 'pool', x: 104 });
+  r.addArea({ ...base, kind: 'pool', x: 106, owner: 'enemy' });
+  r.addArea({ ...base, kind: 'wreck', x: 108 });
+  s.opts.steady = true;
+  const cards = frame(), rims = cards(RANGE_RIM);
+  assert.equal(rims.length, 4, 'one rim per live footprint, none for collectible wreckage');
+  for (const rim of rims) {
+    close(rim[1], 8.09); close(rim[3], base.r);
+    const enemy = rim[0] === 99 || rim[0] === 106;
+    assert.ok(enemy ? rim[4] > 5 * rim[5] : rim[5] > 5 * rim[4]);
+  }
+  const sector = rims.find(c => c[0] === 99);
+  close(sector[10], attack.angle); close(sector[11], attack.half);
+  assert.ok(cards(FX.tell).some(c => c[0] === 99 && c[9] === 1), 'steady inner warning still shows');
+  r.updateAreas(1);
+  assert.equal(frame()(RANGE_RIM).length, 0);
+});
+
+test('the lane rim uses the locked lane origin, heading and dimensions instead of a radial warning', () => {
+  const { r, frame } = room();
+  const lane = { x: 102, z: 104, ux: 0.6, uz: 0.8, len: 11, hw: 1.4 };
+  r.addArea({ kind: 'tele', owner: 'enemy', x: 101, z: 103, r: lane.len, lane, life: 2 });
+  const cards = frame(), [rim] = cards(LANE_RIM), [inner] = cards(4);
+  assert.equal(cards(RANGE_RIM).length, 0);
+  assert.ok(rim[4] > 5 * rim[5]);
+  for (const i of [0, 2, 3, 8, 10, 11]) close(rim[i], inner[i]);
+  close(rim[1], 8.09);
+});
+
 test('Shearwake carries turning cuts between pulses on the operator floor until the storm ends', () => {
   const { r, p, cast, frame } = room('blade');
   r.time = 17.3;
@@ -212,11 +248,15 @@ test('Shearwake carries turning cuts between pulses on the operator floor until 
     assert.ok(Math.abs(c[10] - bearings[i]) > 0.5 && c[4] > c[6], 'turning rose edge');
   }
   assert.ok(between(1).some(c => Math.abs(c[3] - radius) < 1e-5 && Math.abs(c[0] - p.x) < 1e-5));
+  const [rim] = between(RANGE_RIM);
+  close(rim[0], p.x); close(rim[2], p.z); close(rim[3], radius);
+  assert.ok(rim[5] > 5 * rim[4], 'friendly rim moves with the storm');
   assert.deepEqual(frame()(FX.sweep), cuts, 'raid clock held');
   r.time = p.storm.end - 0.01;
   assert.equal(frame()(FX.sweep).length, 3);
   r.time = p.storm.end;
   assert.equal(frame()(FX.sweep).length, 0);
+  assert.equal(frame()(RANGE_RIM).length, 0);
 });
 
 test('Shearwake turns the walking operator and held edge through a hop, then restores the ordinary pose', () => {
@@ -263,8 +303,10 @@ test('field kits retain their measured footprints and casts and shields expire i
   const seals = () => q.frame()(CAST.seal).filter((c) => c[0] === trap.x && Math.abs(c[3] - trap.r * 0.76) < 0.001);
   q.r.updateAreas(0.4);
   assert.equal(seals().length, 0, 'no seal while the fuse runs');
+  assert.equal(q.frame()(RANGE_RIM)[0][9], 1, 'friendly rim stays dashed while arming');
   q.r.updateAreas(0.5);
   assert.equal(seals().length, 1, 'an armed trap shows its seal at the measured footprint');
+  assert.equal(q.frame()(RANGE_RIM)[0][9], 0, 'armed rim becomes continuous');
   q.input.aimZ = 107;
   q.cast('m2');
   const next = q.r.areas.at(-1);

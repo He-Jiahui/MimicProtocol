@@ -1,3 +1,4 @@
+import { drawSkillRange } from './skill-range.js';
 import { smoothstep, TAU } from '../core/math.js';
 import { FX } from './field-events.js';
 
@@ -12,6 +13,7 @@ export function shearwakePose(p, time) {
 
 export function drawShearwake(s, p, pose, col) {
   const r = p.storm.k.radius;
+  drawSkillRange(s, 'player', { x: p.x, z: p.z, r });
   s.ring(p.x, p.z, r, col, 0.38, 0.97);
   // One high cut tracks the extended sword; lower, wider echoes sweep its flanks.
   // Hold the existing slash card open and turn it in space, independent of hit events.

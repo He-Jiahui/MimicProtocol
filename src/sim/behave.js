@@ -116,7 +116,7 @@ export function flierTick(raid, e, dt, dx, dz, d) {
   raid.divers++;
   e.windupT = e.windupMax = raid.warn(base.windup);
   e.dive = { x: p.x, z: p.z, y: raid.bodyY(p) };
-  raid.addArea({ kind: 'tele', x: p.x, z: p.z, r: FLY.reach, life: e.windupMax + FLY.dive, col: [1, 0.2, 0.55], src: e, fy: e.dive.y });
+  raid.addArea({ kind: 'tele', owner: 'enemy', x: p.x, z: p.z, r: FLY.reach, life: e.windupMax + FLY.dive, col: [1, 0.2, 0.55], src: e, fy: e.dive.y });
   raid.sfx('wingbeat', e.x, e.z);
   raid.shrikeSeen();
 }
@@ -181,7 +181,7 @@ export function inLane(L, x, z) {
   return along >= 0 && along <= L.len && side <= L.hw;
 }
 function tele(raid, e, r, half, angle, life, col = [1, 0.16, 0.1]) {
-  raid.addArea({ kind: 'tele', x: e.x, z: e.z, r, life, col, half, angle, follow: half ? null : e, src: e });
+  raid.addArea({ kind: 'tele', owner: 'enemy', x: e.x, z: e.z, r, life, col, half, angle, follow: half ? null : e, src: e });
   raid.sfx('warn', e.x, e.z);
 }
 
@@ -306,7 +306,7 @@ export function hunterBrain(raid, e, dt, dx, dz, d, nx, nz) {
         e.atkAngle = Math.atan2(dz, dx);
         e.pending = 'charge';
         e.lane = chargeLane(raid, e, e.atkAngle);
-        raid.addArea({ kind: 'tele', x: e.x, z: e.z, r: e.lane.len, life: e.windupMax, col: [1, 0.45, 0.1], angle: e.atkAngle, lane: e.lane, src: e });
+        raid.addArea({ kind: 'tele', owner: 'enemy', x: e.x, z: e.z, r: e.lane.len, life: e.windupMax, col: [1, 0.45, 0.1], angle: e.atkAngle, lane: e.lane, src: e });
         raid.sfx('warn', e.x, e.z);
         raid.sfx('charge', e.x, e.z);
         break;
@@ -327,7 +327,7 @@ export function hunterBrain(raid, e, dt, dx, dz, d, nx, nz) {
       chase(raid, e, e.speed * (d < 10 ? 1.3 : 1), dt);
       if (d < base.range && e.atkCd <= 0) {
         e.windupT = e.windupMax = raid.warn(base.windup);
-        raid.addArea({ kind: 'tele', x: e.x, z: e.z, r: 3.5, life: e.windupMax, col: [1, 0.5, 0.1], follow: e, src: e });
+        raid.addArea({ kind: 'tele', owner: 'enemy', x: e.x, z: e.z, r: 3.5, life: e.windupMax, col: [1, 0.5, 0.1], follow: e, src: e });
         raid.sfx('fuse', e.x, e.z);
       }
       break;
