@@ -15,7 +15,7 @@ import { BLOCK, SCAN_RANGE } from './data.js';
 import { message } from '../i18n/index.js';
 
 export const PUSH_OPEN = 0.8;    // seconds a hostile leans on a closed door before it gives
-export const FORCE_TIME = 3;     // seconds of hold E to force a jammed shutter
+export const FORCE_TIME = 3;     // seconds of waiting at a jammed shutter after one press of E
 export const SEE_RANGE = 28;     // a door in line of sight this close is marked on the map
 // Grid values a walker may path through: free cells and closed doors.
 export const PASSABLE = Uint8Array.of(1, 0, 0, 1);
@@ -167,7 +167,7 @@ export function doorInteract(raid) {
       it.label = door.key >= 0 ? message('Locked: the key is kept in {ref}', { ref: keyRef(raid, door) }) : 'Locked door';
     }
   } else if (st.state === 'jammed') {
-    it.label = 'Force the jammed shutter (loud)'; it.need = FORCE_TIME;
+    it.label = 'Force the jammed shutter (loud)'; it.need = FORCE_TIME; it.mode = 'wait';
     // The shutter rattles in its track every half second while it is forced.
     it.onHold = (dt, t) => { if (Math.floor(t * 2) !== Math.floor((t - dt) * 2)) { raid.noise(door.x, door.z, 24); raid.sfx('rattle', door.x, door.z); } };
   } else if (st.state === 'dead') { it.ok = false; it.label = 'Dead lift. Notice: OUT OF SERVICE, use the stairs'; }

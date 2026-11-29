@@ -34,7 +34,8 @@ const shut = (d) => d.kind === 'closed';
 function operate(r, path, goal, wants = () => false, toward = goal) {
   const p = r.player, it = r.findInteract(), input = { ...idle, quick1: p.hp < p.maxHp / 2 };
   const door = it?.type === 'door' && it.st.state === 'closed';
-  if (door || (it && (it.poi === goal || wants(it)))) input.interact = it.ok !== false;
+  // E is pressed, never held (interact.js): let go after each press, so a confirmation gets its second.
+  if (door || (it && (it.poi === goal || wants(it)))) input.interact = it.ok !== false && !r.interactHold;
   else {
     const aim = path.slice(1).find(q => distance(p, q) > 0.6) || path[path.length - 1] || toward || p;
     const d = distance(p, aim) || 1; input.mx = (aim.x - p.x) / d; input.mz = (aim.z - p.z) / d;
@@ -270,8 +271,10 @@ test('passage hold requires the actual elite kill; transition preserves the run 
   const press = r.pressT, clock = r.raidTime;
   r.after(10, () => assert.fail('a timer crossed the district boundary'));
   run(r, 1.3, hold);
-  assert.equal(r.districtStep, 0); p.hp = 81;
-  run(r, 0.3, hold);
+  assert.equal(r.districtStep, 0, 'one press, however long it is held, only arms the one-way crossing');
+  assert.ok(r.prompt.armed); assert.match(t(r.prompt.label), /^Press again to confirm: Cross to/);
+  p.hp = 81;
+  run(r, dt); run(r, dt, hold);
   assert.equal(r.world.preset, 'harbor'); assert.notEqual(r.world, w); assert.equal(r.districtStep, 1);
   assert.ok(!r.world.passage); assert.ok(r.world.circleFree(p.x, p.z, p.r));
   assert.ok(r.pressT >= press + CROSSING_SECONDS && r.pressT < press + CROSSING_SECONDS + 2);
@@ -293,8 +296,8 @@ test('ordinary extracts refuse a full hold until the marked terminal is hacked; 
   place(r, w.dispatch, 0, 1.6); run(r, 8.2, hold);
   assert.ok(r.extractUnlocked && r.intel === 1); assert.ok(r.poi[ex.id].known);
   assert.equal(exitInfo(r, w.extractions[1]).open, false, 'the boat still needs its relay');
-  place(r, ex); run(r, EXTRACT_TIME - 1, hold); assert.ok(!r.over && r.prompt.progress > 0.7);
-  run(r, 1.1, hold); assert.equal(r.result.outcome, 'extracted'); assert.equal(r.result.exit, ex.name);
+  place(r, ex); run(r, dt); run(r, EXTRACT_TIME - 1, hold); assert.ok(!r.over && r.prompt.progress > 0.7);
+  run(r, 1.1); assert.equal(r.result.outcome, 'extracted'); assert.equal(r.result.exit, ex.name);
 });
 
 test('sibling clearance hook is idempotent, independent of reveal, and carried through the crossing', () => {

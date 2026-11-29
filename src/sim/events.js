@@ -308,7 +308,10 @@ export function eventInteract(raid) {
     }
     if (starts && full) { ok = false; label = 'Two events are already running'; }
     bd = d;
-    best = { key: 'event' + e.id, type: 'event', ev: e, st: e, dist: d, need, ok, label };
+    // A device that spends Credits or calls the horde asks for a second press; one that
+    // opens a choice fires on the press, since the choice can still be weighed.
+    const mode = e.kind === 'cursed' || e.kind === 'reprinter' || e.kind === 'compactor' ? 'instant' : 'confirm';
+    best = { key: 'event' + e.id, type: 'event', ev: e, st: e, dist: d, need, ok, label, mode };
   }
   return best;
 }

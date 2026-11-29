@@ -135,6 +135,10 @@ select { border-radius: 0; }
 .key { display: inline-block; min-width: 22px; padding: 1px 6px; margin-right: 9px; border: 1px solid var(--edge-hi); color: var(--edge-hi); font-family: var(--mono); font-weight: 600; font-size: 12px; text-align: center; background: #0c161b; }
 #promptBar { height: 3px; background: rgba(0, 0, 0, 0.6); margin-top: 6px; }
 #promptFill { display: block; height: 100%; width: 0; background: var(--acc); }
+/* E is pressed once (interact.js): an armed confirmation drains its window, a wait out of reach runs back. */
+#prompt.armed { border-left-color: #ffd76a; }
+#prompt.armed #promptFill { background: #ffd76a; }
+#prompt.reverse #promptFill { background: #ff9a4a; }
 #relay { position: absolute; left: 50%; bottom: 172px; transform: translateX(-50%); max-width: 640px; display: flex; gap: 10px; align-items: center; background: var(--panel); border: 1px solid var(--edge); border-left: 3px solid var(--cyan); padding: 8px 14px; font-size: 14px; }
 .portrait { width: 30px; height: 30px; flex: none; border: 1px solid var(--cyan); object-fit: contain; background: #58d8ff14; }
 #camHint { position: absolute; right: 16px; bottom: 12px; color: var(--faint); font-size: 11px; font-family: var(--mono); }

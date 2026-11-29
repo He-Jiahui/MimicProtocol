@@ -83,7 +83,7 @@ export function findRoute(raid, sx, sz, target) {
 
 function blockReason(raid, b) {
   const d = raid.world.doors[b.door], st = raid.doors[b.door];
-  if (b.state === 'jammed') return 'Jammed shutter: hold E to force it (loud)';
+  if (b.state === 'jammed') return 'Jammed shutter: press E to force it (loud)';
   if (b.state === 'dead') return 'Dead lift: out of service, no way through';
   if (raid.keys.has(d.id)) return 'Locked door: use your key to open it';
   if (st.lead && d.key >= 0) { const c = raid.world.containers[d.key]; return message('Locked door: the key is kept in {ref}', { ref: raid.world.refAt(c.x, c.z) }); }

@@ -16,6 +16,7 @@ import { AUTO_CAP, SCAN_COOLDOWN } from '../src/sim/data.js';
 const city = generateWorld(20261125), DT = 1 / 60;
 const idle = { mx: 0, mz: 0, aimX: 0, aimZ: 0, m1: false, m2: false, dodge: false, ult: false, scan: false, interact: false, quick1: false };
 const run = (raid, s, input = idle) => { for (let i = 0; i < Math.round(s / DT); i++) stepRaid(raid, DT, input); };
+const confirm = (raid) => { for (const interact of [true, false, true, false]) stepRaid(raid, DT, { ...idle, interact }); };
 const quiet = (o = {}) => { const raid = new Raid({ world: city, seed: 7, classId: 'rifleman', ...o }); raid.noLethal = true; raid.waveT = 1e9; raid.surgeT = 1e9; raid.eliteT = 1e9; raid.titanT = 1e9; raid.evts.dropAt = 1e9; raid.evts.debrisAt = 1e9; return raid; };
 const clear = (raid) => { for (const m of raid.enemies) if (raid.isHostile(m)) raid.killEnemy(m); };
 const order = (type, sector, left = CONTRACTS[type].need) => ({ id: `t-${type}`, type, sector, left });
@@ -290,7 +291,7 @@ test('gate: the lair stays dark until Old Town is surveyed and the Power Cell co
   assert.equal(open.nest.opened, null, 'campaign power alone does not wake the brood');
   for (const s of open.nest.sites) { open.player.x = s.x; open.player.z = s.z; open.doScan(); run(open, 2.1); }
   open.player.x = gate.x; open.player.z = gate.z;
-  run(open, 3.3, { ...idle, interact: true });
+  confirm(open); run(open, 3.3);
   assert.ok(open.boss && open.boss.active);
   // The confirmed kill pays even if the operator dies before the next simulation tick.
   const cash = p.cash, samples = p.samples, cores = p.cores;

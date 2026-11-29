@@ -532,13 +532,13 @@ export class Hud {
     // Prompt.
     this.set('scanMarkHint', 'text', inputHint(scanMarkHint(raid), this.touchMode));
     const pr = raid.prompt;
-    this.set('prompt', 'class', pr ? (pr.ok ? '' : 'bad') : 'hidden');
+    this.set('prompt', 'class', pr ? [pr.ok ? '' : 'bad', pr.armed ? 'armed' : '', pr.waiting ? 'waiting' : '', pr.reverse ? 'reverse' : ''].filter(Boolean).join(' ') : 'hidden');
     if (pr) {
       this.set('promptText', 'text', t(pr.label));
       this.set('promptFill', 'width', `${(pr.progress * 100).toFixed(0)}%`);
       this.set('searchList', 'html', searchListHtml(pr.results, this.touchMode));
-      const ex = pr.type === 'extract' && raid.world.extractions.find((e) => e && raid.poi[e.id] === raid.interactRef);
-      const van = pr.type === 'job' && raid.interactRef?.ready && raid.interactRef;
+      const ex = pr.type === 'extract' && raid.world.extractions.find((e) => e && raid.poi[e.id] === pr.ref);
+      const van = pr.type === 'job' && pr.ref?.ready && pr.ref;
       this.set('promptClocks', 'html', ex ? clocksHTML(siteTimers(raid, 'extract', ex.id)) : van ? clocksHTML(siteTimers(raid, 'job', van.id)) : '');
     }
     // Banner and Relay.
