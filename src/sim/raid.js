@@ -29,7 +29,7 @@ import { bodyEntry, clampElevation } from './gun.js';
 import { gunRaycast } from './gun-cover.js';
 import { flightPass, rosterStrike } from './roster.js';
 import { hunterBrain, assignRole, flierTick, FLY, CHARGE_SPEED, CHARGE_TIME } from './behave.js';
-import { LURK, alertLurker, breakAway, fleeDisguised, frighten, helpRun, followCaller, lurkerTick } from './lurkers.js';
+import { LURK, SMALL, alertLurker, breakAway, fleeDisguised, frighten, helpRun, followCaller, lurkerTick, escapeLurker, streetHabit, lingerTick, soldierTick, makeSoldier, rollHabit, scanHint } from './lurkers.js';
 import { initCars, updateTraffic, shotCar, damageCar, drive, carInteract, useCar, DRIVER_FIELD } from './cars.js';
 import { initDoors, updateDoors, doorInteract, completeDoor, takeKey, breakWindow, shotWindow, PASSABLE } from './doors.js';
 import { CONTAINER_KINDS, containerPrompt, kindContents, searchNoise } from './containers.js';
@@ -77,6 +77,8 @@ export class Raid {
     this.rEvent = root.fork('events'); this.rMeds = root.fork('medkits');
     // The Margin Clerk's own stream (clerk.js): forks never advance the streams above.
     this.rClerk = root.fork('clerk');
+    // Street habits and soldier rolls (lurkers.js) draw on their own stream for the same reason.
+    this.rStreet = root.fork('street');
     // The deployment this raid belongs to, and the hub account a Clerk's loan is written to
     // ({ cash(), owed(), drawn(id), commit(record) }); both null outside a hub deployment.
     this.deployId = deployId; this.lender = lender;
@@ -891,24 +893,36 @@ export class Raid {
     // unmask a survivor. Ordinary splash and accidental contact still spare a disguise.
     if (!o.carBlast && !(o.ram && !e.isMimic) && (!o.aimed || o.area || o.dot)) return 0;
     e.hitFlash = 0.15;
-    if (e.isMimic) {
-      if (!o.carBlast) {
-        this.engageLurker(e);
-        this.armLurker(e); // aimed engagement fights the actual elite HP pool
-      }
-      // Scan-hardened and natural elites keep the same plate and health fraction.
+    if (e.isMimic && o.carBlast) {
+      // A car bomb reaches the creature itself: it can die inside the coat, unrevealed.
       const absorbed = Math.min(e.plate, amount * 0.5);
       e.plate -= absorbed; amount -= absorbed;
       if (absorbed && !e.plate) e.plateT = 8;
-      if (o.nonLethal) amount = Math.min(amount, Math.max(0, e.hp - 1));
       e.hp = Math.max(0, e.hp - amount);
-      if (e.hp > 0) { if (!o.carBlast) breakAway(this, e); return amount; }
+      if (e.hp > 0) return amount;
       e.state = 'unmasked'; e.wasDisguised = true; e.scale = 1.25; e.r = ENEMIES[e.kind].r * 1.2;
       this.emit({ t: 'reveal', x: e.x, z: e.z }); this.sfx('reveal', e.x, e.z);
       this.killEnemy(e);
       return amount;
     }
+    if (e.isMimic) {
+      // An aimed hit engages the lurker (an elite of this zone and hour) but lands on the apparent
+      // body: a civilian's 40 (a soldier's 60), so a wounded disguise and a wounded innocent take
+      // the same shots and look the same. Breaking that body does not kill: the creature stands
+      // up, alive and elite, and has to be fought. No kill or loot is paid for the shape.
+      this.engageLurker(e);
+      this.armLurker(e);
+      e.wounded = true;
+      e.coverMax ??= LURK.body; e.cover ??= e.coverMax;
+      if (o.nonLethal) amount = Math.min(amount, Math.max(0, e.cover - 1));
+      e.cover = Math.max(0, e.cover - amount);
+      if (e.soldier) { e.escortUntil = 0; e.escortDone = true; }
+      if (e.cover > 0) { breakAway(this, e); return amount; }
+      this.reveal(e, true);
+      return amount;
+    }
     e.hp -= amount;
+    if (e.soldier) { e.escortUntil = 0; e.escortDone = true; e.target = null; }
     if (!e.patient) { e.state = 'flee'; e.fleeT = 6; }   // a patient stays with the escort
     if (e.hp <= 0) {
       e.dead = true;
@@ -918,7 +932,8 @@ export class Raid {
       // Emergency traffic holds the scan channel. Overlapping calls refresh, never stack.
       p.cd.scan += LURK.traffic - (p.trafficT || 0); p.trafficT = LURK.traffic;
       p.cdMax.scan = Math.max(p.cdMax.scan, p.cd.scan);
-      this.toast('Civilian killed: emergency traffic holds Scan. Command fine: 50 Cash.', '#ff6a6a', 'penalty');
+      if (e.soldier) this.toast('Soldier killed: emergency traffic holds Scan. Command fine: 50 Cash.', '#ff6a6a', 'penalty');
+      else this.toast('Civilian killed: emergency traffic holds Scan. Command fine: 50 Cash.', '#ff6a6a', 'penalty');
     }
     return amount;
   }
@@ -1142,22 +1157,30 @@ export class Raid {
   }
   spawnEnemy(kind, x, z, o = {}) {
     const base = ENEMIES[kind], { hpMul, dmgMul } = this.scaleAt(kind, x, z, o);
+    // The ambient crowd rolls its bodies on the street stream: how many pedestrians come and go
+    // never shifts the rolls hostiles make.
+    const ai = o.street ? this.rStreet : this.rAi;
     const e = {
-      id: this.nextId++, kind, x, z, r: base.r, face: this.rAi.range(-3.14, 3.14),
+      id: this.nextId++, kind, x, z, r: base.r, face: ai.range(-3.14, 3.14),
       hp: base.hp * hpMul, maxHp: base.hp * hpMul, dmg: base.dmg * dmgMul, speed: base.speed,
       state: o.state || (base.structure ? 'static' : 'hunt'), isMimic: o.isMimic ?? true,
-      aware: 0, linkT: 0, flip: this.rAi.range(2, 5), outlineT: 0, humanT: 0, shimmer: 0, revealT: 0, noiseT: 0,
-      animT: this.rAi.range(0, 6), moving: false, look: this.rAi.int(64), scale: 1,
-      atkCd: this.rAi.range(0.6, 1.6), windupT: 0, windupMax: 0, hitFlash: 0, losT: this.rAi.range(0, 0.2), los: false,
+      aware: 0, linkT: 0, flip: ai.range(2, 5), outlineT: 0, humanT: 0, shimmer: 0, revealT: 0, noiseT: 0,
+      animT: ai.range(0, 6), moving: false, look: ai.int(64), scale: 1,
+      atkCd: ai.range(0.6, 1.6), windupT: 0, windupMax: 0, hitFlash: 0, losT: ai.range(0, 0.2), los: false,
       elite: null, plate: 0, plateT: 0, phaseHits: 0, affT: 0, hiveKids: 0, trailT: 0, cover: 40, // a disguise's apparent body
       st: { supp: 0, suppT: 0, exposedT: 0, markT: 0, orderT: 0, venom: 0, venomT: 0, slowT: 0, plagueT: 0, plagueDps: 0, bleedT: 0, bleedDps: 0 },
-      node: null, tx: x, tz: z, waitT: 0, fleeT: 0, strafe: this.rAi.chance(0.5) ? 1 : -1, leap: null,
+      node: null, tx: x, tz: z, waitT: 0, fleeT: 0, strafe: ai.chance(0.5) ? 1 : -1, leap: null,
       xp: base.xp, credits: base.credits, group: o.group || null, dead: false, age: 0, farT: 0,
     };
     if (this.world.hasHeight) this.world.place(e);
-    assignRole(this, e);
-    if (e.state === 'civ' && !e.isMimic) { e.hp = e.maxHp = 40; e.xp = e.credits = 0; }
+    assignRole(this, e, ai);
+    if (e.state === 'civ' && !e.isMimic) { e.hp = e.maxHp = LURK.body; e.xp = e.credits = 0; }
     if (!base.flier && this.humanLooking(e)) e.r = ENEMIES.walker.r;
+    if (e.isMimic && this.humanLooking(e)) e.cover = e.coverMax = LURK.body;
+    // Street habits come from their own stream, the same table for innocents and disguises.
+    // The tutorial and the hub keep their figures where they were placed.
+    if ((e.state === 'civ' || e.state === 'disguised') && this.mode !== 'tutorial' && this.mode !== 'hub') e.habit = rollHabit(this.rStreet);
+    if (o.soldier) makeSoldier(e);
     if (base.flier) this.launch(e, o);
     if (o.elite) this.makeElite(e, o.elite);
     if (e.group && this.groups[e.group]) this.groups[e.group].alive++;
@@ -1383,6 +1406,28 @@ export class Raid {
     }
     return best;
   }
+  // Small street hostiles go for a real soldier nearer than the operator (within LURK.aggro).
+  // An impostor in the same uniform is one of theirs: it is never chosen.
+  chooseSoldier(e, operatorDistance) {
+    if (!SMALL.has(e.kind) || !this.soldiers?.length) return null;
+    let best = null, limit = Math.min(LURK.aggro, operatorDistance);
+    for (const s of this.soldiers) {
+      if (s.dead || s.isMimic || !this.humanLooking(s) || !this.sameLevel(e, s)) continue;
+      const d = dist(e.x, e.z, s.x, s.z);
+      if (d < limit) { best = s; limit = d; }
+    }
+    return best;
+  }
+  // A blow from a monster on a real soldier. It is no civilian kill: nobody pays a fine for it.
+  hurtSoldier(s, amount) {
+    if (s.dead || !s.soldier || s.isMimic) return false;
+    s.hp -= amount; s.hitFlash = 0.15;
+    if (s.hp > 0) return true;
+    s.dead = true; s.fallen = true;
+    this.emit({ t: 'kill', x: s.x, z: s.z, col: [0.7, 0.1, 0.1], body: { id: s.id, kind: 'civ', face: s.face, scale: 1, look: s.look, animT: s.animT, r: s.r } });
+    this.toast('A soldier fell', '#ff987c', 'warning');
+    return true;
+  }
   summonCovers(s, e) { return !!this.summonLine(s, e); }
   sentryCovers(e) { return this.summons.some((s) => s.kind === 'sentry' && this.summonCovers(s, e)); }
   // Loud events raise Awareness on nearby disguised Mimics and scare civilians.
@@ -1422,12 +1467,17 @@ export class Raid {
     e.wasDisguised = true;
     e.revealT = fast ? 0.35 : 1.0;
     e.aware = 1;
+    e.refuge = null; e.fleeT = 0; e.tellT = 0; e.stamp = null; e.traceT = 0;
+    e.escortUntil = 0; e.escortDone = true; e.target = null; e.knot = null;
     // A lurker comes out as an elite of this zone and hour, not of the moment it was rolled.
     if (e.lurker) {
       this.engageLurker(e);
       this.armLurker(e);
       e.lurkT = 0;
     }
+    // The coat drops: the creature's own reach, and an elite's larger frame.
+    e.r = ENEMIES[e.kind].r * (e.elite ? 1.2 : 1);
+    if (e.elite) e.scale = 1.25;
     this.emit({ t: 'reveal', x: e.x, z: e.z });
     this.sfx('reveal', e.x, e.z);
     // Shared alarm: nearby Mimics gain partial Awareness (doc 03, section 1).
@@ -1459,6 +1509,7 @@ export class Raid {
     if (this.fieldT <= 0) { this.fieldT = 0.2; this.computeField(); }
     if (this.mode === 'raid') this.updatePassage();
     this.updateEnemies(dt);
+    if ((this.hintT = (this.hintT ?? 1) - dt) <= 0) { this.hintT = 1; scanHint(this); }
     updateDoors(this, dt);
     this.updateProjectiles(dt);
     if (this.wing || this.bombs?.length) tickFlight(this);
@@ -1700,27 +1751,20 @@ export class Raid {
     this.sfx('scan');
     ordersOnScan(this);
     startSweep(this); scanWebs(this);
-    let links = 0, humans = 0, promoted = 0;
+    this.lastPulse = this.time;
+    const tally = { links: 0, humans: 0, promoted: 0, traces: 0 };
     for (const e of this.enemies) {
       if (e.dead || dist(e.x, e.z, p.x, p.z) > SCAN_RANGE) continue;
-      if (e.isMimic) {
-        const contact = this.humanLooking(e) && !e.untargetable && e.decoyT === undefined;
-        if (contact && e.alertAt === undefined) {
-          this.engageLurker(e);
-          e.reactAt = this.time + e.flip * (1 - 0.3 * this.nl) * p.flipMul;
-        }
-        // An outlined hostile Mimic can harden under its disguise; the pulse never breaks its cover.
-        if (!e.elite && !e.untargetable && e.decoyT === undefined && ELITE_KINDS.has(e.kind) &&
-            (this.isHostile(e) || e.state === 'disguised' || e.state === 'suspicious' || e.state === 'flee') && this.rSpawn.chance(SCAN_ELITE_CHANCE)) {
-          this.makeElite(e, contact ? e.lurkerAffixes : this.rollAffixes(false, e)); promoted++;
-        }
-        e.outlineT = SCAN_TIME + (tracer ? 4 : 0);
-        if (contact) { e.linkT = SCAN_TIME; links++; }
-      } else {
-        e.humanT = SCAN_TIME; humans++;
-        if (e.state === 'civ' && dist(e.x, e.z, p.x, p.z) <= LURK.approach) frighten(this, e, false);
+      // A uniform takes a longer trace (LURK.trace) for the real soldier and the impostor alike:
+      // nothing is shown about either until it completes, and a single 4 s window is not enough.
+      if (e.soldier && this.humanLooking(e) && e.decoyT === undefined) {
+        if (!(e.traceT > 0)) { e.traceT = LURK.trace; e.traceTracer = tracer; }
+        tally.traces++;
+        continue;
       }
+      this.scanMark(e, tracer, tally);
     }
+    const { links, humans, promoted } = tally;
     const w = this.world, n = w.n, bx = Math.floor(p.x / 100), bz = Math.floor(p.z / 100);
     let hosts = 0;
     for (let z = Math.max(0, bz - 1); z <= Math.min(n - 1, bz + 1); z++) {
@@ -1731,9 +1775,35 @@ export class Raid {
         }
       }
     }
-    this.emit({ t: 'scan', links, humans, hosts, promoted });
+    this.emit({ t: 'scan', links, humans, hosts, promoted, traces: tally.traces });
     if (this.boss) this.boss.scanned = true;
     return true;
+  }
+
+  // What a completed trace tells about one body (doScan, or a soldier's longer trace).
+  scanMark(e, tracer, n = { links: 0, humans: 0, promoted: 0 }) {
+    const p = this.player;
+    if (e.isMimic) {
+      const contact = this.humanLooking(e) && !e.untargetable && e.decoyT === undefined;
+      if (contact && e.alertAt === undefined) {
+        this.engageLurker(e);
+        e.reactAt = this.time + e.flip * (1 - 0.3 * this.nl) * p.flipMul;
+      }
+      // An outlined hostile Mimic can harden under its disguise; the pulse never breaks its cover.
+      if (!e.elite && !e.untargetable && e.decoyT === undefined && ELITE_KINDS.has(e.kind) &&
+          (this.isHostile(e) || e.state === 'disguised' || e.state === 'suspicious' || e.state === 'flee') && this.rSpawn.chance(SCAN_ELITE_CHANCE)) {
+        this.makeElite(e, contact ? e.lurkerAffixes : this.rollAffixes(false, e)); n.promoted++;
+      }
+      // Only this sets the identity readout over a human-looking body (lurkers.js overhead).
+      e.scanned = true;
+      e.outlineT = SCAN_TIME + (tracer ? 4 : 0);
+      if (contact) { e.linkT = SCAN_TIME; n.links++; }
+      if (e.soldier) { e.escortUntil = 0; e.escortDone = true; e.target = null; }
+    } else {
+      e.humanT = SCAN_TIME; n.humans++;
+      if (e.state === 'civ' && dist(e.x, e.z, p.x, p.z) <= LURK.approach) frighten(this, e, false);
+    }
+    return n;
   }
 
   // ---- enemies ----
@@ -1824,6 +1894,8 @@ export class Raid {
       if (e.windupT > 0) { if (e.kind === 'mite') pouncers++; else if (e.kind === 'mote') motes++; else if (BRAWLERS.has(e.kind) || e.kind === 'brute' || e.kind === 'titan') attackers++; }
     }
     this.attackers = attackers; this.pouncers = pouncers; this.chargingMotes = motes; this.divers = divers;
+    // Real soldiers on the street this frame, for chooseSoldier.
+    this.soldiers = this.enemies.filter((s) => s.soldier && !s.isMimic && !s.dead);
     const list = this.enemies;
     for (let i = 0; i < list.length; i++) {
       const e = list[i];
@@ -1846,6 +1918,14 @@ export class Raid {
       if (e.decoyT !== undefined && (e.decoyT -= dt) <= 0) { e.dead = true; this.emit({ t: 'blink', x: e.x, z: e.z }); continue; }
       const dx = p.x - e.x, dz = p.z - e.z, d = Math.hypot(dx, dz);
 
+      // A soldier's longer trace: lost out of range, read out when it completes.
+      if (e.traceT > 0) {
+        if (d > SCAN_RANGE * 1.3 || !this.humanLooking(e)) e.traceT = 0;
+        else if ((e.traceT -= dt) <= 0) {
+          e.traceT = 0; this.scanMark(e, e.traceTracer);
+          this.toast(e.isMimic ? 'Trace complete: an impostor in uniform' : 'Trace complete: the soldier is human', e.isMimic ? '#ff8ac6' : '#b8c8d6', 'scan');
+        }
+      }
       if (e.linkT > 0) {
         e.linkT = d > SCAN_RANGE * 1.3 ? 0 : Math.max(0, e.linkT - dt);
         if (e.linkT > 0) { links++; e.aware = Math.min(1, e.aware + dt / (e.flip * (1 - 0.3 * this.nl) * p.flipMul)); }
@@ -1856,16 +1936,25 @@ export class Raid {
             // Passive sense: shimmer inside 12 m, no identification.
             e.shimmer = d < PASSIVE_RANGE ? 1 - d / PASSIVE_RANGE : 0;
             if (e.shimmer > 0) passive = Math.max(passive, e.shimmer);
-            if (e.linkT <= 0 && d < 5.5 && !p.dead) {
+            // An impostor in uniform walking with the operator is in on it: no rising awareness.
+            if (e.linkT <= 0 && d < 5.5 && !p.dead && !(e.escortUntil > this.time)) {
               e.losT -= dt;
               if (e.losT <= 0) { e.losT = 0.25; e.los = w.hasLos(e.x, e.z, p.x, p.z); }
               if (e.los) e.aware = Math.min(1, e.aware + dt * 0.085);
             } else if (e.linkT <= 0) e.aware = Math.max(0, e.aware - dt * 0.05);
             e.state = e.aware > 0.55 ? 'suspicious' : 'disguised';
             // A lurker works the street while it still looks human (doc 64, Package 3).
-            if (d > 140) { e.escaped = e.dead = true; break; }
+            if (d > 140) { escapeLurker(this, e); break; }
+            // A wounded disguise that has slipped out of sight is gone, and its wave rises.
+            if (e.wounded && this.mode === 'raid' && e.outlineT <= 0 && (e.lostT = (e.lostT ?? 0.5) - dt) <= 0) {
+              e.lostT = 0.5;
+              if (!w.hasLos(p.x, p.z, e.x, e.z)) { escapeLurker(this, e); break; }
+            }
+            lingerTick(this, e, dt, d);
             if (e.lurker && (e.lurker === 'aura' || !(e.reactAt > this.time)) && lurkerTick(this, e, dt, d)) break;
-          } else if (helpRun(this, e, dt) || followCaller(this, e, dt)) break;
+            if (e.soldier && !e.lurker && soldierTick(this, e, dt, d)) break;
+          } else if (helpRun(this, e, dt) || followCaller(this, e, dt) || (e.soldier && soldierTick(this, e, dt, d))) break;
+          if (e.state !== 'suspicious' && streetHabit(this, e, dt, d)) break;
           if (e.state === 'suspicious') {
             // Stops and tracks the operator with its head.
             e.face += angleDiff(e.face, Math.atan2(dz, dx)) * Math.min(1, dt * 4);
@@ -1878,12 +1967,12 @@ export class Raid {
             // Stroll to another pedestrian point, preferring one in a straight line.
             e.stuckT = 0;
             for (let k = 0; k < 5; k++) {
-              const t = w.pedNear(this.rAi, e.x, e.z, 1);
+              const t = w.pedNear(this.rStreet, e.x, e.z, 1);
               if (!t || (e.isMimic && w.zoneAt(t.x, t.z) === 0)) continue;
               e.tx = t.x; e.tz = t.z;
               if (w.hasLos(e.x, e.z, t.x, t.z) && (!w.hasHeight || w.walkLine(e.x, e.z, t.x, t.z))) break;
             }
-            if (this.rAi.chance(0.25)) e.waitT = this.rAi.range(1, 4);
+            if (this.rStreet.chance(0.25)) e.waitT = this.rStreet.range(1, 4);
           } else this.moveEnemy(e, tx / tl, tz / tl, 1.45, dt);
           if (d > 140) e.dead = true;
           break;
@@ -1955,7 +2044,7 @@ export class Raid {
     e.farT = 0;
     if (e.elite) this.updateAffixes(e, dt, d);
     if (!(e.windupT > 0)) {
-      if (!e.leap && !['charge','dive','recover'].includes(e.mode)) e.postTarget = e.kind !== 'titan' && this.summons.length ? this.choosePost(e,d) : null;
+      if (!e.leap && !['charge','dive','recover'].includes(e.mode)) e.postTarget = e.kind === 'titan' ? null : (this.summons.length ? this.choosePost(e,d) : null) || this.chooseSoldier(e, d);
     }
     if (e.postTarget) {
       p = e.postTarget; dx = p.x-e.x; dz = p.z-e.z; d = Math.hypot(dx,dz); e.los = !p.dead;
@@ -2033,11 +2122,13 @@ export class Raid {
     };
     check(this.player);
     for (const gun of this.summons) if (gun.post) check(gun);
+    if (e.postTarget && e.postTarget.soldier) check(e.postTarget);
     return victim;
   }
 
   strikeContact(e, target, amount) {
     if (target.post) { this.damagePost(target, amount); return false; }
+    if (target.soldier) { if (!target.isMimic) this.hurtSoldier(target, amount); return false; }
     if (this.damagePlayer(amount, e.x, e.z)) { this.leech(e, amount); return true; }
     return false;
   }

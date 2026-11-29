@@ -7,6 +7,7 @@ import { dist, angleDiff, clamp } from '../core/math.js';
 import { ZONES, ENEMIES, ELITE_KINDS, AUTO_CAP, MIMIC_SHARE, ITEMS, ITEM_IDS, stackStat, MELEE_UP } from './data.js';
 import { rollRunItem } from './loot.js';
 import { stackSpot } from './stacks.js';
+import { LURK } from './lurkers.js';
 
 // Playtest starts: opening two minutes retain their old slope; extra growth begins after that.
 const NIGHT_PRESSURE = 0.52, WAVE_GROWTH = 1.95;
@@ -161,7 +162,11 @@ export function updateHorde(raid, dt) {
       if (!pos) continue;
       const d = dist(pos.x, pos.z, p.x, p.z);
       if (d < 36 || d > 120) continue;
-      const z = w.zoneAt(pos.x, pos.z), mimic = raid.rSpawn.chance(MIMIC_SHARE[z]);
+      // About one in eight walks in uniform (LURK.soldier, rolled on the street stream). A uniform
+      // hides an impostor at three quarters of the street's own share (LURK.impostor), so the
+      // soldiers are not all traps.
+      const soldier = raid.rStreet.chance(LURK.soldier);
+      const z = w.zoneAt(pos.x, pos.z), mimic = raid.rSpawn.chance(MIMIC_SHARE[z] * (soldier ? LURK.impostor : 1));
       let kind = 'walker', elite = null;
       if (mimic) {
         // A disguise walks the street: never a flier (none is listed, and none would be taken).
@@ -169,7 +174,7 @@ export function updateHorde(raid, dt) {
         if (ENEMIES[kind].flier) kind = 'walker';
         if (ELITE_KINDS.has(kind) && raid.rSpawn.chance(raid.eliteShare(z, pos))) elite = raid.rollAffixes(false, pos);
       }
-      const e = raid.spawnEnemy(kind, pos.x, pos.z, { state: mimic ? 'disguised' : 'civ', isMimic: mimic, elite });
+      const e = raid.spawnEnemy(kind, pos.x, pos.z, { state: mimic ? 'disguised' : 'civ', isMimic: mimic, elite, soldier, street: true });
       // Some natural elites sap the street quietly even before anyone alerts them.
       if (elite && raid.rSpawn.chance(1 / 6)) e.lurker = 'aura';
       e.tx = pos.x; e.tz = pos.z;
