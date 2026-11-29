@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { generateWorld, generateDistrict } from '../src/sim/world.js';
 import { Raid } from '../src/sim/raid.js';
-import { routeTargets, selectOrderRoute, setRoute, dropPin, cycleRoute, updateRoute } from '../src/sim/route.js';
+import { routeTargets, selectOrderRoute, setRoute, dropPin, placePin, cycleRoute, updateRoute } from '../src/sim/route.js';
 import { updateComms, COMM_COLOR } from '../src/sim/comms.js';
 import { inFoot } from '../src/sim/towers.js';
 import { jumpStorey, storeyInfo } from '../src/sim/stacks.js';
@@ -104,7 +104,7 @@ test('minimap: a window broken in this raid shows as a drop, pointing out of the
   assert.ok((tip[0] - (b1[0] + b2[0]) / 2) * win.nx + (tip[1] - (b1[1] + b2[1]) / 2) * win.nz > 0, 'it points out, toward the fall');
 });
 
-test('a timed pin draws a half ring on both maps; the dashed link follows hover or tracking', () => {
+test('a timed pin draws a half ring on both maps; key links stay visible without hover or tracking', () => {
   const r = new Raid({ world: city, seed: 3 }), map = new Minimap(city);
   const e = Object.assign(r.evts.list[0], { kind: 'debris', state: 'falling', t: 10 });
   Object.assign(r.player, { x: e.x, z: e.z });
@@ -127,17 +127,17 @@ test('a timed pin draws a half ring on both maps; the dashed link follows hover 
     const { arcs, dashes } = draw(full);
     assert.equal(arcs.length, 1);
     assert.ok(Math.abs(arcs[0][4] - arcs[0][3] - Math.PI) < 1e-6);
-    assert.equal(dashes.length, 0);
+    assert.ok(dashes.length > 0);
   }
-  const lead = map.fullSites.find((s) => s.kind === 'lead'), lock = map.fullSites.find((s) => s.key === lead.linkTo);
-  for (const m of [lead, lock]) {
-    map.hover.full = { x: m.px, y: m.py };
-    assert.deepEqual(draw(true).dashes, [[[lead.px, lead.py], [lock.px, lock.py]]]);
-  }
-  map.hover.full = null;
-  assert.equal(draw(true).dashes.length, 0);
-  setRoute(r, routeTargets(r).find((o) => o.key === lock.key));
-  assert.equal(draw(true).dashes.length, 1);
+  const lead = map.fullSites.find(s => s.kind === 'lead'), lock = map.fullSites.find(s => s.key === lead.linkTo);
+  assert.ok(draw(true).dashes.some(points => points[0][0] === lead.px && points[0][1] === lead.py && points.at(-1)[0] === lock.px && points.at(-1)[1] === lock.py));
+  map.hiddenMarkers.add('key'); map.hiddenMarkers.add('event');
+  draw(true);
+  assert.ok(!map.fullSites.some(s => ['lead','event'].includes(s.kind)));
+  assert.ok(map.fullSites.some(s => s.key === lock.key));
+  map.hiddenMarkers.delete('key'); draw(true);
+  assert.ok(map.fullSites.some(s => s.key === lead.key) && !map.fullSites.some(s => s.kind === 'event'));
+
 });
 
 // ---- the surveyed base map: storey counts, hover names and click-to-follow ----
@@ -255,4 +255,28 @@ test('both maps draw two Relay walks beside the burst guide through G, X and con
     assert.notDeepEqual(walks[0].points.at(-1), walks[1].points.at(-1));
     assert.ok(ctx.strokes.some(s => s.style === COMM_COLOR && s.points.length === burst.result.path.length));
   }
+});
+
+test('following, clearing and filtering keep independent pin walks and the magenta burst guide on both maps', () => {
+  const r = new Raid({ world: ward, seed: 2 }), map = new Minimap(r.world);
+  const a = placePin(r, 250, 250), b = placePin(r, 240, 250);
+  const extract = routeTargets(r).find(s => s.kind === 'extract');
+  setRoute(r, extract);
+  const step = { ...extract, kind: 'comm', key: 'comm:1:0', id: 1 };
+  r.comms.active = { id: 1, district: r.districtStep, step: 0, steps: [step], duration: 75, left: 50 };
+  updateRoute(r, 1);
+  const lines = (full) => {
+    const ctx = recorder();
+    if (full) map.drawFull(ctx, 640, r); else map.draw(ctx, 208, r);
+    return ['#4ff2d8', '#ff5ad6', '#e2ebef', '#fff1b6'].map(color => ctx.strokes.filter(s => s.style === color && s.points.length >= 2).length);
+  };
+  for (const full of [true, false]) {
+    const [follow, comm, pins, resident] = lines(full);
+    assert.equal(follow, 1); assert.ok(comm > 0); assert.equal(pins, 2); assert.ok(resident > 0);
+  }
+  setRoute(r, null); assert.equal(lines(true)[0], 0); assert.equal(lines(true)[2], 2);
+  map.hiddenMarkers.add('comm'); map.hiddenMarkers.add('pin'); assert.deepEqual(lines(true).slice(0,3), [0, 0, 0]);
+  map.hiddenMarkers.clear(); dropPin(r, a.id); assert.equal(lines(true)[2], 1);
+  setRoute(r, { key: `pin:${b.id}` }); assert.equal(lines(true)[2], 0);
+  assert.equal(r.route.target.id, b.id); assert.equal(r.comms.guide.target, step);
 });

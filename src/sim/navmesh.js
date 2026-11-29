@@ -157,7 +157,7 @@ function pull(start, portals, end) {
 // expanded box of each piece contains the swept disk; every touched face must be
 // walkable from the centre's floor. Comparing against that floor (not the full
 // range of the box) lets a body straddle adjacent stair treads just as in movement.
-function shortcut(raid, mesh, a, b, r) {
+export function shortcut(raid, mesh, a, b, r) {
   const dx = b.x - a.x, dz = b.z - a.z;
   const first = (v, d) => d > 0 ? (Math.floor(v) + 1 - v) / d : d < 0 ? (Math.ceil(v) - 1 - v) / d : Infinity;
   let tx = first(a.x, dx), tz = first(a.z, dz), x = a.x, z = a.z;

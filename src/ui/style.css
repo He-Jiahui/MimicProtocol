@@ -623,13 +623,6 @@ canvas#gpu, canvas#overlay { height: 100dvh; }
 .touchUI #routeChip { position: static; width: auto; margin: 4px 0 0; padding: 4px 8px; }
 /* The chip is narrow on a phone: a long name wraps instead of losing its ending. */
 .touchUI #routeName { white-space: normal; overflow-wrap: anywhere; min-width: 0; }
-/* On a phone the targets stack as one list of equal rows, name left and distance right,
-   instead of a ragged column of centred buttons. */
-@media (max-width: 620px) {
-  #mapRoutes { flex-direction: column; align-items: stretch; gap: 4px; }
-  #mapRoutes button { display: flex; justify-content: space-between; align-items: center; text-align: left; min-height: 40px; padding: 6px 10px; }
-}
-
 /* ---------- vitals: flat instrument panels beside the skill rail (desktop) ----------
    Health on the left, the class resource on the right, in the same technical flat language
    as the rest of the HUD: a chamfered plate, an accent edge in the value's colour, a
@@ -900,3 +893,25 @@ html:not(.touchUI) .mission :is(#questPanel, #links, #routeChip) { position: sta
 .touchUI #stall .sRow { padding: 10px; min-height: 48px; }
 .touchUI #stall button { min-height: 44px; }
 @media (prefers-reduced-motion: reduce) { #stall { transition: none; } }
+
+/* Tuning guesses for filter spacing in the map panel. */
+#markerOptions { margin: 8px auto; font-size: 13px; }
+#markerOptions summary, #markerFilters label { cursor: pointer; }
+#markerFilters { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+#markerFilters label { display: inline-flex; align-items: center; }
+
+/* Tuning guesses for the landscape map: reserve a readable right rail at every size. */
+#mapModal .modalBox { width: min(96vw, 1100px); min-width: 0; }
+.mapSheet { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); gap: clamp(8px, 2vw, 24px); align-items: start; }
+.mapPlot { min-width: 0; }
+#mapModal #bigMap { width: min(100%, 68dvh, 640px); height: auto; aspect-ratio: 1; }
+.mapSidebar { min-width: 0; max-height: 75dvh; overflow: auto; overscroll-behavior: contain; padding: 0 8px; border-left: 1px solid var(--edge); }
+.mapSidebar .mapContracts { margin-top: 14px; border-left: 0; padding-left: 0; }
+#mapQuests { font-size: 13px; line-height: 1.4; }
+#mapQuests h3 { margin: 0 0 6px; font: 600 12px var(--mono); color: var(--edge-hi); }
+#mapQuests .c { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; border-bottom: 1px solid var(--edge); }
+#mapQuests .c span:last-child { text-align: right; color: var(--dim); }
+#mapQuests .done { color: var(--green); }
+
+/* Tuning guess for the pin-route legend stroke. */
+#mapLegend i.pinWalk { border-top: 2px dotted #e2ebef; }

@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "MIMIC PROTOCOL (working title) - WebGPU web demo. No runtime dependencies.",
+  "description": "MIMIC PROTOCOL (working title) - WebGPU web demo.",
   "scripts": {
     "dev": "node tools/serve.mjs 5173",
     "dev:lan": "node tools/serve.mjs 5173 --lan",
@@ -13,5 +13,8 @@
   },
   "devDependencies": {
     "esbuild": "0.25.12"
+  },
+  "dependencies": {
+    "recast-navigation": "0.44.0"
   }
 }

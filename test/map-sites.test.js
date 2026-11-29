@@ -16,28 +16,23 @@ const city = generateWorld(20261125);
 const fresh = () => new Raid({ world: city, seed: 3 });
 const keys = (raid) => knownSites(raid).map((s) => s.key);
 
-test('a notice links its search block and door in either direction, only while focused', () => {
+test('a notice links its search block and door while both endpoints are known, without focus', () => {
   const r = fresh(), d = city.doors.find((d) => d.kind === 'locked'), st = r.doors[d.id];
   const door = `door:${d.id}`, lead = `lead:${d.id}`;
-  const links = (track, hover) => visibleLinks(knownSites(r), track, hover).map(([a, b]) => [a.key, b.key]);
+  const links = () => visibleLinks(knownSites(r)).filter(([a]) => a.kind === 'lead' || a.kind === 'foundkey').map(([a, b]) => [a.key, b.key]);
   assert.ok(!keys(r).includes(door) && !keys(r).includes(lead));
   st.seen = true;
   assert.ok(keys(r).includes(door) && !keys(r).includes(lead));
-  assert.deepEqual(links(door), []);
-  st.lead = true;
-  for (const focus of [door, lead]) {
-    assert.deepEqual(links(focus), [[lead, door]]);
-    assert.deepEqual(links(null, focus), [[lead, door]]);
-  }
   assert.deepEqual(links(), []);
-  assert.deepEqual(links('event:0', 'job:1'), []);
+  st.lead = true;
+  assert.deepEqual(links(), [[lead, door]]);
   r.openContainer(city.containers[d.key], r.cont[d.key]);
   assert.ok(!keys(r).includes(lead));
-  assert.deepEqual(links(door), [[`foundkey:${d.id}`, door]]);
+  assert.deepEqual(links(), [[`foundkey:${d.id}`, door]]);
   r.keySource.delete(d.id);
-  assert.deepEqual(links(door), [[`foundkey:${d.id}`, door]], 'a missing source keeps the recovered key link');
+  assert.deepEqual(links(), [[`foundkey:${d.id}`, door]], 'a missing source keeps the recovered key link');
   st.state = 'open';
-  assert.deepEqual(links(door), []);
+  assert.deepEqual(links(), []);
 });
 
 test('one pulse separates two Key leads on the same block, even with all user pins placed', () => {
@@ -87,8 +82,7 @@ test('opening the drawer for a bought key leaves its door on the map without a r
   assert.ok(r.cont[d.key].opened);
   assert.ok(sites.some((s) => s.key === door));
   assert.ok(!sites.some((s) => s.key === `foundkey:${d.id}`));
-  assert.deepEqual(visibleLinks(sites, door), []);
-  assert.deepEqual(visibleLinks(sites, null, door), []);
+  assert.ok(!visibleLinks(sites).some(([a,b]) => a.key === door || b.key === door));
 });
 
 test('secondary sites follow their job phase and never disclose a hidden pickup or exit', () => {
@@ -97,11 +91,11 @@ test('secondary sites follow their job phase and never disclose a hidden pickup 
   for (const k of [job, radio, ramp, `extract:${dock.id}`]) assert.ok(!keys(r).includes(k));
   van.state = relay.state = 'known';
   assert.ok(keys(r).includes(job) && !keys(r).includes(radio) && !keys(r).includes(ramp));
-  assert.deepEqual(visibleLinks(knownSites(r), `job:${relay.id}`), []);
+  assert.deepEqual(visibleLinks(knownSites(r)).filter(([a]) => a.key === `job:${relay.id}`), []);
   r.poi[dock.id].known = true;
-  assert.equal(visibleLinks(knownSites(r), `extract:${dock.id}`).length, 1);
+  assert.equal(visibleLinks(knownSites(r)).filter(([,b]) => b.key === `extract:${dock.id}`).length, 1);
   van.state = 'active';
-  const links = () => visibleLinks(knownSites(r), job).map(([a]) => a.key).sort();
+  const links = () => visibleLinks(knownSites(r)).filter(([,b]) => b.key === job).map(([a]) => a.key).sort();
   assert.deepEqual(links(), [radio, ramp]);
   r.openContainer(city.containers[van.radio], r.cont[van.radio]);
   assert.deepEqual(links(), [radio, ramp], 'the radio is still in the opened container');
@@ -307,7 +301,7 @@ test('opening the map lists exactly the held Relay contracts and each selection 
   const previous = globalThis.document;
   globalThis.document = { getElementById: get };
   context.after(() => { if (previous) globalThis.document = previous; else delete globalThis.document; });
-  const hud = Object.assign(Object.create(Hud.prototype), { raid, minimap: { hover: {}, drawFull() {} } });
+  const hud = Object.assign(Object.create(Hud.prototype), { raid, cache: {}, minimap: { hover: {}, hiddenMarkers: new Set(), drawFull() {} } });
   hud.toggleMap();
   const rows = get('mapOrders').innerHTML.match(/<button\b[^>]*>.*?<\/button>/g);
   assert.equal(rows.length, 4);
@@ -331,4 +325,18 @@ test('opening the map lists exactly the held Relay contracts and each selection 
   assert.equal(raid.route.target, null);
   hud.raid = fresh(); hud.renderMapOrders();
   assert.match(get('mapOrders').innerHTML, /No contract held\./);
+});
+
+test('boss unlock and lone temporary missions have resident indications through their reveal lifecycle', () => {
+  const r = fresh(), gate = r.nest.gate, event = r.evts.list[0];
+  const links = () => visibleLinks(knownSites(r), r.player);
+  r.poi[gate.id].known = false;
+  assert.ok(links().some(([a,b]) => a === r.player && b.kind === 'spindle'));
+  assert.ok(!links().some(([a,b]) => a.kind === 'boss' || b.kind === 'boss'));
+  r.poi[gate.id].known = true;
+  assert.equal(links().filter(([a,b]) => a.kind === 'spindle' && b.kind === 'boss').length, r.nest.sites.length);
+  event.state = 'known';
+  assert.ok(links().some(([a,b]) => a === r.player && b.kind === 'event' && b.id === event.id));
+  event.state = 'failed';
+  assert.ok(!links().some(([,b]) => b.kind === 'event' && b.id === event.id));
 });

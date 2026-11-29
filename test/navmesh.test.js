@@ -19,7 +19,7 @@ function walk(raid, result) {
       const x = a.x + (b.x - a.x) * j / n, z = a.z + (b.z - a.z) * j / n, i = Math.floor(z) * w.size + Math.floor(x);
       assert.ok(w.circleFree(x, z, p.r - 1e-7), `operator clearance at ${x}, ${z}`);
       assert.ok(prev === null || w.stepOK(prev, i), 'no drop or jump');
-      prev = i; marks.add(w.hmark[i]);
+      prev = i; marks.add(w.hmark?.[i]);
     }
   });
   return marks;
@@ -114,4 +114,16 @@ test('a parked route keeps its grounded origin, survives a door opening, and res
   r.bossArena = { sealed: true, x: origin.x, z: origin.z, r: 8 }; updateRoute(r, 1 / 60);
   assert.deepEqual(r.route.result.path, []); assert.match(r.route.result.reason, /sealed/);
   r.bossArena.sealed = false; updateRoute(r, 1 / 60); assert.ok(r.route.result.ok);
+});
+
+test('Detour generates a walk around a solid obstacle, including after the district geometry changes', () => {
+  const w = generateWorld(7, { annex: true });
+  w.fillRect(40, 40, 80, 80, 0); w.setFloor(40, 40, 80, 80, 0);
+  const r = new Raid({ world: w, mode: 'sandbox' });
+  const target = { x: 72.5, z: 60.5, reach: 1 };
+  const route = () => findRoute(r, 45.5, 60.5, target);
+  const first = route(); assert.equal(first.walker, 'recast'); walk(r, first);
+  r.world.fillRect(56, 52, 61, 70, 1); r.world.meshVer = (r.world.meshVer || 0) + 1;
+  const next = route(); assert.equal(next.walker, 'recast');
+  assert.ok(next.path.length > 2 && next.length > first.length); walk(r, next);
 });

@@ -4,6 +4,7 @@
 
 import { drawScope } from './scan-display.js';
 import { COMM_COLOR } from '../sim/comms.js';
+import { markerVisible } from './map-filters.js';
 import { drawSites, drawLandmarks } from './map-sites.js';
 import { CLASSES, ZONES } from '../sim/data.js';
 import { clamp } from '../core/math.js';
@@ -19,6 +20,7 @@ function hex(css) { const n = parseInt(css.slice(1), 16); return [(n >> 16) & 25
 export class Minimap {
   constructor(world) {
     this.world = world;
+    this.hiddenMarkers = new Set();
     this.fullSites = []; this.miniSites = []; this.hover = {};
     RES = world.size <= 800 ? 1 : 4;
     this.res = RES;
@@ -136,7 +138,7 @@ export class Minimap {
       const half = Math.max(1.6, scale * 1.2);
       for (const d of w.doors) {
         const st = raid.doors[d.id];
-        if (!st.seen) continue;
+        if (!st.seen || (st.state === 'locked' && !markerVisible('door', this.hiddenMarkers))) continue;
         const a = X(d.x), b = Z(d.z);
         if (!full && (Math.abs(a - size / 2) > size / 2 || Math.abs(b - size / 2) > size / 2)) continue;
         const ex = d.horiz ? half : 0, ez = d.horiz ? 0 : half;
@@ -148,8 +150,8 @@ export class Minimap {
     // Landmarks remain part of the base map; actionable pins are drawn above the route.
     // Named places, ways underground, lifts and tower storey counts (sim/landmarks.js).
     const pixelScale = size / (ctx.canvas?.clientWidth || size);
-    const base = drawLandmarks(ctx, raid, X, Z, size, full, pixelScale);
-    if (raid.boss?.active && w.boss && inView(w.boss.x, w.boss.z)) dot(w.boss.x, w.boss.z, 7, '#ff2e9a');
+    const base = drawLandmarks(ctx, raid, X, Z, size, full, pixelScale, this.hiddenMarkers);
+    if (markerVisible('boss', this.hiddenMarkers) && raid.boss?.active && w.boss && inView(w.boss.x, w.boss.z)) dot(w.boss.x, w.boss.z, 7, '#ff2e9a');
     if (!full) {
       for (const e of raid.enemies) {
         if (e.dead) continue;
@@ -162,9 +164,40 @@ export class Minimap {
       }
       for (const k of raid.pickups) if (k.kind !== 'xp') dot(k.x, k.z, 2, '#fff');
     }
+    const s = Math.max(full ? 7 : 6, pixelScale * (full ? 5.5 : 4.5));
+    const sites = drawSites(ctx, raid, X, Z, size, full, pixelScale, s, base.filter((m) => m.kind === 'tower'), this.hiddenMarkers,
+      () => this.drawRoutes(ctx, raid, X, Z, full));
+    // Everything a pointer can land on, for the hover label and the click.
+    this[full ? 'fullSites' : 'miniSites'] = sites.concat(base);
+    ctx.save();
+    ctx.translate(X(p.x), Z(p.z));
+    ctx.rotate(p.face + Math.PI / 2);
+    ctx.fillStyle = CLASSES[p.classId].css; ctx.strokeStyle = '#061015'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(0, -s); ctx.lineTo(s * 0.7, s * 0.8); ctx.lineTo(0, s * 0.35); ctx.lineTo(-s * 0.7, s * 0.8); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.restore();
+  }
+
+  drawRoutes(ctx, raid, X, Z, full) {
+    // White dots beside the walking line. Each pin gets a different slot when their
+    // streets coincide. Tuning guesses: lateral separation and dotted-line spacing in pixels.
+    const pins = [...(raid.route?.pinGuides?.values() || [])].filter(g =>
+      g.target.key !== raid.route.target?.key && g.result?.path.length > 1 && !g.result.arrived);
+    if (markerVisible('pin', this.hiddenMarkers)) pins.forEach(({ result }, index) => {
+      ctx.save(); ctx.strokeStyle = '#e2ebef'; ctx.lineWidth = 2; ctx.lineCap = 'round';
+      ctx.setLineDash([2, 4 * pins.length + 1]); ctx.lineDashOffset = index * 4;
+      ctx.beginPath();
+      result.path.forEach((p, i, path) => {
+        const a = path[Math.max(0, i - 1)], b = path[Math.min(path.length - 1, i + 1)];
+        const dx = b.x - a.x, dz = b.z - a.z, k = 4 / (Math.hypot(dx, dz) || 1);
+        const x = X(p.x) - dz * k, y = Z(p.z) + dx * k;
+        if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y);
+      });
+      ctx.stroke(); ctx.restore();
+    });
     // The followed route, whole: teal on the way, amber with a cross where it stops at a blocker.
-    const drawWalk = (rr) => {
+    const drawWalk = (rr, kind) => {
       if (!rr || rr.path.length < 2) return;
+      if (kind && !markerVisible(kind, this.hiddenMarkers)) return;
       ctx.save(); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
       const col = rr.ok ? '#4ff2d8' : '#ffa040', end = rr.path[rr.path.length - 1];
       for (const [lw, c] of [[full ? 5 : 4, 'rgba(0,0,0,0.7)'], [full ? 2.5 : 2, col]]) {
@@ -175,26 +208,16 @@ export class Minimap {
       }
       ctx.restore();
     };
-    for (const guide of raid.route?.orders?.values() || []) drawWalk(guide.result);
-    drawWalk(raid.route?.result);
+    for (const guide of raid.route?.orders?.values() || []) drawWalk(guide.result, guide.target?.kind);
+    drawWalk(raid.route?.result, raid.route?.target?.kind);
     // Dashes leave both colors visible where the Command walk shares the followed route.
     const comm = raid.comms?.guide?.result;
-    if (comm?.ok && !comm.parked && !comm.arrived) {
+    if (markerVisible('comm', this.hiddenMarkers) && comm?.ok && !comm.parked && !comm.arrived) {
       ctx.save(); ctx.setLineDash([5, 4]); ctx.strokeStyle = COMM_COLOR; ctx.lineWidth = 3;
       ctx.beginPath();
       comm.path.forEach((q, i) => i ? ctx.lineTo(X(q.x), Z(q.z)) : ctx.moveTo(X(q.x), Z(q.z)));
       ctx.stroke(); ctx.restore();
     }
-    const s = Math.max(full ? 7 : 6, pixelScale * (full ? 5.5 : 4.5));
-    const sites = drawSites(ctx, raid, X, Z, size, full, this.hover[full ? 'full' : 'mini'], pixelScale, s, base.filter((m) => m.kind === 'tower'));
-    // Everything a pointer can land on, for the hover label and the click.
-    this[full ? 'fullSites' : 'miniSites'] = sites.concat(base);
-    ctx.save();
-    ctx.translate(X(p.x), Z(p.z));
-    ctx.rotate(p.face + Math.PI / 2);
-    ctx.fillStyle = CLASSES[p.classId].css; ctx.strokeStyle = '#061015'; ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.moveTo(0, -s); ctx.lineTo(s * 0.7, s * 0.8); ctx.lineTo(0, s * 0.35); ctx.lineTo(-s * 0.7, s * 0.8); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.restore();
   }
 
   draw(ctx, size, raid, radius = 110, signalFx = false) {

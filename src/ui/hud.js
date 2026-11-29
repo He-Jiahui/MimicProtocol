@@ -19,6 +19,8 @@ import { orderLines, scanMarkHint } from '../sim/contracts.js';
 import { BagScreen } from './bag.js';
 import { itemName, message, t, upper } from '../i18n/index.js';
 import { DISTRICTS } from '../sim/districts.js';
+import { inputHint, mapQuestHTML, questSummary } from './map-quests.js';
+import { filterHTML, markerVisible } from './map-filters.js';
 import { hitSite, pickSite } from './map-sites.js';
 import { drawSymbol, clocksHTML, legendHTML, markerStyle, symbolHTML } from './map-symbols.js';
 import { siteTimers } from './site-timers.js';
@@ -29,7 +31,6 @@ function canvasPoint(canvas, clientX, clientY) {
   const r = canvas.getBoundingClientRect();
   return { x: (clientX - r.left) * canvas.width / r.width, y: (clientY - r.top) * canvas.height / r.height };
 }
-const inputHint = (hint, touch) => touch && hint?.touch ? t(hint.touch, hint.values) : t(hint);
 
 const $ = (id) => document.getElementById(id);
 const routeDistance = r => !r?.path.length || r.parked ? '' : r.arrived ? t('here') :
@@ -91,6 +92,13 @@ export class Hud {
     $('bigMap').addEventListener('click', (e) => this.mapPick(e));
     $('bigMap').addEventListener('contextmenu', (e) => this.mapUnpin(e));
     $('mapOrders').onclick = (e) => this.pickOrder(e);
+    $('markerFilters').onchange = ({ target }) => {
+      const hidden = this.minimap.hiddenMarkers;
+      if (target.checked) hidden.delete(target.value); else hidden.add(target.value);
+      this.hoverKey = null; $('mapTip').textContent = '';
+      this.renderRoutes(); this.minimap.drawFull(this.big, 640, this.raid);
+      $('markerFilters').querySelector(`input[value="${target.value}"]`)?.focus({ preventScroll: true });
+    };
     $('mapRoutes').onclick = (e) => this.pickRoute(e);
     // The Margin Clerk's counter: live, never modal. Pointer, touch and keys share one handler.
     $('stall').onclick = (e) => { const b = e.target.closest('button[data-stall]'); if (b) { this.stallAct(b.dataset.stall); b.blur(); } };
@@ -285,13 +293,15 @@ export class Hud {
     const raid = this.raid, p = raid.player, cur = raid.route && raid.route.target;
     $('mapDistrict').textContent = t(DISTRICTS[raid.world.preset]?.name || 'MERIDIAN SOUTH SECTOR');
     this.renderMapOrders();
-    this.routeList = routeTargets(raid);
+    this.set('mapQuests', 'html', mapQuestHTML(raid, this.touchMode));
+    this.set('markerFilters', 'html', filterHTML(this.minimap.hiddenMarkers));
+    this.routeList = routeTargets(raid).filter(o => markerVisible(o.kind, this.minimap.hiddenMarkers));
     this.routeShown = cur ? cur.key : '';
     const r = raid.route?.result;
     $('mapWalk').textContent = cur ? [t(cur.label), routeDistance(r), routeReason(r)].filter(Boolean).join(' · ') : '';
     // A real boolean: toggle() with undefined flips the class instead of clearing it.
     $('mapWalk').classList.toggle('blocked', !!(r && (!r.ok || r.parked)));
-    $('mapLegend').innerHTML = legendHTML() + `<span><i class="walk"></i>${t('Walking route')}</span><span><i></i>${t('Linked sites')}</span>`
+    $('mapLegend').innerHTML = legendHTML() + `<span><i class="walk"></i>${t('Walking route')}</span><span><i class="pinWalk"></i>${t('Pin routes')}</span><span><i></i>${t('Linked sites')}</span>`
       + `<span><i class="stair"></i>${t('Stairs or ramp')}</span><span><i class="drop"></i>${t('Drop')}</span><span><i class="tick"></i>${t('Door you have seen')}</span>`;
     // A pin of the operator's own is listed with the rest, and carries its remove button.
     const unpin = (o) => (o.kind === 'pin' ? `<button class="unpin" data-unpin="${o.id}" aria-label="${t('Remove pin {n}', { n: o.id })}" title="${t('Remove pin {n}', { n: o.id })}">×</button>` : '');
@@ -446,15 +456,10 @@ export class Hud {
       this.set('mapZoneDetail', 'text', details);
     }
     // Contracts or tutorial objective.
-    if (raid.script && raid.script.objective) {
-      const o = raid.script.objective();
-      this.set('questTitle', 'text', t('TRAINING {step}/{total}', { step: o.index + 1, total: o.total }));
-      this.set('objective', 'html', `<b>${t(o.title)}</b><div class="prog">${inputHint(o.progress, this.touchMode)}</div>`);
-      this.show('objective', true); this.show('contracts', false);
-    } else {
-      this.show('objective', false); this.show('contracts', raid.contracts.length > 0);
-      this.set('questTitle', 'text', t('CONTRACTS'));
-      this.set('contracts', 'html', raid.contracts.map((c) => `<div class="c${c.have >= c.need ? ' done' : ''}"><span>${c.stars ? '★★★ ' : ''}${t(c.label)}</span><span>${c.have}/${c.need}</span></div>`).join(''));
+    const summary = questSummary(raid, this.touchMode);
+    this.set('questTitle', 'text', summary.title);
+    for (const id of ['objective', 'contracts']) {
+      this.set(id, 'html', summary[id]); this.show(id, !!summary[id]);
     }
     // Keep Command's clock next to the minimap, including on touch during a boss fight.
     const call = raid.comms?.active, step = commTarget(raid);

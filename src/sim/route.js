@@ -8,11 +8,16 @@ import { BLOCK } from './data.js';
 import { doorPlace } from './doors.js';
 import { message } from '../i18n/index.js';
 import { arenaOutside } from './boss.js';
-import { navMesh, traversable, corridor, walkingPath } from './navmesh.js';
+import { navMesh, traversable, corridor, shortcut, walkingPath } from './navmesh.js';
+import { recastPath, recastVersion } from './recast-path.js';
 import { landmarkTargets, pinTargets, addPin, removePin } from './landmarks.js';
 
 export const ROUTE_EVERY = 0.5; // tuning guess: maximum delay to re-anchor a moving route
 const SURVEY = 110;
+// Tuning guess: a coarse mesh that sends the operator this far around a narrow
+// opening merits a second search on the exact doorway geometry.
+const DETOUR_RATIO = 1.35;
+const pathLength = path => path.reduce((n, p, i) => n + (i ? distance(path[i - 1], p) : 0), 0);
 const NO_WAY = 'No surveyed way through';
 const PARKED = 'Route paused until back on foot';
 const SEALED = 'No walking route while the arena is sealed';
@@ -54,13 +59,25 @@ export function findRoute(raid, sx, sz, target) {
   if (arena && arenaOutside(arena, target.x, target.z, -0.6)) return failure(target, origin, SEALED);
   const seat = raid.driving && raid.driving.x === sx && raid.driving.z === sz;
   if (!traversable(raid, start) || (!seat && !w.circleFree(sx, sz, r - 1e-7))) return failure(target, origin, seat ? NO_WAY : PARKED);
-  const route = corridor(raid, mesh, start, approaches(raid, mesh, target, r));
-  if (!route) return failure(target, origin, NO_WAY);
-  const { path, blocked } = walkingPath(raid, mesh, route, origin, r);
+  const goals = approaches(raid, mesh, target, r);
+  // A solid fixture or area trigger can have several legal approaches. Search them
+  // together on the exact mesh. Walks between levels also use the authored stair portals.
+  const goalFace = mesh.at(target.x, target.z);
+  const approach = goals.get(goalFace);
+  const exactTarget = approach && approach.x === target.x && approach.z === target.z;
+  let path = exactTarget && goalFace.floor === start.floor && traversable(raid, goalFace)
+    ? recastPath(mesh, origin, approach, (a, b) => shortcut(raid, mesh, a, b, r)) : null;
+  let walker = path ? 'recast' : 'grid';
+  let blocked = null;
+  if (!path || pathLength(path) > DETOUR_RATIO * distance(origin, approach) || (arena && path.some(q => arenaOutside(arena, q.x, q.z, -0.6)))) {
+    walker = 'grid';
+    const route = corridor(raid, mesh, start, goals);
+    if (!route) return failure(target, origin, NO_WAY);
+    ({ path, blocked } = walkingPath(raid, mesh, route, origin, r));
+  }
   if (arena && path.some(q => arenaOutside(arena, q.x, q.z, -0.6))) return failure(target, origin, SEALED);
-  let length = 0;
-  for (let i = 1; i < path.length; i++) length += distance(path[i - 1], path[i]);
-  return { target, ok: !blocked, arrived: !blocked && nearSite(w, sx, sz, target), path, blocked,
+  const length = pathLength(path);
+  return { target, walker, ok: !blocked, arrived: !blocked && nearSite(w, sx, sz, target), path, blocked,
     reason: blocked ? blockReason(raid, blocked) : null, length, straight: distance(origin, target) };
 }
 
@@ -123,6 +140,7 @@ export function placePin(raid, x, z) {
 }
 export function dropPin(raid, id) {
   if (!removePin(raid, id)) return false;
+  raid.route?.pinGuides?.delete(Number(id));
   if (raid.route?.target?.key === `pin:${id}`) setRoute(raid, null);
   return true;
 }
@@ -169,7 +187,14 @@ export function setRoute(raid, target, quiet = false) {
   // caller-supplied coordinates. Hidden, finished or expired pins cannot be tracked.
   R.target = target ? mapTargets(raid).find(t => t.key === target.key) || null : null;
   R.result = null; R.t = 0; R.ver = -1;
-  if (R.target) refresh(raid, R);
+  if (R.target) {
+    refresh(raid, R);
+    if (R.target.kind === 'pin') {
+      R.pinGuides ??= new Map();
+      R.pinGuides.set(R.target.id, { target: R.target, result: R.result, t: ROUTE_EVERY,
+        originX: R.originX, originZ: R.originZ });
+    }
+  }
   raid.emit({ t: 'route', target: R.target, quiet });
   return R.target;
 }
@@ -182,10 +207,11 @@ function refresh(raid, R) {
   if (!parked) { const origin = raid.driving || p; R.originX = origin.x; R.originZ = origin.z; }
   const x = R.originX, z = R.originZ, target = R.target;
   R.t = ROUTE_EVERY;
-  if (R.result && R.x === x && R.z === z && R.tx === target.x && R.tz === target.z &&
+  if (R.result && R.recastVersion === recastVersion && R.x === x && R.z === z && R.tx === target.x && R.tz === target.z &&
       R.ver === raid.doorVer && R.trafficVer === raid.world.trafficVer && R.sealed === sealed && R.parked === parked) return;
   Object.assign(R, { x, z, tx: target.x, tz: target.z, ver: raid.doorVer, trafficVer: raid.world.trafficVer, sealed, parked });
   R.result = x === undefined ? failure(target, p, PARKED) : findRoute(raid, x, z, target);
+  R.recastVersion = recastVersion;
   if (parked) R.result.parked = true;
   if (raid.driving) R.result.driving = true;
 }
@@ -258,6 +284,20 @@ function updateCommRoute(raid, dt, parked) {
   if ((g.t -= dt) <= 0 || g.ver !== raid.doorVer || g.parked !== parked || g.sealed !== !!raid.bossArena?.sealed) refresh(raid, g);
 }
 
+// Pin walks belong to this district. Spread replans across simulation steps when several
+// expire together. Following a pin already supplies its foreground walk.
+function updatePinGuides(raid, route, dt) {
+  if (!route.pinGuides?.size) return;
+  let refreshed = false;
+  for (const guide of route.pinGuides.values()) {
+    if (guide.target.key === route.target?.key) {
+      guide.result = route.result; guide.originX = route.originX; guide.originZ = route.originZ;
+    } else if ((guide.t -= dt) <= 0 && !refreshed) {
+      refresh(raid, guide); refreshed = true;
+    }
+  }
+}
+
 export function updateRoute(raid, dt) {
   const R = routeState(raid), p = raid.player, w = raid.world;
   if ((R.surveyT -= dt) <= 0) {
@@ -269,6 +309,7 @@ export function updateRoute(raid, dt) {
   if (!parked) { const origin = raid.driving || p; R.originX = origin.x; R.originZ = origin.z; }
   updateCommRoute(raid, dt, parked);
   updateOrderRoutes(raid, dt);
+  updatePinGuides(raid, R, dt);
   if (!R.target) return;
   // A target that is used up, opened or unlocked ends the route. Finding the key turns
   // a lead into a route to its door.

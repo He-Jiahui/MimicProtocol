@@ -97,9 +97,13 @@
 </div></div>
 <div id="mapModal" class="modal hidden"><div class="modalBox wide">
   <h2><span id="mapDistrict" data-i18n="MERIDIAN SOUTH SECTOR">MERIDIAN SOUTH SECTOR</span> <small data-i18n="M to close">M to close</small></h2>
-  <div class="mapColumns">
-    <div class="mapSheet"><div id="mapWalk" role="status"></div><canvas id="bigMap" width="640" height="640"></canvas><div id="mapLegend"></div><div id="mapZoneDetail" class="touchOnly"></div><div id="mapTip"></div><div id="mapRoutes"></div></div>
-    <aside class="mapContracts" aria-labelledby="heldHeading"><h3 id="heldHeading" data-i18n="CONTRACTS HELD">CONTRACTS HELD</h3><div id="mapOrders"></div></aside>
+  <div class="mapSheet">
+    <div class="mapPlot"><canvas id="bigMap" width="640" height="640"></canvas><div id="mapTip"></div><div id="mapWalk" role="status"></div><div id="mapZoneDetail" class="touchOnly"></div></div>
+    <aside class="mapSidebar"><section id="mapQuests"></section>
+      <section class="mapContracts" aria-labelledby="heldHeading"><h3 id="heldHeading" data-i18n="CONTRACTS HELD">CONTRACTS HELD</h3><div id="mapOrders"></div></section>
+      <details id="markerOptions"><summary data-i18n="Map markers">Map markers</summary><div id="markerFilters"></div><div id="mapLegend"></div></details>
+      <div id="mapRoutes"></div>
+    </aside>
   </div>
   <button class="modalClose touchOnly" id="closeMap" data-i18n="Close">Close</button>
 </div></div>
