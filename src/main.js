@@ -1,6 +1,7 @@
 // Entry point: boot WebGPU, generate the worlds, run the fixed-step loop and
 // switch between title, training annex, hub, raid and debrief.
 
+import { bootProgress } from './ui/boot-progress.js';
 import { Renderer } from './render/gpu.js';
 import { Scene } from './render/scene.js';
 import { generateDistrict, generateWorld } from './sim/world.js';
@@ -476,11 +477,11 @@ const game = {
   },
 };
 
-async function boot() {
+async function start(progress) {
   initLanguage();
   const canvas = $('gpu');
   try {
-    game.renderer = await Renderer.create(canvas);
+    game.renderer = await Renderer.create(canvas, progress);
   } catch (e) {
     const help = {
       insecure: 'Open the demo over trusted HTTPS. For local Wi-Fi, run npm run dev:lan on the host and open its HTTPS address on the phone. Plain HTTP on a LAN address cannot enable WebGPU.',
@@ -492,17 +493,28 @@ async function boot() {
     return;
   }
   game.renderer.device.addEventListener('uncapturederror', (e) => console.error('WebGPU error:', e.error.message));
+  const worldReady = progress.stage('Preparing districts', 3);
+  // Let the new stage paint before world generation occupies the main thread.
+  await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)));
   game.scene = new Scene(game.renderer);
   game.hud = new Hud();
   game.input = new Input(canvas);
   game.input.onLockLost = () => game.setPaused(true);
 
-  // Worlds: the fixed district and the training annex. Generation is fast enough
-  // to do up front (about 30 ms), so no streaming is needed for the demo.
+  // Only yield between worlds if generation used a frame's worth of time.
+  // Cached/fast loads can skip intermediate counts without an artificial pause.
+  let sliceStart = performance.now();
+  const yieldToUI = () => new Promise(resolve => setTimeout(resolve, 0));
   // ?heighttest lays a yard of terraces, stairs, drops and a pit beside the Shelter (doc 64 Package 8).
   game.city = generateWorld(CITY_SEED, { heightTest: params.has('heighttest') });
+  worldReady();
+  if (performance.now() - sliceStart >= 16) { await yieldToUI(); sliceStart = performance.now(); }
   game.annex = generateWorld(CITY_SEED, { annex: true });
+  worldReady();
+  if (performance.now() - sliceStart >= 16) await yieldToUI();
   game.hubWorld = generateWorld(CITY_SEED, { hub: true });
+  worldReady();
+  progress.stage('Preparing session');
   game.idle = new Raid({ world: game.city, seed: 1, mode: 'idle' });
   game.idle.player.hidden = true;
   // The menu backdrop looks down an avenue in the middle of the district.
@@ -546,4 +558,9 @@ async function boot() {
   requestAnimationFrame((t) => game.frame(t));
 }
 
-boot().catch((e) => fatal(`${t('Failed to start.')}\n\n${e.stack || e.message}`));
+export async function boot() {
+  const progress = bootProgress(document, t);
+  try { await start(progress); }
+  catch (e) { fatal(`${t('Failed to start.')}\n\n${e.stack || e.message}`); }
+  finally { progress.finish(); }
+}

@@ -5,9 +5,31 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>MIMIC PROTOCOL</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23070b12'/%3E%3Ccircle cx='8' cy='8' r='4' fill='none' stroke='%23ff2e9a' stroke-width='2'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="src/ui/style.css">
+<style>
+  html, body { margin: 0; background: #070b12; }
+  body.booting { overflow: hidden; }
+  body.booting > :not(#boot-loader) { visibility: hidden; }
+  #boot-loader { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center;
+    background: #070b12; color: #e0eaee; font: 15px/1.5 system-ui, sans-serif; }
+  #boot-loader[hidden], #boot-loader [hidden] { display: none; }
+  .boot-panel { width: min(80vw, 28rem); border-top: 1px solid #39404d; }
+  .boot-panel::before { content: ""; display: block; width: 3rem; height: 3px; background: #ff2e9a; }
+  .boot-panel h1 { margin: 1rem 0 1.7rem; font: 750 clamp(1.5rem, 5vw, 2.5rem)/1.1 system-ui, sans-serif; letter-spacing: .08em; }
+  .boot-line { display: flex; justify-content: space-between; gap: .6rem; align-items: baseline; }
+  .boot-count { font: 12px ui-monospace, monospace; white-space: nowrap; color: #ff97cf; }
+  #boot-meter { display: block; width: 100%; height: 4px; margin-top: .6rem; accent-color: #ff2e9a; }
+  #boot-stream { margin-top: 1rem; font-size: 13px; color: #a2afb9; }
+</style>
 </head>
-<body>
+<body class="booting">
+<div id="boot-loader" aria-labelledby="boot-title">
+  <div class="boot-panel">
+    <h1 id="boot-title" data-i18n="MIMIC PROTOCOL">MIMIC PROTOCOL</h1>
+    <div class="boot-line"><span id="boot-stage" role="status" data-i18n="Opening page">Opening page</span><span class="boot-count" id="boot-count"></span></div>
+    <progress id="boot-meter" aria-labelledby="boot-stage"></progress>
+    <div class="boot-line" id="boot-stream" hidden><span id="boot-stream-stage"></span><span class="boot-count" id="boot-stream-count"></span></div>
+  </div>
+</div>
 <canvas id="gpu"></canvas>
 <canvas id="overlay"></canvas>
 
@@ -111,6 +133,50 @@
 
 <div id="screen"></div>
 <div id="fatal" class="hidden"></div>
-<script type="module" src="src/main.js"></script>
+<template id="boot-style"><link rel="stylesheet" href="src/ui/style.css"></template>
+<!-- boot asset manifest -->
+<script type="text/plain" id="boot-entry">
+try {
+  const style = document.getElementById('boot-style').content.firstElementChild.cloneNode(true);
+  const styled = style.tagName === 'LINK' ? new Promise((resolve, reject) => {
+    style.onload = resolve;
+    style.onerror = () => reject(new Error('Stylesheet unavailable'));
+  }) : Promise.resolve();
+  document.head.append(style);
+  const [{ boot }] = await Promise.all([import('./src/main.js'), styled]);
+  await boot();
+} catch (error) {
+  console.error(error);
+  const stage = document.getElementById('boot-stage');
+  stage.textContent = stage.dataset.i18n = 'Failed to start. Reload to try again.';
+  document.getElementById('boot-meter').hidden = true;
+}
+</script>
+<script>
+function loadEngine() {
+  const entry = document.getElementById('boot-entry');
+  if (!entry) return;
+  const stage = document.getElementById('boot-stage');
+  stage.textContent = stage.dataset.i18n = 'Loading engine';
+  const script = document.createElement('script');
+  script.type = 'module';
+  script.textContent = entry.textContent;
+  entry.replaceWith(script);
+}
+// Frame callbacks can precede the compositor presenting its first frame. When
+// top-level paint timing is available, wait for the actual text paint instead.
+const afterFrame = () => requestAnimationFrame(() => requestAnimationFrame(loadEngine));
+if (globalThis.top === globalThis.self && globalThis.PerformanceObserver?.supportedEntryTypes?.includes('paint')) {
+  const paints = new PerformanceObserver(list => {
+    if (!list.getEntriesByName('first-contentful-paint').length) return;
+    clearTimeout(fallback);
+    paints.disconnect();
+    loadEngine();
+  });
+  // Some privacy settings suppress paint entries. Never strand the page waiting for one.
+  const fallback = setTimeout(() => { paints.disconnect(); afterFrame(); }, 750);
+  paints.observe({ type: 'paint', buffered: true });
+} else afterFrame();
+</script>
 </body>
 </html>

@@ -8,7 +8,7 @@ import { appendWardrobe } from './wardrobe.js';
 import { VegetationPass } from './vegetation.js';
 import { plantShader, plantShadowShader, boxShader, shadowShader, groundShader, skyShader, rainShader, spriteShader, bloomShader, compositeShader, fxShader, GLOBALS_SIZE } from './shaders.js';
 import { INST_FLOATS, SHAPE, SHAPE_COUNT, SURF } from '../sim/world.js';
-import { loadEffectMasks, loadFoliage, loadDetail, loadSceneMaterials, loadMaterials, loadSky, makeSignAtlas, placeholders } from './assets.js';
+import { DETAIL_LAYERS, SCENE_LAYERS, FOLIAGE_PATHS, MATERIALS, loadEffectMasks, loadFoliage, loadDetail, loadSceneMaterials, loadMaterials, loadSky, makeSignAtlas, placeholders } from './assets.js';
 import { requestGraphicsDevice } from './device.js';
 import { PedestrianPass } from './pedestrian-pass.js';
 import { PEOPLE_ASSETS, decodePeople } from './people.js';
@@ -103,13 +103,14 @@ async function describeError(module, e) {
 }
 
 export class Renderer {
-  static async create(canvas) {
+  static async create(canvas, progress) {
+    progress?.stage('Connecting to GPU');
     const { device, compatibility } = await requestGraphicsDevice(window.isSecureContext, navigator.gpu);
     device.pushErrorScope('validation');
     let r;
     try {
       r = new Renderer(canvas, device, compatibility);
-      await r.init();
+      await r.init(progress);
     } finally {
       const error = await device.popErrorScope();
       if (error) throw new Error(error.message);
@@ -142,7 +143,7 @@ export class Renderer {
     device.lost.then((info) => { this.lost = true; console.error('WebGPU device lost:', info.message); });
   }
 
-  async init() {
+  async init(progress) {
     const d = this.device;
     const mod = (code, label) => d.createShaderModule({
       // Instance values are identical at every vertex; either provoking vertex works.
@@ -152,12 +153,24 @@ export class Renderer {
     const mSprite = mod(spriteShader, 'sprite'), mBloom = mod(bloomShader, 'bloom'), mComp = mod(compositeShader, 'composite'), mFx = mod(fxShader, 'fx');
     const mRain = mod(rainShader, 'rain');
     const mPlant = mod(plantShader, 'planting'), mPlantShadow = mod(plantShadowShader, 'plant shadows');
-    for (const m of [mRain, mPlant, mPlantShadow, mBox, mShadow, mGround, mSky, mSprite, mBloom, mComp, mFx]) {
+    const shaders = [mRain, mPlant, mPlantShadow, mBox, mShadow, mGround, mSky, mSprite, mBloom, mComp, mFx];
+    const shaderReady = progress?.stage('Compiling shaders', shaders.length);
+    for (const m of shaders) {
       const info = await m.getCompilationInfo();
       for (const msg of info.messages) if (msg.type === 'error') throw new Error(await describeError(m, { message: `line ${msg.lineNum}: ${msg.message}` }));
+      shaderReady?.();
     }
 
-    const [vehicles, furniture] = await Promise.all([assetBytes(VEHICLE_PATH), assetBytes(FURNITURE_PATH)]);
+    const readFiles = (label, paths) => {
+      const fileReady = progress?.stage(label, paths.length);
+      return Promise.all(paths.map(async path => {
+        const bytes = await assetBytes(path);
+        fileReady?.();
+        return bytes;
+      }));
+    };
+    const [vehicles, furniture] = await readFiles('Loading city models', [VEHICLE_PATH, FURNITURE_PATH]);
+    progress?.stage('Preparing city geometry');
     const meshes = buildMeshes(vehicles, furniture);
     this.meshRanges = meshes.ranges;
     this.meshBuf = d.createBuffer({ size: meshes.data.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
@@ -196,9 +209,11 @@ export class Renderer {
     });
     this.shadowBGL = d.createBindGroupLayout({ entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: 'uniform' } }] });
     try {
-      const cards = await loadFoliage(d, this.samples === 1 || matchMedia('(pointer: coarse)').matches);
+      const layerReady = progress?.stage('Loading foliage', FOLIAGE_PATHS.length);
+      const cards = await loadFoliage(d, this.samples === 1 || matchMedia('(pointer: coarse)').matches, layerReady);
       this.plants = new VegetationPass(d, cards, mPlant, mPlantShadow, this.sceneBGL, this.shadowBGL, this.samples);
     } catch (error) { console.warn('Plant cutouts unavailable:', error.message); }
+    progress?.stage('Preparing render pipelines');
     const sceneLayout = d.createPipelineLayout({ bindGroupLayouts: [this.sceneBGL] });
     const instAttrs = [0, 1, 2, 3, 4].map((i) => ({ shaderLocation: 2 + i, offset: i * 16, format: 'float32x4' }));
     const meshBuffers = [
@@ -236,9 +251,10 @@ export class Renderer {
     this.shadowPipe = d.createRenderPipeline(shadow);
     let pack;
     try {
-      const [mesh, metadata] = await Promise.all(PEOPLE_ASSETS.map(assetBytes));
+      const [mesh, metadata] = await readFiles('Loading pedestrians', PEOPLE_ASSETS);
       pack = decodePeople(mesh, JSON.parse(new TextDecoder().decode(metadata)));
     } catch (error) { console.warn('Using procedural pedestrians:', error.message); }
+    progress?.stage('Preparing renderer');
     if (pack) this.people = new PedestrianPass(d, pack, meshBuffers[1], lit, shadow, this.sceneBGL, this.shadowBGL);
     // Ground planes (doc 64 Package 8): per instance a rectangle and its height and kind.
     this.groundPipe = d.createRenderPipeline({
@@ -340,29 +356,32 @@ export class Renderer {
     this.resize();
     // The sign atlas is drawn locally; surface textures and the sky stream in afterwards.
     try { this.tex.signs = makeSignAtlas(d); this.signsReady = true; } catch (e) { console.warn('Sign atlas failed', e); }
-    this.loadTextures();
+    this.loadTextures(progress);
   }
 
-  async loadTextures() {
+  async loadTextures(progress) {
     try {
-      const [mats, sky] = await Promise.all([loadMaterials(this.device), loadSky(this.device)]);
+      const surfaceReady = progress?.stream('Streaming surfaces and sky', MATERIALS.length + 1);
+      const [mats, sky] = await Promise.all([loadMaterials(this.device, undefined, surfaceReady),
+        loadSky(this.device).then(texture => { surfaceReady?.(); return texture; })]);
       this.tex.col = mats.col; this.tex.nrm = mats.nrm; this.tex.sky = sky;
       this.texReady = true;
       this.makeSceneBG();
       this.makeFxBG();
       // An optional detail failure leaves the CC0 surfaces and sky usable.
       try {
-        const detail = await loadDetail(this.device), previous = this.tex.detail;
+        const detail = await loadDetail(this.device, progress?.stream('Streaming detail textures', DETAIL_LAYERS)), previous = this.tex.detail;
         this.tex.detail = detail; this.makeSceneBG(); previous.destroy();
       } catch (error) { console.warn('Meridian detail unavailable:', error.message); }
       try {
         // Use the compact mip chain on touch-first and compatibility devices.
         const compact = this.samples === 1 || matchMedia('(pointer: coarse)').matches;
-        const scene = await loadSceneMaterials(this.device, compact ? 256 : 512);
+        const scene = await loadSceneMaterials(this.device, compact ? 256 : 512, progress?.stream('Streaming district textures', SCENE_LAYERS));
         const previous = this.tex.scene;
         this.tex.scene = scene; this.makeSceneBG(); previous.destroy();
       } catch (error) { console.warn('District textures unavailable:', error.message); }
     } catch (e) { console.warn('Textures unavailable, using procedural surfaces:', e.message); }
+    finally { progress?.stream(null); }
   }
 
   makeSceneBG() {
