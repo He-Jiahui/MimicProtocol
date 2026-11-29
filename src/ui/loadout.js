@@ -1,7 +1,7 @@
 // The Quartermaster's COUNTER sells into the stash; the Armory fits bags and drones; the Threat
 // Console's DEPLOYMENT orders doses and previews.
 // Both, and the walk-on lift, read the same departure preview.
-import { CLASSES, CARRY_FREE_KG, DRONES, PACKS, QUICK_CARGO, RARITY, packAllowed, packCells, tierNumeral } from '../sim/data.js';
+import { CLASSES, CARRY_FREE_KG, DRONES, PACKS, RARITY, packAllowed, packCells, tierNumeral } from '../sim/data.js';
 import { MEDS, ISSUED_MEDS } from '../sim/meds.js';
 import { gearStats, issuePack } from '../sim/loot.js';
 import { loadKg, speedMul } from '../sim/pack.js';
@@ -89,7 +89,7 @@ export function deploymentChoices(p) {
 
 // What the operator carries off the lift, read the way the raid builds its bag at insertion:
 // the assigned pack (or the Issue pack) with empty cargo, the two issued Standards and then
-// each ordered paid dose in the pockets, an empty quick bar and no run items. Weight and pace
+// each ordered paid dose in the pockets, and no run items. Weight and pace
 // use the raid's own carry rules. A preview only: it moves no stock and packs no stash loot.
 export function departureBag(p) {
   const { pack, paidMeds } = raidLoadout(p), cap = medCapacity(p);
@@ -99,5 +99,5 @@ export function departureBag(p) {
   while (pockets.length < cap) pockets.push(null);
   const g = gearStats(p.equipped), free = CARRY_FREE_KG + (deployment(p).training.freeKg || 0) + (g.aspects.includes('loadbearer') ? 4 : 0);
   const kg = loadKg(pk, [], pockets), loadMul = speedMul(kg, free);
-  return { pack: pk, pockets, quick: QUICK_CARGO, kg, loadMul, speed: CLASSES[p.classId].speed * (1 + g.move / 100) * loadMul };
+  return { pack: pk, pockets, kg, loadMul, speed: CLASSES[p.classId].speed * (1 + g.move / 100) * loadMul };
 }

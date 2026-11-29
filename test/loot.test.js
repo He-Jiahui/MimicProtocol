@@ -161,12 +161,7 @@ const near = (raid, items) => {
   return st;
 };
 
-// The geometry fixtures below use a Patrol Pack with all four cargo quick slots occupied.
-function gridFixture() {
-  const raid = sandbox({ tier: 2, pack: packItem(new Rng(1), 'patrol') });
-  for (const _ of raid.quickSlots()) assert.ok(raid.addInv(sell('Ration Pack')));
-  return raid;
-}
+const gridFixture = () => sandbox({ tier: 2, pack: packItem(new Rng(1), 'patrol') });
 
 test('pack: Package 4 footprints and weights; every sellable and consumable weighs something', () => {
   const size = (it) => { const f = footprint(it); return `${f.w}x${f.h}`; };
@@ -198,7 +193,7 @@ test('pack: a 2 by 2 parcel needs a 2 by 2 hole; turning a piece buys a differen
   const cases = [1, 3].map(x => at(sell('Sealed Data Case'), x, 0));
   p.inv.push(...arrays, ...cases);
   raid.reweigh();
-  assert.equal(raid.addInv(loud()), false, 'no 2 by 2 hole: the parcel does not go in');
+  assert.equal(raid.addInv(loud(), { x: 0, y: 0, r: 0 }), false, 'an explicit placement never rearranges the bag');
   // The bottom row is a 4 by 1 strip: a Sensor Array only fits turned.
   const bar = sell('Sensor Array');
   assert.ok(raid.addInv(bar));
@@ -269,19 +264,15 @@ test('pack: weight slows walking: 10 kg free, 2.5% a kilogram, never below 75% (
   assert.ok(heavy.raid.loadedSpeed() > ENEMIES.walker.speed, 'a full load still outpaces a Husk');
 });
 
-test('pack: a searched medkit fits an empty pocket even with a full grid', () => {
+test('pack: searched medkits require grid space even with free pockets', () => {
   const raid = sandbox(), p = raid.player;
-  fillCargo(raid, () => sell('Ration Pack'));
-  const a = raid.medkit('field'), b = raid.medkit('trauma'), c = raid.medkit('stabilizer');
-  const st = near(raid, [a, b, c]), ref = 'c' + city.containers.find((k) => k.zone === 1).id;
-  assert.match(t(raid.takeOffer(ref, st, st.items).label), /Take 2 of 3/);
-  assert.ok(!raid.bagTake(ref, a.uid, null, 0), 'drag to an occupied pocket leaves the container alone');
-  assert.ok(raid.bagTake(ref, c.uid, null, 3), 'take directly into the chosen free pocket');
-  assert.equal(p.pockets[3], c);
-  assert.equal(raid.take(st.items), 1);
-  assert.deepEqual(st.items, [b], 'the last kit stays; a pocketed kit cannot be taken twice');
-  assert.equal(p.pockets[2], a);
-  assert.equal(raid.bagPocket(p.inv[0].uid, 0), false, 'cargo cannot go in a pocket');
+  const filler = fillCargo(raid, () => sell('Ration Pack'));
+  const a = raid.medkit('field'), b = raid.medkit('trauma'), st = near(raid, [a, b]);
+  assert.equal(raid.take(st.items), 0); assert.deepEqual(st.items, [a, b]);
+  assert.ok(raid.bagDrop(filler[0].uid)); assert.equal(raid.take(st.items), 1);
+  assert.ok(p.inv.includes(a) && a.at); assert.deepEqual(st.items, [b]);
+  assert.ok(raid.bagPocket(a.uid, 3)); assert.equal(p.pockets[3], a);
+  assert.equal(raid.bagPocket(p.inv[0].uid, 0), false, 'cargo cannot go in a medical pocket');
 });
 
 test('pack: a found pack is swapped in the street; the old one and leftovers stay on the floor (61)', () => {
@@ -324,7 +315,7 @@ test('bot: with a full pack it drops cheap cargo for a better piece and does not
   assert.ok(p.inv.includes(prize), 'the bot made room and took the better piece');
   assert.equal(st.items.length, 0);
   const dropped = raid.pickups.filter((k) => k.kind === 'loot').length;
-  assert.ok(dropped === 1, `dropped ${dropped} rations`);
+  assert.ok(dropped === 4, `dropped ${dropped} rations`);
   assert.ok(raid.carryValue() > before, 'the trade raised the carried value');
 });
 

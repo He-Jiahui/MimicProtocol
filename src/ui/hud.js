@@ -215,7 +215,7 @@ export class Hud {
     const effect = kit ? t('Restores {pct}% of maximum health over {seconds} s.', {
       pct: Math.round(medSpec(kit).heal * factor * 100), seconds: Number(medSeconds(kit, quick).toFixed(2)),
     }) : '';
-    this.tips['skill-med'] = `<div class="tipName" style="color:${kit ? itemColour(kit) : '#ff5a6a'}">${name}</div><div class="tipType">${t('QUICK POCKETS')} ${count}<span class="keyDesktop"> · 1</span></div><div class="tipBody">${effect} ${t('Packed medkits refill empty pockets automatically.')}</div>`;
+    this.tips['skill-med'] = `<div class="tipName" style="color:${kit ? itemColour(kit) : '#ff5a6a'}">${name}</div><div class="tipType">${t('QUICK POCKETS')} ${count}<span class="keyDesktop"> · 1</span></div><div class="tipBody">${effect} ${t('Ready a packed medkit in a pocket. Using a kit reloads from the bag.')}</div>`;
     const slot = $('medCount').parentElement;
     slot.querySelector('button').setAttribute('aria-label', `${name} · ${count}`);
     if (!this.tip.classList.contains('hidden') && slot.matches(':hover')) this.showTip(slot, this.tips['skill-med']);

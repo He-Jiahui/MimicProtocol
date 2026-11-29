@@ -302,7 +302,7 @@ export function stallView(raid) {
   const rows = [
     { id: 'parcel', name: message('Sealed parcel'), view: sealedView(st.parcel.item), price: st.parcel.price, left: st.parcel.left },
     ...(K ? [{ id: 'key', name: message('Cut door key'), detail: message('Fits {door}. Kept for this raid only.', { door: place }), price: K.price, left: keyLive(raid, K) ? K.left : 0 }] : []),
-    { id: 'med', name: message(MEDS[MED_GRADE].name), detail: message('Quick pocket first, then the pack.'), price: st.med.price, left: st.med.left },
+    { id: 'med', name: message(MEDS[MED_GRADE].name), detail: message('Backpack'), price: st.med.price, left: st.med.left },
     { id: 'line', name: message('Clip-on descent line'), detail: message('Your next drop of up to 12 m costs nothing.'), price: st.line.price, left: st.line.left },
   ];
   const threats = raid.enemies.filter((m) => raid.isHostile(m) && dist(m.x, m.z, p.x, p.z) < 20).length;
@@ -385,8 +385,8 @@ function buy(raid, e, id, quoted) {
       break;
     }
     case 'med': {
-      if (!raid.medRoom()) return { ok: false, why: message('No free pocket or pack cell for a medkit') };
-      if (!raid.stowMedkit(raid.medkit(MED_GRADE))) return { ok: false, why: message('No free pocket or pack cell for a medkit') };
+      if (!raid.medRoom()) return { ok: false, why: message('No room in the pack') };
+      if (!raid.stowMedkit(raid.medkit(MED_GRADE))) return { ok: false, why: message('No room in the pack') };
       break;
     }
     case 'line': {

@@ -71,7 +71,7 @@ test('general containers suppress the pack roll in I, use Patrol in II and the o
     assert.deepEqual(found, tier === 1 || !hit ? [] : [tier === 3 && ranger ? 'ranger' : 'patrol']); assert.equal(r.player.pack.pack, 'issue');
     const kitbox = world.containers.find((c) => c.kind === 'clinic'); const before = rolls;
     r.rLoot.chance = (rate) => { if (rate === 0.035) rolls++; return rate === 1; };
-    r.openContainer(kitbox, {}); assert.equal(rolls, before); assert.equal(r.player.medkits, 3);
+    r.openContainer(kitbox, {}); assert.equal(rolls, before); assert.ok(r.player.inv.some(it => it.kind === 'med' && it.at));
   }
 });
 
@@ -98,10 +98,10 @@ test('temporary Patrol returns with no payout, even when replacing an owned Patr
 test('strictly larger fits on pickup; undo requires the physical owned Patrol and preserves its UID', () => {
   const p = veteran(); P.buyItem(p, 'pack', 'patrol'); P.buyItem(p, 'pack', 'patrol'); const [start, spare] = p.stash;
   P.equipItem(p, start.uid); const r = launch(p), k = drop(r, 'ranger');
-  const it = cargo('in-grid'); r.addInv(it, { x: 11, y: 11, r: 0 }); r.addInv(cargo('clipped'));
-  const before = structuredClone([it.at, r.quickSlots(), r.player.pockets]);
+  const it = cargo('in-grid'); r.addInv(it, { x: 11, y: 11, r: 0 }); r.addInv(cargo('second'));
+  const before = structuredClone([r.player.inv, r.player.pockets]);
   assert.match(t(r.swapOffer(k).label), /144 → 256 cells.*m\/s · drop Patrol Pack · Yours if extracted\./);
-  assert.ok(take(r, k)); assert.deepEqual([it.at, r.quickSlots(), r.player.pockets], before);
+  assert.ok(take(r, k)); assert.deepEqual([r.player.inv, r.player.pockets], before);
   const old = r.pickups.find((q) => q.item.uid === start.uid), x = r.player.x;
   assert.equal(old.x, x); assert.equal(r.packTerms(old.item), 'Owned copy');
   r.player.x += 5; assert.ok(!r.swapPack(old, 'change')); r.player.x = x;
@@ -141,7 +141,7 @@ test('medical stock charges singles once; leaving the console, a failed save and
   assert.equal(back.cash, cash); assert.deepEqual(P.medStock(back), { field: 1, stabilizer: 1 });
   assert.deepEqual(P.loadProfile(store).medOrder, []); assert.equal(launch(P.loadProfile(store)).player.medkits, 2);
   const found = r.dropPickup('med', r.player.x, r.player.z, { item: r.medkit('stabilizer') }); r.updatePickups(0.4);
-  assert.ok(r.player.pockets.includes(found.item)); r.finish('extracted'); P.applyRaidResult(back, r.result);
+  assert.ok(r.player.inv.includes(found.item) && found.item.at); r.finish('extracted'); P.applyRaidResult(back, r.result);
   assert.equal(back.cash, cash); assert.equal(r.result.value, 0); assert.deepEqual(P.medStock(back), { field: 1, stabilizer: 1 }); assert.deepEqual(back.stash.filter((it) => it.kind !== 'med'), []);
 });
 
@@ -172,18 +172,18 @@ test('old v2 selections fall back to Issue with a reason; repeated loads preserv
 test('Patrol fits the belt overflow; swapping back to Issue needs a fresh press to confirm the named spill', () => {
   const p = veteran(2); p.equipped.waist.rarity = 4;
   const r = launch(p), op = r.player;
-  for (let i = 0; i < 14; i++) r.stowMedkit(r.medkit('trauma'));
+  for (let i = 2; i < 16; i++) { const m = r.medkit('trauma'); assert.ok(r.stowMedkit(m) && r.bagPocket(m.uid, i)); }
   fillCargo(r, i => cargo('cell-' + i));
   const uids = [...op.pockets, ...op.inv].map((it) => it.uid).sort(); r.setGear(gearStats({}));
-  const k = drop(r, 'patrol'), clips = r.quickSlots().slice(), meds = op.pockets.slice();
+  const k = drop(r, 'patrol'), meds = op.pockets.slice();
   assert.match(t(r.swapOffer(k).label), /64 → 144 cells/); assert.ok(take(r, k));
-  assert.ok(op.inv.every(it => it.at || it.quick != null));
+  assert.ok(op.inv.every(it => it.at));
   const issue = r.findInteract().pickup; assert.ok(issue.item.starter);
   assert.match(t(r.swapOffer(issue).label), /144 → 64 cells.*Leave here: Trauma Medkit/);
   for (let i = 0; i < 180; i++) r.updateInteract(1 / 60, { interact: true });
   assert.equal(op.pack.uid, k.item.uid); assert.match(t(r.findInteract().label), /Confirm spill/);
   r.updateInteract(1 / 60, {}); for (let i = 0; i < 75; i++) r.updateInteract(1 / 60, { interact: true });
-  assert.equal(op.pack.pack, 'issue'); assert.deepEqual(r.quickSlots(), clips); assert.deepEqual(op.pockets, meds);
+  assert.equal(op.pack.pack, 'issue'); assert.deepEqual(op.pockets, meds);
   const floor = r.nearby().filter((n) => n.item.kind === 'med'); assert.equal(floor.length, 12);
   assert.ok(floor.every(({ pickup }) => pickup.x === op.x && pickup.z === op.z && r.sameLevel(pickup, op)));
   assert.deepEqual([...floor.map((n) => n.item), ...op.pockets, ...op.inv].map((it) => it.uid).sort(), uids);
@@ -225,15 +225,13 @@ test('the DEPLOYMENT preview is the bag the raid builds at insertion, and previe
   const html = departureBagHtml(bag).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   assert.equal(JSON.stringify(p), before, 'a preview moves no stock');
   assert.match(html, /RAID BACKPACK 0\/144 cells/); assert.match(html, /MEDKIT POCKETS 4\/8/); assert.match(html, /Patrol Pack · [\d.]+ kg · [\d.]+ m\/s \(\d+% of base\)/);
-  assert.match(html, /CARGO QUICK BAR/); assert.match(html, /No run items yet\. Buy from Supply Caches\./);
+  assert.doesNotMatch(html, /CARGO QUICK BAR/); assert.match(html, /No run items yet\. Buy from Supply Caches\./);
   assert.equal((departureBagHtml(bag).match(/class="slot"/g) || []).length, 144);
-  assert.equal((departureBagHtml(bag).match(/class="clip"/g) || []).length, bag.quick);
   // The raid that leaves agrees: same pack, same pockets, same weight and pace, empty cargo.
   const r = new Raid({ world, tier: p.tier, classId: p.classId, gear: gearStats(p.equipped), training: P.deployment(p).training, ...P.raidLoadout(p) });
   assert.equal(r.player.pack.uid, pk.uid); assert.deepEqual(r.player.inv, []);
   assert.deepEqual(r.player.pockets.map((m) => m && m.quality), pockets(bag));
   assert.equal(r.player.kg, bag.kg); assert.equal(r.player.loadMul, bag.loadMul); assert.ok(Math.abs(r.loadedSpeed(0) - bag.speed) < 1e-9);
-  assert.equal(r.quickSlots().length, bag.quick);
   // A tier change that makes the pack illegal falls back to Issue in the preview as in the raid.
   P.setTier(p, 1); bag = departureBag(p); assert.equal(bag.pack.pack, 'issue');
   P.commitDeparture(p, store); assert.equal(P.medStock(p).field, undefined, 'only a departure spends the order');

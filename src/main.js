@@ -12,7 +12,7 @@ import { makeTutorial } from './sim/tutorial.js';
 import { toggleAutodrive } from './sim/vehicle-guide.js';
 import { cycleRoute, setRoute } from './sim/route.js';
 import { gearStats, starterItem } from './sim/loot.js';
-import { QUICK_CARGO, SLOTS, CLASS_IDS } from './sim/data.js';
+import { SLOTS, CLASS_IDS } from './sim/data.js';
 import { opsForRaid } from './sim/contracts.js';
 import { newProfile, loadProfile, saveProfile, applyRaidResult, syncHubTutorial, hubReady, activePack, deployedDrone, deployment, PROFILE_KEY, raidLoadout, commitDeparture, lenderFor, settleAbandoned } from './sim/profile.js';
 import { clampElevation } from './sim/gun.js';
@@ -405,17 +405,7 @@ const game = {
         // Left Alt (hold) is the temporary Aim view: start it looking where the operator faces.
         if (input.take('AltLeft') && !raid.driving && scene.cam.mode === 'top') { const f = raid.player.face; scene.cam.yaw = Math.atan2(Math.cos(f), -Math.sin(f)); scene.cam.pitch = this.aimPitch(); }
         if (input.take('KeyM')) this.toggleMap();
-        if (!choosing && !this.hud.mapOpen) {
-          if (input.take('Tab')) this.toggleBag();
-          for (let i = 0; i < QUICK_CARGO; i++) if (input.take(`Digit${i + 2}`)) {
-            const piece = raid.quickSlots()[i];
-            if (!piece) break;
-            input.releaseLock();
-            closeStall(raid, 'paused');
-            if (!this.hud.invOpen) this.hud.toggleInv();
-            this.hud.bag.select(piece.uid, 'inv'); this.hud.bag.render(); break;
-          }
-        }
+        if (!choosing && !this.hud.mapOpen && input.take('Tab')) this.toggleBag();
         if (raid.driving && !choosing && !this.hud.mapOpen && !this.hud.invOpen && input.take('KeyR')) toggleAutodrive(raid);
         if (this.hud.invOpen && input.take('KeyR')) this.hud.bag.action('rotate');
         // Route guidance: G follows the next known activity, X puts the route away.
