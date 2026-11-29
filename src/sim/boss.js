@@ -98,6 +98,7 @@ function crushSacs(raid, B, a) {
 
 function resetBoss(raid) {
   const B = raid.boss;
+  B.e.dead = true; // A return lift can park the Regent on the roof before this reset.
   for (const o of raid.enemies) if (o.group === 'boss' || o === B.e || o.kind === 'cyst' || o.kind === 'sac') o.dead = true;
   for (const poi of raid.world.pois) if (poi.type === 'boss' || poi.type === 'roost') raid.poi[poi.id].used = false;
   clearLoom(raid, B);

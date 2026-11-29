@@ -140,9 +140,10 @@ test('both maps write a mall tower\'s storey count on its footprint, and the cou
   assert.match(t(map.fullSites.find((m) => m.key === `tower:${tw.id}`).label), /^Halyard Exchange: floor 7 of 20, roof at \+100 m$/);
   assert.ok(texts(map, raid, true).some((s) => s.text === '20F'), 'its twin still shows the whole count');
   // The express plate marked is the one on this storey, if the car stops here at all.
-  assert.ok(!map.fullSites.some((m) => m.kind === 'lift' && w.pois[m.id].tower === tw.id));
+  const liftLabels = () => map.fullSites.filter(m => m.kind === 'lift' && w.pois[m.id].tower === tw.id).map(m => t(m.label)).sort();
+  assert.deepEqual(liftLabels(), ['Halyard Exchange: return lift to the street']);
   assert.ok(jumpStorey(raid, tw.mid)); map.syncStoreys(); texts(map, raid, true);
-  assert.equal(w.pois[map.fullSites.find((m) => m.kind === 'lift' && w.pois[m.id].tower === tw.id).id].storey, tw.mid);
+  assert.deepEqual(liftLabels(), ['Halyard Exchange: express lift, street to +50 m', 'Halyard Exchange: return lift to the street']);
   assert.ok(jumpStorey(raid, tw.storeys)); map.syncStoreys();
   assert.ok(storeyInfo(raid).roof && texts(map, raid, true).some((s) => s.text === 'ROOF'));
   assert.match(t(map.fullSites.find((m) => m.key === `tower:${tw.id}`).label), /^Halyard Exchange: on the roof, \+100 m$/);
