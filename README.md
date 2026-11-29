@@ -3,11 +3,12 @@
 Working title. A playable slice of the design in [docs/designs](docs/designs/README.md): a guided
 Training Annex, a Command Hub you walk through, and one raid on a dense 500 m procedural night district. Search, fight, extract.
 
-The development server runs plain ES modules and raw WebGPU directly.
+The development server runs ES modules and WebGPU. It bundles the Recast navigation adapter and its district bake worker from local dependencies at startup.
 
 ## Run it
 
 ```bash
+npm ci
 npm run dev
 ```
 

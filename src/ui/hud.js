@@ -299,7 +299,7 @@ export class Hud {
     $('mapWalk').textContent = cur ? [t(cur.label), routeDistance(r), routeReason(r)].filter(Boolean).join(' · ') : '';
     // A real boolean: toggle() with undefined flips the class instead of clearing it.
     $('mapWalk').classList.toggle('blocked', !!(r && (!r.ok || r.parked)));
-    $('mapLegend').innerHTML = legendHTML() + `<span><i class="walk"></i>${t('Walking route')}</span><span><i></i>${t('Linked sites')}</span>`
+    $('mapLegend').innerHTML = legendHTML() + `<span><i class="walk"></i>${t('Walking route')}</span><span><i class="pinWalk"></i>${t('Pin routes')}</span><span><i></i>${t('Linked sites')}</span>`
       + `<span><i class="stair"></i>${t('Stairs or ramp')}</span><span><i class="drop"></i>${t('Drop')}</span><span><i class="tick"></i>${t('Door you have seen')}</span>`;
     // A pin of the operator's own is listed with the rest, and carries its remove button.
     const unpin = (o) => (o.kind === 'pin' ? `<button class="unpin" data-unpin="${o.id}" aria-label="${t('Remove pin {n}', { n: o.id })}" title="${t('Remove pin {n}', { n: o.id })}">×</button>` : '');

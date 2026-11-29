@@ -96,7 +96,7 @@ function nameLandmarks(ctx, marks, size) {
   }
 }
 // reserved: base-map marks a pin should not cover (a tower's storey count).
-export function drawSites(ctx, raid, X, Z, size, full, scale, playerSize, reserved = [], hidden) {
+export function drawSites(ctx, raid, X, Z, size, full, scale, playerSize, reserved = [], hidden, drawRoutes) {
   const unit = siteUnit(full, scale);
   const marks = knownSites(raid).filter((site) => !site.base && markerVisible(site.kind, hidden)).map((site) => {
     const clocks = siteTimers(raid, site.kind, site.id), x0 = X(site.x), y0 = Z(site.z);
@@ -112,11 +112,21 @@ export function drawSites(ctx, raid, X, Z, size, full, scale, playerSize, reserv
   for (const m of visible) if (m.x0 !== m.px || m.y0 !== m.py) segment(ctx, m.x0, m.y0, m.px, m.py);
   ctx.setLineDash([4.5 * unit, 3 * unit]);
   for (const [a, b] of visibleLinks(marks, placed[0])) {
+    const dx = b.px - a.px, dy = b.py - a.py, length = Math.hypot(dx, dy);
+    if (!length) continue;
+    // Tuning guesses: offset the bearing on the opposite side from pin walks. Bring
+    // both ends into the symbol so coincident walks still show the relationship.
+    const k = Math.min(5 * unit / length, 0.2);
     for (const [width, color] of [[3.2, '#142026'], [1.7, '#fff1b6']]) {
-      ctx.lineWidth = width * unit; ctx.strokeStyle = color; segment(ctx, a.px, a.py, b.px, b.py);
+      ctx.lineWidth = width * unit; ctx.strokeStyle = color;
+      ctx.beginPath(); ctx.moveTo(a.px, a.py);
+      ctx.lineTo(a.px + (dx + dy) * k, a.py + (dy - dx) * k);
+      ctx.lineTo(b.px + (dy - dx) * k, b.py - (dx + dy) * k);
+      ctx.lineTo(b.px, b.py); ctx.stroke();
     }
   }
   ctx.setLineDash([]);
+  drawRoutes?.();
   for (const m of visible) m.clocks.forEach((clock, i) => {
     const radius = (10 + i * 4) * unit;
     for (const [fraction, width, color] of [[1, 3.7, '#0c1a22'], [1, 1.6, '#51646c'], [clock.fraction, 2.3, clock.color]]) {

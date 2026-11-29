@@ -895,3 +895,6 @@ html:not(.touchUI) .mission :is(#questPanel, #links, #routeChip) { position: sta
 #mapQuests .c { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; border-bottom: 1px solid var(--edge); }
 #mapQuests .c span:last-child { text-align: right; color: var(--dim); }
 #mapQuests .done { color: var(--green); }
+
+/* Tuning guess for the pin-route legend stroke. */
+#mapLegend i.pinWalk { border-top: 2px dotted #e2ebef; }

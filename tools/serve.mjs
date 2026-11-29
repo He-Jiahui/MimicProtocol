@@ -1,4 +1,4 @@
-// Minimal static file server for local development. No dependencies.
+// Minimal static file server for local development. Bundles the local Recast adapter for native browser imports.
 //
 //   node tools/serve.mjs [port]          http on localhost (WebGPU works on localhost)
 //   node tools/serve.mjs [port] --lan    also https on port+1 for other devices
@@ -6,6 +6,8 @@
 // WebGPU needs a secure context: https, or http on localhost. A phone or another PC
 // opening http://<this-machine-ip>:port gets no navigator.gpu at all, so --lan serves
 // https with a self-signed certificate (created once with openssl in tools/.cert).
+import { build } from 'esbuild';
+import { recastDefine } from './recast-bundle.mjs';
 import { createServer } from 'node:http';
 import { createServer as createHttps } from 'node:https';
 import { readFile, stat } from 'node:fs/promises';
@@ -26,9 +28,15 @@ const types = {
   '.wgsl': 'text/plain; charset=utf-8', '.md': 'text/plain; charset=utf-8',
 };
 
+const navigation = await build({ absWorkingDir: root, entryPoints: ['src/sim/recast-path.js'],
+  define: await recastDefine(), format: 'esm', bundle: true, write: false });
+
 async function handle(req, res) {
   try {
     let path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+    if (path === '/src/sim/recast-path.js') {
+      res.writeHead(200, { 'Content-Type': types['.js'], 'Cache-Control': 'no-store' }).end(navigation.outputFiles[0].contents); return;
+    }
     if (path.endsWith('/')) path += 'index.html';
     const file = normalize(join(root, path));
     if (!file.startsWith(root) || path.includes('/.cert/')) { res.writeHead(403).end('Forbidden'); return; }
