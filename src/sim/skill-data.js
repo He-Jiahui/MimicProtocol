@@ -102,15 +102,15 @@ export const SKILL_KITS = {
       'Lob a grenade that Marks up to five survivors for 5 s. During a flight, a solid ground ring buys a follow-up bomb for 20 Radio, even on empty ground. After scanning, aim within 2 m and hold Use for a Breech Knock with the stock.',
       { interval: 0.62, range: 22, flight: 0.42, rise: 3.2, radius: 3, damage: 26, targets: 5, brandTime: 5, noise: 14 }),
     slot('M2', 'deploySentry', 'Deploy Sentry',
-      'Spend 40 Reserve Power to post a gun for 42 s, facing along your aim. Aim at a gun to rebuild it; at capacity, replace the oldest. Each gun sweeps a dense spray across a 100° fan ahead of it, never behind. A sweep that hits restores Radio; guns also transmit Radio nearby.',
+      'Spend 40 Reserve Power to post a gun for 42 s. Aim at a gun to rebuild it; at capacity, replace the oldest. Each gun turns its 100° fan toward the largest group of visible enemies and fires. A sweep that hits restores Radio; guns also transmit Radio nearby.',
       { cd: 3, range: 12, footprint: 1.5, capacity: 2, cost: 40, duration: 42, ...SUMMON_SHOTS.sentry }),
     slot('S', 'tacticalHop', 'Tactical Hop',
       'Hop 4 m. On landing, guns within 8 m fire 40% faster for 3 s. Follow-ups called in those 3 s fall in 0.30 s instead of 0.55 s.',
       { cd: 5, distance: 4, duration: 0.22, iframes: 0.24, buffRange: 8, buffTime: 3, buffSpeed: 1.4 }),
     slot('R', 'switchyardFlight', 'Switchyard Flight',
-      'Aim at occupied ground to spend 30 Radio: hit for 84 within 7 m and call five bombers for 9 s. The wing then bombs random ground within 20 m every 0.75 s at no Radio cost. Every 1.2 s, a grenade can designate a 56-damage bomb for 20 Radio. Each designated pass returns 12 Reserve Power.',
+      'Aim at occupied ground to spend 30 Radio: hit for 84 within 7 m and call five bombers for 9 s. The wing then bombs random ground within 40 m every 0.75 s at no Radio cost. Every 1.2 s, a grenade can designate a 56-damage bomb for 20 Radio. Each designated pass returns 12 Reserve Power.',
       // freeBeat, freeDamage and freeRadius shape the wing's own free bombing (t273u tuning guesses).
-      { cd: 26, duration: 9, absent: 8, range: 22, count: 5, circuit: 16, area: 20, launch: 30, bomb: 20, beat: 1.2, opening: 84, openingRadius: 7, damage: 56, radius: 3.5, fall: 0.55, quickFall: 0.3,
+      { cd: 26, duration: 9, absent: 8, range: 22, count: 5, circuit: 16, area: 40, launch: 30, bomb: 20, beat: 1.2, opening: 84, openingRadius: 7, damage: 56, radius: 3.5, fall: 0.55, quickFall: 0.3,
         freeBeat: 0.75, freeDamage: 32, freeRadius: 4 }),
   ],
   toxic: [
