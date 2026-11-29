@@ -1,4 +1,5 @@
 import { CAST } from './cast-shapes.js';
+import { drawShearwake, shearwakePose } from './shearwake.js';
 import { drawCastArea, drawEncounterCast, drawOperatorCast, drawPostCast, drawSkillShot, hasCastCore, drawBeamCast, drawEnemyCast } from './skill-effects.js';
 import { drawCabinDoor, parkedDoorFrame } from './cabin.js';
 import { cabinPoint, SEAT_BLEND } from '../sim/parked-cabin.js';
@@ -633,7 +634,7 @@ export class Scene {
   }
 
   // ---- the operator ----
-  drawPlayer(raid, t, input) {
+  drawPlayer(raid, t, input, storm = shearwakePose(raid.player, raid.time)) {
     const p = raid.player, cls = CLASSES[p.classId], cc = cls.color, id = p.classId;
     if (p.dead || p.hidden) return;
     const melee = id === 'blade', moving = p.moving ? 1 : 0, rec = this.recoil;
@@ -660,7 +661,10 @@ export class Scene {
       const pos=cabinPoint(seat.v,-.42,.06);
       this.begin(lerp(p.x,pos.x,seated),lerp(p.z,pos.z,seated),Math.PI/2-seat.v.yaw);
       crouch=.41*seated; lean=-.07*seated;
-    } else this.begin(p.x, p.z, p.face, y, pitch, roll, pivot);
+    } else {
+      if (storm) { crouch += 0.09 * storm.reach; roll += 0.10 * storm.reach; }
+      this.begin(p.x, p.z, storm?.yaw ?? p.face, y, pitch, roll, pivot);
+    }
 
     // Hand targets relative to the chest: both hands on the weapon, or a blade stance.
     const kick = rec * 0.07 + (p.channel ? Math.sin(t * 70) * 0.012 : 0);
@@ -669,6 +673,11 @@ export class Scene {
       sw = p.swingT > 0 ? 1 - p.swingT / 0.2 : 0;
       hr = p.swingT > 0 ? [0.42 - sw * 0.85, -0.12 + Math.sin(sw * 3.14) * 0.1, 0.3 + Math.sin(sw * 3.14) * 0.28] : [0.3, -0.36, 0.22];
       hl = p.swingT > 0 ? [-0.3, -0.2, -0.05] : [-0.24, -0.3, 0.16];
+      if (storm && !seat) {
+        const w = storm.reach;
+        hr = [lerp(hr[0], 0.68, w), lerp(hr[1], -0.15, w), lerp(hr[2], 0.18, w)];
+        hl = [lerp(hl[0], -0.43, w), lerp(hl[1], -0.19, w), lerp(hl[2], -0.17, w)];
+      }
     } else if (dodging && id === 'rifleman') { hr = [0.16, -0.3, 0.2]; hl = [-0.1, -0.3, 0.26]; }
     else if (id === 'seamwright' && p.swingT > 0) {
       // The thrust: both hands drive the driver straight out along the aim, then draw back.
@@ -784,6 +793,11 @@ export class Scene {
       // Sheath across the back and the blade in hand: guard, grip, edge.
       this.seg(-0.2, by + 0.3, bz + 0.04, 0.22, by - 0.35, bz - 0.04, 0.035, P, dark, em, RUB);
       const tip = p.swingT > 0 ? [R[0] - Math.cos(sw * 3.14) * 1.05, R[1] + 0.18, R[2] + 0.35 + Math.sin(sw * 3.14) * 0.9] : [R[0] + 0.1, R[1] + 0.35, R[2] + 1.1];
+      if (storm) {
+        tip[0] = lerp(tip[0], R[0] + 1.05, storm.reach);
+        tip[1] = lerp(tip[1], R[1] + 0.17 * Math.sin(storm.yaw - p.face), storm.reach);
+        tip[2] = lerp(tip[2], R[2] + 0.34, storm.reach);
+      }
       const tx = tip[0] - R[0], ty = tip[1] - R[1], tz = tip[2] - R[2];
       this.seg(R[0] - tx * 0.14, R[1] - ty * 0.14, R[2] - tz * 0.14, R[0] + tx * 0.06, R[1] + ty * 0.06, R[2] + tz * 0.06, 0.022, P, dark, em, RUB, CYL);
       this.part(BOX, R[0] + tx * 0.08, R[1] + ty * 0.08, R[2] + tz * 0.08, 0.16, 0.025, 0.05, tx, ty, tz, P, armor, em, ARM);
@@ -2184,7 +2198,9 @@ export class Scene {
       this.travelWake(p,this.wakeX,this.wakeZ,CLASSES[p.classId].color);
     }
     drawOperatorCast(this,raid,p,CLASSES[p.classId].color,t);
-    if (!raid.driving) this.drawPlayer(raid, t, input);
+    const storm = shearwakePose(p, raid.time);
+    if (storm) drawShearwake(this, p, storm, CLASSES[p.classId].color);
+    if (!raid.driving) this.drawPlayer(raid, t, input, storm);
     // Enemies in view get full models; the horde beyond it is skipped.
     const view = c.shoulder ? 110 : 62, view2 = view * view;
     this.player = p;   // creatures that circle keep their heads on the operator
@@ -2235,7 +2251,6 @@ export class Scene {
         onFloor(b.x,b.z); this.ring(b.x,b.z,b.k.radius,cc,2,0.95);
       }
     }
-    if (p.storm) { this.by=pY; this.ring(p.x,p.z,p.storm.k.radius,cc,1,0.96); }
     for (const s of raid.summons) {
       this.by = H ? s.fy ?? this.gy(s.x, s.z) : 0;
       if (s.kind === 'double') {
