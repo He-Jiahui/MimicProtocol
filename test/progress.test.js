@@ -91,12 +91,12 @@ test('operator levels follow only banked extractions, including old saves; loado
   const win = P.applyRaidResult(p, result({ classId: 'surveyor', outcome: 'extracted' }));
   assert.deepEqual([win.operatorXp.from, win.operatorXp.level, win.operatorXp.gain, win.operatorXp.newSlot], [1, 2, 100, true]);
   assert.deepEqual(P.deployment(p, 'seamwright'), dep, 'account level never enters the kit or stats');
-  P.setClass(p, 'seamwright'); P.takeNode(p, p.classId, 'trailSeam');
+  P.setClass(p, 'seamwright'); P.takeNode(p, p.classId, 'scrapStep');
   assert.ok(P.saveLoadout(p, 0).ok); P.resetTree(p, p.classId); P.setClass(p, 'blade');
   P.saveProfile(storage, p); const restored = P.loadProfile(storage);
   assert.ok(P.useLoadout(restored, 0).ok); assert.equal(restored.classId, 'seamwright');
-  assert.deepEqual(P.deployment(restored).tree, { trailSeam: 1 });
-  restored.loadouts[0].tree = { trailSeam: 99 }; assert.equal(P.useLoadout(restored, 0).ok, false);
+  assert.deepEqual(P.deployment(restored).tree, { scrapStep: 1 });
+  restored.loadouts[0].tree = { scrapStep: 99 }; assert.equal(P.useLoadout(restored, 0).ok, false);
   assert.equal(P.saveLoadout(p, 1).ok, false);
   const milestones = [0, 1, 2, 4, 6, 9, 12, 16, 20, 25];
   for (const [i, extractions] of milestones.entries()) {

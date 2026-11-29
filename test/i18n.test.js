@@ -70,6 +70,11 @@ test('the Chinese catalogue covers static controls and gameplay descriptions', (
     'Hop 4 m. On landing, guns within 8 m fire 40% faster for 3 s. Follow-ups called in those 3 s fall in 0.30 s instead of 0.55 s.',
     'Aim at occupied ground to spend 30 Radio: hit for 84 within 7 m and call five bombers for 9 s. Every 1.2 s, a grenade can spend 20 Radio to call a 56-damage bomb. Each paid pass returns 12 Reserve Power.',
   ]);
+  // The Seamwright kit redo (t270u) is English-only until the next translation pass.
+  const seam = CLASSES.seamwright;
+  for (const s of seam.skills) pending.add(s.name).add(s.desc);
+  pending.add(seam.blurb).add(FIELD_PATTERNS.seamwright.name).add(FIELD_PATTERNS.seamwright.desc);
+  for (const b of CLASS_TREES.seamwright) { pending.add(b.name); for (const n of b.tactics || []) pending.add(n.name).add(n.desc); }
   for (const key of keys) {
     if (pending.has(key) && !Object.hasOwn(zhCN, key)) continue;
     assert.ok(Object.hasOwn(zhCN, key) && zhCN[key], `Missing translation: ${key}`);

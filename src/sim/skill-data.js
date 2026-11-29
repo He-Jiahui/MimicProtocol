@@ -2,7 +2,9 @@
 // Distances are meters, times are seconds and bonus fractions are additive unless named Mul.
 // Numbers the plan marks (start) are tuning guesses, not tested results.
 export const CLASS_RESOURCE = {
-  seamwright: { max: 3, start: 1, meter: 'ferrules', label: 'FERRULES' },
+  // Charges pay for M2. Each thrust that lands on a hostile adds a combo point; three load one
+  // charge. Wreckage left by spent traps is banked for the double (start values).
+  seamwright: { max: 3, start: 1, meter: 'charges', label: 'CHARGES', combo: 3, wreckMax: 6 },
   surveyor: { max: 3, start: 0, meter: 'bearings', label: 'BEARINGS' },
   // Cells: one per 24 landed M1 rounds (start), no decay. A clean dodge pays 8 rounds.
   rifleman: { cells: 6, roundsPerCell: 24, dodgeRounds: 8, tickRounds: 4 },
@@ -29,14 +31,20 @@ const markBurst = { burstDamage: 20, burstPerStack: 0.25, burstRadius: 2.5 };
 export const SKILL_KITS = {
   // Field trial values: distances, timings and yields are starting guesses.
   seamwright: [
-    slot('M1', 'ferruleDriver', 'Ferrule Driver', 'Drive a short pin along your aim. A hostile hit recovers one ferrule; carry three.',
-      { interval: 0.36, range: 12, damage: 17, speed: 52 }),
-    slot('M2', 'treadStitch', 'Tread Stitch', 'Spend a ferrule to pin a stitch to the floor. The first hostile to enter trips a slowing blast.',
-      { cd: 2, range: 7, radius: 2.6, life: 10, damage: 40, slow: 2 }),
-    slot('S', 'heelFold', 'Heel Fold', 'Dash and retrieve an untripped stitch near your landing for one ferrule.',
-      { cd: 4, distance: 4, duration: 0.2, iframes: 0.23, pickup: 2 }),
-    slot('R', 'shelterHem', 'Shelter Hem', 'Unroll a six-second shelter here and at each untripped stitch. Inside, regain a barrier; hostiles are slowed.',
-      { cd: 24, minCd: 10, life: 6, radius: 3.2, shield: 12, shieldTime: 1.5, slow: 0.6 }),
+    // knock is extra shove along the thrust, on top of the ordinary impact push.
+    slot('M1', 'seamThrust', 'Seam Thrust', 'Thrust the driver into the bodies ahead and shove them back. A thrust that lands on a hostile adds a combo point; three load a trap charge.',
+      { interval: 0.36, range: 3.4, halfArc: 1.0, damage: 20, knock: 5, noise: 8, combo: 1 }),
+    // A trap is armed after delay, fires once on the hostiles inside, holds for linger, then
+    // breaks into wreckage; one never fired breaks after life. Traps link to the one set before.
+    slot('M2', 'fuseTack', 'Fuse Tack', 'Spend a charge to tack a trap at the cursor. After 0.8 s it fires on the hostiles inside: damage, 1.2 s of paralysis and a slow. It holds 3 s, then breaks into wreckage. Traps link with a live line that cuts hostiles crossing it.',
+      { cd: 2, range: 7, radius: 2.6, delay: 0.8, damage: 40, stun: 1.2, slow: 2, linger: 3, life: 10,
+        linkDamage: 14, linkCd: 0.6, linkRange: 12, linkWidth: 0.2, wreckLife: 20, pickup: 1.1, quickDelay: 0.3, quickLinger: 1 }),
+    slot('S', 'slipStep', 'Slip Step', 'Dash 4 m in your movement direction.',
+      { cd: 4, distance: 4, duration: 0.2, iframes: 0.23 }),
+    // The double: life + perWreck for each banked wreckage, spent at the cast. It thrusts every
+    // interval, sets up to `traps` traps of its own and draws hostile fire like a posted gun.
+    slot('R', 'patternDouble', 'Pattern Double', 'Cut a double of yourself for 6 s, +1.5 s for each wreckage you carry (all spent). It thrusts at hostiles, sets one trap of its own and draws their fire.',
+      { cd: 24, minCd: 10, life: 6, perWreck: 1.5, hp: 72, traps: 1, interval: 0.6, speed: 5.6, seek: 10, leash: 9, trapWait: 0.5 }),
   ],
   surveyor: [
     slot('M1', 'indexStylus', 'Index Stylus', 'Land a survey dart to log a bearing. Move at least 3 m from the last paid shot to log another; hold three.',
@@ -129,7 +137,7 @@ export const TREE_GATES = [0, 1, 3, 5];
 // Every switch a rule effect may set, with its allowed values.
 export const TREE_RULES = {
   staple: [true], railRelay: [true], catchEdge: [true], crossStep: [true], rinse: [true], residue: [true],
-  spillSpool: [true], heelPlate: [true], trailSeam: [true], walkingHem: [true], subjectLedger: [true], fixedIndex: [true], reverseScale: [true], converge: [true],
+  crowdSeam: [true], shortFuse: [true], scrapStep: [true], wireWalker: [true], subjectLedger: [true], fixedIndex: [true], reverseScale: [true], converge: [true],
   m2Burst: ['line'], roll: ['cover'], barragePaint: [true], fragment: ['ahead', 'behind'],
   ink: ['pin', 'fork'], swap: ['near', 'far'], parting: [true], cloud: ['spread', 'cultivate'],
 };
@@ -228,10 +236,10 @@ export const CLASS_TREES = {
 const mod = (id, name, desc) => node(id, name, desc, [rule(id, true)]);
 const trial = (slot, name, tactic) => ({ slot, name, gate: 0, tactics: [tactic] });
 CLASS_TREES.seamwright = [
-  trial('m1', 'Spool work', mod('spillSpool', 'Overflow Stitch', 'At full ferrules, a hostile hit spends one to plant a stitch under the body instead of recovering one.')),
-  trial('m2', 'Thresholds', mod('heelPlate', 'Heel Plate', 'Lay the stitch at your feet instead of your cursor. It stays safe until you step outside it.')),
-  trial('s', 'Seam work', mod('trailSeam', 'Backstitch', 'Instead of retrieving on landing, spend one available ferrule to plant a stitch where your dash began.')),
-  trial('r', 'Shelter work', mod('walkingHem', 'Walking Hem', 'The shelter follows you instead of covering fixed ground. Your stitches stay armed.')),
+  trial('m1', 'Thrust work', mod('crowdSeam', 'Crowded Seam', 'Each hostile a thrust strikes adds a combo point, up to three, instead of one point a thrust.')),
+  trial('m2', 'Fuse work', mod('shortFuse', 'Short Fuse', 'Traps fire 0.3 s after they land instead of 0.8 s, but hold only 1 s before they break.')),
+  trial('s', 'Salvage work', mod('scrapStep', 'Scrap Step', 'Spend one trap charge as you dash to leave a piece of wreckage where you started.')),
+  trial('r', 'Double work', mod('wireWalker', 'Wire Walker', 'Your double sets no trap. Instead it drags a live line from your newest trap wherever it goes.')),
 ];
 CLASS_TREES.surveyor = [
   trial('m1', 'Field notes', mod('subjectLedger', 'Subject Ledger', 'Log a bearing for changing hostile targets instead of moving between shots.')),
@@ -260,7 +268,7 @@ export const FIELD_PATTERNS = {
   blade: { name: 'Running Catch', desc: 'Catch a plate for the third cut and lunge sideways while facing the fight.', tree: { longCombo: 1, catchEdge: 1, reach: 1, crossStep: 1 } },
   summoner: { name: 'Posted Watch', desc: 'Pin a survivor for the guns. Replace the near post as you advance and boost the one you leave when you Hop.', tree: { pinInk: 1, forwardSwap: 1, partingSignal: 1 } },
   toxic: { name: 'Cold Trail', desc: 'Slow a dosed host with spit, then rupture it to slow the pack behind it.', tree: { rinse: 1, residue: 1 } },
-  seamwright: { name: 'Retreat Stitch', desc: 'Leave a trap as you dash away. Carry your shelter with you while the trap guards your retreat.', tree: { trailSeam: 1, walkingHem: 1 } },
+  seamwright: { name: 'Live Wire', desc: 'Tack short fuses under the pack, then let your double drag a live line from the newest trap through them.', tree: { shortFuse: 1, wireWalker: 1 } },
   surveyor: { name: 'Fixed Crossing', desc: 'Leave a volley covering one lane as you cross. Aim back into it with a converging sight post.', tree: { fixedIndex: 1, converge: 1 } },
 };
 

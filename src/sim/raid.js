@@ -13,6 +13,7 @@ import {
 import { gearStats, rollGear, floorGrade, rollRunItem, rollSellable, worth, publicView, issuePack, packItem, droneCase } from './loot.js';
 import { footprint, weight, occupancy, mark, fitsAt, findSpot, planFit, loadKg, speedMul } from './pack.js';
 import { tickBlade, tickFray } from './blade.js';
+import { tickDouble } from './field-skills.js';
 import { fieldIncome, tickFlight, gainReserve } from './switchyard.js';
 import { clearRoute, lobHeight } from './skill-movement.js';
 import { MEDS, ISSUED_MEDS, rollMedQuality, medSpec, medSeconds, nextMedkit, pocketCapacity, syncPockets } from './meds.js';
@@ -123,6 +124,7 @@ export class Raid {
       cells: 0, cellProg: 0, cellShots: 0, momentum: 0, momT: 0,
       ...(classId === 'summoner' ? { reserve: CLASS_RESOURCE.summoner.reserveStart, radio: 0 } : {}),
       ...(CLASS_RESOURCE[classId].meter ? { [CLASS_RESOURCE[classId].meter]: CLASS_RESOURCE[classId].start } : {}),
+      ...(classId === 'seamwright' ? { comboPoints: 0, wreckage: 0 } : {}),
       reels: 0, braceUntil: 0, air: null, inv: [],
     };
     this.initPack(pack, paidMeds);
@@ -808,7 +810,7 @@ export class Raid {
     }
     // A kill by this hit counts as a deliberate kill for the on-kill items (see killEnemy).
     this.aimedBlow = procs;
-    const dealt = this.damageEnemy(e, d, { crit, dot, nonLethal: o.nonLethal, spend: o.spend, fx: o.fx, fz: o.fz, aimed });
+    const dealt = this.damageEnemy(e, d, { crit, dot, nonLethal: o.nonLethal, spend: o.spend, fx: o.fx, fz: o.fz, aimed, knock: o.knock });
     this.aimedBlow = false;
     // Hollow Heart (doc 23): a deliberate weapon kill may burst the body. Its own kills never do.
     if (e.dead && weapon && procs && this.latent.has('hollow_heart') && this.rCombat.chance(LATENTS.hollow_heart.chance)) this.hollowBurst(e);
@@ -950,7 +952,8 @@ export class Raid {
       // Impact: light bodies are shoved back and lose their wind-up; heavy ones barely move.
       const pl = this.player, mass = e.kind === 'slabback' || e.kind === 'brute' ? 6 : e.kind === 'buffer' ? 3 : e.kind === 'titan' || ENEMIES[e.kind].boss ? 30 : e.kind === 'lobber' ? 3 : e.kind === 'mite' ? 0.6 : e.elite ? 2.2 : e.flier ? 1.6 : 1;
       const kx = e.x - (o.fx ?? pl.x), kz = e.z - (o.fz ?? pl.z), kl = Math.hypot(kx, kz) || 1;
-      const push = Math.min(9, 2 + (amount / e.maxHp) * 16) / mass * (o.crit ? 1.4 : 1);
+      // o.knock: a shove the attack itself adds (the Seamwright's thrust), on the same path.
+      const push = (Math.min(9, 2 + (amount / e.maxHp) * 16) + (o.knock || 0)) / mass * (o.crit ? 1.4 : 1);
       e.kx = (e.kx || 0) + kx / kl * push; e.kz = (e.kz || 0) + kz / kl * push;
       if (mass <= 1 && e.state === 'hunt' && !e.leap && amount > e.maxHp * 0.18) { e.stunT = 0.22; if (e.windupT > 0 && e.kind !== 'hollow') { e.windupT = 0; e.atkCd = Math.max(e.atkCd, 0.6); this.cancelTele(e); } }
     }
@@ -2280,6 +2283,7 @@ export class Raid {
       if (a.cancel && a.cancel()) { list.splice(i, 1); continue; }
       a.t += dt;
       if (a.follow && !a.follow.dead) { a.x = a.follow.x; a.z = a.follow.z; if (a.fy !== undefined) a.fy = this.bodyY(a.follow); }
+      if (a.step) a.step(a, dt); // per-frame logic an area owns (Seamwright traps and wreckage)
       if (a.kind !== 'tele') {
         a.tick -= dt;
         if (a.tick <= 0) {
@@ -2304,6 +2308,7 @@ export class Raid {
       const s = list[i];
       s.t -= dt;
       if (s.t <= 1e-9) { this.removeSummon(s); continue; }
+      if (s.kind === 'double') { tickDouble(this, s, dt); continue; }
       if (s.buffT > 0) s.buffT -= dt;
       s.cd -= dt * (s.buffT > 0 ? s.buffSpeed : 1);
       const range = s.shot.shotRange;

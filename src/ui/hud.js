@@ -470,7 +470,7 @@ export class Hud {
       }
       const deg = Math.round(frac * 360);
       if (deg !== s.deg) { s.deg = deg; s.cdm.style.background = deg ? `conic-gradient(rgba(0,0,0,0.78) ${deg}deg, transparent 0)` : 'none'; }
-      const empty = (s.slot === 'm2' && ((p.classId === 'seamwright' && !p.ferrules) || (p.classId === 'blade' && p.momentum < raid.skillBuild.slots.m2.params.cost) || (p.classId === 'summoner' && p.reserve < raid.skillBuild.slots.m2.params.cost))) || (s.slot === 'r' && p.classId === 'summoner' && p.radio < raid.skillBuild.slots.r.params.launch);
+      const empty = (s.slot === 'm2' && ((p.classId === 'seamwright' && !p.charges) || (p.classId === 'blade' && p.momentum < raid.skillBuild.slots.m2.params.cost) || (p.classId === 'summoner' && p.reserve < raid.skillBuild.slots.m2.params.cost))) || (s.slot === 'r' && p.classId === 'summoner' && p.radio < raid.skillBuild.slots.r.params.launch);
       s.el.classList.toggle('emptyTool', empty);
       const ready = frac === 0 && !empty;
       // A Rifleman's M2 still fires while it cools when a cell is loaded.
@@ -647,6 +647,8 @@ export class Hud {
     } else if (R.meter) {
       const n = p[R.meter]; fill = n / R.max; text = `${n}/${R.max}`; cap = R.label; ready = n > 0;
       for (let i = 0; i < R.max; i++) pips += pip(i < n ? 'on' : '');
+      // Seamwright: the combo toward the next charge, as smaller hollow-or-lit ticks.
+      if (R.combo) for (let i = 0; i < R.combo; i++) pips += pip(i < Math.floor((p.comboPoints || 0) + 1e-9) ? 'combo on' : 'combo');
     } else {
       let n = 0;
       for (const e of raid.enemies) if (e.st.venom > 0 && raid.isTarget(e)) n++;
@@ -685,6 +687,7 @@ export class Hud {
     if (p.reels) out.push([{ source: 'SPINDLE REEL x{count}', values: { count: p.reels } }, '#ffc47e']);
     if (p.air?.reeled) out.push(['REEL BRAKING', '#9fe8ff']);
     if (p.braceUntil > raid.time) out.push([{ source: 'WICKERBRACE {s}s', values: { s: Math.ceil(p.braceUntil - raid.time) } }, '#9fe8c4']);
+    if (p.wreckage > 0) out.push([{ source: 'WRECKAGE x{count}', values: { count: p.wreckage } }, '#60e8c7']);
     if (p.descentLines > 0) out.push([{ source: 'DESCENT LINE x{count}', values: { count: p.descentLines } }, '#9fe8ff']);
     return out;
   }
@@ -709,6 +712,8 @@ export class Hud {
     };
     if (R.meter) {
       for (let i = 0; i < R.max; i++) sq(x - 13 + i * 9, i < p[R.meter], false);
+      // Seamwright combo: a hairline under the charges that fills toward the next one.
+      if (R.combo && p.comboPoints > 0) { g.fillStyle = col; g.fillRect(x - 13, y + r + 11, 25 * Math.min(1, p.comboPoints / R.combo), 1.5); }
     } else if (p.classId === 'rifleman') {
       // Cells: six pips under the reticle, with a hairline for the next one.
       for (let i = 0; i < R.cells; i++) sq(x - 25 + i * 9, i < p.cells, false);

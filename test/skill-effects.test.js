@@ -188,21 +188,26 @@ test('rail light ends at the traced wall; Latchcut and Switchyard only mark succ
 });
 test('field kits retain their measured footprints and casts and shields expire independently', () => {
   const q = room('seamwright');
+  q.r.fillResource();
   q.cast('m2');
-  const stitch = q.r.areas.at(-1);
+  const trap = q.r.areas.at(-1);
+  const seals = () => q.frame()(CAST.seal).filter((c) => c[0] === trap.x && Math.abs(c[3] - trap.r * 0.76) < 0.001);
+  q.r.updateAreas(0.4);
+  assert.equal(seals().length, 0, 'no seal while the fuse runs');
+  q.r.updateAreas(0.5);
+  assert.equal(seals().length, 1, 'an armed trap shows its seal at the measured footprint');
+  q.input.aimZ = 107;
+  q.cast('m2');
+  const next = q.r.areas.at(-1);
+  q.r.updateAreas(0.01);
+  assert.equal(next.link, trap);
+  const line = q.frame()(2).filter((c) => Math.abs(c[0] - next.x) < 1e-3 && Math.abs(c[3] - 0.06) < 1e-4 && Math.abs(c[11] - Math.hypot(next.x - trap.x, next.z - trap.z)) < 1e-3);
+  assert.equal(line.length, 1, 'the live line runs between the two traps');
   q.cast('r');
-  q.r.updateAreas(0.26);
-  const cards = q.frame(),
-    shelters = q.r.areas.filter((a) => a.kind === 'shelter');
-  assert.equal(shelters.length, 2);
-  assert.ok(stitch.spent && q.p.shield > 0);
-  for (const a of shelters) assert.ok(cards(CAST.veil).some((c) => c[0] === a.x && Math.abs(c[3] - a.r * 0.97) < 0.001));
-  q.r.updateAreas(7);
-  assert.ok(
-    q
-      .frame()(CAST.veil)
-      .every((c) => c[3] < 1)
-  );
+  q.frame();
+  q.p.shield = 12;
+  q.p.shieldT = 1.5;
+  assert.ok(q.frame()(CAST.veil).length && q.frame()(CAST.veil).every((c) => c[3] < 1));
   q.p.shield = 0;
   assert.equal(q.frame()(CAST.veil).length, 0);
   const pen = room('surveyor');

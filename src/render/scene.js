@@ -90,6 +90,22 @@ const FAB = 5, ARM = 6, SKN = 7, HAR = 8, RUB = 9;
 const O = MAT.ORGANIC, P = MAT.PLAIN, E = MAT.EMISSIVE;
 const { BOX, SPHERE, CYL, CAPSULE, CONE, WEDGE } = SHAPE;
 
+// The Seamwright's double: the operator's outline in dark cloth with the kit colour through it,
+// its driver out on each thrust. It flickers through its last second.
+function drawSeamDouble(sc, d, cc, t) {
+  const on = d.t < 1.2 ? (Math.sin(t * 30) > 0 ? 1 : 0.35) : 1, em = (0.6 + 0.25 * Math.sin(t * 6 + d.id)) * on;
+  const k = d.swingT > 0 ? Math.sin((1 - d.swingT / 0.2) * Math.PI) * 0.34 : 0;
+  sc.begin(d.x, d.z, d.face);
+  const J = sc.rig({ s: 1, a: d.animT, m: d.moving ? 1 : 0, crouch: 0.03, lean: d.moving ? 0.24 : 0.08, stance: d.moving ? 0 : 0.8, hr: [0.12, -0.14, 0.24 + k], hl: [-0.02, -0.12, 0.5 + k], nod: -0.05 });
+  const cloth = [0.05, 0.09, 0.09], h = J.head, R = J.ha[1];
+  tailoredBody(sc, J, cloth, cloth, [0.04, 0.06, 0.06], em * 0.4, 1.06, 0.70);
+  sc.blob(h[0], h[1] + 0.03, h[2], 0.24, 0.26, 0.25, P, cloth, em * 0.4, ARM);
+  sc.blob(h[0], h[1] + 0.02, h[2] + 0.11, 0.19, 0.05, 0.05, E, cc, 3 * on, 0, BOX);
+  sc.seg(R[0], R[1], R[2] + 0.05, R[0], R[1], R[2] + 0.55, 0.035, E, cc, 3.5 * on, 0, CYL);
+  sc.glow(d.x, 1.2, d.z, 1.3, cc, 0.12 * on);
+  sc.ring(d.x, d.z, 0.7, cc, 0.9 * on, 0.85);
+}
+
 export class Scene {
   constructor(renderer) {
     this.r = renderer;
@@ -650,7 +666,11 @@ export class Scene {
       hr = p.swingT > 0 ? [0.42 - sw * 0.85, -0.12 + Math.sin(sw * 3.14) * 0.1, 0.3 + Math.sin(sw * 3.14) * 0.28] : [0.3, -0.36, 0.22];
       hl = p.swingT > 0 ? [-0.3, -0.2, -0.05] : [-0.24, -0.3, 0.16];
     } else if (dodging && id === 'rifleman') { hr = [0.16, -0.3, 0.2]; hl = [-0.1, -0.3, 0.26]; }
-    else { hr = [0.15, -0.17, 0.24 - kick]; hl = [-0.03, -0.14, 0.56 - kick]; }
+    else if (id === 'seamwright' && p.swingT > 0) {
+      // The thrust: both hands drive the driver straight out along the aim, then draw back.
+      const k = Math.sin((1 - p.swingT / 0.2) * Math.PI) * 0.34;
+      hr = [0.12, -0.14, 0.24 + k]; hl = [-0.02, -0.12, 0.5 + k];
+    } else { hr = [0.15, -0.17, 0.24 - kick]; hl = [-0.03, -0.14, 0.56 - kick]; }
     const lift = !melee && !dodging && Number.isFinite(input?.aimY) ? Math.atan(raid.lineOfFire(p.x, p.z, raid.bodyY(p) + 1.3, null, input).k) : 0;
     if (lift) {
       const up = hl[1] - hr[1], fwd = hl[2] - hr[2];
@@ -2213,7 +2233,10 @@ export class Scene {
     if (p.storm) { this.by=pY; this.ring(p.x,p.z,p.storm.k.radius,cc,1,0.96); }
     for (const s of raid.summons) {
       this.by = H ? s.fy ?? this.gy(s.x, s.z) : 0;
-      if (s.kind === 'sentry') {
+      if (s.kind === 'double') {
+        drawSeamDouble(this, s, cc, t);
+        if (s.link) this.streak(s.x, 0.22, s.z, s.link.x, 0.22, s.link.z, 0.06, cc, 2.6);
+      } else if (s.kind === 'sentry') {
         drawPostCast(this,s,cc,t);
         for (let k = 0; k < 3; k++) { const an = k * 2.094; this.wseg(s.x, 0.6, s.z, s.x + Math.cos(an) * 0.55, 0, s.z + Math.sin(an) * 0.55, 0.04, P, [0.12, 0.13, 0.15], 0, ARM, CAPSULE, 0.02); }
         this.box(s.x, 0.75, s.z, 0.36, 0.34, 0.36, 0, P, [0.14, 0.15, 0.18], 0, ARM, CYL);
@@ -2374,14 +2397,25 @@ export class Scene {
         const gain = 2.2 + last;
         this.sprite(a.x,.085,a.z,a.r,(col[0]+last)*gain,(col[1]+last)*gain,(col[2]+last)*gain,FX.tell,life,0,a.angle || 0,a.half || 0);
         if (steady) this.sprite(a.x,.09,a.z,a.r,2.4,2.4,2.4,FX.tell,life,1,a.angle || 0,a.half || 0);
-      } else if (a.kind === 'stitch' || a.kind === 'shelter' || a.kind === 'sightpost') {
+      } else if (a.kind === 'trap') {
+        // Dashed and dim while the fuse runs, bright once armed, faint after it fires. The live
+        // line runs to the trap set before it, at shin height.
+        const col = a.col, fade = Math.max(0, Math.min(1, a.life - a.t)), armed = a.t >= a.delay;
+        this.reachRing(a.x,a.z,a.r,col,(a.fired ? .6 : armed ? 1.4 : .55)*fade,!armed);
+        for (let i = 0; i < 3; i++) { const an = i * 2.094 + a.id, dx = Math.cos(an) * 0.34, dz = Math.sin(an) * 0.34;
+          this.streak(a.x, 0.06, a.z, a.x + dx, 0.06, a.z + dz, 0.05, col, (a.fired ? 0.8 : 2) * fade); }
+        if (!a.fired) this.glow(a.x, 0.14, a.z, 0.36, col, armed ? 1.2 + 0.5 * Math.sin(t * 9) : 0.5);
+        if (a.link) this.streak(a.x, 0.22, a.z, a.link.x, 0.22, a.link.z, 0.06, col, 2.6 * Math.min(fade, Math.max(0, Math.min(1, a.link.life - a.link.t))));
+      } else if (a.kind === 'wreck') {
+        // Broken trap plates on the floor, waiting to be walked over.
+        const col = a.col, fade = Math.max(0, Math.min(1, (a.life - a.t) * 0.5));
+        for (let i = 0; i < 3; i++) { const an = i * 2.3 + a.id, x0 = a.x + Math.cos(an) * 0.18, z0 = a.z + Math.sin(an) * 0.18;
+          this.box(x0, 0.04, z0, 0.16, 0.04, 0.09, an, P, [0.16, 0.18, 0.19], 0, ARM, BOX); }
+        this.ring(a.x, a.z, a.r, col, 0.7 * fade, 0.86);
+      } else if (a.kind === 'sightpost') {
         const col = a.col, fade = Math.max(0, Math.min(1, a.life - a.t));
-        this.reachRing(a.x,a.z,a.r,col,(a.armed === false ? .5 : 1.4)*fade);
-        if (a.kind === 'sightpost') this.streak(a.x, 0, a.z, a.x, 1.4, a.z, 0.055, col, 2 * fade);
-        else for (let i = 0; i < 4; i++) { const an = i * Math.PI / 2;
-          const dx = Math.cos(an) * a.r, dz = Math.sin(an) * a.r;
-          this.streak(a.x + dx * 0.77, 0.06, a.z + dz * 0.77, a.x + dx, 0.06, a.z + dz, 0.05, col, 2 * fade);
-        }
+        this.reachRing(a.x,a.z,a.r,col,1.4*fade);
+        this.streak(a.x, 0, a.z, a.x, 1.4, a.z, 0.055, col, 2 * fade);
       } else if (a.kind === 'cloud') {
         const col = a.col, fade = Math.min(1, (a.life - a.t) * 2, a.t * 4);
         this.sprite(a.x,.07,a.z,a.r,col[0]*fade,col[1]*fade,col[2]*fade,FX.slick,life,a.id);
