@@ -7,16 +7,16 @@
 // stamped into the district when the operator's climb reaches it. Its geometry is authored
 // again on demand and held only for the storeys next to the operator (see storeyGeometry).
 //
-// Circulation: a scissor stair in a walled core. Flight m joins storey m to storey m + 1 and
-// stands in the same cells on both, so a body on it is carried through the change of layer.
-// Even flights climb inward in the first column, odd flights climb back in the second, so
-// the climb zigzags inside the core from the street to the roof. The express lift runs only
-// from the street to the sky lobby half way up; above it there are stairs and the bridges.
+// Circulation: two walled stair cores on opposite corners of the floor. Flight m joins
+// storeys m and m + 1 in the same cells on both. Even flights rise toward the street on
+// the inner side; odd flights rise toward the rear on the outer side. Continuing in either
+// direction means crossing the storey. The express lift only runs from the street to the
+// sky lobby half way up; above it there are stairs and the bridges.
 //
 // Dimensions given for this work: a storey is 5 m, the core towers are 100 m, a large
 // building is at least 50 m. Everything else here is layout, not a balance value.
 
-import { MAT, SUB, SURF, SHAPE_COUNT, NO_CUT, box, boxMM, cyl, ball, light } from './emit.js';
+import { MAT, SUB, SURF, SHAPE_COUNT, SHAPE, NO_CUT, primR, box, boxMM, cyl, ball, light } from './emit.js';
 import { slope } from './height.js';
 import { PLANT, patch } from './planting.js';
 import { lotFrame } from './scenes.js';
@@ -50,8 +50,8 @@ export const storeyOf = (t, y) => clamp(Math.floor((y + 0.01) / H), 0, t.storeys
 // A body on flight m (the stair between storeys m and m + 1), landings included?
 export function onFlight(t, m, x, z) {
   if (m < 0 || m >= t.storeys) return false;
-  const [u, v] = t.local(x, z), c = t.core, col = m % 2 ? c.u + 3 : c.u;
-  return u >= col && u < col + 2 && v >= c.v && v < c.v + 14;
+  const [u, v] = t.local(x, z), c = t.cores[m % 2];
+  return u >= c.u && u < c.u + 2 && v >= c.v && v < c.v + 14;
 }
 
 // ---------------------------------------------------------------- the pad
@@ -92,7 +92,12 @@ function kit(P, t, k) {
   };
   const low = (u0, v0, u1, v1, h, col, sub = SUB.METAL, mat = MAT.PLAIN) => { fill(u0, v0, u1, v1, 2); panel(u0, v0, u1, v1, 0, h, mat, col, 0, sub); };
   const lamp = (u, v, col, reach = 14, power = 1.7) => { const p = at(u, v); light(P, p.x, y + 3.5, p.z, col, reach, power); panel(u - 0.5, v - 0.5, u + 0.5, v + 0.5, CEIL - 0.12, CEIL - 0.04, MAT.EMISSIVE, col, 2.6); };
-  const free = (u, v) => { const p = at(u + 0.5, v + 0.5); return P.cell(p.x, p.z) === 0 && P.floorAt(p.x, p.z) === y; };
+  // Keep flat landings and their approaches free of furniture and loot, too.
+  const stairs = [k, k - 1].filter((m) => m >= 0 && m < t.storeys).map((m) => t.cores[m % 2]);
+  const free = (u, v) => {
+    if (stairs.some((c) => u >= c.u - (c.side < 0 ? 3 : 0) && u < c.u + (c.side > 0 ? 5 : 2) && v >= c.v && v < c.v + 14)) return false;
+    const p = at(u + 0.5, v + 0.5); return P.cell(p.x, p.z) === 0 && P.floorAt(p.x, p.z) === y;
+  };
   const bin = (u, v, kind, extra = {}) => {
     if (!free(u, v)) return null;
     const p = at(u + 0.5, v + 0.5);
@@ -103,16 +108,64 @@ function kit(P, t, k) {
 
 // The plan every storey shares, in the tower's frame.
 function plan(W, D) {
-  const cu = W - 6, cw = cu - 1, cv = Math.floor((D - 14) / 2);
-  const a0 = 8, a1 = Math.min(cw - 4, 17), b0 = 8, b1 = D - 8;
-  // The front axis is kept clear on every storey: the entrance below, an open aisle above.
-  const e0 = clamp(Math.floor(cw / 2) - 1, 7, cw - 8);
-  return { W, D, core: { u: cu, wall: cw, v: cv }, shaft: { u: W - 4, v: cv - 4 }, void: [a0, b0, a1, b1], e0, lobby: cw - 3 };
+  const outerAisle = W - 7, cv = Math.floor((D - 14) / 2);
+  // Leave a passage behind the front core for the Selvage Span. Both stair doors face the floor.
+  const cores = [{ u: 4, v: 1, side: 1 }, { u: W - 3, v: D - 15, side: -1 }];
+  const e0 = clamp(Math.floor(outerAisle / 2) - 1, 7, outerAisle - 8);
+  return { cores, shaft: { u: W - 4, v: cv - 4 }, void: [9, 8, Math.min(outerAisle - 4, 17), D - 8], e0, lobby: outerAisle - 3 };
 }
 
-// Walls, the stair core and the floor plate of storey k. roof: the deck at the top.
+// The outside face of the lobby wall and the centre of its two-metre doorway. Each
+// core rises toward its corner, so the two landings open at opposite ends of its wall.
+function stairDoor(c, upper) {
+  return { u: c.side > 0 ? c.u + 3 : c.u - 1, v: c.v + ((c.side > 0) === upper ? 1 : 13) };
+}
+
+// A flight is drawn by its lower storey, but both layers carry identical walkable treads.
+function stair(T, m, holes) {
+  const { t, floor, panel } = T, c = t.cores[m % 2], { u, v, side } = c, y = m * H, inward = side < 0;
+  const upper = m < T.k, roof = T.k === t.storeys;
+  const door = stairDoor(c, upper), wallU = side > 0 ? u + 2 : u - 1;
+  const wall = (a, b, d, e) => T.wall(a, b, d, e, t.coreCol, roof ? 3.2 : CEIL);
+  // The front core has a passage behind it; the outer core backs onto the facade.
+  if (side > 0) wall(u - 1, v, u, v + 14);
+  wall(wallU, v, wallU + 1, door.v - 1); wall(wallU, door.v + 1, wallU + 1, v + 14);
+  if (inward) wall(u - 1, v - 1, u + 2, v);
+  else wall(u - 1, v + 14, u + 3, v + 15);
+  floor(u, v, u + 2, v + 2, inward ? y : y + H);
+  floor(u, v + 12, u + 2, v + 14, inward ? y + H : y);
+  slope(T.P, ...T.R(u, v + 2, u + 2, v + 12), inward ? T.F.inward : OPP[T.F.inward], y, y + H);
+  if (roof) {
+    // Above the parapet the stair head still has a full enclosure under its cap.
+    const parapetTop = (a, b, d, e) => panel(a, b, d, e, 1.35, 3.2, MAT.PLAIN, t.coreCol, 0, SUB.WALL);
+    if (inward) { parapetTop(u + 2, v, u + 3, v + 15); parapetTop(u - 1, v + 14, u + 2, v + 15); }
+    else parapetTop(u - 1, v - 1, u + 3, v);
+  }
+  if (upper) holes.push([u, v, u + 2, v + 14]);
+  else {
+    for (let j = 1; j <= 10; j++) {
+      const row = v + (inward ? 1 + j : 12 - j), nose = row + (inward ? 0 : 0.9);
+      panel(u, row, u + 2, row + 1, -SLAB, j * 0.5, MAT.PLAIN + NO_CUT, [0.2, 0.2, 0.21], 0, SUB.QUAY);
+      panel(u + 0.1, nose, u + 1.9, nose + 0.1, j * 0.5, j * 0.5 + 0.03, MAT.EMISSIVE + NO_CUT, [0.95, 0.86, 0.68], 1.3);
+    }
+    // The lower layer renders the full flight, including its upper landing, even before the latch.
+    const topV = inward ? v + 12 : v, railU = inward ? u + 1.85 : u + 0.15;
+    panel(u, topV, u + 2, topV + 2, H - SLAB, H, MAT.PLAIN + NO_CUT, SLATE, 0, SUB.TILE, FLOOR_SLATE);
+    const rail = T.at(railU, v + 7);
+    primR(T.P, SHAPE.BOX, rail.x, y + 3.65, rail.z, 0.07, 0.07, Math.hypot(10, H), MAT.PLAIN, BRASS, 0, SUB.METAL, 0, 0, 0, T.F.yawIn, (inward ? -1 : 1) * Math.atan2(H, 10));
+  }
+  // Green at the upward door, warm at the downward door. The board is on the solid
+  // part of the wall beside the opening; the inlay continues out into the lobby.
+  const col = upper ? WARM : [0.55, 1, 0.7], boardV = door.v === v + 1 ? v + 2.2 : v + 10.6;
+  panel(door.u - 0.07, boardV, door.u + 0.07, boardV + 1.1, 1.5, 2.5, MAT.SIGN, col, 2.6, (t.seed % 97) / 97, 2);
+  panel(Math.min(door.u, door.u + 1.8 * side), door.v - 0.1, Math.max(door.u, door.u + 1.8 * side), door.v + 0.1, 0.004, 0.03, MAT.EMISSIVE, col, 1.8);
+  if (!roof) T.lamp(door.u + side, door.v, col, 12);
+  return door;
+}
+
+// Walls, stair cores and floor plate of storey k. roof: the deck at the top.
 function skeleton(T, roof, gaps) {
-  const { t, k, y, wall, floor, panel } = T, { W, D } = t, c = t.core, N = t.storeys;
+  const { t, k, y, wall, floor, panel } = T, { W, D } = t;
   const tile = k === 0 || k === t.mid ? FLOOR_TERRAZZO : FLOOR_SLATE, slabCol = k === 0 || k === t.mid ? TERRAZZO : SLATE;
   floor(0, 0, W, D, y);
   // Perimeter: a parapet on the roof, full walls below. Kept a hand inside the facade plane.
@@ -129,47 +182,16 @@ function skeleton(T, roof, gaps) {
   for (const [a, b] of runs(0, W, gaps.back)) per(a, D - 1, b, D);
   for (const [a, b] of runs(1, D - 1, gaps.inner)) per(0, a, 1, b);
   per(W - 1, 1, W, D - 1);
-  // The stair core. Flight up (to k + 1) and flight down (from k - 1), each in its own column.
-  const up = k, down = k - 1, colOf = (m) => (m % 2 ? c.u + 3 : c.u);
-  const south = k % 2 === 0;                    // which landing stands at this storey's level
-  const cTop = roof ? 3.2 : CEIL, cw = (a, b, cc, d) => wall(a, b, cc, d, t.coreCol, cTop);
-  cw(c.wall, c.v - 1, W - 1, c.v); cw(c.wall, c.v + 14, W - 1, c.v + 15);                     // end walls
-  cw(c.wall, south ? c.v + 2 : c.v, c.wall + 1, south ? c.v + 14 : c.v + 12);                 // lobby wall, the door at the level landing
-  cw(c.u + 2, c.v + 2, c.u + 3, c.v + 12);                                                   // between the flights
-  // The far landing is another storey's: its half of the divider stands as wall.
-  cw(c.u + 2, south ? c.v + 12 : c.v, c.u + 3, south ? c.v + 14 : c.v + 2);
-  const lay = (m) => {
-    const col = colOf(m), ym = m * H, odd = m % 2 === 1;
-    floor(col, c.v, col + 2, c.v + 2, odd ? ym + H : ym); floor(col, c.v + 12, col + 2, c.v + 14, odd ? ym : ym + H);
-    slope(T.P, ...T.R(col, c.v + 2, col + 2, c.v + 12), odd ? OPP[T.F.inward] : T.F.inward, ym, ym + H);
-    T.P.fillRect(...T.R(col, c.v, col + 2, c.v + 14), 0);
-  };
-  for (const m of [up, down]) {
-    if (m >= 0 && m < N) lay(m);
-    // No flight in this column here: it is closed, but for the landing at this level.
-    else { const col = colOf(m); cw(col, south ? c.v + 2 : c.v, col + 2, south ? c.v + 14 : c.v + 12); }
-  }
-  // Way-finding a first visit can follow: a lit board by the stair door, an inlay down the lobby.
+  const holes = [], doors = [];
+  for (const m of [k, k - 1]) if (m >= 0 && m < t.storeys) doors[m % 2] = stair(T, m, holes);
   if (!roof) {
-    const dv = south ? c.v : c.v + 12;
-    panel(c.wall - 0.07, dv - 1.3, c.wall, dv - 0.2, 1.5, 2.5, MAT.SIGN, [0.55, 1, 0.7], 2.6, (t.seed % 97) / 97, 2);
-    panel(c.wall - 0.5, dv, c.wall, dv + 2, 0.004, 0.03, MAT.EMISSIVE, [0.55, 1, 0.7], 1.8);
-    panel(t.lobby + 1.44, 2, t.lobby + 1.56, D - 2, 0.004, 0.028, MAT.EMISSIVE, k <= t.mid ? ICE : WARM, 1.3);
+    // Follow the inlay along each lobby and across the clear aisle in front of the atrium.
+    const crossV = t.void[1] - 0.5, col = k <= t.mid ? ICE : WARM;
+    const aisleU = (i) => doors[i].u + 1.5 * t.cores[i].side;
+    const line = (a, b, c, d) => panel(a, b, c, d, 0.004, 0.028, MAT.EMISSIVE, col, 1.3);
+    doors.forEach((door, i) => line(aisleU(i) - 0.06, Math.min(door.v, crossV), aisleU(i) + 0.06, Math.max(door.v, crossV)));
+    line(aisleU(0), crossV - 0.06, k ? aisleU(1) : t.shaft.u - 1, crossV + 0.06);
   }
-  // Geometry of the flight that rises from this storey: treads, the landing above, a lit nosing.
-  if (up < N) {
-    const col = colOf(up), odd = up % 2 === 1;
-    for (let j = 1; j <= 10; j++) {
-      const v = odd ? c.v + 12 - j : c.v + 1 + j;
-      panel(col, v, col + 2, v + 1, -SLAB, j * 0.5, MAT.PLAIN + NO_CUT, [0.2, 0.2, 0.21], 0, SUB.QUAY);
-      panel(col + 0.1, v + (odd ? 0.9 : 0), col + 1.9, v + (odd ? 1 : 0.1), j * 0.5, j * 0.5 + 0.03, MAT.EMISSIVE + NO_CUT, [0.95, 0.86, 0.68], 1.3);
-    }
-    panel(col, odd ? c.v : c.v + 12, col + 2, odd ? c.v + 2 : c.v + 14, H - SLAB, H, MAT.PLAIN + NO_CUT, slabCol, 0, SUB.TILE, FLOOR_SLATE);
-    panel(col - 0.04, c.v + 2, col, c.v + 12, 0.9, 0.96, MAT.PLAIN, BRASS, 0, SUB.METAL);
-  }
-  // The floor plate, with an opening over the flight that goes down and over the atrium.
-  const holes = [];
-  if (down >= 0) { const col = colOf(down); holes.push(down % 2 ? [col, c.v + 2, col + 2, c.v + 14] : [col, c.v, col + 2, c.v + 12]); }
   if (T.open) holes.push(T.void);
   for (const [a, b, cc, d] of slabRects(W, D, holes)) panel(Math.max(a, e), Math.max(b, e), Math.min(cc, W - e), Math.min(d, D - e), -SLAB, 0, MAT.PLAIN + NO_CUT, slabCol, 0, SUB.TILE, tile);
   // The express shaft: a solid riser on every storey, doors only where the car stops.
@@ -208,17 +230,23 @@ function slabRects(W, D, holes) {
 function bays(T, office, skip) {
   const { t, rng, wall, low, panel, bin } = T, last = T.room ? t.void[3] - 1 : t.D - 2, made = [];
   for (let v = 2; v + 4 <= last; v += 5) {
-    if (v + 5 <= last && !skip.some(([s0, s1]) => v + 4 >= s0 - 1 && v + 4 < s1 + 1)) wall(1, v + 4, 5, v + 5);
+    // Shallow front bays keep the passage behind the stair core open to the span.
+    const shallow = v < t.cores[0].v + 17;
+    if (!shallow && v + 5 <= last && !skip.some(([s0, s1]) => v + 4 >= s0 - 1 && v + 4 < s1 + 1)) wall(1, v + 4, 5, v + 5);
     if (skip.some(([s0, s1]) => v < s1 + 1 && v + 4 > s0 - 1)) continue;
     const col = rng.pick(NEON);
-    if (office) {
+    if (office && shallow) {
+      panel(1, v + 1, 1.35, v + 3, 0.7, 0.78, MAT.PLAIN, TIMBER, 0, SUB.TIMBER);
+      panel(1, v + 1.3, 1.12, v + 2.1, 0.8, 1.3, MAT.EMISSIVE, ICE, 1.4, rng.float());
+      panel(1, v + 0.3, 1.1, v + 3.7, 2.02, 2.5, MAT.SIGN, col, 2.6, rng.float(), 0);
+    } else if (office) {
       low(2, v + 1, 4, v + 2, 0.76, TIMBER, SUB.TIMBER); panel(2.3, v + 1.2, 2.9, v + 1.24, 0.76, 1.2, MAT.EMISSIVE, [0.5, 0.75, 1], 1.4, rng.float());
       low(1, v + 3, 2, v + 4, 1.4, [0.24, 0.25, 0.22], SUB.METAL);
     } else {
-      low(3, v, 4, v + 3, 1.0, STEEL, SUB.METAL); panel(2.94, v - 0.04, 4.06, v + 3.04, 1.0, 1.06, MAT.GLOSS, [0.05, 0.05, 0.06]);
-      // Wall shelving behind the counter and a lit fascia over the mouth of the bay.
+      if (!shallow) { low(3, v, 4, v + 3, 1.0, STEEL, SUB.METAL); panel(2.94, v - 0.04, 4.06, v + 3.04, 1.0, 1.06, MAT.GLOSS, [0.05, 0.05, 0.06]); }
       for (const sy of [0.7, 1.25, 1.8]) panel(1, v + 0.2, 1.3, v + 3.8, sy, sy + 0.24, MAT.EMISSIVE, col, 0.5, rng.float());
-      panel(4.9, v + 0.3, 5, v + 3.7, 2.02, 2.5, MAT.SIGN, col, 2.6, rng.float(), 0);
+      const signU = shallow ? 1 : 4.9;
+      panel(signU, v + 0.3, signU + 0.1, v + 3.7, 2.02, 2.5, MAT.SIGN, col, 2.6, rng.float(), 0);
     }
     made.push(v);
   }
@@ -292,14 +320,13 @@ function concourse(T) {
   cyl(T.P, c.x, y, y + 0.46, c.z, 1.7, MAT.PLAIN, [0.14, 0.15, 0.17], 0, SUB.TILE); cyl(T.P, c.x, y + 0.46, y + CEIL, c.z, 0.36, MAT.HOLO, ICE, 3);
   cyl(T.P, c.x, y + 0.46, y + CEIL, c.z, 0.5, MAT.GLOSS, [0.06, 0.1, 0.12], 0, 1);
   for (const [du, dv] of [[-3, -5], [2, -5], [-3, 4], [2, 4]]) low(cu + du, cv + dv, cu + du + 1, cv + dv + 1, 0.6, [0.2, 0.2, 0.21], SUB.PLANTER);
-  // Lit inlays lead from the doors to the stair and the express lift.
-  panel(e0 + 1.94, 1, e0 + 2.06, b0 - 1, 0.005, 0.03, MAT.EMISSIVE, ICE, 1.6);
-  panel(e0 + 2, b0 - 1.06, t.lobby + 1, b0 - 0.94, 0.005, 0.03, MAT.EMISSIVE, ICE, 1.6);
+  // The front aisle branches toward the stair lobby and the express lift.
+  panel(e0 + 1.94, 1, e0 + 2.06, b0 - 0.5, 0.005, 0.03, MAT.EMISSIVE, ICE, 1.6);
   // The concierge desk beside the doors: where a job is taken and handed in.
   low(e0 + 5, 3, e0 + 6, 6, 1.05, [0.16, 0.17, 0.19], SUB.METAL); panel(e0 + 4.96, 2.96, e0 + 6.04, 6.04, 1.05, 1.11, MAT.GLOSS, [0.05, 0.05, 0.06]);
   panel(e0 + 5.3, 4, e0 + 5.36, 5, 1.11, 1.6, MAT.EMISSIVE, WARM, 1.6);
   T.out.desk = at(e0 + 4.5, 4.5);
-  lamp(e0 + 2, 4, ICE, 16); lamp(cu, cv - 4, ICE, 15); lamp(cu, cv + 4, WARM, 15); lamp(t.lobby + 1, t.core.v + 7, WARM, 12); lamp(e0 + 2, D - 4, ICE, 14);
+  lamp(e0 + 2, 4, ICE, 16); lamp(cu, cv - 4, ICE, 15); lamp(cu, cv + 4, WARM, 15); lamp(e0 + 2, D - 4, ICE, 14);
   dress(T, [[6, b1 + 2], [a1 + 1, b1 + 3]]);
   // Kiosks on the court, off the line from the doors to the column.
   kiosk(T, a0 + 1, b0 + 2); kiosk(T, a1 - 3, b1 - 3);
@@ -315,20 +342,24 @@ function gallery(T, mouths) {
   if (t.lobby - a1 >= 5) for (let v = b0 + 2; v + 2 <= b1 - 2; v += 6) kiosk(T, a1 + 2, v, false);
   // Above the sky lobby the galleries are a food hall: tables at both ends of the floor.
   if (food) tables(T, [[e0 - 5, 4], [e0 - 5, 6], [e0 + 6, 4], [e0 + 6, 6], ...(T.room ? [] : [[a0 + 5, D - 5], [a0 + 8, D - 3], [a1 + 2, D - 5]])]);
-  lamp(e0 + 2, 4, col, 15); lamp(6.5, (b0 + b1) / 2, col, 13); lamp(t.lobby + 1, t.core.v + 7, WARM, 12); if (!T.room) lamp(a0 + 2, D - 4, col, 14);
+  lamp(e0 + 2, 4, col, 15); lamp(6.5, (b0 + b1) / 2, col, 13); if (!T.room) lamp(a0 + 2, D - 4, col, 14);
 }
 
 function skylobby(T) {
   const { t, at, low, lamp, panel, bin, P, k } = T, { D, e0 } = t, [a0, b0, a1, b1] = t.void;
   // A long bar down the inner wall, seat islands on the old atrium floor under a glass lantern.
-  for (let v = 3; v + 5 <= D - 3; v += 7) { low(3, v, 4, v + 5, 1.08, TIMBER, SUB.TIMBER); panel(2.94, v - 0.04, 4.06, v + 5.04, 1.08, 1.14, MAT.GLOSS, [0.05, 0.04, 0.04]); panel(1, v, 1.2, v + 5, 1.4, 2.5, MAT.EMISSIVE, WARM, 1.1, T.rng.float()); }
+  for (let v = 3; v + 5 <= D - 3; v += 7) {
+    const u = v < t.cores[0].v + 17 ? 1 : 3;
+    low(u, v, u + 1, v + 5, 1.08, TIMBER, SUB.TIMBER); panel(u - 0.06, v - 0.04, u + 1.06, v + 5.04, 1.08, 1.14, MAT.GLOSS, [0.05, 0.04, 0.04]);
+    panel(1, v, 1.2, v + 5, 1.4, 2.5, MAT.EMISSIVE, WARM, 1.1, T.rng.float());
+  }
   for (const [u, v] of [[a0, b0 + 1], [a1 - 2, b0 + 1], [a0, b1 - 2], [a1 - 2, b1 - 2]]) low(u, v, u + 2, v + 1, 0.46, [0.3, 0.1, 0.12], SUB.FABRIC);
   panel(a0, b0, a1, b1, 0.004, 0.02, MAT.GLOSS, [0.05, 0.08, 0.1], 0, 1);
-  bin(1, 4, 'till'); bin(1, D - 5, 'locker'); bin(a1 + 1, D - 3, 'basket');
+  bin(1, 2, 'till'); bin(1, D - 5, 'locker'); bin(a1 + 1, D - 3, 'basket');
   // A Supply Cache stands in the lounge: the climb above starts from here.
   const c = at(a0 + 0.5, (b0 + b1) / 2 + 0.5);
   if (P.zoneAt(c.x, c.z) >= 1) { P.pois.push({ id: P.pois.length, type: 'cache', x: Math.floor(c.x) + 0.5, z: Math.floor(c.z) + 0.5, zone: P.zoneAt(c.x, c.z), tower: t.id, storey: k }); P.fillRect(c.x - 0.5, c.z - 0.5, c.x + 0.5, c.z + 0.5, 2); }
-  lamp(e0 + 2, 4, WARM, 16); lamp((a0 + a1) / 2, (b0 + b1) / 2, ICE, 18, 2); lamp(t.lobby + 1, t.core.v + 7, WARM, 12); lamp(a0 + 2, D - 4, WARM, 14);
+  lamp(e0 + 2, 4, WARM, 16); lamp((a0 + a1) / 2, (b0 + b1) / 2, ICE, 18, 2); lamp(a0 + 2, D - 4, WARM, 14);
 }
 
 function suite(T, mouths) {
@@ -344,27 +375,29 @@ function suite(T, mouths) {
   }
   bays(T, true, mouths);
   dress(T, [[e0 - 3, 2], [e0 + 5, 2], ...(T.room ? [] : [[6, D - 3], [a0 + 2, D - 3]])]);
-  lamp(e0 + 2, 4, WARM, 15); lamp(6.5, mid, WARM, 13); lamp(t.lobby + 1, t.core.v + 7, WARM, 12); if (!T.room) lamp(a0 + 2, D - 4, WARM, 14);
+  lamp(e0 + 2, 4, WARM, 15); lamp(6.5, mid, WARM, 13); if (!T.room) lamp(a0 + 2, D - 4, WARM, 14);
 }
 
 // A stock room across the back of the floor: one door, racking, and what was left in it.
 function stockroom(T) {
-  const { t, wall, low, lamp, bin, panel, R, at } = T, { W, D } = t, [a0, , , b1] = t.void;
-  // Where the wall meets the end of the stair core, the core's own wall carries on.
-  wall(1, b1, a0 + 1, b1 + 1); wall(a0 + 4, b1, b1 === t.core.v + 14 ? t.core.wall : W - 1, b1 + 1);
+  const { t, wall, low, lamp, bin, panel, R, at } = T, { D } = t, [a0, , , b1] = t.void;
+  // Enclose the room beside the rear stair lobby; crossing the floor need not trigger it.
+  const end = t.cores[1].u - 5;
+  wall(end, b1, end + 1, D - 1);
+  wall(1, b1, a0 + 1, b1 + 1); wall(a0 + 4, b1, end, b1 + 1);
   panel(a0 + 1, b1, a0 + 4, b1 + 1, 3, CEIL, MAT.PLAIN, t.wallCol, 0, SUB.WALL); panel(a0 + 1, b1 + 0.45, a0 + 4, b1 + 0.55, 2.86, 3, MAT.EMISSIVE, ALARM, 2.2);
-  for (let u = 3; u + 4 <= W - 4; u += 6) { if (u < a0 + 5 && u + 4 > a0) continue; low(u, b1 + 3, u + 4, b1 + 4, 1.9, STEEL, SUB.METAL); for (const sy of [0.6, 1.2]) panel(u + 0.1, b1 + 2.96, u + 3.9, b1 + 4.04, sy, sy + 0.3, MAT.PLAIN, [0.3, 0.26, 0.2], 0, SUB.TIMBER); }
-  bin(1, D - 2, 'crate'); bin(W - 3, D - 2, 'locker'); bin(Math.floor(W / 2), D - 2, 'crate');
-  lamp(a0 + 2.5, b1 + 3.5, ALARM, 12, 1.2); lamp(W - 6, b1 + 3.5, ALARM, 10, 1);
-  const [x0, z0, x1, z1] = R(1, b1 + 1, W - 1, D - 1), c = at(a0 + 2.5, b1 + 4.5);
+  for (let u = 3; u + 4 <= end; u += 6) { if (u < a0 + 5 && u + 4 > a0) continue; low(u, b1 + 3, u + 4, b1 + 4, 1.9, STEEL, SUB.METAL); for (const sy of [0.6, 1.2]) panel(u + 0.1, b1 + 2.96, u + 3.9, b1 + 4.04, sy, sy + 0.3, MAT.PLAIN, [0.3, 0.26, 0.2], 0, SUB.TIMBER); }
+  bin(1, D - 2, 'crate'); bin(end - 2, D - 2, 'locker'); bin(Math.floor(end / 2), D - 2, 'crate');
+  lamp(a0 + 2.5, b1 + 3.5, ALARM, 12, 1.2); lamp(end - 2, b1 + 3.5, ALARM, 10, 1);
+  const [x0, z0, x1, z1] = R(1, b1 + 1, end, D - 1), c = at(a0 + 2.5, b1 + 4.5);
   T.out.rooms.push({ kind: 'stock', rect: [x0, z0, x1, z1], x: c.x, z: c.z, door: at(a0 + 2.5, b1 - 1.5) });
 }
 
 function roofDeck(T) {
-  const { t, at, low, panel, P, k, y, fill } = T, { D } = t, c = t.core;
+  const { t, at, low, panel, P, k, y, fill } = T, { D } = t, c = t.cores[(k - 1) % 2], door = stairDoor(c, true);
   // Plant along the inner parapet, cover blocks on the deck, a beacon mast at the far end.
   for (let v = 3; v + 3 <= D - 3; v += 8) { low(1, v, 3, v + 3, 1.7, [0.17, 0.18, 0.19], SUB.CORRUGATED); panel(1.2, v + 0.2, 2.8, v + 2.8, 1.7, 1.78, MAT.PLAIN, DARK, 0, SUB.BARS); }
-  const ax = (c.wall + 3) / 2, az = D / 2, hx = (c.wall - 3) / 2 - 1, hz = D / 2 - 3;
+  const ax = (t.W - 4) / 2, az = D / 2, hx = ax - 4, hz = D / 2 - 3;
   for (const [du, dv] of [[-0.55, -0.6], [0.55, -0.6], [-0.55, 0.6], [0.55, 0.6]]) {
     const u = Math.round(ax + du * hx), v = Math.round(az + dv * hz);
     fill(u, v, u + 1, v + 2, 1); panel(u, v, u + 1, v + 2, 0, 2.2, MAT.PLAIN, STEEL, 0, SUB.METAL); panel(u + 0.03, v + 0.03, u + 0.97, v + 1.97, 2.2, 2.26, MAT.EMISSIVE, ICE, 1.4);
@@ -375,14 +408,14 @@ function roofDeck(T) {
   panel(ax - 2.5, az - 0.12, ax + 2.5, az + 0.12, 0.004, 0.03, MAT.EMISSIVE, ICE, 1.5); panel(ax - 0.12, az - 2.5, ax + 0.12, az + 2.5, 0.004, 0.03, MAT.EMISSIVE, ICE, 1.5);
   // The roof beacon by the stair head of the exchange: sounding it wakes what roosts up here.
   // The other roofs are quiet: what the plant crews left is the reward for the climb.
-  const b = at(c.wall - 1.5, (k % 2 === 0 ? c.v - 2.5 : c.v + 16.5));
+  const b = at(door.u + 2.5 * c.side, door.v + 2.5 * c.side);
   const bx = Math.floor(b.x) + 0.5, bz = Math.floor(b.z) + 0.5;
   if (t.roost) {
     P.fillRect(bx - 0.5, bz - 0.5, bx + 0.5, bz + 0.5, 2);
     cyl(P, bx, y, y + 1.2, bz, 0.22, MAT.PLAIN, STEEL, 0, SUB.METAL); ball(P, bx, y + 1.4, bz, 0.26, MAT.EMISSIVE, ALARM, 5);
     P.pois.push({ id: P.pois.length, type: 'roost', x: bx, z: bz, zone: P.zoneAt(bx, bz), tower: t.id, storey: k, name: 'Roof Beacon' });
-  } else { T.bin(3, 1, 'crate'); T.bin(3, D - 2, 'locker'); }
-  for (const [u, v] of [[ax, az - hz * 0.7], [ax, az + hz * 0.7], [c.wall - 2, c.v + 7]]) { const p = at(u, v); light(P, p.x, y + 4, p.z, ICE, 20, 1.6); }
+  } else { T.bin(2, 1, 'crate'); T.bin(3, D - 2, 'locker'); }
+  for (const [u, v] of [[ax, az - hz * 0.7], [ax, az + hz * 0.7], [door.u + 1.5 * c.side, door.v]]) { const p = at(u, v); light(P, p.x, y + 4, p.z, ICE, 20, 1.6); }
   T.out.arena = { x: m.x, z: m.z, hx: T.F.s < 2 ? hx : hz, hz: T.F.s < 2 ? hz : hx, y, landings: [], gate: null, railY: 8 };
 }
 
@@ -410,10 +443,10 @@ function layStorey(P, t, k) {
     if (k === t.storeys - 1) T.bin(t.lobby - 2, t.D - 3, 'bond');
   }
   // Where a wave can come from: the stair lobby and the two ends of the floor.
-  const c = t.core, even = k % 2 === 0;
-  for (const [u, v] of [[c.wall + 2, even ? c.v + 0.5 : c.v + 13.5], [t.e0 + 2, 2.5], [t.void[0] - 1.5, t.D - 2.5], [t.lobby + 1.5, t.D - 2.5]]) { const p = T.at(u, v); if (P.circleFree(p.x, p.z, 0.6)) T.out.spawns.push(p); }
+  const c = t.cores[(roof ? k - 1 : k) % 2], doorAt = stairDoor(c, roof);
+  for (const [u, v] of [[doorAt.u + 1.25 * c.side, doorAt.v], [t.e0 + 2, 2.5], [t.void[0] - 1.5, t.D - 2.5], [t.lobby + 1.5, t.D - 2.5]]) { const p = T.at(u, v); if (P.circleFree(p.x, p.z, 0.6)) T.out.spawns.push(p); }
   // A clear point on the front aisle: survey marks and devices stand here.
-  T.out.anchor = roof ? T.at(c.wall - 3.5, Math.floor(t.D / 2) + 0.5) : T.at(t.e0 + 1.5, 5.5);
+  T.out.anchor = roof ? T.at(t.W - 10.5, Math.floor(t.D / 2) + 0.5) : T.at(t.e0 + 1.5, 5.5);
   T.out.kind = kind;
   return T.out;
 }
@@ -485,7 +518,7 @@ function tower(w, rng, lot, u0, v0, W, D, h, name, mirror, twin, roost = false) 
   const base = rng.pick([[0.07, 0.09, 0.12], [0.1, 0.12, 0.15], [0.09, 0.1, 0.12], [0.12, 0.13, 0.15]]);
   const t = {
     id: w.towers.length, name, foot, F, W, D, h, storeys: N, mid, twin, roost, seed: rng.fork('storeys').s >>> 0,
-    core: P.core, shaft: P.shaft, void: P.void, e0: P.e0, lobby: P.lobby, bridges: [], rooms: [],
+    cores: P.cores, shaft: P.shaft, void: P.void, e0: P.e0, lobby: P.lobby, bridges: [], rooms: [],
     // The express car stops at the street, a quarter of the way up and the sky lobby: never above it.
     express: [...new Set([0, Math.floor(mid / 2), mid])],
     col: base.map((c) => c * tint), wallCol: PLASTER.map((c) => c * rng.range(0.8, 1.05)), coreCol: [0.2, 0.21, 0.23],
@@ -515,7 +548,7 @@ function shell(w, rng, t, K) {
   // The crown: a lit band, corner strips up the height of the tower, beacons, the stair head.
   boxMM(w, x0 - 0.05, z0 - 0.05, x1 + 0.05, z1 + 0.05, h - 1.1, h - 0.9, MAT.EMISSIVE, NEON[accent], 2.4, rng.float());
   for (const [cx, cz] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) { box(w, cx, h * 0.55, cz, 0.35, h * 0.86, 0.35, MAT.EMISSIVE, NEON[accent], 2.2, rng.float()); ball(w, cx, h + 1.5, cz, 0.3, MAT.EMISSIVE, [1, 0.1, 0.1], 6, rng.float()); cyl(w, cx, h - 0.4, h + 1.4, cz, 0.06, MAT.PLAIN, DARK); }
-  { const c = t.core, r = R(c.wall, c.v - 1, W - 0.08, c.v + 15); boxMM(w, ...r, h + 3.2, h + 3.45, MAT.PLAIN, STEEL, 0, SUB.METAL); }
+  { const c = t.cores[(t.storeys - 1) % 2], r = R(c.u - 1, c.v - 1, c.u + 3, c.v + 15); boxMM(w, ...r, h + 3.2, h + 3.45, MAT.PLAIN, STEEL, 0, SUB.METAL); }
   K.addSigns(w, rng.fork('signs'), x0, z0, x1, z1, 30, w.curStyle, [F.s]);
 }
 // Storey 0 into the district itself, and every storey's finds and call plates into its lists.
@@ -558,7 +591,7 @@ function span(w, lot, t, u, v, gap, width, storey) {
   return { storey, y, v: v - t.v0, width, rect: r, x: mx, z: mz };
 }
 
-// The twin towers of the exchange: side by side on one lot, stair cores on the outer walls.
+// The twin towers of the exchange: side by side on one lot, each with the same diagonal in its own frame.
 export function mallTowers(w, rng, L, K) {
   const lot = lotFrame(L.x0, L.z0, L.x1, L.z1, L.side), gap = 8, front = 3;
   const tw = clamp(Math.floor((lot.W - gap - 2) / 2), 26, 32), td = clamp(lot.D - 7, 30, 38), left = Math.floor((lot.W - 2 * tw - gap) / 2);
