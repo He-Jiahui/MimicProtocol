@@ -176,6 +176,21 @@ The following presentations adapt software or design recipes by **mohamedachrefe
 | [WaterThreeJS](https://github.com/achrefelouafi/WaterThreeJS/tree/4f85f4a557da80a1dd24b9243869177f30c604c7) · `4f85f4a557da80a1dd24b9243869177f30c604c7` | Summed directional slopes and sparse crest glints on the existing canal. |
 | [OceanThreejs](https://github.com/achrefelouafi/OceanThreejs/tree/da18e9254a83a6e990c0077b5d752026f3d5c480) · `da18e9254a83a6e990c0077b5d752026f3d5c480` | Wave-fold foam reduced to a narrow band at quay and submerged object edges. |
 
+**Raid skill presentation (MB-82).** The following additional adaptations use the pinned MIT software revisions linked above, copyright (c) 2026 mohamedachrefelouafi. All shapes are drawn by DarkSignal; no upstream character, prop, screenshot, recording or runtime ships with these skills.
+
+| Repository | Additional in-raid use |
+|---|---|
+| LinearAbiltyCastingThreeJS | Wound laser sheath, travelling cinder with cracked hot skin, faceted frost lances and Nova Core's brief crown. |
+| LinearAbilityExtThreeJS | Hinged, segmented and scribed portals that release boss reinforcements; open crowns, tendrils, sphere windup and climbing boost helix. |
+| LinearAbiltyCastingExtendedThreeJS | Caustic vents over poison, crystalline Venom rupture, sheared horizon for a working magnet and draining casts, segmented wake on actual seeking orbs, growing brood buds, strike column and ground rupture. |
+| AbilityCastingThreeJS | Fork and return over confirmed electrical links, binding strands on a caught operator, seal and discharge around a charged source. |
+| HandCastAbilityThreeJS | Paired flux ribbons, ice nose with splinters, translucent shield skin and facets breaking from a spent barrier. |
+| AvatarCastingAbilitiesThreeJS | Swept and tapered ribbons along actual silk, spit and shell trajectories, at the Regent's downdraft marks, and behind the operator's roll, hop and field-kit steps. |
+| SamuraiThirdPersonTemplateThreeJS | Rotating target seal at a committed Latchcut mark; rising and withdrawing hoops on the Regent and sight posts. |
+| SoldierThirdPersonThreeJS | Closing blades on the selected mark, cutting pulses on Shearwake and a seal-to-column release under a paid airstrike. |
+| GeometryPainterThreeJS | Cloth folds and their light share angular phase on the shelter, personal barrier and Matron nest membrane. |
+| SnowSystemThreeJS | Figure-eight frost flecks constrained to the travelled length of a Rime Pump bolt. |
+
 Source copies of the notices are under `assets/fx/licenses/`. The complete notices follow so both the Pages credits and the standalone HTML carry them.
 
 **Pixelfx and the Sprite Fusion adaptations**

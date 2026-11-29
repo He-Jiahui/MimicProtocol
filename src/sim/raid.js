@@ -841,7 +841,7 @@ export class Raid {
       const next = this.nearestTarget(at.x, at.z, range, (t) => !done.has(t.id) && this.world.hasLos(at.x, at.z, t.x, t.z));
       if (!next) break;
       done.add(next.id);
-      this.emit({ t: 'beam', x: at.x, z: at.z, x2: next.x, z2: next.z, col, life: 0.18, w: 0.14, k: 6 });
+      this.emit({ t: 'beam', cast: 'chain', x: at.x, y: this.aimHeightOf(at), z: at.z, x2: next.x, y2: this.aimHeightOf(next), z2: next.z, col, life: 0.18, w: 0.14, k: 6 });
       this.playerHit(next, damage, 'skill', { noProc: true, fx: at.x, fz: at.z });
       at = next;
     }
@@ -1089,7 +1089,10 @@ export class Raid {
     if (p.medT > 0 && this.asp.has('steadfast')) amount *= 0.7;   // Field Dressing: covered while treating a wound
     p.barrierT = 8;
     // Granted barrier soaks first, then Hardlight.
-    if (p.shield > 0) { const ab = Math.min(p.shield, amount); p.shield -= ab; amount -= ab; }
+    if (p.shield > 0) {
+      const ab = Math.min(p.shield, amount); p.shield -= ab; amount -= ab;
+      if (p.shield === 0) this.emit({ t: 'wardBreak', x: p.x, z: p.z, fy: this.bodyY(p), col: CLASSES[p.classId].color });
+    }
     if (p.barrier > 0) { const ab = Math.min(p.barrier, amount); p.barrier -= ab; amount -= ab; }
     if (this.noLethal) amount = Math.min(amount, Math.max(0, p.hp - 1));
     p.hp -= amount;
@@ -1103,11 +1106,11 @@ export class Raid {
 
   // Telegraphed enemy area attack: a warning ring, then damage if the player is inside.
   enemyBlast(x, z, r, delay, dmg, col = [1, 0.15, 0.1], o = {}) {
-    const a = this.addArea({ kind: 'tele', x, z, r, life: delay, col, cancel: o.cancel, encounter: o.encounter, half: o.half || 0, angle: o.angle || 0 });
+    const a = this.addArea({ kind: 'tele', cast: o.cast, x, z, r, life: delay, col, cancel: o.cancel, encounter: o.encounter, half: o.half || 0, angle: o.angle || 0 });
     a.end = () => {
       if ((o.encounter && (this.boss !== o.encounter || !o.encounter.active)) || (o.cancel && o.cancel())) return;
       const p = this.player;
-      this.emit({ t: 'explode', x, z, r, col, shake: o.shake ?? 0.2 });
+      this.emit({ t: 'explode', cast: o.cast, half: a.half, angle: a.angle, fy: a.fy, x, z, r, col, shake: o.shake ?? 0.2 });
       this.sfx('blast', x, z);
       let inside = dist(p.x, p.z, x, z) <= r + p.r * 0.5;
       if (inside && o.half) inside = Math.abs(angleDiff(o.angle, Math.atan2(p.z - z, p.x - x))) <= o.half;
@@ -1636,7 +1639,7 @@ export class Raid {
 
   startDash(dx, dz, distance, time, iframes, onEnd = null, onStep = null) {
     const p = this.player, l = Math.hypot(dx, dz) || 1;
-    p.dash = { vx: dx / l * distance / time, vz: dz / l * distance / time, t: time, onEnd, onStep };
+    p.dash = { x0: p.x, z0: p.z, fy0: this.bodyY(p), vx: dx / l * distance / time, vz: dz / l * distance / time, t: time, onEnd, onStep };
     p.iframes = Math.max(p.iframes, iframes);
     p.dodgeT = time;
     this.sfx('dash');
@@ -2015,7 +2018,7 @@ export class Raid {
   leech(e, dealt) {
     if (e.elite && e.elite.includes('leeching') && !e.dead) {
       e.hp = Math.min(e.maxHp, e.hp + dealt * 0.3 * 4);
-      this.emit({ t: 'beam', x: this.player.x, z: this.player.z, x2: e.x, z2: e.z, col: AFFIXES.leeching.color, life: 0.25, w: 0.1, k: 3 });
+      this.emit({ t: 'beam', cast: 'siphon', x: this.player.x, y: this.bodyY(this.player) + 1, z: this.player.z, x2: e.x, y2: this.aimHeightOf(e), z2: e.z, col: AFFIXES.leeching.color, life: 0.25, w: 0.1, k: 3 });
     }
   }
 
@@ -2158,8 +2161,8 @@ export class Raid {
     this.projectiles.push(pr);
   }
   // Lobbed projectile that lands at a point after `time` seconds.
-  lob(x0, z0, x1, z1, time, col, onLand, height = 3.2) {
-    const pr = { id: this.nextId++, kind: 'lob', owner: 'player', x: x0, z: z0, y: 1.3, x0, z0, x1, z1, T: time, life: time, h: height, col, size: 0.6, onLand, vx: 0, vz: 0 };
+  lob(x0, z0, x1, z1, time, col, onLand, height = 3.2, cast) {
+    const pr = { id: this.nextId++, kind: 'lob', cast, owner: 'player', x: x0, z: z0, y: 1.3, x0, z0, x1, z1, T: time, life: time, h: height, col, size: 0.6, onLand, vx: 0, vz: 0 };
     // From the operator's chest down to the floor where it lands.
     if (this.world.hasHeight) { pr.ya = this.bodyY(this.player) + 1.3; pr.yb = this.world.floorAt(x1, z1) + 0.1; pr.y = pr.ya; }
     this.projectiles.push(pr);
@@ -2356,6 +2359,7 @@ export class Raid {
 
   updatePickups(dt) {
     const p = this.player, list = this.pickups;
+    p.magnetPull = false;
     if (p.dead) return;
     for (let i = list.length - 1; i >= 0; i--) {
       const k = list[i];
@@ -2369,6 +2373,7 @@ export class Raid {
       if (k.fy !== undefined && !this.sameLevel(k, p)) continue;
       if (room && d < p.magnet * (k.kind === 'xp' ? 1.3 : 1) && k.t > 0.3) {
         const pull = Math.min(d, dt * (k.kind === 'xp' ? 16 : 9));
+        if (pull > 0 && p.items.magnet) p.magnetPull = true;
         k.x += (p.x - k.x) / (d || 1) * pull; k.z += (p.z - k.z) / (d || 1) * pull;
         if (k.fy !== undefined) k.fy = this.world.floorAt(k.x, k.z);
       }

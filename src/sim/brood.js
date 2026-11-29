@@ -7,13 +7,13 @@ export const BROOD = { webR: 2.3, arm: 1.4, hide: 3.5, life: 24, scan: 4, root: 
 export function broodCast(raid, x, z, r, delay, dmg, col, o = {}) {
   return raid.enemyBlast(x, z, r, delay, dmg, col, { ...o, encounter: raid.boss });
 }
-function lob(raid, from, to, time, col) {
-  raid.projectiles.push({ id: raid.nextId++, kind: 'lob', owner: 'enemy', encounter: raid.boss, x: from.x, z: from.z, x0: from.x, z0: from.z, x1: to.x, z1: to.z, y: raid.bodyY(from) + 2.8, ya: raid.bodyY(from) + 2.8, yb: raid.world.floorAt(to.x, to.z) + 0.1, h: 2.6, T: time, life: time, col, size: 0.8, onLand() {} });
+function lob(raid, from, to, time, col, cast) {
+  raid.projectiles.push({ id: raid.nextId++, kind: 'lob', cast, owner: 'enemy', encounter: raid.boss, x: from.x, z: from.z, x0: from.x, z0: from.z, x1: to.x, z1: to.z, y: raid.bodyY(from) + 2.8, ya: raid.bodyY(from) + 2.8, yb: raid.world.floorAt(to.x, to.z) + 0.1, h: 2.6, T: time, life: time, col, size: 0.8, onLand() {} });
 }
 export function throwWeb(raid, B) {
   const p = raid.player, arm = raid.warn(BROOD.arm);
   const w = { x: p.x, z: p.z, age: 0, arm, hide: arm + BROOD.hide, seen: 0 };
-  B.webs.push(w); lob(raid, B.e, w, arm, SILK);
+  B.webs.push(w); lob(raid, B.e, w, arm, SILK, 'silk');
   raid.sfx('spit', B.e.x, B.e.z);
 }
 export const webVisible = (w) => w.age < w.hide || w.seen > 0;
@@ -61,7 +61,7 @@ export function spitFan(raid, B) {
     const x = clamp(p.x - Math.sin(a) * k * 3.8, A.x - (A.hx || A.r) + 2, A.x + (A.hx || A.r) - 2);
     const z = clamp(p.z + Math.cos(a) * k * 3.8, A.z - (A.hz || A.r) + 2, A.z + (A.hz || A.r) - 2);
     const t = lead + Math.abs(k) * 0.16;
-    lob(raid, e, { x, z }, t, ICHOR);
+    lob(raid, e, { x, z }, t, ICHOR, 'ichor');
     broodCast(raid, x, z, 2.25, t, e.dmg * 0.48 * B.rage, ICHOR, { venom: true, pool: BROOD.pool, onHit: () => raid.envenom(true) });
   }
 }

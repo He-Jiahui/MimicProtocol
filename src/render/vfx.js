@@ -1,3 +1,4 @@
+import { castVertex, castFragment } from './cast-shapes.js';
 import { MASK_LAYER } from './fx-masks.js';
 import { FX } from './field-events.js';
 export { FX, FieldEffects } from './field-events.js';
@@ -5,7 +6,7 @@ export { FX, FieldEffects } from './field-events.js';
 // The first parameter pair is age/seed. Jets also carry their direction on the floor;
 // crescents carry swing angle/half-width. Scans and tells stay at their authored radius.
 export const vfxVertex = /* wgsl */ `
-  if ((kind >= ${FX.rail}. && kind <= ${FX.tracer}.) || kind == ${FX.wake}.) {
+  ${castVertex}if ((kind >= ${FX.rail}. && kind <= ${FX.tracer}.) || kind == ${FX.wake}.) {
     let mid = a.xyz+c.xyz*c.w*.5;
     let side = normalize(cross(c.xyz,G.camPos.xyz-mid)+vec3f(.00001));
     wp = a.xyz+c.xyz*c.w*(uv.y*.5+.5)+side*uv.x*a.w;
@@ -51,6 +52,7 @@ fn maskCell(uv:vec2f, cell:f32, layer:i32, footprint:f32) -> vec3f {
 }
 fn fieldColor(kind:f32, uv:vec2f, c:vec4f, ink:vec3f, edgeAA:f32, size:f32, footprint:f32) -> vec4f {
   let r=length(uv); let age=c.x; let seed=c.y;
+  ${castFragment}
   let hasMasks = textureDimensions(fxMasks).x > 1u;
   let cell=min(15.,floor(clamp(age,0.,1.)*16.));
   let upright = 1.-smoothstep(.45,.97,abs(G.camFwd.y));

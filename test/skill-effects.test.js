@@ -1,0 +1,296 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { Scene } from '../src/render/scene.js';
+import { CAST } from '../src/render/cast-shapes.js';
+import { FX } from '../src/render/vfx.js';
+import { Raid } from '../src/sim/raid.js';
+import { startBoss, updateBoss, slam } from '../src/sim/boss.js';
+import { castSkill } from '../src/sim/skills.js';
+import { rosterStrike } from '../src/sim/roster.js';
+import { AUTO_CAP } from '../src/sim/data.js';
+import { generateWorld } from '../src/sim/world.js';
+
+const map = generateWorld(192, { annex: true });
+map.fillRect(45, 60, 159, 139, 0);
+map.setFloor(45, 60, 159, 139, 8);
+const site = { x: 100, z: 100, hx: 12, hz: 12, r: 12, y: 8 };
+function room(classId = 'rifleman') {
+  const r = new Raid({ world: map, mode: 'sandbox', classId, warning: 1.5 }),
+    p = r.player;
+  Object.assign(p, { x: 100, z: 103, face: 0 });
+  r.world.place(p);
+  const s = new Scene({ globals: new Float32Array(8192), post: new Float32Array(64), opts: {}, height: 720 });
+  s.bindRaid(r);
+  const input = { aimX: 106, aimZ: 103, mx: 0, mz: 0 };
+  const frame = (dt = 1 / 60) => {
+    s.handleEvents(r.events.splice(0));
+    const f = s.build(r, input, dt, 1.6);
+    const cards = [];
+    for (let i = 0; i < f.spriteCount; i++) {
+      const c = f.sprites.slice(i * 12, i * 12 + 12);
+      if (c[7] >= CAST.gate) assert.ok(c.every(Number.isFinite), 'finite skill card');
+      cards.push(c);
+    }
+    return (kind) => cards.filter((c) => c[7] === kind);
+  };
+  return { r, p, s, frame, input, cast: (slot) => castSkill(r, slot, input) };
+}
+const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-4, `${a} vs ${b}`);
+const addCount = (r) => r.enemies.filter((e) => e.group === 'boss' && !e.dead).length;
+function encounter(roof = false) {
+  const q = room();
+  startBoss(q.r, roof ? 'finial' : 'works', site);
+  const B = q.r.boss;
+  B.atkT = B.loomT = 100;
+  B.e.speed = 0;
+  return { ...q, B };
+}
+function open(q) {
+  q.B.intro = 0;
+  q.B.addT = 0;
+  updateBoss(q.r, 0.01);
+  assert.ok(q.B.portal);
+  return q.B.portal;
+}
+test('boss wave is announced on its floor before any add, then releases the advertised roster through that mouth', () => {
+  const q = encounter(),
+    { r, frame } = q,
+    g = open(q);
+  updateBoss(r, g.lead - 0.01);
+  const [card] = frame()(CAST.gate);
+  assert.ok(card);
+  close(card[0], g.x);
+  close(card[2], g.z);
+  close(card[1], 8.075);
+  assert.equal(addCount(r), 0);
+  close(g.lead, r.warn(0.85));
+  updateBoss(r, 0.02);
+  assert.equal(addCount(r), 1);
+  updateBoss(r, g.beat);
+  assert.equal(addCount(r), 2);
+  for (const e of r.enemies.filter((e) => e.group === 'boss')) {
+    assert.deepEqual([e.kind, e.fy, e.x, e.z, e.xp, e.credits], ['walker', g.fy, g.x, g.z, 3, 2]);
+  }
+  updateBoss(r, 0.55);
+  assert.equal(q.B.portal, null);
+  assert.equal(frame()(CAST.gate).length, 0);
+});
+test('wave clocks cancel at a notch, a dead hatching cyst or an arena reset, and respect capacity at release', () => {
+  const q = encounter(),
+    { r, B, frame } = q;
+  open(q);
+  B.e.hp = B.e.maxHp * 0.69;
+  updateBoss(r, 0.01);
+  assert.equal(B.portal, null);
+  assert.ok(frame()(CAST.veil).length);
+  updateBoss(r, 3.05);
+  assert.equal(addCount(r), 0);
+  B.hatchT = 0;
+  updateBoss(r, 0.01);
+  const g = B.portal;
+  assert.ok(g.around);
+  g.around.dead = true;
+  updateBoss(r, g.lead + 0.31);
+  assert.equal(B.portal, null);
+  assert.equal(addCount(r), 0);
+  const q2 = encounter();
+  open(q2);
+  q2.p.x += 60;
+  updateBoss(q2.r, 2);
+  assert.equal(q2.r.boss, null);
+  assert.equal(addCount(q2.r), 0);
+  assert.equal(q2.frame()(CAST.gate).length, 0);
+  const q3 = encounter(),
+    g3 = open(q3);
+  while (q3.r.hostileCount() < AUTO_CAP) q3.r.spawnEnemy('walker', 95, 103);
+  updateBoss(q3.r, g3.life + 0.01);
+  assert.equal(addCount(q3.r), 0);
+});
+test('the roof gate releases Shrikes on the deck, and neither encounter uses blocked or wrong-storey exits', () => {
+  const q = encounter(true);
+  q.B.intro = 0;
+  q.B.e.hp = q.B.e.maxHp * 0.69;
+  updateBoss(q.r, 0.01);
+  updateBoss(q.r, 3.1);
+  const g = open(q);
+  updateBoss(q.r, g.lead + 0.01);
+  const wing = q.r.enemies.find((e) => e.group === 'boss');
+  assert.equal(wing.kind, 'shrike');
+  assert.deepEqual([wing.x, wing.z, wing.ay], [g.x, g.z, g.fy]);
+  assert.equal(q.frame()(CAST.gate)[0][9], 1);
+  const blocked = encounter();
+  const mouth = open(blocked);
+  blocked.r.world.fillRect(mouth.x - 1, mouth.z - 1, mouth.x + 1, mouth.z + 1, 1);
+  updateBoss(blocked.r, mouth.life + 0.01);
+  assert.equal(addCount(blocked.r), 0);
+  const wrong = encounter(true);
+  wrong.B.intro = 0;
+  wrong.B.phase = 2;
+  wrong.B.addT = 0;
+  wrong.r.bossArena.y = 80;
+  updateBoss(wrong.r, 0.01);
+  assert.equal(wrong.B.portal, undefined);
+  assert.equal(addCount(wrong.r), 0);
+});
+test('a cancelled slam has no release; a committed sector keeps the quills in front of the boss', () => {
+  const { r, B, frame } = encounter();
+  B.intro = 0;
+  slam(r, B);
+  B.token++;
+  r.updateAreas(3);
+  assert.equal(frame()(CAST.facet).length, 0);
+  slam(r, B);
+  const a = r.areas.at(-1);
+  r.updateAreas(3);
+  const q = frame()(CAST.facet);
+  assert.ok(q.length);
+  for (const c of q) {
+    const dx = c[0] - a.x,
+      dz = c[2] - a.z,
+      angle = Math.atan2(dz, dx) - a.angle;
+    assert.ok(Math.hypot(dx, dz) < a.r && Math.abs(Math.atan2(Math.sin(angle), Math.cos(angle))) <= a.half);
+    close(c[1], 8.08);
+  }
+});
+test('rail light ends at the traced wall; Latchcut and Switchyard only mark successful casts', () => {
+  const rifle = room();
+  rifle.r.world.fillRect(110, 100, 111, 107, 1);
+  rifle.cast('m2');
+  const rail = rifle.r.events.find((e) => e.cast === 'laser');
+  assert.ok(rail.x2 <= 110.01);
+  const [axis] = rifle.frame()(CAST.flux);
+  close(axis[0] + axis[8] * axis[11], rail.x2);
+  close(axis[1] + axis[9] * axis[11], rail.y2);
+  const blade = room('blade');
+  blade.p.momentum = 100;
+  assert.equal(blade.cast('m2'), false);
+  assert.equal(blade.frame()(CAST.seal).length, 0);
+  const mark = blade.r.spawnEnemy('walker', 103, 103);
+  blade.cast('m2');
+  assert.equal(blade.p.chain.target, mark);
+  assert.ok(
+    blade
+      .frame()(CAST.seal)
+      .some((c) => c[0] === mark.x)
+  );
+  const wing = room('summoner');
+  wing.p.radio = 80;
+  assert.equal(wing.cast('r'), false);
+  assert.equal(wing.frame()(CAST.seal).length, 0);
+  wing.r.spawnEnemy('walker', 106, 103);
+  wing.cast('r');
+  assert.ok(wing.r.wing);
+  assert.ok(
+    wing
+      .frame()(CAST.seal)
+      .some((c) => c[0] === 106)
+  );
+});
+test('field kits retain their measured footprints and casts and shields expire independently', () => {
+  const q = room('seamwright');
+  q.cast('m2');
+  const stitch = q.r.areas.at(-1);
+  q.cast('r');
+  q.r.updateAreas(0.26);
+  const cards = q.frame(),
+    shelters = q.r.areas.filter((a) => a.kind === 'shelter');
+  assert.equal(shelters.length, 2);
+  assert.ok(stitch.spent && q.p.shield > 0);
+  for (const a of shelters) assert.ok(cards(CAST.veil).some((c) => c[0] === a.x && Math.abs(c[3] - a.r * 0.97) < 0.001));
+  q.r.updateAreas(7);
+  assert.ok(
+    q
+      .frame()(CAST.veil)
+      .every((c) => c[3] < 1)
+  );
+  q.p.shield = 0;
+  assert.equal(q.frame()(CAST.veil).length, 0);
+  const pen = room('surveyor');
+  pen.cast('r');
+  pen.p.z += 3;
+  pen.cast('m1');
+  const indexed = pen.frame();
+  assert.equal(indexed(CAST.facet).length, 2);
+  assert.ok(indexed(CAST.seal).some((c) => c[2] === 103));
+  const acid = room('toxic');
+  acid.cast('s');
+  acid.p.dash.onEnd();
+  acid.r.updateAreas(0.3);
+  const pool = acid.r.areas.at(-1),
+    ink = acid.frame();
+  assert.ok(ink(FX.slick).some((c) => c[3] === pool.r));
+  assert.ok(ink(CAST.fumes).every((c) => c[1] > pool.fy));
+  assert.ok(ink(CAST.fumes).length);
+  acid.r.updateAreas(6);
+  assert.equal(acid.frame()(CAST.fumes).length, 0);
+});
+test('a voltaic wake follows observed turns and vanishes with the shot; a rime bolt has its own facets', () => {
+  const { r, p, frame, s } = room();
+  const e = r.spawnEnemy('walker', 89, 103, { elite: ['voltaic'] });
+  e.affT = 0;
+  r.updateAffixes(e, 0.02, 11);
+  assert.equal(frame()(CAST.horizon).length, 0);
+  r.timers.pop().fn();
+  const orb = r.projectiles[1];
+  p.z += 6;
+  for (let i = 0; i < 14; i++) {
+    r.updateProjectiles(0.045);
+    frame();
+  }
+  const path = s.shotTrails.get(orb);
+  assert.ok(path.length >= 4 && path.length <= 8);
+  assert.ok(path[0].z < path.at(-1).z);
+  const cards = frame();
+  assert.ok(cards(CAST.horizon).some((c) => Math.hypot(c[0] - orb.x, c[2] - orb.z) < 0.001));
+  r.projectiles.length = 0;
+  assert.equal(frame()(CAST.horizon).length, 0);
+  const pump = r.spawnEnemy('rimepump', 96, 100);
+  pump.atkAngle = 0;
+  pump.aimVy = 0;
+  rosterStrike(r, pump);
+  assert.ok(frame()(CAST.facet).length >= 3);
+});
+test('the gravity lens needs a real pull from an equipped magnet; ineligible cargo and other levels stay dark', () => {
+  const { r, p, frame } = room();
+  p.items.magnet = 1;
+  r.pickups.push({ id: 701, x: 103, z: p.z, fy: 30, t: 1, amount: 1, kind: 'xp' });
+  r.updatePickups(0.01);
+  assert.equal(frame()(CAST.horizon).length, 0);
+  const k = r.pickups.at(-1);
+  k.fy = p.fy;
+  r.updatePickups(0.01);
+  assert.ok(k.x < 103);
+  assert.equal(frame()(CAST.horizon).length, 1);
+  k.item = {};
+  r.updatePickups(0.01);
+  assert.equal(frame()(CAST.horizon).length, 0);
+  delete k.item;
+  delete p.items.magnet;
+  r.updatePickups(0.01);
+  assert.equal(frame()(CAST.horizon).length, 0);
+});
+
+test('a movement cast leaves ribbons only behind the distance actually covered; breaking a shield produces one release', () => {
+  const { r, p, frame, cast } = room('rifleman');
+  cast('s');
+  assert.equal(frame()(CAST.flux).length, 0);
+  r.movePlayer(0.06, { mx: 0, mz: 0 }, 1);
+  const cards = frame()(CAST.flux);
+  assert.equal(cards.length, 2);
+  for (const c of cards) {
+    assert.ok(c[0] >= p.dash.x0 - 0.001);
+    close(c[0] + c[8] * c[11], p.x);
+  }
+  p.invuln = false;
+  p.iframes = 0;
+  p.shield = 12;
+  p.shieldT = 1;
+  p.dr = 0;
+  r.damagePlayer(5, p.x - 1, p.z);
+  assert.equal(r.events.filter((e) => e.t === 'wardBreak').length, 0);
+  r.damagePlayer(8, p.x - 1, p.z);
+  r.damagePlayer(1, p.x - 1, p.z);
+  assert.equal(r.events.filter((e) => e.t === 'wardBreak').length, 1);
+  assert.ok(frame()(CAST.facet).length > 0);
+  assert.equal(p.shield, 0);
+});

@@ -6,8 +6,8 @@ import { ENEMIES, SHOT_BUDGET } from './data.js';
 const ARC = [0.72, 0.53, 1], RIME = [0.35, 0.85, 1], AMBER = [1, 0.6, 0.18];
 const JUMP = 8, ARC_RADIUS = 1.5, DROP_RADIUS = 2.8, DROP_TIME = 0.8;
 
-function spark(raid, from, to, life, w) {
-  raid.emit({ t: 'beam', x: from.x, z: from.z, y: raid.aimHeightOf(from), x2: to.x, z2: to.z, y2: raid.aimHeightOf(to), col: ARC, life, w });
+function spark(raid, from, to, life, w, cast) {
+  raid.emit({ t: 'beam', cast, x: from.x, z: from.z, y: raid.aimHeightOf(from), x2: to.x, z2: to.z, y2: raid.aimHeightOf(to), col: ARC, life, w });
 }
 const clearArc = (raid, a, b, reach) => Math.hypot(a.x - b.x, a.z - b.z, raid.aimHeightOf(a) - raid.aimHeightOf(b)) <= reach && raid.seesBody(a.x, a.z, raid.aimHeightOf(a), b);
 
@@ -38,8 +38,8 @@ export function rosterStrike(raid, e) {
     e.arcMark = e.arcVia = null;
     if (!target || (via && (!raid.isHostile(via) || !clearArc(raid, e, via, ENEMIES.coilwick.range)))) return;
     if (!clearArc(raid, from, target, via ? JUMP : ENEMIES.coilwick.range)) return;
-    if (via) spark(raid, e, via, 0.22, 0.16);
-    spark(raid, from, target, 0.22, 0.16);
+    if (via) spark(raid, e, via, 0.22, 0.16, 'chain');
+    spark(raid, from, target, 0.22, 0.16, 'chain');
     raid.sfx('rail', from.x, from.z);
     if (dist(p.x, p.z, target.x, target.z) < ARC_RADIUS + p.r * 0.5 && raid.sameLevel(target, p) && raid.damagePlayer(e.dmg, from.x, from.z)) raid.leech(e, e.dmg);
     return;
@@ -78,13 +78,13 @@ export function flightPass(raid, e, dt, d) {
       const m = e.dropMark;
       if (ray) {
         // The sac is independent of its parent once released. Its ring lasts exactly its flight.
-        raid.projectiles.push({ id: raid.nextId++, owner: 'enemy', kind: 'lob', x: e.x, z: e.z, y: e.ay,
+        raid.projectiles.push({ id: raid.nextId++, owner: 'enemy', kind: 'lob', cast: 'bladder', x: e.x, z: e.z, y: e.ay,
           x0: e.x, z0: e.z, x1: m.x, z1: m.z, ya: e.ay, yb: m.fy + 0.1, T: DROP_TIME, life: DROP_TIME, h: 0.5,
           size: 0.85, col: AMBER, vx: 0, vz: 0, onLand() {} });
         raid.enemyBlast(m.x, m.z, DROP_RADIUS, DROP_TIME, e.dmg, AMBER, { onHit: () => raid.leech(e, e.dmg) });
         raid.sfx('thump', e.x, e.z);
       } else {
-        raid.emit({ t: 'ring', x: m.x, z: m.z, r: base.range, col: RIME, life: 0.35, k: 3 });
+        raid.emit({ t: 'ring', cast: 'drag', fy: m.fy, x: m.x, z: m.z, r: base.range, col: RIME, life: 0.35, k: 3 });
         if (dist(m.x, m.z, p.x, p.z) <= base.range + p.r * 0.5 && raid.sameLevel(m, p) && raid.damagePlayer(e.dmg, e.x, e.z)) {
           p.sapT = Math.max(p.sapT || 0, 1.4); raid.leech(e, e.dmg);
         }

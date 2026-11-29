@@ -70,7 +70,7 @@ function lineDischarge(raid, p, dx, dz, from, at, stacks, params, share, tr) {
     raid.playerHit(e, params.burstDamage * (1 + params.burstPerStack * stacks) * share, 'skill', { noProc: true, m2: true });
     n++; raid.payoff('burst');
   }
-  raid.emit({ t: 'beam', x: sx, y, z: sz, x2: sx + dx * L, y2: y, z2: sz + dz * L, col: SUPP, life: 0.3, w: 0.5, k: 5 });
+  raid.emit({ t: 'beam', cast: 'laser', x: sx, y, z: sz, x2: sx + dx * L, y2: y, z2: sz + dz * L, col: SUPP, life: 0.3, w: 0.5, k: 5 });
   return n;
 }
 
@@ -112,7 +112,7 @@ function piercingLine(raid, p, _input, params) {
   if (bursts >= 2 && raid.skillBuild.rules.railRelay && !raid.copying) p.cd.s = 0;
   const discharged = last ? lineDischarge(raid, p, dx, dz, last, lastAt, lastStacks, params, share, tr) : 0;
   // Drawn along its own heights: one straight piece, or a few where it settles onto lower ground.
-  const piece = (a, b) => raid.emit({ t: 'beam', x: p.x + dx * a, y: raid.fireY(tr, a), z: p.z + dz * a, x2: p.x + dx * b, y2: raid.fireY(tr, b), z2: p.z + dz * b, col: SUPP, life: 0.22, w: 0.22, k: 7 });
+  const piece = (a, b) => raid.emit({ t: 'beam', cast: 'laser', x: p.x + dx * a, y: raid.fireY(tr, a), z: p.z + dz * a, x2: p.x + dx * b, y2: raid.fireY(tr, b), z2: p.z + dz * b, col: SUPP, life: 0.22, w: 0.22, k: 7 });
   let a = Math.min(1, L), prev = a, ka = null;
   for (let s = a + 1; prev < L; s += 1) {
     const b = Math.min(L, s), k = (raid.fireY(tr, b) - raid.fireY(tr, prev)) / (b - prev || 1);
@@ -291,7 +291,7 @@ export function witherCloudArea(raid, x, z, r, life, dps, params, o = {}) {
         onTick: (host) => { host.st.slowT = Math.max(host.st.slowT || 0, 0.6); } });
       e.st.venom = 0; e.st.venomT = 0;
       raid.consume(e);
-      raid.emit({ t: 'explode', x: e.x, z: e.z, r: 1.8, col: [0.6, 1, 0.3], shake: 0.05 });
+      raid.emit({ t: 'explode', cast: 'rupture', x: e.x, y: raid.aimHeightOf(e), z: e.z, r: 1.8, col: [0.6, 1, 0.3], shake: 0.05 });
       if (!e.dead) raid.playerHit(e, params.ruptureMul * stacks * VENOM_DPS * left * share, 'skill', { noProc: true, m2: true });
       // Spreading Rupture (tree): the release seeds one stack on each valid neighbour, which can
       // rupture in turn if this cloud reaches it (each host still ruptures once per cloud).
@@ -326,7 +326,7 @@ function witherCloud(raid, p, input, params) {
   const [ax, az] = clampAim(p, input, params.range);
   const [tx, tz] = landing(raid, p, ax, az);
   const share = raid.powerMul;
-  raid.lob(p.x, p.z, tx, tz, params.flight, TOX, (x, z) => { witherCloudArea(raid, x, z, params.radius, params.duration, params.dps, params, { share, m2: true }); raid.sfx('hiss', x, z); });
+  raid.lob(p.x, p.z, tx, tz, params.flight, TOX, (x, z) => { witherCloudArea(raid, x, z, params.radius, params.duration, params.dps, params, { share, m2: true }); raid.sfx('hiss', x, z); }, undefined, 'ichor');
   raid.sfx('thump');
   raid.setCd('m2', params.cd);
 }
@@ -360,7 +360,7 @@ function plagueBurst(raid, p, input, params) {
     }
     e.st.plagueT = params.duration; e.st.plagueDps = params.dps;
     e.st.plagueParams = params;
-    raid.emit({ t: 'beam', x: from.x, z: from.z, x2: e.x, z2: e.z, col: [0.7, 1, 0.3], life: 0.3, w: 0.14, k: 5 });
+    raid.emit({ t: 'beam', cast: 'infection', x: from.x, y: raid.aimHeightOf(from), z: from.z, x2: e.x, y2: raid.aimHeightOf(e), z2: e.z, col: [0.7, 1, 0.3], life: 0.3, w: 0.14, k: 5 });
     raid.emit({ t: 'ring', x: e.x, z: e.z, r: 2, col: TOX, k: 3 });
     raid.sfx('hiss', e.x, e.z);
     if (hops <= 0) return;

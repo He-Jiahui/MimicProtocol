@@ -86,7 +86,7 @@ function bombTargets(raid, x, z, radius) {
 }
 function explode(raid, x, z, radius, damage, targets = bombTargets(raid,x,z,radius)) {
   for (const e of targets) raid.playerHit(e, damage, 'skill', { spend: 'mark', fx: x, fz: z });
-  raid.emit({ t: 'explode', x, z, r: radius, col: gold, shake: 0.2 }); raid.sfx('blast',x,z);
+  raid.emit({ t: 'explode', cast: 'airstrike', x, z, r: radius, col: gold, shake: 0.2 }); raid.sfx('blast',x,z);
 }
 function buyPass(raid, price) {
   raid.player.radio = Math.max(0, raid.player.radio - price); gainReserve(raid.player, R.refund); raid.payoff('bomb');
@@ -152,7 +152,7 @@ export function markerGrenade(raid, p, input, k) {
     buyPass(raid,r.bomb); wing.passes++; wing.last = raid.time;
     const fall = raid.time < wing.cueUntil ? r.quickFall : r.fall;
     (raid.bombs ??= []).push({ x,z, origin, start:raid.time, end:raid.time + fall, k:r, fy:raid.world.floorAt(wing.x,wing.z) });
-  }, k.rise);
+  }, k.rise, 'marker');
   raid.sfx('thump');
 }
 export function tickFlight(raid) {

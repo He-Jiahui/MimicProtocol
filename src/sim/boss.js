@@ -4,11 +4,12 @@
 import { BROOD, broodCast, castRush, spitFan, clearLoom, tickBrood } from './brood.js';
 import { ENCOUNTERS } from './encounters.js';
 import { dist, angleDiff, clamp, lerp } from '../core/math.js';
-import { ITEMS, ITEM_IDS, SIGNATURE } from './data.js';
+import { ITEMS, ITEM_IDS, SIGNATURE, AUTO_CAP } from './data.js';
 import { rollGear, rollSignature, rollSellable, floorGrade } from './loot.js';
 import { message } from '../i18n/index.js';
 
 export const BOSS_NOTCHES = [0.7, 0.35];
+export const BOSS_INTRO = 2.6, BOSS_TRANSITION = 3;
 const COL = [1, 0.2, 0.45];
 
 // Her floor is the winding hall of the Reliquary works (doc 45): a rectangle with half-extents
@@ -42,7 +43,7 @@ export function startBoss(raid, encounterId = 'works', site = null) {
   e.invuln = true;
   e.face = Math.PI / 2;
   raid.boss = {
-    e, active: true, phase: 1, t: 0, intro: 2.6, transT: 0, busy: 0, atkT: 2.0, atkN: 0, addT: 12, rainT: 7,
+    e, active: true, phase: 1, t: 0, intro: BOSS_INTRO, transT: 0, busy: 0, atkT: 2.0, atkN: 0, addT: 12, rainT: 7,
     cysts: [], cystsAlive: 0, hatchT: 6, hatchIdx: 0, torn: false, poise: 0, poiseCd: 0, token: 0, lastBrood: false, rage: 1,
     hint: encounter.opening, webs: [], eggs: [], loomT: 4, loomN: 0, enc: encounter, roof: !!encounter.roof,
   };
@@ -113,7 +114,7 @@ export function slam(raid, B) {
   e.windupT = e.windupMax = wind; B.busy = wind + 0.5;
   raid.sfx('charge', e.x, e.z);
   // Brood Slam: heavy 120 degree cone, about 30% of max health. A sac under it bursts and staggers her.
-  broodCast(raid, e.x, e.z, 11, wind, e.dmg * 1.1 * B.rage, [1, 0.15, 0.1], { half: 1.05, angle: a, shake: 0.5, cancel: castToken(raid), after: () => crushSacs(raid, B, a) });
+  broodCast(raid, e.x, e.z, 11, wind, e.dmg * 1.1 * B.rage, [1, 0.15, 0.1], { cast: 'ruptureFront', half: 1.05, angle: a, shake: 0.5, cancel: castToken(raid), after: () => crushSacs(raid, B, a) });
 }
 function swipe(raid, B) {
   const e = B.e, p = raid.player;
@@ -121,7 +122,7 @@ function swipe(raid, B) {
   e.face = a;
   const wind = raid.warn(0.7);
   e.windupT = e.windupMax = wind; B.busy = wind + 0.3;
-  broodCast(raid, e.x, e.z, 6.5, wind, e.dmg * 0.45 * B.rage, [1, 0.6, 0.15], { half: 0.85, angle: a, shake: 0.2, cancel: castToken(raid) });
+  broodCast(raid, e.x, e.z, 6.5, wind, e.dmg * 0.45 * B.rage, [1, 0.6, 0.15], { cast: 'ruptureFront', half: 0.85, angle: a, shake: 0.2, cancel: castToken(raid) });
 }
 function sporeRain(raid, B, count, pools, venom = true, col = [0.6, 1, 0.2]) {
   const p = raid.player, A = raid.bossArena;
@@ -130,7 +131,7 @@ function sporeRain(raid, B, count, pools, venom = true, col = [0.6, 1, 0.2]) {
     let x = p.x, z = p.z;
     if (i > 0) { const an = raid.rAi.range(0, 6.283), d = raid.rAi.range(4, 13); x += Math.cos(an) * d; z += Math.sin(an) * d; }
     const q = arenaClamp(A, { x, z }, 3); x = q.x; z = q.z;
-    broodCast(raid, x, z, 4, raid.warn(1.5) + i * 0.08, B.e.dmg * 0.6 * B.rage, col, { shake: 0.1, pool: pools ? BROOD.pool : 0, venom });
+    broodCast(raid, x, z, 4, raid.warn(1.5) + i * 0.08, B.e.dmg * 0.6 * B.rage, col, { cast: venom ? 'sporeFall' : 'downburst', shake: 0.1, pool: pools ? BROOD.pool : 0, venom });
   }
 }
 export function chainRoar(raid, B) {
@@ -144,7 +145,7 @@ export function chainRoar(raid, B) {
   // Three slams in a line, 0.9 s apart: dodge on the rhythm.
   for (let i = 0; i < 3; i++) {
     const d = 6 + i * 7.5;
-    broodCast(raid, e.x + Math.cos(a) * d, e.z + Math.sin(a) * d, 5.6, lead + i * 0.9, e.dmg * 0.9 * B.rage, [1, 0.15, 0.1], { shake: 0.4, cancel: castToken(raid) });
+    broodCast(raid, e.x + Math.cos(a) * d, e.z + Math.sin(a) * d, 5.6, lead + i * 0.9, e.dmg * 0.9 * B.rage, [1, 0.15, 0.1], { cast: 'ruptureFront', shake: 0.4, cancel: castToken(raid) });
   }
 }
 // The swing (doc 45): a strand draws taut to the crane rail over a landing, she leaves the
@@ -198,20 +199,38 @@ function swingTick(raid, B, dt) {
 }
 
 function summon(raid, kinds, around) {
-  const A = raid.bossArena;
-  for (const k of kinds) {
-    // Round a cyst, or in from the edge of the floor.
-    const an = raid.rAi.range(0, 6.283), at = around ? { x: around.x + Math.cos(an) * raid.rAi.range(2, 5), z: around.z + Math.sin(an) * raid.rAi.range(2, 5) } : arenaSpot(A, an, 0.84);
-    const cx = around ? around.x : A.x, cz = around ? around.z : A.z;
-    const s = raid.world.randomFree(raid.rSpawn, at.x, at.z, 0, 2, 0.6) || { x: cx, z: cz };
-    const m = raid.spawnEnemy(k, s.x, s.z, { state: 'revealing', group: 'boss' });
-    m.revealT = 0.5; m.xp = 3; m.credits = 2;
+  const B = raid.boss, A = raid.bossArena;
+  // One mouth per wave. Its visible centre is also the only place it can release a body.
+  const fy = A.y ?? raid.bodyY(around || B.e), w = raid.world;
+  const start = raid.rAi.range(0, Math.PI * 2);
+  for (let i = 0; i < 12; i++) {
+    const a = start + i * Math.PI / 6;
+    const q = around ? { x: around.x + 3 * Math.cos(a), z: around.z + 3 * Math.sin(a) } : arenaSpot(A, a, .8);
+    if (arenaOutside(A, q.x, q.z, -1) || !w.circleFree(q.x, q.z, .9, fy)) continue;
+    const lead = raid.warn(.85), beat = .3;
+    B.portal = { ...q, fy, face: Math.atan2(A.z - q.z, A.x - q.x), around, kinds, lead, beat,
+      t: 0, next: 0, life: lead + (kinds.length - 1) * beat + .5 };
+    return;
   }
+}
+
+function tickPortal(raid, B, dt) {
+  const g = B.portal;
+  if (!g) return;
+  if (g.around?.dead) { B.portal = null; return; }
+  g.t += dt;
+  while (g.next < g.kinds.length && g.t >= g.lead + g.next * g.beat) {
+    const kind = g.kinds[g.next++];
+    if (raid.groups.boss.alive >= (B.roof ? 4 : 8) || raid.hostileCount() >= AUTO_CAP || !raid.world.circleFree(g.x, g.z, .9, g.fy)) continue;
+    const m = raid.spawnEnemy(kind, g.x, g.z, { state: 'revealing', group: 'boss' });
+    m.revealT = .5; m.xp = 3; m.credits = 2;
+  }
+  if (g.t >= g.life) B.portal = null;
 }
 
 function toPhase(raid, B, phase) {
   const e = B.e, A = raid.bossArena, p = raid.player;
-  B.phase = phase; B.transT = 3; B.token++; B.busy = 0;
+  B.portal = null; B.phase = phase; B.transT = BOSS_TRANSITION; B.token++; B.busy = 0;
   e.invuln = true; e.windupT = 0; e.staggerT = 0;
   // Transition: adds despawn and all player cooldowns drop by 30%.
   for (const o of raid.enemies) if (o.group === 'boss' && o.kind !== 'cyst') o.dead = true;
@@ -302,6 +321,7 @@ export function updateBoss(raid, dt) {
   if (B.phase === 1 && f <= BOSS_NOTCHES[0]) { toPhase(raid, B, 2); return; }
   if (B.phase === 2 && f <= BOSS_NOTCHES[1]) { toPhase(raid, B, 3); return; }
 
+  tickPortal(raid, B, dt);
   if (B.roof) { roofTick(raid, B, dt); return; }
   tickBrood(raid, B, dt);
   if (B.phase === 2 && B.cystsAlive > 0) {

@@ -1,3 +1,5 @@
+import { CAST } from './cast-shapes.js';
+import { drawCastArea, drawEncounterCast, drawOperatorCast, drawPostCast, drawSkillShot, hasCastCore, drawBeamCast, drawEnemyCast } from './skill-effects.js';
 import { drawCabinDoor, parkedDoorFrame } from './cabin.js';
 import { cabinPoint, SEAT_BLEND } from '../sim/parked-cabin.js';
 import { WEAR, tailoredBody } from './wardrobe.js';
@@ -343,7 +345,7 @@ export class Scene {
   sprite(x, y, z, size, r, g, b, kind = 0, ax = 0, ay = 0, az = 0, len = 0) {
     if (this.ns >= MAX_SPRITES) return;
     const d = this.sprites, o = this.ns++ * SPRITE_FLOATS;
-    if (kind === FX.vapor || kind === FX.flash || kind === FX.smoke) this.coverage.push(o);
+    if (kind === FX.vapor || kind === FX.flash || kind === FX.smoke || kind === CAST.fumes || kind === CAST.horizon || kind === CAST.gate || kind === CAST.globule) this.coverage.push(o);
     d[o] = x; d[o + 1] = y + this.by; d[o + 2] = z; d[o + 3] = size;
     d[o + 4] = r; d[o + 5] = g; d[o + 6] = b; d[o + 7] = kind;
     d[o + 8] = ax; d[o + 9] = ay; d[o + 10] = az; d[o + 11] = len;
@@ -410,6 +412,7 @@ export class Scene {
   clearDistrictEffects() {
     this.pool.n = 0; this.openAt.clear(); this.fieldFx.clear();
     this.wakeDash = this.weatherWorld = this.coldDock = null;
+    this.shotTrails = new WeakMap();
     for (const list of [this.flashes, this.rings, this.beams, this.ghosts, this.ripples]) list.length = 0;
     this.fx = new Impacts(this);
   }
@@ -424,7 +427,7 @@ export class Scene {
     const f = (xi, zi) => { const v = w.fl(xi, zi) * 0.25; return Math.abs(v - fy) > 0.5 ? fy : v; };
     return (f(x0, z0) * (1 - tx) + f(x0 + 1, z0) * tx) * (1 - tz) + (f(x0, z0 + 1) * (1 - tx) + f(x0 + 1, z0 + 1) * tx) * tz;
   }
-  beam(x0, y0, z0, x1, y1, z1, col, life = 0.12, width = 0.12, k = 4, kind = FX.tracer) { if (this.beams.length < 160) this.beams.push({ x0, y0, z0, x1, y1, z1, col, life, max: life, width, k, kind }); }
+  beam(x0, y0, z0, x1, y1, z1, col, life = 0.12, width = 0.12, k = 4, kind = FX.tracer, cast) { if (this.beams.length < 160) this.beams.push({ x0, y0, z0, x1, y1, z1, col, life, max: life, width, k, kind, cast }); }
 
   handleEvents(events) {
     let kills = 0;
@@ -458,10 +461,12 @@ export class Scene {
         case 'explode': {
           const floor=e.fy ?? this.gy(e.x,e.z), y=e.y ?? floor+.8;
           this.fieldFx.add('blast',e.x,y,e.z,e.col,e.r);
+          if (e.cast==='ruptureFront' || e.cast==='cinder' || e.cast==='airstrike' || e.cast==='rupture') this.fieldFx.add('release',e.x,e.y??floor+.08,e.z,e.col,e.r,e.angle,e.half||0,e.cast);
           if((e.y===undefined || Math.abs(y-floor)<.08) && this.world?.surf(e.x,e.z)!==SURF.WATER) this.fieldFx.mark(FX.scorch,e.x,floor,e.z,e.r,e.col);
           this.flash(e.x,2,e.z,e.col,e.r*4,4,.3); this.kick(e.shake??.25); this.ripple(e.x,1,e.z,e.r*1.6,.5+(e.shake??.25)); break;
         }
         case 'ring':
+          if (e.cast) this.fieldFx.add('release',e.x,(e.fy??this.ey)+.10,e.z,e.col,e.r,0,0,e.cast);
           this.shock(e.x,e.z,e.r,e.col,e.life||.4,e.k||2);
           if(e.col===AFFIXES.armored.color) this.fx.shards(e.x,this.ey+1.2,e.z,e.col);
           else if(e.col===AFFIXES.voltaic.color) {
@@ -473,7 +478,8 @@ export class Scene {
           break;
         case 'beam': {
           const w=e.w??.12, life=e.life??.15, kind=beamKind(w,life,e.col), floor=this.gy(e.x2,e.z2), y=e.y2??floor+1.3;
-          this.beam(e.x,e.y??this.ey+1.3,e.z,e.x2,y,e.z2,e.col,life,w,e.k??4,kind);
+          this.beam(e.x,e.y??this.ey+1.3,e.z,e.x2,y,e.z2,e.col,life,w,e.k??4,kind,e.cast);
+          if (['chain','infection','siphon'].includes(e.cast)) this.fieldFx.add('release',e.x2,y,e.z2,e.col,.78,0,0,e.cast);
           if(kind===FX.rail) {
             this.fieldFx.add('strike',e.x2,y,e.z2,e.col,w*3,Math.atan2(e.z2-e.z,e.x2-e.x));
             if(Math.abs(y-floor)<1.6) this.fieldFx.mark(FX.scorch,e.x2,floor,e.z2,w*3,e.col,1.4);
@@ -485,6 +491,7 @@ export class Scene {
         case 'pickup': if (!e.small) this.fieldFx.add('collect',e.x,this.ey+.7,e.z,e.col || [.3,.9,1],.75); this.burst(e.x, 0.6, e.z, e.small ? 3 : 10, 3, 0.6, 0.14, e.col || [0.3, 0.9, 1], -3); break;
         case 'hurt': this.damageFlash = Math.min(0.6, this.damageFlash + 0.2 + e.amount * 0.012); this.kick(0.22); this.hitPulse = 1; break;
         case 'dodged': this.shock(e.x, e.z, 2.2, [0.6, 0.95, 1], 0.3, 4); break;
+        case 'wardBreak': this.fieldFx.add('release',e.x,e.fy+.10,e.z,e.col,.95,0,0,'wardBreak'); break;
         case 'heal': this.healFlash = 0.2; this.fieldFx.add('heal', 0, 0, 0, [.31,1,.65]); break;
         case 'shake': this.kick(e.amount); break;
         case 'reveal': this.shock(e.x, e.z, 3, [1, 0.15, 0.6], 0.5, 3); this.burst(e.x, 1.2, e.z, 14, 5, 0.5, 0.18, [1, 0.15, 0.6]); break;
@@ -2111,6 +2118,7 @@ export class Scene {
       if(this.wakeDash!==p.dash) { this.wakeDash=p.dash; this.wakeX=p.x; this.wakeZ=p.z; }
       this.travelWake(p,this.wakeX,this.wakeZ,CLASSES[p.classId].color);
     }
+    drawOperatorCast(this,raid,p,CLASSES[p.classId].color,t);
     if (!raid.driving) this.drawPlayer(raid, t, input);
     // Enemies in view get full models; the horde beyond it is skipped.
     const view = c.shoulder ? 110 : 62, view2 = view * view;
@@ -2122,10 +2130,13 @@ export class Scene {
       // A body aloft is drawn at its height; a flier draws its own height over its shadow.
       this.by = e.ay !== undefined && !e.flier ? e.ay : H ? this.sfy(e.x, e.z, e.fy) : 0;
       this.drawEnemy(e, t);
+      drawEnemyCast(this,e,t);
       const lane=e.mode==='charge'?e.lane:raid.boss?.e===e && raid.boss.rush?.t>raid.boss.rush?.lead?raid.boss.rush.lane:null;
       if(lane) this.travelWake(e,lane.x,lane.z,[1,.40,.16]);
       if (e.broodLink && !e.broodLink.dead) this.wseg(e.x, 1.1, e.z, e.broodLink.x, 0.9, e.broodLink.z, 0.055, E, [0.95, 0.7, 0.32], 1.6, FAB, CYL);
     }
+    this.by = 0;
+    drawEncounterCast(this,raid.boss,t);
     // The freshly dead: they buckle, topple and sink.
     for (let i = this.ghosts.length - 1; i >= 0; i--) {
       const g = this.ghosts[i];
@@ -2163,6 +2174,7 @@ export class Scene {
     for (const s of raid.summons) {
       this.by = H ? s.fy ?? this.gy(s.x, s.z) : 0;
       if (s.kind === 'sentry') {
+        drawPostCast(this,s,cc,t);
         for (let k = 0; k < 3; k++) { const an = k * 2.094; this.wseg(s.x, 0.6, s.z, s.x + Math.cos(an) * 0.55, 0, s.z + Math.sin(an) * 0.55, 0.04, P, [0.12, 0.13, 0.15], 0, ARM, CAPSULE, 0.02); }
         this.box(s.x, 0.75, s.z, 0.36, 0.34, 0.36, 0, P, [0.14, 0.15, 0.18], 0, ARM, CYL);
         this.begin(s.x, s.z, s.face, 0, -(s.elevation || 0), 0, 1.05);
@@ -2238,7 +2250,7 @@ export class Scene {
     // Rounds and shells carry their own height.
     this.by = 0;
     for (const pr of raid.projectiles) {
-      if (pr.kind === 'bullet') continue;
+      if (pr.kind === 'bullet' || (hasCastCore(pr) && Math.abs(pr.x-fx)<view && Math.abs(pr.z-fz)<view)) continue;
       const y = pr.y ?? 1.2, s = (pr.size || 0.5) * 0.42;
       this.box(pr.x, y, pr.z, s, s, s, 0, E, pr.col, 5, 0, SPHERE);
     }
@@ -2292,6 +2304,7 @@ export class Scene {
         const trail=origin ? clamp(((pr.x-origin.x)*pr.vx+(pr.z-origin.z)*pr.vz)/l,0,1.8) : 0;
         if (trail>.001) this.streak(pr.x-pr.vx/l*trail,y-(pr.vy || 0)/l*trail,pr.z-pr.vz/l*trail,pr.x,y,pr.z,.07,col,5,FX.tracer);
       } else {
+        if (Math.abs(pr.x-fx)<view && Math.abs(pr.z-fz)<view) drawSkillShot(this,pr,this.shotTrails);
         this.glow(pr.x, pr.y ?? 1.2, pr.z, pr.size || 0.5, col, 1.6);
         if (pr.owner === 'enemy') {
           // The warning ring under an enemy shot lies on the floor beneath it.
@@ -2304,6 +2317,7 @@ export class Scene {
       if (Math.abs(a.x - fx) > 90 || Math.abs(a.z - fz) > 90) continue;
       this.by = H ? a.fy ?? this.gy(a.x, a.z) : 0;
       const life = a.life > 0 ? clamp(a.t / a.life, 0, 1) : 0;
+      drawCastArea(this,a,t);
       if (a.kind === 'tele') {
         // Danger zone: a hard outline, a faint floor, a fill that sweeps out to the edge,
         // and a white flash in the last moments so the timing reads at a glance.
@@ -2395,6 +2409,7 @@ export class Scene {
       const b = this.beams[i];
       if (b.life <= 0) { this.beams.splice(i, 1); continue; }
       this.streak(b.x0, b.y0, b.z0, b.x1, b.y1, b.z1, b.width*(b.kind===FX.arc?3.6:b.kind===FX.rail?2:1), b.col, b.k * (b.life / b.max),b.kind);
+      if (b.cast) drawBeamCast(this,b);
       b.life -= dt;
     }
     const Pt = this.pool;

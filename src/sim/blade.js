@@ -47,7 +47,7 @@ export function latchcut(raid,p,input,k) {
 }
 function pulse(raid,p,k) {
   let hit = false;
-  raid.emit({t:'ring',x:p.x,z:p.z,r:k.radius,col:pink,life:0.22,k:3});
+  raid.emit({t:'ring',cast:'shear',fy:raid.bodyY(p),x:p.x,z:p.z,r:k.radius,col:pink,life:0.22,k:3});
   raid.forRadius(p.x,p.z,k.radius,e => {
     if (!raid.isTarget(e) || !visible(raid,p,e)) return;
     hit = true; raid.playerHit(e,k.damage,'skill',{melee:true});

@@ -1,8 +1,9 @@
+import { drawRelease } from './skill-effects.js';
 // Render-only events in world metres. Timing and gains here are presentation tuning.
 export const FX = Object.freeze({ vapor: 5, jet: 6, flash: 7, sweep: 8, stitch: 9, scan: 10, tell: 11, scar: 12,
   scorch: 13, fire: 14, smoke: 15, hit: 16, shimmer: 17, bloom: 18, slick: 19, frost: 20,
   rail: 21, arc: 22, tether: 23, tracer: 24, collect: 25, splash: 26, reach: 27, wake: 28, frostWall: 29, muzzleFace: 30 });
-const duration = { muzzle: .68, blast: 2.7, slash: .23, heal: .84, strike: .18, collect: .4 };
+const duration = { muzzle: .68, blast: 2.7, slash: .23, heal: .84, strike: .18, collect: .4, release: .42 };
 const smoke = [.28,.30,.33];
 export const muzzleVariant = seed => Math.floor(seed * 8 / (Math.PI * 2));
 export function beamKind(width, life, col) {
@@ -17,9 +18,9 @@ export class FieldEffects {
   constructor() { this.live = []; this.marks = []; this.serial = 0; }
   clear() { this.live.length = this.marks.length = 0; }
   seed() { return (++this.serial * 2.39996) % (Math.PI * 2); }
-  add(type, x, y, z, col, radius = 1, angle = 0, half = 1) {
+  add(type, x, y, z, col, radius = 1, angle = 0, half = 1, cast) {
     if (this.live.length >= 96) this.live.shift();
-    this.live.push({ type, x, y, z, col, radius, angle, half, seed: this.seed(), age: 0 });
+    this.live.push({ type, x, y, z, col, radius, angle, half, cast, seed: this.seed(), age: 0 });
   }
   mark(kind, x, floor, z, r, col, life = 10, source) {
     // An active fire holds one footprint, then lets it cool after the area disappears.
@@ -46,7 +47,8 @@ export class FieldEffects {
       e.age += dt; // sample first, even on a slow frame
       const put = (kind, xx, yy, zz, size, c, k, a=f, b=seed, d=0, h=0) =>
         s.sprite(xx,yy,zz,size,c[0]*k,c[1]*k,c[2]*k,kind,a,b,d,h);
-      if (type === 'muzzle') {
+      if (type === 'release') drawRelease(s,e,f);
+      else if (type === 'muzzle') {
         const u=age/.09, dx=Math.cos(angle), dz=Math.sin(angle);
         if (u < 1) {
           const variant = muzzleVariant(seed);
