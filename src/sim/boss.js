@@ -2,6 +2,7 @@
 // Shared framework: intro, notched health, poise stagger, commit rule, enrage.
 
 import { BROOD, broodCast, castRush, spitFan, clearLoom, tickBrood } from './brood.js';
+import { atShelter, shelterPursuit } from './shelter.js';
 import { ENCOUNTERS } from './encounters.js';
 import { dist, angleDiff, clamp, lerp } from '../core/math.js';
 import { ITEMS, ITEM_IDS, SIGNATURE, AUTO_CAP } from './data.js';
@@ -311,6 +312,10 @@ export function updateBoss(raid, dt) {
   if (B.swing) swingTick(raid, B, dt);
   // Commit rule: leaving before Phase 2 resets the boss to full health.
   if (B.phase === 1 && (arenaOutside(A, p.x, p.z, 12) || (A.y !== undefined && raid.bodyY(p) < A.y - 1))) { resetBoss(raid); return; }
+  // Arena commitment still takes precedence. Only an out-of-arena pursuit can wait.
+  if (raid.mode === 'raid' && raid.world.zoneAt(A.x, A.z) !== 0 &&
+      (arenaOutside(A, p.x, p.z) || atShelter(e)) &&
+      shelterPursuit(raid, e, dt, dist(e.x, e.z, p.x, p.z))) return;
   if (B.intro > 0) { B.intro -= dt; if (B.intro <= 0) e.invuln = false; return; }
   // Enrage after 5:00: +10% damage every 10 s.
   B.rage = B.t > 300 ? 1 + 0.1 * Math.floor((B.t - 300) / 10 + 1) : 1;
@@ -363,8 +368,7 @@ export function updateBoss(raid, dt) {
   if (B.busy > 0) { B.busy -= dt; return; }
   e.face += angleDiff(e.face, Math.atan2(dz, dx)) * Math.min(1, dt * 3);
   if (d > 5.5) {
-    e.x += dx / d * e.speed * dt; e.z += dz / d * e.speed * dt;
-    raid.world.resolveCircle(e, 1.2);
+    raid.stepEnemy(e, dx / d * e.speed * dt, dz / d * e.speed * dt, 1.2);
     e.moving = true; e.animT += dt * 6;
   }
   B.atkT -= dt;
@@ -410,8 +414,7 @@ function roofTick(raid, B, dt) {
   if (B.busy > 0) { B.busy -= dt; return; }
   e.face += angleDiff(e.face, Math.atan2(dz, dx)) * Math.min(1, dt * 3);
   if (d > 5.5) {
-    e.x += dx / d * e.speed * dt; e.z += dz / d * e.speed * dt;
-    raid.world.resolveCircle(e, 1.2);
+    raid.stepEnemy(e, dx / d * e.speed * dt, dz / d * e.speed * dt, 1.2);
     e.moving = true; e.animT += dt * 6;
   }
   B.atkT -= dt;

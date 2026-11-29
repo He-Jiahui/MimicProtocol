@@ -4,6 +4,7 @@
 // budget caps how many enemy projectiles are in the air.
 
 import { angleDiff, dist } from '../core/math.js';
+import { crossesShelter } from './shelter.js';
 import { coilBrain } from './roster.js';
 import { ENEMIES, SHOT_BUDGET } from './data.js';
 
@@ -60,7 +61,9 @@ export function flierTick(raid, e, dt, dx, dz, d) {
       const D = e.dive;
       D.t += dt;
       const s = Math.min(1, D.t / FLY.dive);
-      e.x = D.x0 + (D.x - D.x0) * s; e.z = D.z0 + (D.z - D.z0) * s;
+      const x = D.x0 + (D.x - D.x0) * s, z = D.z0 + (D.z - D.z0) * s;
+      if (crossesShelter(raid, e.x, e.z, x, z)) { e.dive = null; e.mode = 'takeoff'; return; }
+      e.x = x; e.z = z;
       w.place(e);
       e.ay = Math.max(e.fy, D.y0 + (D.y - D.y0) * s * s);
       e.face = Math.atan2(D.z - D.z0, D.x - D.x0); e.moving = true;
@@ -70,7 +73,7 @@ export function flierTick(raid, e, dt, dx, dz, d) {
     case 'grounded': {
       // Sprawled where it landed, wings flat on the paving: the opening.
       e.modeT -= dt;
-      if (e.kx || e.kz) { e.x += e.kx * dt; e.z += e.kz * dt; w.resolveCircle(e, e.r * 0.8); const k = Math.max(0, 1 - dt * 9); e.kx *= k; e.kz *= k; }
+      if (e.kx || e.kz) { raid.stepEnemy(e, e.kx * dt, e.kz * dt); const k = Math.max(0, 1 - dt * 9); e.kx *= k; e.kz *= k; }
       e.ay = raid.bodyY(e);
       faceTo(p.x, p.z, 2);
       if (e.modeT <= 0) { e.mode = 'takeoff'; e.vuln = 0; raid.sfx('flap', e.x, e.z); }
@@ -123,7 +126,7 @@ function land(raid, e) {
   const p = raid.player, D = e.dive, w = raid.world;
   e.x = D.x; e.z = D.z;
   w.place(e);
-  w.resolveCircle(e, e.r * 0.8);
+  raid.stepEnemy(e, 0, 0);
   e.ay = raid.bodyY(e);
   e.mode = 'grounded'; e.modeT = ENEMIES[e.kind].recover * raid.rAi.range(0.9, 1.1); e.vuln = FLY.vuln;
   e.atkCd = ENEMIES[e.kind].cd * raid.rAi.range(0.85, 1.2);
@@ -282,13 +285,12 @@ export function hunterBrain(raid, e, dt, dx, dz, d, nx, nz) {
       if (e.mode === 'charge') {
         // A straight-line charge: it does not turn, so step aside.
         const c = e.charge;
-        e.x += c.vx * dt; e.z += c.vz * dt;
-        const bx = e.x, bz = e.z;
-        raid.world.resolveCircle(e, e.r * 0.8);
+        const bx = e.x + c.vx * dt, bz = e.z + c.vz * dt;
+        const advanced = raid.stepEnemy(e, c.vx * dt, c.vz * dt);
         e.moving = true; e.animT += dt * 26;
         const blocked = Math.hypot(e.x - bx, e.z - bz) > 0.02;
         // Contact reach equals the lane's half-width, so the lane on the floor is the truth.
-        const body = !c.hit && raid.contactBody(e, 0.4);
+        const body = advanced && !c.hit && raid.contactBody(e, 0.4);
         if (body) { c.hit = true; raid.strikeContact(e, body, e.dmg * 1.2); raid.emit({ t: 'shake', amount: 0.5 }); }
         if (e.modeT <= 0 || blocked) {
           // Overextended: blown for 2.0 s after a wall, 1.3 s at the end of an open lane.

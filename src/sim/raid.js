@@ -28,6 +28,7 @@ import { startBoss, updateBoss, bossDamaged, bossKilled, sacBurst, arenaClamp } 
 import { updateHorde, hordeStrike, titanTick, updateRunItems, levelChoices } from './horde.js';
 import { bodyEntry, clampElevation } from './gun.js';
 import { gunRaycast } from './gun-cover.js';
+import { crossesShelter, shelterPursuit, shelterField } from './shelter.js';
 import { flightPass, rosterStrike } from './roster.js';
 import { hunterBrain, assignRole, flierTick, FLY, CHARGE_SPEED, CHARGE_TIME } from './behave.js';
 import { LURK, alertLurker, breakAway, fleeDisguised, frighten, helpRun, followCaller, lurkerTick } from './lurkers.js';
@@ -990,8 +991,9 @@ export class Raid {
 
   phaseBlink(e) {
     e.phaseHits = 0;
+    if (e.mode === 'shelterWait') return;
     const spot = this.world.randomFree(this.rAi, e.x, e.z, 5, 8, e.r);
-    if (!spot) return;
+    if (!spot || (e.state === 'hunt' && this.mode === 'raid' && this.world.zoneAt(spot.x, spot.z) === 0)) return;
     // A blink never climbs: it may land level or lower, as a hostile may only drop.
     if (this.world.hasHeight && !e.flier && this.world.floorAt(spot.x, spot.z) > this.bodyY(e) + STEP * FLOOR_UNIT) return;
     this.emit({ t: 'blink', x: e.x, z: e.z });
@@ -1193,7 +1195,7 @@ export class Raid {
       }
     }
     // Ground that stands as high as it flies is a wall to it too; the Shelter's field is out of bounds.
-    if ((this.mode === 'raid' && w.zoneAt(e.x, e.z) === 0) || w.floorAt(e.x, e.z) > e.ay - 0.8) { e.x = x0; e.z = z0; }
+    if (crossesShelter(this, x0, z0, e.x, e.z) || w.floorAt(e.x, e.z) > e.ay - 0.8) { e.x = x0; e.z = z0; }
     const moved = Math.hypot(e.x - x0, e.z - z0);
     e.blocked = moved < speed * dt * 0.35 ? (e.blocked || 0) + dt : 0;
     w.place(e);
@@ -1741,12 +1743,16 @@ export class Raid {
 
   // ---- enemies ----
   computeField() {
-    const p = this.player, w = this.world, F = this.field, Q = this.fieldQ, S = w.size, G = w.grid;
-    const x0 = Math.floor(p.x) - FIELD / 2, z0 = Math.floor(p.z) - FIELD / 2;
-    this.fieldX0 = x0; this.fieldZ0 = z0;
-    F.fill(65535);
+    const px = Math.floor(this.player.x), pz = Math.floor(this.player.z);
+    this.fieldX0 = px - FIELD / 2; this.fieldZ0 = pz - FIELD / 2;
+    this.field.fill(65535);
+    this.floodField(this.field, this.fieldX0, this.fieldZ0, px, pz);
+    this.hunterField = undefined;
+  }
+  floodField(F, x0, z0, px, pz) {
+    const w = this.world, Q = this.fieldQ, S = w.size, G = w.grid;
     let head = 0, tail = 0;
-    const start = (FIELD / 2) * FIELD + FIELD / 2;
+    const start = (pz - z0) * FIELD + px - x0;
     F[start] = 0; Q[tail++] = start;
     // Closed doors carry the field: a pursuer walks up to one and shoves it open (doors.js).
     const W = this.driving ? DRIVER_FIELD : PASSABLE;
@@ -1777,13 +1783,17 @@ export class Raid {
   }
   // Direction toward the player along the flow field. Writes into this.dir.
   chaseDir(e) {
-    const p = e.postTarget || this.player, F = this.field;
+    const hunter = this.mode === 'raid' && (e.state === 'hunt' || e.state === 'boss');
+    if (hunter && this.hunterField === undefined) this.hunterField = shelterField(this, FIELD);
+    const path = hunter && this.hunterField;
+    const p = e.postTarget || this.player, F = path ? path.cells : this.field;
     const cx = Math.floor(e.x), cz = Math.floor(e.z);
-    const fx = cx - this.fieldX0, fz = cz - this.fieldZ0;
+    const fx = cx - (path ? path.x0 : this.fieldX0), fz = cz - (path ? path.z0 : this.fieldZ0);
     let dx = p.x - e.x, dz = p.z - e.z;
     const w = this.world, H = w.hasHeight;
     // Straight at the operator when in sight and close, unless the way is not level.
-    const direct = e.postTarget || e.los && dx * dx + dz * dz < 144 && (!H || w.walkLine(e.x, e.z, p.x, p.z));
+    const direct = (e.postTarget || e.los && dx * dx + dz * dz < 144 && (!H || w.walkLine(e.x, e.z, p.x, p.z))) &&
+      (!hunter || w.zoneAt(p.x, p.z) === 0 || !crossesShelter(this, e.x, e.z, p.x, p.z));
     if (fx >= 1 && fz >= 1 && fx < FIELD - 1 && fz < FIELD - 1 && !direct) {
       const i = fz * FIELD + fx, S = w.size, wi = cz * S + cx;
       // With height a lower neighbour may sit beyond an edge this body cannot step down.
@@ -1806,10 +1816,18 @@ export class Raid {
     const l = Math.hypot(dx, dz) || 1;
     this.dirX = dx / l; this.dirZ = dz / l;
   }
+  // Ordinary steps, knockback and committed ground attacks share the same boundary.
+  stepEnemy(e, dx, dz, radius = e.r * 0.8) {
+    const x = e.x, z = e.z;
+    e.x += dx; e.z += dz;
+    this.world.resolveCircle(e, radius);
+    if ((e.state !== 'hunt' && e.state !== 'boss') || !crossesShelter(this, x, z, e.x, e.z)) return true;
+    e.x = x; e.z = z; this.world.place(e); e.fell = 0;
+    return false;
+  }
   moveEnemy(e, dx, dz, speed, dt, faceMove = true) {
     if (e.st.slowT > 0) speed *= 0.6;
-    e.x += dx * speed * dt; e.z += dz * speed * dt;
-    this.world.resolveCircle(e, e.r * 0.8);
+    if (!this.stepEnemy(e, dx * speed * dt, dz * speed * dt)) return;
     e.moving = true;
     e.animT += dt * speed * 2.2;
     if (faceMove) e.face += angleDiff(e.face, Math.atan2(dz, dx)) * Math.min(1, dt * 10);
@@ -1929,7 +1947,12 @@ export class Raid {
         const d2 = dx * dx + dz * dz;
         if (d2 < rr * rr && d2 > 1e-6) {
           const d = Math.sqrt(d2), push = (rr - d) * 0.5;
-          a.x -= dx / d * push; a.z -= dz / d * push; b.x += dx / d * push; b.z += dz / d * push;
+          // A pack queues behind its front rank rather than pushing it through the line.
+          if (a.mode === 'shelterWait' && b.mode === 'shelterApproach') b.mode = 'shelterWait';
+          if (b.mode === 'shelterWait' && a.mode === 'shelterApproach') a.mode = 'shelterWait';
+          const sx = dx / d * push, sz = dz / d * push;
+          if (a.mode !== 'shelterWait' && !crossesShelter(this, a.x, a.z, a.x - sx, a.z - sz)) { a.x -= sx; a.z -= sz; }
+          if (b.mode !== 'shelterWait' && !crossesShelter(this, b.x, b.z, b.x + sx, b.z + sz)) { b.x += sx; b.z += sz; }
         }
       }
     }
@@ -1948,12 +1971,11 @@ export class Raid {
     e.operatorLos ??= e.los;
     e.los = e.operatorLos;
     if (e.atkCd > 0) e.atkCd -= dt;
+    if (shelterPursuit(this, e, dt, d)) return;
     // Despawn hunters that fall far behind.
     // The horde recycles: anything left far behind is removed and re-enters closer.
-    if (d > 62 && !e.group && !e.elite && e.kind !== 'titan') { e.farT += dt; if (e.farT > 2.5) { e.dead = true; } return; }
-    if (d > 130) { e.farT += dt; if (e.farT > 6) { e.dead = true; if (e.group && this.groups[e.group]) this.groups[e.group].alive--; } return; }
-    // The Shelter field burns anything hostile that crosses into it.
-    if (this.mode === 'raid' && w.zoneAt(e.x, e.z) === 0 && !ENEMIES[e.kind].boss) { e.noDrop = true; this.damageEnemy(e, e.maxHp * 0.9 * dt + 40 * dt, { dot: true }); if (e.dead) return; }
+    if (d > 62 && !e.shelterReturn && !e.group && !e.elite && e.kind !== 'titan') { e.farT += dt; if (e.farT > 2.5) { e.dead = true; } return; }
+    if (d > 130 && !e.shelterReturn) { e.farT += dt; if (e.farT > 6) { e.dead = true; if (e.group && this.groups[e.group]) this.groups[e.group].alive--; } return; }
     if (e.kind === 'titan') titanTick(this, e, dt, d);
     e.farT = 0;
     if (e.elite) this.updateAffixes(e, dt, d);
@@ -1974,8 +1996,7 @@ export class Raid {
 
     // Knockback slides the body; a stagger cancels the wind-up of anything light.
     if (e.kx || e.kz) {
-      e.x += e.kx * dt; e.z += e.kz * dt;
-      w.resolveCircle(e, e.r * 0.8);
+      this.stepEnemy(e, e.kx * dt, e.kz * dt);
       const k = Math.max(0, 1 - dt * 9);
       e.kx *= k; e.kz *= k;
       if (Math.abs(e.kx) + Math.abs(e.kz) < 0.2) { e.kx = 0; e.kz = 0; }
@@ -1999,8 +2020,7 @@ export class Raid {
     }
     if (e.leap) {
       const L = e.leap;
-      e.x += L.vx * dt; e.z += L.vz * dt;
-      w.resolveCircle(e, e.r * 0.8);
+      if (!this.stepEnemy(e, L.vx * dt, L.vz * dt)) { e.leap = null; return; }
       e.animT += dt * 30; e.moving = true;
       L.t -= dt;
       const body = !L.hit && this.contactBody(e, 0.35);
@@ -2115,7 +2135,7 @@ export class Raid {
       this.emit({ t: 'ring', x: e.x, z: e.z, r: 3, col: AFFIXES.voltaic.color, life: spark, k: 3 });
       this.sfx('charge', e.x, e.z);
       this.after(spark, () => {
-        if (e.dead) return;
+        if (e.dead || (this.mode === 'raid' && this.world.zoneAt(p.x, p.z) === 0)) return;
         for (let k = -1; k <= 1; k++) {
           const a = Math.atan2(p.z - e.z, p.x - e.x) + k * 0.7;
           this.projectiles.push({ id: this.nextId++, kind: 'orb', owner: 'enemy', x: e.x, z: e.z, y: e.ay !== undefined ? e.ay + 0.6 : this.world.hasHeight ? this.bodyY(e) + 1.5 : 1.5, vx: Math.cos(a) * 7.5, vz: Math.sin(a) * 7.5, life: 5, dmg: e.dmg * 0.8, r: 0.45, col: AFFIXES.voltaic.color, size: 0.9, seek: 2.6 });
