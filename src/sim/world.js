@@ -15,6 +15,8 @@ import { INST_FLOATS, SHAPE, SHAPE_COUNT, MAT, STYLE, SURF, SUB, prim, primR, bo
 import { PARKED, OCCUPIED, TRAFFIC, CRUSHABLE } from './cars.js';
 import { PLANT, patch, plantTree, treeBed, finishPlanting } from './planting.js';
 import * as D from './dress.js';
+import { crown, dormers, overheadPassages, upperBays } from './facades.js';
+import { bench, bin, lampBody, manhole, utilityPole } from './street-fixtures.js';
 import { FLOOR_UNIT, STEP, FLOOR_MIN, FLOOR_MAX, EYE, emitHeight, heightTestYard } from './height.js';
 import * as HT from './height.js';
 import { pickSceneLots, laundryCourt, recordsTower } from './scenes.js';
@@ -802,6 +804,7 @@ function addRoof(w, rng, x0, z0, x1, z1, h) {
       prim(w, SHAPE.WEDGE, cx - bw / 4 - ov / 2, h + rise / 2, cz, bd + ov * 2, rise, bw / 2 + ov, MAT.PLAIN, tile, 0, 12, 0, 0, 0, -Math.PI / 2);
       box(w, cx, h + rise + 0.08, cz, 0.36, 0.2, bd + ov * 2 + 0.2, MAT.PLAIN, [0.06, 0.06, 0.07]);
     }
+    if (rng.fork('dormers').chance(.58)) dormers(w,cx,cz,bw,bd,h,rise);
     return;
   }
   // Flat roofs get a parapet, which also reads well from above.
@@ -813,13 +816,13 @@ function addRoof(w, rng, x0, z0, x1, z1, h) {
   }
   const rx = () => rng.range(x0 + 2, x1 - 2), rz = () => rng.range(z0 + 2, z1 - 2);
   // Roofscape: masts, dishes, solar racks, pipe runs, skylights and a lit edge.
-  if (rng.chance(0.55)) { const x = rx(), z = rz(), mh = rng.range(3, 7); cyl(w, x, h, h + mh, z, 0.05, MAT.PLAIN, [0.12, 0.12, 0.13]); for (let q = 0; q < 3; q++) box(w, x, h + mh - 0.4 - q * 0.5, z, 1.2 - q * 0.25, 0.03, 0.03, MAT.PLAIN, [0.12, 0.12, 0.13], 0, 0, 0, 0, 0, rng.float() * 3); }
-  if (rng.chance(0.45)) { const x = rx(), z = rz(); cyl(w, x, h, h + 0.9, z, 0.05, MAT.PLAIN, [0.2, 0.2, 0.21]); primR(w, SHAPE.SPHERE, x, h + 1.1, z, 1.1, 1.1, 0.28, MAT.PLAIN, [0.42, 0.43, 0.44], 0, 6, 0, 0, 0, rng.float() * 6.283, -0.6); }
+  if (rng.chance(0.55)) { const x = rx(), z = rz(), mh = rng.range(3, 7); cyl(w, x, h, h + mh, z, 0.05, MAT.PLAIN, [0.12, 0.12, 0.13]); cyl(w,x,h,h+.65,z,.17,MAT.PLAIN,[.18,.17,.16],0,SUB.METAL); for (let q = 0; q < 3; q++) box(w, x, h + mh - 0.4 - q * 0.5, z, 1.2 - q * 0.25, 0.03, 0.03, MAT.PLAIN, [0.12, 0.12, 0.13], 0, 0, 0, 0, 0, rng.float() * 3); }
+  if (rng.chance(0.45)) { const x = rx(), z = rz(); cyl(w,x,h,h+.12,z,.28,MAT.PLAIN,[.17,.18,.19],0,SUB.METAL); cyl(w, x, h, h + 0.9, z, 0.05, MAT.PLAIN, [0.2, 0.2, 0.21]); primR(w, SHAPE.SPHERE, x, h + 1.1, z, 1.1, 1.1, 0.28, MAT.PLAIN, [0.42, 0.43, 0.44], 0, 6, 0, 0, 0, rng.float() * 6.283, -0.6); }
   if (bw > 10 && bd > 8 && rng.chance(0.4)) { const x = rng.range(x0 + 4, x1 - 4), z = rz(), n = rng.irange(2, 4); for (let q = 0; q < n; q++) { primR(w, SHAPE.BOX, x, h + 0.7, z - 1.5 + q * 1.3, Math.min(5, bw - 6), 0.06, 1.0, MAT.GLOSS, [0.02, 0.04, 0.09], 0, 0, 0, 0, 0, 0, 0.45); box(w, x, h + 0.3, z - 1.5 + q * 1.3 - 0.3, Math.min(5, bw - 6) * 0.9, 0.6, 0.05, MAT.PLAIN, [0.1, 0.1, 0.11], 0, 11, 0); } }
   if (rng.chance(0.6)) { const z = rz(); box(w, (x0 + x1) / 2, h + 0.22, z, bw - 3, 0.14, 0.14, MAT.PLAIN, [0.24, 0.2, 0.16], 0, 6); box(w, (x0 + x1) / 2, h + 0.22, z + 0.3, bw - 4, 0.1, 0.1, MAT.PLAIN, [0.16, 0.17, 0.19], 0, 6); for (let x = x0 + 2; x < x1 - 2; x += 3) box(w, x, h + 0.08, z + 0.12, 0.12, 0.16, 0.5, MAT.PLAIN, [0.1, 0.1, 0.11]); }
   if (bw > 9 && bd > 9 && rng.chance(0.3)) { const x = rx(), z = rz(); box(w, x, h + 0.25, z, 2.4, 0.5, 1.6, MAT.PLAIN, [0.14, 0.14, 0.15], 0, 1); box(w, x, h + 0.52, z, 2.1, 0.06, 1.3, MAT.EMISSIVE, [1.0, 0.8, 0.5], 0.9, rng.float()); }
   if (h < 40 && rng.chance(0.3)) { const col = rng.pick(NEON), s = rng.int(4); if (s < 2) box(w, (x0 + x1) / 2, h + 0.78, s ? z1 - 0.15 : z0 + 0.15, bw - 0.6, 0.08, 0.08, MAT.EMISSIVE, col, 3, rng.float()); else box(w, s === 2 ? x0 + 0.15 : x1 - 0.15, h + 0.78, (z0 + z1) / 2, 0.08, 0.08, bd - 0.6, MAT.EMISSIVE, col, 3, rng.float()); }
-  if (rng.chance(0.5)) { const x = rx(), z = rz(); cyl(w, x, h + 0.6, h + 2.8, z, 1.1, MAT.PLAIN, [0.16, 0.15, 0.14], 0, 1); for (const [a, b] of [[-0.7, -0.7], [0.7, -0.7], [-0.7, 0.7], [0.7, 0.7]]) cyl(w, x + a, h, h + 0.7, z + b, 0.07, MAT.PLAIN, [0.08, 0.08, 0.08]); }
+  if (rng.chance(0.5)) { const x = rx(), z = rz(); cyl(w, x, h + 0.6, h + 2.8, z, 1.1, MAT.PLAIN, [0.20, 0.18, 0.15], 0, SUB.METAL); for (const dy of [.78,1.75,2.68]) cyl(w,x,h+dy,h+dy+.055,z,1.13,MAT.PLAIN,[.11,.12,.13],0,SUB.METAL); cyl(w,x,h+2.8,h+2.97,z,.91,MAT.PLAIN,[.16,.17,.18],0,SUB.METAL); for (const [a, b] of [[-0.7, -0.7], [0.7, -0.7], [-0.7, 0.7], [0.7, 0.7]]) cyl(w, x + a, h, h + 0.7, z + b, 0.07, MAT.PLAIN, [0.08, 0.08, 0.08]); }
   for (let k = 0; k < 2; k++) if (rng.chance(0.6)) box(w, rx(), h + 0.55, rz(), rng.range(1.4, 2.6), 1.1, rng.range(1.2, 2.0), MAT.PLAIN, [0.17, 0.18, 0.19]);
   if (h > 24 && rng.chance(0.6)) {
     const col = rng.pick(NEON), bl = Math.min(bw - 2, rng.range(8, 16));
@@ -894,14 +897,24 @@ function addBuilding(w, rng, x0, z0, x1, z1, style, big, allowGallery = true, fo
       const s = rng.irange(2, 5);
       boxMM(w, x0, z0, x1, z1, 0, podium, MAT.FACADE, col, 1, seed, lit, cellW, accent);
       boxMM(w, x0 + s, z0 + s, x1 - s, z1 - s, podium, h, MAT.FACADE, col, 1, seed + 5, lit, cellW, accent);
-      if (h > 60 && rng.chance(0.6)) { const s2 = s + rng.irange(3, 6); if (x1 - x0 - 2 * s2 > 8 && z1 - z0 - 2 * s2 > 8) boxMM(w, x0 + s2, z0 + s2, x1 - s2, z1 - s2, h, h + h * rng.range(0.12, 0.3), MAT.FACADE, col, 1, seed + 9, lit, cellW, accent); }
+      let top=h, inset=s, crownBase=podium;
+      if (h > 60 && rng.chance(0.6)) {
+        const s2=s+rng.irange(3,6);
+        if (bw-2*s2>8 && bd-2*s2>8) {
+          top=h+h*rng.range(.12,.3); inset=s2; crownBase=h;
+          boxMM(w,x0+s2,z0+s2,x1-s2,z1-s2,h,top,MAT.FACADE,col,1,seed+9,lit,cellW,accent);
+        }
+      }
+      crown(w,rng.fork('stepped crown'),x0+inset,z0+inset,x1-inset,z1-inset,top,crownBase,col,seed,lit,cellW,accent);
       addRoof(w, rng, x0 + s, z0 + s, x1 - s, z1 - s, h);
     } else {
       boxMM(w, x0, z0, x1, z1, 0, h, MAT.FACADE, col, 1, seed, lit, cellW, accent);
+      crown(w,rng.fork('roof crown'),x0,z0,x1,z1,h,0,col,seed,lit,cellW,accent);
       addRoof(w, rng, x0, z0, x1, z1, h);
     }
     // Plinth cap shown when the cut-away removes the upper mass.
     boxMM(w, x0 + 0.06, z0 + 0.06, x1 - 0.06, z1 - 0.06, 0, 2.58, MAT.PLAIN, [0.035, 0.038, 0.046], 0, 4);
+    upperBays(w,rng.fork('oriels'),foot,podium||h,style,sides,seed,lit,cellW,accent,col);
     addFacadeDetail(w, rng, x0, z0, x1, z1, h, style, sides);
     addSigns(w, rng, x0, z0, x1, z1, h, style, sides);
     D.dressFrontage(w, rng, x0, z0, x1, z1, h, style, sides, cellW);
@@ -1015,7 +1028,7 @@ function addBuilding(w, rng, x0, z0, x1, z1, style, big, allowGallery = true, fo
   addSigns(w, rng, x0, z0, x1, z1, Math.max(h, WH + 0.4), style, sides);
   const doors = [{ s: doorSide, c: doorC }];
   if (door2 >= 0) doors.push({ s: door2, c: doorC });
-  D.dressFrontage(w, rng, x0, z0, x1, z1, Math.max(h, WH + 0.4), style, sides, cellW, { shell: true, doors });
+  D.dressFrontage(w, rng, x0, z0, x1, z1, Math.max(h, WH + 0.4), style, sides, cellW, { shell: true, doors, use });
 }
 
 function tree(w, rng, x, z) {
@@ -1164,7 +1177,7 @@ function genLot(w, net, rng, i, j) {
         const bx = Math.floor(cx + dx) + 0.5, bz = Math.floor(cz + dz) + 0.5;
         if (w.cell(bx, bz) !== 0) continue;
         w.fillRect(bx - 0.5, bz - 0.5, bx + 0.5, bz + 0.5, 2);
-        box(w, bx, 0.44, bz, 1.7, 0.08, 0.5, MAT.PLAIN, [0.22, 0.15, 0.09], 0, 13, 0, 0, 0, yw); box(w, bx, 0.22, bz, 1.4, 0.44, 0.08, MAT.PLAIN, [0.07, 0.07, 0.08], 0, 6, 0, 0, 0, yw);
+        bench(w,bx,bz,yw);
       }
       for (let x = x0 + 1; x < x1 - 1; x += 1.6) for (const z of [z0 + 0.8, z1 - 0.8]) { if (Math.abs(x - cx) < 2.6 || w.cell(x, z) !== 0) continue; patch(w, PLANT.SHRUB, x, w.floorAt(x,z), z, 1.48, 1.03, rng.float()*6.283); w.fillRect(Math.floor(x), Math.floor(z), Math.floor(x) + 1, Math.floor(z) + 1, 2); }
       for (let z = z0 + 2; z < z1 - 2; z += 1.6) for (const x of [x0 + 0.8, x1 - 0.8]) { if (Math.abs(z - cz) < 2.6 || w.cell(x, z) !== 0) continue; patch(w, PLANT.SHRUB, x, w.floorAt(x,z), z, 1.48, 1.03, rng.float()*6.283); w.fillRect(Math.floor(x), Math.floor(z), Math.floor(x) + 1, Math.floor(z) + 1, 2); }
@@ -1179,6 +1192,8 @@ function genLot(w, net, rng, i, j) {
         box(w, x + 0.5, 0.08, z - 1.9, 1.8, 0.16, 0.24, MAT.PLAIN, [0.5, 0.42, 0.06], 0, 14);
       }
       for (const v of w.vehicles.slice(bays)) if (v.cells) v.carpark = true;
+      // Keep small-service furniture against the perimeter, outside the parking bays.
+      if (w.cell(x1-1.1,z0+1.1)===0) bin(w,x1-1.1,z0+1.1);
       // Pay booth with a barrier arm.
       if (w.circleFree(x0 + 3.5, z0 + 3.5, 1.4)) {
         w.fillRect(x0 + 2.5, z0 + 2.5, x0 + 4.5, z0 + 4.5, 1);
@@ -1197,7 +1212,7 @@ function genLot(w, net, rng, i, j) {
       w.fillRect(cx - 2, cz - 2, cx + 2, cz + 2, 2);
       light(w, cx, 3, cz, col, 26, 2.0);
       cyl(w, cx, 0.5, 0.56, cz, 2.0, MAT.GLOSS, [0.03, 0.08, 0.1], 0);
-      for (let q = 0; q < 4; q++) { const a = q * Math.PI / 2 + 0.78, bx = Math.floor(cx + Math.cos(a) * 6) + 0.5, bz = Math.floor(cz + Math.sin(a) * 6) + 0.5; if (w.cell(bx, bz) === 0) { w.fillRect(bx - 0.5, bz - 0.5, bx + 0.5, bz + 0.5, 2); box(w, bx, 0.42, bz, 1.8, 0.1, 0.5, MAT.PLAIN, [0.2, 0.14, 0.09], 0, 13, 0, 0, 0, a + 1.57); box(w, bx, 0.2, bz, 1.5, 0.4, 0.1, MAT.PLAIN, [0.1, 0.1, 0.11], 0, 6, 0, 0, 0, a + 1.57); } }
+      for (let q = 0; q < 4; q++) { const a = q * Math.PI / 2 + 0.78, bx = Math.floor(cx + Math.cos(a) * 6) + 0.5, bz = Math.floor(cz + Math.sin(a) * 6) + 0.5; if (w.cell(bx, bz) === 0) { w.fillRect(bx - 0.5, bz - 0.5, bx + 0.5, bz + 0.5, 2); bench(w,bx,bz,a+1.57); } }
       if (zone >= 1) addPoi(w, rng.pick(['terminal', 'cache', 'shrine']), Math.floor(cx + 6) + 0.5, Math.floor(cz) + 0.5);
       const sr = rng.fork('stallbox');
       for (const [dx, dz, yw] of [[-(x1 - x0) / 2 + 4, 0, 1.571], [(x1 - x0) / 2 - 4, 0, -1.571], [0, -(z1 - z0) / 2 + 4, 0]]) {
@@ -1206,6 +1221,7 @@ function genLot(w, net, rng, i, j) {
       }
     } else if (kind === 4) {
       // Night market: rows of food stalls facing each other under strings of lanterns.
+      if (w.cell(x0+1.2,z0+1.2)===0) bin(w,x0+1.2,z0+1.2);
       w.paint(x0, z0, x1, z1, SURF.PLAZA);
       const alongX = (x1 - x0) >= (z1 - z0), lo = alongX ? x0 : z0, hi = alongX ? x1 : z1, sr = rng.fork('stallbox');
       let n = 0;
@@ -1331,12 +1347,11 @@ function addPerch(w, x, z, y, hang = false) {
 function dressRoads(w, net, rng) {
   const { xs, zs, v, h } = net;
   const own = w.pocket && w.preset !== 'city' ? GLOW[w.preset] : null;
+  const looseBins = [];
   const lamp = (x, z, dx, dz, cool) => {
     const lc = own || (cool ? [0.62, 0.82, 1.0] : [1.0, 0.72, 0.42]);
-    cyl(w, x, 0, 7.2, z, 0.1, MAT.PLAIN, [0.07, 0.075, 0.08]);
-    box(w, x + dx * 0.8, 7.2, z + dz * 0.8, dx ? 1.8 : 0.16, 0.12, dz ? 1.8 : 0.16, MAT.PLAIN, [0.07, 0.075, 0.08]);
+    lampBody(w,x,z,dx,dz,lc);
     addPerch(w, x + dx * 0.7, z + dz * 0.7, 7.27);
-    box(w, x + dx * 1.5, 7.08, z + dz * 1.5, dx ? 0.8 : 0.4, 0.1, dz ? 0.8 : 0.4, MAT.EMISSIVE, lc, 7);
     if (w.pocket) box(w, x, 2.6, z, 0.26, 0.32, 0.26, MAT.EMISSIVE, ZONES[w.zoneAt(x, z)].color, 2.8);
     light(w, x + dx * 1.6, 6.7, z + dz * 1.6, lc, 25, 1.9);
   };
@@ -1408,10 +1423,7 @@ function dressRoads(w, net, rng) {
       for (let t = a + 15; t < b - 13; t += 24) {
         const [x, z] = P(t, side * (edge + 0.6));
         if (!level(x, z)) { prev = null; continue; }
-        cyl(w, x, 0, 8.6, z, 0.13, MAT.PLAIN, [0.1, 0.09, 0.08], 0, 1);
-        box(w, x, 8.0, z, vert ? 1.6 : 0.12, 0.12, vert ? 0.12 : 1.6, MAT.PLAIN, [0.1, 0.09, 0.08]);
-        cyl(w, x + (vert ? 0.5 : 0), 6.6, 7.5, z + (vert ? 0 : 0.5), 0.22, MAT.PLAIN, [0.13, 0.13, 0.13]);
-        if (prev !== null) for (const o of [-0.6, 0, 0.6]) { const [mx, mz] = P((prev + t) / 2, side * (edge + 0.6) + o); box(w, mx, 7.9, mz, vert ? 0.03 : t - prev, 0.03, vert ? t - prev : 0.03, MAT.PLAIN, [0.02, 0.02, 0.02]); }
+        utilityPole(w,P,t,side*(edge+.6),prev,vert,rng.fork(`transformer ${t}`).chance(.55));
         prev = t;
       }
     }
@@ -1430,9 +1442,7 @@ function dressRoads(w, net, rng) {
       if (w.cell(x, z) !== 0 || w.surf(x, z) !== SURF.WALK || !level(x, z)) continue;
       if (r < 0.22) {
         w.fillRect(x - 0.5, z - 0.5, x + 0.5, z + 0.5, 2);
-        box(w, x, 0.44, z, vert ? 0.5 : 1.7, 0.08, vert ? 1.7 : 0.5, MAT.PLAIN, [0.22, 0.15, 0.09], 0, 13);
-        box(w, x + (vert ? side * 0.22 : 0), 0.75, z + (vert ? 0 : side * 0.22), vert ? 0.06 : 1.7, 0.5, vert ? 1.7 : 0.06, MAT.PLAIN, [0.22, 0.15, 0.09], 0, 13);
-        for (const o of [-0.7, 0.7]) box(w, x + (vert ? 0 : o), 0.22, z + (vert ? o : 0), 0.08, 0.44, 0.4, MAT.PLAIN, [0.07, 0.07, 0.08], 0, 6);
+        bench(w,x,z,vert ? -side*Math.PI/2 : side>0 ? Math.PI : 0);
       } else if (r < 0.34) {
         w.fillRect(x - 0.5, z - 0.5, x + 0.5, z + 0.5, 2);
         cyl(w, x, 0, 0.7, z, 0.08, MAT.PLAIN, [0.1, 0.1, 0.1], 0, 6); box(w, x, 1.0, z, 0.5, 0.6, 0.4, MAT.GLOSS, [0.5, 0.06, 0.05], 0); box(w, x, 1.12, z + 0.21, 0.3, 0.04, 0.02, MAT.PLAIN, [0.02, 0.02, 0.02]);
@@ -1441,21 +1451,16 @@ function dressRoads(w, net, rng) {
         box(w, x, 1.15, z, 0.95, 2.3, 0.95, MAT.GLOSS, [0.06, 0.1, 0.12], 0); box(w, x, 2.38, z, 1.0, 0.18, 1.0, MAT.EMISSIVE, [0.4, 0.9, 1.0], 2.4); box(w, x, 1.3, z, 0.4, 0.5, 0.2, MAT.EMISSIVE, [0.5, 0.8, 1.0], 0.9, rng.float());
         light(w, x, 2, z, [0.4, 0.85, 1.0], 6, 1.0);
       } else if (r < 0.58) {
-        // Bike rack with a couple of bikes leaning in it.
-        for (let q = -1; q <= 1; q++) {
-          const [bx, bz] = P(t + q * 0.7, side * (edge + 1.1));
-          cyl(w, bx, 0, 0.75, bz, 0.025, MAT.PLAIN, [0.3, 0.3, 0.32], 0, 6);
-          if (q !== 0) { const c = rng.pick([[0.5, 0.1, 0.1], [0.1, 0.2, 0.4], [0.3, 0.3, 0.3], [0.1, 0.3, 0.15]]); for (const o of [-0.5, 0.5]) prim(w, SHAPE.CYL, bx + (vert ? o : 0.12), 0.34, bz + (vert ? 0.12 : o), 0.66, 0.04, 0.66, MAT.PLAIN, [0.03, 0.03, 0.03], 0, 9, 0, 0, 0, 0); box(w, bx + (vert ? 0 : 0.12), 0.62, bz + (vert ? 0.12 : 0), vert ? 1.0 : 0.05, 0.06, vert ? 0.05 : 1.0, MAT.GLOSS, c, 0); }
-        }
+        D.bikeRack(w,rng,P,t,side*(edge+1.1),vert);
       } else if (r < 0.72) {
-        cyl(w, x, 0, 0.9, z, 0.26, MAT.PLAIN, [0.1, 0.13, 0.11], 0, 6); cyl(w, x, 0.9, 0.96, z, 0.29, MAT.PLAIN, [0.05, 0.05, 0.05], 0, 6);
+        looseBins.push([x,z,vert]);
       } else if (r < 0.84) {
         // Road works: barriers and cones, with an amber lamp.
-        for (let q = 0; q < 3; q++) { const [bx, bz] = P(t + q * 1.4, side * (edge - 1.6)); prim(w, SHAPE.CONE, bx, 0.35, bz, 0.4, 0.7, 0.4, MAT.PLAIN, [0.8, 0.3, 0.05], 0, 9); }
+        for (let q = 0; q < 3; q++) { const [bx, bz] = P(t + q * 1.4, side * (edge - 1.6)); prim(w, SHAPE.CONE, bx, 0.35, bz, 0.4, 0.7, 0.4, MAT.PLAIN, [0.8, 0.3, 0.05], 0, 9); cyl(w,bx,.32,.39,bz,.107,MAT.PLAIN,[.76,.75,.66],.24,SUB.METAL); }
         box(w, x, 0.6, z, vert ? 0.1 : 2.0, 0.3, vert ? 2.0 : 0.1, MAT.EMISSIVE, [1.0, 0.6, 0.1], 0.9, rng.float()); ball(w, x, 1.0, z, 0.1, MAT.EMISSIVE, [1.0, 0.6, 0.1], 5, rng.float());
       } else {
         // A steam vent in the pavement.
-        box(w, x, 0.03, z, 0.9, 0.06, 0.9, MAT.PLAIN, [0.04, 0.04, 0.045], 0, 6);
+        manhole(w,x,z);
         w.blocks[w.blockIndex(x, z)].vents.push({ x, z });
       }
     }
@@ -1467,14 +1472,17 @@ function dressRoads(w, net, rng) {
     for (let t = a + 13; t < b - 13; t += rng.irange(6, 13)) {
       const side = rng.chance(0.5) ? 1 : -1, [x, z] = P(t, side * (edge + 0.2)), r = rng.float();
       if (!level(x, z) || !level(...P(t, side * (edge + 2.2)))) continue;
-      if (r < 0.5) { cyl(w, x, 0, 0.9, z, 0.09, MAT.PLAIN, [0.2, 0.2, 0.21]); ball(w, x, 0.92, z, 0.1, MAT.EMISSIVE, [1, 0.6, 0.2], 1.5); }
-      else if (r < 0.62) { ball(w, x, 0.3, z, 0.38, MAT.PLAIN, [0.04, 0.04, 0.05], 0, 0, 0.8); ball(w, x + 0.5, 0.25, z + 0.2, 0.3, MAT.PLAIN, [0.5, 0.5, 0.5], 0, 0, 0.8); }
+      if (r < 0.5) { cyl(w, x, 0, 0.9, z, 0.09, MAT.PLAIN, [0.2, 0.2, 0.21]); cyl(w,x,.62,.72,z,.105,MAT.PLAIN,[.8,.72,.45],.18,SUB.METAL); cyl(w,x,.87,.93,z,.11,MAT.PLAIN,[.17,.18,.18],0,SUB.METAL); }
+      else if (r < 0.62) prim(w,SHAPE.TRASH_BAG,x,.28,z,.55,.56,.50,MAT.PLAIN,[.055,.055,.065],0,SUB.RUBBER);
       else if (r < 0.7 && k === ROAD_KIND.AVENUE) {
         const [sx, sz] = P(t, side * (edge + 1.6));
         box(w, sx, 2.5, sz, vert ? 1.4 : 4, 0.1, vert ? 4 : 1.4, MAT.GLOSS, [0.1, 0.12, 0.14]);
         for (const o of [-1.8, 1.8]) { const [qx, qz] = P(t + o, side * (edge + 2.2)); cyl(w, qx, 0, 2.5, qz, 0.05, MAT.PLAIN, [0.15, 0.15, 0.16]); }
         const [ex, ez] = P(t, side * (edge + 2.25));
-        box(w, ex, 1.5, ez, vert ? 0.06 : 3.4, 1.6, vert ? 3.4 : 0.06, MAT.SIGN, rng.pick(NEON), 2.5, rng.float(), 0);
+        bench(w,sx,sz,vert ? -side*Math.PI/2 : side>0 ? Math.PI : 0);
+        box(w,ex,1.35,ez,vert?.05:3.6,2.25,vert?3.6:.05,MAT.GLOSS,[.12,.18,.20],0,1);
+        box(w,sx,2.565,sz,vert?1.45:4.05,.03,vert?4.05:1.45,MAT.PLAIN,[.18,.20,.20],0,SUB.CAP);
+        box(w, ex+(vert?0:1.18), 1.5, ez+(vert?1.18:0), vert ? 0.09 : .82, 1.6, vert ? .82 : 0.09, MAT.SIGN, rng.pick(NEON), 2.5, rng.float(), 0);
       }
     }
     D.dressStreet(w, rng, vert, c, a, b, k, style, edge, ROAD_HALF[k]);
@@ -1483,6 +1491,11 @@ function dressRoads(w, net, rng) {
   };
   for (let i = 0; i < xs.length; i++) for (let j = 0; j < zs.length - 1; j++) if (v[i][j]) seg(true, xs[i], zs[j], zs[j + 1], v[i][j]);
   for (let j = 0; j < zs.length; j++) for (let i = 0; i < xs.length - 1; i++) if (h[j][i]) seg(false, zs[j], xs[i], xs[i + 1], h[j][i]);
+  // A bin claims no cell; resolve it after the driving pass stamps its hydrants and cabinets.
+  for (const [bx,bz,vert] of looseBins) for (const offset of [0,1,-1]) {
+    const x=bx+(vert?0:offset), z=bz+(vert?offset:0);
+    if (w.cell(x,z)===0 && w.surf(x,z)===SURF.WALK && w.floorAt(x,z)===0) { bin(w,x,z); break; }
+  }
   // Traffic signals where two real streets cross.
   for (let i = 1; i < xs.length - 1; i++) {
     for (let j = 1; j < zs.length - 1; j++) {
@@ -1760,6 +1773,7 @@ export function generateWorld(seed, opts = {}) {
   if (w.pocket && quay.walk) bankWalk(w, rng.fork('bank'), quay, net, tree);
   dressRoads(w, net, rng.fork('roads'));
   addCanalAndRail(w, net, rng.fork('rail'));
+  overheadPassages(w,rng.fork('overhead passages'));
   addPerimeter(w, rng.fork('perimeter'));
   // Railings along the top of the quay walls, wherever the street meets them in the open.
   const hotel = w.scenes.find(s => s.kind === 'hotel');

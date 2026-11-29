@@ -1,0 +1,62 @@
+{
+  "barrel_03": {
+    "barrel_03_1k.gltf": "80e2faf48b7423bb522b573e459d99c5656a16763285ec8268e957fc7d41f9b8",
+    "barrel_03.bin": "10f3202e9ac9acf8dd896f1562c64db58311ffef89efb402d8433e03ad486427"
+  },
+  "concrete_road_barrier_02": {
+    "concrete_road_barrier_02_1k.gltf": "52d13b5105ce861db5dd1413a1a924ad5594dee5a8eb37dbe1a9df441fcd7caf",
+    "concrete_road_barrier_02.bin": "254ee05467733e224e127dc76e019e5b5211c0da4248fa3fc75117ec005d7c90"
+  },
+  "fire_hydrant": {
+    "fire_hydrant_1k.gltf": "aaca81b2904e6e5f1fb10a854c7b9a921232624387d1f8757b5c6bdaedcd9eb0",
+    "fire_hydrant.bin": "a3c7ed023bc4aff190902764326e7f83ae1a108f6bac2a1b637c38a8e03eb516"
+  },
+  "flood_lights": {
+    "flood_lights_1k.gltf": "faf02ca575fa632bbd8e27d545b86b81ab1a2cc4739528166844b7e7732a0683",
+    "flood_lights.bin": "91a47bc265472ac1464216f2a62800bdda99c905ec46e1cfafb7510395351b69"
+  },
+  "hand_truck": {
+    "hand_truck_1k.gltf": "303029ba829f2975ebed80f6f36e38d57cec87379e7214fcfb7d8e6e921c8e58",
+    "hand_truck.bin": "2a7ca50cdfac207defa68f71600f37e7cdd05d35bc94139df5269ea7d8b7a214"
+  },
+  "industrial_storage_cart": {
+    "industrial_storage_cart_1k.gltf": "f420b66b2e56513542b9598f038eb5f5ce120746735997807e58552049884043",
+    "industrial_storage_cart.bin": "ae46bc3aceda8234515054b3b4595db14e7eb72148100b5c2cafe1de7393410c"
+  },
+  "metal_trash_can": {
+    "metal_trash_can_1k.gltf": "ccdc55ecfe43db2174c9257891e92551882a874564bb9a7908cafc5268b46c0c",
+    "metal_trash_can.bin": "a9b9f526b655bef865933335f2cfc8c8f0bd1a35fda05b290a93e3061f2b6c8a"
+  },
+  "modular_street_seating": {
+    "modular_street_seating_1k.gltf": "ae0c5b89927446dd3c3dc8fc021c5a6042448b785f340affaa132307d8a7b18d",
+    "modular_street_seating.bin": "968558aa808b6cf74783b375d32a346a4de2ce9c118c0f17fba24c6999f03547"
+  },
+  "planter_pot_clay": {
+    "planter_pot_clay_1k.gltf": "f2989068dcff9737c9f3d49d435b70e36d553822ac87134daac055ae9706af1e",
+    "planter_pot_clay.bin": "effd0a038a75a054e55e2f5f71a84c57c1c6efc4e453ae3e62d4ce5167a2913c"
+  },
+  "security_light": {
+    "security_light_1k.gltf": "d82d2191df1e30a75c2f2ce07a8abefcd52b0e8eabc819e2ac854da0f16fba18",
+    "security_light.bin": "3d45d473d7ad4ace4ce93790db96dd7d6decbd0180b59a7a2774c690594e70e2"
+  },
+  "street_lamp_02": {
+    "street_lamp_02_1k.gltf": "3a8a42486c5dc4538a8b44aeeef502c64a1c9d0d42fa5610e37886c355337ff8",
+    "street_lamp_02.bin": "e544c04855dcf728ff2724f691f6784690b8ba3ac323a9a332e56b271ffe1d7c"
+  },
+  "trashbag": {
+    "trashbag_1k.gltf": "22202e1ec48d924577584dce6751d5ab198fd7c0aee44602e9a7317b5b60a4a7",
+    "trashbag.bin": "7bfac5b9c39a058af347944b437f712718ec129ec883c16339179862cc155fe2"
+  },
+  "utility_box_01": {
+    "utility_box_01_1k.gltf": "5b9f8c45f2640c9dd831dc3450529e45b24c987208ddcf73010fe717ce8c454e",
+    "utility_box_01.bin": "e4249eb754d7802154eed36bb12070dc24c90fc331f355d60ef7570d61fc0f5c"
+  },
+  "utility_box_02": {
+    "utility_box_02_1k.gltf": "d3f87ce0852709498602f6a096be99a9e13f0ac2619f99edcebad9e89f9faf00",
+    "utility_box_02.bin": "0f0a3f8ecc0358e36e97120aa752c2456a78bf922671e6f77e402b0aa58ecfce"
+  },
+  "water_manhole_cover": {
+    "water_manhole_cover_1k.gltf": "9d692740cb6e70cee977a6ccb54a270271b81250b47468e9ef6387bd58215cf9",
+    "water_manhole_cover.bin": "ada713d1f6f879164d3475e2ee18d69b4c4ecc8f100126e3921b7b3ea42c9267"
+  }
+}

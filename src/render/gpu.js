@@ -7,11 +7,11 @@ import { appendWardrobe } from './wardrobe.js';
 
 import { VegetationPass } from './vegetation.js';
 import { plantShader, plantShadowShader, boxShader, shadowShader, groundShader, skyShader, rainShader, spriteShader, bloomShader, compositeShader, fxShader, GLOBALS_SIZE } from './shaders.js';
-import { INST_FLOATS, SHAPE_COUNT, SURF } from '../sim/world.js';
+import { INST_FLOATS, SHAPE, SHAPE_COUNT, SURF } from '../sim/world.js';
 import { loadEffectMasks, loadFoliage, loadDetail, loadSceneMaterials, loadMaterials, loadSky, makeSignAtlas, placeholders } from './assets.js';
 import { requestGraphicsDevice } from './device.js';
 import { assetUrl } from '../asset-source.js';
-import { appendCarMeshes, VEHICLE_PATH } from './vehicles.js';
+import { appendCityMeshes, drawPropRows, VEHICLE_PATH } from './vehicles.js';
 import { markWaterContacts } from './canal.js';
 import { coverOf } from './cover.js';
 import { lowerRampTreads } from './ramps.js';
@@ -88,8 +88,9 @@ function buildMeshes(vehicles) {
   tri(A, D, E, [-1, 0, 0], [-1, 0, 0], [-1, 0, 0]); tri(B, F, C, [1, 0, 0], [1, 0, 0], [1, 0, 0]);
   end(s);
   appendCoachwork(out, ranges);
+  const cars = appendCityMeshes(vehicles, out, ranges);
   appendWardrobe(out, ranges);
-  appendCarMeshes(vehicles, out, ranges);
+  ranges.push(...cars);
   return { data: new Float32Array(out), ranges };
 }
 
@@ -517,6 +518,10 @@ export class Renderer {
       if (!buf) continue;
       const range = w.shapes[s].range, [first, count] = this.meshRanges[s];
       pass.setVertexBuffer(1, buf);
+      if (s > SHAPE.COACH) {
+        const [calls, visible] = drawPropRows(pass, this.meshRanges[s], range, w.n, b0, b1, z0, z1, cull);
+        draws += calls; inst += visible; continue;
+      }
       for (let bz = z0; bz <= z1; bz++) {
         if (cull) {
           for (let bx = b0; bx <= b1; bx++) {

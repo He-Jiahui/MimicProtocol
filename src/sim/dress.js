@@ -7,6 +7,8 @@ import { INST_FLOATS, MAT, SHAPE, SURF, STYLE, SUB, prim, primR, box, cyl, ball,
 import { parkStreetCar, tagRoadProp } from './cars.js';
 import { PLANT, patch, plantTree } from './planting.js';
 import { NEON } from './data.js';
+import { capPole, flood, manhole, wire } from './street-fixtures.js';
+import { bayDetail, frontageAccent, wallIvy } from './facades.js';
 
 const { BOX, SPHERE, CYL, CONE, WEDGE } = SHAPE;
 const P = MAT.PLAIN, HALF = Math.PI / 2;
@@ -19,8 +21,8 @@ const WARM = [1.0, 0.72, 0.42];
 
 // How busy each district's frontages are.
 const DENS = [
-  /* Old Town  */ { sign: 0.3, stack: 0.12, awn: 0.38, prop: 0.5, ac: 0.3, cable: 0.9, lantern: 0.3, escape: 0.3, poster: 0.25 },
-  /* Neon      */ { sign: 0.45, stack: 0.42, awn: 0.3, prop: 0.46, ac: 0.34, cable: 0.8, lantern: 0.22, escape: 0.35, poster: 0.3 },
+  /* Old Town  */ { sign: 0.3, stack: 0.12, awn: 0.38, prop: 0.5, shutter: .42, ac: 0.3, cable: 0.9, lantern: 0.3, escape: 0.3, poster: 0.25 },
+  /* Neon      */ { sign: 0.45, stack: 0.42, awn: 0.3, prop: 0.46, shutter: .32, ac: 0.34, cable: 0.8, lantern: 0.22, escape: 0.35, poster: 0.3 },
   /* Arcology  */ { sign: 0.2, stack: 0.1, awn: 0.06, prop: 0.26, ac: 0.04, cable: 0.1, lantern: 0, escape: 0, poster: 0.08 },
   /* Corporate */ { sign: 0.16, stack: 0.06, awn: 0.08, prop: 0.26, ac: 0.03, cable: 0.06, lantern: 0, escape: 0, poster: 0.06 },
   /* Dockside  */ { sign: 0.14, stack: 0.04, awn: 0.12, prop: 0.5, ac: 0.18, cable: 0.7, lantern: 0.05, escape: 0.25, poster: 0.15 },
@@ -90,7 +92,7 @@ const PROPS = {
     const n = rng.irange(1, 3);
     for (let k = 0; k < n; k++) {
       const tt = t + (k - (n - 1) / 2) * 0.5, r = rng.range(0.16, 0.24), tall = rng.chance(0.4);
-      put(CYL, tt, 0.4, r * 0.9, r * 2, r * 1.8, r * 2, P, rng.pick([[0.34, 0.16, 0.1], [0.2, 0.2, 0.22], [0.12, 0.16, 0.24]]), 0, SUB.PLANTER, 1);
+      put(SHAPE.CLAY_POT, tt, 0.4, r * 0.9, r * 2, r * 1.8, r * 2, P, rng.pick([[0.34, 0.16, 0.1], [0.2, 0.2, 0.22], [0.12, 0.16, 0.24]]), 0, SUB.PLANTER, 1);
       put.patch(tall ? PLANT.SHRUB : PLANT.GRASS, tt, .4, r*1.8, tall ? .66 : .50, tall ? .93 : .44, rng.float()*6.283, rng.range(.85,1.13));
     }
   },
@@ -125,14 +127,14 @@ const PROPS = {
   },
   bags(w, rng, put, t) {
     const n = rng.irange(2, 4);
-    for (let k = 0; k < n; k++) { const r = rng.range(0.28, 0.42); put(SPHERE, t + rng.range(-0.45, 0.45), rng.range(0.32, 0.6), r * 0.7, r * 2, r * 1.5, r * 2, P, rng.chance(0.7) ? [0.03, 0.03, 0.035] : [0.5, 0.5, 0.52], 0, SUB.RUBBER); }
+    for (let k = 0; k < n; k++) { const r = rng.range(0.28, 0.42); put(SHAPE.TRASH_BAG, t + rng.range(-0.45, 0.45), rng.range(0.32, 0.6), r * 0.7, r * 2, r * 1.5, r * 2, P, rng.chance(0.7) ? [0.03, 0.03, 0.035] : [0.5, 0.5, 0.52], 0, SUB.RUBBER); }
   },
   cardboard(w, rng, put, t) {
     const n = rng.irange(2, 4);
     for (let k = 0; k < n; k++) { const s = rng.range(0.35, 0.6); put(BOX, t + rng.range(-0.4, 0.4), rng.range(0.35, 0.6), s * 0.4 + (k > 1 ? 0.4 : 0), s, s * 0.8, s * 0.8, P, [0.36, 0.27, 0.16], 0, SUB.FABRIC, 0, 0, 0, 0, 0, rng.range(-0.6, 0.6)); }
   },
-  bike(w, rng, put, t) {
-    const col = rng.pick(PAINT), lean = rng.range(-0.1, 0.1), o = 0.4;
+  bike(w, rng, put, t, F, paint) {
+    const col = paint || rng.pick(PAINT), lean = rng.range(-0.1, 0.1), o = 0.4;
     for (const d of [-0.52, 0.52]) put(CYL, t + d, o, 0.33, 0.66, 0.035, 0.66, P, RUBBER, 0, SUB.RUBBER, 0, 0, 0, HALF + lean);
     put(BOX, t - 0.05, o, 0.56, 0.9, 0.04, 0.04, MAT.GLOSS, col, 0, 0, 0, 0, 0, 0, 0.32);
     put(BOX, t - 0.2, o, 0.7, 0.04, 0.5, 0.04, MAT.GLOSS, col, 0, 0, 0, 0, 0, 0, 0.25);
@@ -152,21 +154,30 @@ const PROPS = {
     put(BOX, t - 0.6, o, 0.5, 0.04, 0.08, 0.2, MAT.EMISSIVE, [1, 0.1, 0.08], 1.6);
     if (rng.chance(0.4)) put(BOX, t - 0.5, o, 0.82, 0.4, 0.34, 0.38, P, [0.2, 0.2, 0.21], 0, SUB.RUBBER);
   },
-  condenser(w, rng, put, t) {
+  condenser(w, rng, put, t, F) {
     const n = rng.chance(0.3) ? 2 : 1;
     for (let k = 0; k < n; k++) {
       const y = 0.45 + k * 0.82;
       put(BOX, t, 0.32, y, 0.9, 0.72, 0.42, P, [0.34, 0.35, 0.34], 0, SUB.METAL);
       put(CYL, t - 0.12, 0.54, y, 0.52, 0.03, 0.52, P, DARK, 0, SUB.BARS, 3, 0, 0, HALF);
-      put(BOX, t, 0.32, y - 0.4, 0.8, 0.08, 0.3, P, DARK);
+      for (const off of [-.32,.32]) put(BOX,t+off,.28,y-.39,.05,.055,.5,P,STEEL,0,SUB.METAL);
+      put(CYL,t-.12,.566,y,.10,.04,.10,P,STEEL,0,SUB.METAL,0,0,0,HALF);
+      put(BOX,t+.29,.54,y,.2,.51,.03,P,DARK,0,SUB.BARS,2);
     }
-    put(CYL, t + 0.4, 0.1, 1.9, 0.05, 2.2, 0.05, P, [0.3, 0.3, 0.3]);
+    put(CYL,t+.42,.19,.85,.046,.52,.046,P,PALE,0,SUB.METAL);
+    const [x,z]=F.P(t+.42,.19);
+    (w.blocks[w.blockIndex(x,z)].drips ??= []).push({x,y:.59,z});
   },
-  meter(w, rng, put, t) {
-    put(BOX, t, 0.16, 1.0, 0.75, 1.15, 0.3, P, [0.28, 0.3, 0.29], 0, SUB.METAL);
+  meter(w, rng, put, t, F) {
+    put(SHAPE.SERVICE_CABINET, t, 0.16, 1.0, 0.75, 1.15, 0.3, P, [0.28, 0.3, 0.29], 0, SUB.METAL);
     put(BOX, t, 0.32, 1.15, 0.5, 0.3, 0.02, P, DARK);
     put(SPHERE, t + 0.25, 0.32, 0.7, 0.06, 0.06, 0.04, MAT.EMISSIVE, rng.chance(0.5) ? [0.2, 1, 0.4] : [1, 0.3, 0.1], 3, rng.float());
     put(CYL, t - 0.2, 0.12, 2.2, 0.05, 1.3, 0.05, P, [0.12, 0.12, 0.13]);
+    if (rng.fork('loose junction').chance(.18)) {
+      put(BOX,t+.29,.34,.86,.15,.24,.035,P,DARK,0,SUB.METAL,0,0,0,-.32);
+      const [x,z]=F.P(t+.29,.37);
+      (w.blocks[w.blockIndex(x,z)].sparks ??= []).push({x,y:.81,z,dx:Math.sin(F.yaw),dz:Math.cos(F.yaw)});
+    }
   },
   gas(w, rng, put, t) {
     const n = rng.irange(2, 3);
@@ -195,9 +206,10 @@ const PROPS = {
   vend(w, rng, put, t, F) {
     const col = rng.pick([[0.8, 0.1, 0.1], [0.1, 0.3, 0.8], [0.85, 0.85, 0.85], [0.1, 0.5, 0.3]]);
     put(BOX, t, 0.38, 0.95, 1.0, 1.9, 0.7, MAT.GLOSS, col);
-    put(BOX, t, 0.74, 1.25, 0.82, 0.95, 0.03, MAT.EMISSIVE, [0.85, 0.95, 1.0], 2.2);
+    put(BOX,t-.08,.74,1.3,.66,.91,.035,MAT.SIGN,[.68,.85,.92],1.65,rng.fork('vending display').float(),2);
+    put(BOX,t+.34,.75,.94,.135,.24,.055,P,DARK,0,SUB.METAL);
     put(BOX, t, 0.74, 0.5, 0.6, 0.18, 0.03, P, DARK);
-    for (let k = -2; k <= 2; k++) put(BOX, t + k * 0.15, 0.76, 1.3, 0.07, 0.16, 0.02, MAT.EMISSIVE, rng.pick(NEON), 1.2);
+    for (let k = -2; k <= 2; k++) put(BOX, t + k * 0.15, 0.76, .79, 0.07, 0.07, 0.02, MAT.EMISSIVE, rng.pick(NEON), 1.2);
     const [x, z] = F.P(t, 0.9);
     light(w, x, 1.4, z, [0.7, 0.85, 1.0], 6, 1.0);
   },
@@ -208,7 +220,7 @@ const PROPS = {
   },
   drum(w, rng, put, t) {
     const n = rng.irange(1, 3);
-    for (let k = 0; k < n; k++) put(CYL, t + (k - (n - 1) / 2) * 0.62, 0.42, 0.45, 0.58, 0.9, 0.58, P, rng.pick([[0.1, 0.2, 0.36], [0.4, 0.12, 0.06], [0.3, 0.3, 0.1], [0.12, 0.12, 0.13]]), 0, SUB.CORRUGATED, rng.float());
+    for (let k = 0; k < n; k++) put(SHAPE.BARREL, t + (k - (n - 1) / 2) * 0.62, 0.42, 0.45, 0.58, 0.9, 0.58, P, rng.pick([[0.1, 0.2, 0.36], [0.4, 0.12, 0.06], [0.3, 0.3, 0.1], [0.12, 0.12, 0.13]]), 0, SUB.CORRUGATED, rng.float());
   },
   ladder(w, rng, put, t) {
     put(BOX, t, 0.5, 1.3, 0.5, 2.7, 0.04, P, PALE, 0, SUB.BARS, 1, 0, 0, -0.26);
@@ -251,6 +263,8 @@ export function dressFrontage(w, rng, x0, z0, x1, z1, h, style, sides, cellW, op
     const [qx, qz] = F.P(F.mid, 2.5), qs = w.surf(qx, qz);
     const back = qs === SURF.ALLEY || qs === SURF.LOT;
     const nearDoor = (t) => doors.some((d) => d.s === s && Math.abs(d.c - t) < 2.6);
+    const detail = rng.fork(`frontage ${s}`);
+    if (back && (zone < 2 || w.preset==='fringe') && detail.chance(.35)) wallIvy(put,F.lo+1.1,1.95,detail);
     // Ledge over the ground floor and a plinth course at the pavement.
     if (opt.shell && h > 6) put(BOX, F.mid, 0.1, 4.05, F.len + 0.2, 0.14, 0.2, P, [0.15, 0.15, 0.16], 0, SUB.WALL);
     if (h > 6 && !opt.shell) put(BOX, F.mid, 0.13, 3.36, F.len + 0.26, 0.14, 0.26, P, [0.15, 0.15, 0.16], 0, SUB.WALL);
@@ -291,7 +305,7 @@ export function dressFrontage(w, rng, x0, z0, x1, z1, h, style, sides, cellW, op
           put(BOX, t, 0.05, 1.1, 1.02, 2.2, 0.06, P, [0.17, 0.18, 0.2], 0, SUB.METAL);
           put(BOX, t + 0.36, 0.1, 1.05, 0.05, 0.16, 0.05, P, PALE, 0, SUB.METAL);
           put(BOX, t, 0.4, 0.05, 1.4, 0.1, 0.8, P, CONCRETE, 0, SUB.WALL);
-          put(BOX, t, 0.16, 2.6, 0.3, 0.1, 0.3, P, DARK);
+          put(SHAPE.SECURITY_LIGHT,t,.20,2.6,.32,.34,.41,P,STEEL,0,SUB.METAL);
           put(SPHERE, t, 0.22, 2.5, 0.18, 0.12, 0.18, MAT.EMISSIVE, [1.0, 0.5, 0.2], 3);
           if (rng.chance(0.4)) { const [lx, lz] = F.P(t, 1.2); light(w, lx, 2.4, lz, [1.0, 0.5, 0.2], 7, 1.1); }
         } else {
@@ -299,14 +313,15 @@ export function dressFrontage(w, rng, x0, z0, x1, z1, h, style, sides, cellW, op
           put(BOX, t, 0.06, 1.3, 2.4, 2.6, 0.12, P, DARK);
           for (const d of [-0.54, 0.54]) { put(BOX, t + d, 0.1, 1.2, 1.0, 2.3, 0.06, MAT.GLOSS, [0.03, 0.05, 0.07]); put(BOX, t + d * 0.2, 0.15, 1.15, 0.04, 0.5, 0.04, P, PALE, 0, SUB.METAL); }
           put(BOX, t, 0.14, 2.5, 2.3, 0.14, 0.1, MAT.EMISSIVE, [0.9, 0.92, 1.0], 1.6);
-          put(BOX, t, 0.6, 2.8, 3.0, 0.1, 1.2, P, [0.12, 0.12, 0.13], 0, SUB.METAL);
-          put(BOX, t, 1.18, 2.72, 3.0, 0.06, 0.04, MAT.EMISSIVE, ac, 2.4, rng.float());
+          put(BOX, t, 0.6, 2.48, 3.0, 0.1, 1.2, P, [0.12, 0.12, 0.13], 0, SUB.METAL);
+          put(BOX, t, 1.18, 2.415, 3.0, 0.06, 0.04, MAT.EMISSIVE, ac, 2.4, rng.float());
           put(BOX, t, 0.5, 0.05, 2.7, 0.1, 1.0, P, CONCRETE, 0, SUB.WALL);
           put(BOX, t + 1.42, 0.05, 1.4, 0.2, 0.32, 0.05, P, STEEL, 0, SUB.METAL);
           put(SPHERE, t + 1.42, 0.08, 1.48, 0.04, 0.04, 0.03, MAT.EMISSIVE, [0.2, 1, 0.4], 3, rng.float());
         }
       }
     }
+    if (!back) frontageAccent(w, detail, F, put, style, doors.filter(d=>d.s===s), opt.shell);
     // Between bays: projecting signs, sign columns, lamps and cameras.
     for (let k = k0; k <= k1; k++) {
       const t = k * cellW;
@@ -338,6 +353,7 @@ export function dressFrontage(w, rng, x0, z0, x1, z1, h, style, sides, cellW, op
     for (let k = k0 - 1; k <= k1; k++) {
       const t = (k + 0.5) * cellW;
       if (t < F.lo + 0.9 || t > F.hi - 0.9 || nearDoor(t)) continue;
+      if (!back) bayDetail(detail,put,t,k,cellW,style,opt.shell,D);
       if (opt.shell) {
         // Enterable shells get real windows: a lit pane in a frame, with a sill.
         if (rng.chance(0.7)) {
@@ -372,7 +388,14 @@ export function dressFrontage(w, rng, x0, z0, x1, z1, h, style, sides, cellW, op
         put(BOX, t, 0.54, y, 0.66, 0.38, 0.02, P, DARK, 0, SUB.BARS, 3);
         put(BOX, t, 0.2, y - 0.32, 0.7, 0.05, 0.4, P, DARK);
       }
-      if (rng.chance(D.prop * (back ? 1.15 : 1))) groundProp(w, rng, F, put, t, pickProp(rng, table));
+      if (rng.chance(D.prop * (back ? 1.15 : 1))) {
+        const name=pickProp(rng,table);
+        if (groundProp(w,rng,F,put,t,name) && name==='table' && !back && (opt.use==='bar' || style===STYLE.OLDTOWN)) {
+          // Reuse the accepted table's footprint and its two stools on the terrace.
+          for (const side of [-1,1]) put(BOX,t+side*.62,.36,.64,.27,.25,.045,P,WOOD,0,SUB.TIMBER);
+          put(WEDGE,t,.76,2.68,2.2,.28,1.5,P,[.28,.20,.15],0,SUB.FABRIC);
+        }
+      }
     }
     // A vent stack up a service wall.
     if (back && h > 8 && rng.chance(0.35)) {
@@ -534,8 +557,20 @@ function wreck(w, rng, x, z) {
   put(BOX, 0.1, -0.2, 1.15 + Math.abs(tip) * 0.2, 1.6, 0.5, 2.1, P, [0.02, 0.02, 0.02], 0, SUB.BARS, 2, 0, 0, 0, tip);
   for (let k = 0; k < 4; k++) put(BOX, rng.range(-2, 2), rng.range(-2.6, 2.6), 0.05, rng.range(0.2, 0.6), 0.08, rng.range(0.2, 0.6), P, DARK, 0, 0, 0, 0, 0, 0, 0, rng.float() * 3);
   if (rng.chance(0.5)) put(SPHERE, 0, 0.6, 0.5, 1.2, 0.8, 1.4, MAT.ORGANIC, FLESH, 1.3, rng.float());
+  if (rng.fork('wreck litter').chance(.35)) put(SHAPE.TRASH_BAG,1.12,.14,.23,.46,.46,.41,P,DARK,0,SUB.RUBBER);
   // Every wreck's boot can still be prised open; the body rolls about its centre line.
   rearCompartment(w, rng, { kind: 'wreck', x, z, yaw: F.yaw, L: 4.3, W: 1.85, hx: 1.45, hz: 1.45, tip, yc: 0.62 + Math.abs(tip) * 0.35 });
+}
+
+// A row of locking hoops. Keep the two original paint draws on the street
+// stream; basket and frame lean are independent of traffic and parcel layout.
+export function bikeRack(w, rng, at, t, off, vert) {
+  for (const n of [-1,0,1]) {
+    const [x,z]=at(t+n*.7,off), F=freeFrame(x,z,vert ? 0 : HALF), put=kit(w,F);
+    for (const q of [-.34,.34]) put(CYL,q,0,.37,.052,.74,.052,P,PALE,0,SUB.METAL);
+    put(BOX,0,0,.735,.72,.055,.055,P,PALE,0,SUB.METAL);
+    if (n) PROPS.bike(w,rng.fork(`rack ${n}`),put,0,F,rng.pick(PAINT.slice(0,4)));
+  }
 }
 
 // Extra furniture along one road segment. P maps (t along, offset across) to world.
@@ -545,6 +580,13 @@ export function dressStreet(w, rng, vert, c, a, b, k, style, edge, half) {
   const a0 = a + 12, b0 = b - 12;
   if (b0 - a0 < 6) return;
   const yawFor = (side) => (vert ? (side > 0 ? -HALF : HALF) : (side > 0 ? Math.PI : 0));   // local +z points at the carriageway
+  // A service cover between wheel tracks and a grate at the gutter, away from junctions.
+  const gr = rng.fork('street drains');
+  if (k>=2) {
+    const mid=gr.range(a0+2,b0-2), [x,z]=at(mid,-.7), [gx,gz]=at(mid+1,half-.32);
+    if (w.surf(x,z)===SURF.ROAD && w.floorAt(x,z)===0 && w.cell(x,z)===0) manhole(w,x,z);
+    if (w.surf(gx,gz)===SURF.ROAD && w.floorAt(gx,gz)===0) box(w,gx,.012,gz,vert?.30:.72,.02,vert?.72:.30,P,DARK,0,SUB.BARS,3);
+  }
   // Kerb stones.
   for (const side of [-1, 1]) { const [x, z] = at((a0 + b0) / 2, side * (half + 0.12)); box(w, x, 0.07, z, vert ? 0.24 : b0 - a0, 0.14, vert ? b0 - a0 : 0.24, P, [0.2, 0.2, 0.2], 0, SUB.WALL); }
   // Guard rails in short runs between the pavement and the traffic.
@@ -567,11 +609,10 @@ export function dressStreet(w, rng, vert, c, a, b, k, style, edge, half) {
     // Only these single-cell kerb fixtures belong to the bumper; keep their exact mesh parts.
     if (r < 0.3 || (r >= 0.8 && r < 0.9)) put.parts = [];
     if (r < 0.14) {
-      put(CYL, 0, 0, 0.32, 0.26, 0.64, 0.26, P, [0.5, 0.08, 0.06], 0, SUB.METAL); put(SPHERE, 0, 0, 0.68, 0.26, 0.2, 0.26, P, [0.5, 0.08, 0.06], 0, SUB.METAL);
-      put(CYL, 0, 0.16, 0.42, 0.12, 0.14, 0.12, P, [0.42, 0.42, 0.4], 0, SUB.METAL, 0, 0, 0, HALF);
+      put(SHAPE.HYDRANT,0,0,.43,.38,.86,.43,MAT.ENAMEL,[.51,.085,.052]);
       occupy(w, x, z);
     } else if (r < 0.3) {
-      put(BOX, 0, 0, 0.7, 1.0, 1.4, 0.5, P, rng.pick([[0.16, 0.22, 0.2], [0.26, 0.27, 0.27], [0.12, 0.14, 0.18]]), 0, SUB.METAL);
+      put(SHAPE.KERB_CABINET, 0, 0, 0.7, .76, 1.4, 0.5, P, rng.pick([[0.16, 0.22, 0.2], [0.26, 0.27, 0.27], [0.12, 0.14, 0.18]]), 0, SUB.METAL);
       put(BOX, 0, 0.26, 0.9, 0.7, 0.5, 0.02, MAT.SIGN, [1, 1, 1], 0.35, rng.float(), 2);
       put(SPHERE, 0.36, 0.26, 1.25, 0.05, 0.05, 0.04, MAT.EMISSIVE, [0.2, 1, 0.4], 3, rng.float());
       occupy(w, x, z);
@@ -585,7 +626,10 @@ export function dressStreet(w, rng, vert, c, a, b, k, style, edge, half) {
       if (rng.chance(0.5)) { const [tx,tz] = F.P(0,.45); plantTree(w,tx,.5,tz,2.75,rng.float(),.25); }
     } else if (r < 0.8) {
       put(CYL, 0, 0, 0.55, 0.06, 1.1, 0.06, P, [0.3, 0.3, 0.31], 0, SUB.METAL); put(BOX, 0, 0, 1.2, 0.2, 0.3, 0.14, P, [0.12, 0.12, 0.13], 0, SUB.METAL);
-      put(BOX, 0, 0.08, 1.24, 0.12, 0.08, 0.01, MAT.EMISSIVE, [0.3, 1, 0.5], 2);
+      put(CYL,0,0,.045,.19,.09,.19,P,STEEL,0,SUB.METAL);
+      put(BOX,0,.072,1.22,.16,.22,.02,P,DARK,0,SUB.RUBBER);
+      put(BOX,0,.088,1.26,.12,.075,.018,MAT.EMISSIVE,[.31,.73,.55],1.1);
+      put(BOX,0,.09,1.15,.082,.016,.014,P,PALE,0,SUB.METAL);
     } else if (r < 0.9) {
       for (let q = 0; q < rng.irange(1, 3); q++) { put(BOX, q * 0.55 - 0.3, 0, 0.6, 0.5, 1.0, 0.45, MAT.GLOSS, rng.pick(PAINT)); put(BOX, q * 0.55 - 0.3, 0.24, 0.75, 0.36, 0.4, 0.02, MAT.SIGN, [1, 1, 1], 0.5, rng.float(), 2); }
       occupy(w, x, z);
@@ -607,11 +651,11 @@ export function dressStreet(w, rng, vert, c, a, b, k, style, edge, half) {
   if (k === 2) {
     for (let t = a0 + rng.range(2, 8); t < b0 - 2; t += rng.range(9, 18)) {
       const y = rng.range(6.2, 7.4), span = (half + 2) * 2, [x, z] = at(t, 0);
-      box(w, x, y, z, vert ? span : 0.03, 0.03, vert ? 0.03 : span, P, DARK);
+      wire(w,...at(t,-span/2),...at(t,span/2),y,.40);
       if (!old || rng.chance(0.3)) continue;
       const lantern = rng.chance(0.5), col = rng.pick([[1.0, 0.3, 0.2], [1.0, 0.8, 0.5], [0.4, 0.9, 1.0]]);
       for (let o = -half - 1; o <= half + 1; o += lantern ? 1.7 : 0.9) {
-        const [lx, lz] = at(t, o), sag = y - 0.3 - 0.4 * (1 - (o / (half + 1)) ** 2);
+        const [lx, lz] = at(t, o), sag = y - 0.3 - 0.4 * (1 - (o / (span/2)) ** 2);
         if (lantern) prim(w, SPHERE, lx, sag, lz, 0.34, 0.44, 0.34, MAT.EMISSIVE, col, 2.8, rng.float());
         else primR(w, BOX, lx, sag, lz, vert ? 0.5 : 0.02, 0.5, vert ? 0.02 : 0.5, P, rng.pick(PAINT), 0.15, SUB.FABRIC);
       }
@@ -639,12 +683,12 @@ export function dressStreet(w, rng, vert, c, a, b, k, style, edge, half) {
         if (Math.abs(o - gap * 2.3) < 1.2) continue;
         const [x, z] = at(t + rng.range(-0.3, 0.3), o);
         if (!w.circleFree(x, z, 1.2)) continue;
-        const block = w.blockIndex(x, z), part = [BOX, block, w.build[BOX][block].length / INST_FLOATS];
-        primR(w, BOX, x, 0.45, z, vert ? 2.0 : 0.5, 0.9, vert ? 0.5 : 2.0, P, [0.75, 0.5, 0.05], 0, SUB.HAZARD, 0, 0, 0, rng.range(-0.15, 0.15));
+        const block = w.blockIndex(x, z), part = [SHAPE.BARRIER, block, w.build[SHAPE.BARRIER][block].length / INST_FLOATS];
+        primR(w, SHAPE.BARRIER, x,.45,z,2,.9,.5,P,[.45,.42,.34],0,SUB.WALL,0,0,0,(vert?0:HALF)+rng.range(-.15,.15));
         tagRoadProp(w, [part], x - (vert ? 1 : 0.5), z - (vert ? 0.5 : 1), x + (vert ? 1 : 0.5), z + (vert ? 0.5 : 1));
       }
       const [lx, lz] = at(t + 1.5, -half - 0.6);
-      cyl(w, lx, 0, 3.4, lz, 0.06, P, STEEL, 0, SUB.METAL); box(w, lx, 3.5, lz, 0.6, 0.4, 0.6, MAT.EMISSIVE, [1.0, 0.95, 0.8], 5);
+      cyl(w, lx, 0, 3.4, lz, 0.06, P, STEEL, 0, SUB.METAL); flood(w,lx,3.55,lz,vert?HALF:0,WARM); capPole(w,lx,lz,.06);
       light(w, lx, 3.2, lz, [1.0, 0.92, 0.78], 20, 1.8);
     }
   }
@@ -668,6 +712,16 @@ export function dressQuay(w, rng, canalX, bridges, q = { inner: 14, outer: 18, y
         box(w, lx - s * 0.35, Y + 4.55, z, 0.7, 0.05, 0.05, P, [0.07, 0.075, 0.08]);
         if (k % 10 === 0) light(w, lx - s * 0.4, Y + 4.4, z, WARM, 16, 1.5);
       } else if (k % 2 === 0) { cyl(w, qx, Y, Y + 0.5, z, 0.16, P, [0.1, 0.1, 0.11], 0, SUB.METAL); cyl(w, qx, Y + 0.5, Y + 0.58, z, 0.22, P, [0.1, 0.1, 0.11], 0, SUB.METAL); }
+      // Carts stand against the retaining wall, leaving the waterside walk open.
+      if (k%17===3 || k%17===11) {
+        const cart=k%17===11, x=canalX+s*(q.outer-.66);
+        if (w.cell(x,z)===0 && w.surf(x,z)===SURF.WALK && w.floorAt(x,z)===Y)
+          prim(w,cart?SHAPE.STORAGE_CART:SHAPE.HAND_TRUCK,x,Y+(cart?.68:.65),z,cart?1.45:.58,cart?1.36:1.30,cart?.94:.62,MAT.ENAMEL,cart?[.18,.25,.25]:[.45,.24,.065],0,0,0,0,0,s*HALF);
+      }
+      if (Y<-.5 && k%13===2 && (w.zoneAt(lx,z)<2 || w.preset==='fringe')) {
+        const F=freeFrame(canalX+s*q.outer,z,-s*HALF);
+        wallIvy(kit(w,F,Y),-.75,Math.min(2.25,-Y-.08),rng.fork(`quay ivy ${s}:${k}`));
+      }
       // An iron ladder down the quay wall to the water.
       if (k % 9 === 4) box(w, canalX + s * (q.inner + 0.04), (WY + Y) / 2 + 0.3, z + 1.5, 0.06, Y - WY + 0.6, 0.55, P, STEEL, 0, SUB.BARS, 1);
       if (rng.chance(0.1)) {
@@ -719,12 +773,13 @@ export function dressMarket(w, rng, m) {
   // The lantern string runs over the middle of the walk, slung between poles.
   const lx = m.x0 + 7.5, col = [1.0, 0.62, 0.3];
   for (let z = m.z0 + 2, k = 0; z < m.z1 - 2; z += 2.1, k++) {
-    prim(w, SPHERE, lx, 4.1 - 0.35 * Math.sin((k % 6) / 5 * Math.PI), z, 0.34, 0.44, 0.34, MAT.EMISSIVE, k % 3 ? col : [1.0, 0.3, 0.22], 3.0, rng.float());
+    const start = m.z0+2+50*Math.floor((z-m.z0-2)/50), spanT=(z-start)/Math.max(1, Math.min(50,m.z1-2-start));
+    prim(w, SPHERE, lx, 4.21 - 2.4 * spanT * (1-spanT), z, 0.34, 0.44, 0.34, MAT.EMISSIVE, k % 3 ? col : [1.0, 0.3, 0.22], 3.0, rng.float());
     if (k % 6 === 3) light(w, lx, 3.6, z, col, 12, 1.4);
   }
   for (let z = m.z0 + 2; z < m.z1; z += 50) {
     const z1 = Math.min(m.z1 - 2, z + 50);
-    box(w, lx, 4.35, (z + z1) / 2, 0.03, 0.03, z1 - z, P, [0.02, 0.02, 0.02]);
+    wire(w,lx,z,lx,z1,4.48,.6);
     cyl(w, lx, 0, 4.5, z, 0.07, P, [0.1, 0.09, 0.08]); w.fillRect(lx - 0.5, z - 0.5, lx + 0.5, z + 0.5, 2);
   }
   // A lit board over each end of the market.
@@ -739,11 +794,12 @@ export function dressRail(w, rng, railZ, canalX) {
   for (let x = 18; x < S - 6; x += 24) {
     for (const s of [-1, 1]) box(w, x, 13.2, railZ + s * 3.6, 0.18, 5.2, 0.18, P, [0.2, 0.21, 0.22], 0, SUB.METAL);
     box(w, x, 15.7, railZ, 0.16, 0.16, 7.4, P, [0.2, 0.21, 0.22], 0, SUB.METAL);
+    if (x+24<S-6) for (const o of [-1.7,1.7]) wire(w,x,railZ+o,x+24,railZ+o,15.55,.8);
     for (const o of [-1.7, 1.7]) box(w, x, 15.2, railZ + o, 0.06, 0.9, 0.06, P, DARK);
     if ((x / 24 | 0) % 3 === 0) { box(w, x + 0.3, 12.2, railZ - 3.3, 0.3, 0.8, 0.3, P, DARK); ball(w, x + 0.3, 12.4, railZ - 3.12, 0.1, MAT.EMISSIVE, rng.chance(0.5) ? [1, 0.12, 0.08] : [0.1, 1, 0.4], 6); }
   }
   for (let x = 50; x < S; x += 100) {
-    for (const o of [-1.7, 1.7]) { box(w, x, 14.75, railZ + o, 100, 0.03, 0.03, P, DARK); box(w, x, 10.25, railZ + o - 0.72, 100, 0.14, 0.08, P, [0.3, 0.3, 0.31], 0, SUB.METAL); box(w, x, 10.25, railZ + o + 0.72, 100, 0.14, 0.08, P, [0.3, 0.3, 0.31], 0, SUB.METAL); }
+    for (const o of [-1.7, 1.7]) { box(w, x, 10.25, railZ + o - 0.72, 100, 0.14, 0.08, P, [0.3, 0.3, 0.31], 0, SUB.METAL); box(w, x, 10.25, railZ + o + 0.72, 100, 0.14, 0.08, P, [0.3, 0.3, 0.31], 0, SUB.METAL); }
     // Service conduits and drain pipes under the deck.
     for (const o of [-3.2, 3.2]) primR(w, CYL, x, 8.75, railZ + o, 0.22, 100, 0.22, P, [0.2, 0.17, 0.14], 0, SUB.METAL, 0, 0, 0, 0, 0, HALF);
   }
@@ -768,7 +824,7 @@ export function dressShelter(w, rng, ix, iz) {
     const a = k / 28 * 6.283, x = ix + Math.cos(a) * 22.5, z = iz + Math.sin(a) * 22.5;
     if (Math.abs(x - ix) < 5 && z < iz) continue;
     if (k % 7 === 3 || !w.circleFree(x, z, 1.3)) continue;
-    primR(w, BOX, x, 0.5, z, 4.4, 1.0, 0.6, P, k % 2 ? [0.75, 0.5, 0.05] : CONCRETE, 0, k % 2 ? SUB.HAZARD : SUB.WALL, 0, 0, 0, -a + HALF);
+    primR(w, SHAPE.BARRIER, x, 0.5, z, 4.4, 1.0, 0.6, P, k % 2 ? [.46,.35,.14] : CONCRETE, 0, SUB.WALL, 0, 0, 0, -a + HALF);
     solid(x, z, 1, 1);
     if (k % 4 === 0) { cyl(w, x, 1.0, 1.5, z, 0.05, P, STEEL); ball(w, x, 1.6, z, 0.12, MAT.EMISSIVE, [1, 0.6, 0.1], 5, rng.float(), 1); }
   }
@@ -788,12 +844,14 @@ export function dressShelter(w, rng, ix, iz) {
   for (const [dx, dz] of [[-16, 12], [16, -12]]) {
     const x = ix + dx, z = iz + dz;
     cyl(w, x, 0, 8.5, z, 0.1, P, STEEL, 0, SUB.METAL); solid(x, z, 0.5, 0.5);
-    for (const o of [-0.5, 0.5]) box(w, x + o, 8.5, z, 0.7, 0.5, 0.3, MAT.EMISSIVE, [0.9, 0.95, 1.0], 6);
+    capPole(w,x,z,.10); box(w,x,8.38,z,1.4,.12,.12,P,STEEL,0,SUB.METAL);
+    for (const o of [-.5,.5]) flood(w,x+o,8.72,z,dz>0?Math.PI:0,[.9,.95,1]);
     light(w, x, 7.5, z - Math.sign(dz) * 4, [0.8, 0.9, 1.0], 26, 1.6);
   }
   const gx = ix + 12.5, gz = iz + 13.5;
   box(w, gx, 0.7, gz, 2.2, 1.4, 1.2, P, [0.36, 0.3, 0.06], 0, SUB.METAL); solid(gx, gz, 1.1, 0.6);
   box(w, gx, 1.0, gz + 0.61, 0.5, 0.3, 0.02, MAT.EMISSIVE, [0.2, 1, 0.4], 2.4, rng.float());
+  (w.blocks[w.blockIndex(gx,gz)].sparks ??= []).push({x:gx+.5,y:.8,z:gz+.62,dx:.4,dz:1});
   w.blocks[w.blockIndex(gx, gz)].vents.push({ x: gx - 0.8, z: gz, y: 1.5 });
   // Supply stacks, a map table, a flag.
   for (const [dx, dz] of [[-6, 17], [-3, 18], [7, 17], [-18, 1], [19, 2]]) {
@@ -821,14 +879,15 @@ export function dressExtract(w, rng, x, z, idx) {
   for (let k = 0; k < 6; k++) {
     const a = k / 6 * 6.283 + 0.5, px = x + Math.cos(a) * 12.5, pz = z + Math.sin(a) * 12.5;
     if (!w.circleFree(px, pz, 1.4)) continue;
-    primR(w, BOX, px, 0.45, pz, 2.6, 0.9, 0.5, P, [0.75, 0.5, 0.05], 0, SUB.HAZARD, 0, 0, 0, -a + HALF);
+    primR(w, SHAPE.BARRIER, px, 0.45, pz, 2.6, 0.9, 0.5, P, [.46,.35,.14], 0, SUB.WALL, 0, 0, 0, -a + HALF);
     w.fillRect(px - 0.8, pz - 0.8, px + 0.8, pz + 0.8, 2);
   }
   const mx = x + 10.5, mz = z + 8.5;
   if (w.circleFree(mx, mz, 0.8)) {
     cyl(w, mx, 0, 9, mz, 0.09, P, STEEL, 0, SUB.METAL); w.fillRect(mx - 0.5, mz - 0.5, mx + 0.5, mz + 0.5, 2);
     ball(w, mx, 9.2, mz, 0.22, MAT.EMISSIVE, green, 7, rng.float(), 1);
-    prim(w, SPHERE, mx, 7.2, mz + 0.3, 0.9, 0.9, 0.3, P, PALE, 0, SUB.METAL);
+    capPole(w,mx,mz,.09); flood(w,mx,7.2,mz-.2,Math.PI,[.73,.88,.85]);
+    light(w,mx,7,mz-1,[.73,.88,.85],16,1.0);
     box(w, mx, 3.0, mz + 0.1, 1.4, 0.9, 0.06, MAT.SIGN, green, 3, rng.float() + idx, 0);
   }
 }

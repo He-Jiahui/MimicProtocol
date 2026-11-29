@@ -33,7 +33,7 @@ import { drawFixture, hasFixture } from './fixtures.js';
 import { coverOf, shelterAt } from './cover.js';
 import { drawCars, vehicleCaps } from './vehicles.js';
 
-const CAP = [6000, 6000, 3000, 9000, 4000, 1200, 0, ...Object.keys(WEAR).map(k => k === 'cloth' ? 2400 : 480), ...vehicleCaps]; // per-shape instance capacity (wedges also skin Shrike wings, 32 each)
+const CAP = [6000, 6000, 3000, 9000, 4000, 1200, ...Array(SHAPE_COUNT - 6).fill(0), ...Object.keys(WEAR).map(k => k === 'cloth' ? 2400 : 480), ...vehicleCaps]; // per-shape instance capacity (wedges also skin Shrike wings, 32 each)
 const COATS = [[0.2, 0.21, 0.25], [0.26, 0.17, 0.14], [0.14, 0.22, 0.25], [0.3, 0.27, 0.2], [0.11, 0.12, 0.18], [0.32, 0.12, 0.17], [0.16, 0.25, 0.18], [0.3, 0.3, 0.32], [0.08, 0.08, 0.09], [0.36, 0.3, 0.12], [0.42, 0.4, 0.36], [0.1, 0.16, 0.3]];
 const SKIN = [[0.58, 0.42, 0.33], [0.4, 0.27, 0.2], [0.68, 0.54, 0.44], [0.3, 0.2, 0.15], [0.62, 0.47, 0.36]];
 const HAIR = [[0.04, 0.035, 0.03], [0.1, 0.07, 0.04], [0.22, 0.2, 0.2], [0.3, 0.1, 0.08], [0.06, 0.05, 0.08]];

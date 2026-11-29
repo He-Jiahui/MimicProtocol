@@ -635,7 +635,12 @@ fn glyphs(uv: vec2f, seed: f32) -> f32 {
     emissive = in.color.rgb * in.emis;
     let px = in.params.x;
     if (px == ${SUB.BARK}.0) { sceneLayer = ${district['street-bark']}; meters = 0.9; }
-    else if (px == ${SUB.QUAY}.0) { sceneLayer = ${district['quay-stone']}; }
+    else if (px == ${SUB.QUAY}.0) {
+      sceneLayer = ${district['quay-stone']};
+      let tide = (1.-smoothstep(-2.,-1.38,in.wpos.y))*f32(abs(n.y)<.4);
+      let moss = tide*smoothstep(.4,.69,fbm(in.wpos.xz*1.2));
+      albedo *= mix(vec3f(1),vec3f(.61,.78,.54),moss);
+    }
     else if (px == ${SUB.APRON}.0) { sceneLayer = ${district.apron}; }
     else if (px == ${SUB.PLANTER}.0 && n.y > 0.5) {
       // Leave a narrow stone lip around the recessed bed. Potted plants have round rims.
@@ -644,7 +649,9 @@ fn glyphs(uv: vec2f, seed: f32) -> f32 {
                         halfSize.x-length(in.lpos.xz), in.params.y > .5);
       if (edge > min(.047,halfSize.x*.16)) {
         sceneLayer = ${district['planting-soil']}; meters = 1.15;
-        albedo = vec3f(.116,.094,.067); rough = .91; porous = 1.;
+        // Damp pockets hold moss on the outdoor bed. Keep the photograph as the surface.
+        let moss = smoothstep(.47,.70,fbm(in.wpos.xz*2.4)) * f32(in.size.y <= .06);
+        albedo = mix(vec3f(.116,.094,.067),vec3f(.071,.103,.049),moss); rough = .91-.17*moss; porous = 1.;
       }
     } else if ((px > 0.5 && px < 1.5) || px == ${SUB.PLANTER}.0) {
       // Wall: plaster with stains.
@@ -1061,6 +1068,10 @@ fn isRoad(id: u32) -> bool { return id == 1u || (id >= 7u && id <= 10u); }
     if (sceneLayer >= 0) {
       let tile = sceneMaps(p, sceneLayer, select(2.0, 3.2, planted), distance(in.wpos, G.camPos.xyz));
       albedo *= tile.ink; texN = tile.xy; rough = tile.rough;
+      if (planted) {
+        let moss = smoothstep(.46,.70,fbm(p*.88+3.2));
+        albedo *= mix(vec3f(1),vec3f(.66,.89,.61),moss); rough -= .15*moss; wet += .12*moss;
+      }
       low = smoothstep(0.95, 0.45, dot(tile.ink, vec3f(0.3333)));
     } else if (gain > 0.0) {
       let tc = matCol(p, layer, in.wpos);

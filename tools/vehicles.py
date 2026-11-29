@@ -64,5 +64,10 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('source_dir', type=Path)
     args = parser.parse_args()
-    (ROOT / 'assets/models/vehicles.bin').write_bytes(b'CAR1' + b''.join(
-        pack(args.source_dir / (name + '.obj')) for name in SOURCES))
+    path = ROOT / 'assets/models/vehicles.bin'
+    cars = b'CAR1' + b''.join(pack(args.source_dir / (name + '.obj')) for name in SOURCES)
+    # tools/props.py owns the PRP1 trailer. Rebuilding cars must not discard it.
+    trailer = path.read_bytes()[len(cars):] if path.exists() else b''
+    if trailer and not trailer.startswith(b'PRP1'):
+        raise ValueError('Unexpected outdoor mesh trailer')
+    path.write_bytes(cars + trailer)

@@ -246,3 +246,86 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ~~~
+
+## Outdoor city meshes and architecture
+
+The following ranges share `models/vehicles.bin` with the two Kenney cars. All fifteen models below are [Poly Haven CC0 1.0](https://polyhaven.com/license). Pixel dimensions: **not applicable**; these are reduced silhouettes with city surface materials and no source images. Dimensions are the in-game bounds, not the bounding box of a download containing multiple variants.
+
+| Packed range | Original model, author and source | Triangles | Live outdoor placement | Placed dimensions, X × Y × Z (m) |
+|---|---|---:|---|---|
+| `HOLE` | [Water Manhole Cover](https://polyhaven.com/a/water_manhole_cover) — Raunox | 1212 | Frame and lid at pavement steam vents and between road wheel tracks; nonblocking | 0.72 × 0.008 × 0.72; relief 0.006 above road |
+| `CORD` | [Concrete Road Barrier 02](https://polyhaven.com/a/concrete_road_barrier_02) — Amal Kumar | 260 | Existing crushable cordons and shelter/extract arcs | 2.0–4.4 × 0.9–1.0 × 0.5–0.6 |
+| `SACK` | [Trashbag](https://polyhaven.com/a/trashbag) — Benny Weimer | 540 | Sparse kerb and wreck rubbish and existing bag groups at service walls and cargo stops | 0.55 × 0.56 × 0.50 single; variable groups |
+| `LAMP` | [Street Lamp 02](https://polyhaven.com/a/street_lamp_02) — Josh Dean | 1369 | Iron bracket and housing mounted on the street mast with a separate emissive lens | 0.48 × 2.08 × 1.00 bracket |
+| `SLAT`, `LEGS` | [Modular Street Seating](https://polyhaven.com/a/modular_street_seating) — Stuart Attenborrow | 376 + 960 | First slatted bay, iron supports and arms; pavement, bus shelters, park paths and squares | 1.92 × 0.86 × 0.67 assembled |
+| `HYDR` | [Fire Hydrant](https://polyhaven.com/a/fire_hydrant) — Gonçalo Felício | 2698 | Clean body, three caps and chain in the single-cell crushable pavement kit | 0.38 × 0.86 × 0.43 |
+| `CAB1` | [Utility Box 01](https://polyhaven.com/a/utility_box_01) — James Ray Cock | 1413 | Crushable kerb cabinet with status lamp and sign plate | 0.76 × 1.4 × 0.5 |
+| `CAB2` | [Utility Box 02](https://polyhaven.com/a/utility_box_02) — James Ray Cock | 1701 | Service-wall meter cabinet with a separate conduit | 0.75 × 1.15 × 0.3 |
+| `BINS` | [Metal Trash Can](https://polyhaven.com/a/metal_trash_can) — GurJas Studios | 454 | Clean can, leaning lid and handles; kerbs, market edge and carpark perimeter | 0.77 × 0.90 × 0.56 |
+| `SCON` | [Security Light](https://polyhaven.com/a/security_light) — Maximilian Schuster | 316 | Metal housing at service doors; separate bulb and existing light | 0.32 × 0.34 × 0.41 |
+| `CLAY` | [Planter Pot Clay](https://polyhaven.com/a/planter_pot_clay) — Amal Kumar | 220 | Frontage pots supporting existing outdoor shrub and grass cards | 0.32–0.48 wide; 0.29–0.43 high |
+| `FLOD` | [Flood Lights](https://polyhaven.com/a/flood_lights) — James Ray Cock | 735 | One worklight head, handle and yoke on shelter, cordon and extract masts | 0.65 × 0.80 × 0.47 per head |
+| `DOLY` | [Hand Truck](https://polyhaven.com/a/hand_truck) — Mutanzom3D | 724 | Two-wheel hand truck staged along the lower quay | 0.58 × 1.30 × 0.62 |
+| `CART` | [Industrial Storage Cart](https://polyhaven.com/a/industrial_storage_cart) — Jule Bielitz | 2496 | Retaining-wall side of the lower quay, clear of the waterside walk | 1.45 × 1.36 × 0.94 |
+| `DRUM` | [Barrel 03](https://polyhaven.com/a/barrel_03) — Serhii Khromov | 206 | Drum groups in dockside frontages, service alleys, quay and shelter supplies | 0.58 × 0.90 × 0.58 |
+
+Verified on 2026-11-28 against the official files API; only each 1K manifest's glTF and referenced geometry buffer were needed. Rebuild with `python tools/props.py SCRATCH/raw assets/models/vehicles.bin` after supplying these verified inputs (see the packer for offline dependencies). It appends PRP1 without changing the original CAR1 bytes.
+
+| API manifest | glTF MD5 / SHA-256 | Geometry buffer MD5 / SHA-256 |
+|---|---|---|
+| [water_manhole_cover](https://api.polyhaven.com/files/water_manhole_cover) | `a8efd69493f5919ca44b2e56df448500` / `9d692740cb6e70cee977a6ccb54a270271b81250b47468e9ef6387bd58215cf9` | `5262562d69ba05d21228aec9f5b0306d` / `ada713d1f6f879164d3475e2ee18d69b4c4ecc8f100126e3921b7b3ea42c9267` |
+| [concrete_road_barrier_02](https://api.polyhaven.com/files/concrete_road_barrier_02) | `4e6ba4903224a56a2dc3ce4126529c1e` / `52d13b5105ce861db5dd1413a1a924ad5594dee5a8eb37dbe1a9df441fcd7caf` | `205f6effdf30936bd1db4ea7d56e179c` / `254ee05467733e224e127dc76e019e5b5211c0da4248fa3fc75117ec005d7c90` |
+| [trashbag](https://api.polyhaven.com/files/trashbag) | `c29158e170beeeb6bb518fe8d4407fe5` / `22202e1ec48d924577584dce6751d5ab198fd7c0aee44602e9a7317b5b60a4a7` | `ad6ebbf5b9aa0179feeea87a4bd289a3` / `7bfac5b9c39a058af347944b437f712718ec129ec883c16339179862cc155fe2` |
+| [street_lamp_02](https://api.polyhaven.com/files/street_lamp_02) | `94023fbd7e6392d9276d91ca36c00144` / `3a8a42486c5dc4538a8b44aeeef502c64a1c9d0d42fa5610e37886c355337ff8` | `5c89269a65d65cdb33d018012f003ef7` / `e544c04855dcf728ff2724f691f6784690b8ba3ac323a9a332e56b271ffe1d7c` |
+| [modular_street_seating](https://api.polyhaven.com/files/modular_street_seating) | `350ccab60ac6ed46009c6bd578cf212f` / `ae0c5b89927446dd3c3dc8fc021c5a6042448b785f340affaa132307d8a7b18d` | `5c0426b5068d5d41f0a301035ecac9ab` / `968558aa808b6cf74783b375d32a346a4de2ce9c118c0f17fba24c6999f03547` |
+| [fire_hydrant](https://api.polyhaven.com/files/fire_hydrant) | `85c3205fe0cdb2b23390ee1205d035c3` / `aaca81b2904e6e5f1fb10a854c7b9a921232624387d1f8757b5c6bdaedcd9eb0` | `636cd237cd1c9a793e3fc3edbf7f6a15` / `a3c7ed023bc4aff190902764326e7f83ae1a108f6bac2a1b637c38a8e03eb516` |
+| [utility_box_01](https://api.polyhaven.com/files/utility_box_01) | `a9154d210827ea508c59cb5917ca1d0f` / `5b9f8c45f2640c9dd831dc3450529e45b24c987208ddcf73010fe717ce8c454e` | `5fa84789b367c3f04786e3ba92333c50` / `e4249eb754d7802154eed36bb12070dc24c90fc331f355d60ef7570d61fc0f5c` |
+| [utility_box_02](https://api.polyhaven.com/files/utility_box_02) | `e73af61886eedd147d66e7e295543142` / `d3f87ce0852709498602f6a096be99a9e13f0ac2619f99edcebad9e89f9faf00` | `bff3e7d9375d8c5ea5723ad007e45258` / `0f0a3f8ecc0358e36e97120aa752c2456a78bf922671e6f77e402b0aa58ecfce` |
+| [metal_trash_can](https://api.polyhaven.com/files/metal_trash_can) | `c322802832a61ad7b17711dfbbc52e6b` / `ccdc55ecfe43db2174c9257891e92551882a874564bb9a7908cafc5268b46c0c` | `fbde1679a66ea644223b97ebc8336a77` / `a9b9f526b655bef865933335f2cfc8c8f0bd1a35fda05b290a93e3061f2b6c8a` |
+| [security_light](https://api.polyhaven.com/files/security_light) | `727025a49f3ccbbf14905b577190932b` / `d82d2191df1e30a75c2f2ce07a8abefcd52b0e8eabc819e2ac854da0f16fba18` | `396e444f26305c6bc7ad0747ee3f899e` / `3d45d473d7ad4ace4ce93790db96dd7d6decbd0180b59a7a2774c690594e70e2` |
+| [planter_pot_clay](https://api.polyhaven.com/files/planter_pot_clay) | `1c78fcfd6144747c97e2b822a6229c0d` / `f2989068dcff9737c9f3d49d435b70e36d553822ac87134daac055ae9706af1e` | `93aa55f6378a47c3e2d03eb5b98da8b0` / `effd0a038a75a054e55e2f5f71a84c57c1c6efc4e453ae3e62d4ce5167a2913c` |
+| [flood_lights](https://api.polyhaven.com/files/flood_lights) | `376e53168b4b87c3e99e03148ee70b98` / `faf02ca575fa632bbd8e27d545b86b81ab1a2cc4739528166844b7e7732a0683` | `bf505feb54130cc9b49ae7f2e3009e09` / `91a47bc265472ac1464216f2a62800bdda99c905ec46e1cfafb7510395351b69` |
+| [hand_truck](https://api.polyhaven.com/files/hand_truck) | `9f0d19a6fc0418571c9bb8ac6a9527ce` / `303029ba829f2975ebed80f6f36e38d57cec87379e7214fcfb7d8e6e921c8e58` | `ee7c3a8a47349187da8d605900aac5bf` / `2a7ca50cdfac207defa68f71600f37e7cdd05d35bc94139df5269ea7d8b7a214` |
+| [industrial_storage_cart](https://api.polyhaven.com/files/industrial_storage_cart) | `00a94d9dff97c2c18c7c37764f812d6c` / `f420b66b2e56513542b9598f038eb5f5ce120746735997807e58552049884043` | `22c80526ee820188a193b4ea0b91fc2f` / `ae46bc3aceda8234515054b3b4595db14e7eb72148100b5c2cafe1de7393410c` |
+| [barrel_03](https://api.polyhaven.com/files/barrel_03) | `204eec2159a38a1dc4b826ef255f9468` / `80e2faf48b7423bb522b573e459d99c5656a16763285ec8268e957fc7d41f9b8` | `6993587e3ef8e0603334e615ab292288` / `10f3202e9ac9acf8dd896f1562c64db58311ffef89efb402d8433e03ad486427` |
+
+The following architectural recipes are adaptations of software by **mohamedachrefelouafi**. No third-party mesh, image, audio, font, editor or Three.js runtime from those projects is distributed here.
+
+| MIT repository, pinned source | Outdoor recipe used in Meridian |
+|---|---|
+| [CyberPunkProceduralBuildingsThreeJS](https://github.com/achrefelouafi/CyberPunkProceduralBuildingsThreeJS/tree/ddd79418641576c1ddf966e4c457622066688548) · `ddd79418641576c1ddf966e4c457622066688548` | Wire crossarms, insulators and transformer; sagging lanterns; bracketed condenser, junction and drip outlet; vending display; tank bands, dish plinth and antenna base; tenement projections and cages, rare porthole pods, tower fins and halo. Three single-stroke glyphs form the TEA board. |
+| [CyberCityThreeJS](https://github.com/achrefelouafi/CyberCityThreeJS/tree/f16228563b14a4733a5bd233c44598598ef5b9c5) · `f16228563b14a4733a5bd233c44598598ef5b9c5` | Floor-aligned lit ledges, stepped mechanical crown, unequal bundled shafts, slotted slab and fin/halo profile; glazed service bridges between shell faces. |
+| [BuildingGeneratorThreeJS](https://github.com/achrefelouafi/BuildingGeneratorThreeJS/tree/74cb71b0db1efa894a9763fba3ae67ca8ea54547) · `74cb71b0db1efa894a9763fba3ae67ca8ea54547` | Tenement ground-bay decisions for partly lowered shutters and open display windows, with a separate upper window-cage probability. Placement rules only. |
+| [ProceduralBuildingsThreeJS](https://github.com/achrefelouafi/ProceduralBuildingsThreeJS/tree/6c19f1b1f14408353989ad26cda27f1e1ede5e91) · `6c19f1b1f14408353989ad26cda27f1e1ede5e91` | Enclosed projecting balconies, rounded corner bay and parapet; roof step and dormers on old-town gables. Existing rooftop sign boards retained. |
+| [Facade-crafter-threejs](https://github.com/achrefelouafi/Facade-crafter-threejs/tree/a66ba67e0eb1c7df62cb2c3977622481a46c07d8) · `a66ba67e0eb1c7df62cb2c3977622481a46c07d8` | Ground-level vitrine, cornice and sill; terrace awning and backed stools on accepted roadside cafe tables. |
+| [BasicProceduralBuilding](https://github.com/achrefelouafi/BasicProceduralBuilding/tree/f97984d1c2e5fae484a6c7d0dc01f721c117a6ba) · `f97984d1c2e5fae484a6c7d0dc01f721c117a6ba` | Alternating ground-bay piers in the door and shop-window rhythm. Actual entrances keep their original locations. |
+| [building-configurator-threejs](https://github.com/achrefelouafi/building-configurator-threejs/tree/49c1fe0f06e281f2af4ccdba339a829d939fc899) · `49c1fe0f06e281f2af4ccdba339a829d939fc899` | Entrance canopy with soffit lights, paired podium supports and planted terraces on setback roofs. |
+| [PoleGeneratorThreeJS](https://github.com/achrefelouafi/PoleGeneratorThreeJS/tree/d4e0deec65320c4763187fdf28e3f2cec640e22d) · `d4e0deec65320c4763187fdf28e3f2cec640e22d` | Quadratic cable sag at four intervals between attachments; three parallel conductors on street runs, plus catenary and lantern strings. |
+| [VegetationGeneratorThreeJS](https://github.com/achrefelouafi/VegetationGeneratorThreeJS/tree/f6c26004c0763011248a65725a56ed28339fdf91) · `f6c26004c0763011248a65725a56ed28339fdf91` | Wall-plane runner, drooping side stems and paired leaf clusters on low-danger and fringe service walls and lower quay walls. |
+| [GrassSystemThreeJS](https://github.com/achrefelouafi/GrassSystemThreeJS/tree/b236b2a38d9f35daa2ddc7b0152544b10e635d0c) · `b236b2a38d9f35daa2ddc7b0152544b10e635d0c` | Selective moss and damp masks on shallow planting beds, park ground and lower quay masonry, over shipped city surfaces. |
+
+The following notice applies to all ten software sources above:
+
+```text
+MIT License
+
+Copyright (c) 2026 mohamedachrefelouafi
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
