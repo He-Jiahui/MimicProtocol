@@ -19,6 +19,7 @@ import { orderLines } from '../sim/contracts.js';
 import { BagScreen } from './bag.js';
 import { itemName, message, t, upper } from '../i18n/index.js';
 import { DISTRICTS } from '../sim/districts.js';
+import { filterHTML, markerVisible } from './map-filters.js';
 import { hitSite, pickSite } from './map-sites.js';
 import { drawSymbol, clocksHTML, legendHTML, markerStyle, symbolHTML } from './map-symbols.js';
 import { siteTimers } from './site-timers.js';
@@ -90,6 +91,13 @@ export class Hud {
     // Route choice on the map screen: the list under the map, or a click near a marker.
     $('bigMap').addEventListener('click', (e) => this.mapPick(e));
     $('bigMap').addEventListener('contextmenu', (e) => this.mapUnpin(e));
+    $('markerFilters').onchange = ({ target }) => {
+      const hidden = this.minimap.hiddenMarkers;
+      if (target.checked) hidden.delete(target.value); else hidden.add(target.value);
+      this.hoverKey = null; $('mapTip').textContent = '';
+      this.renderRoutes(); this.minimap.drawFull(this.big, 640, this.raid);
+      $('markerFilters').querySelector(`input[value="${target.value}"]`)?.focus({ preventScroll: true });
+    };
     $('mapRoutes').onclick = (e) => this.pickRoute(e);
     // The Margin Clerk's counter: live, never modal. Pointer, touch and keys share one handler.
     $('stall').onclick = (e) => { const b = e.target.closest('button[data-stall]'); if (b) { this.stallAct(b.dataset.stall); b.blur(); } };
@@ -283,7 +291,8 @@ export class Hud {
   renderRoutes() {
     const raid = this.raid, p = raid.player, cur = raid.route && raid.route.target;
     $('mapDistrict').textContent = t(DISTRICTS[raid.world.preset]?.name || 'MERIDIAN SOUTH SECTOR');
-    this.routeList = routeTargets(raid);
+    this.set('markerFilters', 'html', filterHTML(this.minimap.hiddenMarkers));
+    this.routeList = routeTargets(raid).filter(o => markerVisible(o.kind, this.minimap.hiddenMarkers));
     this.routeShown = cur ? cur.key : '';
     const r = raid.route?.result;
     $('mapWalk').textContent = cur ? [t(cur.label), routeDistance(r), routeReason(r)].filter(Boolean).join(' · ') : '';

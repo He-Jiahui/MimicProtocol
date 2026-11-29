@@ -884,3 +884,9 @@ html:not(.touchUI) .mission :is(#questPanel, #links, #routeChip) { position: sta
 .touchUI #stall .sRow { padding: 10px; min-height: 48px; }
 .touchUI #stall button { min-height: 44px; }
 @media (prefers-reduced-motion: reduce) { #stall { transition: none; } }
+
+/* Tuning guesses for filter spacing in the map panel. */
+#markerOptions { margin: 8px auto; font-size: 13px; }
+#markerOptions summary, #markerFilters label { cursor: pointer; }
+#markerFilters { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+#markerFilters label { display: inline-flex; align-items: center; }

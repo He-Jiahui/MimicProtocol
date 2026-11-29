@@ -1,5 +1,6 @@
 import { commTarget, routeTargets, setRoute, placePin } from '../sim/route.js';
 import { landmarkTargets } from '../sim/landmarks.js';
+import { markerVisible } from './map-filters.js';
 import { markerStyle, drawSymbol } from './map-symbols.js';
 import { siteTimers } from './site-timers.js';
 import { t } from '../i18n/index.js';
@@ -19,12 +20,20 @@ export function knownSites(raid) {
   sites.push(...landmarkTargets(raid));
   return sites;
 }
-export function visibleLinks(sites, tracked, hovered) {
-  const byKey = new Map(sites.map((s) => [s.key, s]));
-  return sites.flatMap((s) => {
-    const other = byKey.get(s.linkTo);
-    return other && (s.key === tracked || other.key === tracked || s.key === hovered || other.key === hovered) ? [[s, other]] : [];
-  });
+// Draw relationships between disclosed sites. An unpaired fitting, gate or mission gets
+// a bearing from the operator; a missing key endpoint never becomes a drawer location.
+export function visibleLinks(sites, operator) {
+  const byKey = new Map(sites.map(s => [s.key, s]));
+  const gate = sites.find(s => s.kind === 'boss');
+  const links = [], paired = new Set();
+  for (const s of sites) {
+    const other = s.kind === 'spindle' ? gate : byKey.get(s.linkTo);
+    if (other) { links.push([s, other]); paired.add(s); paired.add(other); }
+  }
+  if (operator) for (const s of sites) {
+    if (!paired.has(s) && (['boss', 'spindle', 'event', 'lead', 'foundkey'].includes(s.kind) || s.kind.startsWith('job'))) links.push([operator, s]);
+  }
+  return links;
 }
 
 // Shift a crowded symbol just far enough to clear the player and nearby pins. A fine
@@ -45,10 +54,11 @@ const siteUnit = (full, scale) => (full ? Math.max(1, scale * 0.87) : Math.max(0
 // The base-map markers, drawn where they stand under the route line and the actionable pins.
 // A named place keeps its name beside it on the full map; a tower's storey count is written
 // under its mark on both maps, and follows the climb while the operator is inside.
-export function drawLandmarks(ctx, raid, X, Z, size, full, scale) {
+export function drawLandmarks(ctx, raid, X, Z, size, full, scale, hidden) {
   const unit = siteUnit(full, scale), out = [];
   ctx.save();
   for (const site of landmarkTargets(raid)) {
+    if (!markerVisible(site.kind, hidden)) continue;
     const px = X(site.mx ?? site.x), py = Z(site.mz ?? site.z), tower = site.kind === 'tower', k = tower ? 0.8 : site.kind === 'lift' ? 0.72 : 0.95;
     const m = { ...site, ...markerStyle(raid, site), unit: unit * k, radius: unit * (tower ? 9 : site.kind === 'lift' ? 5 : 6.5), px, py, x0: px, y0: py };
     if (!full && Math.hypot(px - size / 2, py - size / 2) > size / 2 + m.radius) continue;
@@ -86,9 +96,9 @@ function nameLandmarks(ctx, marks, size) {
   }
 }
 // reserved: base-map marks a pin should not cover (a tower's storey count).
-export function drawSites(ctx, raid, X, Z, size, full, hover, scale, playerSize, reserved = []) {
+export function drawSites(ctx, raid, X, Z, size, full, scale, playerSize, reserved = [], hidden) {
   const unit = siteUnit(full, scale);
-  const marks = knownSites(raid).filter((site) => !site.base).map((site) => {
+  const marks = knownSites(raid).filter((site) => !site.base && markerVisible(site.kind, hidden)).map((site) => {
     const clocks = siteTimers(raid, site.kind, site.id), x0 = X(site.x), y0 = Z(site.z);
     return { ...site, ...markerStyle(raid, site), clocks, unit, radius: unit * (clocks.length ? 10 + (clocks.length - 1) * 4 + 1.5 : 8), px: x0, py: y0, x0, y0 };
   });
@@ -97,12 +107,11 @@ export function drawSites(ctx, raid, X, Z, size, full, hover, scale, playerSize,
   // Give time-critical sites first choice of space; reserve the operator's arrow throughout.
   visible.sort((a, b) => b.clocks.length - a.clocks.length);
   for (const m of visible) { place(m, placed, size, full); placed.push(m); }
-  const hovered = hover && hitSite(visible, hover.x, hover.y, 0)?.key;
   ctx.save();
   ctx.strokeStyle = '#b8c7cd'; ctx.lineWidth = unit;
   for (const m of visible) if (m.x0 !== m.px || m.y0 !== m.py) segment(ctx, m.x0, m.y0, m.px, m.py);
   ctx.setLineDash([4.5 * unit, 3 * unit]);
-  for (const [a, b] of visibleLinks(marks, raid.route?.target?.key, hovered)) {
+  for (const [a, b] of visibleLinks(marks, placed[0])) {
     for (const [width, color] of [[3.2, '#142026'], [1.7, '#fff1b6']]) {
       ctx.lineWidth = width * unit; ctx.strokeStyle = color; segment(ctx, a.px, a.py, b.px, b.py);
     }

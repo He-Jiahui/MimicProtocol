@@ -4,6 +4,7 @@
 
 import { drawScope } from './scan-display.js';
 import { COMM_COLOR } from '../sim/comms.js';
+import { markerVisible } from './map-filters.js';
 import { drawSites, drawLandmarks } from './map-sites.js';
 import { CLASSES, ZONES } from '../sim/data.js';
 import { clamp } from '../core/math.js';
@@ -19,6 +20,7 @@ function hex(css) { const n = parseInt(css.slice(1), 16); return [(n >> 16) & 25
 export class Minimap {
   constructor(world) {
     this.world = world;
+    this.hiddenMarkers = new Set();
     this.fullSites = []; this.miniSites = []; this.hover = {};
     RES = world.size <= 800 ? 1 : 4;
     this.res = RES;
@@ -136,7 +138,7 @@ export class Minimap {
       const half = Math.max(1.6, scale * 1.2);
       for (const d of w.doors) {
         const st = raid.doors[d.id];
-        if (!st.seen) continue;
+        if (!st.seen || (st.state === 'locked' && !markerVisible('door', this.hiddenMarkers))) continue;
         const a = X(d.x), b = Z(d.z);
         if (!full && (Math.abs(a - size / 2) > size / 2 || Math.abs(b - size / 2) > size / 2)) continue;
         const ex = d.horiz ? half : 0, ez = d.horiz ? 0 : half;
@@ -148,8 +150,8 @@ export class Minimap {
     // Landmarks remain part of the base map; actionable pins are drawn above the route.
     // Named places, ways underground, lifts and tower storey counts (sim/landmarks.js).
     const pixelScale = size / (ctx.canvas?.clientWidth || size);
-    const base = drawLandmarks(ctx, raid, X, Z, size, full, pixelScale);
-    if (raid.boss?.active && w.boss && inView(w.boss.x, w.boss.z)) dot(w.boss.x, w.boss.z, 7, '#ff2e9a');
+    const base = drawLandmarks(ctx, raid, X, Z, size, full, pixelScale, this.hiddenMarkers);
+    if (markerVisible('boss', this.hiddenMarkers) && raid.boss?.active && w.boss && inView(w.boss.x, w.boss.z)) dot(w.boss.x, w.boss.z, 7, '#ff2e9a');
     if (!full) {
       for (const e of raid.enemies) {
         if (e.dead) continue;
@@ -164,7 +166,7 @@ export class Minimap {
     }
     // The followed route, whole: teal on the way, amber with a cross where it stops at a blocker.
     const rr = raid.route && raid.route.target && raid.route.result;
-    if (rr && rr.path.length > 1) {
+    if (rr && markerVisible(raid.route.target.kind, this.hiddenMarkers) && rr.path.length > 1) {
       ctx.save(); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
       const col = rr.ok ? '#4ff2d8' : '#ffa040', end = rr.path[rr.path.length - 1];
       for (const [lw, c] of [[full ? 5 : 4, 'rgba(0,0,0,0.7)'], [full ? 2.5 : 2, col]]) {
@@ -177,14 +179,14 @@ export class Minimap {
     }
     // Dashes leave both colors visible where the Command walk shares the followed route.
     const comm = raid.comms?.guide?.result;
-    if (comm?.ok && !comm.parked && !comm.arrived) {
+    if (markerVisible('comm', this.hiddenMarkers) && comm?.ok && !comm.parked && !comm.arrived) {
       ctx.save(); ctx.setLineDash([5, 4]); ctx.strokeStyle = COMM_COLOR; ctx.lineWidth = 3;
       ctx.beginPath();
       comm.path.forEach((q, i) => i ? ctx.lineTo(X(q.x), Z(q.z)) : ctx.moveTo(X(q.x), Z(q.z)));
       ctx.stroke(); ctx.restore();
     }
     const s = Math.max(full ? 7 : 6, pixelScale * (full ? 5.5 : 4.5));
-    const sites = drawSites(ctx, raid, X, Z, size, full, this.hover[full ? 'full' : 'mini'], pixelScale, s, base.filter((m) => m.kind === 'tower'));
+    const sites = drawSites(ctx, raid, X, Z, size, full, pixelScale, s, base.filter((m) => m.kind === 'tower'), this.hiddenMarkers);
     // Everything a pointer can land on, for the hover label and the click.
     this[full ? 'fullSites' : 'miniSites'] = sites.concat(base);
     ctx.save();
