@@ -520,7 +520,7 @@ export class Hud {
       this.set('bossPoiseFill', 'width', `${B.e.staggerT > 0 ? 100 : (clamp(B.poise / (B.e.maxHp * 0.07), 0, 1) * 100).toFixed(0)}%`);
       this.set('bossHint', 'text', t(B.e.staggerT > 0 ? 'STAGGERED' : B.swing ? 'Cut the Yoke Sac to drop her.' : B.rush ? 'Reel Run: step out of the amber lane.' : B.hint));
     }
-    this.set('camHint', 'text', t(raid.mode === 'hub' ? '[WASD] walk · [E] talk · [V] view · [Esc] settings' : cam.shoulder ? '[V] top-down view · [arrows] look' : '[V] shoulder view · [wheel] zoom · [M] map · [Tab] bag'));
+    this.set('camHint', 'text', t(raid.driving ? '[arrows] look around the car' : raid.mode === 'hub' ? '[WASD] walk · [E] talk · [V] view · [Esc] settings' : cam.shoulder ? '[V] top-down view · [arrows] look' : '[V] shoulder view · [wheel] zoom · [M] map · [Tab] bag'));
     // Minimap (10 Hz is plenty).
     this.miniT = (this.miniT || 0) - dt;
     const signalFx = this.scanEffectsOn(raid);

@@ -12,7 +12,7 @@ import { valueNoise, clamp } from '../core/math.js';
 import { BLOCK, BLOCKS, NEON, ZONES } from './data.js';
 
 import { INST_FLOATS, SHAPE, SHAPE_COUNT, MAT, STYLE, SURF, SUB, prim, primR, box, boxMM, cyl, ball, light } from './emit.js';
-import { PARKED, OCCUPIED, TRAFFIC, CRUSHABLE } from './cars.js';
+import { PARKED, OCCUPIED, TRAFFIC, CRUSHABLE, SMALL_DRESS } from './cars.js';
 import { PLANT, patch, plantTree, treeBed, finishPlanting } from './planting.js';
 import * as D from './dress.js';
 import { crown, dormers, overheadPassages, upperBays } from './facades.js';
@@ -115,7 +115,7 @@ class World {
     const xi = Math.floor(x), zi = Math.floor(z);
     if (xi < 0 || zi < 0 || xi >= this.size || zi >= this.size) return 1;
     const raw = this.grid[zi * this.size + xi];
-    return raw === PARKED || raw === OCCUPIED || raw === TRAFFIC || raw === CRUSHABLE ? 2 : raw;
+    return raw === PARKED || raw === OCCUPIED || raw === TRAFFIC || raw === CRUSHABLE || raw === SMALL_DRESS ? 2 : raw;
   }
   surf(x, z) {
     const xi = Math.floor(x), zi = Math.floor(z);
@@ -1353,6 +1353,7 @@ function dressRoads(w, net, rng) {
   const { xs, zs, v, h } = net;
   const own = w.pocket && w.preset !== 'city' ? GLOW[w.preset] : null;
   const looseBins = [];
+  w.roadSegments = [];
   const lamp = (x, z, dx, dz, cool) => {
     const lc = own || (cool ? [0.62, 0.82, 1.0] : [1.0, 0.72, 0.42]);
     lampBody(w,x,z,dx,dz,lc);
@@ -1361,6 +1362,8 @@ function dressRoads(w, net, rng) {
     light(w, x + dx * 1.6, 6.7, z + dz * 1.6, lc, 25, 1.9);
   };
   const seg = (vert, c, a, b, k) => {
+    const segment = { vert, c, a, b, half: ROAD_HALF[k] };
+    w.roadSegments.push(segment);
     const len = b - a;
     if (len < 24) return;
     const style = parcelStyle(w.preset, styleFor(vert ? c : (a + b) / 2, vert ? (a + b) / 2 : c, net.canalX)), cool = style === STYLE.ARCOLOGY || style === STYLE.CORPORATE;
@@ -1449,7 +1452,7 @@ function dressRoads(w, net, rng) {
         w.fillRect(x - 0.5, z - 0.5, x + 0.5, z + 0.5, 2);
         bench(w,x,z,vert ? -side*Math.PI/2 : side>0 ? Math.PI : 0);
       } else if (r < 0.34) {
-        w.fillRect(x - 0.5, z - 0.5, x + 0.5, z + 0.5, 2);
+        w.fillRect(x - 0.5, z - 0.5, x + 0.5, z + 0.5, SMALL_DRESS);
         cyl(w, x, 0, 0.7, z, 0.08, MAT.PLAIN, [0.1, 0.1, 0.1], 0, 6); box(w, x, 1.0, z, 0.5, 0.6, 0.4, MAT.GLOSS, [0.5, 0.06, 0.05], 0); box(w, x, 1.12, z + 0.21, 0.3, 0.04, 0.02, MAT.PLAIN, [0.02, 0.02, 0.02]);
       } else if (r < 0.44) {
         w.fillRect(x - 0.5, z - 0.5, x + 0.5, z + 0.5, 2);
@@ -1491,7 +1494,6 @@ function dressRoads(w, net, rng) {
       }
     }
     D.dressStreet(w, rng, vert, c, a, b, k, style, edge, ROAD_HALF[k]);
-    const segment = { vert, c, a, b, half: ROAD_HALF[k] };
     for (const v of w.vehicles.slice(kerb)) if (v.cells) v.segment = segment;
   };
   for (let i = 0; i < xs.length; i++) for (let j = 0; j < zs.length - 1; j++) if (v[i][j]) seg(true, xs[i], zs[j], zs[j + 1], v[i][j]);

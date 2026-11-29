@@ -239,3 +239,16 @@ test('existing fire, cloud and pool footprints persist, cool and clear independe
   assert.equal(cards(f,FX.smoke).length+cards(f,FX.slick).length,0);
   const [mark]=cards(f,FX.scorch);near(mark[3],2);assert.ok(mark[8]>0 && mark[8]<1);
 });
+
+test('camera: driving follows the car from either foot view, keeps look offset and restores foot look', () => {
+  for (const mode of ['top', 'shoulder']) {
+    const raid = new Raid({ world: city, seed: 5 }), scene = new Scene(stub()), c = scene.cam;
+    const car = raid.cars[0]; Object.assign(c, { mode, blend: Number(mode === 'shoulder'), yaw: .7, pitch: .25 });
+    raid.driving = car; scene.updateCamera(raid, input(raid), 1/60, 16/9);
+    assert.ok(c.shoulder && c.blend === 1); assert.equal(c.yaw, Math.PI - car.yaw); assert.equal(c.mode, mode);
+    c.yaw += .45; c.pitch += .1; car.yaw += .35; scene.updateCamera(raid, input(raid), 1/60, 16/9);
+    assert.ok(Math.abs(c.yaw - (Math.PI - car.yaw + .45)) < 1e-8);
+    raid.driving = null; scene.updateCamera(raid, input(raid), 1/60, 16/9);
+    assert.deepEqual([c.mode, c.shoulder, c.yaw, c.pitch], [mode, mode === 'shoulder', .7, .25]);
+  }
+});

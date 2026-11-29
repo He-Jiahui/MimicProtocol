@@ -4,7 +4,7 @@
 // Pure data, like the generator: it only writes instances, lights and grid cells.
 
 import { INST_FLOATS, MAT, SHAPE, SURF, STYLE, SUB, prim, primR, box, cyl, ball, light } from './emit.js';
-import { parkStreetCar, tagRoadProp } from './cars.js';
+import { parkStreetCar, tagRoadProp, SMALL_DRESS } from './cars.js';
 import { PLANT, patch, plantTree } from './planting.js';
 import { NEON } from './data.js';
 import { capPole, flood, manhole, wire } from './street-fixtures.js';
@@ -73,7 +73,7 @@ function standable(w, F, t, block = true) {
   const [x1, z1] = F.P(t, 1.5), [x2, z2] = F.P(t, 2.5);
   return w.cell(x1, z1) === 0 && w.cell(x2, z2) === 0;
 }
-const occupy = (w, x, z) => w.fillRect(Math.floor(x), Math.floor(z), Math.floor(x) + 1, Math.floor(z) + 1, 2);
+const occupy = (w, x, z, raw = 2) => w.fillRect(Math.floor(x), Math.floor(z), Math.floor(x) + 1, Math.floor(z) + 1, raw);
 
 // ---------------------------------------------------------------- ground props
 // Each prop is built in a wall frame at distance o from the wall, around coordinate t.
@@ -245,7 +245,7 @@ function groundProp(w, rng, F, put, t, name) {
   const block = !!BLOCKING[name];
   if (!standable(w, F, t, block)) return false;
   PROPS[name](w, rng, put, t, F);
-  if (block) { const [x, z] = F.P(t, 0.5); occupy(w, x, z); }
+  if (block) { const [x, z] = F.P(t, 0.5); occupy(w, x, z, name === 'wheelie' ? SMALL_DRESS : 2); }
   return true;
 }
 
@@ -607,7 +607,8 @@ export function dressStreet(w, rng, vert, c, a, b, k, style, edge, half) {
     if (w.cell(x, z) !== 0 || w.surf(x, z) !== SURF.WALK || w.floorAt(x, z) !== 0) continue;
     const F = freeFrame(x, z, yawFor(side)), put = kit(w, F), r = rng.float();
     // Only these single-cell kerb fixtures belong to the bumper; keep their exact mesh parts.
-    if (r < 0.3 || (r >= 0.8 && r < 0.9)) put.parts = [];
+    const small = r < 0.14 || (r >= 0.8 && r < 0.9); // hydrant or newspaper box; the taller cabinet stops a bumper
+    if (small || r < 0.3) put.parts = [];
     if (r < 0.14) {
       put(SHAPE.HYDRANT,0,0,.43,.38,.86,.43,MAT.ENAMEL,[.51,.085,.052]);
       occupy(w, x, z);
@@ -636,7 +637,7 @@ export function dressStreet(w, rng, vert, c, a, b, k, style, edge, half) {
     } else {
       PROPS[rng.pick(['bike', 'bike', 'scooter', 'bags'])](w, rng, put, 0, F);
     }
-    if (put.parts) tagRoadProp(w, put.parts, x - 0.5, z - 0.5, x + 0.5, z + 0.5);
+    if (put.parts) tagRoadProp(w, put.parts, x - 0.5, z - 0.5, x + 0.5, z + 0.5, small);
   }
   // Litter: paper, cans and leaves gathered along the kerb and the building line.
   for (let t = a0; t < b0; t += rng.range(1.2, 4.5)) {

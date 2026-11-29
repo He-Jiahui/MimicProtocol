@@ -2,15 +2,16 @@
 // driver move only their own cover, even if a later dressing pass wrote a prop over it.
 import { Rng } from '../core/rng.js';
 import { clamp } from '../core/math.js';
+import { buildCarRoads, joinLane, advancePose, dispatchCar, circulatingLanes } from './car-route.js';
 import { STEP } from './height.js';
 import { SURF } from './emit.js';
 import { controlHint } from '../i18n/index.js';
 
-export const PARKED = 4, OCCUPIED = 6, TRAFFIC = 8, CRUSHABLE = 10;
+export const PARKED = 4, OCCUPIED = 6, TRAFFIC = 8, CRUSHABLE = 10, SMALL_DRESS = 12;
 // Pursuit may spread out from the driver's seat, but never through NPC traffic.
 export const DRIVER_FIELD = Uint8Array.of(1, 0, 0, 1, 0, 0, 1);
 // Starting tuning guesses for passenger cars and kerb fixtures.
-const CAR_HP = 80, PROP_HP = 24, BLAST_RADIUS = 5.5, BLAST_SHARE = 0.45;
+const CAR_HP = 90, PROP_HP = 24, BLAST_RADIUS = 5.5, BLAST_SHARE = 0.45;
 const TOP = 17, REVERSE = 6, ACCEL = 7, BRAKE = 14, DRAG = 5, AXLE = 2.65;
 
 // Separating axes of the car and a one-metre square. Testing the full area catches a
@@ -48,8 +49,8 @@ export function parkStreetCar(w, car) {
 
 // Give a roadside fixture one HP pool across its stamped cells. A later wall, job
 // or container stamp supersedes it and will survive the fixture being crushed.
-export function tagRoadProp(w, parts, x0, z0, x1, z1) {
-  const prop = { parts, cells: [] };
+export function tagRoadProp(w, parts, x0, z0, x1, z1, small = false) {
+  const prop = { parts, cells: [], small: small && Math.ceil(x1) - Math.floor(x0) === 1 && Math.ceil(z1) - Math.floor(z0) === 1 };
   for (let z = Math.floor(z0); z < Math.ceil(z1); z++) for (let x = Math.floor(x0); x < Math.ceil(x1); x++) {
     const n = z * w.size + x;
     prop.cells.push(n); w.roadProps.set(n, prop); w.grid[n] = CRUSHABLE;
@@ -59,22 +60,27 @@ export function tagRoadProp(w, parts, x0, z0, x1, z1) {
 // The index maps a moving cover cell back to its owner for bullets and bumpers.
 function clearCover(raid, v) {
   for (const n of v.cells) if (raid.carAt.get(n) === v) {
-    if (raid.world.grid[n] === v.stamp) raid.world.grid[n] = 0;
-    raid.carAt.delete(n);
+    if (raid.world.grid[n] === v.stamp) raid.world.grid[n] = raid.underCar.get(n) || 0;
+    raid.underCar.delete(n); raid.carAt.delete(n);
   }
 }
 function stamp(raid, v, cells, raw) {
   clearCover(raid, v);
   v.cells = cells; v.stamp = raw;
-  for (const n of cells) { raid.world.grid[n] = raw; raid.carAt.set(n, v); }
+  for (const n of cells) {
+    if (raid.world.grid[n]) raid.underCar.set(n, raid.world.grid[n]);
+    raid.world.grid[n] = raw; raid.carAt.set(n, v);
+  }
 }
 function parkingChanged(raid) {
   raid.doorVer++;
   raid.world.meshVer = (raid.world.meshVer || 0) + 1;
 }
 
+const districtRoads = new WeakMap();
 export function initCars(raid) {
   const w = raid.world, rng = new Rng(raid.seed ^ w.seed).fork('passenger traffic');
+  raid.underCar = new Map(); raid.trafficTrip = null; raid.trafficTargetKey = null;
   raid.driving = null; raid.carAt = new Map(); raid.traffic = [];
   raid.propHp = new Map(); w.crushedParts = []; w.trafficLanes = null; w.trafficVer = 0;
   // Tipped wrecks have a shorter collider on foot than their projecting bumpers.
@@ -91,43 +97,95 @@ export function initCars(raid) {
     clearCover(raid, v); return false;
   });
   const road = rng.shuffle(raid.cars.filter(v => v.segment));
+  if (!road.length) return;
+  let roads = districtRoads.get(w.roadSegments);
+  if (!roads) {
+    const lanes = buildCarRoads(w.roadSegments);
+    roads = { lanes, mask: walkingLaneMask(w, lanes) };
+    districtRoads.set(w.roadSegments, roads);
+  }
+  const lanes = raid.carRoads = roads.lanes;
+  w.trafficLanes = roads.mask;
+  raid.crossings = new Map(); raid.circulating = null;
+  raid.trafficRng = rng.fork('junctions'); raid.roadClear = new Map();
   for (const v of road) {
     if (raid.traffic.length >= Math.round(road.length * 0.75)) break;
     if (!v.cells.every(n => w.grid[n] === PARKED)) continue;
-    const { vert, c, half } = v.segment, side = Math.sign((vert ? v.x : v.z) - c) || 1;
-    // Move off the kerb, inside the carriageway. Try a nearby gap on this segment if needed.
-    const lane = c + side * Math.max(0, Math.min(half - 1, half * 0.35));
-    const dir = vert ? side : -side, yaw = vert ? (dir > 0 ? 0 : Math.PI) : dir * Math.PI / 2;
+    const { vert, c } = v.segment, side = Math.sign((vert ? v.x : v.z) - c) || 1;
+    const dir = vert ? side : -side, lane = lanes.get(v.segment)[dir], start = lane.nodes[0];
+    // Move off the kerb into its lane. Try a nearby gap without spawning past the junction.
     for (const offset of [0, 6, -6, 12, -12]) {
-      const x = vert ? lane : v.x + offset, z = vert ? v.z + offset : lane;
-      const cells = laneCells(raid, v, x, z, yaw);
+      const x = vert ? start.x : v.x + offset, z = vert ? v.z + offset : start.z;
+      if ((x - start.x) * lane.dx + (z - start.z) * lane.dz < 0) continue;
+      const edge = joinLane(lane, x, z);
+      if (!edge) continue;
+      const cells = laneCells(raid, v, x, z, start.yaw);
       if (!cells) continue;
       stamp(raid, v, cells, TRAFFIC);
-      Object.assign(v, { x, z, yaw, dir, speed: rng.range(3.5, 5.5), wait: 0 });
+      Object.assign(v, { x, z, yaw: start.yaw, edge, point: 0, speed: rng.range(3.5, 5.5), wait: 0 });
       raid.traffic.push(v);
-      // Split just the moving lanes into short cross sections for the walking guide.
-      // A crossing has both directions, so its shared cells are individually traversable.
-      const lanes = w.trafficLanes || (w.trafficLanes = new Uint8Array(w.grid.length));
-      const { a, b } = v.segment;
-      for (let k = a; k < b; k++) for (let j = Math.floor(lane - v.W / 2 + 1e-8); j < Math.ceil(lane + v.W / 2 - 1e-8); j++) {
-        lanes[vert ? k * w.size + j : j * w.size + k] |= vert ? 2 : 1;
-      }
       break;
     }
   }
 }
 
+function walkingLaneMask(w, lanes) {
+  // The walking guide partitions every active carriageway ahead of time. A turn can now
+  // occupy both orientations at an intersection, even when no car spawned on its exit lane.
+  const mask = new Uint8Array(w.grid.length);
+  for (const pair of lanes.values()) for (const lane of Object.values(pair)) {
+    const { vert, a, b } = lane.segment, first = lane.nodes[0], center = vert ? first.x : first.z;
+    for (let k = a; k < b; k++) for (let j = Math.floor(center - 1); j < Math.ceil(center + 1); j++) {
+      mask[vert ? k * w.size + j : j * w.size + k] |= vert ? 2 : 1;
+    }
+    // Pad sampled turns for the corners swept between samples. This mask partitions the
+    // walking mesh only; collision and the live grid still use the exact passenger hull.
+    for (const edge of lane.nodes.at(-1).links) for (const pose of edge.points) {
+      for (const [i, j] of footprint({ W: 3, L: 5.3 }, pose.x, pose.z, pose.yaw)) mask[j * w.size + i] = 3;
+    }
+  }
+  return mask;
+}
+
+// The road planner uses the larger passenger body so a route also fits a taxi.
+const TRAFFIC_HULL = { W: 2, L: 4.3 };
+function soft(w, n, raw) {
+  return raw === SMALL_DRESS || (raw === CRUSHABLE && w.roadProps.get(n)?.small);
+}
+function laneCell(raid, i, j, car, planning) {
+  const w = raid.world, n = j * w.size + i, s = w.surf(i, j);
+  if (!(s === SURF.ROAD || s === SURF.ALLEY || (s >= SURF.XWALK_X && s <= SURF.LANE_Z)) ||
+      !street(w, i, j) || raid.wreckCells.has(n)) return false;
+  const raw = w.grid[n];
+  if (!raw || soft(w, n, raw)) return true;
+  if (planning && (raw === TRAFFIC || raw === OCCUPIED)) return true;
+  return car && raw === car.stamp && raid.carAt.get(n) === car;
+}
 function laneCells(raid, v, x, z, yaw) {
-  const w = raid.world, { vert, a, b } = v.segment, at = vert ? z : x;
-  if (at - v.L / 2 < a || at + v.L / 2 > b) return null;
   const cells = [];
   for (const [i, j] of footprint(v, x, z, yaw)) {
-    const n = j * w.size + i, s = w.surf(i, j);
-    if (!(s === SURF.ROAD || s === SURF.ALLEY || (s >= SURF.XWALK_X && s <= SURF.LANE_Z)) || !street(w, i, j)
-        || raid.wreckCells.has(n) || (w.grid[n] && !(raid.carAt.get(n) === v && w.grid[n] === v.stamp))) return null;
-    cells.push(n);
+    if (!laneCell(raid, i, j, v, false)) return null;
+    cells.push(j * raid.world.size + i);
   }
   return cells;
+}
+
+function straightClear(raid, a, b) {
+  const hull = { W: TRAFFIC_HULL.W, L: TRAFFIC_HULL.L + Math.hypot(b.x - a.x, b.z - a.z) };
+  return footprint(hull, (a.x + b.x) / 2, (a.z + b.z) / 2, b.yaw).every(([i, j]) => laneCell(raid, i, j, null, true));
+}
+
+// Test the swept straight rectangle, or the sequence of rotated footprints around a corner.
+// Parked cars count as obstructions; moving traffic and bodies are checked live before entry.
+function clearEdge(raid, edge, currentCar) {
+  const cache = raid.roadClear;
+  if (!currentCar && cache.has(edge)) return cache.get(edge);
+  const a = currentCar || edge.from, b = edge.to;
+  const clear = (hull, x, z, yaw) => footprint(hull, x, z, yaw).every(([i, j]) => laneCell(raid, i, j, null, true));
+  const ok = edge.junction ? edge.points.slice(currentCar?.point || 0).every(p => clear(TRAFFIC_HULL, p.x, p.z, p.yaw)) :
+    straightClear(raid, a, b);
+  if (!currentCar) cache.set(edge, ok);
+  return ok;
 }
 
 function touches(body, cells, size) {
@@ -142,31 +200,66 @@ function bodyInWay(raid, cells, x, z) {
   return raid.enemies.find(e => !e.untargetable && Math.abs(x - e.x) < 4 + e.r && Math.abs(z - e.z) < 4 + e.r && touches(e, cells, raid.world.size));
 }
 
+function nextEdge(raid, v) {
+  const job = raid.trafficTrip;
+  if (job?.car === v) return job.path[job.next] || null; // wait at the roadside destination
+  const links = v.node.links;
+  if (!links[0]?.junction) return links[0];
+  const exits = links.filter(e => clearEdge(raid, e));
+  // Prefer an open through route to a blind alley or a lane cut off by a wreck.
+  raid.circulating ||= circulatingLanes(raid.carRoads, e => clearEdge(raid, e));
+  const loops = exits.filter(e => raid.circulating.has(e.to.lane));
+  if (loops.length) return raid.trafficRng.pick(loops);
+  const through = exits.filter(e => {
+    const nodes = e.to.lane.nodes;
+    return nodes.at(-1).links.length && nodes.slice(0, -1).every(n => clearEdge(raid, n.links[0]));
+  });
+  return raid.trafficRng.pick(through.length ? through : exits);
+}
+
 export function updateTraffic(raid, dt) {
-  const w = raid.world, p = raid.player;
+  if (!raid.traffic.length) return;
+  const w = raid.world, p = raid.player, target = raid.route?.target;
+  if (raid.roadVer !== w.meshVer) { raid.roadClear.clear(); raid.circulating = null; raid.roadVer = w.meshVer; raid.trafficTargetKey = null; }
+  // Only one NPC is dispatched; the rest continue circulating when a pin is selected.
+  const key = target ? `${target.key}:${Math.round(target.x)},${Math.round(target.z)}` : '';
+  if (key !== raid.trafficTargetKey || (raid.trafficTrip && (raid.trafficTrip.car.stamp !== TRAFFIC || !raid.trafficTrip.car.hp))) {
+    raid.trafficTargetKey = key;
+    raid.trafficTrip = target ? dispatchCar(raid.traffic.filter(c => c.hp && c.stamp === TRAFFIC && c !== raid.driving),
+      target, (e, car) => clearEdge(raid, e, car)) : null;
+  }
   for (const v of raid.traffic) {
-    if (v.stamp !== TRAFFIC || !v.hp) continue;
+    if (v === raid.driving || v.stamp !== TRAFFIC || !v.hp) continue;
     v.wait = Math.max(0, v.wait - dt);
     if (v.wait > 0) continue;
-    const vert = v.segment.vert, at = vert ? v.z : v.x, half = v.L / 2;
-    let pos = at, left = v.speed * dt;
-    while (left > 0) {
-      const delta = Math.min(0.8, left), next = pos + v.dir * delta; left -= delta;
-      // Only a bumper crossing a grid line can claim new cover. Interpolate freely in between.
-      if (Math.floor(next - half + 1e-8) !== Math.floor(pos - half + 1e-8) || Math.ceil(next + half - 1e-8) !== Math.ceil(pos + half - 1e-8)) {
-        const x = vert ? v.x : next, z = vert ? next : v.z, cells = laneCells(raid, v, x, z, v.yaw);
-        if (!cells) {
-          v.dir *= -1; v.yaw = vert ? (v.dir > 0 ? 0 : Math.PI) : v.dir * Math.PI / 2;
-          v.wait = 0.6; break;
-        }
-        if ((!raid.driving && Math.abs(p.x - x) < 4 && Math.abs(p.z - z) < 4 && touches(p, cells, w.size)) || bodyInWay(raid, cells, x, z)) {
-          v.wait = 0.25; break;
-        }
+    let left = v.speed * dt;
+    while (left > 1e-8) {
+      if (!v.edge) {
+        const edge = nextEdge(raid, v);
+        if (!edge) { v.wait = 0.4; break; }
+        const j = edge.junction;
+        // Admit one car per junction, only once there is space to clear the crossing.
+        const owner = j && raid.crossings.get(j);
+        if (j && ((owner?.hp && owner.stamp === TRAFFIC) ||
+            !edge.points.every(p => laneCells(raid, v, p.x, p.z, p.yaw)))) { v.wait = 0.25; break; }
+        if (j) raid.crossings.set(j, v);
+        if (raid.trafficTrip?.car === v) raid.trafficTrip.next++;
+        v.edge = edge; v.point = 0;
+      }
+      const edge = v.edge, pose = advancePose(v, edge.points[v.point], Math.min(0.45, left));
+      const { x, z, yaw } = pose, cells = laneCells(raid, v, x, z, yaw);
+      if (!cells || (!raid.driving && touches(p, cells, w.size)) || bodyInWay(raid, cells, x, z)) {
+        v.wait = 0.25; break;
+      }
+      if (cells.length !== v.cells.length || cells.some((n, i) => n !== v.cells[i])) {
         stamp(raid, v, cells, TRAFFIC); w.trafficVer++;
       }
-      pos = next;
+      v.x = x; v.z = z; v.yaw = yaw; left -= pose.travel;
+      if (pose.arrived && ++v.point === edge.points.length) {
+        v.node = edge.to; v.segment = v.node.lane.segment; v.edge = null;
+        if (edge.junction) raid.crossings.delete(edge.junction);
+      }
     }
-    if (vert) v.z = pos; else v.x = pos;
   }
 }
 
@@ -307,6 +400,16 @@ function shove(raid, v, e, cells) {
   return false;
 }
 
+function damageRoadProp(raid, prop, hit, x, z) {
+  const w = raid.world, hp = (raid.propHp.get(prop) ?? PROP_HP) - hit;
+  if (hp > 0) { raid.propHp.set(prop, hp); return false; }
+  raid.propHp.delete(prop); w.crushedParts.push(prop.parts);
+  for (const n of prop.cells) if (w.grid[n] === CRUSHABLE && w.roadProps.get(n) === prop) w.grid[n] = 0;
+  parkingChanged(raid); raid.sfx('break', x, z);
+  return true;
+}
+const ramDamage = closing => 28 * Math.min(1, closing / TOP);
+
 export function drive(raid, dt, input) {
   const v = raid.driving, w = raid.world;
   const throttle = clamp(input.throttle || 0, -1, 1), steer = clamp(input.steer || 0, -1, 1);
@@ -321,13 +424,18 @@ export function drive(raid, dt, input) {
   for (let k = 0; k < steps; k++) {
     const mid = v.yaw + turn / steps / 2, yaw = v.yaw + turn / steps;
     const x = v.x + Math.sin(mid) * travel / steps, z = v.z + Math.cos(mid) * travel / steps;
-    const cells = [], props = new Set(); let solid = false, other = null;
+    const cells = [], props = new Set(); let solid = false, other = null, brushed;
     for (const [i, j] of footprint(v, x, z, yaw)) {
       const n = j * w.size + i, raw = w.grid[n]; cells.push(n);
       if (!street(w, i, j) || raid.wreckCells.has(n)) { solid = true; break; }
       if (!raw) continue;
       const owner = raid.carAt.get(n);
       if (owner && owner.stamp === raw) { if (owner !== v) other = owner; }
+      else if (soft(w, n, raw)) {
+        // A tagged small fixture owns one cell. This is first contact: once covered,
+        // the bumper sees its own stamp until it has fully passed the fixture.
+        if (raw === CRUSHABLE && Math.abs(v.speed) >= 2) (brushed ||= []).push(w.roadProps.get(n));
+      }
       else if (raw === CRUSHABLE) props.add(w.roadProps.get(n));
       else { solid = true; break; }
     }
@@ -336,7 +444,7 @@ export function drive(raid, dt, input) {
     if (other || props.size || body) {
       // Relative velocity along the bumper: a head-on hit costs more than a following tap.
       const closing = Math.abs(v.speed - (other && !other.wait ? other.speed * Math.cos(v.yaw - other.yaw) : 0));
-      const hit = 28 * Math.min(1, closing / TOP);
+      const hit = ramDamage(closing);
       let cleared = false;
       if (closing >= 2) {
         seat(raid); // blast and knockback use the last legal pose, even on a long frame
@@ -344,18 +452,18 @@ export function drive(raid, dt, input) {
         else if (body) { raid.damageEnemy(body, hit, { ram: true, fx: v.x, fz: v.z }); cleared = body.dead || shove(raid, v, body, cells); }
         else {
           cleared = true;
-          for (const prop of props) {
-            const hp = (raid.propHp.get(prop) ?? PROP_HP) - hit;
-            if (hp > 0) { raid.propHp.set(prop, hp); cleared = false; continue; }
-            raid.propHp.delete(prop); w.crushedParts.push(prop.parts);
-            for (const n of prop.cells) if (w.grid[n] === CRUSHABLE && w.roadProps.get(n) === prop) w.grid[n] = 0;
-            parkingChanged(raid); raid.sfx('break', x, z);
-          }
+          for (const prop of props) if (!damageRoadProp(raid, prop, hit, x, z)) cleared = false;
         }
         damageCar(raid, v, hit * 0.5);
       } else if (body) cleared = shove(raid, v, body, cells);
       if (v.hp) v.speed *= cleared ? 0.7 : -0.32;
       break;
+    }
+    if (brushed) {
+      const hit = ramDamage(Math.abs(v.speed));
+      for (const prop of brushed) damageRoadProp(raid, prop, hit, x, z);
+      damageCar(raid, v, hit * 0.5);
+      if (!v.hp) break;
     }
     stamp(raid, v, cells, OCCUPIED);
     v.x = x; v.z = z; v.yaw = yaw;

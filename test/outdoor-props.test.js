@@ -10,10 +10,13 @@ import { surfaceClass } from '../src/render/impacts.js';
 import { HOVER_RANGES, MAT, INST_FLOATS, PROP_RANGES, SHAPE, SUB, SURF } from '../src/sim/emit.js';
 import { generateDistrict, generateWorld } from '../src/sim/world.js';
 import { Raid } from '../src/sim/raid.js';
-import { carInteract, footprint } from '../src/sim/cars.js';
+import { carInteract, footprint, SMALL_DRESS } from '../src/sim/cars.js';
 
 const bytes = readFileSync(new URL('../' + VEHICLE_PATH, import.meta.url));
 const sha = (x) => createHash('sha256').update(x).digest('hex');
+// Compare foot occupancy against the original grid, before wheelie bins and post boxes
+// acquired their own (still low cover) bumper stamp. All other raw stamps must match.
+const footGrid = grid => grid.map(raw => raw === SMALL_DRESS ? 2 : raw);
 const template = generateDistrict(23),
   raid = new Raid({ world: template, seed: 23 }), w = raid.world;
 function* instances(world, shape) {
@@ -158,7 +161,7 @@ test('raid 23 draws one hover display entirely on its plaza base and offers no s
     assert.equal(carInteract(visitor), null);
   }
   // The full grid includes the mall stair cores. Only tower interiors changed from the skill-VFX parent.
-  assert.equal(sha(w.grid), '1edd837374fdbc4501eed1538b474b3fa83afbba5fcae6b7ba19a33738d623a0');
+  assert.equal(sha(footGrid(w.grid)), '1edd837374fdbc4501eed1538b474b3fa83afbba5fcae6b7ba19a33738d623a0');
   assert.equal(sha(JSON.stringify(template.vehicles)), '5d954bd777309804e3488e107e4dad53f9693396e456912fca14fcf6f603a71d');
 });
 
@@ -224,7 +227,7 @@ for (const b of baselines)
     const city = generateWorld(b.seed);
     assert.equal(sha(JSON.stringify(city.pois.map((p) => [p.type, p.x, p.z, p.storey]))), b.poi);
     assert.equal(sha(JSON.stringify(city.buildings)), b.buildings);
-    assert.equal(sha(city.grid), b.grid);
+    assert.equal(sha(footGrid(city.grid)), b.grid);
     assert.equal(sha(JSON.stringify(city.vehicles)), b.vehicles);
     assert.equal(sha(JSON.stringify(city.perches)), b.perches);
     assert.equal(city.blocks.flatMap((b) => b.lights).filter((l) => l[3] === 25).length, b.lighting);
