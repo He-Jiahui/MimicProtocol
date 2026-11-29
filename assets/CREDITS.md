@@ -129,6 +129,30 @@ Surface pairs are 256 × 256 repeating tiles. Colour maps modulate the mesh tint
 
 `ui/stores.svg` contains 16 original vector pictograms drawn for the hub: its three resource balances, sealed cargo and salvage categories. No external art was used.
 
+## Rigged pedestrians
+
+`models/people.bin` (geometry and baked joint transforms) and `models/people.json` (outfit and clip ranges) derive from Quaternius's [Ultimate Modular Men](https://quaternius.com/packs/ultimatemodularcharacters.html) and [Ultimate Modular Women](https://quaternius.com/packs/ultimatemodularwomen.html). The models and animations are [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). `tools/models.mjs` converted five outfits from each pack using the GLBs in the [Ducz.CharacterCreator mirror](https://github.com/LuanDucate/Ducz.CharacterCreator/tree/fcd215b58eec5c9ed97d0ba5f696d0e7dc085e08/public/models); the same revision carries [LICENSE-Quaternius.txt](https://github.com/LuanDucate/Ducz.CharacterCreator/blob/fcd215b58eec5c9ed97d0ba5f696d0e7dc085e08/public/models/LICENSE-Quaternius.txt). Civilians, disguises, clinic patients and staff use these bodies.
+
+## Interface sounds
+
+The following unmodified Ogg Vorbis files under `audio/kenney-interface/` are from **Interface Sounds 1.0** by Kenney, [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Source: [Kenney's OpenGameArt release](https://opengameart.org/content/interface-sounds) and [archive with License.txt](https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip).
+
+| File | Cue |
+|---|---|
+| `glitch_001.ogg` | Scan Pulse, layered with the game's rising tone |
+| `open_001.ogg` | Open |
+| `select_002.ogg` | Pickup |
+| `confirmation_002.ogg` | Item |
+
+## Field inventory and Relay art (2026-11-28)
+
+Both WebPs are original GPT Image outputs made for DarkSignal with the built-in image generator and resized for the HUD. They are project artwork, separate from the CC0 packs.
+
+| File | Contents and use |
+|---|---|
+| `ui/relay-avatar.webp` | 160 × 160 cut-paper portrait of a fictional CRT radio mascot with a headset. Shown beside Relay's messages. |
+| `ui/field-cargo.webp` | 512 × 512 transparent sheet of sixteen inventory objects. Included as unused art; the inventory and bag use their existing vector pictograms. |
+
 ## Driveable street vehicles
 
 `models/vehicles.bin` contains **sedan.obj** and **taxi.obj** from [Car Kit 3.1 by Kenney](https://kenney.nl/assets/car-kit), [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The [source archive mirror and included license](https://github.com/Arslan12216775/kenney_car-kit/tree/153591d606970058a4d0e44aeadf435c2d3f89ed) identify the exact revision. To rebuild, run `python3 tools/vehicles.py '/path/to/Models/OBJ format'` from the repository. The packer verifies the originals, groups triangles by surface, normalizes the dimensions, and packs indexed positions and normals. The game supplies its own wet paint, dark glass, rubber and lamps; no source textures are shipped.
@@ -145,7 +169,7 @@ The six enemy silhouettes, moving parts and attack cues are original procedural 
 
 ## Field effects, clothing and parked cabins (2026-11-28)
 
-The field effects, garment and face meshes, hinged cabin panels and bed rims are original procedural work for DarkSignal (the procedural tree branchlets of that pass were later replaced by the plant billboards above). No effect pack, animation clip or third-party character model is included. The impact scar reuses the packed roughness of **Painted Plaster Wall**, Amal Kumar, [Poly Haven](https://polyhaven.com/a/painted_plaster_wall), [CC0 1.0](https://polyhaven.com/license); see the plaster source files above. The planting, fabric, ceramic, enamel and cab-glass maps retain their existing credits and terms above.
+The field effects, garment and face meshes, hinged cabin panels and bed rims are original procedural work for DarkSignal (the procedural tree branchlets of that pass were later replaced by the plant billboards above). That pass did not use an effect pack, animation clip or third-party character model. The impact scar reuses the packed roughness of **Painted Plaster Wall**, Amal Kumar, [Poly Haven](https://polyhaven.com/a/painted_plaster_wall), [CC0 1.0](https://polyhaven.com/license); see the plaster source files above. The planting, fabric, ceramic, enamel and cab-glass maps retain their existing credits and terms above.
 
 `textures/meridian/courier-face.webp` is an original, opaque face plate made for DarkSignal with `gpt-image-2` via Niuma. It is a 256 px reduction of the returned 1254 px image (1024 px requested), projected over the front of the sculpt and graded by the actor's skin tone. It depicts no named person. It is generated project art, not a third-party or CC0 scan.
 

@@ -157,8 +157,8 @@ test('raid 23 draws one hover display entirely on its plaza base and offers no s
     assert.ok(w.circleFree(visitor.player.x, visitor.player.z, visitor.player.r));
     assert.equal(carInteract(visitor), null);
   }
-  // Captured on the unmodified skill-VFX parent, including the carriageways after traffic spawns.
-  assert.equal(sha(w.grid), '18fb0277d75a765fdfb45384bf61ce533372f7f4f6262c2ab769522119d53bc8');
+  // The full grid includes the mall stair cores. Only tower interiors changed from the skill-VFX parent.
+  assert.equal(sha(w.grid), '1edd837374fdbc4501eed1538b474b3fa83afbba5fcae6b7ba19a33738d623a0');
   assert.equal(sha(JSON.stringify(template.vehicles)), '5d954bd777309804e3488e107e4dad53f9693396e456912fca14fcf6f603a71d');
 });
 

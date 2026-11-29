@@ -5,7 +5,9 @@ import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { VEHICLE_PATH } from '../src/render/vehicles.js';
 import { TEXTURE_PATHS } from '../src/render/assets.js';
-import { HUD_ATLASES } from '../src/ui/icons.js';
+import { PEOPLE_ASSETS } from '../src/render/people.js';
+import { CUE_FILES } from '../src/ui/sound-assets.js';
+import { HUD_ATLASES, RELAY_AVATAR, FIELD_CARGO } from '../src/ui/icons.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const dist = join(root, 'dist');
@@ -30,7 +32,7 @@ async function emit(path, bytes) {
 }
 
 const bundle = await build({ absWorkingDir: root, entryPoints: [entry], bundle: true, format: 'esm', minify: true, write: false });
-const paths = [VEHICLE_PATH, ...TEXTURE_PATHS, ...Object.values(HUD_ATLASES)];
+const paths = [VEHICLE_PATH, ...PEOPLE_ASSETS, ...CUE_FILES, ...TEXTURE_PATHS, ...Object.values(HUD_ATLASES), RELAY_AVATAR, FIELD_CARGO];
 const [js, css, assets] = await Promise.all([
   emit('assets/main.js', bundle.outputFiles[0].contents),
   readFile(join(root, stylesheet)).then(bytes => emit('assets/style.css', bytes)),

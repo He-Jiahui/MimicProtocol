@@ -333,8 +333,41 @@ struct Inst {
 fn qrot(q: vec4f, v: vec3f) -> vec3f { return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
 `;
 
+// A texel contains a row of the joint matrix. Reuse the interpolated rows for
+// position and normal, then apply the outdoor instance transform as for any mesh.
+const personSkin = /* wgsl */`
+@group(1) @binding(0) var poses: texture_2d<f32>;
+struct PersonVertex {
+  @location(0) pos: vec3f,
+  @location(1) nrm: vec4f,
+  @location(7) color: vec4f,
+  @location(8) surface: vec4u,
+  @location(9) joints: vec4u,
+  @location(10) weights: vec4f,
+}
+struct PersonPose { p: vec3f, n: vec3f }
+fn skinPerson(v: PersonVertex, frames: vec4f) -> PersonPose {
+  var p = vec3f(0.0);
+  var n = vec3f(0.0);
+  let local = vec4f(v.pos, 1.0);
+  for (var j = 0u; j < 4u; j++) {
+    let weight = v.weights[j];
+    if (weight <= 0.0) { continue; }
+    let x = i32(v.joints[j]) * 3;
+    for (var i = 0; i < 3; i++) {
+      let a = textureLoad(poses, vec2i(x + i, i32(frames.x)), 0);
+      let b = textureLoad(poses, vec2i(x + i, i32(frames.y)), 0);
+      let row = mix(a, b, frames.z);
+      p[i] += dot(row, local) * weight;
+      n[i] += dot(row.xyz, v.nrm.xyz) * weight;
+    }
+  }
+  return PersonPose(p, n);
+}
+`;
+
 // ---- Instanced primitives: buildings, props, characters ----
-export const boxShader = common + instanceVs + /* wgsl */`
+export const boxShader = common + instanceVs + personSkin + /* wgsl */`
 struct VOut {
   @builtin(position) pos: vec4f,
   @location(0) wpos: vec3f,
@@ -347,7 +380,7 @@ struct VOut {
   @location(7) @interpolate(flat) size: vec3f,
   @location(8) @interpolate(flat) rotation: vec4f,
 }
-@vertex fn vs(@location(0) p: vec3f, @location(1) n: vec3f, inst: Inst) -> VOut {
+fn meshVertex(p: vec3f, n: vec3f, inst: Inst) -> VOut {
   var lp = p * inst.i1.xyz;
   // Tapered limbs: bit 32 of the material id scales the cross-section along local Y.
   if ((u32(inst.i0.w + 0.5) & 32u) != 0u) { let k = mix(inst.i4.z, inst.i4.w, p.y + 0.5); lp.x *= k; lp.z *= k; }
@@ -364,6 +397,17 @@ struct VOut {
   o.emis = inst.i1.w;
   o.size = inst.i1.xyz;
   o.rotation = inst.i2;
+  return o;
+}
+
+@vertex fn vs(@location(0) p: vec3f, @location(1) n: vec3f, inst: Inst) -> VOut { return meshVertex(p, n, inst); }
+@vertex fn vsPerson(v: PersonVertex, inst: Inst) -> VOut {
+  let pose = skinPerson(v, inst.i4);
+  var o = meshVertex(pose.p, pose.n, inst);
+  let garment = select(inst.i3.rgb * 0.48 + vec3f(0.025), inst.i3.rgb, v.color.a < 0.25);
+  let shade = 0.72 + dot(v.color.rgb, vec3f(0.23, 0.67, 0.10)) * 0.52;
+  o.color = vec4f(select(v.color.rgb, garment * shade, v.color.a < 0.75), 1.0);
+  o.params = vec4f(f32(v.surface.y), 0.0, 0.0, 0.0);
   return o;
 }
 
@@ -872,11 +916,15 @@ export const plantShader = common + foliageLit;
 export const plantShadowShader = globals + foliageShadow;
 
 // Depth-only pass from the key light.
-export const shadowShader = globals + instanceVs + /* wgsl */`
+export const shadowShader = globals + instanceVs + personSkin + /* wgsl */`
 @vertex fn vs(@location(0) p: vec3f, @location(1) n: vec3f, inst: Inst) -> @builtin(position) vec4f {
   var lp = p * inst.i1.xyz;
   if ((u32(inst.i0.w + 0.5) & 32u) != 0u) { let k = mix(inst.i4.z, inst.i4.w, p.y + 0.5); lp.x *= k; lp.z *= k; }
   return G.lightVP * vec4f(qrot(inst.i2, lp) + inst.i0.xyz, 1.0);
+}
+@vertex fn vsPerson(v: PersonVertex, inst: Inst) -> @builtin(position) vec4f {
+  let p = skinPerson(v, inst.i4).p * inst.i1.xyz;
+  return G.lightVP * vec4f(qrot(inst.i2, p) + inst.i0.xyz, 1.0);
 }
 `;
 

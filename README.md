@@ -197,8 +197,8 @@ blocked, move to a clear spot. Parking lasts only for this raid.
 The design notes are in [docs/designs](docs/designs/README.md); note 64 records which proposals
 were built, with their starting numbers.
 
-Third-party assets: the surface textures and sky are CC0 from Poly Haven; see
-[assets/CREDITS.md](assets/CREDITS.md).
+The pedestrian models and animations are CC0 from Quaternius; the sampled interface cues are CC0 from Kenney.
+See [assets/CREDITS.md](assets/CREDITS.md) for file-level sources and terms, including the city assets and original HUD art.
 
 ## Layout
 
@@ -210,8 +210,8 @@ src/i18n/             locale selection, text formatting and Simplified Chinese c
 src/sim/              simulation: world, height, scenes, dress, doors, route, raid, horde, behave, skills,
                       boss, loot, pack, progress, profile, tutorial (runs in Node)
 src/render/           WebGPU renderer, WGSL shaders, scene builder, texture and sign loading
-assets/               CC0 textures and sky (Poly Haven)
-src/ui/               input, HUD, minimap, hub station panels, synthesised audio
+assets/               city surfaces, sky, meshes, UI art and sound samples
+src/ui/               input, HUD, minimap, hub station panels, sampled and synthesised audio
 test/                 node --test suite and the scripted bot
 tools/serve.mjs       static dev server
 tools/trip.mjs        bot measurement: a full trip and the Matron for each class

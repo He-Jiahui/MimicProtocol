@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { generateDistrict } from '../src/sim/world.js';
+import { generateDistrict, FLOOR_UNIT, STEP, HMARK } from '../src/sim/world.js';
 import { districtPlan } from '../src/sim/districts.js';
 import { Raid, stepRaid } from '../src/sim/raid.js';
-import { TOWER, MALL, storeyGeometry, inFoot } from '../src/sim/towers.js';
+import { TOWER, MALL, storeyGeometry, inFoot, onFlight } from '../src/sim/towers.js';
 import { dormantCount, ROOM_WAVE } from '../src/sim/stacks.js';
 import { findRoute } from '../src/sim/route.js';
 
@@ -17,12 +17,13 @@ export function sandbox(world, point, o = {}) {
   raid.player.x = point.x; raid.player.z = point.z; raid.world.place(raid.player); raid.computeField(); return raid;
 }
 // Only movement input: a bad riser, gap or invisible obstacle fails with the cell it stuck on.
-export function walk(raid, point) {
+export function walk(raid, point, afterStep) {
   const p = raid.player, limit = 60 * (3 + Math.ceil(Math.hypot(point.x - p.x, point.z - p.z) / p.speed));
   for (let n = 0; n < limit; n++) {
     const dx = point.x - p.x, dz = point.z - p.z, d = Math.hypot(dx, dz);
     if (d < 0.12) return;
     stepRaid(raid, dt, { mx: dx / d, mz: dz / d, aimX: point.x, aimZ: point.z });
+    afterStep?.();
   }
   assert.fail(`Walking to ${point.x},${point.z} stopped at ${p.x.toFixed(1)},${p.z.toFixed(1)} on floor ${p.fy}`);
 }
@@ -33,17 +34,32 @@ export function go(raid, point, reach = 0.6) {
   for (const q of r.path) walk(raid, q);
 }
 const layerOf = (raid, t) => raid.world.stacks[t.id].layer;
-const stairHead = (t, k) => at(t, t.core.u + 1, k % 2 ? t.core.v + 13 : t.core.v + 1);
-// One flight of the scissor stair, from the landing of storey k to the landing of k + 1 (or down).
-export function flight(raid, t, k, up = true) {
-  const c = t.core, m = up ? k : k - 1, col = (m % 2 ? c.u + 3 : c.u) + 1, lo = m % 2 ? c.v + 13 : c.v + 1, hi = m % 2 ? c.v + 1 : c.v + 13;
-  walk(raid, at(t, col, up ? lo : hi)); walk(raid, at(t, col, up ? hi : lo));
+// Landings of a single flight, expressed independently in the tower's local frame.
+const stairHead = (t, m, upper = false) => {
+  const c = t.cores[m % 2];
+  return at(t, c.u + 1, c.v + (upper === Boolean(m % 2) ? 13 : 1));
+};
+export function flight(raid, t, k, up = true, afterStep) {
+  const m = up ? k : k - 1;
+  go(raid, stairHead(t, m, !up)); // cross this floor to the departure landing
+  assert.equal(layerOf(raid, t), k);
+  let switched = false;
+  walk(raid, stairHead(t, m, up), () => {
+    if (!switched && layerOf(raid, t) !== k) {
+      const p = raid.player;
+      assert.ok(onFlight(t, m, p.x, p.z));
+      assert.equal(p.fy, k * TOWER.STOREY + (up ? 3 : -3), 'layer changes on the latch tread');
+      switched = true;
+    }
+    afterStep?.();
+  });
+  assert.equal(layerOf(raid, t), up ? k + 1 : k - 1);
 }
 export function climb(raid, t, from, to) {
   for (let k = from; k !== to; k += to > from ? 1 : -1) flight(raid, t, k, to > from);
-  assert.equal(layerOf(raid, t), to); assert.equal(raid.player.fy, to * TOWER.STOREY);
+  assert.equal(raid.player.fy, to * TOWER.STOREY);
 }
-// From the street door to the stair lobby of the street floor.
+// Enter through the actual street portal and walk to the front-inner stair.
 export function enter(raid, t) { walk(raid, at(t, t.e0 + 2, 2.5)); go(raid, stairHead(t, 0)); }
 export const hold = (raid, n, input = idle) => { for (let k = 0; k < n; k++) stepRaid(raid, dt, { ...input, interact: true }); };
 
@@ -65,15 +81,49 @@ test('Spindle Ward has several large buildings: twin 100 m towers and more at 50
   }
 });
 
+test('each flight is open on both layers and all uphill cells stay in its corner, including on mirrored twins', () => {
+  for (const t of core.towers) {
+    const [x0, z0, x1, z1] = t.foot;
+    for (let k = 0; k <= t.storeys; k++) {
+      const here = t.layers[k], above = t.layers[k + 1];
+      let shared = 0;
+      for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++) {
+        const i = (z - z0) * (x1 - x0) + x - x0, y = here.floor[i] * FLOOR_UNIT;
+        if (onFlight(t, k, x + 0.5, z + 0.5)) {
+          assert.equal(here.grid[i], 0); assert.equal(above.grid[i], 0);
+          assert.equal(here.floor[i], above.floor[i]);
+          shared++;
+        }
+        if (here.grid[i] || y <= here.y) continue;
+        const [u, v] = t.local(x + 0.5, z + 0.5);
+        assert.ok(k % 2 ? u > t.W / 2 && v > t.D / 2 : u < t.W / 2 && v < t.D / 2, `${t.name} storey ${k}: shortcut at ${u},${v}`);
+        assert.ok(onFlight(t, k, x + 0.5, z + 0.5));
+        if (k === 0 && y < TOWER.STOREY) assert.equal(core.hmark[z * core.size + x], HMARK.STAIR);
+      }
+      assert.equal(shared, above ? 28 : 0, 'two cells wide, ten treads and two landings; no upward flight on the roof');
+    }
+  }
+});
+
 test('ordinary movement enters the exchange and climbs the stair to the roof; every storey is its own floor', () => {
   const raid = sandbox(core, A.entry), p = raid.player, seen = new Set();
   enter(raid, A);
   assert.equal(p.fy, 0); assert.ok(inFoot(A, p.x, p.z));
-  for (let k = 0; k < A.storeys; k++) { flight(raid, A, k); assert.equal(p.fy, (k + 1) * TOWER.STOREY, `flight ${k}`); assert.equal(layerOf(raid, A), k + 1); seen.add(p.fy); }
+  // Walk the former scissor's first column, turn, and walk its return column. Both stay at street level.
+  const oldV = Math.floor((A.D - 14) / 2);
+  go(raid, at(A, A.W - 5, oldV + 1)); walk(raid, at(A, A.W - 5, oldV + 13));
+  walk(raid, at(A, A.W - 2, oldV + 13)); walk(raid, at(A, A.W - 2, oldV + 1));
+  assert.equal(layerOf(raid, A), 0); assert.equal(p.fy, 0);
+  for (let k = 0; k < A.storeys; k++) {
+    if (k) {
+      const [u, v] = A.local(p.x, p.z), next = stairHead(A, k), [nu, nv] = A.local(next.x, next.z);
+      assert.ok(Math.abs(nu - u) > A.W / 2 && Math.abs(nv - v) >= A.D / 2 - 2, `flight ${k} requires a diagonal crossing`);
+    }
+    flight(raid, A, k); assert.equal(p.fy, (k + 1) * TOWER.STOREY, `flight ${k}`); seen.add(p.fy);
+  }
   assert.equal(p.fy, TOWER.CORE); assert.equal(seen.size, 20);
   // Out onto the open deck, then all the way down again.
-  walk(raid, at(A, A.core.wall - 2, A.core.v + 1)); assert.equal(p.fy, TOWER.CORE);
-  walk(raid, at(A, A.core.u + 1, A.core.v + 1));
+  go(raid, A.layers[A.storeys].anchor); assert.equal(p.fy, TOWER.CORE);
   climb(raid, A, A.storeys, 0);
   assert.equal(p.hp, p.maxHp, 'no fall on the way');
 });
@@ -117,7 +167,7 @@ test('the twins share two seeded spans on higher floors, walkable both ways', ()
   assert.ok(picks.size >= 4, `spans vary by seed: ${[...picks].join(' | ')}`);
   const b = A.bridges[0], y = b.storey * TOWER.STOREY;
   const raid = sandbox(core, A.entry), p = raid.player;
-  // Up by the express car and the stair, across the first span, into the other tower.
+  // Up by the stairs, across the first span, into the other tower.
   enter(raid, A);
   climb(raid, A, 0, b.storey);
   go(raid, at(A, 2.5, b.v + 1.5)); walk(raid, { x: b.x, z: b.z });
@@ -250,31 +300,29 @@ test('stock rooms answer the first step inside with a wave, once; the horde stil
 });
 
 test('hunters keep to the step rule in a tower: they take the stair, and a storey left behind is set aside', () => {
-  const raid = onStorey(A, 4), p = raid.player, c = A.core;
+  const raid = onStorey(A, 4), p = raid.player;
+  go(raid, stairHead(A, 4));
   // A walker at the far end of this storey, the operator at the stair head: it comes by the floor.
-  const far = at(A, A.e0 + 1.5, 2.5), e = raid.spawnEnemy('walker', far.x, far.z, { state: 'hunt' });
+  const far = stairHead(A, 3, true), e = raid.spawnEnemy('walker', far.x, far.z, { state: 'hunt' });
   assert.equal(e.fy, 20);
-  go(raid, at(A, c.u + 1, c.v + 1));
   // Up one flight: the walker left on storey 4 is set aside with it, not dropped through the floor.
   flight(raid, A, 4);
   assert.equal(p.fy, 25);
-  if (!raid.enemies.includes(e)) { assert.equal(dormantCount(raid, A), 1); assert.equal(e.fy, 20); }
+  assert.ok(!raid.enemies.includes(e)); assert.ok(dormantCount(raid, A) >= 1); assert.equal(e.fy, 20);
   // Back down: it is on its storey again and hunts on, climbing after the operator this time.
   flight(raid, A, 5, false);
   assert.ok(raid.enemies.includes(e) && !e.dead);
   for (let n = 0; n < 60 * 6; n++) stepRaid(raid, dt, idle);
-  flight(raid, A, 4);
+  let lastY = e.fy;
+  const checkStep = () => {
+    assert.ok(raid.enemies.includes(e) && Math.abs(e.fy - lastY) <= STEP * FLOOR_UNIT, `hunter stepped from ${lastY} to ${e.fy}`);
+    if (e.fy > 20 && e.fy < 25) assert.ok(onFlight(A, 4, e.x, e.z));
+    lastY = e.fy;
+  };
+  flight(raid, A, 4, true, checkStep);
   let climbed = false;
-  for (let n = 0; n < 60 * 14 && !climbed; n++) { stepRaid(raid, dt, idle); climbed = raid.enemies.includes(e) && e.fy > 24.4; }
+  for (let n = 0; n < 60 * 14 && !climbed; n++) { stepRaid(raid, dt, idle); checkStep(); climbed = raid.enemies.includes(e) && e.fy > 24.4; }
   assert.ok(climbed, `the walker followed up the stair (at ${e.x.toFixed(1)},${e.z.toFixed(1)} +${e.fy} m)`);
-  // No cell-to-cell move it made broke the half-metre step: its floor never jumped a storey.
-  for (const t of core.towers) for (const L of t.layers) {
-    const [x0, z0, x1, z1] = t.foot, fw = x1 - x0;
-    // Within a storey every pair of open neighbours is a step, a stair tread, or a wall of height.
-    let steps = 0;
-    for (let r = 0; r < z1 - z0; r++) for (let q = 0; q + 1 < fw; q++) { const i = r * fw + q; if (L.grid[i] === 0 && L.grid[i + 1] === 0 && Math.abs(L.floor[i] - L.floor[i + 1]) <= 2) steps++; }
-    assert.ok(steps > 200, `${t.name} storey ${L.k}: a walkable floor`);
-  }
 });
 
 test('the exchange holds events and a field job of its own, worked on the storey they stand on', () => {
@@ -384,7 +432,7 @@ test('the Finial Regent roosts on the roof of the exchange: woken at the beacon,
     return { raid, p, B, e };
   };
   // Leaving by the stair before it seals the deck resets it, as leaving the works does.
-  { const { raid, p } = fight(1); go(raid, at(A, A.core.u + 4, A.core.v + 1)); walk(raid, at(A, A.core.u + 4, A.core.v + 6)); assert.ok(p.fy < TOWER.CORE - 1); stepRaid(raid, dt, idle); assert.equal(raid.boss, null); assert.ok(!raid.poi[beacons[0].id].used, 'the beacon can be sounded again'); }
+  { const { raid, p } = fight(1); flight(raid, A, A.storeys, false); assert.ok(p.fy < TOWER.CORE - 1); stepRaid(raid, dt, idle); assert.equal(raid.boss, null); assert.ok(!raid.poi[beacons[0].id].used, 'the beacon can be sounded again'); }
   // Fought through its three phases to the kill.
   let gear = 0, meds = 0, both = 0, pieces = 0;
   const N = 24;

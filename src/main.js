@@ -77,7 +77,7 @@ const game = {
     try { s = JSON.parse(localStorage.getItem('mimicprotocol.settings.v1')); } catch { /* use defaults */ }
     // Combat comfort (doc 64, Package 3): warning length, a steady edge instead of the final
     // flash, and hit-stop on or off. Presets never touch these.
-    this.settings = { preset: 'high', fps: params.has('debug'), volume: 0.6, warning: 1, steady: false, hitStop: true, ...this.PRESETS.high, ...(s || {}) };
+    this.settings = { preset: 'high', fps: params.has('debug'), volume: 0.6, warning: 1, steady: false, hitStop: true, signalEffects: true, ...this.PRESETS.high, ...(s || {}) };
     this.applySettings();
   },
   applySettings() {
@@ -88,6 +88,7 @@ const game = {
     r.opts.ao = fx ? Number(s.ao) || 0 : 0; r.opts.ssr = fx ? Number(s.ssr) || 0 : 0; r.opts.haze = fx ? Number(s.haze) || 0 : 0;
     r.fxDebug = { ao: 1, ssr: 2, haze: 3 }[params.get('fx')] || 0;
     Object.assign(sc.opts, { shake: s.shake, distort: s.distort, dof: s.dof, rain: s.rain, bloom: s.bloom, steady: s.steady });
+    this.hud.signalEffects = s.signalEffects !== false;
     this.hitStop.enabled = s.hitStop !== false;
     // A new warning length applies from the next attack an enemy commits to.
     if (this.raid) this.raid.warnScale = s.warning;
@@ -113,7 +114,7 @@ const game = {
     };
     const combat = $('combatOpts');
     combat.innerHTML = `<label>${t('Warning length')}<select data-k="warning">${[[1, 'Normal'], [1.35, 'Longer'], [1.8, 'Longest']].map(([v, l]) => `<option value="${v}"${s.warning === v ? ' selected' : ''}>${t(l)} ×${v}</option>`).join('')}</select></label>`
-      + check('steady', 'Steady warning edge') + check('hitStop', 'Hit-stop');
+      + check('steady', 'Steady warning edge') + check('hitStop', 'Hit-stop') + check('signalEffects', 'HUD scan effects');
     combat.oninput = (e) => {
       const k = e.target.dataset.k;
       if (!k) return;
