@@ -9,6 +9,7 @@ import { cleanItinerary } from './sim/districts.js';
 import { Raid, stepRaid } from './sim/raid.js';
 import { jumpStorey } from './sim/stacks.js';
 import { makeTutorial } from './sim/tutorial.js';
+import { toggleAutodrive } from './sim/vehicle-guide.js';
 import { cycleRoute, setRoute } from './sim/route.js';
 import { gearStats, starterItem } from './sim/loot.js';
 import { QUICK_CARGO, SLOTS, CLASS_IDS } from './sim/data.js';
@@ -415,6 +416,7 @@ const game = {
             this.hud.bag.select(piece.uid, 'inv'); this.hud.bag.render(); break;
           }
         }
+        if (raid.driving && !choosing && !this.hud.mapOpen && !this.hud.invOpen && input.take('KeyR')) toggleAutodrive(raid);
         if (this.hud.invOpen && input.take('KeyR')) this.hud.bag.action('rotate');
         // Route guidance: G follows the next known activity, X puts the route away.
         if (input.take('KeyG')) cycleRoute(raid);

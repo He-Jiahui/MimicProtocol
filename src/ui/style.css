@@ -728,7 +728,12 @@ canvas#gpu, canvas#overlay { height: 100dvh; }
 #hubBar .hubOp { margin-top: 4px; font-size: 12px; color: #9fe8ff; }
 
 /* Keep the move/look sticks and Use in place; holster the firearm controls in the seat. */
-#hud.driving #skillBar [data-slot], #hud.driving #touchFire, #hud.driving #aimGlyph .art { visibility: hidden; }
+#navDrive { display: none; }
+#hud.driving #skillBar [data-slot] { display: none; }
+#hud.driving #navDrive { display: block; grid-column: span 3; min-height: 44px; pointer-events: auto; }
+#navDrive small { display: block; }
+#navDrive[aria-pressed=true] { border-color: var(--cyan); color: var(--cyan); }
+#hud.controlsBlocked #navDrive, #hud.driving #touchFire, #hud.driving #aimGlyph .art { visibility: hidden; }
 html:not(.touchUI) #hud.driving :is(#prompt, #scanMarkHint) { top: auto; bottom: 127px; }
 /* The counter groups five labelled cells per row; the shelf still fits at phone widths. */
 .art-stores { mask: var(--art-stores) var(--pos) / 400% 400% no-repeat; background: currentColor; }

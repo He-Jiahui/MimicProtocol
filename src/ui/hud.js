@@ -24,6 +24,8 @@ import { filterHTML, markerVisible } from './map-filters.js';
 import { hitSite, pickSite } from './map-sites.js';
 import { drawSymbol, clocksHTML, legendHTML, markerStyle, symbolHTML } from './map-symbols.js';
 import { siteTimers } from './site-timers.js';
+import { toggleAutodrive } from '../sim/vehicle-guide.js';
+import { CAR_HP } from '../sim/cars.js';
 import { commTarget, extractLabel, nextOrderSite, routeAhead, routeTargets, selectOrderRoute, updateOrderRoutes, setRoute, dropPin } from '../sim/route.js';
 import { stallView, stallPick, stallAmount, stallBorrow, stallConfirm, stallBack, closeStall, loanText, clerkClock, CLERK } from '../sim/clerk.js';
 
@@ -145,7 +147,12 @@ export class Hud {
     const touchTarget = (action, label) => `<button class="slotTrigger touchOnly" data-action="${action}" data-label="${label}"><span></span></button>`;
     const actions = { m2: ['m2', 'Skill'], s: ['dodge', 'Dodge'], r: ['ult', 'Ultimate'], scan: ['scan', 'Scan'] };
     bar.innerHTML = this.skillDefs.map((d) => `<div class="skill" data-slot="${d.slot}" data-tip="skill-${d.slot}"><span class="g">${icon(d.art)}</span><div class="cdm"></div><div class="cdt"></div><span class="k">${d.k}</span>${actions[d.slot] ? touchTarget(...actions[d.slot]) : ''}</div>`).join('')
-      + `<div class="skill potion" data-tip="skill-med"><span class="g">${icon('medkit')}</span><div class="cdm"></div><div class="cdt" id="medCount"></div><span id="medQuality"></span><span class="k">1</span>${touchTarget('quick1', 'Medkit')}</div>`;
+      + `<div class="skill potion" data-tip="skill-med"><span class="g">${icon('medkit')}</span><div class="cdm"></div><div class="cdt" id="medCount"></div><span id="medQuality"></span><span class="k">1</span>${touchTarget('quick1', 'Medkit')}</div>`
+      + `<button id="navDrive" type="button" aria-pressed="false"><span class="keyDesktop">R · </span>${t('Nav autodrive')}<small id="navDriveState"></small></button>`;
+    $('navDrive').onclick = e => {
+      if (!this.root.classList.contains('controlsBlocked')) toggleAutodrive(this.raid);
+      e.currentTarget.blur();
+    };
     this.updateTouchLabels();
     $('aimGlyph').innerHTML = icon(cls.skills[0].behavior);
     this.buildSkillTips();
@@ -155,7 +162,7 @@ export class Hud {
     this.closeModals();
   }
   updateTouchLabels() {
-    for (const button of $('skillBar').querySelectorAll('button')) {
+    for (const button of $('skillBar').querySelectorAll('button[data-action]')) {
       const slot = button.parentElement.dataset.slot;
       button.setAttribute('aria-label', t(this.skillDefs.find((d) => d.slot === slot)?.n || 'Medkit'));
       button.firstElementChild.textContent = t(button.dataset.label);
@@ -413,19 +420,24 @@ export class Hud {
     this.set('clockTime', 'text', raid.mode === 'raid' ? fmtClock(raid.clock) : t('TRAINING'));
     this.set('clockBand', 'text', raid.mode === 'raid' ? upper(BANDS[raid.band].name) : t('ANNEX'));
     this.set('nightFill', 'width', `${(raid.nl * 100).toFixed(1)}%`);
-    const hpf = clamp(p.hp / p.maxHp, 0, 1);
+    const car = raid.driving, hpf = car ? car.hp / CAR_HP : clamp(p.hp / p.maxHp, 0, 1);
+    this.set('hpCap', 'text', t(car ? 'Vehicle HP' : 'HEALTH'));
+    if (car) {
+      $('navDrive').setAttribute('aria-pressed', String(!!car.autodrive));
+      this.set('navDriveState', 'text', t(car.autodrive ? 'On' : 'Off'));
+    }
     this.set('hpFill', '--fill', `${(hpf * 100).toFixed(1)}%`);
     this.updateStatuses(raid);
     const barrier = p.barrier + p.shield;
-    this.set('hpOrb', 'class', `orb${hpf < 0.3 ? ' low' : ''}${barrier > 0 ? ' shield' : ''}`);
+    this.set('hpOrb', 'class', `orb${hpf < 0.3 ? ' low' : ''}${!car && barrier > 0 ? ' shield' : ''}`);
     this.updateResource(raid, dt);
     this.updateMedSlot();
-    this.set('hpText', 'text', `${Math.ceil(p.hp)}${barrier > 0 ? ` +${Math.ceil(barrier)}` : ''}`);
+    this.set('hpText', 'text', car ? String(Math.ceil(car.hp)) : `${Math.ceil(p.hp)}${barrier > 0 ? ` +${Math.ceil(barrier)}` : ''}`);
     this.set('medkits', 'text', '');
     this.set('creditsValue', 'text', String(p.credits));
     this.set('carryValue', 'text', String(raid.carryValue()));
     // Loaded walking speed: the pack's weight is felt on the way out (doc 61).
-    this.set('loadValue', 'text', raid.driving ? t('{speed} m/s · Car {hp} HP', { speed: Math.abs(raid.driving.speed).toFixed(1), hp: Math.ceil(raid.driving.hp) }) : t('{speed} m/s', { speed: (p.speed * p.loadMul).toFixed(1) }));
+    this.set('loadValue', 'text', t('{speed} m/s', { speed: (car ? Math.abs(car.speed) : p.speed * p.loadMul).toFixed(1) }));
     this.set('load', 'class', !raid.driving && p.loadMul < 1 ? 'slow' : '');
     this.set('levelText', 'text', String(p.level));
     this.set('xpFill', 'width', `${(clamp(p.xp / raid.xpNeed(p.level), 0, 1) * 100).toFixed(1)}%`);

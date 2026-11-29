@@ -33,7 +33,8 @@ import { crossesShelter, shelterPursuit, shelterField } from './shelter.js';
 import { flightPass, rosterStrike } from './roster.js';
 import { hunterBrain, assignRole, flierTick, FLY, CHARGE_SPEED, CHARGE_TIME } from './behave.js';
 import { LURK, SMALL, alertLurker, breakAway, fleeDisguised, frighten, helpRun, followCaller, lurkerTick, escapeLurker, streetHabit, lingerTick, soldierTick, makeSoldier, rollHabit, scanHint } from './lurkers.js';
-import { initCars, updateTraffic, shotCar, damageCar, drive, carInteract, useCar, DRIVER_FIELD } from './cars.js';
+import { guideControls } from './vehicle-guide.js';
+import { hullDistance, initCars, updateTraffic, shotCar, damageCar, drive, carInteract, useCar, DRIVER_FIELD } from './cars.js';
 import { initDoors, updateDoors, doorInteract, completeDoor, locateKeysOnScan, takeKey, breakWindow, shotWindow, PASSABLE } from './doors.js';
 import { CONTAINER_KINDS, containerPrompt, kindContents, searchNoise } from './containers.js';
 import { initComms, updateComms, commInteract, completeCommStep } from './comms.js';
@@ -972,7 +973,7 @@ export class Raid {
       // Impact: light bodies are shoved back and lose their wind-up; heavy ones barely move.
       const pl = this.player, mass = e.kind === 'slabback' || e.kind === 'brute' ? 6 : e.kind === 'buffer' ? 3 : e.kind === 'titan' || ENEMIES[e.kind].boss ? 30 : e.kind === 'lobber' ? 3 : e.kind === 'mite' ? 0.6 : e.elite ? 2.2 : e.flier ? 1.6 : 1;
       // A bumper resolves its own travel direction, wall slide and Shelter boundary.
-      if (!o.ram) {
+      if (!o.ram && !o.carBlast) {
         const kx = e.x - (o.fx ?? pl.x), kz = e.z - (o.fz ?? pl.z), kl = Math.hypot(kx, kz) || 1;
         // o.knock: a shove the attack itself adds (the Seamwright's thrust), on the same path.
         const push = (Math.min(9, 2 + (amount / e.maxHp) * 16) + (o.knock || 0)) / mass * (o.crit ? 1.4 : 1);
@@ -1097,9 +1098,18 @@ export class Raid {
     if (e.kind === 'sac' && this.boss) sacBurst(this, e);
   }
 
+  // Horizontal clearance to the exposed target. Some attacks use half the operator's
+  // radius on foot; while boarded, the edge of the car is the target instead.
+  targetClearance(x, z, radiusShare = 0.5) {
+    const p = this.player;
+    return this.driving ? hullDistance(this.driving, x, z) : dist(x, z, p.x, p.z) - p.r * radiusShare;
+  }
+
   damagePlayer(amount, sx, sz, o = {}) {
     const p = this.player;
-    if (p.dead || p.invuln || this.over) return false;
+    if (p.dead || this.over) return false;
+    if (this.driving) { damageCar(this, this.driving, amount); return false; } // no operator on-hit effects
+    if (p.invuln) return false;
     if (p.iframes > 0 && !o.unavoidable) {
       // A clean dodge: the roll took a telegraphed strike or a projectile. It gives back 40% of
       // the S cooldown still running plus the class payout; pools and fire trails never pay.
@@ -1143,7 +1153,7 @@ export class Raid {
       const p = this.player;
       this.emit({ t: 'explode', cast: o.cast, half: a.half, angle: a.angle, fy: a.fy, x, z, r, col, shake: o.shake ?? 0.2 });
       this.sfx('blast', x, z);
-      let inside = dist(p.x, p.z, x, z) <= r + p.r * 0.5;
+      let inside = this.targetClearance(x, z) <= r;
       if (inside && o.half) inside = Math.abs(angleDiff(o.angle, Math.atan2(p.z - z, p.x - x))) <= o.half;
       // A blast on one level does not reach a terrace above it or a quay below.
       if (inside && this.world.hasHeight) inside = Math.abs(this.world.floorAt(x, z) - this.bodyY(p)) <= 2;
@@ -1608,7 +1618,7 @@ export class Raid {
     const x0 = p.x, z0 = p.z;
     let walking = false, onLand = null;
     const wasDash = !!p.dash;
-    if (this.driving) drive(this, dt, input);
+    if (this.driving) drive(this, dt, this.driving.autodrive ? guideControls(this) : input);
     else if (p.air) {
       const a = p.air;
       a.speed = Math.min(a.speed + FALL_KIT.gravity * dt, a.reeled ? FALL_KIT.reelSpeed : Infinity);
@@ -2095,6 +2105,7 @@ export class Raid {
       return;
     }
     const nx = d > 0.01 ? dx / d : 1, nz = d > 0.01 ? dz / d : 0;
+    if (this.driving && p === this.player && MELEE.has(e.kind)) d = hullDistance(this.driving, e.x, e.z);
     const faceP = () => { e.face += angleDiff(e.face, Math.atan2(dz, dx)) * Math.min(1, dt * 9); };
 
     // Knockback slides the body; a stagger cancels the wind-up of anything light.
@@ -2154,7 +2165,7 @@ export class Raid {
     let victim = null, nearest = Infinity;
     const check = body => {
       if (body.dead || !this.sameLevel(e,body)) return;
-      const d = dist(e.x,e.z,body.x,body.z);
+      const d = this.driving && body === this.player ? hullDistance(this.driving, e.x, e.z) : dist(e.x,e.z,body.x,body.z);
       if (d < e.r + body.r + slack && d < nearest) { nearest = d; victim = body; }
     };
     check(this.player);
@@ -2195,7 +2206,7 @@ export class Raid {
         const front = t => Math.abs(angleDiff(e.atkAngle, Math.atan2(t.z-e.z,t.x-e.x))) < 0.9;
         this.hitPosts(e.x,e.z,r,e.dmg,front);
         const op = this.player;
-        if (dist(e.x,e.z,op.x,op.z) < r+op.r && this.sameLevel(e,op) && front(op)) this.strikeContact(e,op,e.dmg);
+        if (this.targetClearance(e.x, e.z, 1) < r && this.sameLevel(e,op) && front(op)) this.strikeContact(e,op,e.dmg);
         break;
       }
       case 'spitter': {
@@ -2216,7 +2227,7 @@ export class Raid {
         this.emit({ t: 'explode', x: e.x, z: e.z, r: 3.5, col: [1, 0.5, 0.1], shake: 0.35 });
         this.sfx('blast', e.x, e.z);
         this.hitPosts(e.x,e.z,3.5,e.dmg);
-        if (dist(e.x,e.z,this.player.x,this.player.z) < 3.5 + this.player.r && this.sameLevel(e,this.player)) this.damagePlayer(e.dmg, e.x, e.z);
+        if (this.targetClearance(e.x, e.z, 1) < 3.5 && this.sameLevel(e,this.player)) this.damagePlayer(e.dmg, e.x, e.z);
         e.noDrop = true;
         this.killEnemy(e);
         break;
@@ -2354,7 +2365,7 @@ export class Raid {
           pr.vy = (ny - pr.y) / (travel || dt); // drawn as it moves; the line of fire, not this, steers it
         } else if (H) ny = pr.y + (pr.vy || 0) * travel;
         let tWall = mine ? gunRaycast(w, pr.x, pr.z, nx, nz, pr.y, ny) : vert ? w.raycast(pr.x, pr.z, nx, nz, pr.y, ny) : w.raycast(pr.x, pr.z, nx, nz);
-        const vehicle = mine && this.mode === 'raid' && shotCar(this, pr, nx, ny, nz, tWall);
+        const vehicle = this.mode === 'raid' && shotCar(this, pr, nx, ny, nz, tWall);
         if (vehicle) tWall = vehicle.t;
         const ex = pr.x + (nx - pr.x) * tWall, ez = pr.z + (nz - pr.z) * tWall, ey = pr.y + (ny - pr.y) * tWall;
         // Height of the round at fraction t of this step, and whether that is inside a body.
@@ -2389,13 +2400,15 @@ export class Raid {
             const t = clamp(((body.x-pr.x)*sx + (body.z-pr.z)*sz)/sl2,0,1);
             if (t < first && Math.hypot(pr.x+sx*t-body.x,pr.z+sz*t-body.z) <= body.r+pr.r && inBody(body,t)) { first=t; target=body; }
           };
-          check(p); for (const gun of this.summons) if (gun.post) check(gun);
+          if (!this.driving) check(p);
+          for (const gun of this.summons) if (gun.post) check(gun);
           if (target?.post) { this.damagePost(target,pr.dmg); dead=true; }
           else if (target && this.damagePlayer(pr.dmg, pr.x, pr.z)) {
             dead = true;
             if (pr.slow) { p.slowT = Math.max(p.slowT, pr.slow); this.leech(pr.src, pr.dmg); }
           }
-          if (dead && pr.pool) this.addArea({ kind: 'pool', x: target.x, z: target.z, r: 2.1, life: 4, col: [0.5, 1, 0.2], owner: 'enemy', dps: pr.dmg * 0.45 });
+          if (vehicle && !dead) { damageCar(this, vehicle.car, pr.dmg); dead = true; this.emit({ t: 'wallhit', x: ex, z: ez, y: ey }); }
+          if (dead && pr.pool) this.addArea({ kind: 'pool', x: target?.x ?? ex, z: target?.z ?? ez, r: 2.1, life: 4, col: [0.5, 1, 0.2], owner: 'enemy', dps: pr.dmg * 0.45 });
         }
         pr.x = ex; pr.z = ez;
         if (vert) pr.y = ey;
@@ -2429,7 +2442,11 @@ export class Raid {
           if (a.onPulse) a.onPulse(a);
           if (a.owner === 'enemy') {
             this.hitPosts(a.x,a.z,a.r,a.dps*0.25);
-            if (!p.dead && dist(p.x, p.z, a.x, a.z) < a.r + p.r * 0.5 && (a.fy === undefined || Math.abs(a.fy - this.bodyY(p)) <= 1.5)) { if (this.damagePlayer(a.dps * 0.25, a.x, a.z, { area: true }) && a.venom) this.envenom(); if (a.slow) p.slowT = 0.5; }
+            if (!p.dead && this.targetClearance(a.x, a.z) < a.r && (a.fy === undefined || Math.abs(a.fy - this.bodyY(p)) <= 1.5)) {
+              const exposed = !this.driving;
+              if (this.damagePlayer(a.dps * 0.25, a.x, a.z, { area: true }) && a.venom) this.envenom();
+              if (exposed && a.slow) p.slowT = 0.5;
+            }
           } else if (a.onTick) {
             this.forRadius(a.x, a.z, a.r, (e) => { if (this.isTarget(e)) a.onTick(e); });
           }
