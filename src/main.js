@@ -4,6 +4,7 @@
 import { Renderer } from './render/gpu.js';
 import { Scene } from './render/scene.js';
 import { generateDistrict, generateWorld } from './sim/world.js';
+import { cleanItinerary } from './sim/districts.js';
 import { Raid, stepRaid } from './sim/raid.js';
 import { jumpStorey } from './sim/stacks.js';
 import { makeTutorial } from './sim/tutorial.js';
@@ -15,6 +16,7 @@ import { newProfile, loadProfile, saveProfile, applyRaidResult, syncHubTutorial,
 import { clampElevation } from './sim/gun.js';
 import { closeStall } from './sim/clerk.js';
 import { liftLabel } from './ui/loadout.js';
+import { escapeAction } from './ui/escape.js';
 import { Input } from './ui/input.js';
 import { Hud } from './ui/hud.js';
 import { Minimap } from './ui/minimap.js';
@@ -235,7 +237,9 @@ const game = {
     const p = this.profile;
     if (p.pendingLift || !hubReady(p)) { this.openHub(); return; }
     const seed = (params.has('seed') ? Number(params.get('seed')) : Date.now() ^ (p.seq++ * 7919)) >>> 0;
-    const world = generateDistrict(seed, 0, { heightTest: params.has('heighttest') });
+    // The districts named at the Threat Console; ?map= and ?far= name them for a test raid.
+    const itinerary = cleanItinerary({ first: params.get('map') ?? p.itinerary.first, far: params.get('far') ?? p.itinerary.far });
+    const world = generateDistrict(seed, 0, { heightTest: params.has('heighttest'), itinerary });
     const deployId = `d${seed.toString(36)}-${p.seq}`;
     const classId = CLASS_IDS.includes(params.get('class')) ? params.get('class') : p.classId;
     // The class tree leaves as a snapshot of the validated allocation (doc 64, Package 7).
@@ -280,6 +284,27 @@ const game = {
     $('pause').classList.toggle('hidden', !on);
     if (on) this.input.releaseLock(); else if (this.scene.cam.mode === 'shoulder') this.input.requestLock();
   },
+  // The full map and the bag are layers over the raid. Each needs the pointer free while it is
+  // up (markers are hovered and clicked), and gives the shoulder view its lock back when it
+  // goes. Escape is not a gesture a browser will lock the pointer on, so after an Escape
+  // close the lock is taken again by the next click on the scene.
+  overlayLock(open, byEscape) {
+    const input = this.input;
+    if (open) input.releaseLock();
+    else if (this.scene.cam.mode === 'shoulder') { if (byEscape) input.lockWanted = true; else input.requestLock(); }
+  },
+  toggleMap(byEscape = false) {
+    if (!this.raid) return;
+    closeStall(this.raid, 'paused');
+    this.hud.toggleMap();
+    if (!this.hud.invOpen) this.overlayLock(this.hud.mapOpen, byEscape);
+  },
+  toggleBag(byEscape = false) {
+    if (!this.raid) return;
+    closeStall(this.raid, 'paused');
+    this.hud.toggleInv();
+    this.overlayLock(this.hud.invOpen, byEscape);
+  },
   // Into the shoulder view, keep the opening the operator meant to shoot through (doc 33): the
   // pitch that lays the crosshair on the current aim, at the height it holds.
   aimPitch() {
@@ -305,11 +330,12 @@ const game = {
   tickHub(dt, aspect) {
     const raid = this.raid, scene = this.scene, input = this.input, r = this.renderer;
     const settings = !$('pause').classList.contains('hidden');
-    if (input.take('Escape')) {
-      if (settings) { this.settingsOnly = false; $('pause').classList.add('hidden'); }
-      else if (this.hubPanel === 'lift') { /* the drone lift must be answered */ }
-      else if (this.hubPanel) { if (this.hubView === 'barracks') showStation(this, 'barracks'); else closeStation(this); }
-      else this.openSettings();
+    if (input.take('Escape')) switch (escapeAction({ state: 'hub', settings, panel: this.hubPanel, view: this.hubView })) {
+      case 'closeSettings': this.settingsOnly = false; $('pause').classList.add('hidden'); break;
+      case 'barracksTree': showStation(this, 'barracks'); break;
+      case 'closeStation': closeStation(this); break;
+      case 'openSettings': this.openSettings(); break;
+      default: break;   // the drone lift must be answered
     }
     const frozen = !!this.hubPanel || settings;
     if (!frozen && input.take('KeyV')) this.toggleCamera();
@@ -356,8 +382,15 @@ const game = {
     if (this.state === 'hub' && this.raid) this.tickHub(dt, aspect);
     else if (this.state === 'raid' || this.state === 'tutorial') {
       const raid = this.raid;
-      // UI keys. With the Margin Clerk's counter open, Escape leaves the counter instead.
-      if (input.take('Escape')) { if (raid.stall && !this.paused) closeStall(raid, 'closed'); else this.setPaused(!this.paused); }
+      // UI keys. Escape takes away the layer on top: the pause sheet, the Margin Clerk's
+      // counter, the full map or the bag; with none of them open it pauses (ui/escape.js).
+      if (input.take('Escape')) switch (escapeAction({ state: this.state, paused: this.paused, stall: !!raid.stall, map: this.hud.mapOpen, bag: this.hud.invOpen })) {
+        case 'resume': this.setPaused(false); break;
+        case 'closeStall': closeStall(raid, 'closed'); break;
+        case 'closeMap': this.toggleMap(true); break;
+        case 'closeBag': this.toggleBag(true); break;
+        default: this.setPaused(true); break;
+      }
       if (raid.stall && !this.paused) this.hud.stallKeys(input);
       // Level-up and cache choices: number keys pick a card.
       const choosing = !!raid.choice;
@@ -366,13 +399,9 @@ const game = {
         if (input.take('KeyV')) this.toggleCamera();
         // Left Alt (hold) is the temporary Aim view: start it looking where the operator faces.
         if (input.take('AltLeft') && scene.cam.mode === 'top') { const f = raid.player.face; scene.cam.yaw = Math.atan2(Math.cos(f), -Math.sin(f)); scene.cam.pitch = this.aimPitch(); }
-        if (input.take('KeyM')) { closeStall(raid, 'paused'); this.hud.toggleMap(); }
+        if (input.take('KeyM')) this.toggleMap();
         if (!choosing && !this.hud.mapOpen) {
-          if (input.take('Tab')) {
-            closeStall(raid, 'paused');
-            this.hud.toggleInv();
-            if (this.hud.invOpen) input.releaseLock(); else if (scene.cam.mode === 'shoulder') input.requestLock();
-          }
+          if (input.take('Tab')) this.toggleBag();
           for (let i = 0; i < QUICK_CARGO; i++) if (input.take(`Digit${i + 2}`)) {
             const piece = raid.quickSlots()[i];
             if (!piece) break;
@@ -485,11 +514,11 @@ async function boot() {
 
   $('touchMenu').onclick = () => game.setPaused(true);
   $('touchView').onclick = () => { game.setPaused(false); game.toggleCamera(); };
-  $('touchMap').onclick = () => { game.setPaused(false); if (game.raid) closeStall(game.raid, 'paused'); game.hud.toggleMap(); };
-  $('touchInv').onclick = () => { game.setPaused(false); if (game.raid) closeStall(game.raid, 'paused'); game.hud.toggleInv(); };
-  $('openMap').onclick = () => { if (game.raid) closeStall(game.raid, 'paused'); game.hud.toggleMap(); };
-  $('closeMap').onclick = () => game.hud.toggleMap();
-  $('closeInv').onclick = () => game.hud.toggleInv();
+  $('touchMap').onclick = () => { game.setPaused(false); game.toggleMap(); };
+  $('touchInv').onclick = () => { game.setPaused(false); game.toggleBag(); };
+  $('openMap').onclick = () => game.toggleMap();
+  $('closeMap').onclick = () => game.toggleMap();
+  $('closeInv').onclick = () => game.toggleBag();
   $('resumeBtn').onclick = () => { if (game.settingsOnly) { game.settingsOnly = false; $('pause').classList.add('hidden'); } else game.setPaused(false); };
   game.loadSettings();
   $('abandonBtn').onclick = () => {

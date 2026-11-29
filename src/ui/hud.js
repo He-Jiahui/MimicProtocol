@@ -18,10 +18,10 @@ import { orderLines } from '../sim/contracts.js';
 import { BagScreen } from './bag.js';
 import { itemName, message, t, upper } from '../i18n/index.js';
 import { DISTRICTS } from '../sim/districts.js';
-import { hitSite } from './map-sites.js';
+import { hitSite, pickSite } from './map-sites.js';
 import { drawSymbol, clocksHTML, legendHTML, markerStyle, symbolHTML } from './map-symbols.js';
 import { siteTimers } from './site-timers.js';
-import { commTarget, extractLabel, routeAhead, routeTargets, setRoute } from '../sim/route.js';
+import { commTarget, extractLabel, routeAhead, routeTargets, setRoute, dropPin } from '../sim/route.js';
 import { stallView, stallPick, stallAmount, stallBorrow, stallConfirm, stallBack, closeStall, loanText, clerkClock, CLERK } from '../sim/clerk.js';
 
 function canvasPoint(canvas, clientX, clientY) {
@@ -86,6 +86,7 @@ export class Hud {
     this.bag = new BagScreen(this);
     // Route choice on the map screen: the list under the map, or a click near a marker.
     $('bigMap').addEventListener('click', (e) => this.mapPick(e));
+    $('bigMap').addEventListener('contextmenu', (e) => this.mapUnpin(e));
     $('mapRoutes').onclick = (e) => this.pickRoute(e);
     // The Margin Clerk's counter: live, never modal. Pointer, touch and keys share one handler.
     $('stall').onclick = (e) => { const b = e.target.closest('button[data-stall]'); if (b) { this.stallAct(b.dataset.stall); b.blur(); } };
@@ -283,12 +284,19 @@ export class Hud {
     this.routeShown = cur ? cur.key : '';
     const r = raid.route?.result;
     $('mapWalk').textContent = cur ? [t(cur.label), routeDistance(r), routeReason(r)].filter(Boolean).join(' · ') : '';
-    $('mapWalk').classList.toggle('blocked', !!r && (!r.ok || r.parked));
-    $('mapLegend').innerHTML = legendHTML() + `<span><i class="walk"></i>${t('Walking route')}</span><span><i></i>${t('Linked sites')}</span>`;
-    const items = this.routeList.map((o, i) => `<button data-i="${i}" class="${cur && cur.key === o.key ? 'on' : ''}"><span>${symbolHTML(markerStyle(raid, o))}${t(o.label)}${clocksHTML(siteTimers(raid, o.kind, o.id))}</span><small>${cur?.key === o.key ? routeDistance(r) : `${Math.round(Math.hypot(o.x - p.x, o.z - p.z))} m`}</small></button>`).join('');
-    $('mapRoutes').innerHTML = `<div class="rtTitle">${t('FOLLOW A ROUTE')}<span class="keyDesktop"> · ${t('G next · X clear')}</span></div>${items}<button data-i="-1" class="${cur ? '' : 'on'}">${t('No route')}</button>`;
+    // A real boolean: toggle() with undefined flips the class instead of clearing it.
+    $('mapWalk').classList.toggle('blocked', !!(r && (!r.ok || r.parked)));
+    $('mapLegend').innerHTML = legendHTML() + `<span><i class="walk"></i>${t('Walking route')}</span><span><i></i>${t('Linked sites')}</span>`
+      + `<span><i class="stair"></i>${t('Stairs or ramp')}</span><span><i class="drop"></i>${t('Drop')}</span><span><i class="tick"></i>${t('Door you have seen')}</span>`;
+    // A pin of the operator's own is listed with the rest, and carries its remove button.
+    const unpin = (o) => (o.kind === 'pin' ? `<button class="unpin" data-unpin="${o.id}" aria-label="${t('Remove pin {n}', { n: o.id })}" title="${t('Remove pin {n}', { n: o.id })}">×</button>` : '');
+    const items = this.routeList.map((o, i) => `<span class="rt"><button data-i="${i}" class="${cur && cur.key === o.key ? 'on' : ''}"><span>${symbolHTML(markerStyle(raid, o))}${t(o.label)}${clocksHTML(siteTimers(raid, o.kind, o.id))}</span><small>${cur?.key === o.key ? routeDistance(r) : `${Math.round(Math.hypot(o.x - p.x, o.z - p.z))} m`}</small></button>${unpin(o)}</span>`).join('');
+    const how = this.touchMode ? 'Tap a marker to follow it. Tap open ground to drop a pin.' : 'Click a marker to follow it. Click open ground to drop a pin; right-click a pin to remove it.';
+    $('mapRoutes').innerHTML = `<div class="rtTitle">${t('FOLLOW A ROUTE')}<span class="keyDesktop"> · ${t('G next · X clear')}</span></div><div class="rtHint">${t(how)}</div>${items}<button data-i="-1" class="${cur ? '' : 'on'}">${t('No route')}</button>`;
   }
   pickRoute(e) {
+    const gone = e.target.closest('button[data-unpin]');
+    if (gone && this.raid) { this.unpin(gone.dataset.unpin); return; }
     const b = e.target.closest('button[data-i]');
     if (!b || !this.raid) return;
     const i = Number(b.dataset.i);
@@ -296,16 +304,28 @@ export class Hud {
     this.renderRoutes();
     this.minimap.drawFull(this.big, 640, this.raid);
   }
-  // A click on the full map follows the known activity nearest to it.
+  // A click on the full map follows the marker under it; on open ground it drops a pin there
+  // and follows that (map-sites.js pickSite).
   mapPick(e) {
     if (!this.raid) return;
-    const canvas = this.big.canvas, { x, y } = canvasPoint(canvas, e.clientX, e.clientY);
+    const canvas = this.big.canvas, { x, y } = canvasPoint(canvas, e.clientX, e.clientY), S = this.raid.world.size;
     const pad = (this.touchMode ? 8 : 3) * canvas.width / canvas.clientWidth;
-    const hit = hitSite(this.minimap.fullSites, x, y, pad);
-    if (!hit) return;
-    const target = this.routeList.find((o) => o.key === (hit.kind === 'foundkey' ? hit.linkTo : hit.key));
-    if (!target) return;
-    setRoute(this.raid, target);
+    const res = pickSite(this.raid, this.minimap.fullSites, x, y, pad, (a, b) => ({ x: a / canvas.width * S, z: b / canvas.height * S }));
+    this.renderRoutes();
+    this.minimap.drawFull(this.big, 640, this.raid);
+    if (res.refused) $('mapTip').textContent = t(res.refused);
+    else if (res.target) $('mapTip').textContent = t(res.target.label);
+  }
+  // A right-click on one of the operator's pins takes it off the map.
+  mapUnpin(e) {
+    if (!this.raid || !this.mapOpen) return;
+    const canvas = this.big.canvas, { x, y } = canvasPoint(canvas, e.clientX, e.clientY);
+    const hit = hitSite(this.minimap.fullSites.filter((m) => m.kind === 'pin'), x, y, 3 * canvas.width / canvas.clientWidth);
+    if (hit) { e.preventDefault(); this.unpin(hit.id); }
+  }
+  unpin(id) {
+    dropPin(this.raid, id);
+    this.hoverKey = null; $('mapTip').textContent = '';
     this.renderRoutes();
     this.minimap.drawFull(this.big, 640, this.raid);
   }
@@ -324,7 +344,8 @@ export class Hud {
     const canvas = this.big.canvas, w = this.raid.world;
     const at = canvasPoint(canvas, e.clientX, e.clientY);
     const site = this.setMapHover(at);
-    if (site) { $('mapTip').textContent = t(site.label); return; }
+    // What the marker is, then what a click on it does.
+    if (site) { $('mapTip').textContent = `${t(site.label)} · ${t(this.touchMode ? 'tap to follow' : site.kind === 'pin' ? 'click to follow, right-click to remove' : 'click to follow')}`; return; }
     const x = at.x / canvas.width * w.size, z = at.y / canvas.height * w.size;
     const Z = ZONES[w.zoneAt(x, z)], T = TIERS[this.raid.tier];
     $('mapTip').textContent = t('{zone} {name}: health x{hp}  elite share {elite}%  loot x{loot}', {
@@ -501,6 +522,10 @@ export class Hud {
       this.minimap.hover.mini = at && Math.hypot(at.x - 104, at.y - 104) < 104 ? at : null;
       this.minimap.syncStoreys();
       this.minimap.draw(this.mini, 208, raid, raid.world.annex ? 80 : 110);
+      // What the marker under the pointer means, beside the minimap.
+      const over = this.minimap.hover.mini && hitSite(this.minimap.miniSites, at.x, at.y, 2);
+      this.set('miniTip', 'text', over ? t(over.label) : '');
+      this.set('miniTip', 'class', over ? '' : 'hidden');
       if (this.mapOpen) this.minimap.drawFull(this.big, 640, raid);
     }
 

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { generateDistrict, generateWorld, reachable, reachNear, requiredPlaces, FALLBACK, INST_FLOATS, SURF } from '../src/sim/world.js';
 import { Raid, stepRaid } from '../src/sim/raid.js';
-import { CROSSING_SECONDS, DISTRICTS, NAMES, GLOW, MARK_EVERY, BANK_WALK, districtPlan, landingFor } from '../src/sim/districts.js';
+import { CROSSING_SECONDS, DISTRICTS, NAMES, GLOW, MARK_EVERY, BANK_WALK, districtPlan, cleanItinerary, landingFor } from '../src/sim/districts.js';
 import { EXTRACT_TIME } from '../src/sim/data.js';
 import { exitInfo } from '../src/sim/jobs.js';
 import { routeTargets, setRoute, findRoute } from '../src/sim/route.js';
@@ -366,4 +366,47 @@ test('set pieces are walked with ordinary movement: Lever Walk, the survey vesse
   { const [r, q, p] = stand(1, 'steps');
     assert.ok(walkTo(r, q.head), 'to the head of the steps'); assert.equal(p.fy, 0);
     assert.ok(walkTo(r, q.quay), 'down to the quay'); assert.equal(p.fy, -2); }
+});
+
+test('a district named at the Threat Console takes its leg; the draw keeps the other, and the two always differ', () => {
+  const ids = Object.keys(DISTRICTS), legs = (plan) => plan.map((q) => q.preset);
+  for (let seed = 0; seed < 300; seed++) {
+    const base = districtPlan(seed);
+    // No choice, an empty choice and an unknown name are all the seeded itinerary.
+    for (const pick of [undefined, null, {}, { first: null, far: null }, { first: 'nowhere', far: 'toString' }]) assert.deepEqual(districtPlan(seed, pick), base);
+    for (const first of ids) {
+      const [a, b] = districtPlan(seed, { first });
+      assert.equal(a.preset, first); assert.notEqual(b.preset, first);
+      // The far bank is the drawn one; if the draw had the named district there, the banks trade.
+      assert.equal(b.preset, base[1].preset === first ? base[0].preset : base[1].preset);
+      assert.deepEqual([a.seed, b.seed], [base[0].seed, base[1].seed], 'the legs keep their seeds');
+      for (const far of ids) {
+        const plan = districtPlan(seed, { first, far });
+        assert.equal(plan.length, 2, 'still a two-district raid');
+        assert.deepEqual(legs(plan), far === first ? [a.preset, b.preset] : [first, far]);
+        assert.notEqual(plan[0].preset, plan[1].preset);
+      }
+    }
+    for (const far of ids) {
+      const [a, b] = districtPlan(seed, { far });
+      assert.equal(b.preset, far); assert.equal(a.preset, base[0].preset === far ? base[1].preset : base[0].preset);
+    }
+  }
+  assert.deepEqual(cleanItinerary({ first: 'city', far: 'city' }), { first: 'city', far: null });
+  // With nothing named the generator builds exactly the district it built before.
+  const plain = generateDistrict(2), same = generateDistrict(2, 0, { itinerary: cleanItinerary(null) });
+  assert.deepEqual([plain.preset, plain.nextDistrict], ['city', 'harbor']);
+  assert.deepEqual([same.preset, same.nextDistrict, same.seed], [plain.preset, plain.nextDistrict, plain.seed]);
+  assert.deepEqual(same.zone, plain.zone); assert.deepEqual(same.passage, plain.passage); assert.equal(same.pois.length, plain.pois.length);
+  // A named first leg deploys like any other: landing, marked terminal, crossing to the drawn far bank.
+  const yards = generateDistrict(2, 0, { itinerary: { first: 'yards' } });
+  assert.deepEqual([yards.preset, yards.nextDistrict, yards.size], ['yards', 'harbor', 500]);
+  assert.ok(yards.dispatch && yards.passage && yards.extractions[0] && yards.circleFree(yards.insertion.x, yards.insertion.z, 0.6));
+  // Both named: the crossing leads to the named far bank, which has no crossing onward.
+  const itinerary = { first: 'homes', far: 'fringe' }, r = new Raid({ seed: 2, world: generateDistrict(2, 0, { itinerary }) });
+  assert.deepEqual([r.world.preset, r.world.nextDistrict], ['homes', 'fringe']);
+  assert.ok(routeTargets(r).some((q) => q.kind === 'passage' && t(q.label).includes('Alder Spillbank')));
+  place(r, r.world.passage); r.gateCleared = true; r.crossPassage();
+  assert.deepEqual([r.districtStep, r.world.preset, r.world.nextDistrict], [1, 'fringe', undefined]);
+  assert.ok(!r.world.passage && r.world.dispatch && r.world.extractions[0]);
 });

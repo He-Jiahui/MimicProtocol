@@ -1,11 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { generateWorld } from '../src/sim/world.js';
+import { generateWorld, generateDistrict } from '../src/sim/world.js';
 import { Raid } from '../src/sim/raid.js';
 import { EVENT, updateEvents } from '../src/sim/events.js';
 import { JOB, jobOf, updateJobs, handOffVan } from '../src/sim/jobs.js';
 import { knownSites, visibleLinks } from '../src/ui/map-sites.js';
-import { extractLabel } from '../src/sim/route.js';
+import { extractLabel, routeTargets, setRoute, findRoute, placePin, dropPin, cycleRoute, updateRoute } from '../src/sim/route.js';
+import { landmarkTargets, PIN_MAX } from '../src/sim/landmarks.js';
+import { markerStyle, symbolOf, legendHTML } from '../src/ui/map-symbols.js';
 import { t, setLanguage } from '../src/i18n/index.js';
 import { siteTimers } from '../src/ui/site-timers.js';
 
@@ -137,4 +139,97 @@ test('siren grace, the last wave and sensor holds use the live phase, not elapse
   r.ops.marks.push(m); r.interactRef = m; r.interactT = 15; r.prompt = { progress: 0.75, need: 20 };
   assert.deepEqual(siteTimers(r, 'order', m.id).map((c) => [c.seconds, c.fraction]), [[5, 0.25]]);
   r.interactRef = null; assert.deepEqual(siteTimers(r, 'order', m.id), []);
+});
+
+// ---- the surveyed base map, the ways underground and the operator's own pins ----
+const ward = generateDistrict(2);   // Spindle Ward: mall towers, a station, a conduit, lifts
+const clean = (text) => typeof text === 'string' && text.trim().length > 3 && !/[{}]|undefined|NaN|\[object/.test(text);
+
+test('every marker the maps draw has a label for hover, a symbol and a legend name', () => {
+  const r = new Raid({ world: ward, seed: 2 });
+  // Reveal a spread of activities, lock leads included, and drop a pin.
+  for (const st of r.poi) st.known = true;
+  for (const poi of ward.pois) r.surveyed.add(poi.id);
+  const d = ward.doors.find((q) => q.kind === 'locked'); Object.assign(r.doors[d.id], { seen: true, lead: true });
+  for (const j of r.jobs.list) if (j.state === 'hidden') j.state = 'known';
+  assert.ok(!placePin(r, 250, 250).refused);
+  const sites = knownSites(r), kinds = new Set(sites.map((s) => s.kind)), legend = legendHTML();
+  for (const kind of ['scene', 'underground', 'lift', 'tower', 'pin', 'extract', 'passage', 'door', 'lead', 'broker']) assert.ok(kinds.has(kind), `${kind} is on the map`);
+  assert.equal(new Set(sites.map((s) => s.key)).size, sites.length, 'one key each');
+  for (const s of sites) {
+    assert.ok(clean(t(s.label)), `${s.key} has a label: ${t(s.label)}`);
+    const style = markerStyle(r, s), symbol = symbolOf(style.shape);
+    assert.ok(symbol && clean(symbol.label) && /^(#|rgb)/.test(style.color), `${s.key} has a symbol`);
+    assert.ok(legend.includes(`${t(symbol.label)}</span>`), `${style.shape} is in the legend`);
+    assert.ok(Number.isFinite(s.x) && Number.isFinite(s.z));
+  }
+  // The base map stays out of the activity list and the G cycle; it is still followable.
+  assert.ok(routeTargets(r).every((o) => !o.base) && routeTargets(r).some((o) => o.kind === 'pin'));
+  for (const s of sites.filter((q) => q.base)) assert.equal(setRoute(r, s, true)?.key, s.key, `${s.key} can be followed`);
+});
+
+test('existing ways underground, lifts and street doors are marked where they stand; none is built for the map', () => {
+  for (const [seed, names] of [[2, ['Siltline Station', 'Overflow Conduit']], [5, ['Siltline Station', 'Overflow Conduit']]]) {
+    const w = seed === 2 ? ward : generateDistrict(seed), r = new Raid({ world: w, seed }), marks = landmarkTargets(r);
+    const under = marks.filter((m) => m.kind === 'underground'), mouths = w.scenes.flatMap((s) => s.mouths || []);
+    assert.ok(mouths.length >= 2 && under.length === mouths.length, `${w.preset}: one marker a street mouth`);
+    for (const m of mouths) {
+      const mark = under.find((u) => u.x === m.x && u.z === m.z);
+      assert.ok(mark, 'a marker on the mouth itself');
+      assert.match(t(mark.label), /^(Siltline Station|Overflow Conduit): underground entrance, -\d(\.\d)? m, [A-E][1-5]$/);
+      assert.equal(w.floorAt(m.x, m.z), 0, 'at the street');
+      const walk = findRoute(r, r.player.x, r.player.z, mark);
+      assert.ok(walk.ok && walk.path.length > 1, 'and it can be walked to');
+    }
+    for (const name of names) assert.ok(under.some((u) => u.name === name), name);
+    // The scene POI that named the place is the same marker now, not a second one beside it.
+    assert.ok(!marks.some((m) => m.kind === 'scene' && names.includes(m.name)));
+    // Every other named place of the district keeps its square.
+    const named = w.pois.filter((p) => p.type === 'scene' && !(p.storey > 0) && !names.includes(p.name));
+    assert.deepEqual(marks.filter((m) => m.kind === 'scene').map((m) => m.name).sort(), named.map((p) => p.name).sort());
+    // Lift plates: only ones in the world, only where the operator could call one now.
+    for (const m of marks.filter((q) => q.kind === 'lift')) {
+      const poi = w.pois[m.id];
+      assert.equal(poi.type, 'lift'); assert.deepEqual([m.x, m.z], [poi.x, poi.z]);
+      assert.ok(poi.express ? poi.storey === 0 : poi.up && w.floorAt(poi.x, poi.z) === 0);
+      assert.match(t(m.label), poi.express ? /: express lift, street to \+\d+ m$/ : /^Lift to \+\d+ m, [A-E][1-5]$/);
+    }
+  }
+  const r = new Raid({ world: ward, seed: 2 }), marks = landmarkTargets(r);
+  assert.equal(marks.filter((m) => m.kind === 'lift' && ward.pois[m.id].express).length, ward.towers.length, 'one express plate a tower');
+  for (const tw of ward.towers) assert.ok(marks.some((m) => m.kind === 'scene' && m.name === tw.name && m.x === tw.entry.x && m.z === tw.entry.z), `${tw.name}: its street door`);
+});
+
+test('the operator pins the map: a pin snaps to open ground, is followed, listed, cycled and removed; the crossing clears them', () => {
+  const r = new Raid({ world: ward, seed: 2 }), w = r.world, tw = ward.towers[0];
+  assert.deepEqual(r.pins, []);
+  const a = placePin(r, 250.2, 250.7);
+  assert.deepEqual(r.pins, [a]); assert.equal(a.id, 1); assert.ok(w.circleFree(a.x, a.z, 0.6));
+  assert.equal(r.route.target.key, 'pin:1'); assert.ok(r.route.result.ok && r.route.result.path.length > 1);
+  assert.match(t(r.route.target.label), /^Pin 1, [A-E][1-5]$/);
+  assert.ok(r.events.some((e) => e.t === 'route' && e.target?.key === 'pin:1' && !e.quiet), 'the HUD announces the route');
+  // A pin dropped on a roof moves to the nearest open ground instead of leading nowhere.
+  const solid = { x: tw.foot[0] + 0.5, z: tw.foot[1] + 0.5 };
+  assert.notEqual(w.cell(solid.x, solid.z), 0);
+  const b = placePin(r, solid.x, solid.z);
+  assert.equal(b.id, 2); assert.ok(w.circleFree(b.x, b.z, 0.6) && Math.hypot(b.x - solid.x, b.z - solid.z) <= 10);
+  assert.equal(r.route.target.key, 'pin:2');
+  // Pins are ordinary targets: in the list, in the G cycle, kept through a route refresh.
+  assert.deepEqual(routeTargets(r).filter((o) => o.kind === 'pin').map((o) => o.key).sort(), ['pin:1', 'pin:2']);
+  const seen = new Set(); setRoute(r, null, true);
+  for (let i = 0; i < 40; i++) { const o = cycleRoute(r); if (!o) break; seen.add(o.key); }
+  assert.ok(seen.has('pin:1') && seen.has('pin:2'));
+  setRoute(r, { key: 'pin:1' }); updateRoute(r, 1); assert.equal(r.route.target.key, 'pin:1');
+  // Removing the followed pin clears the route; removing another leaves it.
+  assert.equal(dropPin(r, 2), true); assert.equal(r.route.target.key, 'pin:1'); assert.equal(dropPin(r, 2), false);
+  assert.equal(dropPin(r, 1), true); assert.equal(r.route.target, null); assert.deepEqual(r.pins, []);
+  assert.equal(setRoute(r, { key: 'pin:1' }), null, 'a removed pin cannot be followed');
+  // The lowest free number is reused, and the count is capped with a reason.
+  for (let i = 0; i < PIN_MAX; i++) assert.equal(placePin(r, 200 + i * 12, 300).id, i + 1);
+  const full = placePin(r, 260, 260);
+  assert.match(t(full.refused), /pins are placed: remove one first/); assert.equal(r.pins.length, PIN_MAX);
+  dropPin(r, 3); assert.equal(placePin(r, 260, 260).id, 3);
+  // Pins are this district's: the crossing starts the far bank with a clean map.
+  Object.assign(r.player, { x: w.passage.x, z: w.passage.z }); w.place(r.player); r.gateCleared = true; r.crossPassage();
+  assert.equal(r.districtStep, 1); assert.deepEqual(r.pins, []); assert.equal(r.route, null);
 });

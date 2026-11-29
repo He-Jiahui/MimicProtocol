@@ -5,8 +5,8 @@ import { Raid } from '../src/sim/raid.js';
 import { gearStats, packItem } from '../src/sim/loot.js';
 import { Rng } from '../src/core/rng.js';
 import * as P from '../src/sim/profile.js';
-import { bagHtml } from '../src/ui/bag.js';
-import { liftLabel, loadoutSummary } from '../src/ui/loadout.js';
+import { bagHtml, departureBagHtml } from '../src/ui/bag.js';
+import { liftLabel, loadoutSummary, departureBag } from '../src/ui/loadout.js';
 import { t, setLanguage } from '../src/i18n/index.js';
 
 const world = generateWorld(20261125);
@@ -204,4 +204,33 @@ test('both languages label field ownership, the actual loadout and its settlemen
     assert.ok(liftLabel(p) !== lift && !liftLabel(p).includes('none assigned'));
     for (const key of ['Pack returned', 'Pack kept', 'Pack lost', 'Starting pack left behind', 'Buy one', 'Take on next deployment', 'Confirm spill', 'Yours if extracted.']) assert.notEqual(t(key), key);
   } finally { setLanguage('en'); }
+});
+
+test('the DEPLOYMENT preview is the bag the raid builds at insertion, and previewing spends nothing', () => {
+  const p = veteran(2), store = storage();
+  const pockets = (bag) => bag.pockets.map((m) => m && m.quality);
+  // Issue pack and the two issued Standards.
+  let bag = departureBag(p);
+  assert.equal(bag.pack.pack, 'issue'); assert.equal(bag.pack.w * bag.pack.h, 8);
+  assert.deepEqual(pockets(bag), ['standard', 'standard', null, null, null, null, null, null]);
+  // A Patrol and two ordered Field kits at Tier II: 16 cells and four of eight pockets.
+  assert.ok(P.buyPack(p, 'patrol').ok); const pk = p.stash.find((it) => it.kind === 'pack'); assert.ok(P.choosePack(p, pk.uid).ok);
+  for (let i = 0; i < 2; i++) { assert.ok(P.buyMed(p, 'field').ok); assert.ok(P.orderMed(p, 'field', 1).ok); }
+  const before = JSON.stringify(p);
+  bag = departureBag(p);
+  const html = departureBagHtml(bag).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  assert.equal(JSON.stringify(p), before, 'a preview moves no stock');
+  assert.match(html, /RAID BACKPACK 0\/16 cells/); assert.match(html, /MEDKIT POCKETS 4\/8/); assert.match(html, /Patrol Pack · [\d.]+ kg · [\d.]+ m\/s \(\d+% of base\)/);
+  assert.match(html, /CARGO QUICK BAR/); assert.match(html, /No run items yet\. Buy from Supply Caches\./);
+  assert.equal((departureBagHtml(bag).match(/class="slot"/g) || []).length, 16);
+  assert.equal((departureBagHtml(bag).match(/class="clip"/g) || []).length, bag.quick);
+  // The raid that leaves agrees: same pack, same pockets, same weight and pace, empty cargo.
+  const r = new Raid({ world, tier: p.tier, classId: p.classId, gear: gearStats(p.equipped), training: P.deployment(p).training, ...P.raidLoadout(p) });
+  assert.equal(r.player.pack.uid, pk.uid); assert.deepEqual(r.player.inv, []);
+  assert.deepEqual(r.player.pockets.map((m) => m && m.quality), pockets(bag));
+  assert.equal(r.player.kg, bag.kg); assert.equal(r.player.loadMul, bag.loadMul); assert.ok(Math.abs(r.loadedSpeed(0) - bag.speed) < 1e-9);
+  assert.equal(r.quickSlots().length, bag.quick);
+  // A tier change that makes the pack illegal falls back to Issue in the preview as in the raid.
+  P.setTier(p, 1); bag = departureBag(p); assert.equal(bag.pack.pack, 'issue');
+  P.commitDeparture(p, store); assert.equal(p.medStock.field, undefined, 'only a departure spends the order');
 });

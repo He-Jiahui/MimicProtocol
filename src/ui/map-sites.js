@@ -1,6 +1,8 @@
-import { commTarget, routeTargets } from '../sim/route.js';
+import { commTarget, routeTargets, setRoute, placePin } from '../sim/route.js';
+import { landmarkTargets } from '../sim/landmarks.js';
 import { markerStyle, drawSymbol } from './map-symbols.js';
 import { siteTimers } from './site-timers.js';
+import { t } from '../i18n/index.js';
 
 // Followed routes and the current Command broadcast are known. No link lookup may manufacture
 // its missing endpoint. A recovered key can still identify its door until unlocked.
@@ -12,6 +14,9 @@ export function knownSites(raid) {
     const c = raid.world.containers[raid.world.doors[o.id].key];
     if (c && raid.cont[c.id].opened) sites.push({ key: `foundkey:${o.id}`, kind: 'foundkey', id: o.id, x: c.x, z: c.z, label: 'Key recovered', linkTo: o.key });
   }
+  // The surveyed base map: named places, ways underground, lifts and tower storey counts.
+  // Every marker either map draws is in this list, so each has a label to show on hover.
+  sites.push(...landmarkTargets(raid));
   return sites;
 }
 export function visibleLinks(sites, tracked, hovered) {
@@ -36,14 +41,59 @@ function place(m, placed, size, full) {
   }
 }
 const segment = (ctx, x, y, a, b) => { ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(a, b); ctx.stroke(); };
-export function drawSites(ctx, raid, X, Z, size, full, hover, scale, playerSize) {
-  const unit = full ? Math.max(1, scale * 0.87) : Math.max(0.8, scale * 0.62);
-  const marks = knownSites(raid).map((site) => {
+const siteUnit = (full, scale) => (full ? Math.max(1, scale * 0.87) : Math.max(0.8, scale * 0.62));
+// The base-map markers, drawn where they stand under the route line and the actionable pins.
+// A named place keeps its name beside it on the full map; a tower's storey count is written
+// under its mark on both maps, and follows the climb while the operator is inside.
+export function drawLandmarks(ctx, raid, X, Z, size, full, scale) {
+  const unit = siteUnit(full, scale), out = [];
+  ctx.save();
+  for (const site of landmarkTargets(raid)) {
+    const px = X(site.mx ?? site.x), py = Z(site.mz ?? site.z), tower = site.kind === 'tower', k = tower ? 0.8 : site.kind === 'lift' ? 0.72 : 0.95;
+    const m = { ...site, ...markerStyle(raid, site), unit: unit * k, radius: unit * (tower ? 9 : site.kind === 'lift' ? 5 : 6.5), px, py, x0: px, y0: py };
+    if (!full && Math.hypot(px - size / 2, py - size / 2) > size / 2 + m.radius) continue;
+    if (tower) m.py = py - 4 * unit;
+    drawSymbol(ctx, m);
+    m.py = py;
+    if (tower) {
+      const text = t(site.count);
+      ctx.font = `700 ${Math.round(10 * unit)}px ui-monospace, monospace`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      const tw = ctx.measureText(text).width + 6 * unit, ty = py + 7 * unit;
+      ctx.fillStyle = '#071116d9'; ctx.fillRect(px - tw / 2, ty - 6 * unit, tw, 12 * unit);
+      ctx.fillStyle = m.color; ctx.fillText(text, px, ty + 0.5);
+    }
+    out.push(m);
+  }
+  if (full) nameLandmarks(ctx, out, size);
+  ctx.restore();
+  return out;
+}
+// Names on the full map: each place once, beside its mark on the first side with room. A
+// name that would run over another mark or name is left to the hover label.
+function nameLandmarks(ctx, marks, size) {
+  const taken = marks.map((m) => [m.px - m.radius, m.py - m.radius, m.px + m.radius, m.py + m.radius]), named = new Set(), h = 12;
+  ctx.font = '11px ui-monospace, monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+  for (const m of marks) {
+    // A tower is named at its street door, a station at one of its mouths.
+    if (!m.name || m.kind === 'tower' || named.has(m.name)) continue;
+    const text = t(m.name), w = ctx.measureText(text).width, r = m.radius;
+    const spot = [[m.px + r + 2, m.py - h / 2], [m.px - r - 2 - w, m.py - h / 2], [m.px - w / 2, m.py + r + 1], [m.px - w / 2, m.py - r - 1 - h]]
+      .find(([x, y]) => x >= 1 && y >= 1 && x + w <= size - 1 && y + h <= size - 1 && taken.every((q) => x + w <= q[0] || x >= q[2] || y + h <= q[1] || y >= q[3]));
+    if (!spot) continue;
+    named.add(m.name); taken.push([spot[0], spot[1], spot[0] + w, spot[1] + h]);
+    ctx.strokeStyle = '#081219'; ctx.lineWidth = 3; ctx.strokeText(text, spot[0], spot[1] + h / 2);
+    ctx.fillStyle = '#e6d6ff'; ctx.fillText(text, spot[0], spot[1] + h / 2);
+  }
+}
+// reserved: base-map marks a pin should not cover (a tower's storey count).
+export function drawSites(ctx, raid, X, Z, size, full, hover, scale, playerSize, reserved = []) {
+  const unit = siteUnit(full, scale);
+  const marks = knownSites(raid).filter((site) => !site.base).map((site) => {
     const clocks = siteTimers(raid, site.kind, site.id), x0 = X(site.x), y0 = Z(site.z);
     return { ...site, ...markerStyle(raid, site), clocks, unit, radius: unit * (clocks.length ? 10 + (clocks.length - 1) * 4 + 1.5 : 8), px: x0, py: y0, x0, y0 };
   });
   const visible = marks.filter((m) => full || Math.hypot(m.px - size / 2, m.py - size / 2) < size / 2 + m.radius);
-  const placed = [{ px: X(raid.player.x), py: Z(raid.player.z), radius: playerSize }];
+  const placed = [{ px: X(raid.player.x), py: Z(raid.player.z), radius: playerSize }, ...reserved];
   // Give time-critical sites first choice of space; reserve the operator's arrow throughout.
   visible.sort((a, b) => b.clocks.length - a.clocks.length);
   for (const m of visible) { place(m, placed, size, full); placed.push(m); }
@@ -70,11 +120,22 @@ export function drawSites(ctx, raid, X, Z, size, full, hover, scale, playerSize)
   ctx.restore();
   return visible;
 }
+// The marker under a point of the canvas. An actionable pin wins over the base map under it.
 export function hitSite(marks, x, y, padding) {
   let best = null, distance = Infinity;
   for (const m of marks) {
     const d = Math.hypot(x - m.px, y - m.py);
-    if (d <= m.radius + padding && d < distance) { distance = d; best = m; }
+    if (d > m.radius + padding) continue;
+    if (!best || (!m.base && best.base) || (!m.base === !best.base && d < distance)) { distance = d; best = m; }
   }
   return best;
+}
+// A click on the full map. On a marker: follow it (a recovered key leads to its door). On
+// open ground: drop a pin there and follow that. (x, y) are canvas pixels; world maps them to
+// metres. Returns what happened, for the map screen to show.
+export function pickSite(raid, marks, x, y, padding, world) {
+  const hit = hitSite(marks, x, y, padding);
+  if (hit) return { target: setRoute(raid, { key: hit.kind === 'foundkey' ? hit.linkTo : hit.key }) };
+  const at = world(x, y), pin = placePin(raid, at.x, at.z);
+  return pin.refused ? { refused: pin.refused } : { pin, target: raid.route.target };
 }

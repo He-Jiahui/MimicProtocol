@@ -212,18 +212,121 @@ test('Armory: remove and refit a belt, updating live pockets and keeping an empt
   assert.ok(!p.stash.includes(waist));
 });
 
+test('Quartermaster: the stash stands on one side; the other side is tabs, COUNTER first, and Raid loadout is gone', () => {
+  const { game, p } = setup(); p.tutorial.done = true;
+  showStation(game, 'quartermaster');
+  const html = el.innerHTML, s = text();
+  assert.ok(/<h3>STASH<\/h3>/.test(html) && html.includes('shelfGrid'), 'the stash is the standing side');
+  assert.ok(/class="tabs" role="tablist"/.test(html) && /data-act="qmtab" data-id="counter"[^>]*>COUNTER</.test(html), 'the other side is a tab strip with COUNTER');
+  assert.ok(html.includes('class="small tab on"'), 'COUNTER is the open tab');
+  assert.ok(!s.includes('Raid loadout') && !/<h3>COUNTER<\/h3>/.test(html), 'no third column');
+  for (const act of ['pack', 'order', 'drone', 'deploy']) assert.ok(!acts().includes(act), `${act} is the Threat Console's`);
+  click('qmtab', { id: 'counter' }); assert.equal(game.qmTab, 'counter');
+  click('qmtab', { id: 'nowhere' }); assert.equal(game.qmTab, 'counter', 'an unknown tab falls back to the COUNTER');
+  // A selected stash piece is inspected and sold under the shelf, never on the shop tab.
+  const loot = p.stash.find((it) => it.kind === 'loot');
+  click('select', { uid: loot.uid });
+  assert.ok(/class="stashDetail"><div class="detail">/.test(el.innerHTML) && acts().includes('sell') && acts().includes('buymed'));
+});
+
+test('COUNTER: the Cash wares are for sale; Issue and Long-Range are listed but never sold', () => {
+  const { game, p } = setup();
+  showStation(game, 'quartermaster');
+  const buttons = (act) => [...el.innerHTML.matchAll(new RegExp(`data-act="${act}" data-id="([a-z]+)"( disabled)?`, 'g'))].map((m) => [m[1], !m[2]]);
+  // The checklist keeps the counter shut, even with training's unlimited Cash.
+  assert.ok(text().includes('Purchases open after the training checklist.'));
+  for (const act of ['buypack', 'buymed', 'buydrone']) assert.ok(buttons(act).length && buttons(act).every(([, on]) => !on), `${act} shut in training`);
+  p.tutorial.done = true; p.cash = 1000;
+  showStation(game, 'quartermaster');
+  const s = text();
+  for (const ware of ['Patrol Pack', 'Standard Medkit', 'Field Medkit', 'Trauma Medkit', 'Stabilizer Medkit', 'Courier Drone', 'Hauler Drone']) assert.ok(s.includes(ware), ware);
+  for (const price of ['160¤', '12¤', '24¤', '45¤', '75¤', '120¤', '300¤']) assert.ok(s.includes(price), price);
+  assert.ok(s.includes('Issue Field Pack') && s.includes('Free issue') && s.includes('Long-Range Pack') && s.includes('Find in Tier III and extract'));
+  assert.deepEqual(buttons('buypack'), [['patrol', false]], 'only the Patrol has a price, and it waits for Tier II');
+  assert.ok(s.includes('Unlock Tier II to buy'));
+  assert.deepEqual(buttons('buymed').map(([id]) => id), ['standard', 'field', 'trauma', 'stabilizer']);
+  assert.deepEqual(buttons('buydrone').map(([id]) => id), ['courier', 'hauler']);
+  click('buypack', { id: 'patrol' }); assert.equal(p.cash, 1000, 'a locked pack is not sold');
+  p.tierUnlocked = 2; showStation(game, 'quartermaster');
+  assert.deepEqual(buttons('buypack'), [['patrol', true]]);
+  click('buypack', { id: 'patrol' }); click('buymed', { id: 'trauma' }); click('buydrone', { id: 'courier' });
+  assert.equal(p.cash, 1000 - 160 - 45 - 120);
+  assert.equal(p.stash.filter((it) => it.kind === 'pack' && it.pack === 'patrol').length, 1);
+  assert.equal(p.pack, null, 'buying a pack does not assign it'); assert.deepEqual(p.medOrder, [], 'a bought dose is not ordered');
+  assert.equal(p.medStock.trauma, 1); assert.equal(p.drones.courier, 1);
+  click('buypack', { id: 'ranger' }); click('buypack', { id: 'issue' });
+  assert.equal(p.cash, 675); assert.ok(!p.stash.some((it) => it.pack === 'ranger'));
+});
+
 test('the counter, dispatch and walk-on lift show the same assignment; leaving the panel keeps stock untouched', () => {
   const { game, p } = setup(); p.tutorial.done = true; p.tierUnlocked = 3; p.cash = 600;
+  // Bought at the COUNTER...
   showStation(game, 'quartermaster'); assert.ok(text().includes('even on extraction'));
   click('buypack', { id: 'patrol' }); const pk = p.stash.find((it) => it.kind === 'pack');
   assert.ok(pk && !p.pack); click('buymed', { id: 'field' }); click('buymed', { id: 'field' });
-  assert.equal(p.cash, 392); assert.deepEqual(p.medOrder, []);
-  click('order', { id: 'field', i: '1' }); click('order', { id: 'field', i: '1' }); click('leave');
-  showStation(game, 'dispatch'); click('tier', { id: '2' }); showStation(game, 'quartermaster'); click('pack', { uid: pk.uid });
-  showStation(game, 'dispatch'); assert.match(text(), /Patrol Pack · 16 cells/); assert.ok(text().includes('2 issued + 2 Field paid = 4/8; 4 empty.'));
-  click('tier', { id: '1' }); assert.match(text(), /Tier I: Issue Field Pack\. Patrol stays in stash\./); click('leave');
+  assert.equal(p.cash, 392); assert.deepEqual(p.medOrder, []); click('leave');
+  // ...assigned on the Threat Console's DEPLOYMENT column, for no Cash.
+  showStation(game, 'dispatch');
+  assert.ok(text().includes('Raid loadout') && acts().includes('order') && acts().includes('pack'));
+  assert.ok(!acts().includes('buypack') && !acts().includes('buymed') && !acts().includes('buydrone'), 'the console sells nothing');
+  assert.match(text(), /Issue Field Pack · 8 cells/); assert.match(text(), /RAID BACKPACK 0\/8 cells/); assert.match(text(), /MEDKIT POCKETS 2\/8/);
+  click('order', { id: 'field', i: '1' }); click('order', { id: 'field', i: '1' });
+  assert.ok(el.innerHTML.includes(`data-act="pack" data-uid="${pk.uid}" disabled`), 'Tier I cannot take the Patrol');
+  click('tier', { id: '2' }); click('pack', { uid: pk.uid }); click('leave');
+  showStation(game, 'dispatch');
+  assert.equal(p.cash, 392); assert.match(text(), /Patrol Pack · 16 cells/); assert.ok(text().includes('2 issued + 2 Field paid = 4/8; 4 empty.'));
+  assert.match(text(), /RAID BACKPACK 0\/16 cells/); assert.match(text(), /MEDKIT POCKETS 4\/8/);
+  click('tier', { id: '1' }); assert.match(text(), /Tier I: Issue Field Pack\. Patrol stays in stash\./);
+  assert.match(text(), /RAID BACKPACK 0\/8 cells/); click('leave');
   const r = new Raid({ world: hub, mode: 'hub' }), gate = hub.pois.find((q) => q.type === 'deploy');
   Object.assign(r.player, { x: gate.x, z: gate.z }); r.deployLabel = liftLabel(p);
   assert.match(t(r.findInteract().label), /Issue Field Pack · 8 cells · Medkits 4\/8 · Drone: none assigned/);
   assert.equal(p.medStock.field, 2); assert.equal(p.medOrder.length, 2);
+});
+
+test('Threat Console: drones are assigned on DEPLOYMENT, and DEPLOY still starts the raid', () => {
+  const { game, p } = setup(); p.tutorial.done = true; p.tier = 1; p.tutorial.tierPicked = true; p.cash = 400;
+  showStation(game, 'dispatch');
+  assert.ok(text().includes('No insurance drone in stock.') && text().includes('No paid doses in stock.'));
+  assert.ok(!acts().includes('drone'));
+  assert.ok(P.buyDrone(p, 'hauler').ok); assert.ok(P.assignDrone(p, null).ok);
+  showStation(game, 'dispatch'); assert.match(text(), /Insurance drone none assigned/);
+  click('drone', { id: 'hauler' }); assert.equal(P.deployedDrone(p), 'hauler'); assert.match(text(), /Insurance drone Hauler Drone/);
+  assert.match(liftLabel(p), /Drone: Hauler Drone/);
+  click('drone', { id: '' }); assert.equal(P.deployedDrone(p), null); assert.equal(p.drones.hauler, 1, 'unassigning keeps the drone');
+  click('drone', { id: 'hauler' });
+  assert.ok(!/data-act="deploy" disabled/.test(el.innerHTML));
+  let started = 0; game.startRaid = () => { started++; };
+  click('deploy'); assert.equal(started, 1); assert.equal(game.hubPanel, null);
+});
+
+test('Threat Console: naming a district is optional, shows on the console and the lift, and never repeats a bank', () => {
+  const { game, p } = setup(); p.tutorial.done = true;
+  showStation(game, 'dispatch');
+  assert.ok(acts().includes('leg') && acts().includes('deploy')); assert.match(text(), /ITINERARY/);
+  for (const name of ['Spindle Ward', 'Lintel Courts', 'Alder Spillbank', 'Sounding Basin', 'Clinker Yards']) assert.ok(text().includes(name.toUpperCase()), name);
+  // Nothing named: the seeded draw, and the lift says only the sector.
+  assert.deepEqual(p.itinerary, { first: null, far: null });
+  assert.match(liftLabel(p), /^Meridian South Sector · Tier I · /);
+  click('leg', { id: 'first', i: 'harbor' });
+  assert.deepEqual(p.itinerary, { first: 'harbor', far: null }); assert.ok(game.saved > 0);
+  assert.match(liftLabel(p), /^Sounding Basin · Tier I · /); assert.match(text(), /Sector Sounding Basin/);
+  click('leg', { id: 'far', i: 'harbor' });
+  assert.equal(p.itinerary.far, null, 'the far bank cannot be the first district'); assert.match(text(), /must be a different district/);
+  click('leg', { id: 'far', i: 'yards' });
+  assert.match(liftLabel(p), /^Sounding Basin, then Clinker Yards · Tier I · /);
+  click('leg', { id: 'first', i: 'nowhere' }); assert.equal(p.itinerary.first, 'harbor', 'an unknown district is refused');
+  // The walk-on lift reads the same preview.
+  const r = new Raid({ world: hub, mode: 'hub' }), gate = hub.pois.find((q) => q.type === 'deploy');
+  Object.assign(r.player, { x: gate.x, z: gate.z }); r.deployLabel = liftLabel(p);
+  assert.match(t(r.findInteract().label), /^Deploy: Sounding Basin, then Clinker Yards · /);
+  // The pick is kept with the profile; a record with a bad or repeated name loads as the draw.
+  const saved = new Map(), storage = { getItem: (k) => saved.get(k) ?? null, setItem: (k, v) => saved.set(k, v), removeItem: (k) => saved.delete(k) };
+  P.saveProfile(storage, p); assert.deepEqual(P.loadProfile(storage).itinerary, { first: 'harbor', far: 'yards' });
+  P.saveProfile(storage, { ...p, itinerary: { first: 'city', far: 'city' } }); assert.deepEqual(P.loadProfile(storage).itinerary, { first: 'city', far: null });
+  const old = { ...p }; delete old.itinerary; P.saveProfile(storage, old); assert.deepEqual(P.loadProfile(storage).itinerary, { first: null, far: null });
+  // Back to the draw, one leg at a time.
+  click('leg', { id: 'first', i: '' }); assert.match(liftLabel(p), /^Meridian South Sector, then Clinker Yards · /);
+  click('leg', { id: 'far', i: '' }); assert.deepEqual(p.itinerary, { first: null, far: null });
+  assert.match(liftLabel(p), /^Meridian South Sector · /);
 });

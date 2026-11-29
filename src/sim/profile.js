@@ -13,6 +13,7 @@ import {
   APTITUDES, trainingFree, trainingAssigned, trainingStats,
 } from './progress.js';
 import { message } from '../i18n/index.js';
+import { DISTRICTS, cleanItinerary } from './districts.js';
 
 // Own storage root; never reads or writes the StormBound key (doc 13, section 6). The key
 // stays put across record versions so an old save is found and migrated, not orphaned.
@@ -27,6 +28,8 @@ export function newProfile() {
     v: PROFILE_VERSION, seq: 1,
     cash: 300, samples: 2, cores: 0,
     classId: 'rifleman', tier: 1, tierUnlocked: 1,
+    // Districts named at the Threat Console for the next raids; null leaves a leg to the seeded draw.
+    itinerary: { first: null, far: null },
     classes: cleanClasses({}),   // per-class experience, kept on death (doc 64, Package 7)
     equipped, stash: [], loadouts: [],
     pack: null,            // uid of the stash pack chosen for the next deployment; null = issue pack
@@ -61,6 +64,7 @@ function withDefaults(p) {
   for (const s of SLOTS) if (!p.equipped[s] && !(s === 'waist' && p.equipped[s] === null)) p.equipped[s] = starterItem(s);
   for (const it of p.stash) if (it.kind === 'pack' && PACKS[it.pack]) { it.w = PACKS[it.pack].w; it.h = PACKS[it.pack].h; }
   p.pack ??= null;
+  p.itinerary = cleanItinerary(p.itinerary);
   validatePackSelection(p);
   p.medStock ??= {};
   p.medOrder = readyMeds(p);
@@ -503,6 +507,17 @@ export function setTier(p, tier) {
   p.tier = tier;
   validatePackSelection(p);
   p.tutorial.tierPicked = true;
+  return { ok: true };
+}
+
+// Name the district a raid starts in ('first') or crosses to ('far'); null hands the leg back
+// to the seeded draw. The two legs are never the same district.
+export function setItinerary(p, leg, preset) {
+  if (leg !== 'first' && leg !== 'far') return { ok: false, why: 'Not in the demo' };
+  if (preset !== null && !Object.hasOwn(DISTRICTS, preset)) return { ok: false, why: 'Not in the demo' };
+  const next = { ...cleanItinerary(p.itinerary), [leg]: preset };
+  if (next.first && next.first === next.far) return { ok: false, why: 'The far bank must be a different district' };
+  p.itinerary = next;
   return { ok: true };
 }
 

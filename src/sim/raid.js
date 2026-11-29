@@ -188,6 +188,7 @@ export class Raid {
     this.poi = world.pois.map((p) => ({ used: false, progress: 0, active: false, open: true, known: p.type !== 'extract' || p.idx === 0 || this.sectorLevel(p.x, p.z) >= 2 }));
     // A Surveyed sector's fixed activities are on the map before the operator has seen them.
     this.surveyed = new Set(world.pois.filter((p) => p.dispatched || this.sectorLevel(p.x, p.z) >= 1).map((p) => p.id));
+    this.pins = [];   // the operator's own map pins (landmarks.js): this district only
     initStacks(this);
     initDoors(this);
     initCabins(this);
@@ -215,7 +216,7 @@ export class Raid {
   crossPassage() {
     const w = this.world, g = w.passage, p = this.player;
     if (!g || !this.gateCleared || this.boss?.active || dist(p.x, p.z, g.x, g.z) > g.r || !this.sameLevel(p, g)) return;
-    const next = generateDistrict(w.raidSeed, this.districtStep + 1);
+    const next = generateDistrict(w.raidSeed, this.districtStep + 1, { itinerary: w.itinerary });
     const prevJobs = this.jobs, prevEvents = this.evts, prevOrders = this.ops;
     for (const j of prevJobs.list) if (['active', 'done', 'failed'].includes(j.state)) this.priorJobs.push({ name: j.name, stars: j.stars, failed: j.state !== 'done' });
     const ver = this.doorVer;

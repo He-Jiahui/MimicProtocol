@@ -1735,6 +1735,7 @@ export function generateWorld(seed, opts = {}) {
   w.shelterX = w.pocket?.x ?? INSERT_X;
   w.raidSeed = opts.raidSeed;
   w.nextDistrict = opts.nextDistrict;
+  w.itinerary = opts.itinerary;
   genZones(w, opts.zoneSeed ?? seed);
   const net = genNetwork(w, rng.fork('net'));
   w.net = { xs: net.xs, zs: net.zs, canalX: net.canalX, railZ: net.railZ };
@@ -1823,7 +1824,8 @@ function placeDispatch(w, rng) {
 // One street plan per preset known to serve a deployment (checked by the district tests).
 export const FALLBACK = { city: 2, homes: 5, fringe: 1, harbor: 16, yards: 8 };
 export function generateDistrict(raidSeed, step = 0, opts = {}) {
-  const plan = districtPlan(raidSeed), leg = plan[step], nextDistrict = plan[step + 1]?.preset;
+  // opts.itinerary: the districts named at the Threat Console, kept on the world for the crossing.
+  const plan = districtPlan(raidSeed, opts.itinerary), leg = plan[step], nextDistrict = plan[step + 1]?.preset;
   const rng = new Rng(leg.seed).fork('landing'), pocket = landingFor(leg.seed);
   // Reject a street plan that cannot serve this deployment. Re-roll geometry, keeping
   // the itinerary, zone field and insertion pocket deterministic and independent.
