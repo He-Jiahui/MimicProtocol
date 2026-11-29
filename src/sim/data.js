@@ -181,7 +181,7 @@ export const CLASSES = {
   },
   surveyor: {
     name: 'Offset Reader', role: 'Field marking specialist', color: [0.79, 0.66, 1], css: '#c9a8ff', hp: 104, speed: 6.6, dr: 0,
-    blurb: 'Mark a hostile with seeking darts, then break the mark to stun and slow the crowd around it. Kills inside a break earn death marks; spend them to stake the pack down.', skills: SKILL_KITS.surveyor,
+    blurb: 'Mark hostiles with seeking darts. Detonate the marks to earn death marks, then plant a stake that spends them to pull and burn nearby enemies.', skills: SKILL_KITS.surveyor,
   },
 };
 export const CLASS_IDS = Object.keys(CLASSES);

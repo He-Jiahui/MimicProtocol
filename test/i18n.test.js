@@ -75,7 +75,7 @@ test('the Chinese catalogue covers static controls and gameplay descriptions', (
   keys.push(...Object.values(CLASS_RESOURCE).map(r => r.label).filter(Boolean));
   keys.push(...Object.values(ENCOUNTERS).flatMap(e => [e.name, e.opening, e.title].filter(Boolean)));
   keys.push(...Object.values(CONTRACTS).flatMap(c => [c.title, c.task]), ...Object.values(JOB_NAMES), ...Object.values(JOB_TERMS).flat());
-  // These exact Seamwright descriptions ship in English pending the translation pass.
+  // These exact Seamwright and Surveyor descriptions ship in English pending the translation pass.
   // A supplied translation must pass the normal checks; unlisted missing entries still fail.
   const pending = new Set([
     'Spend a charge to tack a trap at the cursor. After 0.8 s it fires on the hostiles inside: damage, 1.2 s of paralysis and a slow. It holds 12 s after firing, or 30 s unfired. Up to 12 traps share live lines with every trap within 20 m. Your traps leave wreckage.',
@@ -83,6 +83,9 @@ test('the Chinese catalogue covers static controls and gameplay descriptions', (
     'Traps fire 0.3 s after they land instead of 0.8 s, but hold only 6 s after firing.',
     'Spend one trap charge as you dash to gain a piece of wreckage.',
     'Instead of setting its own idle trap, your double drags a live line from the newest trap. It still copies Fuse Tack and places traps from wreckage.',
+    'Mark hostiles with seeking darts. Detonate the marks to earn death marks, then plant a stake that spends them to pull and burn nearby enemies.',
+    'Detonate each mark after 0.5 s. The 10 m blast damages, stuns and slows hostiles. Gain one death mark per explosion, plus one for each hostile killed in its break window. Each such kill takes 3 s off Datum Stake.',
+    'Plant a stake here for 15 s. It automatically spends each available death mark to tether another hostile within 40 m. Tethers draw enemies inward and burn them; stronger enemies resist the pull. A tethered death refunds its mark and triggers a break.',
   ]);
   try {
     setLanguage('zh-CN');

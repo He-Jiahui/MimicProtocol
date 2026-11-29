@@ -497,7 +497,7 @@ export class Hud {
       }
       const deg = Math.round(frac * 360);
       if (deg !== s.deg) { s.deg = deg; s.cdm.style.background = deg ? `conic-gradient(rgba(0,0,0,0.78) ${deg}deg, transparent 0)` : 'none'; }
-      const empty = (s.slot === 'm2' && ((p.classId === 'seamwright' && !p.charges) || (p.classId === 'blade' && p.momentum < raid.skillBuild.slots.m2.params.cost) || (p.classId === 'summoner' && p.reserve < raid.skillBuild.slots.m2.params.cost) || (p.classId === 'surveyor' && !p.readerMarks?.some((e) => !e.dead && e.st.offsetMark)))) || (s.slot === 'r' && ((p.classId === 'summoner' && p.radio < raid.skillBuild.slots.r.params.launch) || (p.classId === 'surveyor' && !p.deathMarks)));
+      const empty = (s.slot === 'm2' && ((p.classId === 'seamwright' && !p.charges) || (p.classId === 'blade' && p.momentum < raid.skillBuild.slots.m2.params.cost) || (p.classId === 'summoner' && p.reserve < raid.skillBuild.slots.m2.params.cost) || (p.classId === 'surveyor' && !p.readerMarks?.some((e) => !e.dead && e.st.offsetMark)))) || (s.slot === 'r' && ((p.classId === 'summoner' && p.radio < raid.skillBuild.slots.r.params.launch) || (p.classId === 'surveyor' && raid.areas.some((a) => a.kind === 'stake'))));
       s.el.classList.toggle('emptyTool', empty);
       const ready = frac === 0 && !empty;
       // A Rifleman's M2 still fires while it cools when a cell is loaded.

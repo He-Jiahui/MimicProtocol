@@ -2431,7 +2431,7 @@ export class Scene {
         this.reachRing(a.x,a.z,a.r,col,(a.armed === false ? .5 : 1.4)*fade);
         // The stake itself and one taut line to each tethered body.
         this.streak(a.x, 0, a.z, a.x, 1.4, a.z, 0.055, col, 2 * fade);
-        for (const e of a.tethers) if (!e.dead) this.streak(a.x, 1.1, a.z, e.x, (H ? raid.bodyY(e) - this.by : 0) + 1.0, e.z, 0.035, col, 1.6 * fade);
+        for (const e of a.tethers.keys()) if (!e.dead) this.streak(a.x, 1.1, a.z, e.x, (H ? raid.bodyY(e) - this.by : 0) + 1.0, e.z, 0.035, col, 1.6 * fade);
       } else if (a.kind === 'cloud') {
         const col = a.col, fade = Math.min(1, (a.life - a.t) * 2, a.t * 4);
         this.sprite(a.x,.07,a.z,a.r,col[0]*fade,col[1]*fade,col[2]*fade,FX.slick,life,a.id);
