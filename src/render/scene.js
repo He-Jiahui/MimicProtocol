@@ -2426,10 +2426,12 @@ export class Scene {
         for (let i = 0; i < 3; i++) { const an = i * 2.3 + a.id, x0 = a.x + Math.cos(an) * 0.18, z0 = a.z + Math.sin(an) * 0.18;
           this.box(x0, 0.04, z0, 0.16, 0.04, 0.09, an, P, [0.16, 0.18, 0.19], 0, ARM, BOX); }
         this.ring(a.x, a.z, a.r, col, 0.7 * fade, 0.86);
-      } else if (a.kind === 'sightpost') {
+      } else if (a.kind === 'stake') {
         const col = a.col, fade = Math.max(0, Math.min(1, a.life - a.t));
-        this.reachRing(a.x,a.z,a.r,col,1.4*fade);
+        this.reachRing(a.x,a.z,a.r,col,(a.armed === false ? .5 : 1.4)*fade);
+        // The stake itself and one taut line to each tethered body.
         this.streak(a.x, 0, a.z, a.x, 1.4, a.z, 0.055, col, 2 * fade);
+        for (const e of a.tethers) if (!e.dead) this.streak(a.x, 1.1, a.z, e.x, (H ? raid.bodyY(e) - this.by : 0) + 1.0, e.z, 0.035, col, 1.6 * fade);
       } else if (a.kind === 'cloud') {
         const col = a.col, fade = Math.min(1, (a.life - a.t) * 2, a.t * 4);
         this.sprite(a.x,.07,a.z,a.r,col[0]*fade,col[1]*fade,col[2]*fade,FX.slick,life,a.id);

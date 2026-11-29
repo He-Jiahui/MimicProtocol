@@ -470,7 +470,7 @@ export class Hud {
       }
       const deg = Math.round(frac * 360);
       if (deg !== s.deg) { s.deg = deg; s.cdm.style.background = deg ? `conic-gradient(rgba(0,0,0,0.78) ${deg}deg, transparent 0)` : 'none'; }
-      const empty = (s.slot === 'm2' && ((p.classId === 'seamwright' && !p.charges) || (p.classId === 'blade' && p.momentum < raid.skillBuild.slots.m2.params.cost) || (p.classId === 'summoner' && p.reserve < raid.skillBuild.slots.m2.params.cost))) || (s.slot === 'r' && p.classId === 'summoner' && p.radio < raid.skillBuild.slots.r.params.launch);
+      const empty = (s.slot === 'm2' && ((p.classId === 'seamwright' && !p.charges) || (p.classId === 'blade' && p.momentum < raid.skillBuild.slots.m2.params.cost) || (p.classId === 'summoner' && p.reserve < raid.skillBuild.slots.m2.params.cost) || (p.classId === 'surveyor' && !p.readerMarks?.some((e) => !e.dead && e.st.offsetMark)))) || (s.slot === 'r' && ((p.classId === 'summoner' && p.radio < raid.skillBuild.slots.r.params.launch) || (p.classId === 'surveyor' && !p.deathMarks)));
       s.el.classList.toggle('emptyTool', empty);
       const ready = frac === 0 && !empty;
       // A Rifleman's M2 still fires while it cools when a cell is loaded.
@@ -711,9 +711,9 @@ export class Hud {
       if (on) { g.fillStyle = col; g.fillRect(px, y + r + 3, 5, 5); } else { g.strokeStyle = hollow ? col : dim; g.lineWidth = 1; g.strokeRect(px + 0.5, y + r + 3.5, 4, 4); }
     };
     if (R.meter) {
-      for (let i = 0; i < R.max; i++) sq(x - 13 + i * 9, i < p[R.meter], false);
+      for (let i = 0; i < R.max; i++) sq(x - R.max * 4.5 + 0.5 + i * 9, i < p[R.meter], false);
       // Seamwright combo: a hairline under the charges that fills toward the next one.
-      if (R.combo && p.comboPoints > 0) { g.fillStyle = col; g.fillRect(x - 13, y + r + 11, 25 * Math.min(1, p.comboPoints / R.combo), 1.5); }
+      if (R.combo && p.comboPoints > 0) { g.fillStyle = col; g.fillRect(x - R.max * 4.5 + 0.5, y + r + 11, (R.max * 9 - 2) * Math.min(1, p.comboPoints / R.combo), 1.5); }
     } else if (p.classId === 'rifleman') {
       // Cells: six pips under the reticle, with a hairline for the next one.
       for (let i = 0; i < R.cells; i++) sq(x - 25 + i * 9, i < p.cells, false);
@@ -812,12 +812,13 @@ export class Hud {
           g.fillStyle = 'rgba(8,14,18,0.82)'; g.fillRect(x - width / 2, yy - 7, width, 14);
           g.fillStyle = e.kind === 'bellows' ? '#ffd09a' : '#b5e2ee'; g.fillText(label, x, yy);
         }
-        // Status pips: Suppression, Exposed, Mark, Order, Venom and bleeding.
+        // Status pips: Suppression, Exposed, Mark, Offset mark, Order, Venom and bleeding.
         const st = e.st; let px = x - 14;
         const pip = (n, col) => { for (let i = 0; i < n; i++) { g.fillStyle = col; g.fillRect(px, y + 5, 4, 4); px += 6; } };
         if (st.supp > 0) pip(st.supp, '#5cd0ff');
         if (st.exposedT > 0) pip(1, '#ff5c84');
         if (st.markT > 0) pip(1, '#ffcf4a');
+        if (st.offsetMark) pip(1, '#c9a8ff');
         if (st.venom > 0) pip(st.venom, '#8dff5a');
         if (st.plagueT > 0) pip(1, '#d966ff');
         if (st.fray) pip(1, '#ff859b');

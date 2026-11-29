@@ -180,8 +180,8 @@ export const CLASSES = {
     blurb: 'Thrust to shove hostiles back and build combo for trap charges. Tack delayed traps that link with live lines, then spend their wreckage on a double that fights and draws fire.', skills: SKILL_KITS.seamwright,
   },
   surveyor: {
-    name: 'Offset Reader', role: 'Mobile survey specialist', color: [0.79, 0.66, 1], css: '#c9a8ff', hp: 104, speed: 6.6, dr: 0,
-    blurb: 'Move between sightlines to log bearings. Spend them on a rolling volley and set up a second firing position.', skills: SKILL_KITS.surveyor,
+    name: 'Offset Reader', role: 'Field marking specialist', color: [0.79, 0.66, 1], css: '#c9a8ff', hp: 104, speed: 6.6, dr: 0,
+    blurb: 'Mark a hostile with seeking darts, then break the mark to stun and slow the crowd around it. Kills inside a break earn death marks; spend them to stake the pack down.', skills: SKILL_KITS.surveyor,
   },
 };
 export const CLASS_IDS = Object.keys(CLASSES);

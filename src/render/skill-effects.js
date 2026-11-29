@@ -171,7 +171,7 @@ export function drawCastArea(s, a, t) {
     }
   } else if (a.kind === 'trap' && a.t >= a.delay && !a.fired) {
     card(s, CAST.seal, x, 0.1, z, r * 0.76, col, 0.82 * end, f, a.id);
-  } else if (a.kind === 'sightpost') {
+  } else if (a.kind === 'stake') {
     card(s, CAST.seal, x, 0.1, z, r, col, 1.15 * end, f, a.id + t * 0.45);
     s.ring(x, z, r * 0.42, col, 1.2 * end, 0.86, 0, 0, 0, 0.94 + 0.18 * Math.sin(t * 2));
   } else if (a.kind === 'tele' && (a.cast === 'sporeFall' || a.cast === 'downburst')) {
@@ -275,7 +275,7 @@ export function drawPostCast(s, post, col, t) {
   if (age >= 0 && age < 0.22) card(s, CAST.seal, post.x, 0.1, post.z, 1.05, col, 1.55 * (1 - age / 0.22), age, post.face);
 }
 
-const straightShots = new Set(['spit', 'tox', 'indexRound', 'pin', 'stylus']);
+const straightShots = new Set(['spit', 'tox', 'pin', 'readerDart']);
 
 // Lob paths are analytic, so even a low frame rate samples the true arc. For a
 // steering shot keep a short history of OBSERVED centres, never a predicted target.
@@ -334,7 +334,7 @@ export function drawSkillShot(s, p, trails, detailed = true) {
       dy = (p.vy || 0) / len,
       dz = p.vz / len;
     const cold = p.src?.kind === 'rimepump',
-      dart = cold || p.kind === 'pin' || p.kind === 'indexRound' || p.kind === 'stylus';
+      dart = cold || p.kind === 'pin' || p.kind === 'readerDart';
     if (!dart) {
       card(s, CAST.globule, x, y, z, p.size * 0.62, col, 1.38, 0, p.id, ART.shell);
       if (!detailed) return;

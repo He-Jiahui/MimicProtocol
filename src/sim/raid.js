@@ -18,6 +18,7 @@ import { fieldIncome, tickFlight, gainReserve } from './switchyard.js';
 import { clearRoute, lobHeight } from './skill-movement.js';
 import { MEDS, ISSUED_MEDS, rollMedQuality, medSpec, medSeconds, nextMedkit, pocketCapacity, syncPockets } from './meds.js';
 import { castSkill, tickBarrage, witherCloudArea } from './skills.js';
+import { offsetDeath } from './field-skills.js';
 import { SUMMON_SHOTS, CLASS_RESOURCE, DODGE_REFUND, VENOM_DPS } from './skill-data.js';
 import { compileSkills } from './skill-build.js';
 import { raidXp, NO_TRAINING } from './progress.js';
@@ -1011,6 +1012,8 @@ export class Raid {
     e.dead = true;
     // On-kill items answer only a kill by a deliberate aimed hit (doc 59): never a tick, sentry or copy.
     if (e === this.gateGuard) { this.gateCleared = true; this.toast('Passage clear.', '#8fffb0', 'complete'); }
+    // Offset Reader: a marked, tethered or freshly broken body pays on death (field-skills.js).
+    if (e.st.offsetMark || e.readerTether || e.st.breakUntil) offsetDeath(this, e);
     const aimedKill = this.aimedBlow;
     const p = this.player, big = !!e.elite || e.kind === 'brute' || !!ENEMIES[e.kind].boss || e.kind === 'titan';
     this.emit({ t: 'kill', x: e.x, z: e.z, y: e.ay, big, elite: !!e.elite || !!ENEMIES[e.kind].boss, col: e.kind === 'spitter' ? [0.4, 1, 0.2] : e.kind === 'hollow' ? [1, 0.5, 0.1] : e.flier ? [0.75, 0.25, 1] : [1, 0.15, 0.55], body: { id: e.id, kind: e.kind, face: e.face, scale: e.scale, look: e.look, animT: e.animT, r: e.r, ay: e.ay, mode: e.mode, fy: e.fy, unmasked: e.wasDisguised, affixes: e.elite } });
@@ -2182,6 +2185,8 @@ export class Raid {
       m2: !!o.m2, aimed: o.aimed ?? true, // a deliberate aimed round unless the caller fires automatically
     };
     if (f.hold !== undefined) pr.hold = f.hold;
+    // o.home: a body the round steers toward after launch, at o.turn rad/s (Offset Reader darts).
+    if (o.home) { pr.home = o.home; pr.turn = o.turn || 6; }
     this.projectiles.push(pr);
   }
   // Lobbed projectile that lands at a point after `time` seconds.
@@ -2224,6 +2229,17 @@ export class Raid {
           const na = a + clamp(angleDiff(a, Math.atan2(p.z - pr.z, p.x - pr.x)), -pr.seek * dt, pr.seek * dt);
           pr.vx = Math.cos(na) * sp; pr.vz = Math.sin(na) * sp;
           if (w.hasHeight) pr.vy = clamp(this.bodyY(p) + 1.4 - pr.y, -3, 3) * 2;
+        }
+        if (pr.home) {
+          // A homing round turns in the plane toward its body; it flies on straight once that body
+          // is gone or no longer a valid target. Its line of fire still sets its height.
+          const e = pr.home;
+          if (!this.isTarget(e)) pr.home = null;
+          else {
+            const sp = Math.hypot(pr.vx, pr.vz), a = Math.atan2(pr.vz, pr.vx);
+            const na = a + clamp(angleDiff(a, Math.atan2(e.z - pr.z, e.x - pr.x)), -pr.turn * dt, pr.turn * dt);
+            pr.vx = Math.cos(na) * sp; pr.vz = Math.sin(na) * sp;
+          }
         }
         const travel = Math.min(dt, pr.life), nx = pr.x + pr.vx * travel, nz = pr.z + pr.vz * travel;
         // A round carries its height (doc 64 Package 8): the ground and a terrace face stop it.

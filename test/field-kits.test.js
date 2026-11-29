@@ -114,29 +114,81 @@ test('Seamwright modifications: crowded thrusts pay per body, short fuses fire e
   assert.equal(dbl.link, newest); assert.equal(walker.hp, 986, 'the dragged line cuts'); assert.equal(traps(r).filter(a => a.by === 'double').length, 0);
 });
 
-test('Offset Reader: bearings require displacement at launch; delayed volley follows the strafe but ignores human-looking bodies; echo stays at the post', () => {
+const aimAt = (aim, e) => { aim.aimX = e.x; aim.aimZ = e.z; };
+// The operator faces the cursor in play; the homing check below keeps the facing on purpose.
+const markShot = (r, aim, e, cast) => { const p = r.player; aimAt(aim, e); p.face = Math.atan2(e.z - p.z, e.x - p.x); cast('m1'); fly(r); p.face = 0; };
+
+test('Offset Reader: a dart steers onto the hostile at the cursor and marks it; one mark at a time; human-looking bodies are never locked or marked', () => {
+  const { r, p, aim, target, cast } = setup('surveyor');
+  const a = target(6, 1.5), b = target(6, -1.5);
+  aimAt(aim, a); cast('m1'); const dart = r.projectiles.at(-1);
+  assert.equal(dart.kind, 'readerDart'); assert.equal(dart.home, a); assert.equal(dart.vz, 0, 'launched along the facing');
+  fly(r); assert.equal(a.hp, 979); assert.equal(a.st.offsetMark, true); assert.equal(b.hp, 1000);
+  markShot(r, aim, b, cast); assert.equal(b.st.offsetMark, true); assert.equal(a.st.offsetMark, false); assert.deepEqual(p.readerMarks, [b]);
+  const h = setup('surveyor'), d = h.target(4, 0, 'disguised'); aimAt(h.aim, d); h.cast('m1');
+  assert.equal(h.r.projectiles.at(-1).home, undefined, 'no lock on a human-looking body');
+  fly(h.r); assert.equal(d.cover, 40); assert.ok(!d.st.offsetMark); assert.equal(h.p.readerMarks, undefined);
+});
+
+test('Offset Reader: Offset Break stuns and slows around every mark, spends them, skips human-looking bodies and refuses without a mark', () => {
+  const { r, p, aim, target, cast } = setup('surveyor', { secondIndex: 1 });
+  const a = target(6, 4), b = target(6, -4);
+  markShot(r, aim, a, cast); markShot(r, aim, b, cast); assert.deepEqual(p.readerMarks, [a, b]);
+  const near = target(6, 6), far = target(14, 0), human = target(7, 4.5, 'disguised');
+  assert.notEqual(r.castM2(aim), false);
+  for (const e of [a, b, near]) assert.deepEqual([e.stunT, e.st.slowT, !!e.st.offsetMark], [1.2, 2, false]);
+  assert.ok(!(far.stunT > 0)); assert.ok(!(human.stunT > 0)); assert.equal(human.st.slowT, 0);
+  assert.equal(a.hp, 979, 'the break itself deals no damage'); assert.deepEqual(p.readerMarks, []); assert.equal(p.cd.m2, 4);
+  p.cd.m2 = 0; assert.equal(r.castM2(aim), false); assert.equal(p.cd.m2, 0);
+});
+
+test('Offset Reader: a marked death breaks on its own; a death inside a break pays a death mark and cuts Datum Stake, never under the floor', () => {
+  const { r, p, aim, target, cast } = setup('surveyor');
+  const a = target(6, 0), n = target(7.6, 0), m = target(7, 1.6);
+  markShot(r, aim, a, cast); a.hp = 5; markShot(r, aim, a, cast);
+  assert.ok(a.dead); assert.equal(p.deathMarks, 0, 'the marked body itself died outside a break');
+  for (const e of [n, m]) assert.equal(e.stunT, 1.2);
+  r.setCd('r', 22); n.hp = 1; r.playerHit(n, 10, 'skill');
+  assert.ok(n.dead); assert.equal(p.deathMarks, 1); assert.equal(p.cd.r, 19);
+  p.cd.r = 11; m.hp = 1; r.playerHit(m, 10, 'skill'); assert.equal(p.deathMarks, 2); assert.equal(p.cd.r, 10);
+  const late = target(20, 0); late.st.breakUntil = r.time - 0.5; late.hp = 1; r.playerHit(late, 10, 'skill');
+  assert.equal(p.deathMarks, 2, 'a break window that has closed pays nothing');
+  p.deathMarks = 6; const cap = target(7, -1.6); cap.st.breakUntil = r.time + 1; cap.hp = 1; r.playerHit(cap, 10, 'skill');
+  assert.equal(p.deathMarks, 6);
+});
+
+test('Offset Reader: Datum Stake needs death marks, pulls only as many as it reaches, burns them, refunds and breaks on a tethered death, then throws the rest clear', () => {
   const { r, p, target, cast } = setup('surveyor');
-  target(4); cast('m1'); fly(r); cast('m1'); fly(r); assert.equal(p.bearings, 1);
-  p.x -= 3.1; cast('m1'); fly(r); assert.equal(p.bearings, 2);
-  cast('m2'); assert.equal(p.bearings, 0); fly(r); p.z += 3;
-  const human = target(2, 0, 'disguised'), enemy = target(5);
-  for (const t of r.timers.splice(0)) t.fn(); fly(r);
-  assert.equal(human.cover, 40); assert.equal(enemy.hp, 932);
-  cast('s'); assert.ok(p.dash.vx > 0); cast('r'); assert.equal(p.cd.r, 22);
-  const post = p.sightPost; p.z += 3; cast('m1');
-  const [direct, echo] = r.projectiles.slice(-2); assert.ok(direct.aimed && !echo.aimed);
-  assert.equal(echo.z, post.z); assert.equal(echo.vz, direct.vz);
-});
-
-test('reader tree swaps the builder condition, locks the volley origin, backs out along aim, and converges echoes on the selected point', () => {
-  const { r, p, target, cast } = setup('surveyor', { subjectLedger: 1, fixedIndex: 1, reverseScale: 1, converge: 1 });
-  const e = target(4); cast('m1'); fly(r); e.dead = true; target(4); cast('m1'); fly(r);
-  assert.equal(p.bearings, 2); const z = p.z; cast('m2'); p.z += 2;
-  for (const t of r.timers.splice(0)) t.fn(); assert.ok(r.projectiles.every(q => q.z === z));
-  cast('s'); assert.ok(p.dash.vx < 0); cast('r'); p.z -= 2; cast('m1'); assert.ok(r.projectiles.at(-1).vz < 0);
+  const out = target(30), human = target(4, -2, 'disguised');
+  p.deathMarks = 3; assert.equal(cast('r'), false, 'no hostile in reach: nothing spent'); assert.equal(p.deathMarks, 3);
+  const a = target(5), b = target(8, 3), nb = target(9, 4);
+  p.deathMarks = 0; assert.equal(cast('r'), false, 'zero death marks: no stake'); assert.equal(p.cd.r, 0);
+  p.deathMarks = 3; assert.notEqual(cast('r'), false);
+  const stake = r.areas.find((k) => k.kind === 'stake');
+  assert.equal(p.deathMarks, 0, 'three marks, three hostiles in reach'); assert.equal(p.cd.r, 22);
+  assert.deepEqual(new Set(stake.tethers), new Set([a, b, nb])); assert.ok(!out.readerTether && !human.readerTether);
+  assert.ok(a.kx < 0 && b.kz < 0, 'tethers are pulled toward the stake');
+  r.updateAreas(0.01); assert.equal(a.hp, 998); assert.equal(human.hp, human.maxHp);
+  b.hp = 1; r.updateAreas(0.25);
+  assert.ok(b.dead); assert.equal(p.deathMarks, 1, 'a tethered death refunds its mark'); assert.equal(nb.stunT, 1.2, 'and breaks around the body');
+  assert.ok(!stake.tethers.includes(b));
+  r.updateAreas(5);
+  assert.ok(!r.areas.includes(stake)); assert.ok(a.hp <= 998 - 2 - 34); assert.ok(a.kx > 0, 'thrown away from the stake');
+  assert.equal(a.readerTether, null); assert.equal(p.deathMarks, 1, 'the lift burst is not a tethered death');
   for (const id of ['seamwright', 'surveyor']) assert.ok(compileSkills(id, { gear: { cdr: 100 }, items: { coolant: 100 } }).slots.r.params.cd >= 10);
+  assert.equal(compileSkills('surveyor').slots.r.params.cd, 22);
 });
 
+test('reader modifications hold a second mark, widen the break, back the dash out along aim and reach farther with the stake', () => {
+  const { r, p, aim, target, cast } = setup('surveyor', { secondIndex: 1, wideBreak: 1, backsight: 1, longLine: 1 });
+  const k = r.skillBuild.slots; assert.deepEqual([k.m1.params.marks, k.m2.params.radius, k.r.params.seek], [2, 4.2, 16]);
+  const a = target(6, 2), b = target(6, -2), c = target(6, 0);
+  markShot(r, aim, a, cast); markShot(r, aim, b, cast); markShot(r, aim, c, cast);
+  assert.deepEqual(p.readerMarks, [b, c]); assert.equal(a.st.offsetMark, false);
+  cast('s'); assert.ok(p.dash.vx < 0);
+  const plain = setup('surveyor'); plain.cast('s'); assert.ok(plain.p.dash.vx > 0);
+  const far = target(15, 0); p.x = r.player.x; p.deathMarks = 6; cast('r'); assert.ok(far.readerTether);
+});
 
 test('every hub pattern deploys with its advertised point budget and refuses one point short', () => {
   for (const [id, { tree }] of Object.entries(FIELD_PATTERNS)) {
