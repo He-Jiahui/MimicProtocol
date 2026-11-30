@@ -4,7 +4,7 @@
 // the comparison, so touch users get it without hover. Panels that spend a resource show
 // its stock (doc 12).
 
-import { icon } from './icons.js';
+import { icon, itemArt } from './icons.js';
 import {
   CLASSES, CLASS_IDS, RARITY, SLOTS, SLOT_LABEL, SLOT_BASE, GEAR_AFFIXES, packAllowed, ZONES, enhanceCost, REROLL_CASH, REROLL_SAMPLES,
   PROCESS_SAMPLES, gearRating, ASPECTS, DRONES, CREDIT_CASH, CARRY_FREE_KG, LATENTS,
@@ -179,30 +179,20 @@ function gearInfo(it) {
   return it.slot === 'waist' ? `${info} · ${t('{count} quick pockets', { count: pocketCapacity(it.rarity) })}` : info;
 }
 
-const salvageArt = {
-  'Power Cell': 'power_cell', 'Medical Crate': 'medical_crate', 'Black-Market Chips': 'chip_stack', 'Optics Bundle': 'optics',
-  'Sensor Array': 'sensor', 'Sensor Probe': 'sensor', 'Ration Pack': 'ration', 'Sealed Data Case': 'data_case',
-  'Corporate Ledger': 'ledger', 'Intel Shard': 'intel_shard', 'Dispatch Radio': 'radio',
-};
-function shelfArt(it) {
-  if (it.kind === 'gear') return it.unid ? 'sealed_gear' : 'slot_' + it.slot;
-  if (it.kind === 'pack') return 'pack';
-  if (it.kind === 'drone') return it.unid ? 'drone_case' : 'drone_' + it.drone;
-  if (it.kind === 'med') return 'medkit';
-  return salvageArt[it.name] || 'salvage';
-}
-
 export function cell(game, it, opts = {}) {
   const p = game.profile, tips = game.hud.tips;
-  if (!it) return `<div class="cell empty">${opts.slot ? `${slotArt(opts.slot)}<span class="slotName">${upper(SLOT_LABEL[opts.slot])}</span>` : ''}</div>`;
+  // An empty worn slot is its own faded picture over its slot name.
+  if (!it) return `<div class="cell empty"${opts.slot ? ` title="${t(SLOT_LABEL[opts.slot])}"` : ''}>${opts.slot ? `${slotArt(opts.slot)}<span class="slotName">${upper(SLOT_LABEL[opts.slot])}</span>` : ''}</div>`;
   tips[`it-${it.uid}`] = itemTip(p, it, opts.equipped);
   // No upgrade arrow: a single score hides what would change (doc 26).
   const gear = it.kind === 'gear', col = itemColour(it);
+  // A sealed piece shows its own picture under a hazard corner; its label still says Sealed.
+  const sealed = (gear || it.kind === 'drone') && it.unid;
   const label = gear ? t(it.unid ? 'Sealed' : SLOT_LABEL[it.slot]) : it.kind === 'drone' && it.unid ? t('Drone case')
     : it.kind === 'med' ? `${t(MEDS[it.quality].label)} ×${itemQty(it)}`
     : it.name === 'Black-Market Chips' ? t('Chips') : itemName(it);
-  return `<button type="button" class="cell${game.hubSel === it.uid ? ' sel' : ''}" data-act="select" data-uid="${it.uid}" data-tip="it-${it.uid}" aria-label="${itemName(it)}${gear ? ` · ${t('Item Power {power}', { power: it.ilvl })}` : ''}" aria-pressed="${game.hubSel === it.uid}" style="--rar:${col}">
-    ${icon(shelfArt(it))}${it.enh && !it.unid ? `<span class="lv">+${it.enh}</span>` : ''}${it.prime && !it.unid ? '<span class="tag">P</span>' : ''}
+  return `<button type="button" class="cell${game.hubSel === it.uid ? ' sel' : ''}${sealed ? ' sealed' : ''}" data-act="select" data-uid="${it.uid}" data-tip="it-${it.uid}" aria-label="${itemName(it)}${gear ? ` · ${t('Item Power {power}', { power: it.ilvl })}` : ''}" aria-pressed="${game.hubSel === it.uid}" style="--rar:${col}">
+    ${icon(itemArt(it))}${it.enh && !it.unid ? `<span class="lv">+${it.enh}</span>` : ''}${it.prime && !it.unid ? '<span class="tag">P</span>' : ''}
     ${opts.equipped && !opts.carry && !it.starter ? `<span class="cond${wearMul(it) < 1 ? ' low' : ''}" style="--c:${condition(it)}%"></span>` : ''}
     ${opts.slot ? `<span class="slotName">${upper(SLOT_LABEL[opts.slot])}</span>` : `<span class="cellLabel">${label}</span>`}</button>`;
 }
@@ -351,7 +341,8 @@ export function nextStation(p) {
 }
 const balances = (p) => {
   const guided = hubTutorialActive(p);
-  const stock = (key, label, value) => `<span class="res stock">${icon(key)} ${t(label)} <b>${guided ? '∞' : value}</b></span>`;
+  // Each balance is its picture and its number; the name is for hover and screen readers.
+  const stock = (key, label, value) => `<span class="res stock" title="${t(label)}" aria-label="${t(label)} ${guided ? '∞' : value}">${icon(key)} <b>${guided ? '∞' : value}</b></span>`;
   const owed = p.cashOwed > 0 ? `<span class="res stock" style="color:#ff9a8f">${t('Cash owed')} <b>${p.cashOwed}</b></span>` : '';
   return stock('cash', 'Cash', p.cash) + owed + stock('sample_vial', 'Lab Samples', p.samples) + stock('boss_core', 'Boss Cores', p.cores);
 };

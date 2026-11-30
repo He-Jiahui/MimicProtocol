@@ -1,20 +1,23 @@
 // Raid bag screen (docs 38, 61): the field pack as a real grid. Mouse and touch share one
 // model: select a piece, then a cell (dragging is the same move, and a right-click or the
 // Rotate button turns it). Every change goes through the raid's bag actions; the screen
-// otherwise only reads state, and a sealed piece only ever shows its public view.
+// otherwise only reads state. A sealed piece shows its own picture (a helmet is drawn as a
+// helmet) in its quality colour; its facts and worth stay the public view.
 
 import { RARITY, ITEMS } from '../sim/data.js';
 import { publicView, worth } from '../sim/loot.js';
 import { itemColour } from '../sim/items.js';
 import { footprint, dims, occupancy, fitsAt } from '../sim/pack.js';
 import { CONTAINER_KINDS } from '../sim/containers.js';
-import { icon } from './icons.js';
+import { icon, itemArt } from './icons.js';
 import { itemName, t } from '../i18n/index.js';
 
 const $ = (id) => document.getElementById(id);
 // Gear by rarity, medkits by their quality tier; packs and the rest stay neutral.
 const colour = (v) => itemColour(v);
-const glyph = (v) => icon(v.kind === 'gear' ? 'unknown' : v.kind === 'med' ? 'medkit' : v.kind === 'pack' ? 'carry' : 'loot');
+// The piece's own picture, read from the real item: never a question mark or a crate.
+const glyph = (it) => icon(itemArt(it));
+const sealedClass = (it) => (it.kind === 'gear' || it.kind === 'drone') && it.unid ? ' sealed' : '';
 
 // What a piece shows: name, handling facts and worth. Sealed pieces show quality and Item
 // Power only (doc 63), and their worth is the public bid.
@@ -32,8 +35,9 @@ export function bagHtml(raid, sel = null, note = '', tips = {}) {
   const piece = (it, src, x, y) => {
     const F = pieceFacts(it), [w, h] = dims(it, it.at?.r || 0);
     tips[`bag-${it.uid}`] = `<div class="tipName" style="color:${F.col}">${F.name}</div><div class="tipType">${F.facts}</div><div class="tipFoot"><span></span><span>${F.value}</span></div>`;
+    // A picture on a quality-coloured plate; pieces of two or more cells keep their label.
     const label = w * h >= 2 ? `<span>${F.v.kind === 'gear' && F.v.unid ? t(RARITY[F.v.rarity].name) : F.name}</span>` : '';
-    return `<div class="piece${sel?.uid === it.uid ? ' sel' : ''}" data-uid="${it.uid}" data-src="${src}" data-tip="bag-${it.uid}" style="--rar:${F.col};--x:${x};--y:${y};--pw:${w};--ph:${h}">${glyph(F.v)}${label}</div>`;
+    return `<div class="piece${sel?.uid === it.uid ? ' sel' : ''}${sealedClass(it)}" data-uid="${it.uid}" data-src="${src}" data-tip="bag-${it.uid}" aria-label="${F.name}" style="--rar:${F.col};--x:${x};--y:${y};--pw:${w};--ph:${h}">${glyph(it)}${label}</div>`;
   };
   const cells = [];
   for (let y = 0; y < pk.h; y++) for (let x = 0; x < pk.w; x++) cells.push(`<div class="slot" data-cell="${x},${y}"></div>`);
@@ -68,7 +72,7 @@ export function bagHtml(raid, sel = null, note = '', tips = {}) {
       btn = t('TAKE');
     }
     const prize = n.container && raid.cont[n.container.id].prize === n.item.uid;
-    return `${heading}<div class="near${sel?.uid === n.item.uid ? ' sel' : ''}" data-uid="${n.item.uid}" data-src="${n.ref}" style="--rar:${F.col}"><span>${prize ? `<b class="findFlag">${t('High-value find')}</b>` : ''}${glyph(F.v)} ${F.name}<small>${F.facts}${F.value ? ' · ' + F.value : ''}</small><small class="${ok ? 'up' : 'down'}">${preview}</small></span><button class="small" data-bag="${action}" data-ref="${n.ref}" data-uid="${n.item.uid}" ${ok ? '' : 'disabled'}>${btn}</button></div>`;
+    return `${heading}<div class="near${sel?.uid === n.item.uid ? ' sel' : ''}" data-uid="${n.item.uid}" data-src="${n.ref}" style="--rar:${F.col}"><span>${prize ? `<b class="findFlag">${t('High-value find')}</b>` : ''}${glyph(n.item)} ${F.name}<small>${F.facts}${F.value ? ' · ' + F.value : ''}</small><small class="${ok ? 'up' : 'down'}">${preview}</small></span><button class="small" data-bag="${action}" data-ref="${n.ref}" data-uid="${n.item.uid}" ${ok ? '' : 'disabled'}>${btn}</button></div>`;
   }).join('') || `<div class="empty">${t('Nothing within reach. Search a container or stand by cargo on the floor.')}</div>`;
   const items = Object.entries(p.items).map(([id, n]) => `<div class="rowItem" style="border-color:${RARITY[ITEMS[id].rarity].css}"><span>${icon(id)} ${t(ITEMS[id].name)} x${n}<small>${t(ITEMS[id].desc)}</small></span></div>`).join('') || `<div class="empty">${t('No run items yet. Buy from Supply Caches.')}</div>`;
   return `<div class="bagMain">
@@ -91,7 +95,7 @@ export function departureBagHtml(bag, tips = {}) {
   const kit = (m) => {
     const F = pieceFacts(m);
     tips[`dep-${m.uid}`] = `<div class="tipName" style="color:${F.col}">${F.name}</div><div class="tipType">${F.facts}</div><div class="tipFoot"><span></span><span>${F.value}</span></div>`;
-    return `<div class="piece" data-tip="dep-${m.uid}" aria-label="${F.name}" style="--rar:${F.col};--x:0;--y:0;--pw:1;--ph:1">${glyph(F.v)}</div>`;
+    return `<div class="piece" data-tip="dep-${m.uid}" aria-label="${F.name}" style="--rar:${F.col};--x:0;--y:0;--pw:1;--ph:1">${glyph(m)}</div>`;
   };
   const load = t('{kg} kg · {speed} m/s ({pct}% of base)', { kg: bag.kg.toFixed(1), speed: bag.speed.toFixed(1), pct: Math.round(bag.loadMul * 100) });
   return `<div class="bagMain bagPreview">
