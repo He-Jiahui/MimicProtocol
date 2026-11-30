@@ -111,6 +111,7 @@ function promptFor(raid, it, live, away = false) {
   return {
     key: it.key, results: it.results, label, need: it.need, progress, ok: it.ok !== false, type: it.type, want: it.want || 0,
     uids: it.items ? it.items.map((i) => i.uid) : null, ref: it.st,
+    confirmSpill: it.type === 'swap' && it.action === 'confirm',
     mode, waiting: mine && live, reverse: mine && !live, armed,
   };
 }
