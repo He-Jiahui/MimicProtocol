@@ -116,12 +116,22 @@ test('station panels: the first-visit checklist is walked station by station, th
   showStation(game, 'barracks');
   click('class', { id: 'summoner' });
   assert.equal(p.classId, 'summoner');
-  assert.equal(nextStation(p), 'dispatch');
+  // The tier is the lift's own first step: the lift opens before it, the console never asks for it.
+  assert.equal(nextStation(p), 'elevator');
+  assert.ok(P.liftOpen(p) && !P.hubReady(p));
+  assert.ok(hubBar(game).includes('Deployment Lift: select a Threat Tier'));
   showStation(game, 'dispatch');
+  assert.ok(!acts().includes('tier') && !acts().includes('deploy'), 'the Threat Console picks no tier and sends no lift');
+  game.liftTab = 'route'; showStation(game, 'elevator');
+  assert.ok(el.innerHTML.includes('stationBox guide'), 'the lift is where the checklist points');
+  click('liftTab', { id: 'summary' });
   assert.ok(/data-act="deploy" disabled/.test(el.innerHTML), 'no deployment before a tier is chosen');
+  assert.ok(el.innerHTML.includes('data-miss="tier"') && el.innerHTML.includes('class="gapMark block"'), 'the missing tier is drawn, struck through');
+  click('liftTab', { id: 'route' });
   click('tier', { id: '1' });
   assert.ok(P.hubReady(p) && nextStation(p) === null);
-  assert.ok(/data-act="deploy" >/.test(el.innerHTML) || !/data-act="deploy" disabled/.test(el.innerHTML));
+  click('liftTab', { id: 'summary' });
+  assert.ok(!/data-act="deploy" disabled/.test(el.innerHTML) && !el.innerHTML.includes('data-miss="tier"'));
   assert.ok(hubBar(game).includes('Deployment Lift'));
   // Leaving a panel tells the hall, so the figure and the strip follow the profile.
   click('leave');
@@ -170,10 +180,12 @@ test('station panels: Relay\'s board shows what is held and offered; accept and 
   assert.equal(game.saved, 1);
   click('abandon', { id: offer.id });
   assert.ok(!p.ops.active.some((c) => c.id === offer.id));
-  // The Threat Console says what the next raid will be like and why the lair is shut.
-  showStation(game, 'dispatch');
+  // The lift's MISSIONS step says what the next raid will be like and why the lair is shut, and takes contracts too.
+  game.liftTab = 'missions'; showStation(game, 'elevator');
   s = text();
-  assert.ok(s.includes('CONTRACTS HELD') && s.includes('Old Town Unknown') && s.includes('inner seal still needs fittings'));
+  assert.ok(s.includes('OPERATIONS') && s.includes('Old Town Unknown') && s.includes('inner seal still needs fittings'));
+  assert.ok(acts().includes('accept') && acts().includes('abandon'));
+  const take = p.ops.board[0].id; click('accept', { id: take }); assert.ok(p.ops.active.some((c) => c.id === take));
   assert.ok(hubBar(game).includes('Power for the Reliquary gate · 0/3'), 'the hall\'s strip names the pinned contract');
   assert.ok(!text().includes('[object'));
 });
@@ -274,7 +286,7 @@ test('COUNTER: the Cash wares are for sale; Issue and Long-Range are listed but 
   assert.equal(p.cash, 675); assert.ok(!p.stash.some((it) => it.pack === 'ranger'));
 });
 
-test('the counter, the Armory, dispatch and the walk-on lift show the same loadout; leaving a panel keeps stock untouched', () => {
+test('the counter, the Armory, the lift and its walk-on prompt show the same loadout; leaving a panel keeps stock untouched', () => {
   const { game, p } = setup(); p.tutorial.done = true; p.tierUnlocked = 3; p.cash = 600;
   // Bought at the COUNTER, into the stash...
   showStation(game, 'quartermaster'); assert.ok(text().includes('even on extraction'));
@@ -282,47 +294,46 @@ test('the counter, the Armory, dispatch and the walk-on lift show the same loado
   assert.ok(pk && !p.bags[0]); click('buymed', { id: 'field' }); click('buymed', { id: 'field' });
   assert.equal(p.cash, 392); assert.deepEqual(p.medOrder, []); assert.equal(p.stash.filter((it) => it.kind === 'med').length, 1, 'doses of one quality stack');
   click('leave');
-  // ...the Threat Console's DEPLOYMENT column orders doses for no Cash and only shows the fitted bag.
-  showStation(game, 'dispatch');
-  assert.ok(text().includes('Raid loadout') && acts().includes('order'));
-  assert.ok(!acts().includes('pack') && !acts().includes('drone') && !acts().includes('equip'), 'bags and drones are not chosen on the console');
-  assert.ok(!acts().includes('buypack') && !acts().includes('buymed') && !acts().includes('buydrone'), 'the console sells nothing');
+  // ...the lift's BACKPACK step orders doses for no Cash, fits the bag and shows what leaves.
+  game.liftTab = 'loadout'; game.liftSub = 'pack'; showStation(game, 'elevator');
+  assert.ok(acts().includes('order') && text().includes('BAG BAR'));
   assert.match(text(), /Issue Field Pack · 64 cells/); assert.match(text(), /RAID BACKPACK 0\/64 cells/); assert.match(text(), /MEDKIT POCKETS 2\/8/);
   click('order', { id: 'field', i: '1' }); click('order', { id: 'field', i: '1' });
-  click('leave');
-  // ...and the Patrol is fitted into the bag bar at the Armory, once the selected tier allows it.
-  showStation(game, 'armory'); assert.match(text(), /BAG/); assert.match(text(), /DRONE BAY/);
+  assert.match(text(), /MEDKIT POCKETS 4\/8/);
   click('select', { uid: pk.uid });
   assert.ok(el.innerHTML.includes(`data-act="equip" data-uid="${pk.uid}" disabled`), 'Tier I cannot take the Patrol');
-  P.setTier(p, 2); showStation(game, 'armory'); click('equip', { uid: pk.uid });
-  assert.equal(p.bags[0], pk); assert.ok(!p.stash.includes(pk)); click('leave');
-  showStation(game, 'dispatch');
+  click('liftTab', { id: 'route' }); click('tier', { id: '2' });
+  click('liftTab', { id: 'loadout', i: 'pack' }); click('select', { uid: pk.uid }); click('equip', { uid: pk.uid });
+  assert.equal(p.bags[0], pk); assert.ok(!p.stash.includes(pk));
   assert.equal(p.cash, 392); assert.match(text(), /Patrol Pack · 144 cells/); assert.ok(text().includes('2 issued + 2 Field paid = 4/8; 4 empty.'));
   assert.match(text(), /RAID BACKPACK 0\/144 cells/); assert.match(text(), /MEDKIT POCKETS 4\/8/);
+  click('leave');
+  // The Armory shows the same bag bar.
+  showStation(game, 'armory'); assert.match(text(), /BAG/); assert.match(text(), /DRONE BAY/); assert.ok(el.innerHTML.includes(`data-uid="${pk.uid}"`)); click('leave');
+  game.liftTab = 'route'; showStation(game, 'elevator');
   click('tier', { id: '1' }); assert.match(text(), /Tier I: Issue Field Pack\. Patrol stays in stash\./); assert.ok(p.stash.includes(pk) && !p.bags[0]);
-  assert.match(text(), /RAID BACKPACK 0\/64 cells/); click('leave');
+  click('liftTab', { id: 'loadout', i: 'pack' }); assert.match(text(), /RAID BACKPACK 0\/64 cells/); click('leave');
   const r = new Raid({ world: hub, mode: 'hub' }), gate = hub.pois.find((q) => q.type === 'deploy');
   Object.assign(r.player, { x: gate.x, z: gate.z }); r.deployLabel = liftLabel(p);
   assert.match(t(r.findInteract().label), /Issue Field Pack · 64 cells · Medkits 4\/8 · Drone: none assigned/);
   assert.equal(P.medStock(p).field, 2); assert.equal(p.medOrder.length, 2);
 });
 
-test('Armory: a drone item is fitted in the drone bay; the console shows it and DEPLOY still starts the raid', () => {
+test('Deployment Lift: a drone item is fitted in the bay from the DRONE step, bought there too; DEPLOY on the summary starts the raid', () => {
   const { game, p } = setup(); p.tutorial.done = true; p.tier = 1; p.tutorial.tierPicked = true; p.cash = 400;
-  showStation(game, 'dispatch');
-  assert.ok(text().includes('No insurance drone in stock.') && text().includes('No paid doses in stock.'));
-  assert.ok(!acts().includes('drone'));
-  assert.ok(P.buyItem(p, 'drone', 'hauler').ok); const d = p.stash.find((it) => it.kind === 'drone');
-  showStation(game, 'dispatch'); assert.match(text(), /Insurance drone none assigned/);
-  showStation(game, 'armory'); click('select', { uid: d.uid }); assert.ok(acts().includes('equip'));
+  game.liftTab = 'loadout'; game.liftSub = 'drone'; showStation(game, 'elevator');
+  assert.ok(text().includes('No insurance drone in stock. Buy one below.') && acts().includes('buydrone'));
+  click('buydrone', { id: 'hauler' }); assert.equal(p.cash, 100); const d = p.stash.find((it) => it.kind === 'drone');
+  assert.ok(d && el.innerHTML.includes(`data-uid="${d.uid}"`), 'the bought drone is a warehouse item, listed on the step');
+  click('select', { uid: d.uid }); assert.ok(acts().includes('equip'));
   click('equip', { uid: d.uid }); assert.equal(P.deployedDrone(p), 'hauler'); assert.equal(p.bay, d);
-  assert.ok(el.innerHTML.includes(`data-uid="${d.uid}"`), 'the bay shows the fitted drone');
-  showStation(game, 'dispatch'); assert.match(text(), /Insurance drone Hauler Drone/);
+  assert.match(text(), /Bay 2x3 · returns up to 400 Credits/);
   assert.match(liftLabel(p), /Drone: Hauler Drone/);
-  showStation(game, 'armory'); click('select', { uid: d.uid }); click('unequip', { uid: d.uid });
-  assert.equal(P.deployedDrone(p), null); assert.ok(p.stash.includes(d), 'removing keeps the drone in the stash');
-  click('equip', { uid: d.uid }); click('leave');
-  showStation(game, 'dispatch');
+  click('select', { uid: d.uid }); click('unequip', { uid: d.uid });
+  assert.equal(P.deployedDrone(p), null); assert.ok(p.stash.includes(d), 'removing keeps the drone in the warehouse');
+  click('liftTab', { id: 'summary' }); assert.ok(el.innerHTML.includes('data-miss="drone"'), 'no drone in the bay is drawn as missing');
+  click('liftTab', { id: 'loadout', i: 'drone' }); click('equip', { uid: d.uid });
+  click('liftTab', { id: 'summary' }); assert.ok(!el.innerHTML.includes('data-miss="drone"'));
   assert.ok(!/data-act="deploy" disabled/.test(el.innerHTML));
   let started = 0; game.startRaid = () => { started++; };
   click('deploy'); assert.equal(started, 1); assert.equal(game.hubPanel, null);
@@ -344,21 +355,29 @@ test('warehouse: medkits show their quality colour on the shelf; the Lab opens a
   showStation(game, 'armory'); assert.ok(el.innerHTML.includes('data-uid="case1"'), 'and is fitted from the Armory shelf');
 });
 
-test('Threat Console: naming a district is optional, shows on the console and the lift, and never repeats a bank', () => {
+test('Deployment Lift: naming a district is optional, is chosen from map sheets with marks, shows on the prompt, and never repeats a bank', () => {
   const { game, p } = setup(); p.tutorial.done = true;
-  showStation(game, 'dispatch');
-  assert.ok(acts().includes('leg') && acts().includes('deploy')); assert.match(text(), /ITINERARY/);
+  game.liftTab = 'route'; showStation(game, 'elevator');
+  assert.ok(acts().includes('leg') && acts().includes('tier') && acts().includes('class')); assert.match(text(), /DEPARTURE/);
   for (const name of ['Spindle Ward', 'Lintel Courts', 'Alder Spillbank', 'Sounding Basin', 'Clinker Yards']) assert.ok(text().includes(name.toUpperCase()), name);
+  // Each pick is a drawn sheet, not a bare name: every district card carries its map.
+  for (const id of ['city', 'homes', 'fringe', 'harbor', 'yards']) assert.ok(new RegExp(`data-act="leg" data-id="first" data-i="${id}"[^>]*><svg class="mapArt"[^>]*data-district="${id}"`).test(el.innerHTML), id);
   // Nothing named: the seeded draw, and the lift says only the sector.
   assert.deepEqual(p.itinerary, { first: null, far: null });
   assert.match(liftLabel(p), /^Meridian South Sector · Tier I · /);
   click('leg', { id: 'first', i: 'harbor' });
   assert.deepEqual(p.itinerary, { first: 'harbor', far: null }); assert.ok(game.saved > 0);
-  assert.match(liftLabel(p), /^Sounding Basin · Tier I · /); assert.match(text(), /Sector Sounding Basin/);
+  assert.match(liftLabel(p), /^Sounding Basin · Tier I · /);
+  // The departure sheet now draws Sounding Basin with its marks and named places.
+  assert.ok(/<svg class="mapArt"[^>]*data-district="harbor" data-leg="first"/.test(el.innerHTML));
+  for (const mark of ['mk-insert', 'mk-terminal', 'mk-extract', 'mk-crossing']) assert.ok(el.innerHTML.includes(mark), mark);
+  for (const place of ['Gauge House', 'Lantern Apron', 'Seal Yard', 'Brine Locker', 'Keel Slip']) assert.ok(text().includes(place), place);
   click('leg', { id: 'far', i: 'harbor' });
   assert.equal(p.itinerary.far, null, 'the far bank cannot be the first district'); assert.match(text(), /must be a different district/);
   click('leg', { id: 'far', i: 'yards' });
   assert.match(liftLabel(p), /^Sounding Basin, then Clinker Yards · Tier I · /);
+  click('liftTab', { id: 'summary' }); assert.match(text(), /DEPLOYMENT · Sounding Basin, then Clinker Yards/);
+  click('liftTab', { id: 'route' });
   click('leg', { id: 'first', i: 'nowhere' }); assert.equal(p.itinerary.first, 'harbor', 'an unknown district is refused');
   // The walk-on lift reads the same preview.
   const r = new Raid({ world: hub, mode: 'hub' }), gate = hub.pois.find((q) => q.type === 'deploy');
@@ -373,4 +392,7 @@ test('Threat Console: naming a district is optional, shows on the console and th
   click('leg', { id: 'first', i: '' }); assert.match(liftLabel(p), /^Meridian South Sector, then Clinker Yards · /);
   click('leg', { id: 'far', i: '' }); assert.deepEqual(p.itinerary, { first: null, far: null });
   assert.match(liftLabel(p), /^Meridian South Sector · /);
+  // The class is picked by its icon on the same step.
+  click('class', { id: 'summoner' }); assert.equal(p.classId, 'summoner');
+  assert.ok(/class="clsPick sel"[^>]*data-id="summoner"/.test(el.innerHTML));
 });

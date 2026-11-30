@@ -843,7 +843,7 @@ html:not(.touchUI) .mission :is(#questPanel, #links, #routeChip) { position: sta
 .supplyRow { padding: 6px 0; border-bottom: 1px solid var(--edge-lo); }
 .supplyRow small { display: block; color: var(--dim); }
 .supplyRow > div { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 4px; }
-.stationBox[data-station="dispatch"] .statline span:last-child { white-space: normal; }
+.stationBox:is([data-station="dispatch"], [data-station="elevator"]) .statline span:last-child { white-space: normal; }
 /* Quartermaster: the stash stands on the left, the tab strip on the right; the selected piece
    is inspected and sold under the shelf. Threat Console: the raid loadout beside a read-only
    bag drawn as it leaves the lift. */
@@ -942,3 +942,110 @@ html:not(.touchUI) .mission :is(#questPanel, #links, #routeChip) { position: sta
 
 /* Tuning guess for the pin-route legend stroke. */
 #mapLegend i.pinWalk { border-top: 2px dotted #e2ebef; }
+
+/* ---------- Deployment Lift (ui/elevator.js) and the Threat Console record (ui/history.js) ---------- */
+/* Flat plates, segmented bars, mono readouts: four steps on a strip, never one long column. */
+.liftSteps { flex: 1 0 100%; display: flex; align-items: center; gap: 0; margin-bottom: 2px; }
+.liftStep { display: flex; align-items: center; gap: 8px; padding: 8px 14px; font: 700 12px var(--sans); letter-spacing: .16em; color: var(--dim); background: var(--plate); }
+.liftStep .no { font-family: var(--mono); color: var(--faint); border: 1px solid var(--edge); padding: 0 6px; }
+.liftStep .dot { width: 8px; height: 8px; background: var(--green); }
+.liftStep.st-gap .dot { background: var(--amber); } .liftStep.st-block .dot { background: var(--red); }
+.liftStep.on { color: #f2feff; border-color: var(--acc); box-shadow: inset 0 -3px 0 var(--acc); background: var(--plate-hi); }
+.liftStep.on .no { color: var(--acc); border-color: var(--acc); }
+.stepRule { flex: 1 1 12px; height: 1px; background: var(--edge); min-width: 8px; }
+.liftNav { flex: 1 0 100%; display: flex; justify-content: space-between; gap: 8px; }
+.seg { display: inline-flex; gap: 2px; vertical-align: middle; } .seg i { width: 9px; height: 6px; background: #ffffff14; }
+.seg i.on { background: var(--acc); } .seg.cond i.on { background: var(--green); } .seg.cond.low i.on { background: var(--red); }
+.seg.tierSeg i.on { background: var(--amber); }
+.tierCards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.tierCard { display: grid; gap: 6px; justify-items: start; padding: 9px; text-align: left; }
+.tierCard b { font-size: 14px; letter-spacing: .12em; } .tierCard small { font: 10px var(--mono); color: var(--dim); letter-spacing: 0; }
+.tierCard .tierBars { display: grid; gap: 3px; }
+.tierCard.sel { border-color: var(--amber); box-shadow: inset 0 3px 0 var(--amber); background: #ffc23d10; }
+.tierCard.locked { opacity: .42; cursor: not-allowed; }
+.clsPicks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.clsPick { display: grid; justify-items: center; gap: 3px; padding: 8px 4px; color: var(--cls); letter-spacing: .06em; }
+.clsPick .sig .art { width: 34px; height: 34px; } .clsPick b { font-size: 11px; } .clsPick small { font: 9.5px var(--mono); color: var(--dim); letter-spacing: 0; }
+.clsPick.sel { border-color: var(--cls); box-shadow: inset 0 3px 0 var(--cls); background: color-mix(in srgb, var(--cls) 10%, var(--plate)); }
+.routeScene { display: flex; align-items: stretch; gap: 8px; margin-bottom: 8px; }
+.routeSheet { flex: 1 1 0; min-width: 0; margin: 0; }
+.routeSheet figcaption { font: 600 11px var(--sans); letter-spacing: .08em; color: var(--text); margin: 4px 0; }
+.mapArt { display: block; width: 100%; height: auto; background: #081117; border: 1px solid var(--edge-lo); }
+.crossing { display: grid; align-content: center; justify-items: center; gap: 4px; width: 54px; font: 9px var(--mono); color: var(--cyan); text-align: center; }
+.crossing i { display: block; width: 2px; height: 30px; background: var(--cyan); opacity: .5; }
+.mapLegend { display: flex; flex-wrap: wrap; gap: 3px 10px; font-size: 10.5px; color: var(--dim); }
+.mapLegend span { display: inline-flex; align-items: center; gap: 4px; }
+.mapLegend b { display: inline-grid; place-items: center; width: 13px; height: 13px; font: 700 9px var(--mono); color: #061016; }
+.legendMark { width: 13px; height: 13px; }
+.mapCards { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+.mapCard { display: grid; gap: 3px; padding: 4px; text-align: left; font-size: 10px; letter-spacing: .04em; }
+.mapCard small { font: 9px var(--mono); color: var(--faint); min-height: 1em; }
+.mapCard.sel { border-color: var(--acc); box-shadow: inset 0 3px 0 var(--acc); background: var(--plate-hi); }
+.mapCard.locked { opacity: .38; }
+.liftStore { flex: 1 1 340px; } .liftKit { flex: 1.3 1 420px; min-width: 0; }
+.liftKit .tabs .tab { display: inline-flex; align-items: center; gap: 5px; color: var(--edge-hi); } .liftKit .tabs .art { width: 16px; height: 16px; }
+.liftKit p { margin: 6px 0; font-size: 12px; line-height: 1.45; color: var(--dim); }
+.liftKit .bagBar { margin-top: 4px; }
+.kitRow { display: flex; align-items: center; gap: 10px; padding: 5px 0; border-bottom: 1px solid var(--edge-lo); }
+.kitRow .cell { width: 50px; height: 50px; flex: none; } .kitRow .cell > .art { width: 28px; height: 28px; }
+.kitFacts { flex: 1; min-width: 0; display: grid; gap: 3px; } .kitFacts small { color: var(--dim); font-size: 11px; }
+.kitRow.low { box-shadow: inset 3px 0 0 var(--red); padding-left: 6px; } .kitRow.miss { opacity: .7; }
+.bayGrid { display: flex; align-items: center; gap: 10px; margin-top: 8px; } .bayGrid small { color: var(--dim); }
+.bayGrid .packGrid { --cell: 22px; }
+.liftKit .bagPreview .packGrid { --cell: 18px; --gap: 2px; } .liftKit .deployKit { margin-top: 6px; }
+.liftShop .supplyRow b { display: inline-flex; align-items: center; gap: 6px; } .liftShop .art { width: 18px; height: 18px; }
+.medOrder b .art { width: 16px; height: 16px; }
+.medPips { display: flex; flex-wrap: wrap; gap: 2px; margin-top: 3px; } .medPips i { width: 8px; height: 8px; border: 1px solid var(--rar); }
+.medPips i.on { background: var(--rar); }
+.liftSummary { flex: 1 0 100%; }
+.gapStrip { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.gapMark { position: relative; width: 52px; height: 52px; padding: 0; display: grid; place-items: center; font-size: 26px; color: var(--amber);
+  border: 1px dashed var(--amber); background: repeating-linear-gradient(135deg, #ffc23d1a 0 6px, transparent 6px 12px); }
+.gapMark .art { width: 30px; height: 30px; opacity: .55; }
+.gapMark::after { content: ""; position: absolute; inset: 6px; background: linear-gradient(to top right, transparent calc(50% - 1.5px), currentColor calc(50% - 1.5px) calc(50% + 1.5px), transparent calc(50% + 1.5px)); }
+.gapMark.block { color: var(--red); border-color: var(--red); background: repeating-linear-gradient(135deg, #ff5b4d24 0 6px, transparent 6px 12px); }
+.gapMark.ok { color: var(--green); border: 1px solid var(--green); background: #6fe08a14; } .gapMark.ok::after { display: none; }
+.manifest { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.manTile { position: relative; display: grid; grid-template-rows: auto 1fr auto; justify-items: center; gap: 6px; padding: 8px; min-height: 132px; text-align: center; }
+.manHead { font: 700 10px var(--sans); letter-spacing: .16em; color: var(--faint); }
+.manArt { display: grid; place-items: center; width: 100%; color: var(--edge-hi); } .manArt > .art, .manArt .sig .art { width: 48px; height: 48px; }
+.manVal { font: 600 13px var(--mono); color: var(--text); letter-spacing: 0; }
+.manTile.miss { border: 1px dashed var(--amber); background: repeating-linear-gradient(135deg, #ffc23d14 0 7px, transparent 7px 14px), var(--plate); }
+.manTile.miss.block { border-color: var(--red); background: repeating-linear-gradient(135deg, #ff5b4d1f 0 7px, transparent 7px 14px), var(--plate); }
+.manTile.miss .manArt { opacity: .5; }
+.manTile.miss::after { content: "✕"; position: absolute; top: 4px; right: 6px; font: 700 14px var(--mono); color: var(--amber); }
+.manTile.miss.block::after { color: var(--red); }
+.tierBadge { font: 700 34px var(--mono); color: var(--amber); border: 2px solid var(--amber); padding: 0 12px; }
+.manMaps { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; width: 100%; }
+.manPack { display: grid; place-items: center; width: calc(var(--w) * 5px); height: calc(var(--h) * 5px); border: 1px solid var(--edge-hi);
+  background: repeating-linear-gradient(90deg, #ffffff10 0 1px, transparent 1px 5px), repeating-linear-gradient(0deg, #ffffff10 0 1px, transparent 1px 5px); }
+.manPack .art { width: 22px; height: 22px; }
+.manPips { display: grid; grid-template-columns: repeat(4, 14px); gap: 3px; } .manPips i { width: 14px; height: 14px; background: var(--rar); }
+.manPips i.none { background: none; border: 1px dashed var(--faint); }
+.manKit { display: grid; grid-template-columns: repeat(3, 26px); gap: 4px; }
+.manKit span { position: relative; display: grid; place-items: center; height: 26px; border: 1px solid var(--edge-lo); }
+.manKit span::after { content: ""; position: absolute; left: 2px; bottom: 1px; height: 2px; width: calc((100% - 4px) * var(--c) / 100%); background: var(--green); }
+.manKit span.low { border-color: var(--red); } .manKit span.low::after { background: var(--red); }
+.manKit span.none { border-style: dashed; border-color: var(--amber); opacity: .6; }
+.manKit .art { width: 18px; height: 18px; }
+.manOps { display: flex; gap: 4px; } .manOps i { width: 16px; height: 22px; border: 1px solid var(--edge-hi); } .manOps i.on { background: var(--edge-hi); }
+.liftSummary .acts .deploy { width: 100%; margin-top: 12px; }
+.histList { display: grid; gap: 4px; max-height: 62vh; overflow-y: auto; }
+.histRow { display: grid; grid-template-columns: 38px minmax(0, 1fr) 26px auto; grid-template-areas: "hn ho hc hv" "hn hr hr hr"; align-items: center; gap: 2px 8px;
+  padding: 6px 8px; text-align: left; letter-spacing: 0; border-left: 3px solid var(--out); font-size: 12px; }
+.histRow .hn { grid-area: hn; } .histRow .ho { grid-area: ho; white-space: nowrap; } .histRow .hc { grid-area: hc; } .histRow .hv { grid-area: hv; white-space: nowrap; }
+.histRow .hr { grid-area: hr; color: var(--text); font-weight: 500; }
+.histRow .hn { font-family: var(--mono); color: var(--faint); } .histRow .ho { color: var(--out); font-weight: 700; font-size: 11px; letter-spacing: .08em; }
+.histRow .hc .art { width: 22px; height: 22px; } .histRow .hr b { font-family: var(--mono); color: var(--amber); margin-right: 4px; }
+.histRow .hv { font-family: var(--mono); color: var(--dim); text-align: right; }
+.histRow.sel { background: var(--plate-hi); border-color: var(--edge-hi); border-left-color: var(--out); }
+.histMaps { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-bottom: 8px; }
+.histShare { display: flex; width: 100%; margin: 4px 0 6px; } .histShare i { flex: 1; height: 6px; }
+.stationBox[data-station="dispatch"] .stCol > h3 small { color: var(--faint); font-family: var(--mono); letter-spacing: 0; }
+@media (max-width: 740px) {
+  .liftStep { padding: 8px; letter-spacing: .06em; } .stepRule { min-width: 2px; }
+  .mapCards { grid-template-columns: repeat(3, minmax(0, 1fr)); } .manifest { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .routeScene { flex-direction: column; } .crossing { width: auto; grid-auto-flow: column; } .crossing i { width: 30px; height: 2px; }
+  .histRow { grid-template-areas: "hn ho hc hc" "hn hr hr hr" "hn hv hv hv"; } .histRow .hv { text-align: left; }
+}
+.stationBox[data-station="elevator"] :is(.carrySlot, .kitRow) .cellLabel { display: none; }

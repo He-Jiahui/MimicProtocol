@@ -6,15 +6,16 @@
 
 import { icon } from './icons.js';
 import {
-  CLASSES, CLASS_IDS, RARITY, SLOTS, SLOT_LABEL, SLOT_BASE, GEAR_AFFIXES, packAllowed, tierNumeral, TIERS, ZONES, enhanceCost, REROLL_CASH, REROLL_SAMPLES,
+  CLASSES, CLASS_IDS, RARITY, SLOTS, SLOT_LABEL, SLOT_BASE, GEAR_AFFIXES, packAllowed, ZONES, enhanceCost, REROLL_CASH, REROLL_SAMPLES,
   PROCESS_SAMPLES, gearRating, ASPECTS, DRONES, CREDIT_CASH, CARRY_FREE_KG, LATENTS,
 } from '../sim/data.js';
 import { pocketCapacity, MEDS } from '../sim/meds.js';
 import { itemColour, itemQty, itemQuality } from '../sim/items.js';
 import { packAll, dims } from '../sim/pack.js';
-import { loadoutSummary, counterWares, deploymentChoices, departureBag, itineraryLabel } from './loadout.js';
-import { DISTRICTS } from '../sim/districts.js';
-import { pieceFacts, departureBagHtml } from './bag.js';
+import { loadoutSummary, counterWares } from './loadout.js';
+import { pieceFacts } from './bag.js';
+import { elevatorBody, LIFT_TABS, LIFT_SUBS } from './elevator.js';
+import { historyBody } from './history.js';
 import { slotBaseValue, gearStats, sealedBid, sealedView, issuePack, worth, condition, wearMul, repairCost } from '../sim/loot.js';
 import { compareGear } from '../sim/compare.js';
 import { itemName, t, upper } from '../i18n/index.js';
@@ -43,7 +44,7 @@ const fmtRow = (v, unit) => unit === '%' ? `${v.toFixed(1)}%` : unit === 's' ? `
 // Starting layout: four rows of five at the counter.
 export const STASH_PAGE = 20;
 // Class level and its progress (doc 64, Package 7).
-const levelText = (L) => (L.max ? t('Level {level} (max)', { level: L.level }) : t('Level {level} · {xp}/{need} XP', { level: L.level, xp: L.xp, need: L.need }));
+export const levelText = (L) => (L.max ? t('Level {level} (max)', { level: L.level }) : t('Level {level} · {xp}/{need} XP', { level: L.level, xp: L.xp, need: L.need }));
 
 // Condition and what it costs in play (doc 63): shown on the doll, in the detail panel, before
 // deployment and at debrief.
@@ -191,7 +192,7 @@ function shelfArt(it) {
   return salvageArt[it.name] || 'salvage';
 }
 
-function cell(game, it, opts = {}) {
+export function cell(game, it, opts = {}) {
   const p = game.profile, tips = game.hud.tips;
   if (!it) return `<div class="cell empty">${opts.slot ? `${slotArt(opts.slot)}<span class="slotName">${upper(SLOT_LABEL[opts.slot])}</span>` : ''}</div>`;
   tips[`it-${it.uid}`] = itemTip(p, it, opts.equipped);
@@ -208,7 +209,7 @@ function cell(game, it, opts = {}) {
 
 // The selected piece and what this station can do with it. A verb another station owns is
 // named, not offered: the Lab does not sell and the Quartermaster does not enhance.
-function detail(game, station = null) {
+export function detail(game, station = null) {
   const p = game.profile, uid = game.hubSel, verbs = station ? PANEL[station].verbs || [] : ['equip', 'enhance', 'reroll', 'repair', 'process', 'sell'];
   const can = (v) => verbs.includes(v);
   const elsewhere = (text) => `<div class="empty" style="margin-top:8px">${t(text)}</div>`;
@@ -216,8 +217,8 @@ function detail(game, station = null) {
   let it = p.stash.find((i) => i.uid === uid), equipped = false;
   if (!it) { it = [...SLOTS.map((s) => p.equipped[s]), ...p.bags, p.bay].find((i) => i && i.uid === uid); equipped = !!it; }
   if (!it) {
-    const instruction = station === 'armory' ? 'Select a piece to wear, enhance, reroll or repair it.' : station === 'lab' ? 'Select a sealed piece to process it.' : 'Select an item to inspect it.';
-    const shortcut = station === 'armory' ? 'Right-click a shelf piece to wear it.' : station === 'lab' ? 'Right-click to process it.' : 'Right-click gear to review an offer.';
+    const instruction = station === 'armory' ? 'Select a piece to wear, enhance, reroll or repair it.' : station === 'lab' ? 'Select a sealed piece to process it.' : station === 'elevator' ? 'Select a warehouse item to fit it for this deployment.' : 'Select an item to inspect it.';
+    const shortcut = station === 'armory' || station === 'elevator' ? 'Right-click a shelf piece to wear it.' : station === 'lab' ? 'Right-click to process it.' : 'Right-click gear to review an offer.';
     return `<div class="empty">${t(instruction)} <span class="keyDesktop">${t(shortcut)}</span></div>`;
   }
   if (it.kind === 'loot') return `<div class="detail"><div class="nm">${itemName(it)}</div><div class="meta">${t('Salvage')}</div><div class="acts">${can('sell') ? `<button data-act="sell" data-uid="${it.uid}">${t('SELL')} ${it.value}¤</button>` : ''}</div></div>`;
@@ -328,11 +329,14 @@ export function showLift(game, note = '') {
 // The hub is a hall the operator walks; each member of staff opens one plain panel with that
 // station's own verbs. The Armory wears, enhances, rerolls and repairs; the Lab processes
 // what is sealed; the Quartermaster buys from the stash and sells packs, doses and drones at
-// the COUNTER; the Barracks picks the class; the Threat Console sets the tier and the route,
-// assigns the raid loadout and sends the lift; Relay keeps the checklist.
+// the COUNTER; the Barracks picks the class; the Threat Console keeps the record of every
+// deployment; Relay keeps the checklist. The Deployment Lift (ui/elevator.js) is not staffed:
+// walking onto it opens every deployment step, from the tier to DEPLOY.
 const PANEL = {
   liaison: { title: 'RELAY', steps: [] },
-  dispatch: { title: 'THREAT CONSOLE', steps: ['tier'] },
+  dispatch: { title: 'THREAT CONSOLE', steps: [] },
+  // The lift fits from the warehouse as the Armory does, and repairs in place; it sells nothing.
+  elevator: { title: 'DEPLOYMENT LIFT', steps: ['tier'], verbs: ['equip', 'repair'], quick: 'equip', lists: (it) => it.kind !== 'loot' },
   // The Armory fits everything that is fitted: worn gear, bags on the bag bar, a drone in its bay.
   armory: { title: 'ARMORY', steps: ['equip', 'enhance', 'reroll'], verbs: ['equip', 'enhance', 'reroll', 'repair'], quick: 'equip', lists: (it) => ['gear', 'pack', 'drone'].includes(it.kind) && !it.unid },
   lab: { title: 'CONTAINMENT LAB', steps: ['process'], verbs: ['process'], quick: 'process', lists: (it) => (it.kind === 'gear' || it.kind === 'drone') && it.unid },
@@ -374,13 +378,13 @@ function contractRow(p, c, held) {
     <div class="op">${held ? `${c.have}/${c.need}` : ''}<small>${rewardParts(c, p.tier).map((x) => t(x)).join(' · ')}</small>
       ${c.pinned ? `<small>${t('pinned by Command')}</small>` : held ? `<button class="small" data-act="abandon" data-id="${c.id}">${t('ABANDON')}</button>` : `<button class="small primary" data-act="accept" data-id="${c.id}" ${heldCount(p) >= OPS.HOLD ? 'disabled' : ''}>${t('ACCEPT')}</button>`}</div></div>`;
 }
-function operationsBoard(p) {
+export function operationsBoard(p) {
   const O = ensureOps(p);
   return `${O.active.map((c) => contractRow(p, c, true)).join('') || `<div class="empty">${t('No contract held.')}</div>`}
     <h3 class="sub">${t('OFFERED')} <small style="letter-spacing:0;color:var(--dim)">${t('{held} of {max} held · redrawn after each raid', { held: heldCount(p), max: OPS.HOLD })}</small></h3>
     ${O.board.map((c) => contractRow(p, c, false)).join('') || `<div class="empty">${t('Nothing more to offer until the next raid.')}</div>`}`;
 }
-function sectorList(p) {
+export function sectorList(p) {
   const O = ensureOps(p);
   return `${sectorEffects(p).map((S) => `<div class="sector l${S.level}"><div class="sh"><b><span class="pips">${[1, 2, 3].map((k) => `<i class="${S.level >= k ? 'on' : ''}"></i>`).join('')}</span>${t(S.name)}</b><span class="lv">${t(S.intel)}</span></div>
       ${S.effects.map((e) => `<small>${t(e)}</small>`).join('') || `<small>${t('Zone colours only. A Survey contract starts here.')}</small>`}</div>`).join('')}
@@ -456,35 +460,13 @@ function stationBody(game, id) {
         ${c.skills.map((s) => `<div class="statline"><span><b>${s.key}</b> ${t(s.name)}</span><span>${s.params.cd ? t('{seconds}s', { seconds: s.params.cd }) : ''}</span></div>`).join('')}
         ${barracksSummary(p)}<div class="acts"><button data-act="training">${t('REPLAY TRAINING')}</button></div>`) + col('SERVICE RECORD', servicePanel(p), 'narrow');
     }
-    case 'dispatch': {
-      const ready = hubReady(p), load = loadoutSummary(p);
-      const tiers = [1, 2, 3].map((tier) => {
-        const T = TIERS[tier], locked = tier > p.tierUnlocked;
-        return `<div class="tier${p.tier === tier && p.tutorial.tierPicked ? ' sel' : ''}${locked ? ' locked' : ''}" data-act="tier" data-id="${tier}"><span>${t('TIER {tier}', { tier: tierNumeral(tier) })} ${locked ? '🔒' : ''}</span><small>${t('hp x{hp} · dmg x{damage} · rare x{rare}', { hp: T.hp.toFixed(2), damage: T.dmg.toFixed(2), rare: T.rare.toFixed(2) })}</small></div>`;
-      }).join('');
-      const cls = CLASSES[p.classId];
-      // Optional: name the district the raid starts in, and the far bank. Unnamed legs stay
-      // Command's seeded draw; the district already named for the other leg is not offered.
-      const legs = [['first', 'FIRST DISTRICT'], ['far', 'FAR BANK']].map(([leg, title]) => {
-        const other = p.itinerary[leg === 'first' ? 'far' : 'first'];
-        const row = (id, name, note) => `<div class="tier${p.itinerary[leg] === id ? ' sel' : ''}${id && id === other ? ' locked' : ''}" data-act="leg" data-id="${leg}" data-i="${id || ''}"><span>${upper(name)}</span><small>${note}</small></div>`;
-        return `<h3 class="sub">${t(title)}</h3>${row(null, "Command's draw", t('seeded'))}${Object.entries(DISTRICTS).map(([id, d]) => row(id, d.name, id === other ? t('other bank') : '')).join('')}`;
-      }).join('');
-      return col('THREAT TIER', `${tiers}<div class="empty" style="margin-top:6px">${t('Each tier opens after an extraction on the one before.')}</div>`, 'narrow')
-        + col('ITINERARY', `<div class="empty">${t('Optional. A raid is two districts, 500 m each, joined by the one-way Ledger Crossing. Name either one, or leave it to the draw.')}</div>${legs}`, 'narrow legs')
-        + col('DEPLOYMENT', `${statLine('Sector', itineraryLabel(p))}${statLine('Operator', t(cls.name))}${statLine('Field pack', load.pack)}${statLine('Ready medkits', load.meds)}${statLine('Insurance drone', load.drone)}
-          <div class="deployKit"><div><h3 class="sub">${t('Raid loadout')}</h3>${deploymentChoices(p)}</div>${departureBagHtml(departureBag(p), game.hud.tips)}</div>
-          <h3 class="sub">${t('KIT CONDITION')}</h3>${kitCondition(p)}
-          <h3 class="sub">${t('CONTRACTS HELD')}</h3>${ensureOps(p).active.map((c) => statLine(contractTitle(c), `${c.have}/${c.need}`)).join('') || `<div class="empty">${t('No contract held.')}</div>`}
-          <h3 class="sub">${t('SECTOR INTEL')}</h3>${sectorEffects(p).map((S) => statLine(S.name, t(S.intel))).join('')}
-          ${ensureOps(p).lair ? '' : `<div class="empty" style="margin-top:6px">${t('Survey Old Town and collect three Power Cells to speed the Threefold Return. The inner seal still needs fittings or a spindle fix.')}</div>`}
-          <div class="acts"><button class="primary deploy${ready ? ' pulse' : ''}" data-act="deploy" ${ready ? '' : 'disabled'}>${t('DEPLOY')}</button></div>
-          <div class="empty" style="margin-top:7px">${t(ready ? 'Or walk onto the Deployment Lift and hold the interact key.' : 'Finish the checklist to unlock the first raid.')}</div>`);
-    }
+    // The Threat Console is the deployment record only; the lift holds every deployment step.
+    case 'dispatch': return historyBody(game);
+    case 'elevator': return elevatorBody(game);
     default: {
       const d = p.lastDebrief;
       const list = guided ? `<div class="empty">${t('Training resources are unlimited and reset to zero when the checklist is complete.')}</div>${checklist.map((s) => `<div class="check${s.done ? ' done' : s === next ? ' next' : ''}">${s.done ? '◆' : s === next ? '▶' : '◇'} ${t(s.label)}</div>`).join('')}`
-        : `<div class="tipBody">${t('Relay: "The hall is yours. Armory and Lab on the west wall, Quartermaster and Barracks on the east. The Threat Console sets your tier; the lift takes you up."')}</div>`;
+        : `<div class="tipBody">${t('Relay: "The hall is yours. Armory and Lab on the west wall, Quartermaster and Barracks on the east. The Threat Console keeps the deployment record; the lift sets your route and takes you up."')}</div>`;
       if (!guided) return col('OPERATIONS', operationsBoard(p)) + col('SECTOR INTEL', sectorList(p), 'narrow') + col('RECORD', `${statLine('Raids', p.stats.raids)}${statLine('Extractions', p.stats.extractions)}${statLine('Mimics killed', p.stats.kills)}${statLine('Elites killed', p.stats.elites)}
           ${statLine('Matron kills', p.stats.bossKills)}${statLine('Best haul', p.stats.bestValue)}
           ${d && d.mode !== 'tutorial' ? statLine('Last raid', t('{outcome} at {time}', { outcome: t(d.outcome), time: fmtClock(d.clock) })) : ''}
@@ -554,6 +536,19 @@ export function showStation(game, id, note = '') {
       case 'useLoadout': res = useLoadout(p, Number(i)); break;
       case 'class': res = setClass(p, id2); break;
       case 'qmtab': game.qmTab = id2; showStation(game, id); return;
+      // The lift's steps and its loadout sub-steps; a summary plate may name the sub-step it fixes.
+      case 'liftTab':
+        if (!LIFT_TABS[id2]) return;
+        game.liftTab = id2; if (LIFT_SUBS[i]) game.liftSub = i;
+        game.hubSel = null; game.hubPage = 0;
+        document.getElementById('tooltip').classList.add('hidden');
+        showStation(game, id); find('.stationBox')?.scrollTo?.(0, 0); return;
+      case 'liftSub':
+        if (!LIFT_SUBS[id2]) return;
+        game.liftSub = id2; game.hubSel = null; game.hubPage = 0;
+        document.getElementById('tooltip').classList.add('hidden');
+        showStation(game, id); return;
+      case 'hist': game.histSel = Number(id2); showStation(game, id); return;
       // One purchase flow: every ware becomes a stash item.
       case 'buypack': case 'buymed': case 'buydrone':
         res = buyItem(p, { buypack: 'pack', buymed: 'med', buydrone: 'drone' }[name], id2); if (res.ok) game.audio.play('coin'); break;
@@ -611,7 +606,7 @@ export function showStation(game, id, note = '') {
     document.getElementById('tooltip').classList.add('hidden');
     if (res.ok) syncHubTutorial(p);
     game.save();
-    const scroll = (id === 'quartermaster' || id === 'dispatch') && screen().querySelector?.('.stationBox')?.scrollTop;
+    const scroll = (id === 'quartermaster' || id === 'elevator') && screen().querySelector?.('.stationBox')?.scrollTop;
     const trimmed = res.trimmed && t('Waist capacity changed. Excess doses stay in stock. {order}', { order: loadoutSummary(p).meds });
     showStation(game, id, !res.ok ? res.reason || res.why : trimmed || (name === 'acceptOffer' ? { source: 'Sold for {cash} Cash.', values: res } : ''));
     if (scroll && !trimmed && res.ok) screen().querySelector('.stationBox').scrollTop = scroll;

@@ -160,7 +160,15 @@ test('literal messages have translations or the scheduled English fallback', () 
   // t298u ships in English first. Once translated, these keys use the usual checks too.
   const pendingEnglish = ['Nav autodrive', 'Vehicle HP', 'On', 'Off',
     'Autodrive stopped: vehicle path blocked.', 'Select a reachable nav route to autodrive.',
-    'Auto-sort', 'Ready a packed medkit in a pocket. Using a kit reloads from the bag.'];
+    'Auto-sort', 'Ready a packed medkit in a pocket. Using a kit reloads from the bag.',
+    // t299u item 14 (the Deployment Lift's steps and the Threat Console's record), ported in t304u.
+    'BACK', 'NEXT', 'QUICK BUY', 'BAG BAR', 'Nothing missing', '{count} lifted', 'ALL DEPLOYMENTS', 'DEPLOYMENT #{n}',
+    'Each sheet is a schematic: streets are laid out fresh every raid; the named places are always there.',
+    'Every purchase goes to the warehouse as an item, the same as at the COUNTER.',
+    'Each deployment wears worn pieces; dying wears them more. Repair here or at the Armory.',
+    'The Threat Console keeps the record only. Every deployment step is on the Deployment Lift in the north wall.',
+    'No deployment on record yet.',
+    'Relay: "The hall is yours. Armory and Lab on the west wall, Quartermaster and Barracks on the east. The Threat Console keeps the deployment record; the lift sets your route and takes you up."'];
   try {
     setLanguage('zh-CN');
     for (const key of new Set([...keys, ...pendingEnglish])) {
