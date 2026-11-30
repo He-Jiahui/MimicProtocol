@@ -170,10 +170,14 @@ The following unmodified Ogg Vorbis files under `audio/kenney-interface/` are fr
 
 | File | Cue |
 |---|---|
-| `glitch_001.ogg` | Scan Pulse, layered with the game's rising tone |
+| `glitch_001.ogg` | Scan Pulse |
 | `open_001.ogg` | Open |
 | `select_002.ogg` | Pickup |
 | `confirmation_002.ogg` | Item |
+
+## Earshot raid audio
+
+The cue and ambience files under `assets/audio/earshot/` were rendered for DarkSignal with [Earshot](https://github.com/Leonxlnx/earshot) by Leon Lin. Earshot's code is MIT-licensed. Its rendered audio belongs to the renderer and is free for any use, including commercial use, without attribution.
 
 ## Field inventory and Relay art (2026-11-28)
 

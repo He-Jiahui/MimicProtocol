@@ -1,6 +1,6 @@
 // Sampled raid and interface cues and their synth fallbacks share one volume and distance curve.
 import { assetBytes } from '../asset-source.js';
-import { SAMPLED_CUES } from './sound-assets.js';
+import { AMBIENT_LOOPS, SAMPLED_CUES } from './sound-assets.js';
 
 export class AudioSys {
   constructor() { this.ctx = null; this.vol = 0.6; this.last = {}; this.samples = new Map(); }
@@ -13,28 +13,22 @@ export class AudioSys {
     this.master.gain.value = this.vol;
     const comp = ctx.createDynamicsCompressor();
     this.master.connect(comp); comp.connect(ctx.destination);
-    // Start independently of the downloads. Each cue keeps its synth voice until decoded.
+    const decode = file => assetBytes(file).then(bytes => ctx.decodeAudioData(bytes));
     for (const [name, cue] of Object.entries(SAMPLED_CUES)) {
-      assetBytes(cue.file).then(bytes => ctx.decodeAudioData(bytes))
-        .then(buffer => this.samples.set(name, buffer)).catch(() => {});
+      // Absent while loading; null enables the fallback after an actual failure.
+      decode(cue.file).then(buffer => this.samples.set(name, buffer), () => this.samples.set(name, null));
     }
-    // Shared noise buffer.
-    const len = ctx.sampleRate * 2, buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
-    let b = 0;
-    for (let i = 0; i < len; i++) { const w = Math.random() * 2 - 1; b = (b + 0.04 * w) / 1.04; d[i] = w * 0.5 + b * 3; }
-    this.noiseBuf = buf;
-    // Ambient bed: rain hiss and a low city drone.
-    const rain = ctx.createBufferSource(); rain.buffer = buf; rain.loop = true;
-    const rf = ctx.createBiquadFilter(); rf.type = 'bandpass'; rf.frequency.value = 2600; rf.Q.value = 0.4;
-    this.rainGain = ctx.createGain(); this.rainGain.gain.value = 0.05;
-    rain.connect(rf); rf.connect(this.rainGain); this.rainGain.connect(this.master); rain.start();
-    const drone = ctx.createOscillator(); drone.type = 'sawtooth'; drone.frequency.value = 46;
-    const df = ctx.createBiquadFilter(); df.type = 'lowpass'; df.frequency.value = 120;
-    const dg = ctx.createGain(); dg.gain.value = 0.05;
-    drone.connect(df); df.connect(dg); dg.connect(this.master); drone.start();
+    for (const [name, cue] of Object.entries(AMBIENT_LOOPS)) {
+      const gain = ctx.createGain(); gain.gain.value = cue.gain; gain.connect(this.master);
+      if (name === 'rain') this.rainGain = gain;
+      decode(cue.file).then(buffer => {
+        const source = ctx.createBufferSource(); source.buffer = buffer; source.loop = true;
+        source.connect(gain); source.start();
+      }, () => {}); // A missing layer leaves the other ambience playing.
+    }
   }
   setVolume(v) { this.vol = v; if (this.master) this.master.gain.value = v; }
-  setAmbient(wet) { if (this.rainGain) this.rainGain.gain.value = 0.015 + 0.06 * wet; }
+  setAmbient(wet) { if (this.rainGain) this.rainGain.gain.value = AMBIENT_LOOPS.rain.gain * (0.2 + 0.8 * wet); }
 
   tone(freq, dur, type = 'sine', gain = 0.2, to = null, delay = 0) {
     const c = this.ctx, t = c.currentTime + delay, o = c.createOscillator(), g = c.createGain();
@@ -45,6 +39,14 @@ export class AudioSys {
   }
   noise(dur, gain = 0.2, freq = 1800, type = 'bandpass', delay = 0) {
     const c = this.ctx, t = c.currentTime + delay, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+    if (!this.noiseBuf) {
+      this.noiseBuf = c.createBuffer(1, c.sampleRate * 2, c.sampleRate);
+      const data = this.noiseBuf.getChannelData(0);
+      let b = 0;
+      for (let i = 0; i < data.length; i++) {
+        const w = Math.random() * 2 - 1; b = (b + 0.04 * w) / 1.04; data[i] = w * 0.5 + b * 3;
+      }
+    }
     s.buffer = this.noiseBuf; s.loop = true;
     f.type = type; f.frequency.value = freq; f.Q.value = 0.7;
     g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
@@ -54,6 +56,7 @@ export class AudioSys {
   // dist: metres from the listener, used for a simple falloff.
   play(name, dist = 0) {
     if (!this.ctx || this.ctx.state !== 'running') return;
+    if (SAMPLED_CUES[name] && !this.samples.has(name)) return;
     const now = this.ctx.currentTime;
     if (now - (this.last[name] || 0) < 0.035) return;
     this.last[name] = now;
@@ -64,8 +67,6 @@ export class AudioSys {
       const voice = this.ctx.createBufferSource(), gain = this.ctx.createGain();
       voice.buffer = buffer; gain.gain.value = SAMPLED_CUES[name].gain * a;
       voice.connect(gain); gain.connect(this.master); voice.start();
-      // The radio breakup is the attack; retain the rising scan signature behind it.
-      if (name === 'scan') this.tone(240, 0.6, 'sine', 0.10 * a, 1500);
       return;
     }
     switch (name) {
