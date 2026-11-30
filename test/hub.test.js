@@ -9,6 +9,9 @@ import { STATION_IDS, HUB } from '../src/sim/hubworld.js';
 import * as P from '../src/sim/profile.js';
 import { liftLabel } from '../src/ui/loadout.js';
 import { t } from '../src/i18n/index.js';
+import { icon } from '../src/ui/icons.js';
+import { medItem, stashAdd } from '../src/sim/items.js';
+import { RARITY } from '../src/sim/data.js';
 
 const el = { innerHTML: '', classList: { add() {}, remove() {}, toggle() {} } };
 globalThis.document ??= { getElementById: () => el, querySelectorAll: () => [] };
@@ -373,4 +376,33 @@ test('Threat Console: naming a district is optional, shows on the console and th
   click('leg', { id: 'first', i: '' }); assert.match(liftLabel(p), /^Meridian South Sector, then Clinker Yards · /);
   click('leg', { id: 'far', i: '' }); assert.deepEqual(p.itinerary, { first: null, far: null });
   assert.match(liftLabel(p), /^Meridian South Sector · /);
+});
+
+// Item 8 (warehouse items, quality colours, cell labels, bag bar) and item 9 (picture icons,
+// sealed pieces drawn as themselves) meet in the same shelf cell.
+test('shelf cells: each item is its own picture on its quality plate, and keeps its label', () => {
+  const { p, game } = setup();
+  const cell = (uid) => el.innerHTML.match(new RegExp(`<button type="button" class="cell[^"]*" data-act="select" data-uid="${uid}"[\\s\\S]*?</button>`))?.[0];
+  const sealed = p.stash.find((i) => i.kind === 'gear' && i.unid);
+  stashAdd(p.stash, medItem('trauma', 3));
+  const kase = { uid: 'case9', kind: 'drone', drone: 'hauler', unid: true, name: 'Sealed Drone Case', value: 120 }; p.stash.push(kase);
+  showStation(game, 'quartermaster');
+  const g = cell(sealed.uid), m = cell('med-trauma'), d = cell('case9');
+  assert.ok(g && m && d, 'all three are on the shelf');
+  // A sealed helmet is a helmet: its slot picture, a hazard corner and the Sealed label.
+  assert.ok(g.includes(icon('slot_' + sealed.slot)) && / sealed"/.test(g) && g.includes('<span class="cellLabel">Sealed</span>'));
+  assert.ok(!g.includes(icon('sealed_gear')) && !g.includes(icon('unknown')));
+  assert.ok(g.includes(`--rar:${RARITY[sealed.rarity].css}`));
+  // A medkit stack: the medkit picture in its tier colour, with its tier and count.
+  assert.ok(m.includes(icon('medkit')) && m.includes(`--rar:${RARITY[2].css}`) && m.includes('<span class="cellLabel">Trauma ×3</span>'));
+  // A sealed drone case stays a drone case; opened, it shows the drone itself.
+  assert.ok(d.includes(icon('drone_case')) && d.includes('<span class="cellLabel">Drone case</span>'));
+  kase.unid = false;
+  showStation(game, 'armory');
+  assert.ok(cell('case9').includes(icon('drone_hauler')), 'a ready Hauler is drawn as the Hauler');
+  // The Armory bag bar keeps its slot names and shows the fitted pack and drone bay as pictures.
+  assert.match(el.innerHTML, /<div class="bagBar">[\s\S]*class="slotName">BAG<[\s\S]*class="slotName">DRONE BAY</);
+  assert.ok(el.innerHTML.includes(icon('drone_case')) || el.innerHTML.includes(icon('drone_courier')) || el.innerHTML.includes(icon('drone_hauler')));
+  // The doll keeps each worn slot's name under its picture.
+  for (const s of ['WEAPON', 'HEAD']) assert.ok(text().includes(s), s);
 });

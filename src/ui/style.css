@@ -58,10 +58,16 @@ select { border-radius: 0; }
 .tipCmp { margin-top: 8px; padding: 6px 8px; background: #ffffff0a; border-left: 2px solid var(--edge); font-size: 12px; }
 
 .art { display: inline-block; width: 1.2em; height: 1.2em; vertical-align: middle; flex: none; pointer-events: none; }
-.art-kit, .art-signal { mask: var(--art-kit) var(--pos) / 400% 400% no-repeat; background: currentColor; }
-.art-signal { mask-image: var(--art-signal); }
-.art-gear { mask: var(--art-gear) var(--pos) / 400% 400% no-repeat; background: currentColor; }
-.cell > .art { width: 34px; height: 34px; } .cell.empty > .art { opacity: .28; }
+/* Silhouette sheets are masks tinted by currentColor; picture sheets keep their own colours. */
+.art-kit, .art-signal, .art-status, .art-effect, .art-mark, .art-field { mask: var(--art-kit) var(--pos) / 400% 400% no-repeat; background: currentColor; }
+.art-signal { mask-image: var(--art-signal); } .art-status { mask-image: var(--art-status); } .art-effect { mask-image: var(--art-effect); }
+.art-mark { mask-image: var(--art-mark); } .art-field { mask-image: var(--art-field); mask-size: 300% 300%; }
+.art-gear { background: var(--art-gear) var(--pos) / 400% 400% no-repeat; }
+.art-stores { background: var(--art-stores) var(--pos) / 400% 400% no-repeat; }
+.cell > .art { width: 40px; height: 40px; } .cell.empty > .art { opacity: .3; filter: grayscale(1) brightness(1.5); }
+/* A sealed piece shows its own picture under a hazard corner until the Lab processes it. */
+.cell.sealed::after, .piece.sealed::after { content: ""; position: absolute; right: 0; bottom: 0; width: 13px; height: 13px; pointer-events: none;
+  background: repeating-linear-gradient(135deg, #ffcf3a 0 2.5px, #141b20 2.5px 5px); clip-path: polygon(100% 0, 100% 100%, 0 100%); }
 .sig .art { width: 1.25em; height: 1.25em; }
 .drone b .art, .apt .art { width: 1.5em; height: 1.5em; margin-right: 6px; color: var(--amber); }
 .art-item { background: var(--art-item) var(--pos) / 500% 500% no-repeat; }
@@ -112,6 +118,7 @@ select { border-radius: 0; }
 @keyframes blink { 50% { opacity: 0.45; } }
 
 #bossBar { position: absolute; top: 16px; left: 50%; transform: translateX(-50%); width: 520px; text-align: center; }
+#bossName .art { width: 22px; height: 22px; margin-right: 8px; color: #ff2e9a; vertical-align: -5px; }
 #bossName { font-family: var(--sans); font-weight: 700; font-size: 15px; letter-spacing: 0.34em; text-transform: uppercase; color: #eaf6f8; }
 #bossHp { position: relative; height: 12px; margin-top: 5px; background: #15242b; border: 1px solid var(--edge); }
 #bossHp::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(90deg, transparent 0 calc(5% - 2px), #0a1217 calc(5% - 2px) 5%); }
@@ -239,12 +246,15 @@ select { border-radius: 0; }
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 3px; overflow: hidden; text-align: center;
   font-size: 10.5px; line-height: 1.15; cursor: grab; color: var(--text); border: 1px solid var(--rar);
   background: color-mix(in srgb, var(--rar) 22%, #0b1419); touch-action: none; }
-.piece .art { width: 22px; height: 22px; color: var(--rar); }
+/* A piece is its picture, as large as its shorter side allows. A piece of two or more cells
+   also carries its label, so its picture leaves room for one line. */
+.piece .art { --art: calc(min(var(--pw), var(--ph)) * var(--cell) * 0.84); width: var(--art); height: var(--art); max-width: 100%; max-height: 100%; color: var(--rar); }
+.piece:has(> span) .art { --art: calc(min(var(--pw), var(--ph)) * var(--cell) * 0.62); }
 .piece span { max-width: 100%; overflow-wrap: anywhere; hyphens: auto; }
 /* One cell wide and taller: a long name ("Corporate Ledger") runs up the column instead of
    being cut or broken mid-word. */
-.piece[style*="--pw:1;"] { flex-direction: row; gap: 1px; padding: 2px 1px; }
-.piece[style*="--pw:1;"] .art { width: 16px; height: 16px; flex: none; }
+.piece[style*="--pw:1;"]:has(> span) { flex-direction: row; gap: 1px; padding: 2px 1px; }
+.piece[style*="--pw:1;"] .art { flex: none; }
 .piece[style*="--pw:1;"] span { writing-mode: vertical-rl; transform: rotate(180deg); max-height: 100%; overflow-wrap: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 9px; letter-spacing: -0.02em; }
 .piece.sel { outline: 2px solid var(--edge-hi); outline-offset: 1px; }
 .near.drag, .piece.drag { z-index: 5; opacity: 0.85; pointer-events: none; cursor: grabbing; }
@@ -313,7 +323,8 @@ html:not(.touchUI) #prompt:has(#searchList:not(:empty)) { left: 15px; top: 50%; 
 .cell .lv { position: absolute; right: 2px; bottom: 0; font-size: 10px; font-family: var(--mono); color: #fff; }
 .cell .tag { position: absolute; left: 2px; top: 0; font-size: 10px; color: var(--amber); font-family: var(--mono); }
 .cell .up, .cell .down { position: absolute; right: 2px; top: 0; font-size: 10px; }
-.doll .cell { width: 72px; height: 72px; font-size: 30px; }
+.doll .cell { width: 72px; height: 72px; font-size: 30px; } .doll .cell > .art { width: 52px; height: 52px; }
+.doll .cell .slotName { position: absolute; left: 0; right: 0; bottom: -15px; text-align: center; font-size: 9px; letter-spacing: 0.14em; color: var(--faint); font-family: var(--display); }
 /* The bag bar under the doll: dedicated bag slots and the drone bay, flat plates like the worn slots. */
 .bagBar { display: flex; gap: 12px; margin-top: 22px; }
 .carrySlot { display: grid; justify-items: center; gap: 3px; }
@@ -321,7 +332,6 @@ html:not(.touchUI) #prompt:has(#searchList:not(:empty)) { left: 15px; top: 50%; 
 .doll .cell .cond { position: absolute; left: 4px; right: 4px; bottom: 3px; height: 3px; background: #0008; }
 .doll .cell .cond::after { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--c); background: var(--green); }
 .doll .cell .cond.low::after { background: var(--red); }
-.doll .cell .slotName { position: absolute; left: 0; right: 0; bottom: -15px; text-align: center; font-size: 9px; letter-spacing: 0.14em; color: var(--faint); font-family: var(--display); }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, 62px); gap: 5px; min-height: 196px; align-content: start; }
 /* Stash filters and pages (doc 38); the comparison rows and rules (doc 26). */
 .filters { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
@@ -420,7 +430,9 @@ html:not(.touchUI) #prompt:has(#searchList:not(:empty)) { left: 15px; top: 50%; 
 /* Statuses on the operator, above the health strip: each its own chip, never one combined meter. */
 #statusRow { position: absolute; left: 0; bottom: calc(100% + 6px); display: flex; gap: 4px; pointer-events: none; }
 #statusRow .chip { display: flex; align-items: center; gap: 4px; padding: 2px 6px; font: 600 10px var(--sans); letter-spacing: .08em; color: var(--c); border: 1px solid var(--c); background: #0b1419e6; }
-#statusRow .chip i { width: 7px; height: 7px; background: var(--c); }
+#statusRow .chip .art { width: 16px; height: 16px; }
+#statusRow .chip b { font: 700 10px var(--mono); letter-spacing: 0; }
+#statusRow .chip .lbl { display: none; } #statusRow .chip.named .lbl { display: inline; }
 
 /* Settings and the frame counter. */
 .modalBox h3.sub { margin: 16px 0 8px; font-family: var(--display); font-size: 12px; letter-spacing: 0.2em; color: var(--edge-hi); border-top: 1px solid #ffffff14; padding-top: 12px; }
@@ -739,13 +751,11 @@ canvas#gpu, canvas#overlay { height: 100dvh; }
 #hud.controlsBlocked #navDrive, #hud.driving #touchFire, #hud.driving #aimGlyph .art { visibility: hidden; }
 html:not(.touchUI) #hud.driving :is(#prompt, #scanMarkHint) { top: auto; bottom: 127px; }
 /* The counter groups five labelled cells per row; the shelf still fits at phone widths. */
-.art-stores { mask: var(--art-stores) var(--pos) / 400% 400% no-repeat; background: currentColor; }
 .stock { display: inline-flex; align-items: center; gap: .3em; white-space: nowrap; }
-.stock .art { color: var(--amber); }
-.stock:nth-child(2) .art { color: #aca4ea; }
-.stock:nth-child(3) .art { color: #f59a72; }
+.stock .art { width: 1.6em; height: 1.6em; }
 .shelfGrid { grid-template-columns: repeat(5, minmax(0, 1fr)); min-height: 0; }
 .shelfGrid .cell { width: 100%; height: 70px; padding: 5px 2px 3px; align-content: center; gap: 2px; letter-spacing: 0; }
+.shelfGrid .cell > .art { width: 38px; height: 38px; }
 .shelfGrid .cellLabel { font: 500 10px/1.15 var(--sans); color: var(--text); max-width: 100%; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
 .shelfGrid .lv { top: 1px; bottom: auto; }
 .stationBox .cell:focus-visible, .stationBox .pager button:focus-visible { outline: 2px solid white; outline-offset: 1px; }

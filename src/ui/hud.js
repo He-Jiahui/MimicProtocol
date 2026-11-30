@@ -8,7 +8,7 @@ import { nextMedkit, medSpec, medSeconds } from '../sim/meds.js';
 import { itemColour } from '../sim/items.js';
 import { CLASS_TREES, CLASS_RESOURCE } from '../sim/skill-data.js';
 import { drawScanEdges } from './scan-display.js';
-import { HUD_ATLASES, RELAY_AVATAR, icon, drawSignal } from './icons.js';
+import { HUD_ATLASES, RELAY_AVATAR, icon, drawSignal, drawArt, itemArt, loadArtImages } from './icons.js';
 import { assetUrl } from '../asset-source.js';
 import { clamp } from '../core/math.js';
 import { bodyTop } from '../render/scene.js';
@@ -53,6 +53,12 @@ export function searchListHtml(results, touch) {
   return `<strong>${t(results.name)}</strong><ul>${rows}</ul><small>${t(touch ? 'Menu / Bag to choose pieces' : 'Tab: choose pieces')}</small>`;
 }
 
+// How long a new status chip spells out its name before it keeps only its picture.
+export const STATUS_NAME_SECONDS = 4;
+export function statusChipHtml(name, col, art, readout, named) {
+  return `<span class="chip${named ? ' named' : ''}" style="--c:${col}" aria-label="${name}">${icon(art)}${readout && !named ? `<b>${readout}</b>` : ''}<span class="lbl">${name}</span></span>`;
+}
+
 export class Hud {
   constructor() {
     this.root = $('hud');
@@ -61,8 +67,9 @@ export class Hud {
     for (const [sheet, path] of Object.entries(HUD_ATLASES)) {
       const url = assetUrl(path);
       document.documentElement.style.setProperty(`--art-${sheet}`, `url("${url}")`);
-      if (sheet === 'signal') { this.signals = new Image(); this.signals.src = url; }
     }
+    // One image per silhouette sheet for canvas pins, hostile statuses and warnings.
+    this.signals = loadArtImages(assetUrl).signal;
     $('touchMenu').innerHTML = icon('menu');
     for (const key of ['credits', 'carry', 'link']) $(key + 'Icon').innerHTML = icon(key);
     this.overlay = $('overlay');
@@ -274,7 +281,7 @@ export class Hud {
         case 'hurt': this.arcs.push({ angle: e.angle, t: 0 }); break;
         case 'toast': this.toast(e.col, () => `${icon(e.icon)} ${inputHint(e.text, this.touchMode)}`); break;
         // The sim sends only the public view of a sealed piece; show its bid, not a value.
-        case 'loot': this.toast(e.col, () => `${icon(e.item.unid ? 'unknown' : e.item.kind === 'gear' ? 'gear' : 'loot')} ${itemName(e.item)}<small>${e.item.kind === 'resource' ? t('Banked on extraction') : e.item.bid ?? e.item.value}</small>`); break;
+        case 'loot': this.toast(e.col, () => `${icon(itemArt(e.item))} ${itemName(e.item)}<small>${e.item.kind === 'resource' ? t('Banked on extraction') : e.item.bid ?? e.item.value}</small>`); break;
         case 'item': this.toast(e.col, () => `${icon(e.id)} <b style="color:${e.col}">${t(e.name)}</b>${e.count > 1 ? ' x' + e.count : ''}<small>${t(e.desc)}</small>`); this.cache.items = null; break;
         case 'banner': {
           this.bannerEvent = e;
@@ -587,7 +594,7 @@ export class Hud {
     const bossOn = !!(B && B.active && !B.e.dead);
     this.set('bossBar', 'class', bossOn ? '' : 'hidden');
     if (bossOn) {
-      this.set('bossName', 'text', `${upper(ENEMIES[B.e.kind].name)}  ·  ${t('PHASE {phase}', { phase: B.phase })}`);
+      this.set('bossName', 'html', `${icon('boss')}<span>${upper(ENEMIES[B.e.kind].name)}  ·  ${t('PHASE {phase}', { phase: B.phase })}</span>`);
       this.set('bossFill', 'width', `${(clamp(B.e.hp / B.e.maxHp, 0, 1) * 100).toFixed(1)}%`);
       this.set('bossPoiseFill', 'width', `${B.e.staggerT > 0 ? 100 : (clamp(B.poise / (B.e.maxHp * 0.07), 0, 1) * 100).toFixed(0)}%`);
       this.set('bossHint', 'text', t(B.e.staggerT > 0 ? 'STAGGERED' : B.swing ? 'Cut the Yoke Sac to drop her.' : B.rush ? 'Reel Run: step out of the amber lane.' : B.hint));
@@ -735,36 +742,48 @@ export class Hud {
     this.set('ultPips', 'html', pips);
   }
 
-  // Statuses on the operator, one chip each: a lurker's sap (its source never shows) and the
-  // Matron's venom as three separate statuses: drain, slowed movement, susceptibility.
+  // Statuses on the operator, one picture each: a lurker's sap (its source never shows) and the
+  // Matron's venom as three separate statuses: drain, slowed movement, susceptibility. Each entry
+  // is [label, colour, art, short readout]; the chip names itself for its first few seconds,
+  // then keeps only the picture and its count or clock.
   statusChips(raid) {
     const p = raid.player, out = [];
-    if (p.webT > 0) out.push(['SILKBOUND', '#a6e1ff']);
-    if (p.vNumbT > 0) out.push(['NUMB GRIP', '#e6ad75']);
-    if (p.trafficT > 0) out.push([message('EMERGENCY TRAFFIC · {s}s', { s: Math.ceil(p.trafficT) }), '#ff987c']);
-    if (raid.enemies.some(e => !e.dead && e.stamp)) out.push(['HEELPRINT · STAY IN RING', '#eab763']);
-    if (p.sapT > 0) out.push(['SAPPED', '#b9a6ff']);
-    if (p.vDrainT > 0) out.push([{ source: 'VENOM DRAIN x{count}', values: { count: p.vDrain } }, '#8dff5a']);
-    if (p.vSlowT > 0) out.push(['SLOWED', '#7ad7ff']);
-    if (p.vSusT > 0) out.push(['SUSCEPTIBLE', '#ff8a6a']);
-    // A clip-on descent line carried for the next drop (doc 64 Package 8).
+    if (p.webT > 0) out.push(['SILKBOUND', '#a6e1ff', 'web']);
+    if (p.vNumbT > 0) out.push(['NUMB GRIP', '#e6ad75', 'numb']);
+    if (p.trafficT > 0) out.push([message('EMERGENCY TRAFFIC · {s}s', { s: Math.ceil(p.trafficT) }), '#ff987c', 'traffic']);
+    if (raid.enemies.some(e => !e.dead && e.stamp)) out.push(['HEELPRINT · STAY IN RING', '#eab763', 'heelprint']);
+    if (p.sapT > 0) out.push(['SAPPED', '#b9a6ff', 'sapped']);
+    if (p.vDrainT > 0) out.push([{ source: 'VENOM DRAIN x{count}', values: { count: p.vDrain } }, '#8dff5a', 'venom_drain']);
+    if (p.vSlowT > 0) out.push(['SLOWED', '#7ad7ff', 'slowed']);
+    if (p.vSusT > 0) out.push(['SUSCEPTIBLE', '#ff8a6a', 'susceptible']);
     // Curses taken at a Cursed Cache last until extraction (doc 20).
-    if (raid.evts) for (const id of raid.evts.curses) out.push([{ source: 'CURSE: {name}', values: { name: { source: CURSES[id].name } } }, '#c79bff']);
+    if (raid.evts) for (const id of raid.evts.curses) out.push([{ source: 'CURSE: {name}', values: { name: { source: CURSES[id].name } } }, '#c79bff', 'curse']);
     if (!p.air && (p.fy === 18 || p.fy === 24)) {
       const towers = raid.world?.scenes?.find(s => s.kind === 'hotel')?.towers;
       if (towers?.some(({ foot: [x0, z0, x1, z1] }) => p.x >= x0 && p.x < x1 && p.z >= z0 && p.z < z1)) {
-        out.push([p.fy === 24 ? 'Selvedge Loft +24 m' : 'Pleat Exchange +18 m', '#e9c68d']);
+        out.push([p.fy === 24 ? 'Selvedge Loft +24 m' : 'Pleat Exchange +18 m', '#e9c68d', 'elevation', `+${p.fy} m`]);
       }
     }
-    if (p.reels) out.push([{ source: 'SPINDLE REEL x{count}', values: { count: p.reels } }, '#ffc47e']);
-    if (p.air?.reeled) out.push(['REEL BRAKING', '#9fe8ff']);
-    if (p.braceUntil > raid.time) out.push([{ source: 'WICKERBRACE {s}s', values: { s: Math.ceil(p.braceUntil - raid.time) } }, '#9fe8c4']);
-    if (p.wreckage > 0) out.push([{ source: 'WRECKAGE x{count}', values: { count: p.wreckage } }, '#60e8c7']);
-    if (p.descentLines > 0) out.push([{ source: 'DESCENT LINE x{count}', values: { count: p.descentLines } }, '#9fe8ff']);
+    if (p.reels) out.push([{ source: 'SPINDLE REEL x{count}', values: { count: p.reels } }, '#ffc47e', 'reel']);
+    if (p.air?.reeled) out.push(['REEL BRAKING', '#9fe8ff', 'parachute']);
+    if (p.braceUntil > raid.time) out.push([{ source: 'WICKERBRACE {s}s', values: { s: Math.ceil(p.braceUntil - raid.time) } }, '#9fe8c4', 'wickerbrace']);
+    if (p.wreckage > 0) out.push([{ source: 'WRECKAGE x{count}', values: { count: p.wreckage } }, '#60e8c7', 'wreckage']);
+    // A clip-on descent line carried for the next drop (doc 64 Package 8).
+    if (p.descentLines > 0) out.push([{ source: 'DESCENT LINE x{count}', values: { count: p.descentLines } }, '#9fe8ff', 'descent']);
     return out;
   }
   updateStatuses(raid) {
-    this.set('statusRow', 'html', this.statusChips(raid).map(([label, col]) => `<span class="chip" style="--c:${col}"><i></i>${t(label)}</span>`).join(''));
+    const seen = this.statusSeen ||= new Map(), live = new Set(), now = raid.time;
+    const html = this.statusChips(raid).map(([label, col, art, short]) => {
+      const name = t(label), v = typeof label === 'object' ? label.values || {} : {};
+      const key = `${art}|${typeof label === 'object' ? label.source + (v.name?.source || '') : label}`;
+      live.add(key);
+      if (!seen.has(key)) seen.set(key, now);
+      const readout = short ?? (v.count != null ? `×${v.count}` : v.s != null ? `${v.s}s` : '');
+      return statusChipHtml(name, col, art, readout, now - seen.get(key) < STATUS_NAME_SECONDS);
+    }).join('');
+    for (const key of seen.keys()) if (!live.has(key)) seen.delete(key);
+    this.set('statusRow', 'html', html);
   }
 
   // The same resource beside the reticle, where the player is already looking.
@@ -889,17 +908,23 @@ export class Hud {
           g.fillStyle = 'rgba(8,14,18,0.82)'; g.fillRect(x - width / 2, yy - 7, width, 14);
           g.fillStyle = e.kind === 'bellows' ? '#ffd09a' : '#b5e2ee'; g.fillText(label, x, yy);
         }
-        // Status pips: Suppression, Exposed, Mark, Offset mark, Order, Venom and bleeding.
+        // Status pictures: Suppression, Exposed, Mark, Offset mark, Venom, Plague, Fray and
+        // bleeding, each with its stack count when it has more than one.
         const st = e.st; let px = x - 14;
-        const pip = (n, col) => { for (let i = 0; i < n; i++) { g.fillStyle = col; g.fillRect(px, y + 5, 4, 4); px += 6; } };
-        if (st.supp > 0) pip(st.supp, '#5cd0ff');
-        if (st.exposedT > 0) pip(1, '#ff5c84');
-        if (st.markT > 0) pip(1, '#ffcf4a');
-        if (st.offsetMark) pip(1, '#c9a8ff');
-        if (st.venom > 0) pip(st.venom, '#8dff5a');
-        if (st.plagueT > 0) pip(1, '#d966ff');
-        if (st.fray) pip(1, '#ff859b');
-        if (st.bleedT > 0) pip(1, '#ff3b3b');
+        const pip = (n, col, art) => {
+          if (drawArt(g, art, px + 5, y + 9, 11, col)) {
+            px += 12;
+            if (n > 1) { g.save(); g.font = '700 9px ui-monospace, Menlo'; g.textAlign = 'left'; g.fillStyle = col; g.fillText(String(n), px - 1, y + 12); g.restore(); px += 7; }
+          } else for (let i = 0; i < n; i++) { g.fillStyle = col; g.fillRect(px, y + 5, 4, 4); px += 6; }
+        };
+        if (st.supp > 0) pip(st.supp, '#5cd0ff', 'suppressed');
+        if (st.exposedT > 0) pip(1, '#ff5c84', 'exposed');
+        if (st.markT > 0) pip(1, '#ffcf4a', 'marked');
+        if (st.offsetMark) pip(1, '#c9a8ff', 'offset_mark');
+        if (st.venom > 0) pip(st.venom, '#8dff5a', 'venom');
+        if (st.plagueT > 0) pip(1, '#d966ff', 'plague');
+        if (st.fray) pip(1, '#ff859b', 'fray');
+        if (st.bleedT > 0) pip(1, '#ff3b3b', 'bleed');
         // What a Wither Cloud would rupture from this host now.
         if (st.venom > 0 && p.classId === 'toxic') { g.font = '600 10px ui-monospace, Menlo'; g.fillStyle = '#c8ff9a'; g.textAlign = 'left'; g.fillText(String(Math.round(raid.rupturePreview(e))), px + 1, y + 7); g.textAlign = 'center'; }
       } else {

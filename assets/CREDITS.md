@@ -134,7 +134,6 @@ The following assets were generated for DarkSignal with `gpt-image-2` via Niuma.
 | Shipped path | Contents and processing |
 |---|---|
 | `ui/kits.webp` | 16 class skills, 4 × 4 cells. Luminance masks cropped from an opaque generated sheet. The HUD supplies the live class ink and recessed plate. |
-| `ui/signals.webp` | Scan Pulse and 15 terminal/status pictograms, 4 × 4 cells. The same silhouettes serve DOM and canvas. |
 | `ui/items.webp` | 24 named run items and Medkit, cropped from three opaque product sheets and packed into 5 × 5 cells. |
 | `textures/meridian/{weave,ceramic,chitin,membrane}-{color,nr}.webp` | Operator fabric, armour, shell and soft Mimic tissue. |
 | `textures/meridian/{enamel,freight,rainbed,shutter}-{color,nr}.webp` | Painted vehicle panels, stencilled cargo, reflective asphalt and shuttered storefronts. |
@@ -145,11 +144,21 @@ Surface pairs are 256 × 256 repeating tiles. Colour maps modulate the mesh tint
 
 `textures/meridian/cab-glass-{color,nr}.webp` is a 256 × 256 repeating pair for vehicle glazing and covered arcades. A single opaque `gpt-image-2` pane generated via Niuma supplies a neutral tint multiplier. Normal XY and roughness are **derived**, using periodic luminance slopes and drop contrast respectively. This pair is separate from the CC0 scans. The prompt and original PNG are in the scene-texture handoff.
 
-## Interface icons drawn for this project
+## Flat interface icons (AI-generated, 2026-11-29)
 
-`ui/gear.svg` is an original vector sheet drawn by hand for this project (worn slots, field pack, insurance drones, aptitudes, key, descent line, repair, sealed parcel). It derives from no other work and needs no attribution.
+These sheets replace the hand-drawn vector sheets `ui/gear.svg` and `ui/stores.svg` and the earlier abstract signal set. Each was generated for DarkSignal as one opaque 1024 px sheet (returned at 1254 px) with `gpt-image-2.6` via Niuma, then cut into cells, trimmed, centred and reduced to 128 px cells. They are project artwork, separate from the CC0 packs; no third-party game UI or icon was used as a reference image.
 
-`ui/stores.svg` contains 16 original vector pictograms drawn for the hub: its three resource balances, sealed cargo and salvage categories. No external art was used.
+| Shipped path | Contents and processing |
+|---|---|
+| `ui/gear.webp` | 16 full-colour pictures, 4 × 4: the six worn slots, field pack, both insurance drones, the three aptitudes, key, descent line, repair and sealed canister. White paper background removed by flood fill (border and outline-enclosed pockets). |
+| `ui/stores.webp` | 16 full-colour pictures, 4 × 4: the three hub balances (Cash, Lab Samples, Boss Cores) and salvage, cargo and case types. Same background removal. |
+| `ui/signals.webp` | Scan Pulse and 15 terminal/status pictograms, 4 × 4 luminance masks. The same silhouettes serve DOM and canvas. |
+| `ui/status.webp` | 16 operator statuses (web, numb grip, traffic, heelprint, sap, venom drain, slowed, susceptible, curse, height, reel, braking, wickerbrace, wreckage, descent line, timer), 4 × 4 luminance masks. |
+| `ui/effects.webp` | 8 hostile statuses, scan readouts and base-map places, 4 × 4 luminance masks. |
+| `ui/marks.webp` | 16 map and route pins, 4 × 4 luminance masks; the boss gate is a demon's head. |
+| `ui/field-skills.webp` | Seamwright and Offset Reader skills plus a spare survey tripod, 3 × 3 luminance masks. |
+
+The prompts, original PNG sheets and the cutting script are kept in the flat-icons handoff, outside the game payload.
 
 ## Rigged pedestrians
 
@@ -173,7 +182,7 @@ Both WebPs are original GPT Image outputs made for DarkSignal with the built-in 
 | File | Contents and use |
 |---|---|
 | `ui/relay-avatar.webp` | 160 × 160 cut-paper portrait of a fictional CRT radio mascot with a headset. Shown beside Relay's messages. |
-| `ui/field-cargo.webp` | 512 × 512 transparent sheet of sixteen inventory objects. Included as unused art; the inventory and bag use their existing vector pictograms. |
+| `ui/field-cargo.webp` | 512 × 512 transparent sheet of sixteen inventory objects. Included as unused art; the inventory and bag use `ui/gear.webp` and `ui/stores.webp`. |
 
 ## Driveable street vehicles
 
