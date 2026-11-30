@@ -2721,7 +2721,8 @@ export class Raid {
           label = this.boss && this.boss.active ? 'Extraction blocked during the fight' : message('Extract: {name}', { name: message(poi.name) }); need = EXTRACT_TIME; ok = !(this.boss && this.boss.active) && !(this.script && this.script.blockExtract); break;
         }
         case 'boss': ({ ok, need, label } = gateOffer(this)); break;
-        // The Command Hub (hubworld.js): staff answer at once, the lift takes a held second.
+        // The Command Hub (hubworld.js): staff and the Deployment Lift answer at once on one press of E
+        // (interact.js); the lift opens its deployment steps, and DEPLOY there starts the raid.
         case 'station': label = message('Talk: {name}', { name: message(poi.name) }); need = 0.12; break;
         case 'stairGate':
           if (this.stacks[poi.tower].closedGate !== poi.storey || !w.hasLos(p.x, p.z, poi.x, poi.z)) continue;
@@ -2732,7 +2733,7 @@ export class Raid {
           label = poi.express || poi.returnLift ? liftLabel(poi) : poi.dest ? message('Ride lift to +{m} m', { m: poi.dest }) : poi.up ? 'Ride lift to gallery' : 'Ride lift to lobby'; need = 0.9; break;
         // The roof beacon of a core tower: sounding it wakes the Finial Regent (boss.js).
         case 'roost': ok = !this.boss?.active; label = ok ? 'Sound the roof beacon (wakes the Finial Regent)' : 'The beacon is already sounding'; need = 1.5; break;
-        case 'deploy': ok = !this.deployBlock; label = ok ? message('Deploy: {where}', { where: message(this.deployLabel || 'Meridian South Sector') }) : message(this.deployBlock); need = 1.4; break;
+        case 'deploy': ok = !this.deployBlock; label = ok ? message('Deploy: {where}', { where: message(this.deployLabel || 'Meridian South Sector') }) : message(this.deployBlock); need = 0.12; break;
         default: continue;
       }
       const offer = keep({ key: poi.type + poi.id, type: poi.type, poi, st, need, label, ok });

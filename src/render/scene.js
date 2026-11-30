@@ -1923,6 +1923,8 @@ export class Scene {
       }
       case 'deploy': {
         const open = !(this.raidRef && this.raidRef.deployBlock), col = open ? [0.2, 1.0, 0.45] : [1.0, 0.62, 0.15];
+        // The checklist's tier step is taken on the lift: it carries the same beacon a station does.
+        if (this.raidRef && this.raidRef.hubNext === 'elevator') this.streak(x, 0, z, x, 6, z, 0.45, [1.0, 0.76, 0.24], 0.5);
         this.ring(x, z, p.r, col, open ? 1.2 + 0.5 * Math.sin(t * 2.5) : 0.7, 0.93, open ? 0.05 : 0.0);
         if (open) this.ring(x, z, p.r * 0.5, col, 0.6, 0.9);
         if (st.progress > 0) this.ring(x, z, p.r * 0.96, [0.6, 1, 0.7], 2.5, 1 - st.progress * 0.95, 0.0);

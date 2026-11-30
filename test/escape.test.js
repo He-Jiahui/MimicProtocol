@@ -22,7 +22,7 @@ test('Escape in a raid: pause sheet, then the Margin Clerk counter, then the map
 test('Escape in the hall: settings, the Barracks tree, a station panel; the drone-recovery lift stays', () => {
   const hub = (s) => escapeAction({ state: 'hub', settings: false, panel: null, view: 'station', ...s });
   assert.equal(hub({}), 'openSettings');
-  for (const panel of ['liaison', 'dispatch', 'armory', 'lab', 'quartermaster', 'barracks']) assert.equal(hub({ panel }), 'closeStation', panel);
+  for (const panel of ['liaison', 'dispatch', 'elevator', 'armory', 'lab', 'quartermaster', 'barracks']) assert.equal(hub({ panel }), 'closeStation', panel);
   assert.equal(hub({ panel: 'barracks', view: 'barracks' }), 'barracksTree', 'the tree steps back to the Barracks first');
   assert.equal(hub({ panel: 'lift' }), 'none', 'an unanswered drone lift is not dismissed');
   assert.equal(hub({ panel: 'lift', view: 'barracks' }), 'none');

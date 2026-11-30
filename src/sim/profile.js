@@ -46,6 +46,8 @@ export function newProfile() {
     stats: { raids: 0, extractions: 0, deaths: 0, kills: 0, elites: 0, bossKills: 0, bestValue: 0 },
     tutorial: { annex: false, sold: 0, processed: false, equipped: false, enhanced: false, rerolled: false, classPicked: false, tierPicked: false, done: false },
     lastDebrief: null,
+    // Every finished deployment, oldest first, as the Threat Console shows it (John t299u item 14).
+    history: [],
   });
 }
 
@@ -74,6 +76,7 @@ function withDefaults(p) {
   if (!Array.isArray(p.loans)) p.loans = [];
   if (!Number.isInteger(p.cashOwed) || p.cashOwed < 0) p.cashOwed = 0;
   if (!Array.isArray(p.settled)) p.settled = [];
+  if (!Array.isArray(p.history)) p.history = seedHistory(p);
   // A save from before class levels opens with every class at level 1; records are checked on load.
   p.classes = cleanClasses(p.classes);
   if (!Array.isArray(p.loadouts)) p.loadouts = [];
@@ -447,6 +450,8 @@ export function resolveLift(p, uids = null) {
   p.stash.push(...pick);
   p.pendingLift = null;
   if (p.lastDebrief) Object.assign(p.lastDebrief, { lifted: pick.map(publicView), kept: pick.length, lost: L.cargo.length - pick.length });
+  const last = p.history?.at(-1);
+  if (last && (!p.lastDebrief?.deployId || last.deployId === p.lastDebrief.deployId)) Object.assign(last, { lifted: pick.length, lost: L.cargo.length - pick.length });
   return { ok: true, lifted: pick };
 }
 
@@ -602,10 +607,12 @@ export function hubChecklist(p) {
     { id: 'enhance', label: 'Armory: enhance any item to +1', done: t.enhanced },
     { id: 'reroll', label: 'Armory: reroll one affix', done: t.rerolled },
     { id: 'class', label: 'Barracks: confirm a class', done: t.classPicked },
-    { id: 'tier', label: 'Threat Console: select a Threat Tier', done: t.tierPicked },
+    { id: 'tier', label: 'Deployment Lift: select a Threat Tier', done: t.tierPicked },
   ];
 }
 export const hubReady = (p) => p.tutorial.done || hubChecklist(p).every((s) => s.done);
+// The lift opens once every step before it is done: the tier itself is chosen on the lift.
+export const liftOpen = (p) => hubReady(p) || hubChecklist(p).every((s) => s.done || s.id === 'tier');
 export const hubTutorialActive = (p) => !p.tutorial.done;
 
 export function syncHubTutorial(p) {
@@ -644,6 +651,28 @@ export function syncHubTutorial(p) {
     }
   }
   return changed;
+}
+
+// ---- deployment record (John t299u item 14) ----
+// One line per finished deployment, kept for the Threat Console: what went out, where, and how
+// it ended. Only public facts; the cargo itself is not kept here.
+export function historyEntry(n, d) {
+  const net = (d.cashGain || 0) - (d.loan ? d.loan.paid || 0 : 0) - (d.owedCleared || 0);
+  const route = Array.isArray(d.route) ? d.route.filter((id) => Object.hasOwn(DISTRICTS, id)) : [];
+  return {
+    n, deployId: d.deployId || null, at: Number.isFinite(d.at) ? d.at : null,
+    outcome: d.outcome, tier: d.tier, classId: d.classId, route,
+    seconds: Math.round(d.seconds || 0), clock: d.clock ?? null, zmax: d.zmax || 0, level: d.level || 1,
+    kills: d.kills || 0, elites: d.elites || 0, value: d.value || 0, cash: net,
+    pack: d.packName || null, packStatus: d.packStatus || null, drone: d.drone || null,
+    kept: d.kept || 0, lifted: (d.lifted || []).length, lost: d.lost || 0, boss: !!d.bossKilled, exit: d.exit || null,
+    contracts: (d.contracts || []).filter((c) => c.done).length, ops: (d.ops || []).filter((o) => o.done).length,
+  };
+}
+// A save from before the record starts it with its last debrief, if that was a deployment.
+function seedHistory(p) {
+  const d = p.lastDebrief;
+  return d && d.mode !== 'tutorial' && d.outcome ? [historyEntry(p.stats?.raids || 1, d)] : [];
 }
 
 // Apply a finished raid (or the tutorial annex) to the profile. After a death with a drone and
@@ -708,6 +737,7 @@ export function applyRaidResult(p, res, { choose = false } = {}) {
   const loan = res.deployId ? settleLoans(p, res.deployId, res.outcome === 'extracted' ? 'extracted' : 'death') : null;
   markSettled(p, res.deployId);
   p.lastDebrief = { ...res, operatorXp, packStatus, inv: undefined, cargo: undefined, kept: res.inv.length, lifted: [], droneCredits, cashGain, owedCleared, loan, wear, classXp, ops, ratingBefore: before, ratingAfter: totalRating(p) };
+  p.history.push(historyEntry(p.stats.raids, p.lastDebrief));
   if (p.pendingLift && !choose) resolveLift(p);
   return p.lastDebrief;
 }

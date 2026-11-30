@@ -5,7 +5,7 @@ import { bootProgress } from './ui/boot-progress.js';
 import { Renderer } from './render/gpu.js';
 import { Scene } from './render/scene.js';
 import { generateDistrict, generateWorld } from './sim/world.js';
-import { cleanItinerary } from './sim/districts.js';
+import { cleanItinerary, districtPlan } from './sim/districts.js';
 import { Raid, stepRaid } from './sim/raid.js';
 import { jumpStorey } from './sim/stacks.js';
 import { makeTutorial } from './sim/tutorial.js';
@@ -14,7 +14,7 @@ import { cycleRoute, setRoute } from './sim/route.js';
 import { gearStats, starterItem } from './sim/loot.js';
 import { SLOTS, CLASS_IDS } from './sim/data.js';
 import { opsForRaid } from './sim/contracts.js';
-import { newProfile, loadProfile, saveProfile, applyRaidResult, syncHubTutorial, hubReady, activePack, deployedDrone, deployment, PROFILE_KEY, raidLoadout, commitDeparture, lenderFor, settleAbandoned } from './sim/profile.js';
+import { newProfile, loadProfile, saveProfile, applyRaidResult, syncHubTutorial, hubReady, liftOpen, activePack, deployedDrone, deployment, PROFILE_KEY, raidLoadout, commitDeparture, lenderFor, settleAbandoned } from './sim/profile.js';
 import { clampElevation } from './sim/gun.js';
 import { closeStall } from './sim/clerk.js';
 import { liftLabel } from './ui/loadout.js';
@@ -200,7 +200,8 @@ const game = {
     const p = this.profile, raid = this.raid;
     if (this.state !== 'hub' || !raid || raid.mode !== 'hub') return;
     if (raid.player.classId !== p.classId) { const q = raid.player; this.enterHub({ x: q.x, z: q.z, face: q.face }); return; }
-    raid.deployBlock = hubReady(p) ? null : 'Deployment Lift: finish the checklist with Relay first';
+    // The tier is chosen on the lift itself, so the lift opens once the steps before it are done.
+    raid.deployBlock = liftOpen(p) ? null : 'Deployment Lift: finish the checklist with Relay first';
     raid.deployLabel = liftLabel(p);
     raid.hubNext = nextStation(p);
     $('hubBar').innerHTML = hubBar(this);
@@ -241,7 +242,7 @@ const game = {
     const p = this.profile;
     if (p.pendingLift || !hubReady(p)) { this.openHub(); return; }
     const seed = (params.has('seed') ? Number(params.get('seed')) : Date.now() ^ (p.seq++ * 7919)) >>> 0;
-    // The districts named at the Threat Console; ?map= and ?far= name them for a test raid.
+    // The districts named on the Deployment Lift; ?map= and ?far= name them for a test raid.
     const itinerary = cleanItinerary({ first: params.get('map') ?? p.itinerary.first, far: params.get('far') ?? p.itinerary.far });
     const world = generateDistrict(seed, 0, { heightTest: params.has('heighttest'), itinerary });
     const deployId = `d${seed.toString(36)}-${p.seq}`;
@@ -259,9 +260,12 @@ const game = {
     // ?storey=N (with ?tp= inside a mall tower): start on that storey, for looking at one.
     if (params.has('storey')) jumpStorey(raid, Number(params.get('storey')));
     if (params.has('god')) raid.noLethal = true;
+    // Both legs as drawn, for the Threat Console's record.
+    raid.route = districtPlan(seed, itinerary).map((leg) => leg.preset);
     try { commitDeparture(p, localStorage); } catch {
       this.openHub();
-      showStation(this, 'dispatch', 'Could not save departure. Your loadout is still at the hub.');
+      this.liftTab = 'summary';
+      showStation(this, 'elevator', 'Could not save departure. Your loadout is still at the hub.');
       return;
     }
     this.state = 'raid';
@@ -269,7 +273,7 @@ const game = {
   },
   endRaid() {
     // The loss is saved at once; the drone lift, if any, is chosen next and saved on confirm.
-    const d = applyRaidResult(this.profile, this.raid.result, { choose: true });
+    const d = applyRaidResult(this.profile, { ...this.raid.result, route: this.raid.route || null, at: Date.now() }, { choose: true });
     this.save();
     this.state = 'debrief';
     this.backdrop();
@@ -369,7 +373,8 @@ const game = {
     this.hud.update(raid, scene, frozen ? 0 : dt, input);
     this.audio.setAmbient(0);
     if (go && go.t === 'station') { scene.cam.mode = 'top'; input.releaseLock(); this.audio.play('item'); showStation(this, go.id); }
-    else if (go) this.startRaid();
+    // The lift opens its deployment steps; DEPLOY on the last one starts the raid.
+    else if (go) { scene.cam.mode = 'top'; input.releaseLock(); this.audio.play('item'); this.liftTab = 'route'; showStation(this, 'elevator'); }
   },
 
   frame(now) {

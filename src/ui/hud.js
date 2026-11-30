@@ -832,7 +832,7 @@ export class Hud {
         const st = q.type === 'station', x = st ? q.nx : q.x, z = st ? q.nz : q.z;
         if (!scene.toScreen(x, st ? 3.35 : 2.4, z, W, H, s)) continue;
         const c = st ? q.col : (raid.deployBlock ? [1, 0.62, 0.15] : [0.2, 1, 0.45]), css = `rgb(${c.map((v) => Math.round(Math.min(1, v) * 255)).join(',')})`;
-        const name = upper(q.name), next = st && raid.hubNext === q.station;
+        const name = upper(q.name), next = st ? raid.hubNext === q.station : raid.hubNext === 'elevator';
         g.font = '700 12px ui-sans-serif, system-ui';
         const wd = Math.max(g.measureText(name).width, 60) + 20;
         g.fillStyle = 'rgba(8,14,18,0.82)'; g.fillRect(s[0] - wd / 2, s[1] - 19, wd, st ? 32 : 20);

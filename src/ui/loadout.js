@@ -1,11 +1,11 @@
-// The Quartermaster's COUNTER sells into the stash; the Armory fits bags and drones; the Threat
-// Console's DEPLOYMENT orders doses and previews.
-// Both, and the walk-on lift, read the same departure preview.
+// The Quartermaster's COUNTER sells into the stash; the Armory fits bags and drones; the
+// Deployment Lift holds every deployment step (route, loadout, missions, summary) and reads the
+// same departure preview as its walk-on prompt.
 import { CLASSES, CARRY_FREE_KG, DRONES, PACKS, RARITY, packAllowed, packCells, tierNumeral } from '../sim/data.js';
 import { MEDS, ISSUED_MEDS } from '../sim/meds.js';
 import { gearStats, issuePack } from '../sim/loot.js';
 import { loadKg, speedMul } from '../sim/pack.js';
-import { medCapacity, medStock, raidLoadout, hubTutorialActive, deployedDrone, deployment } from '../sim/profile.js';
+import { medCapacity, medStock, raidLoadout, hubTutorialActive, deployment } from '../sim/profile.js';
 import { ownedCount } from '../sim/items.js';
 import { icon } from './icons.js';
 import { t, itemName } from '../i18n/index.js';
@@ -26,7 +26,7 @@ export function loadoutSummary(p) {
     ready, cap, drone: drone ? t(DRONES[drone].name) : t('none assigned'),
   };
 }
-// Where the lift is going: the districts named at the Threat Console, or the sector when the
+// Where the lift is going: the districts named on the Deployment Lift, or the sector when the
 // itinerary is left to Command's draw.
 export function itineraryLabel(p) {
   const { first, far } = cleanItinerary(p.itinerary), name = (id) => t(id ? DISTRICTS[id].name : 'Meridian South Sector');
@@ -41,50 +41,51 @@ export function liftLabel(p) {
 }
 // The COUNTER: every ware the Quartermaster prices in Cash. Each purchase is one warehouse item
 // in the stash, whatever its kind; nothing bought is fitted or ordered here. Free and found packs
-// are listed for reference with no price to pay.
-export function counterWares(p) {
+// are listed for reference with no price to pay. The Deployment Lift shows the same rows under
+// its loadout steps for a quick buy: one purchase flow, one item system.
+const wareRow = (art, name, facts, buttons = '', col = '') => `<div class="supplyRow ware"><b${col ? ` style="color:${col}"` : ''}>${icon(art)}${name}</b><small>${facts}</small>${buttons ? `<div>${buttons}</div>` : ''}</div>`;
+export function packWares(p) {
   const guided = hubTutorialActive(p);
-  const row = (art, name, facts, buttons = '', col = '') => `<div class="supplyRow ware"><b${col ? ` style="color:${col}"` : ''}>${icon(art)}${name}</b><small>${facts}</small>${buttons ? `<div>${buttons}</div>` : ''}</div>`;
-  const packs = Object.entries(PACKS).map(([id, spec]) => {
+  return Object.entries(PACKS).map(([id, spec]) => {
     const owned = ownedCount(p, 'pack', id);
     const price = id === 'issue' ? t('Free issue') : spec.cash ? `${spec.cash}¤` : t('Find in Tier III and extract');
     const open = packAllowed(id, p.tierUnlocked);
     const facts = `${spec.w}×${spec.h} · ${t('Tier {tier}', { tier: tierNumeral(spec.tier) })} · ${price}${id === 'issue' ? '' : ` · ${t('{count} owned', { count: owned })}`}${spec.cash && !open ? ` · ${t('Unlock Tier II to buy')}` : ''}`;
-    return row('pack', t(spec.name), facts, spec.cash ? `<button class="small" data-act="buypack" data-id="${id}" ${!guided && open && p.cash >= spec.cash ? '' : 'disabled'}>${t('Buy one')} · ${spec.cash}¤</button>` : '');
+    return wareRow('pack', t(spec.name), facts, spec.cash ? `<button class="small" data-act="buypack" data-id="${id}" ${!guided && open && p.cash >= spec.cash ? '' : 'disabled'}>${t('Buy one')} · ${spec.cash}¤</button>` : '');
   }).join('');
-  const stock = medStock(p);
-  const kits = Object.entries(MEDS).map(([id, spec]) => row('medkit', t(spec.name), t('{count} in stock', { count: stock[id] || 0 }),
+}
+export function medWares(p) {
+  const guided = hubTutorialActive(p), stock = medStock(p);
+  return Object.entries(MEDS).map(([id, spec]) => wareRow('medkit', t(spec.name), t('{count} in stock', { count: stock[id] || 0 }),
     `<button class="small" data-act="buymed" data-id="${id}" ${guided || p.cash < spec.cash ? 'disabled' : ''}>${t('Buy one')} · ${spec.cash}¤</button>`, RARITY[spec.rarity].css)).join('');
-  const drones = Object.entries(DRONES).map(([id, D]) => row('drone_' + id, t(D.name), `${t('Bay {w}x{h} · returns up to {credits} Credits', { w: D.w, h: D.h, credits: D.credits })} · ${t('{count} owned', { count: ownedCount(p, 'drone', id) })}`,
+}
+export function droneWares(p) {
+  const guided = hubTutorialActive(p);
+  return Object.entries(DRONES).map(([id, D]) => wareRow('drone_' + id, t(D.name), `${t('Bay {w}x{h} · returns up to {credits} Credits', { w: D.w, h: D.h, credits: D.credits })} · ${t('{count} owned', { count: ownedCount(p, 'drone', id) })}`,
     `<button class="small" data-act="buydrone" data-id="${id}" ${!guided && p.cash >= D.cash ? '' : 'disabled'}>${t('BUY')} ${D.cash}¤</button>`)).join('');
+}
+export function counterWares(p) {
+  const guided = hubTutorialActive(p);
   return `${guided ? `<p>${t('Purchases open after the training checklist.')}</p>` : ''}
     <div class="empty">${t('Every purchase goes to the stash as an item. Fit packs and drones at the Armory.')}</div>
-    <h3 class="sub">${t('Field pack')}</h3>${packs}
-    <h3 class="sub">${t('Medical stock')}</h3><p>${t('Two Standards are issued each raid. Bought doses stay here until deployed. All deployed kits expire at raid end, even on extraction; no resale, refund or drone recovery.')}</p>${kits}
-    <h3 class="sub">${t('Insurance drone')}</h3>${drones}`;
+    <h3 class="sub">${t('Field pack')}</h3>${packWares(p)}
+    <h3 class="sub">${t('Medical stock')}</h3><p>${t('Two Standards are issued each raid. Bought doses stay here until deployed. All deployed kits expire at raid end, even on extraction; no resale, refund or drone recovery.')}</p>${medWares(p)}
+    <h3 class="sub">${t('Insurance drone')}</h3>${droneWares(p)}`;
 }
 
-// The Threat Console's Raid loadout, kept as it was until deployment moves to the lift: the
-// fitted bag and drone are shown, not chosen (they are equipment, fitted at the Armory), and
-// the paid doses ordered from the stash's medkits. Nothing here costs Cash; stock is spent
-// only when a raid starts.
-export function deploymentChoices(p) {
-  const summary = loadoutSummary(p), on = deployedDrone(p), stock = medStock(p);
-  const fitted = `<div class="supplyRow on"><b>${icon('pack')}${summary.pack}</b><small>${t('Fit packs and drones at the Armory.')}</small></div>`;
+// The paid doses ordered from the stash's medkits into the pockets, by quality colour, on the
+// lift's BACKPACK step. Nothing here costs Cash; stock is spent only when a raid starts.
+export function medOrderRows(p) {
+  const summary = loadoutSummary(p), stock = medStock(p);
   const stocked = Object.entries(MEDS).filter(([id]) => stock[id] > 0 || p.medOrder.includes(id));
-  const kits = stocked.map(([id, spec]) => {
-    const have = stock[id] || 0, count = p.medOrder.filter((q) => q === id).length;
-    return `<div class="supplyRow"><b style="color:${RARITY[spec.rarity].css}">${t(spec.name)}</b><small>${t('{count} in stock', { count: have })} · ${t('{count} ordered', { count })}</small>
+  return stocked.map(([id, spec]) => {
+    const have = stock[id] || 0, count = p.medOrder.filter((q) => q === id).length, col = RARITY[spec.rarity].css;
+    const pips = Array.from({ length: have }, (_, k) => `<i class="${k < count ? 'on' : ''}"></i>`).join('');
+    return `<div class="supplyRow medOrder" style="--rar:${col}"><b style="color:${col}">${icon('medkit')}${t(spec.name)}</b><small>${t('{count} in stock', { count: have })} · ${t('{count} ordered', { count })}</small>
+      <span class="medPips" aria-hidden="true">${pips}</span>
       <div><button class="small" data-act="order" data-id="${id}" data-i="1" ${count < have && summary.ready < summary.cap ? '' : 'disabled'}>${t('Pack +1')}</button>
       <button class="small" data-act="order" data-id="${id}" data-i="-1" ${count ? '' : 'disabled'}>${t('Pack −1')}</button></div></div>`;
   }).join('') || `<div class="empty">${t('No paid doses in stock. The Quartermaster sells them at the COUNTER.')}</div>`;
-  const D = on && DRONES[on];
-  const drone = D ? `<div class="drone sel"><div><b>${icon('drone_' + on)}${t(D.name)}</b><small>${t('Bay {w}x{h} · returns up to {credits} Credits', { w: D.w, h: D.h, credits: D.credits })}</small></div></div>`
-    : `<div class="empty">${t(ownedCount(p, 'drone', 'courier') + ownedCount(p, 'drone', 'hauler') ? 'none assigned' : 'No insurance drone in stock. The Quartermaster sells them at the COUNTER.')}</div>`;
-  return `${fitted}${p.packNotice ? `<p>${t(p.packNotice)}</p>` : ''}
-    <h3 class="sub">${t('Medical stock')}</h3><p>${summary.meds}</p>${kits}
-    <h3 class="sub">${t('Insurance drone')}</h3>${drone}
-    <div class="empty" style="margin-top:6px">${t('One drone per deployment. If you die it lifts what fits its bay and is spent; after an extraction it comes back unused.')}</div>`;
 }
 
 // What the operator carries off the lift, read the way the raid builds its bag at insertion:
