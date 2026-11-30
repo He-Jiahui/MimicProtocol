@@ -61,6 +61,19 @@ test('a full pack retains belt overflow as visible spares and claims a freed gri
   assert.ok(raid.addInv(cargo('extra')));
 });
 
+test('a floor medkit stays put inside magnet range until the operator walks over it', () => {
+  const raid = raidWith(), p = raid.player;
+  const kit = raid.dropPickup('med', p.x, p.z);
+  const { x, z } = kit;
+  p.x = x + 2; // Inside the base magnet radius, outside contact range.
+  for (let i = 0; i < 60; i++) raid.updatePickups(1 / 60);
+  assert.deepEqual([kit.x, kit.z], [x, z]);
+  assert.ok(raid.pickups.includes(kit) && !p.inv.includes(kit.item));
+  p.x = x; p.z = z;
+  raid.updatePickups(1 / 60);
+  assert.ok(!raid.pickups.includes(kit) && p.inv.includes(kit.item) && kit.item.at);
+});
+
 test('ground medkits go straight to the grid, retain quality, and can be readied and reloaded', () => {
   const raid = raidWith(), p = raid.player;
   const grab = (quality) => {

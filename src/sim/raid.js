@@ -2581,24 +2581,23 @@ export class Raid {
       k.t += dt;
       // Cargo on the floor is taken by hand, after a fit preview (findInteract).
       if (k.item && k.kind !== 'med') continue;
-      // A medkit with nowhere to go stays put.
-      const room = k.kind !== 'med' || this.medRoom();
       const d = dist(k.x, k.z, p.x, p.z);
       // Nothing is drawn up or down a terrace edge: only what lies on the operator's level.
       if (k.fy !== undefined && !this.sameLevel(k, p)) continue;
-      if (room && d < p.magnet * (k.kind === 'xp' ? 1.3 : 1) && k.t > 0.3) {
+      // A floor kit takes bag space: walking over it collects it, the magnet does not.
+      if (!k.item && d < p.magnet * (k.kind === 'xp' ? 1.3 : 1) && k.t > 0.3) {
         const pull = Math.min(d, dt * (k.kind === 'xp' ? 16 : 9));
         if (pull > 0 && p.items.magnet) p.magnetPull = true;
         k.x += (p.x - k.x) / (d || 1) * pull; k.z += (p.z - k.z) / (d || 1) * pull;
         if (k.fy !== undefined) k.fy = this.world.floorAt(k.x, k.z);
       }
-      if (d > 1.1 || k.t < 0.3 || !room) continue;
+      if (d > 1.1 || k.t < 0.3) continue;
+      if (k.kind === 'med' && !this.stowMedkit(k.item)) continue;
       list.splice(i, 1);
       if (k.kind === 'xp') { this.fireSkillEvent('shard'); this.addXp(k.amount); this.emit({ t: 'pickup', x: k.x, z: k.z, col: k.col, small: true }); this.sfx('xp'); continue; }
       this.emit({ t: 'pickup', x: k.x, z: k.z, col: k.col || RARITY[k.rarity].color });
       this.sfx('pickup');
       if (k.kind === 'item') { this.giveItem(k.id); if (k.prize) recordTrace(this, k.prize, message('Titan salvage')); }
-      else if (k.kind === 'med') this.stowMedkit(k.item);
       else if (k.kind === 'sample') { this.samples++; this.toast('Lab Sample +1', '#c79bff', 'sample'); }
       else if (k.kind === 'core') { this.cores++; this.toast('Boss Core +1', '#ff9a4a', 'core'); }
     }
