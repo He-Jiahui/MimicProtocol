@@ -7,6 +7,7 @@ import { activeWing, signalLinks } from '../sim/switchyard.js';
 import { nextMedkit, medSpec, medSeconds } from '../sim/meds.js';
 import { itemColour } from '../sim/items.js';
 import { CLASS_TREES, CLASS_RESOURCE } from '../sim/skill-data.js';
+import { drawGroundLoot, focusedGroundPickup } from './ground-loot.js';
 import { drawScanEdges } from './scan-display.js';
 import { HUD_ATLASES, RELAY_AVATAR, icon, drawSignal } from './icons.js';
 import { assetUrl } from '../asset-source.js';
@@ -36,6 +37,10 @@ function canvasPoint(canvas, clientX, clientY) {
 }
 
 const $ = (id) => document.getElementById(id);
+// The overlay and these viewport bounds both use CSS pixels.
+function lootHudBounds() {
+  return ['prompt', 'relay', 'banner', 'skillBar'].map(id => $(id).getBoundingClientRect()).filter(r => r.width && r.height);
+}
 const routeDistance = r => !r?.path.length || r.parked ? '' : r.arrived ? t('here') :
   t(r.blocked ? '{m} m to door' : r.driving ? '{m} m along guide' : '{m} m on foot', { m: Math.round(r.length) });
 const routeReason = r => r?.parked ? t('Route paused until back on foot') : t(r?.reason);
@@ -561,8 +566,10 @@ export class Hud {
     // Prompt.
     this.set('scanMarkHint', 'text', inputHint(scanMarkHint(raid), this.touchMode));
     const pr = raid.prompt;
-    this.set('prompt', 'class', pr ? [pr.ok ? '' : 'bad', pr.armed ? 'armed' : '', pr.waiting ? 'waiting' : '', pr.reverse ? 'reverse' : ''].filter(Boolean).join(' ') : 'hidden');
+    this.set('prompt', 'class', pr ? [pr.ok ? '' : 'bad', pr.mode === 'instant' ? 'instant' : '', pr.armed ? 'armed' : '', pr.waiting ? 'waiting' : '', pr.reverse ? 'reverse' : ''].filter(Boolean).join(' ') : 'hidden');
     if (pr) {
+      const floor = focusedGroundPickup(raid);
+      this.set('prompt', '--pickup-colour', floor ? itemColour(floor.item) : 'var(--acc)');
       this.set('promptText', 'text', t(pr.label));
       this.set('promptFill', 'width', `${(pr.progress * 100).toFixed(0)}%`);
       this.set('searchList', 'html', searchListHtml(pr.results, this.touchMode));
@@ -1067,6 +1074,10 @@ export class Hud {
         g.font = '600 11px ui-monospace, Menlo'; g.fillStyle = '#58d8ff';
         g.fillText(`${Math.round(dd)} m`, ax - d[0] * 30, ay - d[1] * 20);
       }
+    }
+
+    if (raid.mode !== 'hub' && !p.dead && !p.hidden && !raid.driving && !this.root.classList.contains('controlsBlocked')) {
+      drawGroundLoot(g, raid, scene, W, H, this.touchMode, lootHudBounds);
     }
 
     // Reticle: a spread ring that widens while firing and moving (doc 04, section 2).

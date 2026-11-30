@@ -131,6 +131,8 @@ select { border-radius: 0; }
 @keyframes bannerIn { from { opacity: 0; transform: translateX(-50%) scale(1.08); } }
 :is(#prompt, #scanMarkHint) { position: absolute; left: 50%; top: 60%; transform: translateX(-50%); padding: 7px 14px; width: max-content; max-width: min(92vw, 680px); white-space: normal; background: var(--panel); border: 1px solid var(--edge); border-left: 3px solid var(--acc); }
 #scanMarkHint:empty { display: none; }
+#prompt { border-left-color: var(--pickup-colour, var(--acc)); }
+#prompt.instant #promptBar { display: none; }
 #prompt.bad { opacity: 0.6; }
 .key { display: inline-block; min-width: 22px; padding: 1px 6px; margin-right: 9px; border: 1px solid var(--edge-hi); color: var(--edge-hi); font-family: var(--mono); font-weight: 600; font-size: 12px; text-align: center; background: #0c161b; }
 #promptBar { height: 3px; background: rgba(0, 0, 0, 0.6); margin-top: 6px; }
