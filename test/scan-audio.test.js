@@ -3,48 +3,74 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { setImmediate } from 'node:timers/promises';
 import { AudioSys } from '../src/ui/audio.js';
-import { SAMPLED_CUES } from '../src/ui/sound-assets.js';
+import { AMBIENT_LOOPS, CUE_FILES, SAMPLED_CUES } from '../src/ui/sound-assets.js';
 import { Hud } from '../src/ui/hud.js';
 import { Minimap } from '../src/ui/minimap.js';
 import { generateWorld } from '../src/sim/world.js';
 import { Raid } from '../src/sim/raid.js';
 import { Rng } from '../src/core/rng.js';
 
-// Only pretend to decode: the browser smoke check decodes the actual Vorbis streams.
-test('cue loads are independent; pending, missing and undecodable samples retain their synth voices', async t => {
-  const files = new Map(await Promise.all(Object.values(SAMPLED_CUES).map(async ({file}) => [file, await readFile(new URL(`../${file}`, import.meta.url))])));
+// Web Audio records the decoded bytes each source starts with; Chrome checks the codec in smoke testing.
+const earshotNames = 'banner boss break charge clean contract dive extract flap fuse heal hiss level lose reveal stall ult warn wave whirl win wingbeat xp zone'.split(' ');
+async function audioFixture(t, { missing, badCodec } = {}) {
+  const files = new Map(await Promise.all(CUE_FILES.map(async path => [path, await readFile(new URL(`../${path}`, import.meta.url))])));
   let resolveLoads;
   const ready = new Promise(ok => { resolveLoads = ok; });
-  const requests = [], started = [], tones = [], noises = [];
+  const requests = [], started = [];
   t.mock.method(globalThis, 'fetch', async path => {
     requests.push(path); await ready;
-    return path === SAMPLED_CUES.open.file ? new Response(null, {status:404}) : new Response(files.get(path));
+    return path === missing ? new Response(null, {status:404}) : new Response(files.get(path));
   });
-  const node = () => ({ connect(to) { this.output = to; }, start() { started.push(this); }, gain:{}, frequency:{}, Q:{} });
+  const param = () => ({ setValueAtTime() {}, exponentialRampToValueAtTime() {} });
+  const node = () => ({ connect(to) { this.output = to; }, start() { started.push(this); }, stop() {}, gain:param(), frequency:param(), Q:{} });
   class Context {
     state = 'running'; currentTime = 1; sampleRate = 64;
     createGain = node; createDynamicsCompressor = node; createBufferSource = node; createBiquadFilter = node; createOscillator = node;
     createBuffer() { return { getChannelData: () => new Float32Array(128) }; }
     async decodeAudioData(data) {
       const bytes = Buffer.from(data); assert.equal(bytes.toString('ascii',0,4),'OggS');
-      if (bytes.equals(files.get(SAMPLED_CUES.item.file))) throw Error('Unsupported codec');
+      if (badCodec && bytes.equals(files.get(badCodec))) throw Error('Unsupported codec');
       return bytes;
     }
   }
   globalThis.window = { AudioContext: Context }; t.after(() => { delete globalThis.window; });
-  const a = new AudioSys(); a.start(); a.tone = (...args) => tones.push(args); a.noise = (...args) => noises.push(args);
+  const audio = new AudioSys(); audio.start();
+  return { audio, requests, started, files, async finish() { resolveLoads(); await setImmediate(); } };
+}
+
+test('all cue names play their decoded samples without synth; only rain and street loop', async t => {
+  const { audio, requests, started, files, finish } = await audioFixture(t);
+  for (const name of earshotNames) assert.equal(SAMPLED_CUES[name].file, `assets/audio/earshot/${name}.ogg`);
+  audio.start(); // A second user gesture must not duplicate requests or ambience.
   assert.deepEqual(requests.sort(), [...files.keys()].sort());
-  a.play('scan'); assert.equal(tones.length,2); assert.equal(a.samples.size,0);
-  resolveLoads(); await setImmediate();
-  assert.deepEqual([...a.samples.keys()].sort(),Object.keys(SAMPLED_CUES).filter(k => k !== 'open' && k !== 'item').sort());
-  started.length = tones.length = noises.length = 0; a.ctx.currentTime++;
-  a.play('scan',10); a.play('pickup');
-  assert.deepEqual(started.map(n => n.buffer), [files.get(SAMPLED_CUES.scan.file),files.get(SAMPLED_CUES.pickup.file)]);
-  assert.equal(started[0].output.output, a.master); assert.ok(started[0].output.gain.value < SAMPLED_CUES.scan.gain);
-  assert.deepEqual(tones.map(v => [v[0],v[4]]),[[240,1500]],'one rising scan signature');
-  a.play('open'); a.play('item'); a.play('shot');
-  assert.equal(started.length,3); assert.deepEqual(started[2].buffer,files.get(SAMPLED_CUES.shot.file));
-  assert.equal(noises.length,1); assert.equal(tones.length,5);
+  audio.setAmbient(0); audio.play('scan'); assert.equal(started.length, 0, 'no synth while samples are loading');
+  await finish();
+  assert.equal(started.length, 2);
+  for (const [name, {file}] of Object.entries(AMBIENT_LOOPS)) {
+    const source = started.find(s => s.buffer.equals(files.get(file)));
+    assert.ok(source.loop, name); assert.equal(source.output.output, audio.master);
+  }
+  const rain = started.find(s => s.buffer.equals(files.get(AMBIENT_LOOPS.rain.file)));
+  const dry = rain.output.gain.value; audio.setAmbient(1); assert.ok(rain.output.gain.value > dry);
+  for (const [name, cue] of Object.entries(SAMPLED_CUES)) {
+    started.length = 0;
+    audio.play(name, 10);
+    assert.equal(started.length, 1, name);
+    assert.deepEqual(started[0].buffer, files.get(cue.file), name);
+    assert.ok(!started[0].loop); assert.equal(started[0].output.output, audio.master);
+    assert.equal(started[0].output.gain.value, cue.gain * (1 / 1.2));
+  }
+  assert.equal(audio.noiseBuf, undefined);
+});
+
+test('404 and codec failures keep their own fallback voices; other files still play', async t => {
+  const { audio, started, files, finish } = await audioFixture(t, { missing:SAMPLED_CUES.open.file, badCodec:SAMPLED_CUES.item.file });
+  await finish(); started.length = 0;
+  audio.play('open'); audio.play('item'); audio.play('shot');
+  assert.equal(started.length, 6);
+  assert.equal(started[0].buffer, audio.noiseBuf); assert.ok(audio.noiseBuf);
+  assert.deepEqual(started.slice(1,5).map(n => n.type), ['square','triangle','triangle','triangle']);
+  assert.deepEqual(started[5].buffer, files.get(SAMPLED_CUES.shot.file));
 });
 
 const ctx = () => {

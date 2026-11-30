@@ -1,6 +1,7 @@
 // Kenney Interface Sounds 1.0 (CC0). The original files and credits ship with the game.
 const dir = 'assets/audio/kenney-interface/';
 const raid = 'assets/audio/raid/';
+const earshot = (name, gain) => ({ file: `assets/audio/earshot/${name}.ogg`, gain });
 export const SAMPLED_CUES = {
   scan: { file: dir + 'glitch_001.ogg', gain: 0.22 },
   open: { file: dir + 'open_001.ogg', gain: 0.32 },
@@ -25,5 +26,33 @@ export const SAMPLED_CUES = {
   coin: { file: raid + 'handleCoins2.ogg', gain: 0.21 },
   shot: { file: raid + 'rifle-attack.ogg', gain: 0.27 },
   sentry: { file: raid + 'cg1-attack.ogg', gain: 0.18 },
+  banner: earshot('banner', 0.27),
+  boss: earshot('boss', 0.36),
+  break: earshot('break', 0.3),
+  charge: earshot('charge', 0.33),
+  clean: earshot('clean', 0.26),
+  contract: earshot('contract', 0.29),
+  dive: earshot('dive', 0.32),
+  extract: earshot('extract', 0.29),
+  flap: earshot('flap', 0.24),
+  fuse: earshot('fuse', 0.29),
+  heal: earshot('heal', 0.29),
+  hiss: earshot('hiss', 0.25),
+  level: earshot('level', 0.31),
+  lose: earshot('lose', 0.29),
+  reveal: earshot('reveal', 0.3),
+  stall: earshot('stall', 0.18),
+  ult: earshot('ult', 0.35),
+  warn: earshot('warn', 0.31),
+  wave: earshot('wave', 0.31),
+  whirl: earshot('whirl', 0.29),
+  win: earshot('win', 0.32),
+  wingbeat: earshot('wingbeat', 0.36),
+  xp: earshot('xp', 0.18),
+  zone: earshot('zone', 0.3),
 };
-export const CUE_FILES = Object.values(SAMPLED_CUES).map(cue => cue.file);
+export const AMBIENT_LOOPS = {
+  rain: earshot('rain', 0.16),
+  street: earshot('street', 0.09),
+};
+export const CUE_FILES = [...Object.values(SAMPLED_CUES), ...Object.values(AMBIENT_LOOPS)].map(cue => cue.file);
