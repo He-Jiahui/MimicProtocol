@@ -38,7 +38,7 @@ const slotArt = (slot) => icon('slot_' + slot);
 const classArt = (id) => icon(CLASSES[id].skills[0].behavior);
 const fmtAffix = (a) => `+${a.v}${GEAR_AFFIXES[a.k].unit} ${t(GEAR_AFFIXES[a.k].label)}`;
 const fmtNum = (v, unit) => v.toFixed(unit === '/s' ? 2 : 1);
-const fmtBase = (it, v = slotBaseValue(it)) => `+${fmtNum(v, SLOT_BASE[it.slot].unit)}${SLOT_BASE[it.slot].unit} ${t(SLOT_BASE[it.slot].label)}`;
+const fmtBase = (it, v = slotBaseValue(it)) => v === null ? '' : `+${fmtNum(v, SLOT_BASE[it.slot].unit)}${SLOT_BASE[it.slot].unit} ${t(SLOT_BASE[it.slot].label)}`;
 const fmtClock = (h) => `${String(Math.floor(h) % 24).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`;
 const fmtRow = (v, unit) => unit === '%' ? `${v.toFixed(1)}%` : unit === 's' ? `${v.toFixed(2)} s` : unit ? `${v.toFixed(2)} ${unit}` : `${Math.round(v)}`;
 // Starting layout: four rows of five at the counter.
@@ -129,6 +129,14 @@ export function showTitle(game) {
   };
 }
 
+// A stripped public view has no recoverable slot or roll. Show only known facts;
+// the same inspection is available on hover and in the selected item's detail.
+function unknownSlotTip(it) {
+  return `<div class="tipName">${itemName(it)}</div><div class="tipType">${t('Unknown equipment slot')}</div>
+    <div class="tipBody">${t('Item Power {power}', { power: it.ilvl })} · ${t('Sells to the Quartermaster.')}</div>
+    <div class="tipFoot"><span>${t('Sell value')}</span><span>${salePrice(it)}¤</span></div>`;
+}
+
 // Tooltip body for any item, with the comparison against the worn piece for identified gear.
 export function itemTip(p, it, equipped = false) {
   if (it.kind === 'loot') {
@@ -145,6 +153,7 @@ export function itemTip(p, it, equipped = false) {
     return `<div class="tipName" style="color:${col}">${itemName(it)}</div><div class="tipType">${sealedInfo(it)}</div>
       <div class="tipBody">${t('Tainted Mimic gear. The Containment Lab must process it before it can be worn.')}</div><div class="tipFoot"><span>${t('Process')} ${PROCESS_SAMPLES}⬢</span><span>${t('Sealed bid')} ${sealedBid(it)}¤</span></div>`;
   }
+  if (!SLOTS.includes(it.slot)) return unknownSlotTip(it);
   const cmp = equipped ? '' : compareHtml(p, it);
   return `<div class="tipName" style="color:${col}">${itemName(it)}${it.enh ? ` +${it.enh}` : ''}</div>
     <div class="tipType">${it.prime ? `<span style="color:#ffc23d">${t('Prime')}</span> ` : ''}${gearInfo(it)}</div>
@@ -188,7 +197,7 @@ export function cell(game, it, opts = {}) {
   const gear = it.kind === 'gear', col = itemColour(it);
   // A sealed piece shows its own picture under a hazard corner; its label still says Sealed.
   const sealed = (gear || it.kind === 'drone') && it.unid;
-  const label = gear ? t(it.unid ? 'Sealed' : SLOT_LABEL[it.slot]) : it.kind === 'drone' && it.unid ? t('Drone case')
+  const label = gear ? t(it.unid ? 'Sealed' : SLOTS.includes(it.slot) ? SLOT_LABEL[it.slot] : 'Unknown equipment slot') : it.kind === 'drone' && it.unid ? t('Drone case')
     : it.kind === 'med' ? `${t(MEDS[it.quality].label)} ×${itemQty(it)}`
     : it.name === 'Black-Market Chips' ? t('Chips') : itemName(it);
   return `<button type="button" class="cell${game.hubSel === it.uid ? ' sel' : ''}${sealed ? ' sealed' : ''}" data-act="select" data-uid="${it.uid}" data-tip="it-${it.uid}" aria-label="${itemName(it)}${gear ? ` · ${t('Item Power {power}', { power: it.ilvl })}` : ''}" aria-pressed="${game.hubSel === it.uid}" style="--rar:${col}">
@@ -238,6 +247,8 @@ export function detail(game, station = null) {
       ${can('sell') ? `<button data-act="sell" data-uid="${it.uid}">${t('SELL SEALED')} ${sealedBid(it)}¤</button>` : ''}</div>
       ${can('process') ? '' : elsewhere('The Containment Lab processes sealed pieces.')}</div>`;
   }
+  if (!SLOTS.includes(it.slot)) return `<div class="detail">${unknownSlotTip(it)}
+    ${can('sell') && !equipped ? `<div class="acts"><button data-act="sell" data-uid="${it.uid}">${t('SELL')} ${salePrice(it)}¤</button></div>` : ''}</div>`;
   const lvl = it.enh || 0, cost = enhanceCost(lvl), needCore = lvl >= 5;
   const canEnh = lvl < 8 && (free || (p.cash >= cost && (!needCore || p.cores > 0)));
   const canRe = free || (p.cash >= REROLL_CASH && p.samples >= REROLL_SAMPLES);

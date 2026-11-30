@@ -55,10 +55,9 @@ export function loadProfile(storage) {
   try {
     const raw = storage.getItem(PROFILE_KEY);
     if (!raw) return null;
-    let p = JSON.parse(raw);
-    if (p && p.v === 1 && p.equipped && Array.isArray(p.stash)) p = migrateV1(p);
-    if (!p || p.v !== PROFILE_VERSION || !p.equipped || !Array.isArray(p.stash)) return null;
-    return withDefaults(p);
+    const p = JSON.parse(raw);
+    if (!p || (p.v !== 1 && p.v !== PROFILE_VERSION) || !p.equipped || !Array.isArray(p.stash)) return null;
+    return withDefaults(p.v === 1 ? migrateV1(p) : repairGearSlots(p));
   } catch {
     return null;
   }
@@ -66,7 +65,6 @@ export function loadProfile(storage) {
 
 // Fields added after a record was written default here, so older v2 saves still load.
 function withDefaults(p) {
-  for (const s of SLOTS) if (!p.equipped[s] && !(s === 'waist' && p.equipped[s] === null)) p.equipped[s] = starterItem(s);
   p.itinerary = cleanItinerary(p.itinerary);
   itemizeCarry(p);
   for (const it of [...p.stash, ...p.bags]) if (it?.kind === 'pack' && PACKS[it.pack]) { it.w = PACKS[it.pack].w; it.h = PACKS[it.pack].h; }
@@ -94,8 +92,13 @@ function withOps(p) { ensureOps(p); return p; }
 // the selected tier allows it, otherwise it stays where it was in the stash, with the reason.
 function itemizeCarry(p) {
   const bags = Array.isArray(p.bags) ? p.bags : [];
-  p.bags = emptyBags().map((_, i) => (bags[i]?.kind === 'pack' ? bags[i] : null));
-  for (const extra of bags.slice(p.bags.length)) if (extra?.kind === 'pack') p.stash.push(extra);
+  p.bags = emptyBags();
+  bags.forEach((saved, i) => {
+    const it = repairGearSlot(saved);
+    if (it?.kind === 'pack' && i < p.bags.length) p.bags[i] = it;
+    else if (it?.kind === 'gear' || it?.kind === 'pack') p.stash.push(it);
+  });
+  if (p.bay?.kind === 'gear') p.stash.push(repairGearSlot(p.bay));
   if (!(p.bay?.kind === 'drone' && DRONES[p.bay.drone] && !p.bay.unid)) p.bay = null;
   if (p.medStock && typeof p.medStock === 'object') {
     for (const [q, n] of Object.entries(p.medStock)) if (Object.hasOwn(MEDS, q) && Number.isInteger(n) && n > 0) stashAdd(p.stash, medItem(q, n));
@@ -129,20 +132,38 @@ function packFromBackpack(it) {
   const d = PACKS[(it.rarity || 0) >= 2 ? 'ranger' : 'patrol'];
   return { uid, kind: 'pack', pack: (it.rarity || 0) >= 2 ? 'ranger' : 'patrol', name, w: d.w, h: d.h, kg: d.kg, value, enh, unid, ...(tutorial ? { tutorial } : {}), legacy: rest };
 }
-const fromV1 = (it) => it.kind !== 'gear' ? it : it.slot === 'rig' ? { ...it, slot: 'head' } : it.slot === 'backpack' ? packFromBackpack(it) : it;
+function repairGearSlot(it) {
+  if (it?.kind !== 'gear' || SLOTS.includes(it.slot) || !Object.hasOwn(it, 'slot')) return it;
+  if (it.slot === 'rig') return { ...it, slot: 'head' };
+  if (it.slot === 'backpack') return packFromBackpack(it);
+  // Keep the original tag for recovery, but never use it as an equipment key.
+  const { slot: legacySlot, ...piece } = it;
+  return { ...piece, legacySlot };
+}
 
-// Version 1 wore weapon, body, rig and backpack (doc 26, section 4). The rig's lines now
-// belong to the head; the backpack is no longer worn. Nothing else about a piece changes.
+function repairGearSlots(old) {
+  const stash = old.stash.map(repairGearSlot), equipped = {};
+  for (const s of SLOTS) {
+    const it = repairGearSlot(old.equipped[s]);
+    if (it?.kind === 'gear' && it.slot === s && !it.unid) equipped[s] = it;
+    else if (it) stash.push(it);
+  }
+  for (const [key, saved] of Object.entries(old.equipped)) {
+    if (!saved || SLOTS.includes(key)) continue;
+    const it = repairGearSlot(saved);
+    if (key === 'rig' && it.kind === 'gear' && it.slot === 'head' && !it.unid && !equipped.head) equipped.head = it;
+    else stash.push(it);
+  }
+  for (const s of SLOTS) equipped[s] ??= s === 'waist' && old.equipped.waist === null ? null : starterItem(s);
+  return { ...old, equipped, stash };
+}
+
+// The v1 issue rig and backpack were replaced by today's issue head and field pack.
 export function migrateV1(old) {
-  const eq = old.equipped, equipped = {};
-  for (const s of SLOTS) equipped[s] = starterItem(s);
-  if (eq.weapon) equipped.weapon = eq.weapon;
-  if (eq.body) equipped.body = eq.body;
-  if (eq.rig) equipped.head = eq.rig.starter ? starterItem('head') : fromV1(eq.rig);
-  const stash = old.stash.map(fromV1);
-  // The issue backpack is replaced by the always-available issue pack; a found one is kept.
-  if (eq.backpack && !eq.backpack.starter) stash.push(packFromBackpack(eq.backpack));
-  return { ...old, v: 2, equipped, stash };
+  const equipped = { ...old.equipped };
+  if (equipped.rig?.starter) delete equipped.rig;
+  if (equipped.backpack?.starter) delete equipped.backpack;
+  return repairGearSlots({ ...old, v: PROFILE_VERSION, equipped });
 }
 
 export function saveProfile(storage, p) {
@@ -170,7 +191,7 @@ export const profileStats = (p) => gearStats(p.equipped);
 // for its stored value, which the Armory's guards keep at or below gearValue (docs 38, 63).
 export function salePrice(it) {
   if (it.kind !== 'gear') return it.value || 0;
-  return it.unid ? sealedBid(it) : Math.min(it.value, gearValue(it));
+  return it.unid ? sealedBid(it) : Math.min(it.value ?? it.bid ?? 0, gearValue(it));
 }
 
 // A confirmed gear offer also binds the seal state: even equal rounded prices are not interchangeable.
@@ -221,6 +242,7 @@ export function equipItem(p, uid) {
   if (it.kind === 'drone') return fitBay(p, i);
   if (it.kind !== 'gear') return { ok: false, why: 'Not gear' };
   if (it.unid) return { ok: false, why: 'Process it at the Lab first' };
+  if (!SLOTS.includes(it.slot)) return { ok: false, why: 'Unknown equipment slot' };
   const old = p.equipped[it.slot];
   p.stash.splice(i, 1);
   p.equipped[it.slot] = it;
