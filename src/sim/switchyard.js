@@ -1,4 +1,4 @@
-import { dist } from '../core/math.js';
+import { angleDiff, dist, TAU } from '../core/math.js';
 import { CHEST, LOW_TOP } from './data.js';
 import { CLASS_RESOURCE } from './skill-data.js';
 import { clampAim, landing, dodge, clearRoute, lobHeight } from './skill-movement.js';
@@ -28,6 +28,23 @@ export function fieldIncome(raid, dt, walked) {
   gainReserve(p, dt * R.passive + walked * R.travel);
   p.radio = Math.min(R.radioMax, p.radio + signalIncome(raid, dt));
 }
+// Slide a fan across sorted bearings, repeating the circle so a group can straddle ±π.
+// Center the fan on its outermost targets; equally populated groups favor the shorter turn.
+export function sentryFacing(bearings, halfArc, previous) {
+  if (!bearings.length) return previous;
+  const sorted = bearings.slice().sort((a, b) => a - b);
+  const circle = sorted.concat(sorted.map(a => a + TAU));
+  let facing = previous, bestCount = 0, bestTurn = Infinity;
+  for (let left = 0, right = 0; left < sorted.length; left++) {
+    while (right < left + sorted.length && circle[right] - circle[left] <= 2 * halfArc) right++;
+    const count = right - left, center = (circle[left] + circle[right - 1]) / 2;
+    const turn = Math.abs(angleDiff(previous, center));
+    if (count > bestCount || (count === bestCount && turn < bestTurn)) {
+      bestCount = count; bestTurn = turn; facing = center;
+    }
+  }
+  return facing;
+}
 // Preview and cast resolve the same footprint; list order is construction order, including rebuilds.
 export function sentrySite(raid, input) {
   const p = raid.player, k = raid.skillBuild.slots.m2.params, guns = posts(raid), w = raid.world;
@@ -52,7 +69,7 @@ export function deploySentry(raid, p, input, k) {
   const site = sentrySite(raid, input);
   if (!site || p.reserve + 1e-9 < k.cost) return false;
   if (site.outgoing) raid.removeSummon(site.outgoing);
-  // The gun faces along the operator's aim to its site and keeps that lane for its whole post.
+  // Post along the operator's aim until the first target is acquired.
   const lane = dist(p.x, p.z, site.x, site.z) > 1e-6 ? Math.atan2(site.z - p.z, site.x - p.x) : p.face;
   const gun = raid.addSummon('sentry', site.x, site.z, k.duration, k, { post: true, lane });
   p.reserve = Math.max(0, p.reserve - k.cost);

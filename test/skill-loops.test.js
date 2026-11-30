@@ -98,7 +98,7 @@ test('air intercept and out-of-area ground do not buy passes; a released bomb su
   const {r,p,dummy,cast,run}=room(); dummy(101); p.radio=80; cast('r',101,100); hold(r); run(122);
   const fly=dummy(100,94); fly.ay=3; cast('m1',100,88); run(26);
   assert.ok(fly.hp<1000 && fly.st.markT>0); assert.equal(r.payoffs.bomb,1);
-  p.x=120; cast('m1',135,100); run(26); assert.equal(r.payoffs.bomb,1);
+  p.x=128; cast('m1',144,100); run(26); assert.equal(r.payoffs.bomb,1);
   run(335); cast('m1',118,100); run(26); assert.equal(r.payoffs.bomb,2);
   const target=dummy(118); run(6); assert.equal(activeWing(r),null); assert.equal(paid(r).length,1);
   run(44); near(target.hp,944); assert.equal(r.bombs.length,0);
@@ -116,8 +116,8 @@ test('a clean landing refreshes gun speed and cues only newly released drops; no
 });
 
 test('two live guns can fund four precisely timed follow-ups from one full Radio bank',()=>{
-  const {r,p,dummy,cast,aim,run}=room(); dummy(102); cast('m2',98,100); cast('m2',102,100);
-  p.radio=80; cast('r',102,100);
+  const {r,p,dummy,cast,aim,run}=room(); const opening=dummy(102); cast('m2',98,100); cast('m2',102,100);
+  p.radio=80; cast('r',102,100); opening.dead=true; // Measure passive links without on-hit Radio.
   for (let frame=1;frame<=480;frame++) {
     run(1,aim(100,108,{m1:frame % 120 === 95}));
     if (frame % 120 === 0) assert.equal(r.wing.passes,1+frame/120);
@@ -175,6 +175,18 @@ test('once called, the wing bombs random walkable ground in its area for free: n
   near(after-e.hp,s.r.wing.k.freeDamage); near(s.p.radio,0); assert.equal(s.r.payoffs.bomb,1);
 });
 
+test('Switchyard Flight reaches 40 m for both scattered and designated bombs',()=>{
+  const {r,p,dummy,cast,aim,run}=room(); dummy(100); p.radio=50; cast('r',100,100);
+  // Pin the first free drop just inside the east edge.
+  r.rCombat.range=(min,max)=>min===0 && max===1 ? 0.99**2 : min;
+  run(46); const free=r.bombs.find(b=>b.free); near(free.x,139.6); near(free.z,100);
+  hold(r); const atEdge=dummy(free.x,free.z); run(35); near(atEdge.hp,968);
+  p.x=130;
+  assert.equal(grenadePreview(r,aim(140.01,100)).paid,false);
+  assert.equal(grenadePreview(r,aim(140,100)).paid,true);
+  cast('m1',140,100); run(26); assert.equal(paid(r).length,1); near(paid(r)[0].x,140); near(p.radio,0);
+});
+
 test('only a grenade that designates a site spends Radio; the wing keeps bombing for free around it',()=>{
   const {r,p,dummy,cast,run}=room(); dummy(104); p.radio=50; p.reserve=0; cast('r',104,100);
   run(80); near(p.radio,20); assert.ok(r.wing.drops>0);
@@ -188,7 +200,7 @@ test('only a grenade that designates a site spends Radio; the wing keeps bombing
 test('a sentry sweeps every body in its fan once a cycle: none behind, beside, beyond range, shadowed or human-looking',()=>{
   const {r,p,cast,dummy}=room(); assert.ok(SH.hp>120 && SH.shotInterval<0.26);
   const gun=cast('m2',103,100); near(gun.lane,0); near(gun.hp,SH.hp);
-  const fan=[dummy(110,100),dummy(110,105),dummy(108,95)], shadowed=dummy(113,100);
+  const fan=[dummy(110,100),dummy(110,105),dummy(110,95)], shadowed=dummy(113,100);
   const beside=dummy(104,106), rear=dummy(98,100), far=dummy(120,100);
   const civ=r.spawnEnemy('walker',109,102,{state:'civ',isMimic:false});
   r.events.length=0; r.updateSummons(0.31);
@@ -203,11 +215,30 @@ test('a sentry sweeps every body in its fan once a cycle: none behind, beside, b
   r.updateSummons(0.011); assert.deepEqual(fan.map(e=>1000-e.hp),[28,28,28]); near(p.radio,2*R.sweepRadio);
 });
 
-test('sweep hits restore Radio up to the cap; an empty fan restores none',()=>{
-  const {r,p,cast,dummy}=room(); cast('m2',103,100); const behind=dummy(96,100);
-  r.updateSummons(0.31); near(p.radio,0); assert.equal(behind.hp,1000);
-  const e=dummy(108,100); p.radio=R.radioMax-R.sweepRadio/2; r.updateSummons(0.2);
-  assert.ok(e.hp<1000); near(p.radio,R.radioMax);
+test('a sentry turns across the angle seam for the larger group, then tracks the new majority',()=>{
+  const {r,p,cast,dummy}=room(); const gun=cast('m2',103,100);
+  const front=dummy(109), rear=[dummy(95,94),dummy(95,106)];
+  // The two rear bearings span more than a half-arc: aiming at either enemy would miss the other.
+  for (let i=0;i<4;i++) dummy(114,98+i); // a larger group behind a wall cannot draw the gun
+  r.world.fillRect(111,96,112,105,1);
+  for (let i=0;i<3;i++) r.spawnEnemy('walker',110,99+i,{state:'civ',isMimic:true});
+  r.updateSummons(0.31);
+  near(Math.cos(gun.face),-1); near(gun.face,gun.lane); near(front.hp,1000);
+  assert.deepEqual(rear.map(e=>e.hp),[986,986]); near(p.radio,R.sweepRadio);
+  const tracers=r.events.filter(e=>e.t==='tracer'); assert.equal(tracers.length,SH.pellets);
+  for (const tr of tracers) assert.ok(tr.x2<gun.x,'all rounds follow the turned barrel');
+  rear[0].dead=true; r.updateSummons(SH.shotInterval);
+  near(front.hp,1000); near(rear[1].hp,972); // equally large groups: stay on the nearer bearing to turn to
+  const extra=dummy(109,103); r.updateSummons(SH.shotInterval);
+  assert.deepEqual([front.hp,extra.hp,rear[1].hp],[986,986,972]); near(gun.face,Math.atan2(3,6)/2);
+});
+
+test('an idle sentry holds its facing and gains no Radio; a hit caps the bank',()=>{
+  const {r,p,cast,dummy}=room(); const gun=cast('m2',100,105);
+  dummy(100,125); r.updateSummons(0.31);
+  near(p.radio,0); near(gun.face,Math.PI/2); assert.ok(!r.events.some(e=>e.t==='tracer'));
+  const e=dummy(100,98); p.radio=R.radioMax-R.sweepRadio/2; r.updateSummons(0.2);
+  near(gun.face,-Math.PI/2); assert.ok(e.hp<1000); near(p.radio,R.radioMax);
 });
 
 test('shot attention prefers the closer reachable firing post and never redirects a committed strike',()=>{

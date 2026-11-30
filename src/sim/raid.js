@@ -14,7 +14,7 @@ import { gearStats, rollGear, floorGrade, rollRunItem, rollSellable, worth, publ
 import { footprint, weight, occupancy, mark, fitsAt, findSpot, denseLayout, planFit, loadKg, speedMul } from './pack.js';
 import { tickBlade, tickFray } from './blade.js';
 import { tickDouble, updateTrapLinks } from './field-skills.js';
-import { fieldIncome, tickFlight, gainReserve } from './switchyard.js';
+import { fieldIncome, tickFlight, gainReserve, sentryFacing } from './switchyard.js';
 import { clearRoute, lobHeight } from './skill-movement.js';
 import { MEDS, ISSUED_MEDS, rollMedQuality, medSpec, medSeconds, nextMedkit, pocketCapacity, syncPockets } from './meds.js';
 import { castSkill, tickBarrage, witherCloudArea } from './skills.js';
@@ -1370,8 +1370,7 @@ export class Raid {
   }
   addSummon(kind, x, z, life, shot = SUMMON_SHOTS[kind] || SUMMON_SHOTS.drone, o = {}) {
     const p = this.player;
-    // A sentry keeps a fixed lane (its facing when posted); drones have none.
-    const s = { id: this.nextId++, kind, x, z, face: p.face, t: o.post ? life : life * p.summonDur,
+    const s = { id: this.nextId++, kind, x, z, face: o.lane ?? p.face, t: o.post ? life : life * p.summonDur,
       cd: 0.3, buffT: 0, shot, orbit: this.rCombat.range(0, 6.28), pow: o.pow ?? 1, post: !!o.post,
       lane: o.lane ?? (kind === 'sentry' ? p.face : null) };
     if (o.post) {
@@ -1395,10 +1394,10 @@ export class Raid {
     this.emit({ t: 'pickup', x: s.x, z: s.z, col: [0.6, 0.6, 0.7] });
   }
   // Acquisition and Order coverage use the same muzzle, lane, elevation and cover.
-  summonLine(s, e) {
+  summonLine(s, e, lane = s.lane) {
     const y = this.summonGunY(s), dx = e.x - s.x, dz = e.z - s.z, dy = this.aimHeightOf(e) - y;
     const bearing = Math.atan2(dz, dx), length = Math.hypot(dx, dy, dz);
-    if (length >= s.shot.shotRange || (s.lane !== null && Math.abs(angleDiff(s.lane, bearing)) > s.shot.halfArc)) return null;
+    if (length >= s.shot.shotRange || (lane !== null && Math.abs(angleDiff(lane, bearing)) > s.shot.halfArc)) return null;
     const angle = clampElevation(Math.atan2(dy, Math.hypot(dx, dz))), reach = length * Math.cos(angle);
     const vx = reach * Math.cos(bearing), vy = length * Math.sin(angle), vz = reach * Math.sin(bearing);
     const [bottom, top] = this.bodySpan(e), end = bodyEntry(s.x, y, s.z, vx, vy, vz, e, e.r, bottom, top, 0, 1);
@@ -2460,13 +2459,15 @@ export class Raid {
   // that still look human are never candidates: the rounds pass them. A sweep that hits restores
   // Radio (CLASS_RESOURCE.summoner.sweepRadio).
   sentrySweep(s) {
-    const p = this.player, k = s.shot, bodies = [];
+    const p = this.player, k = s.shot, visible = [];
     for (const e of this.enemies) {
       if (!this.isTarget(e) || dist(s.x, s.z, e.x, e.z) > k.shotRange + e.r) continue;
-      const line = this.summonLine(s, e);
-      if (line) bodies.push({ e, line });
+      const line = this.summonLine(s, e, null); // Survey all directions before committing the fan.
+      if (line) visible.push({ e, line, bearing: Math.atan2(e.z - s.z, e.x - s.x) });
     }
-    if (!bodies.length) { s.cd = 0.15; return; }
+    if (!visible.length) { s.cd = 0.15; return; }
+    s.face = s.lane = sentryFacing(visible.map(b => b.bearing), k.halfArc, s.lane);
+    const bodies = visible.filter(b => Math.abs(angleDiff(s.lane, b.bearing)) <= k.halfArc + 1e-12);
     s.cd = k.shotInterval;
     const y = this.summonGunY(s), struck = new Map(), misses = [], repeats = [];
     for (let i = 0; i < k.pellets; i++) {
@@ -2484,9 +2485,9 @@ export class Raid {
     }
     const hits = [...struck.values()];
     if (!hits.length) return;
-    // The turret turns to the body the single shot used to choose: an Order, a Mark, the nearest.
+    // Keep the barrel centered on the fan; use the priority hit only for its elevation.
     const lead = hits.find((b) => this.answersOrder(s, b.e)) || hits.find((b) => b.e.st.markT > 0) || hits.reduce((m, b) => (b.entry < m.entry ? b : m));
-    s.face = Math.atan2(lead.line.vz, lead.line.vx); s.elevation = Math.atan2(lead.line.vy, Math.hypot(lead.line.vx, lead.line.vz));
+    s.elevation = Math.atan2(lead.line.vy, Math.hypot(lead.line.vx, lead.line.vz));
     s.fired = this.time;
     const col = CLASSES[p.classId].color, echo = s.echoShot ? new Map() : null;
     this.sfx('sentry', s.x, s.z);
