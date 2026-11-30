@@ -168,6 +168,7 @@ export function wearMul(it) {
   return c <= 0 ? WEAR.brokenMul : c <= WEAR.low ? WEAR.lowMul : 1;
 }
 export function slotBaseValue(item) {
+  if (typeof item.slot !== 'string' || !Object.hasOwn(SLOT_BASE, item.slot)) return null;
   const base = SLOT_BASE[item.slot];
   return item.ilvl * base.per * RARITY[item.rarity].q * (1 + 0.08 * (item.enh || 0)) * wearMul(item);
 }

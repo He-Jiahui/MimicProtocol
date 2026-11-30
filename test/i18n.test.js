@@ -163,6 +163,7 @@ test('literal messages have translations or the scheduled English fallback', () 
   const pendingEnglish = ['Nav autodrive', 'Vehicle HP', 'On', 'Off',
     'Autodrive stopped: vehicle path blocked.', 'Select a reachable nav route to autodrive.',
     'Auto-sort', 'Ready a packed medkit in a pocket. Using a kit reloads from the bag.',
+    'Unknown equipment slot', // t328u: the original slot cannot be recovered.
     // t299u item 14 (the Deployment Lift's steps and the Threat Console's record), ported in t304u.
     'BACK', 'NEXT', 'QUICK BUY', 'BAG BAR', 'Nothing missing', '{count} lifted', 'ALL DEPLOYMENTS', 'DEPLOYMENT #{n}',
     'Each sheet is a schematic: streets are laid out fresh every raid; the named places are always there.',

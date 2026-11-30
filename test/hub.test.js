@@ -11,6 +11,7 @@ import { liftLabel } from '../src/ui/loadout.js';
 import { t } from '../src/i18n/index.js';
 import { icon } from '../src/ui/icons.js';
 import { medItem, stashAdd } from '../src/sim/items.js';
+import { sealedView, slotBaseValue } from '../src/sim/loot.js';
 import { RARITY } from '../src/sim/data.js';
 
 const el = { innerHTML: '', classList: { add() {}, remove() {}, toggle() {} } };
@@ -220,6 +221,31 @@ test('Quartermaster: right-click and the counter show a cancellable offer and pa
     click('acceptOffer');
     assert.ok(!p.stash.includes(gear) && p.cash === cash + appraised);
   } finally { delete el.querySelector; }
+});
+
+test('Armory: identified gear without a current slot stays inspectable and sellable', () => {
+  const { p, game } = setup();
+  const rig = { ...p.equipped.head, uid: 'old-rig', slot: 'rig', name: 'Old Rig', starter: false };
+  const view = sealedView({ ...rig, uid: 'public-view' });
+  p.stash.push(view, rig);
+  assert.ok(P.processItem(p, view.uid).ok);
+  showStation(game, 'armory');
+  for (const it of [view, rig]) {
+    assert.ok(el.innerHTML.includes(`data-tip="it-${it.uid}"`));
+    assert.equal(slotBaseValue(it), null);
+    const tip = game.hud.tips[`it-${it.uid}`];
+    assert.match(tip, /Unknown equipment slot/);
+    assert.doesNotMatch(tip, /tipBase|If worn instead of|undefined|NaN/);
+    click('select', { uid: it.uid });
+    assert.ok(!acts().includes('equip') && !acts().includes('enhance'));
+    assert.equal(P.equipItem(p, it.uid).ok, false, 'quick equip cannot move it off the shelf');
+  }
+  showStation(game, 'quartermaster');
+  click('select', { uid: view.uid });
+  assert.ok(acts().includes('sell'));
+  const before = p.cash, price = P.salePrice(view);
+  assert.ok(price > 0 && P.sellItem(p, view.uid).ok);
+  assert.equal(p.cash, before + price);
 });
 
 test('Armory: remove and refit a belt, updating live pockets and keeping an empty waist on reload', () => {

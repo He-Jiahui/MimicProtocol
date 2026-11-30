@@ -151,6 +151,43 @@ test('profile: version 2 reads and migrates a version 1 save without losing anyt
   assert.equal(P.loadProfile(storage), null, 'an unknown version is rejected');
 });
 
+test('profile: v2 repairs gear slots across the stash, worn kit, bags and drone bay once', () => {
+  const p = P.newProfile(), rig = V1.equipped.rig, pack = V1.equipped.backpack;
+  p.tier = p.tierUnlocked = 2;
+  p.stash = [rig, pack];
+  p.equipped.rig = { ...rig, uid: 'spare-rig' }; // The current head slot already has an owner.
+  p.equipped.body = { ...rig, uid: 'unknown-worn', slot: 'retired' };
+  p.equipped.waist = null;
+  p.bags = [{ ...pack, uid: 'fitted-pack' }, { ...rig, uid: 'extra-bag', slot: 'obsolete' }];
+  p.bay = { ...sealedView(rig), uid: 'stripped', unid: false };
+  const storage = memory([[P.PROFILE_KEY, JSON.stringify(p)]]), loaded = P.loadProfile(storage);
+  assert.deepEqual(Object.keys(loaded.equipped).sort(), [...SLOTS].sort());
+  assert.deepEqual(loaded.equipped.head, p.equipped.head);
+  assert.deepEqual(loaded.equipped.body, starterItem('body'));
+  assert.equal(loaded.equipped.waist, null);
+  assert.equal(loaded.bay, null);
+  assert.equal(loaded.bags[0].uid, 'fitted-pack');
+  assert.equal(loaded.bags[0].pack, 'patrol');
+  const byUid = Object.fromEntries(loaded.stash.map(it => [it.uid, it]));
+  assert.deepEqual(byUid[rig.uid], { ...rig, slot: 'head' });
+  assert.deepEqual(byUid['spare-rig'], { ...p.equipped.rig, slot: 'head' });
+  assert.equal(byUid[pack.uid].kind, 'pack');
+  assert.deepEqual(byUid[pack.uid].legacy.affixes, pack.affixes);
+  for (const [uid, tag] of [['unknown-worn', 'retired'], ['extra-bag', 'obsolete']]) {
+    assert.ok(!Object.hasOwn(byUid[uid], 'slot'));
+    assert.equal(byUid[uid].legacySlot, tag);
+    assert.deepEqual(byUid[uid].affixes, rig.affixes);
+  }
+  assert.deepEqual(byUid.stripped, p.bay);
+  assert.equal(P.salePrice(byUid.stripped), p.bay.bid);
+  assert.equal(loaded.stash.length, 6);
+  P.saveProfile(storage, loaded);
+  assert.deepEqual(P.loadProfile(storage), loaded, 'a second load neither duplicates nor moves any item');
+  const cash = loaded.cash;
+  assert.ok(P.sellItem(loaded, 'stripped').ok);
+  assert.equal(loaded.cash, cash + p.bay.bid);
+});
+
 const sell = (name) => ({ uid: `${name}-${Math.random()}`, kind: 'loot', name, value: SELLABLES.find((s) => s.name === name).value });
 // A carried piece pinned to a cell, for laying out a pack by hand.
 const at = (it, x, y, r = 0) => Object.assign(it, { at: { x, y, r } });
