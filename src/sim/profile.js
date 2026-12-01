@@ -426,7 +426,7 @@ export function raidLoadout(p) {
 // Commit only after the raid was prepared. A cancelled launch or failed write keeps the
 // entire order in the stash; a reopened save cannot deploy the same doses or UID twice.
 // The fitted pack leaves with the operator; the drone stays in its bay until the ending.
-export function commitDeparture(p, storage) {
+export function commitDeparture(p, storage, departure) {
   const { pack, paidMeds } = raidLoadout(p), take = {};
   for (const id of paidMeds) take[id] = (take[id] || 0) + 1;
   const stash = [];
@@ -437,6 +437,10 @@ export function commitDeparture(p, storage) {
   }
   const bags = p.bags.map((it) => (it && it === pack ? null : it));
   const changes = { stash, bags, medOrder: [], packNotice: null, loanNotice: null };
+  if (departure) {
+    const n = Math.max(p.stats.raids, p.history.at(-1)?.n || 0) + 1;
+    changes.history = [...p.history, historyEntry(n, { ...departure, tier: p.tier, packName: pack?.name || 'Issue Field Pack', drone: deployedDrone(p), outcome: 'unreported' })];
+  }
   saveProfile(storage, { ...p, ...changes });
   Object.assign(p, changes);
 }
@@ -684,7 +688,7 @@ export function syncHubTutorial(p) {
 }
 
 // ---- deployment record (John t299u item 14) ----
-// One line per finished deployment, kept for the Threat Console: what went out, where, and how
+// One line per departure, kept for the Threat Console: what went out, where, and how
 // it ended. Only public facts; the cargo itself is not kept here.
 export function historyEntry(n, d) {
   const net = (d.cashGain || 0) - (d.loan ? d.loan.paid || 0 : 0) - (d.owedCleared || 0);
@@ -773,7 +777,10 @@ export function applyRaidResult(p, res, { choose = false } = {}) {
   const loan = res.deployId ? settleLoans(p, res.deployId, res.outcome === 'extracted' ? 'extracted' : 'death') : null;
   markSettled(p, res.deployId);
   p.lastDebrief = { ...res, operatorXp, packStatus, inv: undefined, cargo: undefined, kept: res.inv.length, lifted: [], droneCredits, cashGain, owedCleared, loan, wear, classXp, ops, ratingBefore: before, ratingAfter: totalRating(p) };
-  p.history.push(historyEntry(p.stats.raids, p.lastDebrief));
+  const last = p.history.at(-1);
+  if (res.deployId && last?.deployId === res.deployId && last.outcome === 'unreported') {
+    Object.assign(last, historyEntry(last.n, { ...p.lastDebrief, at: last.at, route: last.route }));
+  } else p.history.push(historyEntry(Math.max(p.stats.raids, (last?.n || 0) + 1), p.lastDebrief));
   if (p.pendingLift && !choose) resolveLift(p);
   return p.lastDebrief;
 }

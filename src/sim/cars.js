@@ -365,7 +365,8 @@ export function useCar(raid, it) {
   parkingChanged(raid);
 }
 
-export function damageCar(raid, car, amount) {
+// A single explosion chain uses the seat state at impact, even if it destroys that seat.
+export function damageCar(raid, car, amount, driverProtected = !!raid.driving) {
   if (!car.hp || !(amount > 0)) return;
   car.hp = Math.max(0, car.hp - amount);
   if (car.hp) return;
@@ -381,8 +382,8 @@ export function damageCar(raid, car, amount) {
     if (Math.hypot(s.x - x, s.z - z) > BLAST_RADIUS || !raid.sameLevel(car, s, 2.5)) continue;
     if (s.post) raid.damagePost(s, damage); else raid.removeSummon(s); // temporary summons have no HP
   }
-  if (!raid.driving && Math.hypot(p.x - x, p.z - z) <= BLAST_RADIUS + p.r * 0.5 && raid.sameLevel(car, p, 2.5)) raid.damagePlayer(p.maxHp * OPERATOR_BLAST_SHARE, x, z, { area: true });
-  for (const other of raid.cars) if (other.hp && Math.hypot(other.x - x, other.z - z) <= BLAST_RADIUS) damageCar(raid, other, damage);
+  if (!driverProtected && Math.hypot(p.x - x, p.z - z) <= BLAST_RADIUS + p.r * 0.5 && raid.sameLevel(car, p, 2.5)) raid.damagePlayer(p.maxHp * OPERATOR_BLAST_SHARE, x, z, { area: true });
+  for (const other of raid.cars) if (other.hp && Math.hypot(other.x - x, other.z - z) <= BLAST_RADIUS) damageCar(raid, other, damage, driverProtected);
 }
 
 // First stamped passenger body met by a round, clipped to both roof height and prior cover.

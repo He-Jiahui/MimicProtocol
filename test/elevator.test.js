@@ -203,3 +203,21 @@ test('Deployment Lift: the departure bag shows the pack and medkit pockets, and 
   assert.ok(text().includes('MEDKIT POCKETS'));
   assert.ok(!text().includes('CARGO QUICK BAR') && !el.innerHTML.includes('class="pockets clips"'), 'no empty cargo quick bar is drawn');
 });
+
+test('Threat Console keeps interrupted departures and replaces only a matching debrief', () => {
+  const { p, game } = setup(), bytes = new Map();
+  const store = { getItem: k => bytes.get(k), setItem: (k, v) => bytes.set(k, v), removeItem: k => bytes.delete(k) };
+  const departure = { deployId: 'lost', at: 1000, route: ['yards', 'city'], classId: 'seamwright' };
+  assert.throws(() => P.commitDeparture(p, { setItem() { throw Error('full'); } }, departure));
+  assert.deepEqual(p.history, []);
+  P.commitDeparture(p, store, departure);
+  const back = game.profile = P.loadProfile(store);
+  showStation(game, 'dispatch');
+  assert.match(text(), /No debrief received/); assert.doesNotMatch(text(), /KILLED IN ACTION|Survived/);
+  P.commitDeparture(back, store, { ...departure, deployId: 'home', at: 2000 });
+  const result = finished('extracted', { deployId: 'home', at: 3000 });
+  P.applyRaidResult(back, result); P.applyRaidResult(back, result);
+  assert.deepEqual(back.history.map(h => [h.n, h.deployId, h.at, h.outcome]), [[1, 'lost', 1000, 'unreported'], [2, 'home', 2000, 'extracted']]);
+  assert.deepEqual(back.history[1].route, departure.route);
+  assert.equal(back.stats.raids, 1, 'an interrupted raid grants no settlement');
+});

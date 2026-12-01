@@ -78,3 +78,14 @@ test('statuses are pictures: the chip names itself first, then keeps the picture
   // The hostile statuses drawn over a target have pictures too.
   for (const key of ['suppressed', 'exposed', 'marked', 'offset_mark', 'venom', 'plague', 'fray', 'bleed']) assert.equal(artCell(key)?.sheet, 'effect', key);
 });
+
+test('sealed loot uses its own art on the pickup toast without publishing its roll', () => {
+  const raid = sandbox(), gear = { uid: 'sealed', kind: 'gear', unid: true, name: 'Secret roll', rarity: 2, ilvl: 30, slot: 'head' };
+  for (const it of [gear, { uid: 'case', name: 'Sealed Drone Case', kind: 'drone', drone: 'hauler', unid: true }]) {
+    raid.addInv(it);
+    const evt = raid.events.filter(e => e.t === 'loot').at(-1);
+    let html; Hud.prototype.handleEvents.call({ raid, toast(col, render) { html = render(); } }, [evt]);
+    assert.ok(html.includes(icon(it === gear ? 'slot_head' : 'drone_hauler')));
+    assert.doesNotMatch(html, /Secret roll|Hauler/); assert.equal(evt.item.affixes, undefined);
+  }
+});

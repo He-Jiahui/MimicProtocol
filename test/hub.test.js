@@ -66,6 +66,9 @@ test('hub: the lift waits for the checklist and says so', () => {
   assert.match(raid.prompt.label.source || raid.prompt.label, /checklist/);
   assert.ok(!raid.events.some((e) => e.t === 'deploy'));
   raid.deployBlock = null;
+  stepRaid(raid, DT, { ...idle, interact: true });
+  assert.ok(!raid.events.some(e => e.t === 'deploy'), 'unlocking cannot spend the earlier press');
+  stepRaid(raid, DT, idle);
   for (let i = 0; i < 180; i++) stepRaid(raid, DT, { ...idle, interact: true });
   assert.ok(raid.events.some((e) => e.t === 'deploy'));
 });
@@ -443,8 +446,8 @@ test('shelf cells: each item is its own picture on its quality plate, and keeps 
   assert.ok(g.includes(`--rar:${RARITY[sealed.rarity].css}`));
   // A medkit stack: the medkit picture in its tier colour, with its tier and count.
   assert.ok(m.includes(icon('medkit')) && m.includes(`--rar:${RARITY[2].css}`) && m.includes('<span class="cellLabel">Trauma ×3</span>'));
-  // A sealed drone case stays a drone case; opened, it shows the drone itself.
-  assert.ok(d.includes(icon('drone_case')) && d.includes('<span class="cellLabel">Drone case</span>'));
+  // Identification changes the label, while the actual drone picture remains.
+  assert.ok(d.includes(icon('drone_hauler')) && d.includes('<span class="cellLabel">Drone case</span>'));
   kase.unid = false;
   showStation(game, 'armory');
   assert.ok(cell('case9').includes(icon('drone_hauler')), 'a ready Hauler is drawn as the Hauler');

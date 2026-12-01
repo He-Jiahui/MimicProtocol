@@ -2418,7 +2418,7 @@ export class Scene {
       this.by = H ? a.fy ?? this.gy(a.x, a.z) : 0;
       const life = a.life > 0 ? clamp(a.t / a.life, 0, 1) : 0;
       drawCastArea(this,a,t);
-      if (a.kind === 'tele') {
+      if (a.kind === 'tele' || a.kind === 'readerFuse') {
         drawSkillRange(this, a.owner, a);
         // Danger zone: a hard outline, a faint floor, a fill that sweeps out to the edge,
         // and a white flash in the last moments so the timing reads at a glance.

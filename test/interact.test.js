@@ -122,3 +122,12 @@ test('confirm: walking to another offer disarms; extraction itself never asks tw
   press(r2);
   assert.equal(r2.confirmKey, null); assert.equal(r2.prompt.armed, false); assert.ok(r2.interactT > 0);
 });
+
+test('a press outside reach cannot open the next offer, and a tap between steps still counts', () => {
+  const {raid, ex} = inRing();
+  at(raid, ex.x + 20, ex.z); stepRaid(raid, DT, hold);
+  at(raid, ex.x + 1, ex.z); run(raid, 1, hold);
+  assert.equal(raid.interactT, 0);
+  stepRaid(raid, DT, { ...idle, interactPressed: true }); run(raid, 1);
+  assert.ok(raid.prompt.waiting && raid.interactT >= 1);
+});

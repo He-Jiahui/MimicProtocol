@@ -56,10 +56,10 @@ const fmtClock = (h) => {
   return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
 };
 
-// Contents are public views. An unopened seal never gives away a weapon slot or an Aspect.
+// Show the item picture and quality; keep the written facts on the public view.
 export function searchListHtml(results, touch) {
   if (!results) return '';
-  const rows = results.rows.map(({ item, prize, fits }) => `<li>${prize ? `<b>${t('High-value find')}</b> · ` : ''}${itemName(item)}${item.kind === 'gear' ? ` · ${t('Item Power {power}', { power: item.ilvl })}` : ''}${!fits ? ` <em>${t('Stays here')}</em>` : ''}</li>`).join('');
+  const rows = results.rows.map(({ item, slot, prize, fits }) => `<li style="color:${itemColour(item)}">${icon(itemArt(item, slot))} ${prize ? `<b>${t('High-value find')}</b> · ` : ''}${itemName(item)}${item.kind === 'gear' ? ` · ${t('Item Power {power}', { power: item.ilvl })}` : ''}${!fits ? ` <em>${t('Stays here')}</em>` : ''}</li>`).join('');
   return `<strong>${t(results.name)}</strong><ul>${rows}</ul><small>${t(touch ? 'Menu / Bag to choose pieces' : 'Tab: choose pieces')}</small>`;
 }
 
@@ -327,7 +327,7 @@ export class Hud {
         case 'hurt': this.arcs.push({ angle: e.angle, t: 0 }); break;
         case 'toast': this.toast(e.col, () => `${icon(e.icon)} ${inputHint(e.text, this.touchMode)}`, urgentToast(e)); break;
         // The sim sends only the public view of a sealed piece; show its bid, not a value.
-        case 'loot': this.toast(e.col, () => `${icon(itemArt(e.item))} ${itemName(e.item)}<small>${e.item.kind === 'resource' ? t('Banked on extraction') : e.item.bid ?? e.item.value}</small>`); break;
+        case 'loot': this.toast(e.col, () => `${icon(itemArt(e.item, e.slot))} ${itemName(e.item)}<small>${e.item.kind === 'resource' ? t('Banked on extraction') : e.item.bid ?? e.item.value}</small>`); break;
         case 'item': this.toast(e.col, () => `${icon(e.id)} <b style="color:${e.col}">${t(e.name)}</b>${e.count > 1 ? ' x' + e.count : ''}<small>${t(e.desc)}</small>`); this.cache.items = null; break;
         case 'banner': {
           this.bannerEvent = e;

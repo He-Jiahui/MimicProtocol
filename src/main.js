@@ -212,6 +212,7 @@ const game = {
     this.useWorld(this.city);
     this.raid = null;
     this.hud.hide();
+    this.input.usePending = false;
     this.input.touch.reset();
     this.input.releaseLock();
     const c = this.scene.cam;
@@ -259,6 +260,7 @@ const game = {
 
   begin(raid, world, keepView = false) {
     clearScreen();
+    this.input.usePending = false;
     this.input.touch.reset();
     this.input.planCursor = { x: 0, y: 0.22 };
     this.useWorld(world);
@@ -305,7 +307,8 @@ const game = {
   startRaid() {
     const p = this.profile;
     if (p.pendingLift || !hubReady(p)) { this.openHub(); return; }
-    const seed = (params.has('seed') ? Number(params.get('seed')) : Date.now() ^ (p.seq++ * 7919)) >>> 0;
+    const serial = p.seq++;
+    const seed = (params.has('seed') ? Number(params.get('seed')) : Date.now() ^ (serial * 7919)) >>> 0;
     // The districts named on the Deployment Lift; ?map= and ?far= name them for a test raid.
     const itinerary = cleanItinerary({ first: params.get('map') ?? p.itinerary.first, far: params.get('far') ?? p.itinerary.far });
     const world = generateDistrict(seed, 0, { heightTest: params.has('heighttest'), itinerary });
@@ -332,7 +335,7 @@ const game = {
     if (params.has('god')) raid.noLethal = true;
     // Both legs as drawn, for the Threat Console's record.
     raid.itineraryRecord = districtPlan(seed, itinerary).map((leg) => leg.preset);
-    try { commitDeparture(p, localStorage); } catch {
+    try { commitDeparture(p, localStorage, { deployId, classId, route: raid.itineraryRecord, at: Date.now() }); } catch {
       this.openHub();
       this.liftTab = 'summary';
       showStation(this, 'elevator', 'Could not save departure. Your loadout is still at the hub.');
@@ -438,7 +441,7 @@ const game = {
     if (input.take('ShiftLeft') || input.take('ShiftRight')) sim.dodge = true;
     if (!frozen) {
       this.acc = Math.min(this.acc + dt, 0.25);
-      while (this.acc >= STEP) { stepRaid(raid, STEP, sim); input.touch.consumed(); sim.dodge = false; this.acc -= STEP; }
+      while (this.acc >= STEP) { stepRaid(raid, STEP, sim); input.consumedStep(); sim.dodge = false; this.acc -= STEP; }
     }
     const ev = raid.events;
     let go = null;
@@ -544,7 +547,7 @@ const game = {
       if (!frozen) {
         // Hit-stop scales time entering the fixed-step accumulator; input and drawing carry on.
         this.acc = Math.min(this.acc + this.hitStop.advance(dt), 0.25);
-        while (this.acc >= STEP) { if (this.hitStop.takeDodge()) sim.dodge = true; stepRaid(raid, STEP, sim); input.touch.consumed(); this.acc -= STEP; }
+        while (this.acc >= STEP) { if (this.hitStop.takeDodge()) sim.dodge = true; stepRaid(raid, STEP, sim); input.consumedStep(); this.acc -= STEP; }
       }
       if (raid.over) this.hitStop.reset();
       if (raid.mode === 'raid' && r.world !== raid.world) {

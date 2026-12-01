@@ -271,7 +271,7 @@ select { border-radius: 0; }
 #prompt:has(#searchList:not(:empty)) { opacity: 1; background: #0d1a21f5; }
 html:not(.touchUI) #prompt:has(#searchList:not(:empty)) { left: 15px; top: 50%; transform: translateY(-50%); white-space: normal; max-width: min(410px, calc(43vw / var(--ui-scale))); }
 #invModal .modalBox { min-width: 0; width: min(930px, calc(94vw / var(--ui-scale))); }
-#searchList ul { margin: 3px 0; padding-left: 17px; }
+#searchList ul { margin: 3px 0; padding: 0; list-style: none; }
 #searchList strong { color: var(--acc); } #searchList b, #searchList em { color: var(--amber); }
 #searchList small { color: var(--dim); }
 .bagTools { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; align-items: center; }
