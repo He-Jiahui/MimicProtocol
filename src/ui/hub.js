@@ -18,7 +18,9 @@ import { elevatorBody, LIFT_TABS, LIFT_SUBS } from './elevator.js';
 import { historyBody } from './history.js';
 import { affixRange, slotBaseValue, gearStats, sealedBid, sealedView, issuePack, worth, condition, wearMul, repairCost } from '../sim/loot.js';
 import { compareGear } from '../sim/compare.js';
-import { itemName, t, upper } from '../i18n/index.js';
+import { itemName, message, t, upper } from '../i18n/index.js';
+import { confirmPress, disarmConfirm } from './confirm.js';
+import { K } from './pending-keys.js';
 import {
   totalRating, saveLoadout, useLoadout, sellItem, processItem, equipItem, unequipItem, removeWaist, enhanceItem, eligibleAffixes, rerollAffix, setClass, setTier, setItinerary, buyItem, orderMed,
   resolveLift, salePrice, repairItem,
@@ -34,6 +36,26 @@ import { OPS, ensureOps, acceptContract, abandonContract, sectorEffects, contrac
 import { describeNode } from '../sim/skill-build.js';
 
 const screen = () => document.getElementById('screen');
+// Focus on the panels (G7; hud-layout: one control focused on open, and kept across a redraw).
+// focusKey names the focused control by its data attributes; refocus finds it in new markup.
+const focusedHere = () => { const el = globalThis.document?.activeElement; return el && screen()?.contains?.(el) ? el : null; };
+export function focusKey(el) {
+  const d = el?.dataset;
+  if (!d) return null;
+  if (d.filter) return `[data-filter="${d.filter}"]`;
+  if (!d.act) return null;
+  return `[data-act="${d.act}"]${['id', 'uid', 'i'].map((k) => (d[k] ? `[data-${k}="${d[k]}"]` : '')).join('')}`;
+}
+function focusFirst(...selectors) {
+  for (const s of selectors) {
+    const el = s && screen()?.querySelector?.(s);
+    if (el && !el.disabled) { el.focus?.({ preventScroll: true }); return el; }
+  }
+  return null;
+}
+// What a panel focuses when it opens: its first enabled control, else its way out.
+// A destructive control (abandon a contract, reset the profile) is never the default.
+const FIRST_CONTROL = '.stCols button:not(:disabled):not(.danger):not([data-act="abandon"]), .stCols select, .stCols [tabindex="0"]';
 const slotArt = (slot) => icon('slot_' + slot);
 // A class is signed with the art of its M1.
 const classArt = (id) => icon(CLASSES[id].skills[0].behavior);
@@ -121,6 +143,7 @@ export function showTitle(game) {
     </div>
     <div class="foot"><span class="touchOnly">${t('Left stick to move · Right stick to aim and fire · Menu for camera, map and bag')}</span><span class="keyDesktop">${t('WASD move · mouse aim · LMB / RMB / Shift / R skills · C scan · E interact · V camera')}</span></div>
   </div>`;
+  focusFirst('[data-act="begin"]');
   screen().onclick = (e) => {
     const act = e.target.closest('[data-act]')?.dataset.act;
     if (!act) return;
@@ -296,12 +319,22 @@ function quartermasterTabs(game) {
 
 // After a death with a drone: pack whole pieces into its bay, seeing only what a sealed piece
 // discloses. Cards keep the carried order, never a ranking by hidden rolls (doc 62).
+// The cards are buttons (G3; inventory-interaction): a click, a tap, Enter or Space on a focused
+// card and the pad's A all reach the same lift. The screen cannot be dismissed, so it opens with
+// a card focused, and the drone never leaves with room in its bay unasked: while an unselected
+// piece would still fit, CONFIRM asks once more.
+export function liftRoomLeft(D, cargo, selUids) {
+  const sel = cargo.filter((it) => selUids.includes(it.uid));
+  return cargo.filter((it) => !selUids.includes(it.uid) && packAll(D.w, D.h, [...sel, it]));
+}
 export function showLift(game, note = '') {
   const p = game.profile, L = p.pendingLift;
   if (!L) { clearScreen(); return; }
-  const D = DRONES[L.drone];
+  const D = DRONES[L.drone], keep = focusKey(focusedHere()), opening = !screen()?.querySelector?.('.liftList');
   game.liftSel = (game.liftSel || []).filter((uid) => L.cargo.some((i) => i.uid === uid));
+  game.liftAsk ||= { armedAt: null };
   const sel = L.cargo.filter((i) => game.liftSel.includes(i.uid)), places = packAll(D.w, D.h, sel) || [];
+  const room = liftRoomLeft(D, L.cargo, game.liftSel), armed = game.liftAsk.armedAt != null && room.length > 0;
   const cells = Array.from({ length: D.w * D.h }, () => '<div class="slot"></div>').join('');
   const pieces = sel.map((it, k) => {
     const F = pieceFacts(it), at = places[k], [w, h] = dims(it, at.r);
@@ -309,20 +342,34 @@ export function showLift(game, note = '') {
   }).join('');
   const cards = L.cargo.map((it) => {
     const F = pieceFacts(it), on = game.liftSel.includes(it.uid);
-    return `<div class="near${on ? ' sel' : ''}" data-act="lift" data-uid="${it.uid}" style="--rar:${F.col}"><span>${F.name}<small>${F.facts} · ${F.value}</small></span><b class="${on ? 'up' : 'down'}">${t(on ? 'LIFT' : 'lost')}</b></div>`;
+    return `<button type="button" class="near${on ? ' sel' : ''}" data-act="lift" data-uid="${it.uid}" aria-pressed="${on}" style="--rar:${F.col}"><span>${F.name}<small>${F.facts} · ${F.value}</small></span><b class="${on ? 'up' : 'down'}">${t(on ? 'LIFT' : 'lost')}</b></button>`;
   }).join('');
-  screen().innerHTML = `<div class="debrief"><div class="modalBox">
-    <h1 class="lose">${t('DRONE RECOVERY')}</h1>
+  const go = message('CONFIRM · LIFT {count}', { count: sel.length });
+  game.liftDrawing = true;   // a redraw is not the player moving focus away
+  screen().innerHTML = `<div class="debrief"><div class="modalBox" role="dialog" aria-modal="true" aria-labelledby="liftTitle">
+    <h1 class="lose" id="liftTitle">${t('DRONE RECOVERY')}</h1>
     <div class="sub">${t(D.name)} · ${t('Bay {w}x{h} · returns up to {credits} Credits', { w: D.w, h: D.h, credits: D.credits })}</div>
     <p style="line-height:1.5">${t('Choose whole pieces for the bay. Only what fits comes home, still sealed; the rest is lost with the pack. The drone is spent either way.')}</p>
     <div class="lift"><div class="packGrid" style="--w:${D.w};--h:${D.h}">${cells}${pieces}</div><div class="liftList">${cards}</div></div>
     ${note ? `<div class="note" style="margin-top:10px">${t(note)}</div>` : ''}
-    <div class="row"><button class="primary" data-act="confirm">${t('CONFIRM · LIFT {count}', { count: sel.length })}</button></div>
+    ${armed ? `<div class="note liftAsk" role="status" style="margin-top:10px">${t(K.liftRoom, { count: room.length })}</div>` : ''}
+    <div class="row"><button class="primary${armed ? ' armed' : ''}" data-act="confirm">${armed ? t('Press again to confirm: {action}', { action: go }) : t(go)}</button></div>
   </div></div>`;
+  game.liftDrawing = false;
+  const confirm = screen()?.querySelector?.('[data-act="confirm"]');
+  // Moving focus away from an armed CONFIRM disarms it (the label returns in place).
+  confirm?.addEventListener?.('blur', () => {
+    if (game.liftDrawing || !disarmConfirm(game.liftAsk)) return;
+    confirm.textContent = t(go); confirm.classList.remove('armed');
+    screen().querySelector('.liftAsk')?.remove();
+  });
+  if (opening) focusFirst('[data-act="lift"]', '[data-act="confirm"]');
+  else focusFirst(keep, '[data-act="confirm"]');
   screen().onclick = (e) => {
     const el = e.target.closest('[data-act]');
     if (!el) return;
     if (el.dataset.act === 'lift') {
+      disarmConfirm(game.liftAsk);
       const uid = el.dataset.uid, i = game.liftSel.indexOf(uid);
       if (i >= 0) { game.liftSel.splice(i, 1); showLift(game); return; }
       const next = L.cargo.filter((it) => game.liftSel.includes(it.uid) || it.uid === uid);
@@ -330,6 +377,11 @@ export function showLift(game, note = '') {
       game.liftSel.push(uid);
       showLift(game);
     } else if (el.dataset.act === 'confirm') {
+      if (liftRoomLeft(D, L.cargo, game.liftSel).length) {
+        const step = confirmPress(game.liftAsk, performance.now());
+        if (step !== 'fire') { if (step === 'arm') showLift(game); return; }
+      }
+      disarmConfirm(game.liftAsk);
       const res = resolveLift(p, game.liftSel);
       if (!res.ok) { showLift(game, res.why); return; }
       game.liftSel = [];
@@ -467,8 +519,8 @@ function stationBody(game, id) {
       const classes = CLASS_IDS.map((cid) => {
         const c = CLASSES[cid], L = classLevel(p.classes[cid].xp);
         game.hud.tips[`cls-${cid}`] = `<div class="tipName" style="color:${c.css}">${t(c.name)}</div><div class="tipType">${t(c.role)} · ${t('{hp} health', { hp: c.hp })}</div><div class="tipBody">${t(c.blurb)}</div>${c.skills.map((s) => `<div class="tipCmp"><b style="color:#a9d3dc">${s.key}</b> ${t(s.name)}${s.params.cd ? ` · ${t('{seconds}s', { seconds: s.params.cd })}` : ''}<br><span style="color:#98adb3">${t(s.desc)}</span></div>`).join('')}`;
-        return `<div class="cls${p.classId === cid ? ' sel' : ''}" style="color:${c.css}" data-act="class" data-id="${cid}" data-tip="cls-${cid}"><span class="sig">${classArt(cid)}</span><div><div class="nm">${upper(c.name)}</div><div class="rl">${t(c.role)}</div></div>
-          <div class="lvl">${levelText(L)}<span class="xpbar"><i style="width:${L.max ? 100 : Math.round(100 * L.xp / L.need)}%"></i></span></div></div>`;
+        return `<button type="button" class="cls${p.classId === cid ? ' sel' : ''}" style="color:${c.css}" data-act="class" data-id="${cid}" data-tip="cls-${cid}" aria-pressed="${p.classId === cid}"><span class="sig">${classArt(cid)}</span><span><span class="nm">${upper(c.name)}</span><span class="rl">${t(c.role)}</span></span>
+          <span class="lvl">${levelText(L)}<span class="xpbar"><i style="width:${L.max ? 100 : Math.round(100 * L.xp / L.need)}%"></i></span></span></button>`;
       }).join('');
       const c = CLASSES[p.classId];
       return col('CLASS', classes) + col('SELECTED', `<div class="tipName" style="color:${c.css}">${upper(c.name)}</div><div class="tipType">${t(c.role)} · ${t('{hp} health', { hp: c.hp })}</div><div class="tipBody">${t(c.blurb)}</div>
@@ -506,6 +558,9 @@ export function showStation(game, id, note = '') {
   const p = game.profile, S = PANEL[id] || PANEL.liaison, guided = hubTutorialActive(p), next = guided ? hubChecklist(p).find((s) => !s.done) : null;
   if (!PANEL[id]) id = 'liaison';
   const opening = game.hubPanel !== id, find = (selector) => screen().querySelector?.(selector);
+  // A panel shown fresh (or again from the Barracks tree) focuses its first control; a redraw
+  // keeps the focused control.
+  const fresh = opening || game.hubView !== 'station', keep = fresh ? null : focusKey(focusedHere());
   const scroll = opening ? 0 : find('.stationBox')?.scrollTop || 0;
   if (opening) { game.hubPage = 0; game.hubSel = null; }
   game.hubPanel = id; game.hubView = 'station';
@@ -525,13 +580,16 @@ export function showStation(game, id, note = '') {
   const panel = find('.stationBox'), offer = find('.saleOffer');
   if (panel) panel.scrollTop = scroll;
   const focus = (selector) => find(selector)?.focus({ preventScroll: true });
-  if (opening && S.lists) focus('[data-act="page"]:enabled, [data-filter], [data-act="leave"]');
+  if (fresh && id === 'elevator') focusFirst('.liftNav .primary', '[data-act="deploy"]:not(:disabled)', '[data-act="leave"]');
+  else if (fresh && S.lists) focus('[data-act="page"]:enabled, [data-filter], [data-act="leave"]');
+  else if (fresh) focus(`${FIRST_CONTROL}, [data-act="leave"]`);
+  else if (keep) focusFirst(keep);
   let quote = null;
   if (offer) {
     // Escape dismisses the quote without also leaving the station through the game's input handler.
     offer.onkeydown = (e) => e.stopPropagation();
   }
-  const act = (name, uid, id2, i) => {
+  const act = (name, uid, id2, i, from) => {
     let res = null;
     switch (name) {
       case 'select':
@@ -557,7 +615,10 @@ export function showStation(game, id, note = '') {
         game.liftTab = id2; if (LIFT_SUBS[i]) game.liftSub = i;
         game.hubSel = null; game.hubPage = 0;
         document.getElementById('tooltip').classList.add('hidden');
-        showStation(game, id); find('.stationBox')?.scrollTo?.(0, 0); return;
+        showStation(game, id); find('.stationBox')?.scrollTo?.(0, 0);
+        // BACK and NEXT keep the focus on the step controls, so a pad or keyboard walks to DEPLOY.
+        if (from?.closest?.('.liftNav')) focusFirst('.liftNav .primary', '[data-act="deploy"]:not(:disabled)', '.liftNav button');
+        return;
       case 'liftSub':
         if (!LIFT_SUBS[id2]) return;
         game.liftSub = id2; game.hubSel = null; game.hubPage = 0;
@@ -639,7 +700,7 @@ export function showStation(game, id, note = '') {
   screen().onclick = (e) => {
     const el = e.target.closest('[data-act]');
     if (!el || el.disabled) return;
-    act(el.dataset.act, el.dataset.uid, el.dataset.id, el.dataset.i);
+    act(el.dataset.act, el.dataset.uid, el.dataset.id, el.dataset.i, el);
   };
   screen().onchange = (e) => {
     const k = e.target.dataset?.filter;
@@ -748,7 +809,7 @@ function nodeCard(cid, draft, id, inputs, points) {
 // The whole tree for one class, as a draft: taking, refunding, swapping and resetting change the
 // preview only; APPLY validates the draft and saves it, CANCEL drops it. Click or tap.
 export function showBarracks(game, note = '') {
-  const p = game.profile;
+  const p = game.profile, fresh = game.hubView !== 'barracks', keep = fresh ? null : focusKey(focusedHere());
   game.hubView = 'barracks';
   game.hud.tips = {};
   const cid = CLASS_IDS.includes(game.barracksClass) ? game.barracksClass : p.classId;
@@ -794,6 +855,8 @@ export function showBarracks(game, note = '') {
   </div>`;
   screen().onchange = null;
   screen().oncontextmenu = null;
+  if (fresh) focusFirst('.tabs .tab.on', '[data-act="back"]');
+  else focusFirst(keep, '[data-act="back"]');
   screen().onclick = (e) => {
     const el = e.target.closest('[data-act]');
     if (!el || el.disabled) return;
@@ -934,5 +997,7 @@ export function showDebrief(game, d) {
     ${body}
     <div class="row"><button class="primary" data-act="hub">${t('RETURN TO HUB')}</button></div>
   </div></div>`;
+  // Focused, so a keyboard or pad can leave; a held key cannot (main.js ignores repeats).
+  focusFirst('[data-act="hub"]');
   screen().onclick = (e) => { if (e.target.closest('[data-act="hub"]')) game.openHub(); };
 }

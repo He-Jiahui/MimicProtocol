@@ -11,6 +11,7 @@ import { footprint, dims, occupancy, fitsAt } from '../sim/pack.js';
 import { CONTAINER_KINDS } from '../sim/containers.js';
 import { icon, itemArt } from './icons.js';
 import { itemName, t } from '../i18n/index.js';
+import { uiScale } from './ui-scale.js';
 
 const $ = (id) => document.getElementById(id);
 // Gear by rarity, medkits by their quality tier; packs and the rest stay neutral.
@@ -165,6 +166,7 @@ export class BagScreen {
     if (!el || e.target.closest('button')) return;
     const dirs = {ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
     if (!['Enter','Space','KeyR',...Object.keys(dirs)].includes(e.code)) return;
+    if (!this.sel && dirs[e.code]) return;   // nothing carried: the arrow is free to move the focus
     e.preventDefault(); e.stopPropagation();
     if (e.repeat && !dirs[e.code]) return;
     if (el.dataset.uid && ['Enter','Space'].includes(e.code)) {
@@ -272,15 +274,16 @@ export class BagScreen {
         if (keep !== null && this.sel) this.sel.r = keep;
         // Keep the captured node in place; draw its drag image outside the scrolling grid.
         if (d.el.closest('.packScroll')) {
-          const rect = d.el.getBoundingClientRect();
+          // The sheet is drawn at the HUD size (G5): screen positions are divided back into its units.
+          const rect = d.el.getBoundingClientRect(), z = uiScale();
           d.image = d.el.cloneNode(true);
-          Object.assign(d.image.style, { position: 'fixed', left: `${rect.left}px`, top: `${rect.top}px`, width: `${rect.width}px`, height: `${rect.height}px` });
+          Object.assign(d.image.style, { position: 'fixed', left: `${rect.left / z}px`, top: `${rect.top / z}px`, width: `${rect.width / z}px`, height: `${rect.height / z}px` });
           d.image.classList.add('drag');
           $('invBody').append(d.image);
           d.el.style.visibility = 'hidden';
         } else d.el.classList.add('drag');
       }
-      if (d.on) { (d.image || d.el).style.transform = `translate(${e.clientX - d.x0}px, ${e.clientY - d.y0}px)`; this.preview(e.clientX, e.clientY, d); }
+      if (d.on) { const z = uiScale(); (d.image || d.el).style.transform = `translate(${(e.clientX - d.x0) / z}px, ${(e.clientY - d.y0) / z}px)`; this.preview(e.clientX, e.clientY, d); }
     } else if (this.sel && e.pointerType === 'mouse') this.preview(e.clientX, e.clientY, { ox: 0, oy: 0 });
   }
   up(e) {

@@ -92,10 +92,10 @@
 <div id="tooltip" class="tooltip hidden"></div>
 <div id="fps" class="hidden"></div>
 
-<div id="choice" class="modal hidden"><div class="modalBox"><h2 id="choiceTitle"></h2><div id="choiceCards"></div><div class="hint" data-i18n="Click a card or press 1, 2, 3">Click a card or press 1, 2, 3</div></div></div>
+<div id="choice" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="choiceTitle"><div class="modalBox"><h2 id="choiceTitle"></h2><div id="choiceCards"></div><div class="hint" id="choiceHint"></div></div></div>
 <dialog id="rangeSetup" aria-labelledby="rangeTitle"></dialog>
-<div id="pause" class="modal hidden"><div class="modalBox">
-  <h2 id="pauseTitle">PAUSED</h2><div id="rangeControls" hidden><button id="rangeRefresh"></button></div><details id="radioReader" hidden><summary data-i18n="Relay">Relay</summary><div></div></details>
+<div id="pause" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="pauseTitle"><div class="modalBox">
+  <h2 id="pauseTitle">PAUSED</h2><div class="row pauseResume"><button id="resumeBtn" class="primary">Resume</button></div><div id="rangeControls" hidden><button id="rangeRefresh"></button></div><details id="radioReader" hidden><summary data-i18n="Relay">Relay</summary><div></div></details>
   <div id="touchNav" class="touchOnly">
     <button id="touchView" data-i18n="Toggle camera">Toggle camera</button>
     <button id="touchMap" data-i18n="Map">Map</button><button id="touchInv" data-i18n="Bag">Bag</button>
@@ -112,11 +112,12 @@
   </table>
   <label class="language"><span data-i18n="Language">Language</span><select id="language"></select></label>
   <label class="slider"><span data-i18n="Volume">Volume</span><input id="volume" type="range" min="0" max="100" value="60"></label>
+  <div id="uiOpts"></div>
   <h3 class="sub" data-i18n="GRAPHICS">GRAPHICS</h3>
   <div id="gfx"></div>
   <h3 class="sub" data-i18n="COMBAT">COMBAT</h3>
   <div id="combatOpts"></div>
-  <div class="row"><button id="resumeBtn" class="primary">Resume</button><button id="abandonBtn" class="danger">Abandon raid</button></div>
+  <div class="row pauseQuit"><button id="abandonBtn" class="danger">Abandon raid</button></div>
 </div></div>
 <div id="mapModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="mapDistrict"><div class="modalBox wide">
   <h2><span id="mapDistrict" data-i18n="MERIDIAN SOUTH SECTOR">MERIDIAN SOUTH SECTOR</span><button id="closeMap" data-i18n="Close">Close</button></h2>
