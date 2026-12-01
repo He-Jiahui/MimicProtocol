@@ -128,13 +128,11 @@ test('Deployment Lift: the equipment step repairs worn kit in place', () => {
 
 test('Deployment Lift: the summary draws the loadout and marks every gap as a picture, each one linking to its step', () => {
   const { p, game } = setup();
-  assert.deepEqual(liftGaps(p).map((g) => g.id), ['pack', 'meds', 'drone'], 'no pack, empty pockets and no drone on a fresh profile');
+  assert.deepEqual(liftGaps(p), [], 'issued equipment is a valid loadout');
   game.liftTab = 'summary'; showStation(game, 'elevator');
-  for (const id of ['pack', 'meds', 'drone']) assert.ok(new RegExp(`class="manTile miss gap"[^>]*data-miss="${id}"`).test(el.innerHTML), id);
-  for (const tile of ['tier', 'route', 'class', 'pack', 'meds', 'kit', 'drone', 'ops']) assert.ok(el.innerHTML.includes(`data-tile="${tile}"`), tile);
-  const marks = [...el.innerHTML.matchAll(/<button type="button" class="gapMark gap"[^>]*data-gap="([a-z-]+)"[^>]*>(.*?)<\/button>/g)];
-  assert.deepEqual(marks.map((m) => m[1]), ['pack', 'meds', 'drone']);
-  assert.ok(marks.every((m) => /class="art/.test(m[2]) && !/[A-Za-z]{3}/.test(m[2].replace(/<[^>]+>/g, ''))), 'a gap is an icon, not words');
+  assert.match(text(), /Issue Field Pack · 64 cells/); assert.match(text(), /2 issued/); assert.match(text(), /Uninsured/);
+  for (const tile of ['tier','route','class','pack','meds','kit','drone','ops']) assert.ok(el.innerHTML.includes(`data-tile="${tile}"`));
+  assert.doesNotMatch(el.innerHTML, /data-miss=/);
   assert.ok((el.innerHTML.match(/class="none"/g) || []).length >= 6, 'empty pockets are drawn empty');
   assert.ok(!/data-act="deploy" disabled/.test(el.innerHTML), 'gaps do not stop a deployment');
   click('liftTab', { id: 'loadout', i: 'drone' }); assert.deepEqual([game.liftTab, game.liftSub], ['loadout', 'drone'], 'a gap opens the step that fixes it');

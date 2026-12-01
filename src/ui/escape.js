@@ -15,6 +15,6 @@ export function escapeAction(s) {
   if (s.paused) return 'resume';
   if (s.stall) return 'closeStall';
   if (s.map) return 'closeMap';
-  if (s.bag) return 'closeBag';
+  if (s.bag) return s.selected ? 'cancelBag' : 'closeBag';
   return 'pause';
 }

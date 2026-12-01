@@ -9,6 +9,7 @@ test('Escape in a raid: pause sheet, then the Margin Clerk counter, then the map
   const raid = (s) => escapeAction({ state: 'raid', paused: false, stall: false, map: false, bag: false, ...s });
   assert.equal(raid({}), 'pause');
   assert.equal(raid({ map: true }), 'closeMap', 'the full map closes instead of pausing over it');
+  assert.equal(raid({ bag: true, selected:true }), 'cancelBag');
   assert.equal(raid({ bag: true }), 'closeBag');
   assert.equal(raid({ map: true, bag: true }), 'closeMap', 'the map lies over the bag');
   // The counter keeps its own close: it is left first, whatever else is up.

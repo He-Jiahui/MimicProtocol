@@ -11,6 +11,7 @@ const symbols = {
   comm: { label: 'Burst comm', color: COMM_COLOR, art: 'comm' },
   event: { label: 'Event', color: '#ffe08a', art: 'event' },
   job: { label: 'Field job', color: '#ffd76a', art: 'job' },
+  closedExit: { label: 'Unavailable exit', color:'#ffa53a', art:'extract' },
   extract: { label: 'Extraction', color: '#52f08a', art: 'extract' },
   key: { label: 'Key search', color: '#ffe894', art: 'map_key' },
   door: { label: 'Locked door', color: '#ff887d', art: 'door' },
@@ -38,7 +39,7 @@ export function markerStyle(raid, o) {
   else if (o.kind === 'event') {
     shape = 'event'; color = `rgb(${EVENT_COL[raid.evts.list[o.id].kind].map((c) => Math.round(c * 255)).join(',')})`;
   } else if (o.kind === 'job') shape = raid.jobs.list[o.id].ready ? 'extract' : 'job';
-  else if (o.kind === 'extract') { shape = 'extract'; if (!exitInfo(raid, raid.world.pois[o.id]).open) color = '#ffa53a'; }
+  else if (o.kind === 'extract') { shape = exitInfo(raid, raid.world.pois[o.id]).open ? 'extract' : 'closedExit'; }
   else if (o.kind === 'door') { shape = 'door'; if (raid.keys.has(o.id)) color = '#ffd040'; }
   else if (o.kind === 'lead' || o.kind === 'foundkey') shape = 'key';
   else if (Object.hasOwn(symbols, o.kind)) shape = o.kind;
@@ -46,7 +47,8 @@ export function markerStyle(raid, o) {
 }
 
 export function symbolHTML({ shape, color }) {
-  return icon(symbols[shape].art, color).replace('class="art ', 'class="siteSymbol art ');
+  const glyph = icon(symbols[shape].art, color).replace('class="art ', 'class="siteSymbol art ');
+  return shape === 'closedExit' ? `<span class="closedExit">${glyph}</span>` : glyph;
 }
 export const legendHTML = () => Object.entries(symbols).map(([shape, { color, label }]) => `<span>${symbolHTML({ shape, color })}${t(label)}</span>`).join('');
 export function clocksHTML(clocks) {
@@ -55,10 +57,17 @@ export function clocksHTML(clocks) {
 // m.unit scales a 16-unit pin. Until the sheet has loaded, a plain dot stands in.
 export function drawSymbol(ctx, m) {
   const size = 19 * m.unit;
-  if (drawArt(ctx, symbols[m.shape].art, m.px, m.py, size, m.color)) return;
   ctx.save();
-  ctx.beginPath(); ctx.arc(m.px, m.py, 4 * m.unit, 0, Math.PI * 2);
-  ctx.fillStyle = m.color; ctx.fill(); ctx.strokeStyle = '#081219'; ctx.lineWidth = 1.5; ctx.stroke();
+  if (!drawArt(ctx, symbols[m.shape].art, m.px, m.py, size, m.color)) {
+    ctx.beginPath(); ctx.arc(m.px, m.py, 4 * m.unit, 0, Math.PI * 2);
+    ctx.fillStyle = m.color; ctx.fill(); ctx.strokeStyle = '#081219'; ctx.lineWidth = 1.5; ctx.stroke();
+  }
+  if (m.shape === 'closedExit') {
+    const d = 6*m.unit;
+    ctx.beginPath(); ctx.moveTo(m.px-d,m.py+d); ctx.lineTo(m.px+d,m.py-d);
+    ctx.lineWidth = 4*m.unit; ctx.strokeStyle = '#081219'; ctx.stroke();
+    ctx.lineWidth = 2*m.unit; ctx.strokeStyle = 'white'; ctx.stroke();
+  }
   ctx.restore();
 }
 // Every marker kind the maps draw has a symbol and a legend name.

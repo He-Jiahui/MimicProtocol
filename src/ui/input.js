@@ -25,6 +25,9 @@ export class Input {
     this.dyaw = 0; this.dpitch = 0;
 
     addEventListener('keydown', (e) => {
+      if (document.querySelector?.('dialog[open]')) return;
+      const bagOpen = !document.getElementById('invModal').classList.contains('hidden');
+      if (bagOpen && !['Escape','KeyR'].includes(e.code)) return;
       // Let Tab, Space, Enter and the arrows operate the native map controls.
       const mapOpen = !document.getElementById('mapModal').classList.contains('hidden');
       const mapShortcut = mapOpen && ['KeyM', 'KeyG', 'KeyX'].includes(e.code);
@@ -37,7 +40,12 @@ export class Input {
       this.pressed.add(e.code);
     });
     addEventListener('keyup', (e) => { this.keys.delete(e.code); });
-    addEventListener('blur', () => { this.keys.clear(); this.mouse.l = this.mouse.r = false; });
+    const interrupt = () => {
+      this.keys.clear(); this.endFrame(); this.mouse.l = this.mouse.r = false;
+      this.touch.reset(); this.onInterrupt?.();
+    };
+    addEventListener('blur', interrupt);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) interrupt(); });
     addEventListener('pointermove', (e) => {
       if (e.pointerType !== 'mouse') return;
       this.setTouchMode(false);

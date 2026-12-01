@@ -1,0 +1,64 @@
+import { Raid } from './raid.js';
+import { CLASS_IDS, ITEM_IDS } from './data.js';
+
+export const RANGE_DEFAULTS = Object.freeze({
+  classId: 'rifleman', moving: false, counter: false, mortal: true, refresh: 'manual', count: 3, level: 1, strength: 1,
+});
+const bounded = (v, lo, hi) => Math.min(hi, Math.max(lo, Math.trunc(Number(v)) || lo));
+
+// No account, lender, save callback or settlement. Rebuilds start the same seed, class
+// cooldowns, positions and target timers; only the session's chest loadout survives.
+export class PracticeSession {
+  constructor() {
+    this.setup = { ...RANGE_DEFAULTS };
+    this.picks = []; this.chestPage = 0;
+  }
+  build(world, settings = this.setup, warning = 1) {
+    this.setup = {
+      classId: CLASS_IDS.includes(settings.classId) ? settings.classId : 'rifleman',
+      moving: !!settings.moving, counter: !!settings.counter, mortal: !!settings.mortal,
+      refresh: settings.refresh === 'auto' ? 'auto' : 'manual',
+      count: bounded(settings.count, 1, 8), level: bounded(settings.level, 1, 10), strength: bounded(settings.strength, 1, 5),
+    };
+    const raid = new Raid({ world, seed: 1, classId: this.setup.classId, mode: 'range', warning });
+    raid.practice = this;
+    this.chest = world.annexData.containers[1];
+    Object.assign(raid.player, { x: this.chest.x, z: this.chest.z + 2 });
+    for (const id of this.picks) raid.giveItem(id, true);
+    raid.player.hp = raid.player.maxHp;
+    this.spawn(raid);
+    return raid;
+  }
+  spawn(raid) {
+    this.waveAt = raid.time; this.nextShot = 2;
+    this.targets = Array.from({ length: this.setup.count }, (_, i) => {
+      const x = 89 + (i % 4) * 6, z = 82 + Math.floor(i / 4) * 6;
+      const e = raid.spawnEnemy('dummy', x, z, { state: 'static', flat: true });
+      // Dummy bodies have zero XP/credits and no loot table. Keep live death procs (e.g. Plague).
+      e.homeX = x; e.practiceImmortal = !this.setup.mortal;
+      e.hp = e.maxHp = 80 * this.setup.level;
+      return e;
+    });
+  }
+  tick(raid, dt) {
+    const age = raid.time - this.waveAt, alive = this.targets.filter(e => !e.dead);
+    if (!alive.length && this.setup.refresh === 'auto') { this.spawn(raid); return; }
+    if (this.setup.moving) {
+      for (const e of alive) raid.moveEnemy(e, Math.sign(e.homeX + 2 * Math.sin(age) - e.x), 0, 2, dt);
+    }
+    if (this.setup.counter && alive.length && age >= this.nextShot) {
+      this.nextShot = age + 3;
+      const p = raid.player, source = alive.find(e => Math.hypot(e.x - p.x, e.z - p.z) < 40 && raid.world.hasLos(e.x, e.z, p.x, p.z));
+      if (source) {
+        raid.sfx('warn', source.x, source.z);
+        raid.enemyBlast(p.x, p.z, 2.4, raid.warn(1), this.setup.strength * 8);
+      }
+    }
+  }
+  openChest(raid) {
+    const start = this.chestPage++ * 3;
+    raid.offerChoice('Practice chest · session only', [0, 1, 2].map(n => ITEM_IDS[(start + n) % ITEM_IDS.length]), id => {
+      this.picks.push(id); raid.giveItem(id);
+    });
+  }
+}

@@ -44,7 +44,7 @@ export function newProfile() {
     // lists recent deployments whose result has been applied, so none is applied twice.
     loans: [], cashOwed: 0, settled: [],
     stats: { raids: 0, extractions: 0, deaths: 0, kills: 0, elites: 0, bossKills: 0, bestValue: 0 },
-    tutorial: { annex: false, sold: 0, processed: false, equipped: false, enhanced: false, rerolled: false, classPicked: false, tierPicked: false, done: false },
+    tutorial: { annex: false, districtBriefed: false, sold: 0, processed: false, equipped: false, enhanced: false, rerolled: false, classPicked: false, tierPicked: false, done: false },
     lastDebrief: null,
     // Every finished deployment, oldest first, as the Threat Console shows it (John t299u item 14).
     history: [],
@@ -319,6 +319,10 @@ export function enhanceItem(p, uid) {
   return { ok: true, level: it.enh };
 }
 
+export function eligibleAffixes(it) {
+  return GEAR_AFFIX_IDS.filter(k => !it.affixes.some(a => a.k === k));
+}
+
 export function rerollAffix(p, uid, index) {
   const it = ownedItem(p, uid);
   if (!it || it.kind !== 'gear' || it.unid) return { ok: false, why: 'Item not found' };
@@ -330,8 +334,7 @@ export function rerollAffix(p, uid, index) {
     p.samples -= REROLL_SAMPLES;
   }
   const rng = rngFor(p, 'reroll');
-  const taken = new Set(it.affixes.map((a) => a.k));
-  const pool = GEAR_AFFIX_IDS.filter((k) => !taken.has(k));
+  const pool = eligibleAffixes(it);
   // A Prime piece keeps its floor: the new line is also drawn in the top tenth (doc 23).
   const previousPrice = salePrice(it);
   it.affixes[index] = rollAffix(rng, rng.pick(pool), it.ilvl, !!it.prime);
@@ -702,6 +705,7 @@ function seedHistory(p) {
 // otherwise the headless default lifts at once.
 export function applyRaidResult(p, res, { choose = false } = {}) {
   // A deployment's ending is applied once: a replayed end callback changes nothing.
+  if (res.mode === 'range' || (res.mode === 'tutorial' && (p.tutorial.annex || p.tutorial.done))) return p.lastDebrief;
   if (res.deployId && p.settled?.includes(res.deployId)) return p.lastDebrief;
   const before = totalRating(p);
   if (res.mode === 'tutorial') {
@@ -711,6 +715,7 @@ export function applyRaidResult(p, res, { choose = false } = {}) {
     p.lastDebrief = { ...res, inv: undefined, kept: kept.length, ratingBefore: before, ratingAfter: before };
     return p.lastDebrief;
   }
+  p.tutorial.districtBriefed ??= p.stats.raids > 0;
   const serviceBefore = operatorLevel(p);
   p.stats.raids++;
   p.stats.kills += res.kills;

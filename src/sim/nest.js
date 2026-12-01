@@ -43,7 +43,7 @@ export function takeFitting(raid, s) {
   if (s !== nearby(raid) || s.taken) return;
   s.taken = true; raid.nest.fittings.add(s.item);
   raid.toast(message('{item} secured · {n}/3 fittings', { item: message(s.item), n: raid.nest.fittings.size }), '#9fe8ff');
-  if (raid.nest.fittings.size === 3) raid.relay('Relay: Bring the fittings to the works. Seat them in the Threefold Return.');
+  if (raid.nest.fittings.size === 3) raid.relay('Relay: Bring the fittings to the works. Seat them in the Threefold Return.', 'fittings', () => !raid.nest.opened);
 }
 export function startSweep(raid) {
   const s = nearby(raid);

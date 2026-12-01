@@ -165,7 +165,8 @@ export const jobOf = (raid, kind) => raid.jobs.list.find((j) => j.kind === kind)
 // Clearance applies to every ordinary exit first; dispatch and each vehicle still have their own conditions.
 export function exitInfo(raid, poi) {
   if (raid.mode !== 'raid' || !poi) return { open: true, cond: null };
-  const locked = !raid.extractUnlocked ? { open: false, cond: 'Locked: hack an Intel Terminal or finish a field contract' }
+  const locked = raid.boss?.active ? { open: false, cond: 'Extraction blocked during the fight' }
+    : !raid.extractUnlocked ? { open: false, cond: 'Locked: hack an Intel Terminal or finish a field contract' }
     : !raid.jobs.cleared ? { open: false, cond: 'Dispatch needs one field job or a finished contract. An Intel Terminal counts.' }
     : null;
   const J = raid.jobs;
@@ -181,10 +182,9 @@ export function exitInfo(raid, poi) {
       const ph = raid.time % JOB.RAIL_CYCLE, opens = JOB.RAIL_CYCLE - JOB.RAIL_OPEN;
       const open = ph >= opens, left = (open ? JOB.RAIL_CYCLE : opens) - ph;
       const timer = { label: open ? 'Departure' : 'Arrival', left, total: open ? JOB.RAIL_OPEN : opens };
-      const cond = message(open ? 'Train at the platform for {time}' : 'Next train in {time}', { time: fmt(left) });
-      // The timetable is public even before clearance; boarding still needs an open exit.
-      if (locked) return { ...locked, timer, cond };
-      return { open, cond, timer };
+      const timetable = message(open ? 'Train at the platform for {time}' : 'Next train in {time}', { time: fmt(left) });
+      const permission = message(locked?.cond || 'Clearance granted');
+      return { open: !locked && open, timer, permission, timetable, cond: message('{permission} · {timetable}', { permission, timetable }) };
     }
     case 3:
       if (J.flare === 1) {
@@ -202,13 +202,13 @@ export function exitInfo(raid, poi) {
 // ---------------------------------------------------------------- per step
 function discover(raid, j, how) {
   j.state = 'known';
-  raid.toast(message('Job found: {name}, {ref}', { name: message(j.name), ref: raid.world.refAt(j.x, j.z) }), '#ffd76a', 'complete');
-  if (how !== 'quiet') raid.relay(message('Relay: {terms} A clean finish brings the horde forward.', { terms: message(JOB_TERMS[j.kind][0]) }));
+  if (how !== 'briefed') raid.toast(message('Job found: {name}, {ref}', { name: message(j.name), ref: raid.world.refAt(j.x, j.z) }), '#ffd76a', 'complete');
+  if (!how) raid.relay(message('Relay: {terms} A clean finish brings the horde forward.', { terms: message(JOB_TERMS[j.kind][0]) }), `job:${j.id}`, () => j.state === 'known');
   raid.emit({ t: 'job', id: j.id, state: 'known' });
 }
 // Told by something other than the operator's own eyes: a terminal, another job.
-export function revealJobs(raid, kind = null) {
-  for (const j of raid.jobs.list) if (j.state === 'hidden' && (!kind || j.kind === kind)) discover(raid, j, 'quiet');
+export function revealJobs(raid, kind = null, silent = false) {
+  for (const j of raid.jobs.list) if (j.state === 'hidden' && (!kind || j.kind === kind)) discover(raid, j, silent ? 'briefed' : 'quiet');
 }
 
 export function updateJobs(raid, dt) {
@@ -449,15 +449,15 @@ export function completeJobInteract(raid, it) {
     raid.spawnPack(at.x, at.z, kinds, { state: 'revealing', spread: 6, group: j.group, noElite: true });
     const c = raid.world.containers[j.radio];
     raid.banner(j.name, 'Clear the ramp. Find the dispatch radio.', '#ffd76a');
-    if (c) raid.relay(message('Relay: The driver says the radio was left in {ref}. It is marked for you.', { ref: raid.world.refAt(c.x, c.z) }));
-    else { j.delivered = true; raid.relay('Relay: The driver still has his radio. Just clear the ramp.'); }
+    if (c) raid.relay(message('Relay: The driver says the radio was left in {ref}. It is marked for you.', { ref: raid.world.refAt(c.x, c.z) }), 'van-radio', () => j.state === 'active' && !j.delivered);
+    else { j.delivered = true; raid.relay('Relay: The driver still has his radio. Just clear the ramp.', 'van-ramp', () => j.state === 'active' && !j.cleared); }
   } else if (j.kind === 'stack') {
     j.hurt0 = raid.taken;
     const c = raid.world.containers[j.box], t = raid.world.towers[j.tower];
     // A cabinet searched on the way up can still be given the box.
     if (raid.cont[c.id].opened) floatIn(raid, c, raid.cont[c.id]);
     raid.banner(j.name, message('The float box is at +{m} m. {time} to bring it down.', { m: c.level, time: fmt(JOB.ESCORT_TIME) }), '#ffd76a');
-    raid.relay(message('Relay: {tower}, +{m} m. The express lift stops at +{mid} m; take the stair from there.', { tower: message(t.name), m: c.level, mid: t.mid * 5 }));
+    raid.relay(message('Relay: {tower}, +{m} m. The express lift stops at +{mid} m; take the stair from there.', { tower: message(t.name), m: c.level, mid: t.mid * 5 }), 'stack-box', () => j.state === 'active' && !j.delivered);
   } else {
     raid.banner(j.name, 'Stay inside the ring. Three waves will come.', '#ffd76a');
   }

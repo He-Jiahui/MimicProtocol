@@ -30,14 +30,14 @@ export class AudioSys {
   setVolume(v) { this.vol = v; if (this.master) this.master.gain.value = v; }
   setAmbient(wet) { if (this.rainGain) this.rainGain.gain.value = AMBIENT_LOOPS.rain.gain * (0.2 + 0.8 * wet); }
 
-  tone(freq, dur, type = 'sine', gain = 0.2, to = null, delay = 0) {
+  tone(freq, dur, type = 'sine', gain = 0.2, to = null, delay = 0, output = this.master) {
     const c = this.ctx, t = c.currentTime + delay, o = c.createOscillator(), g = c.createGain();
     o.type = type; o.frequency.setValueAtTime(freq, t);
     if (to) o.frequency.exponentialRampToValueAtTime(Math.max(20, to), t + dur);
     g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
-    o.connect(g); g.connect(this.master); o.start(t); o.stop(t + dur + 0.02);
+    o.connect(g); g.connect(output); o.start(t); o.stop(t + dur + 0.02);
   }
-  noise(dur, gain = 0.2, freq = 1800, type = 'bandpass', delay = 0) {
+  noise(dur, gain = 0.2, freq = 1800, type = 'bandpass', delay = 0, output = this.master) {
     const c = this.ctx, t = c.currentTime + delay, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
     if (!this.noiseBuf) {
       this.noiseBuf = c.createBuffer(1, c.sampleRate * 2, c.sampleRate);
@@ -50,11 +50,11 @@ export class AudioSys {
     s.buffer = this.noiseBuf; s.loop = true;
     f.type = type; f.frequency.value = freq; f.Q.value = 0.7;
     g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
-    s.connect(f); f.connect(g); g.connect(this.master); s.start(t, Math.random()); s.stop(t + dur + 0.02);
+    s.connect(f); f.connect(g); g.connect(output); s.start(t, Math.random()); s.stop(t + dur + 0.02);
   }
 
   // dist: metres from the listener, used for a simple falloff.
-  play(name, dist = 0) {
+  play(name, dist = 0, pan = null) {
     if (!this.ctx || this.ctx.state !== 'running') return;
     if (SAMPLED_CUES[name] && !this.samples.has(name)) return;
     const now = this.ctx.currentTime;
@@ -62,11 +62,13 @@ export class AudioSys {
     this.last[name] = now;
     const a = 1 / (1 + (dist * dist) / 500);
     if (a < 0.04) return;
+    const output = pan != null && this.ctx.createStereoPanner ? this.ctx.createStereoPanner() : this.master;
+    if (output !== this.master) { output.pan.value = pan; output.connect(this.master); }
     const buffer = this.samples.get(name);
     if (buffer) {
       const voice = this.ctx.createBufferSource(), gain = this.ctx.createGain();
       voice.buffer = buffer; gain.gain.value = SAMPLED_CUES[name].gain * a;
-      voice.connect(gain); gain.connect(this.master); voice.start();
+      voice.connect(gain); gain.connect(output); voice.start();
       return;
     }
     switch (name) {
@@ -87,19 +89,19 @@ export class AudioSys {
       case 'killbig': this.noise(0.45, 0.3 * a, 500, 'lowpass'); this.tone(120, 0.5, 'sawtooth', 0.16 * a, 30); break;
       case 'blast': this.noise(0.4, 0.3 * a, 420, 'lowpass'); this.tone(80, 0.4, 'sine', 0.3 * a, 30); break;
       case 'slam': this.noise(0.3, 0.3 * a, 300, 'lowpass'); this.tone(60, 0.35, 'sine', 0.35 * a, 28); break;
-      case 'fuse': this.tone(600, 0.5, 'square', 0.07 * a, 1800); break;
+      case 'fuse': this.tone(600, 0.5, 'square', 0.07 * a, 1800, 0, output); break;
       // A Shrike: heavy wingbeats as it flares over its mark (the dive warning, audible under a
       // roof), a shorter clap as it takes off, and a rising tear of air as it stoops.
-      case 'wingbeat': for (let k = 0; k < 3; k++) { this.noise(0.16, (0.16 + k * 0.06) * a, 260, 'lowpass', k * 0.2); this.tone(70, 0.14, 'sine', (0.12 + k * 0.04) * a, 45, k * 0.2); } break;
+      case 'wingbeat': for (let k = 0; k < 3; k++) { this.noise(0.16, (0.16 + k * 0.06) * a, 260, 'lowpass', k * 0.2, output); this.tone(70, 0.14, 'sine', (0.12 + k * 0.04) * a, 45, k * 0.2, output); } break;
       case 'flap': for (let k = 0; k < 2; k++) this.noise(0.12, 0.12 * a, 380, 'lowpass', k * 0.14); break;
-      case 'dive': this.noise(0.36, 0.2 * a, 1400, 'bandpass'); this.tone(520, 0.34, 'sawtooth', 0.05 * a, 1500); break;
-      case 'charge': this.tone(180, 0.9, 'sawtooth', 0.07 * a, 900); break;
+      case 'dive': this.noise(0.36, 0.2 * a, 1400, 'bandpass', 0, output); this.tone(520, 0.34, 'sawtooth', 0.05 * a, 1500, 0, output); break;
+      case 'charge': this.tone(180, 0.9, 'sawtooth', 0.07 * a, 900, 0, output); break;
       case 'break': this.noise(0.25, 0.25 * a, 3600, 'highpass'); this.tone(1200, 0.2, 'triangle', 0.1 * a, 300); break;
       case 'clank': this.tone(1700, 0.12, 'square', 0.05 * a, 1400); this.noise(0.06, 0.12 * a, 4200, 'highpass'); break;
       case 'reveal': this.tone(700, 0.35, 'sawtooth', 0.09 * a, 110); this.noise(0.3, 0.1 * a, 2600); break;
       case 'scan': this.tone(240, 0.7, 'sine', 0.16, 1500); this.tone(1500, 0.5, 'sine', 0.05, 300, 0.15); break;
       case 'pickup': this.tone(880, 0.08, 'sine', 0.12, 1320); break;
-      case 'warn': this.tone(1500, 0.07, 'square', 0.05 * a, 1900); break;
+      case 'warn': this.tone(1500, 0.07, 'square', 0.05 * a, 1900, 0, output); break;
       case 'wave': this.tone(98, 0.7, 'sawtooth', 0.1, 70); this.tone(196, 0.5, 'triangle', 0.06, 147, 0.1); break;
       case 'clean': this.tone(880, 0.09, 'sine', 0.12, 1760); this.tone(1320, 0.14, 'sine', 0.08, null, 0.07); break;
       case 'xp': this.tone(1320 + Math.random() * 300, 0.05, 'sine', 0.05, 1900); break;

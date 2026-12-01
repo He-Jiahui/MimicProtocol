@@ -40,18 +40,15 @@ const col = (title, html, cls = '') => `<div class="stCol ${cls}"><h3>${t(title)
 const segs = (k, n, cls = '') => `<span class="seg ${cls}" aria-hidden="true">${Array.from({ length: n }, (_, i) => `<i class="${i < k ? 'on' : ''}"></i>`).join('')}</span>`;
 
 // What the lift would leave without, each with the step that fixes it. 'block' keeps DEPLOY shut;
-// 'gap' deploys anyway with less (the Issue pack, empty pockets, no insurance, worn kit).
+// advisories name optional gear risks. Issue supplies are a complete loadout.
 export function liftGaps(p) {
-  const out = [], { pack, paidMeds, drone } = raidLoadout(p), ready = ISSUED_MEDS + paidMeds.length;
+  const out = [];
   if (!hubReady(p)) out.push({ id: 'tier', tab: 'route', level: 'block' });
-  if (!pack) out.push({ id: 'pack', tab: 'loadout', sub: 'pack', level: 'gap' });
-  if (ready < medCapacity(p)) out.push({ id: 'meds', tab: 'loadout', sub: 'pack', level: 'gap' });
-  if (!p.equipped.waist) out.push({ id: 'waist', tab: 'loadout', sub: 'gear', level: 'gap' });
+  if (!p.equipped.waist) out.push({ id: 'waist', tab: 'loadout', sub: 'gear', level: 'advisory' });
   for (const s of SLOTS) {
     const it = p.equipped[s];
-    if (it && !it.starter && wearMul(it) < 1) out.push({ id: `wear-${s}`, slot: s, tab: 'loadout', sub: 'gear', level: 'gap' });
+    if (it && !it.starter && wearMul(it) < 1) out.push({ id: `wear-${s}`, slot: s, tab: 'loadout', sub: 'gear', level: 'advisory' });
   }
-  if (!drone) out.push({ id: 'drone', tab: 'loadout', sub: 'drone', level: 'gap' });
   return out;
 }
 const tabState = (gaps, id) => {
@@ -180,7 +177,7 @@ function summaryTab(game) {
   const p = game.profile, gaps = liftGaps(p), find = (id) => gaps.find((g) => g.id === id);
   const { pack, paidMeds, drone } = raidLoadout(p), bag = departureBag(p), cap = medCapacity(p), ready = ISSUED_MEDS + paidMeds.length;
   const it = cleanItinerary(p.itinerary), c = CLASSES[p.classId], O = ensureOps(p);
-  const tile = (id, title, art, value, miss, tab, sub = '') => `<button type="button" class="manTile${miss ? ` miss ${miss.level}` : ''}" data-act="liftTab" data-id="${tab}" data-i="${sub}" data-tile="${id}"${miss ? ` data-miss="${miss.id}"` : ''} aria-label="${t(title)}">
+  const tile = (id, title, art, value, miss, tab, sub = '') => `<button type="button" class="manTile${miss ? (miss.level === 'block' ? ' miss block' : ' advisory') : ''}" data-act="liftTab" data-id="${tab}" data-i="${sub}" data-tile="${id}"${miss ? ` data-miss="${miss.id}"` : ''} aria-label="${t(title)}${value ? `: ${value}` : ''}">
       <span class="manHead">${upper(title)}</span><span class="manArt">${art}</span><span class="manVal">${value}</span></button>`;
   const tier = `<span class="tierBadge">${tierNumeral(p.tier)}</span>`;
   const route = `<span class="manMaps">${districtSvg(it.first, 'first', { small: true })}${districtSvg(it.far, 'far', { small: true })}</span>`;
@@ -197,15 +194,15 @@ function summaryTab(game) {
     tile('tier', 'THREAT TIER', tier, '', find('tier'), 'route'),
     tile('route', 'DEPARTURE', route, '', null, 'route'),
     tile('class', 'CLASS', `<span class="sig" style="color:${c.css}">${classArt(p.classId)}</span>`, upper(c.name), null, 'route'),
-    tile('pack', 'Field pack', grid, `${packCells(pk)}`, find('pack'), 'loadout', 'pack'),
-    tile('meds', 'Medkits', pips, `${ready}/${cap}`, find('meds'), 'loadout', 'pack'),
+    tile('pack', 'Field pack', grid, t('{pack} · {cells} cells', {pack:itemName(pk), cells:packCells(pk)}), find('pack'), 'loadout', 'pack'),
+    tile('meds', 'Medkits', pips, `${t('{count} issued', {count:ISSUED_MEDS})} · ${ready}/${cap}`, find('meds'), 'loadout', 'pack'),
     tile('kit', 'KIT CONDITION', worn, `${totalRating(p)}`, kitMiss, 'loadout', 'gear'),
-    tile('drone', 'Insurance drone', bay, drone ? `${DRONES[drone].w}×${DRONES[drone].h}` : '0', find('drone'), 'loadout', 'drone'),
+    tile('drone', 'Insurance drone', bay, drone ? `${DRONES[drone].w}×${DRONES[drone].h}` : t('Uninsured'), null, 'loadout', 'drone'),
     tile('ops', 'OPERATIONS', ops, `${heldCount(p)}/${OPS.HOLD}`, null, 'missions'),
   ].join('');
   // The gaps again, as their pictures alone, so the eye finds them first.
   const art = { tier, pack: icon('pack'), meds: icon('medkit'), waist: icon('slot_waist'), drone: icon('drone_case') };
-  const strip = gaps.length ? gaps.map((g) => `<button type="button" class="gapMark ${g.level}" data-act="liftTab" data-id="${g.tab}" data-i="${g.sub || ''}" data-gap="${g.id}" aria-label="${t(g.level === 'block' ? 'Needed before deployment' : 'Missing from the loadout')}">${g.slot ? icon('slot_' + g.slot) : art[g.id]}</button>`).join('')
+  const strip = gaps.length ? gaps.map((g) => `<button type="button" class="gapMark ${g.level}" data-act="liftTab" data-id="${g.tab}" data-i="${g.sub || ''}" data-gap="${g.id}" aria-label="${t(g.level === 'block' ? 'Needed before deployment' : g.id === 'waist' ? 'No belt equipped' : 'Worn equipment')}">${g.level === 'advisory' ? t(g.slot ? 'Worn equipment' : 'No belt equipped') : ''}${g.slot ? icon('slot_' + g.slot) : art[g.id]}</button>`).join('')
     : `<span class="gapMark ok" aria-label="${t('Nothing missing')}">✓</span>`;
   const go = hubReady(p);
   return `<div class="stCol liftSummary"><h3>${t('DEPLOYMENT')} · ${itineraryLabel(p)}</h3><div class="box">

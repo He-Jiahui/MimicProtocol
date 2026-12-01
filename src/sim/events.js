@@ -184,7 +184,7 @@ function timed(raid, E) {
     if (e) {
       E.dropped = true;
       raid.banner('SUPPLY DROP', message('Command marked a crate at {ref}. It lands in {s} s.', { ref: raid.world.refAt(e.x, e.z), s: EVENT.DROP_FALL }), '#7fe9ff');
-      raid.relay(message('Relay: Supply crate inbound at {ref}. {terms}', { ref: raid.world.refAt(e.x, e.z), terms: message(EVENT_TERMS.drop) }));
+      raid.relay(message('Relay: Supply crate inbound at {ref}. {terms}', { ref: raid.world.refAt(e.x, e.z), terms: message(EVENT_TERMS.drop) }), 'drop', () => e.state === 'falling');
       raid.sfx('banner');
     }
   } else if (!E.fallen && raid.nl >= EVENT.DEBRIS_NL && zone >= EVENT.DEBRIS_ZONE) {
@@ -194,7 +194,7 @@ function timed(raid, E) {
     if (e) {
       E.fallen = true;
       raid.banner('DEBRIS FALL', message('Something is coming down at {ref}. Impact in {s} s.', { ref: raid.world.refAt(e.x, e.z), s: EVENT.DEBRIS_FALL }), '#ff9230');
-      raid.relay(message('Relay: A piece of the vessel is falling at {ref}. {terms}', { ref: raid.world.refAt(e.x, e.z), terms: message(EVENT_TERMS.debris) }));
+      raid.relay(message('Relay: A piece of the vessel is falling at {ref}. {terms}', { ref: raid.world.refAt(e.x, e.z), terms: message(EVENT_TERMS.debris) }), 'debris', () => e.state === 'falling');
       // The crater is marked from the first second; whatever stands in it pays for it.
       raid.enemyBlast(e.x, e.z, EVENT.DEBRIS_BLAST, EVENT.DEBRIS_FALL, raid.player.maxHp * 0.45, [1, 0.5, 0.15], { shake: 0.9 });
       raid.sfx('boss');

@@ -103,6 +103,11 @@ function lairTarget(raid, poi) {
 // Everything the operator knows of and could be led to, nearest first.
 export function routeTargets(raid) {
   const w = raid.world, p = raid.player, out = [], seen = raid.surveyed || new Set();
+  if (raid.approach) {
+    const a = raid.approach;
+    return a.step === 'contact' ? [{kind:'training', id:'contact', key:'training:contact', ...a.at, reach:5, label:'Street contact'}]
+      : [{kind:'terminal', id:a.terminal.id, key:`terminal:${a.terminal.id}`, x:a.terminal.x, z:a.terminal.z, reach:2, label:'Intel Terminal'}];
+  }
   for (const poi of w.pois) {
     const st = raid.poi[poi.id], ref = w.refAt(poi.x, poi.z);
     if (poi.type === 'extract' && st.known) out.push({ kind: 'extract', id: poi.id, x: poi.x, z: poi.z, reach: Math.max(2, (poi.r || 6) - 1.5), label: extractLabel(raid, poi) });

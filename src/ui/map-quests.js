@@ -1,3 +1,4 @@
+import { rangeSummary, rangeBonuses } from './practice.js';
 import { t } from '../i18n/index.js';
 import { jobLines } from '../sim/jobs.js';
 import { eventLines } from '../sim/events.js';
@@ -7,6 +8,8 @@ import { commTarget, routeTargets } from '../sim/route.js';
 export const inputHint = (hint, touch) => touch && hint?.touch ? t(hint.touch, hint.values) : t(hint);
 
 export function questSummary(raid, touch) {
+  if (raid.practice) return {title:t('Practice range'), objective:rangeSummary(raid.practice), contracts:`${t('RUN ITEMS')}: ${rangeBonuses(raid.practice)}<br>${t('Menu: setup / refresh · Use the chest beside spawn')}`};
+  if (raid.approach) return {title:t('First deployment'), objective:t(raid.approach.step === 'contact' ? 'Scan the street contact outside Shelter.' : 'Hack the marked terminal to clear an exit.'), contracts:''};
   const o = raid.script?.objective?.();
   if (o) return { title: t('TRAINING {step}/{total}', { step: o.index + 1, total: o.total }),
     objective: `<b>${t(o.title)}</b><div class="prog">${inputHint(o.progress, touch)}</div>`, contracts: '' };
@@ -17,6 +20,7 @@ export function questSummary(raid, touch) {
 // Follow controls use keys from the visible list. Unlocated contracts keep their
 // progress row, but never guess a site or re-enable a marker the operator hid.
 export function mapQuestHTML(raid, touch, sites = [...routeTargets(raid), ...[commTarget(raid)].filter(Boolean)]) {
+  if (raid.approach) return questSummary(raid, touch).objective;
   const cur = raid.route?.target?.key;
   const row = (name, detail, site, done = false) => {
     const body = `<strong>${t(name)}</strong><small>${detail}</small>`;

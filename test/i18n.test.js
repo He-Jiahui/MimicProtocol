@@ -160,7 +160,18 @@ test('literal messages have translations or the scheduled English fallback', () 
     if (/^sim[\\/]/.test(file)) for (const m of src.matchAll(/\.toast\('((?:\\'|[^'\\])*)'/g)) keys.add(m[1].replaceAll("\\'", "'"));
   }
   // t298u ships in English first. Once translated, these keys use the usual checks too.
-  const pendingEnglish = ['Nav autodrive', 'Vehicle HP', 'On', 'Off',
+  const pendingEnglish = [
+    // English-first lesson receipts, input hints and range controls (t359u). Exact keys only.
+    'Practice range', 'First deployment', 'Clearance granted', 'RESTART TRAINING', 'Uninsured', 'Strength', 'Start / refresh',
+    'Apply to start a fresh group. Chest picks survive refresh and respawn; leaving clears them.',
+    'Menu: setup / refresh · Use the chest beside spawn', '{count}/3 packed',
+    'Relay: Search a container with E. Press E again on Take to pack the find. Bring back all three.',
+    'Relay: Tap Use to search, then Use on Take to pack the find. Bring back all three.',
+    'Relay: Contact identified. Hack the marked terminal for clearance.',
+    'Relay: {exit} is clear. Follow the route to leave, or stay and explore.', '{permission} · {timetable}',
+    'Complete · reward secured at debrief', 'Extract to bank partial progress',
+    'Replace this line only. Possible replacements:', 'Enter selects or places. Arrow keys move. Esc cancels.',
+    'Nav autodrive', 'Vehicle HP', 'On', 'Off',
     'Autodrive stopped: vehicle path blocked.', 'Select a reachable nav route to autodrive.',
     'Auto-sort', 'Ready a packed medkit in a pocket. Using a kit reloads from the bag.',
     'Unknown equipment slot', // t328u: the original slot cannot be recovered.
@@ -220,5 +231,24 @@ test('catalogue values retain the source placeholders', () => {
     // Chinese counters do not need the optional English plural suffix.
     const expected = tokens(key).filter(token => token !== '{plural}' || value.includes(token));
     assert.deepEqual(tokens(value), expected, key);
+  }
+});
+
+// These new receipts can combine untranslated teaching copy with already-translated world facts.
+test('English-first receipts keep the actual exit, train timetable, pack count and input scheme in either locale', async () => {
+  const {inputHint} = await import('../src/ui/map-quests.js');
+  const {makeTutorial} = await import('../src/sim/tutorial.js');
+  const search = makeTutorial().stages[1].line;
+  for (const locale of ['en','zh-CN']) {
+    try {
+      setLanguage(locale);
+      assert.match(inputHint(search,false), /E again on Take/); assert.match(inputHint(search,true), /Use on Take/);
+      assert.equal(t('{count}/3 packed',{count:2}), '2/3 packed');
+      const exit=message('Shelter Gate');
+      assert.ok(t('Relay: {exit} is clear. Follow the route to leave, or stay and explore.',{exit}).includes(t(exit)));
+      const timetable=message('Train at the platform for {time}',{time:'0:01'});
+      const permission=message('Locked: hack an Intel Terminal or finish a field contract');
+      assert.equal(t('{permission} · {timetable}',{permission,timetable}), `${t(permission)} · ${t(timetable)}`);
+    } finally {setLanguage('en');}
   }
 });

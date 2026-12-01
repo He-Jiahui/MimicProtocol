@@ -37,10 +37,10 @@ export function bagHtml(raid, sel = null, note = '', tips = {}) {
     tips[`bag-${it.uid}`] = `<div class="tipName" style="color:${F.col}">${F.name}</div><div class="tipType">${F.facts}</div><div class="tipFoot"><span></span><span>${F.value}</span></div>`;
     // A picture on a quality-coloured plate; pieces of two or more cells keep their label.
     const label = w * h >= 2 ? `<span>${F.v.kind === 'gear' && F.v.unid ? t(RARITY[F.v.rarity].name) : F.name}</span>` : '';
-    return `<div class="piece${sel?.uid === it.uid ? ' sel' : ''}${sealedClass(it)}" data-uid="${it.uid}" data-src="${src}" data-tip="bag-${it.uid}" aria-label="${F.name}" style="--rar:${F.col};--x:${x};--y:${y};--pw:${w};--ph:${h}">${glyph(it)}${label}</div>`;
+    return `<div class="piece${sel?.uid === it.uid ? ' sel' : ''}${sealedClass(it)}" data-uid="${it.uid}" data-src="${src}" role="button" tabindex="0" data-tip="bag-${it.uid}" aria-label="${F.name}" style="--rar:${F.col};--x:${x};--y:${y};--pw:${w};--ph:${h}">${glyph(it)}${label}</div>`;
   };
   const cells = [];
-  for (let y = 0; y < pk.h; y++) for (let x = 0; x < pk.w; x++) cells.push(`<div class="slot" data-cell="${x},${y}"></div>`);
+  for (let y = 0; y < pk.h; y++) for (let x = 0; x < pk.w; x++) cells.push(`<div class="slot" tabindex="-1" data-cell="${x},${y}"></div>`);
   const placed = p.inv.filter((it) => it.at).map((it) => piece(it, 'inv', it.at.x, it.at.y)).join('');
   const filled = occupancy(pk, p.inv).reduce((n, cell) => n + cell, 0);
   const pockets = p.pockets.map((m, i) => `<div class="pocket" data-pocket="${i}">${m ? piece(m, 'pocket', 0, 0) : ''}</div>`).join('');
@@ -72,7 +72,7 @@ export function bagHtml(raid, sel = null, note = '', tips = {}) {
       btn = t('TAKE');
     }
     const prize = n.container && raid.cont[n.container.id].prize === n.item.uid;
-    return `${heading}<div class="near${sel?.uid === n.item.uid ? ' sel' : ''}" data-uid="${n.item.uid}" data-src="${n.ref}" style="--rar:${F.col}"><span>${prize ? `<b class="findFlag">${t('High-value find')}</b>` : ''}${glyph(n.item)} ${F.name}<small>${F.facts}${F.value ? ' · ' + F.value : ''}</small><small class="${ok ? 'up' : 'down'}">${preview}</small></span><button class="small" data-bag="${action}" data-ref="${n.ref}" data-uid="${n.item.uid}" ${ok ? '' : 'disabled'}>${btn}</button></div>`;
+    return `${heading}<div tabindex="0" class="near${sel?.uid === n.item.uid ? ' sel' : ''}" data-uid="${n.item.uid}" data-src="${n.ref}" style="--rar:${F.col}"><span>${prize ? `<b class="findFlag">${t('High-value find')}</b>` : ''}${glyph(n.item)} ${F.name}<small>${F.facts}${F.value ? ' · ' + F.value : ''}</small><small class="${ok ? 'up' : 'down'}">${preview}</small></span><button class="small" data-bag="${action}" data-ref="${n.ref}" data-uid="${n.item.uid}" ${ok ? '' : 'disabled'}>${btn}</button></div>`;
   }).join('') || `<div class="empty">${t('Nothing within reach. Search a container or stand by cargo on the floor.')}</div>`;
   const items = Object.entries(p.items).map(([id, n]) => `<div class="rowItem" style="border-color:${RARITY[ITEMS[id].rarity].css}"><span>${icon(id)} ${t(ITEMS[id].name)} x${n}<small>${t(ITEMS[id].desc)}</small></span></div>`).join('') || `<div class="empty">${t('No run items yet. Buy from Supply Caches.')}</div>`;
   return `<div class="bagMain">
@@ -80,9 +80,9 @@ export function bagHtml(raid, sel = null, note = '', tips = {}) {
       <div class="bagLoad">${itemName(pk)} · ${load}</div>
       <div class="packScroll"><div class="packGrid" style="--w:${pk.w};--h:${pk.h}">${cells.join('')}${placed}</div></div>
       <div class="pockets"><span>${t('MEDKIT POCKETS')} ${p.medkits}/${p.pockets.length}</span>${pockets}</div>${overflow}
-      <div class="bagTools"><button class="small" data-bag="sort" ${placed ? '' : 'disabled'}>${t('Auto-sort')}</button><button class="small" data-bag="rotate" ${sel && sel.src !== 'pocket' ? '' : 'disabled'}>${t('ROTATE')}</button><button class="small" data-bag="drop" ${carried ? '' : 'disabled'}>${t('DROP')}</button>${sale}<span class="bagValue">${t('Carried value {value}', { value: raid.carryValue() })}</span></div>
+      <div class="bagTools"><button class="small" data-bag="sort" ${placed ? '' : 'disabled'}>${t('Auto-sort')}</button><button class="small" data-bag="rotate" ${sel && sel.src !== 'pocket' ? '' : 'disabled'}>${t('ROTATE')}</button><button class="small" data-bag="drop" ${carried && !(raid.mode === 'tutorial' && chosen?.tutorial) ? '' : 'disabled'}>${t('DROP')}</button>${sale}<span class="bagValue">${t('Carried value {value}', { value: raid.carryValue() })}</span></div>
       <div class="bagInfo">${info}</div>
-      <div class="bagNote">${note}</div>
+      <div class="bagNote" role="status">${note}</div>
     </div>
     <div class="bagSide"><h3>${t('WITHIN REACH')}</h3>${near}<h3>${t('RUN ITEMS')}</h3>${items}</div>`;
 }
@@ -111,6 +111,14 @@ export class BagScreen {
   constructor(hud) {
     this.hud = hud; this.sel = null; this.note = ''; this.drag = null; this.dragged = false;
     const body = $('invBody');
+    $('invModal').addEventListener('keydown', e => {
+      if (e.code !== 'Tab') return;
+      const controls = [...$('invModal').querySelectorAll('[tabindex="0"], button:not(:disabled)')];
+      const from = controls.indexOf(document.activeElement);
+      if (e.shiftKey && from <= 0) { e.preventDefault(); controls.at(-1)?.focus(); }
+      else if (!e.shiftKey && from === controls.length-1) { e.preventDefault(); controls[0]?.focus(); }
+    });
+    body.addEventListener('keydown', e => this.key(e));
     body.addEventListener('click', (e) => this.click(e));
     body.addEventListener('pointerdown', (e) => this.down(e));
     body.addEventListener('pointermove', (e) => this.move(e));
@@ -126,7 +134,8 @@ export class BagScreen {
       ? t('Tap a piece, then a cell to move it there. You can also drag it; Rotate turns it.')
       : t('Select a piece, then a cell to move it there. Drag with the mouse; right-click or Rotate turns it.');
     this.note += ' ' + t('Select two carried pieces to swap them.');
-    this.render(true);
+    if (!document.documentElement.classList.contains('touchUI')) this.note += ' ' + t('Enter selects or places. Arrow keys move. Esc cancels.');
+    this.render(true); this.restoreFocus();
   }
   render(resetScroll = false) {
     if (!this.raid) return;
@@ -134,6 +143,39 @@ export class BagScreen {
     const body = $('invBody'), left = resetScroll ? 0 : body.querySelector('.packScroll')?.scrollLeft;
     body.innerHTML = bagHtml(this.raid, this.sel, this.note, this.hud.tips);
     if (left) body.querySelector('.packScroll').scrollLeft = left;
+  }
+  restoreFocus(uid) {
+    if (this.sel?.cursor) { this.cursor(...this.sel.cursor); return; }
+    const body = $('invBody');
+    const el = (uid && [...body.querySelectorAll('[data-uid]')].find(n => n.dataset.uid === uid)) || body.querySelector('.piece,.near,button:not(:disabled)') || $('closeInv');
+    el.focus();
+  }
+  cancel() { const uid = this.sel?.uid; this.sel = null; this.drag = null; this.note = ''; this.render(); this.restoreFocus(uid); }
+  cursor(x,y) {
+    const r = this.raid, it = this.item(this.sel.uid), pk = r.player.pack;
+    x = Math.max(0,Math.min(pk.w-1,x)); y = Math.max(0,Math.min(pk.h-1,y));
+    const ok = fitsAt(pk,occupancy(pk,r.player.inv,it),it,x,y,this.sel.r);
+    const cell = this.grid().querySelector(`[data-cell="${x},${y}"]`);
+    this.sel.cursor = [x,y]; cell.setAttribute('aria-label', `${x+1}, ${y+1} · ${t(ok?'Fits':'Does not fit there')}`); cell.focus();
+    $('invBody').querySelector('.bagNote').textContent = `${x+1}, ${y+1} · ${t(ok?'Fits':'Does not fit there')}`;
+    this.paintCells({x,y},it,this.sel.r,ok);
+  }
+  key(e) {
+    const el = e.target.closest('.piece,.near,[data-cell]');
+    if (!el || e.target.closest('button')) return;
+    const dirs = {ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
+    if (!['Enter','Space','KeyR',...Object.keys(dirs)].includes(e.code)) return;
+    e.preventDefault(); e.stopPropagation();
+    if (e.repeat && !dirs[e.code]) return;
+    if (el.dataset.uid && ['Enter','Space'].includes(e.code)) {
+      this.select(el.dataset.uid,el.dataset.src); const at=this.item(el.dataset.uid).at;
+      this.render(); this.cursor(at?.x||0,at?.y||0); return;
+    }
+    if (!this.sel) return;
+    const [x,y]=this.sel.cursor || [0,0], delta=dirs[e.code];
+    if (delta) this.cursor(x+delta[0],y+delta[1]);
+    else if (e.code === 'KeyR') {this.action('rotate'); this.cursor(x,y);}
+    else { const uid=this.sel.uid; this.place(x,y); if (this.sel) this.cursor(x,y); else this.restoreFocus(uid); }
   }
   item(uid) { return this.raid.findCargo(uid)?.item || this.raid.nearby().find((n) => n.item.uid === uid)?.item || null; }
   select(uid, src) {
@@ -268,7 +310,12 @@ export class BagScreen {
     const at = swapping ? r.bagSwapPlan(it.uid, target.dataset.uid)?.[0].at : null;
     const fits = swapping ? !!at : fitsAt(r.player.pack, occupancy(r.player.pack, r.player.inv, it), it, c.x, c.y, s.r);
     if (at) { c.x = at.x; c.y = at.y; }
-    const [w, h] = dims(it, at?.r ?? s.r);
+    this.paintCells(c,it,at?.r ?? s.r,fits);
+  }
+  paintCells(c,it,rotation,fits) {
+    const g=this.grid();
+    for (const el of g.querySelectorAll('.slot.ok, .slot.bad')) el.classList.remove('ok','bad');
+    const [w, h] = dims(it, rotation);
     for (let y = c.y; y < c.y + h; y++) for (let x = c.x; x < c.x + w; x++) g.querySelector(`[data-cell="${x},${y}"]`)?.classList.add(fits ? 'ok' : 'bad');
   }
 }
