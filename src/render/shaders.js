@@ -6,16 +6,17 @@ import { FX, vfxVertex, vfxFragment } from './vfx.js';
 import { foliageLit, foliageShadow } from './vegetation.js';
 import { STYLE, SUB, SURF } from '../sim/emit.js';
 import { FACE_LAYER, DETAIL_MATERIALS, SCENE_MATERIALS } from './assets.js';
+import { lampWgsl } from './lamps.js';
 const detail = Object.fromEntries(DETAIL_MATERIALS.map((name, i) => [name, i * 2]));
 
 const district = Object.fromEntries(SCENE_MATERIALS.map((name, i) => [name, i * 2]));
 
 export const MAX_LIGHTS = 40;
 export const MAX_BLOBS = 32;
-export const GLOBALS_FLOATS = 92 + MAX_LIGHTS * 8 + MAX_BLOBS * 4;
+export const GLOBALS_FLOATS = 96 + MAX_LIGHTS * 8 + MAX_BLOBS * 4;
 export const GLOBALS_SIZE = GLOBALS_FLOATS * 4;
 // Float offsets into the globals block, shared with the scene builder.
-export const GO = { viewProj: 0, lightVP: 16, camPos: 32, camRight: 36, camUp: 40, camFwd: 44, focus: 48, fog: 52, ambient: 56, world: 60, misc: 64, scan: 68, lightDir: 72, lightCol: 76, skyGrade: 80, zenith: 84, night: 88, lights: 92, blobs: 92 + MAX_LIGHTS * 8 };
+export const GO = { viewProj: 0, lightVP: 16, camPos: 32, camRight: 36, camUp: 40, camFwd: 44, focus: 48, fog: 52, ambient: 56, world: 60, misc: 64, scan: 68, lightDir: 72, lightCol: 76, skyGrade: 80, zenith: 84, night: 88, lamps: 92, lights: 96, blobs: 96 + MAX_LIGHTS * 8 };
 
 const globals = /* wgsl */`
 struct Light { pos: vec4f, col: vec4f }
@@ -38,6 +39,7 @@ struct Globals {
   skyGrade: vec4f,  // panorama multiplier rgb, panorama turn (turns)
   zenith: vec4f,    // sky overhead without the panorama rgb, dusk glow strength
   night: vec4f,     // stars, lit-window factor, lamp haze factor, street mist (per metre)
+  lamps: vec4f,     // switch-on clock (night level; over 10 indoors: all on), steady, unused, unused
   lights: array<Light, ${MAX_LIGHTS}>,
   blobs: array<vec4f, ${MAX_BLOBS}>,
 }
@@ -72,7 +74,7 @@ fn panoUv(dir: vec3f) -> vec2f {
 fn mirroredSky(dir: vec3f, pano: vec3f) -> vec3f { return mix(hazeColor(dir), pano * 1.6 + duskGlow(dir), skyOpen(dir)); }
 `;
 
-const common = globals + atmosphere + /* wgsl */`
+const common = globals + atmosphere + lampWgsl + /* wgsl */`
 @group(0) @binding(1) var zoneTex: texture_2d<f32>;
 @group(0) @binding(2) var surfTex: texture_2d<f32>;
 @group(0) @binding(3) var shadowTex: texture_depth_2d;
@@ -689,7 +691,9 @@ fn glyphs(uv: vec2f, seed: f32) -> f32 {
           let ink = select(glyphs(vec2f(uq * 0.9, fy * 4.0), in.params.x), tx, texOn);
           // A thin metal edge frames the board.
           let rim = (1.0 - smoothstep(0.02, 0.035, min(at.y - 0.76 * ch, 0.96 * ch - at.y))) * near;
-          e = accent * (0.18 + 1.5 * ink) * (0.35 + 0.65 * open) * (1.0 - rim);
+          // The board is lit with the frontage's signs (lamps.js); unlit it is a dull painted board.
+          let board = lampNow((in.wpos + T * (0.5 * cw - lp.x)).xz, 1).x;
+          e = accent * (0.18 + 1.5 * ink * mix(0.1, 1.0, board)) * mix(0.25, 1.0, board) * (0.35 + 0.65 * open) * (1.0 - rim);
           w = 1.0; shop = 1.0; frame = rim;
         } else if (onFascia) {
           // The board's cap catches the light and the rain; its underside is in shade.
@@ -703,7 +707,9 @@ fn glyphs(uv: vec2f, seed: f32) -> f32 {
             let sc = floor(ri * vec2f(16.0, 5.0));
             let stock = mix(vec3f(0.6, 0.55, 0.48), neon(floor(hash21(sc + cell * 3.7) * 8.0)), 0.45) * step(0.3, fract(ri.y * 5.0)) * step(0.18, fract(ri.x * 16.0)) * step(0.3, hash21(sc * 1.3 + cell));
             let shopLight = mix(accent, vec3f(1.0, 0.9, 0.78), 0.6);
-            e = shopLight * mix(0.14, 0.3, back) + stock * back * 0.34;
+            // The shop's lights come on with the rooms above it.
+            let on = mix(0.08, 1.0, lampNow(vec2f(u - lp.x + in.params.x * 7.0, in.params.x * 53.0 + side * 3.0 + 600.0), 2).x);
+            e = (shopLight * mix(0.14, 0.3, back) + stock * back * 0.34) * on;
             w = 1.0;
           } else if (texOn) {
             albedo = detailSample(vec2f(cell.x * cw + at.x, -at.y), 2.5, ${detail.shutter}, dist) * 0.38; shop = 0.5;
@@ -736,7 +742,10 @@ fn glyphs(uv: vec2f, seed: f32) -> f32 {
         if (rel.part != 0 && rel.part < 4) { trim = 1.0; }
         if (rel.part == 7) {
           let wf = (at - o0) / (o1 - o0);
-          let lit2 = step(1.0 - litFrac, h1);
+          // Each room switches on at its own time along the nightfall track, a floor of a building
+          // in runs of a few windows (lamps.js).
+          let roomKey = vec2f(u - lp.x + in.params.x * 7.0, in.params.x * 53.0 + cell.y * 12.0 + side * 3.0);
+          let lit2 = step(1.0 - litFrac, h1) * lampNow(roomKey, 2).x;
           var wc = mix(vec3f(1.0, 0.74, 0.42), vec3f(0.55, 0.78, 1.0), step(0.55, h2));
           wc = mix(wc, accent, step(0.9, h2));
           // The room: back wall with furniture shapes and a ceiling lamp, darker side walls.
@@ -872,7 +881,7 @@ fn glyphs(uv: vec2f, seed: f32) -> f32 {
         albedo = mix(albedo, albedo * 1.35 + 0.015, wear * 0.7);
         rough = mix(rough, 0.95, wear * 0.5);
       }
-      let avg = mix(vec3f(1.0, 0.74, 0.42), vec3f(0.55, 0.78, 1.0), 0.45) * litFrac * 0.3;
+      let avg = mix(vec3f(1.0, 0.74, 0.42), vec3f(0.55, 0.78, 1.0), 0.45) * litFrac * 0.3 * roomShare();
       emissive = mix(avg * step(ch, v), e * w, detail) * in.emis;
       albedo = mix(albedo, frameCol * (0.85 + 0.3 * grime), frame * detail * (1.0 - step(0.9, shop)));
       albedo = mix(albedo, vec3f(0.014, 0.018, 0.026), w * detail * (1.0 - step(0.9, shop)));
@@ -899,13 +908,26 @@ fn glyphs(uv: vec2f, seed: f32) -> f32 {
     fl = 0.86 + 0.14 * sin(time * 9.0 + ph) * step(0.82, fract(ph * 0.37));
     fl *= mix(1.0, 0.25, step(0.985, hash21(vec2f(floor(time * 14.0), ph))));
     if (in.params.y > 1.5) { fl = step(0.7, fract(time * 0.6 + ph)); }
-    return glowOut(in.color.rgb * in.emis * fl, in.wpos, n);
+    var glow = in.color.rgb;
+    if (isStatic && in.params.y < 1.5) {
+      // Lamp heads and neon switch on along the nightfall track with the light they throw
+      // (lamps.js); unlit, they are dark glass. Status lights low on cabinets and doors stay on.
+      let c0 = in.wpos - qrot(in.rotation, in.lpos);
+      let small = max(in.size.x, max(in.size.y, in.size.z)) < 0.6;
+      if (!(small && c0.y < 2.0)) {
+        let s = lampNow(c0.xz, select(1, 0, small));
+        fl *= mix(0.03, 1.0, s.x);
+        glow = warmTint(glow, s.y);
+      }
+    }
+    return glowOut(glow * in.emis * fl, in.wpos, n);
   } else if (mat == 3u) {
     // Holo panel: scanlines and a slow shimmer.
     let scan = 0.55 + 0.45 * sin(in.wpos.y * 9.0 - time * 3.0);
     let sweep = 0.7 + 0.3 * sin(time * 0.7 + in.params.x * 30.0 + (in.wpos.x + in.wpos.z) * 0.4);
     let blocky = step(0.35, hash21(floor(vec2f(in.wpos.x + in.wpos.z, in.wpos.y) * 0.8) + floor(time * 0.5 + in.params.x * 9.0)));
-    return glowOut(in.color.rgb * in.emis * scan * sweep * (0.35 + 0.65 * blocky), in.wpos, n);
+    let on = select(1.0, mix(0.05, 1.0, lampNow((in.wpos - qrot(in.rotation, in.lpos)).xz, 1).x), isStatic);
+    return glowOut(in.color.rgb * in.emis * scan * sweep * (0.35 + 0.65 * blocky) * on, in.wpos, n);
   } else if (mat == 4u || mat == 8u) {
     surface = select(${detail.membrane}, ${detail.chitin}, mat == 8u); meters = 0.9;
     // Mimic biomass: wet, lumpy flesh with pulsing veins and a translucent rim.
@@ -949,7 +971,9 @@ fn glyphs(uv: vec2f, seed: f32) -> f32 {
     if (in.params.y > 1.5) { lit = tx.rgb * in.emis * 0.55; }
     else if (G.misc.w > 0.5) { lit = in.color.rgb * in.emis * (0.07 + tx.r * 1.1); }
     else { let gl = glyphs(vec2f(su * 6.0, sv * 2.0) + in.params.x * 9.0, in.params.x); lit = in.color.rgb * in.emis * (0.1 + gl); }
-    return glowOut(lit * fl * front + in.color.rgb * 0.01, in.wpos, n);
+    // Signs switch on with their frontage (lamps.js).
+    let on = select(1.0, lampNow((in.wpos - qrot(in.rotation, in.lpos)).xz, 1).x, isStatic);
+    return glowOut(lit * fl * front * mix(0.04, 1.0, on) + in.color.rgb * 0.01, in.wpos, n);
   } else if (mat == 6u) {
     // Foliage: mottled and soft.
     let m = vnoise(in.lpos.xz * 6.0 + in.lpos.y * 5.0 + in.params.x * 9.0);

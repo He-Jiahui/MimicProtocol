@@ -18,6 +18,7 @@ import { mat4Perspective, mat4LookAt, mat4Mul, mat4Ortho, project, clamp, lerp, 
 import { LURK } from '../sim/lurkers.js';
 import { SPRITE_FLOATS, MAX_SPRITES, SHADOW_SIZE } from './gpu.js';
 import { MAX_LIGHTS, MAX_BLOBS, GO } from './shaders.js';
+import { lampState } from './lamps.js';
 import { nightfall } from './nightfall.js';
 import { INST_FLOATS, SHAPE, SHAPE_COUNT, MAT } from '../sim/world.js';
 import { bodyEntry } from '../sim/gun.js';
@@ -163,7 +164,7 @@ export class Scene {
     this.fx = new Impacts(this);   // impacts by material, muzzle flashes, tracer ends
     this.openAt = new Map(); this.animRaid = null;
     this.hitPulse = 0; this.opts = { shake: 1, distort: true, dof: true, rain: 1 };
-    this.lightScratch = [];
+    this.lightScratch = []; this.lampScratch = [0, 0, 0, 1]; this.shaftScratch = [0, 0, 0, 1]; this.lampClock = 1;
     this.extra = [];   // moving lights of the frame: train, drone searchlights
     this.tmp = [0, 0, 0];
     this.damageFlash = 0; this.healFlash = 0; this.recoil = 0; this.dodgeMax = 0.3;
@@ -2168,11 +2169,14 @@ export class Scene {
           if (L[3] !== 25 || shafts >= 26) continue;
           const dx = L[0] - fx, dz = L[2] - fz;
           if (dx * dx + dz * dz > 60 * 60) continue;
+          // An unlit lamp has no shaft and no glow; a striking one stutters with its pool (lamps.js).
+          const ls = lampState(L, this.lampClock, this.opts.steady, false, this.shaftScratch);
+          if (ls[3] <= 0.01) continue;
           shafts++;
           // Seen from above a shaft is just a haze over the road, so it is kept faint there.
-          const sk = this.cam.shoulder ? 1 : 0.3;
-          this.streak(L[0], L[1] + 0.3, L[2], L[0], 0.15 + this.gy(L[0], L[2]), L[2], 3.0, [L[4], L[5], L[6]], 0.028 * sk * streaks * (0.5 + 0.5 * rainK));
-          this.glow(L[0], L[1] + 0.35, L[2], 1.5, [L[4], L[5], L[6]], 0.9 * sk);
+          const sk = (this.cam.shoulder ? 1 : 0.3) * ls[3], col = [ls[0], ls[1], ls[2]];
+          this.streak(L[0], L[1] + 0.3, L[2], L[0], 0.15 + this.gy(L[0], L[2]), L[2], 3.0, col, 0.028 * sk * streaks * (0.5 + 0.5 * rainK));
+          this.glow(L[0], L[1] + 0.35, L[2], 1.5, col, 0.9 * sk);
         }
       }
     }
@@ -2584,6 +2588,7 @@ export class Scene {
     const dry = w.annex || w.hub;
     // Everything the night level changes on screen comes from one track (render/nightfall.js).
     const N = this.night = nightfall(nl, this.night);
+    this.lampClock = nl;
     if (!dry) this.drawAmbience(w,t,fx,fz,N.streaks);
     const wetness = dry ? 0 : N.wetness;
     this.frame.rainCount = dry ? 0 : Math.floor(N.rain*this.opts.rain);
@@ -2615,6 +2620,8 @@ export class Scene {
     put4(GO.skyGrade, N.grade[0], N.grade[1], N.grade[2], PANORAMA_TURN);
     put4(GO.zenith, N.zenith[0], N.zenith[1], N.zenith[2], N.glow);
     put4(GO.night, N.stars, N.windows, N.haze, annex ? 0 : N.mist);
+    // Lamps, signs and windows switch on along the track (lamps.js); indoors all are on.
+    put4(GO.lamps, annex ? 1e3 : nl, this.opts.steady ? 1 : 0, 0, 0);
     const sf = raid.scanFx;
     if (sf && sf.t < 1.4) put4(GO.scan, sf.x, sf.z, Math.min(1, sf.t / 0.7) * SCAN_RANGE, clamp(1.4 - sf.t, 0, 1)); else g[GO.scan + 3] = 0;
 
@@ -2654,10 +2661,13 @@ export class Scene {
     for (let i = 0; i < cand.length; i += 2) picked.push(i);
     picked.sort((a, b) => cand[a] - cand[b]);
     const cutoff = picked.length > want ? cand[picked[want]] : 1e9;
+    // The selection and its fade do not change as lights switch on: an unlit lamp keeps its slot.
+    const ls = this.lampScratch;
     for (let k = 0; k < Math.min(want, picked.length); k++) {
       const d = cand[picked[k]], L = cand[picked[k] + 1];
       const fade = picked.length > want ? smoothstep(cutoff, cutoff * 0.7, d) : 1;
-      putLight(L[0], L[1], L[2], L[3], L[4], L[5], L[6], L[7] * fade);
+      lampState(L, nl, this.opts.steady, annex > 0, ls);
+      putLight(L[0], L[1], L[2], L[3], ls[0], ls[1], ls[2], L[7] * fade * ls[3]);
     }
     let nblob = 0;
     // A contact shadow packs the floor it lies on (4 x 0.25 m units) into its strength.
