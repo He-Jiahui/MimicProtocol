@@ -421,6 +421,7 @@ struct VOut {
   @location(6) @interpolate(flat) emis: f32,
   @location(7) @interpolate(flat) size: vec3f,
   @location(8) @interpolate(flat) rotation: vec4f,
+  @location(9) @interpolate(flat) shape: f32,       // 1 for the box mesh (rounded arrises)
 }
 fn meshVertex(p: vec3f, n: vec3f, inst: Inst) -> VOut {
   var lp = p * inst.i1.xyz;
@@ -439,10 +440,16 @@ fn meshVertex(p: vec3f, n: vec3f, inst: Inst) -> VOut {
   o.emis = inst.i1.w;
   o.size = inst.i1.xyz;
   o.rotation = inst.i2;
+  o.shape = 0.0;
   return o;
 }
 
-@vertex fn vs(@location(0) p: vec3f, @location(1) n: vec3f, inst: Inst) -> VOut { return meshVertex(p, n, inst); }
+// The box is the first shape in the mesh buffer (36 vertices from 0, see buildMeshes in gpu.js).
+@vertex fn vs(@builtin(vertex_index) vi: u32, @location(0) p: vec3f, @location(1) n: vec3f, inst: Inst) -> VOut {
+  var o = meshVertex(p, n, inst);
+  o.shape = select(0.0, 1.0, vi < 36u);
+  return o;
+}
 @vertex fn vsPerson(v: PersonVertex, inst: Inst) -> VOut {
   let pose = skinPerson(v, inst.i4);
   var o = meshVertex(pose.p, pose.n, inst);
@@ -451,6 +458,28 @@ fn meshVertex(p: vec3f, n: vec3f, inst: Inst) -> VOut {
   o.color = vec4f(select(v.color.rgb, garment * shade, v.color.a < 0.75), 1.0);
   o.params = vec4f(f32(v.surface.y), 0.0, 0.0, 0.0);
   return o;
+}
+
+// Rounded arrises on a box: within r of an edge the normal leans toward it, up to 45 degrees
+// at the arris, as on a quarter-round fillet. Returns the lean (world space, to add to the
+// face normal) and the distance to the nearest edge. foot: leave the bottom edges sharp
+// (a wall or a kerb standing on the ground).
+fn boxBevel(lpos: vec3f, size: vec3f, rot: vec4f, nw: vec3f, r: f32, foot: bool) -> vec4f {
+  var nl = abs(qrot(vec4f(-rot.xyz, rot.w), nw));
+  var h = size * 0.5;
+  var p = lpos;
+  var bend = vec3f(0.0);
+  var dmin = 1.0e3;
+  for (var i = 0; i < 3; i++) {
+    if (nl[i] > 0.7) { continue; }
+    if (foot && i == 1 && p.y < 0.0) { continue; }
+    let d = h[i] - abs(p[i]);
+    dmin = min(dmin, d);
+    var e = vec3f(0.0);
+    e[i] = sign(p[i]) * tan(clamp(1.0 - d / r, 0.0, 1.0) * 0.785398);
+    bend += e;
+  }
+  return vec4f(qrot(rot, bend), dmin);
 }
 
 // Procedural sign glyphs: a grid of cells, each with a few random strokes.
@@ -494,6 +523,19 @@ fn glyphs(uv: vec2f, seed: f32) -> f32 {
   let dist = distance(in.wpos, G.camPos.xyz);
 
   let isStatic = (mi & 16u) != 0u;
+  // Rounded arrises on every box (not on tapered limbs): edges catch a line of light and rain
+  // like worked stone or pressed metal instead of meeting at a knife edge. Faded out where the
+  // fillet is narrower than a pixel, so it never shimmers.
+  var bevel = vec3f(0.0);
+  var edgeD = 1.0e3;
+  if (in.shape > 0.5 && (mi & 32u) == 0u) {
+    let minS = min(in.size.x, min(in.size.y, in.size.z));
+    var r = min(0.02, 0.15 * minS);
+    if (mat == 1u) { r = 0.04; } else if (mat == 7u || mat == 9u) { r = min(0.03, 0.12 * minS); }
+    let b = boxBevel(in.lpos, in.size, in.rotation, n, r, mat == 1u);
+    edgeD = b.w;
+    bevel = b.xyz * smoothstep(0.6, 2.0, r / max(dist * G.camFwd.w, 1.0e-4));
+  }
   var sceneLayer = -1;
   var surface = -1;
   var meters = 2.0;
@@ -904,6 +946,8 @@ fn glyphs(uv: vec2f, seed: f32) -> f32 {
     // The detail roughness map breaks up the lobe: worn paint, polished edges.
     rough = clamp(rough * (0.6 + 0.8 * detailRough), 0.04, 1.0);
   }
+
+  n = normalize(n + bevel);
 
   // Soft contact darkening at the base of static geometry.
   // Heights above the ground the fragment stands on (the floor in front of a face), so a
