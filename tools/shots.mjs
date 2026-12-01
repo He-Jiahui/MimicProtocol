@@ -11,7 +11,8 @@
 //          view: 'top' | { shoulder: { yaw, pitch } } | { free: { ex, ey, ez, tx, ty, tz, fov, ext } },
 //          opts: { rain, steady, ... } (scene options), preset: 'low' | 'medium' | 'high' | 'ultra',
 //          walk: { step: [dx, dz], frames, settle } (one PNG per step, the operator moved each time),
-//          eval: 'JS run in the page just before the capture; its value is printed' }
+//          eval: 'JS run in the page just before the capture; its value is printed', evalWait: ms }
+// Extra Chrome switches can be passed in CHROME_FLAGS, e.g. CHROME_FLAGS=--force-webgpu-compat.
 // Yaw 0 looks north (-z), +pi/2 east; pitch below 0 looks up. A free camera's ext is the shadow
 // square's half size in metres (the game uses 70 top-down and 95 over the shoulder).
 import { spawn } from 'node:child_process';
@@ -34,7 +35,8 @@ const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/M
 const server = spawn(process.execPath, [join(root, 'tools/serve.mjs'), String(port)], { stdio: 'ignore' });
 const profile = mkdtempSync(join(tmpdir(), 'ds-shots-'));
 const chrome = spawn(CHROME, ['--headless=new', `--user-data-dir=${profile}`, '--no-first-run', '--enable-unsafe-webgpu', '--enable-gpu',
-  '--use-angle=metal', '--ignore-gpu-blocklist', '--hide-scrollbars', `--window-size=${W},${H}`, `--remote-debugging-port=${debugPort}`, 'about:blank'], { stdio: 'ignore' });
+  '--use-angle=metal', '--ignore-gpu-blocklist', '--hide-scrollbars', `--window-size=${W},${H}`, `--remote-debugging-port=${debugPort}`,
+  ...(process.env.CHROME_FLAGS || '').split(/\s+/).filter(Boolean), 'about:blank'], { stdio: 'ignore' });
 
 // Runs in the page once the raid is up: freeze the clock, hide the page chrome, set the camera.
 const setup = (job) => `(() => {
@@ -79,11 +81,15 @@ try {
     await send('Page.navigate', { url: `http://localhost:${port}/?${q.toString().replace(/=(&|$)/g, '$1')}` });
     let ready = false;
     for (let i = 0; i < 160 && !ready; i++) { await sleep(250); ready = await run('!!(window.__game?.raid && window.__game.renderer?.texReady)'); }
-    if (!ready) { console.log(job.name, 'NOT READY', logs.join(' | ').slice(0, 400)); ok = false; continue; }
+    if (!ready) {
+      const page = await run(`(document.querySelector('dialog[open]')?.innerText || document.body.innerText || '').slice(0, 300)`);
+      console.log(job.name, 'NOT READY', logs.join(' | ').slice(0, 400), JSON.stringify(page)); ok = false; continue;
+    }
     await sleep(job.wait ?? 1500);
     const info = await run(setup(job));
     await sleep(job.settle ?? 1500);
     const extra = job.eval ? await run(job.eval) : undefined;
+    if (job.evalWait) await sleep(job.evalWait);
     if (job.walk) {
       const { step, frames, settle } = job.walk;
       for (let f = 0; f < frames; f++) {
