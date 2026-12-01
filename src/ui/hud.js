@@ -34,6 +34,8 @@ import { laneAdd, laneAge, urgentToast } from './toast-lane.js';
 import { K } from './pending-keys.js';
 import { uiScale } from './ui-scale.js';
 import { doorLegendHTML } from './minimap.js';
+import { hudModeOf, applyHudMode, clearHudMode, relayHold } from './hud-modes.js';
+import { lessonCardHTML, trainingCardHTML, rangeCardHTML, rangeTargetsHTML, rangeBarHTML } from './mode-panels.js';
 import { stallView, stallPick, stallAmount, stallBorrow, stallConfirm, stallBack, closeStall, loanText, clerkClock, CLERK } from '../sim/clerk.js';
 
 function canvasPoint(canvas, clientX, clientY) {
@@ -201,6 +203,10 @@ export class Hud {
     this.buildSkillTips();
     this.updateMedSlot();
     this.skillEls = [...bar.children].slice(0, 5).map((el) => ({ el, slot: el.dataset.slot, cdm: el.querySelector('.cdm'), cdt: el.querySelector('.cdt'), last: -1, ready: null }));
+    // The incoming mode composes its own HUD before the first frame shows it (hud-modes.js).
+    this.rangeMeter = { hits: [], total: 0 };
+    this.mode = null;
+    this.applyMode(hudModeOf(raid));
     this.root.classList.remove('hidden');
     this.closeModals();
   }
@@ -259,18 +265,35 @@ export class Hud {
     for (const el of $('toasts').children) el.innerHTML = this.toastRenderers.get(el)();
     if (this.bannerEvent) this.updateBannerText(this.bannerEvent);
     if ($('touchSkills').open) this.renderSkillGuide();
+    if (this.mode === 'range') $('rangeBar').innerHTML = rangeBarHTML(this.touchMode);
     if (this.raid.choice) this.openChoice();
     if (this.invOpen) this.renderInv();
     if (this.mapOpen) { $('mapTip').textContent = ''; this.renderRoutes(); }
   }
-  hide() { this.root.classList.add('hidden'); this.closeModals(); this.ctx.clearRect(0, 0, this.overlay.width, this.overlay.height); }
+  hide() { this.root.classList.add('hidden'); this.closeModals(); clearHudMode(document, this.root); this.mode = null; this.layout = null; this.ctx.clearRect(0, 0, this.overlay.width, this.overlay.height); }
+  // Damage dealt to the range's current group, and its rate over the last five seconds.
+  rangeRate(raid) {
+    const m = this.rangeMeter, since = raid.time - 5;
+    while (m.hits.length && m.hits[0][0] < since) m.hits.shift();
+    return { total: m.total, rate: m.hits.reduce((s, [, a]) => s + a, 0) / 5 };
+  }
+  // Compose the HUD for a mode (ui/hud-modes.js). Called when a raid starts and again on the frame
+  // the world state changes mode (a mainline lesson's handoff to free exploration); every cached
+  // readout is dropped so the incoming composition shows current values at once.
+  applyMode(mode) {
+    this.mode = mode;
+    this.layout = applyHudMode(document, this.root, mode);
+    this.cache = {};
+    if (mode === 'range') $('rangeBar').innerHTML = rangeBarHTML(this.touchMode);
+    if (!$('radioReader').hidden) this.renderRadioNotes();
+  }
   closeModals() { for (const id of ['choice', 'mapModal', 'invModal']) $(id).classList.add('hidden'); this.mapOpen = this.invOpen = false; }
 
   // The toast lane (ui/toast-lane.js): warnings above pickups, never pushed off by them, and
   // aged only on screen. Time is the HUD's own, so nothing expires behind the pause sheet.
-  toast(col, render, urgent = false) {
+  toast(col, render, urgent = false, quiet = false) {
     const box = $('toasts'), el = document.createElement('div');
-    el.className = urgent ? 'toast urgent' : 'toast';
+    el.className = urgent ? 'toast urgent' : quiet ? 'toast quiet' : 'toast';
     el.style.borderRightColor = col;
     if (urgent) el.setAttribute('role', 'alert');
     this.toastRenderers.set(el, render);
@@ -295,13 +318,15 @@ export class Hud {
     if (e.valid && !e.valid()) return false;
     return e.key === 'terminal' ? this.raid.approach?.step === 'terminal' : e.key === 'clearance' ? !this.raid.extractUnlocked : true;
   }
+  // The comms view on the pause sheet: open in a teaching mode (lessons are re-read deliberately),
+  // closed in free exploration, absent on the range, which has no radio.
   readRadio() {
-    $('radioReader').open = false;
+    $('radioReader').open = this.layout?.pause.radio === 'open';
     this.renderRadioNotes();
   }
   renderRadioNotes() {
     const reader = $('radioReader'), lines = this.radioNotes.filter(e => this.radioValid(e));
-    reader.hidden = !lines.length;
+    reader.hidden = !lines.length || this.layout?.pause.radio === 'none';
     reader.querySelector('div').textContent = lines.map(e => inputHint(e.text,this.touchMode)).join('\n');
   }
   updateBannerText(event) {
@@ -317,6 +342,8 @@ export class Hud {
           const last = this.nums.length ? this.nums[this.nums.length - 1] : null;
           if (e.dot && last && last.dot && Math.abs(last.x - e.x) < 0.5 && Math.abs(last.z - e.z) < 0.5 && last.t < 0.3) { last.amount += e.amount; break; }
           this.nums.push({ x: e.x + (Math.random() - 0.5) * 0.6, z: e.z, h: e.h, amount: e.amount, crit: e.crit, dot: e.dot, guard: e.guard, t: 0 });
+          // The range's target panel keeps the damage dealt to this group (practice-range: judge the feel).
+          if (this.mode === 'range') { this.rangeMeter.total += e.amount; this.rangeMeter.hits.push([this.raid.time, e.amount]); }
           if (this.nums.length > 60) this.nums.shift();
           break;
         }
@@ -327,7 +354,8 @@ export class Hud {
         case 'hurt': this.arcs.push({ angle: e.angle, t: 0 }); break;
         case 'toast': this.toast(e.col, () => `${icon(e.icon)} ${inputHint(e.text, this.touchMode)}`, urgentToast(e)); break;
         // The sim sends only the public view of a sealed piece; show its bid, not a value.
-        case 'loot': this.toast(e.col, () => `${icon(itemArt(e.item, e.slot))} ${itemName(e.item)}<small>${e.item.kind === 'resource' ? t('Banked on extraction') : e.item.bid ?? e.item.value}</small>`); break;
+        // A teaching mode draws pickups quiet, so they never compete with the lesson.
+        case 'loot': this.toast(e.col, () => `${icon(itemArt(e.item, e.slot))} ${itemName(e.item)}<small>${e.item.kind === 'resource' ? t('Banked on extraction') : e.item.bid ?? e.item.value}</small>`, false, !!this.layout?.toasts.quietPickups); break;
         case 'item': this.toast(e.col, () => `${icon(e.id)} <b style="color:${e.col}">${t(e.name)}</b>${e.count > 1 ? ' x' + e.count : ''}<small>${t(e.desc)}</small>`); this.cache.items = null; break;
         case 'banner': {
           this.bannerEvent = e;
@@ -568,6 +596,10 @@ export class Hud {
 
   update(raid, scene, dt, input) {
     const p = raid.player, cam = scene.cam;
+    // The world state picks the composition: a mainline raid turns into free exploration on the
+    // frame its lesson hands the district back.
+    const mode = hudModeOf(raid);
+    if (mode !== this.mode) this.applyMode(mode);
     if (this.tipBuild !== raid.skillBuild) this.buildSkillTips();
     if (input.touchMode !== this.touchMode) {
       this.touchMode = input.touchMode;
@@ -627,23 +659,35 @@ export class Hud {
       this.set('zoneChip', 'text', this.touchMode ? '' : details);
       this.set('mapZoneDetail', 'text', details);
     }
-    // Contracts or tutorial objective.
-    const summary = questSummary(raid, this.touchMode);
-    this.set('questTitle', 'text', summary.title);
-    for (const id of ['objective', 'contracts']) {
-      this.set(id, 'html', summary[id]); this.show(id, !!summary[id]);
+    // The objective zone belongs to the mode (ui/hud-modes.js): the mainline's one lesson card,
+    // the Annex step card, the range's setup card and target panel, or free exploration's board.
+    const L = this.layout, board = L?.objective === 'board';
+    if (L?.objective === 'lesson') this.set('lessonCard', 'html', lessonCardHTML(raid, this.touchMode));
+    else if (L?.objective === 'steps') this.set('lessonCard', 'html', trainingCardHTML(raid, this.touchMode));
+    else if (L?.objective === 'range') {
+      this.set('rangeCard', 'html', rangeCardHTML(raid.practice));
+      this.set('rangeTargets', 'html', rangeTargetsHTML(raid.practice, this.rangeRate(raid)));
+    }
+    if (board) {
+      const summary = questSummary(raid, this.touchMode);
+      this.set('questTitle', 'text', summary.title === t('CONTRACTS') ? t(K.board) : summary.title);
+      for (const id of ['objective', 'contracts']) {
+        this.set(id, 'html', summary[id]); this.show(id, !!summary[id]);
+      }
     }
     // Keep Command's clock next to the minimap, including on touch during a boss fight.
     const call = raid.comms?.active, step = commTarget(raid);
     this.set('commChip', 'html', call ? `${clocksHTML(siteTimers(raid, 'comm', call.id))}<div>${step ? t('{step}/{total} · {action}', { step: call.step + 1, total: call.steps.length, action: message(step.label) }) : t('Signal left in previous district')}</div>` : '');
-    // Field jobs: what each one asks, its state, and its meter while it runs (doc 34).
-    const jobs = raid.quiet ? [] : jobLines(raid);
-    this.set('jobs', 'html', jobs.map((j) => `<div class="job ${j.state}"><div class="jh"><b>${t(j.name)}</b>${j.state === 'done' ? `<span class="stars">${'★'.repeat(j.stars)}${'☆'.repeat(3 - j.stars)}</span>` : j.state === 'failed' ? `<span class="stars bad">${t('FAILED')}</span>` : ''}</div>
-      <div class="jl">${j.kind === 'van' && j.state === 'done' && !raid.jobs.list[j.id].gone ? '' : t(j.line)}</div>${clocksHTML(siteTimers(raid, 'job', j.id))}${j.meter !== null && j.kind !== 'relay' ? `<div class="jm"><i style="width:${Math.round(j.meter * 100)}%"></i></div>` : ''}${j.state === 'known' ? `<div class="jt">${t(j.terms[0])}<br>${t(j.terms[1])}<br>${t('Three stars: Backtrace Levy +75s.')}</div>` : ''}</div>`).join(''));
-    // Hub contracts carried into this raid (doc 21): progress toward the remaining work.
-    this.set('orders', 'html', orderLines(raid).map((o) => `<div class="c op${o.done ? ' done' : ''}"><span>${o.stars ? '★★★ ' : ''}${t(o.title)}${o.note ? ` <small>${t(o.note)}</small>` : ''}</span><span>${o.have}/${o.need}</span></div>`).join(''));
-    // Events that are running (doc 20): the same tracker, one block each.
-    this.set('events', 'html', eventLines(raid).map((e) => `<div class="job active${e.deadline ? ' clerk' : ''}"><div class="jh"><b>${t(e.name)}</b>${raid.evts.list[e.id] ? `<span>${raid.world.refAt(raid.evts.list[e.id].x, raid.evts.list[e.id].z)}</span>` : ''}</div><div class="jl">${e.state === 'active' || e.deadline ? t(e.line) : ''}</div>${clocksHTML(siteTimers(raid, 'event', e.id))}${e.meter !== null && (e.state === 'active' || e.deadline) ? `<div class="jm"><i style="width:${Math.round(e.meter * 100)}%"></i></div>` : ''}<div class="jt">${t(e.terms[0])}</div></div>`).join(''));
+    if (board) {
+      // Field jobs: what each one asks, its state, and its meter while it runs (doc 34).
+      const jobs = raid.quiet ? [] : jobLines(raid);
+      this.set('jobs', 'html', jobs.map((j) => `<div class="job ${j.state}"><div class="jh"><b>${t(j.name)}</b>${j.state === 'done' ? `<span class="stars">${'★'.repeat(j.stars)}${'☆'.repeat(3 - j.stars)}</span>` : j.state === 'failed' ? `<span class="stars bad">${t('FAILED')}</span>` : ''}</div>
+        <div class="jl">${j.kind === 'van' && j.state === 'done' && !raid.jobs.list[j.id].gone ? '' : t(j.line)}</div>${clocksHTML(siteTimers(raid, 'job', j.id))}${j.meter !== null && j.kind !== 'relay' ? `<div class="jm"><i style="width:${Math.round(j.meter * 100)}%"></i></div>` : ''}${j.state === 'known' ? `<div class="jt">${t(j.terms[0])}<br>${t(j.terms[1])}<br>${t('Three stars: Backtrace Levy +75s.')}</div>` : ''}</div>`).join(''));
+      // Hub contracts carried into this raid (doc 21): progress toward the remaining work.
+      this.set('orders', 'html', orderLines(raid).map((o) => `<div class="c op${o.done ? ' done' : ''}"><span>${o.stars ? '★★★ ' : ''}${t(o.title)}${o.note ? ` <small>${t(o.note)}</small>` : ''}</span><span>${o.have}/${o.need}</span></div>`).join(''));
+      // Events that are running (doc 20): the same tracker, one block each.
+      this.set('events', 'html', eventLines(raid).map((e) => `<div class="job active${e.deadline ? ' clerk' : ''}"><div class="jh"><b>${t(e.name)}</b>${raid.evts.list[e.id] ? `<span>${raid.world.refAt(raid.evts.list[e.id].x, raid.evts.list[e.id].z)}</span>` : ''}</div><div class="jl">${e.state === 'active' || e.deadline ? t(e.line) : ''}</div>${clocksHTML(siteTimers(raid, 'event', e.id))}${e.meter !== null && (e.state === 'active' || e.deadline) ? `<div class="jm"><i style="width:${Math.round(e.meter * 100)}%"></i></div>` : ''}<div class="jt">${t(e.terms[0])}</div></div>`).join(''));
+    }
     this.set('linkText', 'text', raid.links > 0 ? t('{count} RESONANCE LINK{plural} OPEN', { count: raid.links, plural: raid.links > 1 ? 'S' : '' }) : '');
     this.set('links', 'class', raid.links > 0 ? '' : 'hidden');
     // Route guidance: the walk to the followed activity, or to where it stops and why.
@@ -706,6 +750,14 @@ export class Hud {
       const z = uiScale(), col = $('mapWrap').getBoundingClientRect(), hud = this.root.getBoundingClientRect();
       if (col.height) this.set('toasts', 'top', `${Math.round(Math.max(352, (col.bottom - hud.top) / z + 8))}px`);
     }
+    // The Margin Clerk's plate hangs under the same column (P1, needed by free exploration's full
+    // instrument column): a fixed 334 px top let a Burst comm chip and a long threat line run under it.
+    if (raid.stall && !this.touchMode) {
+      const z = uiScale(), col = $('mapWrap').getBoundingClientRect(), hud = this.root.getBoundingClientRect();
+      const top = col.height ? Math.round(Math.max(334, (col.bottom - hud.top) / z + 8)) : 334;
+      this.set('stall', 'top', `${top}px`);
+      this.set('stall', 'maxHeight', `${Math.max(260, Math.round(innerHeight / z - top - 126))}px`);
+    } else if (this.touchMode) { this.set('stall', 'top', ''); this.set('stall', 'maxHeight', ''); }
     // Toasts age with the HUD; a warning ages only while it can be seen.
     if (this.toastLane.length) for (const gone of laneAge(this.toastLane, dt, (x) => x.el.checkVisibility ? x.el.checkVisibility() : x.el.getClientRects().length > 0)) gone.el.remove();
     // Banner and Relay.
@@ -716,9 +768,12 @@ export class Hud {
       while (this.relayQ.length && !this.radioValid(this.relayQ[0])) this.relayQ.shift();
       if (this.relayQ.length) {
         this.currentRelay = this.relayQ.shift(); this.relayLine = this.currentRelay.text;
-        const line = inputHint(this.relayLine, this.touchMode);
+        const line = inputHint(this.relayLine, this.touchMode), hold = relayHold(L, this.currentRelay, line);
         $('relay').classList.remove('hidden');
-        this.relayT = Math.max(4, line.length * 0.055);
+        // A teaching mode tags a lesson line and gives it longer to read (comms-delivery).
+        $('relay').classList.toggle('lesson', hold.teach);
+        $('relayTag').textContent = hold.teach ? t(K.lessonTag) : '';
+        this.relayT = hold.seconds;
       } else $('relay').classList.add('hidden');
     }
     if (this.relayT > 0) this.set('relayText', 'text', inputHint(this.relayLine, this.touchMode));
@@ -732,7 +787,8 @@ export class Hud {
       this.set('bossPoiseFill', 'width', `${B.e.staggerT > 0 ? 100 : (clamp(B.poise / (B.e.maxHp * 0.07), 0, 1) * 100).toFixed(0)}%`);
       this.set('bossHint', 'text', t(B.e.staggerT > 0 ? 'STAGGERED' : B.swing ? 'Cut the Yoke Sac to drop her.' : B.rush ? 'Reel Run: step out of the amber lane.' : B.hint));
     }
-    this.set('camHint', 'text', t(raid.driving ? '[arrows] look around the car' : raid.mode === 'hub' ? '[WASD] walk · [E] talk · [V] view · [Esc] settings' : cam.shoulder ? '[V] top-down view · [arrows] look' : '[V] shoulder view · [wheel] zoom · [M] map · [Tab] bag'));
+    // Each mode names its own keys: the hall's walk and talk, the lesson's route, the range's refresh.
+    this.set('camHint', 'text', t(raid.driving ? '[arrows] look around the car' : this.mode === 'hub' ? L.hint : cam.shoulder ? '[V] top-down view · [arrows] look' : L?.hint || ''));
     // Minimap (10 Hz is plenty).
     this.miniT = (this.miniT || 0) - dt;
     const signalFx = this.scanEffectsOn(raid);
@@ -742,9 +798,14 @@ export class Hud {
       this.miniT = 0.1;
       const at = !this.touchMode && !input.locked && !this.mapOpen && !this.invOpen && canvasPoint(this.mini.canvas, input.mouse.x, input.mouse.y);
       this.minimap.syncStoreys();
-      this.minimap.draw(this.mini, 208, raid, raid.world.annex ? 80 : 110, signalFx);
+      // A mode without a minimap (the hall, the range) does not paint one behind the scenes.
+      if (L?.minimap !== 'none') this.minimap.draw(this.mini, 208, raid, raid.world.annex ? 80 : 110, signalFx);
       // What the marker under the pointer means, beside the minimap.
       this.showMiniHover(at);
+      // Free exploration's board is capped (P2); say where the rest is when it runs over.
+      const qp = $('questPanel'), over = L?.objective === 'board' && qp.scrollHeight > qp.clientHeight + 2;
+      this.set('boardMore', 'class', over ? '' : 'hidden');
+      if (over) this.set('boardMore', 'text', t(this.touchMode ? K.boardMoreTouch : K.boardMore));
       if (this.mapOpen) this.minimap.drawFull(this.big, 640, raid);
     }
 

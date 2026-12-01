@@ -35,7 +35,9 @@ export class Input {
       const mapOpen = !document.getElementById('mapModal').classList.contains('hidden');
       const mapShortcut = mapOpen && ['KeyM', 'KeyG', 'KeyX'].includes(e.code);
       if (mapOpen && !mapShortcut && e.code !== 'Escape') return;
-      if (e.code !== 'Escape' && ((!mapShortcut && e.target.closest?.('input, select, button')) || !document.getElementById('pause').classList.contains('hidden'))) return;
+      // Escape and P (pause) still reach the game from the pause sheet, so either can resume.
+      const shellKey = e.code === 'Escape' || e.code === 'KeyP';
+      if (!shellKey && ((!mapShortcut && e.target.closest?.('input, select, button')) || !document.getElementById('pause').classList.contains('hidden'))) return;
       this.setTouchMode(false);
       if (['Tab', 'AltLeft', 'AltRight', 'Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
       if (e.repeat) return;
