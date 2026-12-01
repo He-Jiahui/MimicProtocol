@@ -12,10 +12,10 @@ const district = Object.fromEntries(SCENE_MATERIALS.map((name, i) => [name, i * 
 
 export const MAX_LIGHTS = 40;
 export const MAX_BLOBS = 32;
-export const GLOBALS_FLOATS = 80 + MAX_LIGHTS * 8 + MAX_BLOBS * 4;
+export const GLOBALS_FLOATS = 92 + MAX_LIGHTS * 8 + MAX_BLOBS * 4;
 export const GLOBALS_SIZE = GLOBALS_FLOATS * 4;
 // Float offsets into the globals block, shared with the scene builder.
-export const GO = { viewProj: 0, lightVP: 16, camPos: 32, camRight: 36, camUp: 40, camFwd: 44, focus: 48, fog: 52, ambient: 56, world: 60, misc: 64, scan: 68, lightDir: 72, lightCol: 76, lights: 80, blobs: 80 + MAX_LIGHTS * 8 };
+export const GO = { viewProj: 0, lightVP: 16, camPos: 32, camRight: 36, camUp: 40, camFwd: 44, focus: 48, fog: 52, ambient: 56, world: 60, misc: 64, scan: 68, lightDir: 72, lightCol: 76, skyGrade: 80, zenith: 84, night: 88, lights: 92, blobs: 92 + MAX_LIGHTS * 8 };
 
 const globals = /* wgsl */`
 struct Light { pos: vec4f, col: vec4f }
@@ -28,12 +28,16 @@ struct Globals {
   camFwd: vec4f,
   focus: vec4f,     // player xyz, cut-away radius
   fogColor: vec4f,  // rgb, density
-  ambient: vec4f,   // rgb, night level
+  ambient: vec4f,   // rgb, night level (linear, as the sim keeps it)
   world: vec4f,     // size, block count, annex flag, wetness
   misc: vec4f,      // light count, blob count, lantern glow, unused
   scan: vec4f,      // origin x, origin z, radius, intensity
   lightDir: vec4f,  // direction to the key light, shadow strength
   lightCol: vec4f,  // key light colour
+  // From the nightfall track (render/nightfall.js):
+  skyGrade: vec4f,  // panorama multiplier rgb, unused
+  zenith: vec4f,    // sky overhead without the panorama rgb, dusk glow strength
+  night: vec4f,     // stars, lit-window factor, lamp haze factor, unused
   lights: array<Light, ${MAX_LIGHTS}>,
   blobs: array<vec4f, ${MAX_BLOBS}>,
 }
@@ -119,8 +123,7 @@ fn skyDir(dir: vec3f, lod: f32) -> vec3f {
 }
 // The sky as the scene sees it: the panorama graded down to night.
 fn nightSky(dir: vec3f, lod: f32) -> vec3f {
-  let nl = G.ambient.a;
-  return skyDir(dir, lod) * mix(vec3f(0.34, 0.3, 0.42), vec3f(0.07, 0.085, 0.14), nl);
+  return skyDir(dir, lod) * G.skyGrade.rgb;
 }
 
 fn hash21(p: vec2f) -> f32 {
@@ -496,7 +499,7 @@ fn glyphs(uv: vec2f, seed: f32) -> f32 {
       var frame = 0.0;
       var sill = 0.0;
       let top = step(in.size.y * 0.5 - 0.75, in.lpos.y);   // parapet band at the top of the mass
-      let litFrac = clamp(in.params.y * (0.7 + 0.6 * G.ambient.a), 0.0, 0.9);
+      let litFrac = clamp(in.params.y * G.night.y, 0.0, 0.9);
       if (v < ch) {
         // Ground floor: a shop window with stock on shelves, or a shutter, under a lettered fascia.
         let open = step(0.35, shopHash(cell, in.params.x, side));
@@ -1226,19 +1229,17 @@ struct VOut { @builtin(position) pos: vec4f, @location(0) ndc: vec2f }
     }
     return vec4f(roof, 1.0);
   }
-  let nl = G.ambient.a;
   let up = max(dir.y, 0.0);
-  let zenith = mix(vec3f(0.05, 0.05, 0.13), vec3f(0.006, 0.008, 0.02), nl);
-  var col = mix(G.fogColor.rgb, zenith, pow(up, 0.45));
+  var col = mix(G.fogColor.rgb, G.zenith.rgb, pow(up, 0.45));
   if (G.misc.w > 0.5) { col = mix(G.fogColor.rgb, nightSky(dir, 0.0), smoothstep(0.0, 0.16, dir.y + 0.02)); }
   let west = max(dot(normalize(vec3f(dir.x, 0.0, dir.z) + vec3f(0.0001)), vec3f(-1.0, 0.0, 0.0)), 0.0);
-  col += vec3f(0.9, 0.3, 0.25) * pow(west, 3.0) * exp(-up * 7.0) * (1.0 - nl) * 0.55;
+  col += vec3f(0.9, 0.3, 0.25) * pow(west, 3.0) * exp(-up * 7.0) * G.zenith.w;
   // Low cloud lit from below by the city.
   let cp = dir.xz / (dir.y + 0.18) * 1.6 + G.camPos.w * 0.004;
   let cloud = smoothstep(0.45, 0.8, fbm(cp)) * smoothstep(0.02, 0.3, up);
   col = mix(col, G.fogColor.rgb * 1.6 + vec3f(0.02, 0.01, 0.03), cloud * 0.6 * (1.0 - step(0.5, G.misc.w)));
   let sp = dir.xz / (abs(dir.y) + 0.25) * 60.0;
-  let st = step(0.997, hash21(floor(sp))) * smoothstep(0.1, 0.4, up) * (0.3 + 0.7 * nl) * (1.0 - cloud);
+  let st = step(0.997, hash21(floor(sp))) * smoothstep(0.1, 0.4, up) * G.night.x * (1.0 - cloud);
   col += vec3f(st) * 0.6;
   // The Lantern doubles as the key light: a bright core with a wide teal halo.
   let c = max(dot(dir, G.lightDir.xyz), 0.0);
@@ -1453,7 +1454,7 @@ fn toUv(p: vec3f) -> vec3f {
 }
 fn nightSky(dir: vec3f, lod: f32) -> vec3f {
   let uv = vec2f(atan2(dir.z, dir.x) * 0.15915494 + 0.5, acos(clamp(dir.y, -1.0, 1.0)) * 0.31830989);
-  return textureSampleLevel(skyTex, skySmp, uv, lod).rgb * mix(vec3f(0.34, 0.3, 0.42), vec3f(0.07, 0.085, 0.14), G.ambient.a);
+  return textureSampleLevel(skyTex, skySmp, uv, lod).rgb * G.skyGrade.rgb;
 }
 
 // Ambient occlusion: sample a disc of the surrounding surface and measure how much of it
@@ -1596,7 +1597,7 @@ fn nightSky(dir: vec3f, lod: f32) -> vec3f {
     col += l.col.rgb * l.col.a * fade * fade * (atan((t1 - tc) / H) - atan((t0 - tc) / H)) / H;
   }
   // How much the air scatters: more late at night as the rain thickens; none indoors.
-  let sigma = 0.02 * (0.7 + 0.6 * G.ambient.a) * F.a.z * step(G.world.z, 0.5);
+  let sigma = 0.02 * G.night.z * F.a.z * step(G.world.z, 0.5);
   return vec4f(min(col * sigma, vec3f(3.0)), 1.0);
 }
 
