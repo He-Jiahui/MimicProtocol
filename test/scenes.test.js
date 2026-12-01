@@ -117,17 +117,20 @@ test('records tower: the window breaks loudly into a one-way drop; the descent l
   assert.ok(r.length > 20, `round by the stair and the door (${r.length.toFixed(1)} m)`);
 });
 
-test('scenes: the full map names both places and the minimap marks them', async () => {
+test('scenes: opting in makes both named places inspectable without painting their names', async () => {
   const calls = [];
   const ctx = new Proxy({}, { get: (tg, k) => (k in tg ? tg[k] : k === 'createImageData' ? (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }) : k === 'measureText' ? () => ({ width: 1 }) : (...a) => calls.push([k, ...a])), set: (tg, k, v) => { tg[k] = v; return true; } });
   globalThis.document = globalThis.document || { createElement: () => ({ width: 0, height: 0, getContext: () => ctx }) };
   const { Minimap } = await import('../src/ui/minimap.js');
   const map = new Minimap(city), raid = new Raid({ world: city, seed: 7, mode: 'sandbox' });
+  map.hiddenMarkers.delete('scene');
   map.drawFull(ctx, 640, raid);
   const named = calls.filter((c) => c[0] === 'fillText').map((c) => c[1]);
-  assert.ok(named.includes('Laundry Court') && named.includes('Records Tower'), 'both named on the full map');
+  assert.deepEqual(named, []);
+  for (const name of ['Laundry Court', 'Records Tower']) assert.ok(map.fullSites.some(s => s.name === name));
   calls.length = 0;
   raid.player.x = court.x; raid.player.z = court.z;
   map.draw(ctx, 208, raid);
-  assert.ok(calls.some((c) => c[0] === 'fillRect' && c[3] > 4), 'the court marked on the minimap');
+  assert.ok(map.miniSites.some(s => s.name === 'Laundry Court'));
+  assert.ok(!calls.some(c => c[0] === 'fillText'));
 });
