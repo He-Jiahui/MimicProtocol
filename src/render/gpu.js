@@ -32,6 +32,18 @@ export const SPRITE_FLOATS = 12;
 // ---- unit meshes, all inside [-0.5, 0.5]^3: position + normal ----
 function buildMeshes(vehicles, furniture) {
   const out = [], ranges = [];
+  basicShapes(out, ranges);
+  appendCoachwork(out, ranges);
+  const cars = appendCityMeshes(vehicles, out, ranges);
+  appendFurniture(furniture, out, ranges);
+  appendWardrobe(out, ranges);
+  ranges.push(...cars);
+  return { data: new Float32Array(out), ranges };
+}
+
+// The primitive shapes, first in the mesh buffer (the box shader tells the box and the cylinder
+// by their vertex ranges, BOX_VERTS and CYL_RANGE in shaders.js).
+export function basicShapes(out = [], ranges = []) {
   const tri = (a, b, c, na, nb, nc) => { out.push(...a, ...na, ...b, ...nb, ...c, ...nc); };
   const begin = () => out.length / 6;
   const end = (s) => ranges.push([s, out.length / 6 - s]);
@@ -92,12 +104,7 @@ function buildMeshes(vehicles, furniture) {
   tri(E, D, C, sn, sn, sn); tri(E, C, F, sn, sn, sn);
   tri(A, D, E, [-1, 0, 0], [-1, 0, 0], [-1, 0, 0]); tri(B, F, C, [1, 0, 0], [1, 0, 0], [1, 0, 0]);
   end(s);
-  appendCoachwork(out, ranges);
-  const cars = appendCityMeshes(vehicles, out, ranges);
-  appendFurniture(furniture, out, ranges);
-  appendWardrobe(out, ranges);
-  ranges.push(...cars);
-  return { data: new Float32Array(out), ranges };
+  return { out, ranges };
 }
 
 async function describeError(module, e) {

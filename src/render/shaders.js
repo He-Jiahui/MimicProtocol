@@ -12,6 +12,8 @@ const detail = Object.fromEntries(DETAIL_MATERIALS.map((name, i) => [name, i * 2
 const district = Object.fromEntries(SCENE_MATERIALS.map((name, i) => [name, i * 2]));
 
 export const MAX_LIGHTS = 40;
+// Vertex ranges of the box and the cylinder in the shared mesh buffer (basicShapes in gpu.js).
+export const BOX_VERTS = 36, CYL_RANGE = [624, 168];
 export const MAX_BLOBS = 32;
 export const GLOBALS_FLOATS = 96 + MAX_LIGHTS * 8 + MAX_BLOBS * 4;
 export const GLOBALS_SIZE = GLOBALS_FLOATS * 4;
@@ -547,7 +549,7 @@ struct VOut {
   @location(6) @interpolate(flat) emis: f32,
   @location(7) @interpolate(flat) size: vec3f,
   @location(8) @interpolate(flat) rotation: vec4f,
-  @location(9) @interpolate(flat) shape: f32,       // 1 for the box mesh (rounded arrises)
+  @location(9) @interpolate(flat) shape: f32,       // 1 for the box mesh (rounded arrises), 2 the cylinder
 }
 fn meshVertex(p: vec3f, n: vec3f, inst: Inst) -> VOut {
   var lp = p * inst.i1.xyz;
@@ -570,10 +572,11 @@ fn meshVertex(p: vec3f, n: vec3f, inst: Inst) -> VOut {
   return o;
 }
 
-// The box is the first shape in the mesh buffer (36 vertices from 0, see buildMeshes in gpu.js).
+// The box is the first shape in the mesh buffer (36 vertices from 0) and the cylinder the third
+// (see basicShapes in gpu.js): 1 marks the box, 2 the cylinder.
 @vertex fn vs(@builtin(vertex_index) vi: u32, @location(0) p: vec3f, @location(1) n: vec3f, inst: Inst) -> VOut {
   var o = meshVertex(p, n, inst);
-  o.shape = select(0.0, 1.0, vi < 36u);
+  o.shape = select(select(0.0, 2.0, vi >= ${CYL_RANGE[0]}u && vi < ${CYL_RANGE[0] + CYL_RANGE[1]}u), 1.0, vi < ${BOX_VERTS}u);
   return o;
 }
 @vertex fn vsPerson(v: PersonVertex, inst: Inst) -> VOut {
@@ -699,7 +702,7 @@ fn glyphs(uv: vec2f, seed: f32) -> f32 {
   // fillet is narrower than a pixel, so it never shimmers.
   var bevel = vec3f(0.0);
   var edgeD = 1.0e3;
-  if (in.shape > 0.5 && (mi & 32u) == 0u) {
+  if (in.shape > 0.5 && in.shape < 1.5 && (mi & 32u) == 0u) {
     let minS = min(in.size.x, min(in.size.y, in.size.z));
     let stone = mat == 0u && in.params.x == ${SUB.STONE}.0;
     var r = min(0.02, 0.15 * minS);
@@ -707,6 +710,10 @@ fn glyphs(uv: vec2f, seed: f32) -> f32 {
     let b = boxBevel(in.lpos, in.size, in.rotation, n, r, mat == 1u || stone);
     edgeD = b.w;
     bevel = b.xyz * smoothstep(0.6, 2.0, r / max(dist * G.camFwd.w, 1.0e-4));
+  } else if (in.shape > 1.5) {
+    // A cylinder's rims (posts, bollards, poles): for the paint chipped along them.
+    let nc = qrot(vec4f(-in.rotation.xyz, in.rotation.w), n);
+    edgeD = select(in.size.y * 0.5 - abs(in.lpos.y), in.size.x * 0.5 - length(in.lpos.xz), abs(nc.y) > 0.7);
   }
   var sceneLayer = -1;
   var surface = -1;
@@ -1175,6 +1182,25 @@ fn glyphs(uv: vec2f, seed: f32) -> f32 {
     rough = select(select(0.12, 0.24, mat == 9u), 0.42, mat == 10u);
     f0 = 0.05; porous = 0.0;
     if (mat == 10u) { metal = 0.3; }
+    if (mat == 7u && isStatic && in.params.y > 0.5 && in.shape > 0.5 && in.shape < 1.5) {
+      // A glazed door leaf (p1 1): aluminium stiles and head round the glass, a deep bottom
+      // rail as a kick plate, each with a rounded arris toward the glass.
+      let nd = qrot(vec4f(-in.rotation.xyz, in.rotation.w), normalize(in.nrm));
+      if (abs(nd.z) > 0.7) {
+        let q = in.lpos.xy;
+        let hs = in.size.xy * 0.5;
+        let up = q.y + hs.y;
+        let es = min(hs.x - abs(q.x), 2.0 * hs.y - up);
+        let eb = up - 0.22;
+        let ef = min(es - 0.065, eb);
+        let fr = 1.0 - smoothstep(-0.002, 0.002, ef);
+        let Tw = qrot(in.rotation, vec3f(1.0, 0.0, 0.0));
+        let toward = select(select(vec3f(0.0, -1.0, 0.0), -Tw * sign(q.x), hs.x - abs(q.x) < 2.0 * hs.y - up), vec3f(0.0, 1.0, 0.0), eb < es - 0.065);
+        n = normalize(n + toward * smoothstep(-0.016, -0.002, ef) * fr * 0.8 * (1.0 - smoothstep(8.0, 25.0, dist)));
+        albedo = mix(albedo, vec3f(0.2, 0.2, 0.21) * (0.9 + 0.2 * vnoise(vec2f(up * 40.0, q.x * 3.0))), fr);
+        metal = fr * 0.8; rough = mix(rough, 0.32, fr);
+      }
+    }
     emissive = in.color.rgb * in.emis;
   } else {
     // Plain lit surface. The emissive value is a flat boost (hit flashes).
@@ -1251,7 +1277,7 @@ fn glyphs(uv: vec2f, seed: f32) -> f32 {
         let centre = in.wpos - qrot(in.rotation, in.lpos);
         let clad = hash21(floor(centre.xz * 0.5) + vec2f(0.37, 0.71));
         let pxm = dist * G.camFwd.w;
-        if (in.shape > 0.5 && in.size.y > 1.8 && min(in.size.x, in.size.z) < 0.5 * max(in.size.x, in.size.z) && clad < 0.72) {
+        if (in.shape > 0.5 && in.shape < 1.5 && in.size.y > 1.8 && min(in.size.x, in.size.z) < 0.5 * max(in.size.x, in.size.z) && clad < 0.72) {
           let tiles = clad < 0.42;
           let ts = select(vec2f(1.8, 1.2), vec2f(0.227, 0.075), tiles);
           let jw = select(0.016, 0.008, tiles);
@@ -1344,6 +1370,72 @@ fn glyphs(uv: vec2f, seed: f32) -> f32 {
         let chip = (1.0 - smoothstep(0.004, 0.03, edgeD)) * smoothstep(0.4, 0.62, vnoise(in.wpos.xz * 23.0 + in.wpos.y * 17.0)) * (1.0 - smoothstep(6.0, 20.0, dist));
         albedo = mix(albedo, vec3f(0.3, 0.29, 0.28), chip);
         metal = mix(metal, 0.85, chip); rough = mix(rough, 0.36, chip);
+      }
+      if (isStatic && in.params.y > 0.5 && in.shape > 0.5 && in.shape < 1.5) {
+        // Doors (p1 1, the leaf; 2, its frame), drawn on their broad faces (local z is the
+        // thickness). q: metres across and up from the middle of the face.
+        let nd = qrot(vec4f(-in.rotation.xyz, in.rotation.w), normalize(in.nrm));
+        let q = in.lpos.xy;
+        let hs = in.size.xy * 0.5;
+        let up = q.y + hs.y;
+        let Tw = qrot(in.rotation, vec3f(1.0, 0.0, 0.0));
+        let fineD = 1.0 - smoothstep(8.0, 25.0, dist);
+        if (abs(nd.z) > 0.7 && in.params.y < 1.5) {
+          // A pressed-steel leaf: two sunk panels between stiles and rails, beaded round their
+          // edges; a brushed kick plate; three hinges on the side away from the handle (+x);
+          // hands' grime round the handle and the paint worn through at its edge.
+          let lower = up < 1.08;
+          let pa = select(vec2f(-hs.x + 0.13, 1.18), vec2f(-hs.x + 0.13, 0.32), lower);
+          let pb = select(vec2f(hs.x - 0.13, 2.0 * hs.y - 0.18), vec2f(hs.x - 0.13, 1.0), lower);
+          let e4 = vec4f(q.x - pa.x, pb.x - q.x, up - pa.y, pb.y - up);
+          let ed = min(min(e4.x, e4.y), min(e4.z, e4.w));
+          let bead = smoothstep(-0.022, -0.004, ed) * (1.0 - smoothstep(0.004, 0.022, ed));
+          var lean = vec3f(0.0, select(1.0, -1.0, e4.z == ed), 0.0);
+          if (e4.x == ed) { lean = -Tw; } else if (e4.y == ed) { lean = Tw; } else if (e4.w == ed) { lean = vec3f(0.0, 1.0, 0.0); }
+          n = normalize(n + lean * sign(ed) * bead * 0.7 * fineD);
+          albedo *= mix(1.0, 0.9, smoothstep(0.0, 0.01, ed));
+          let kick = 1.0 - smoothstep(0.24, 0.25, up);
+          let brush = 0.85 + 0.3 * vnoise(vec2f(q.x * 3.0, up * 260.0));
+          albedo = mix(albedo, vec3f(0.34, 0.33, 0.31) * brush, kick);
+          metal = mix(metal, 0.9, kick); rough = mix(rough, 0.28, kick);
+          let hy = min(min(abs(up - 0.26), abs(up - 1.1)), abs(up - 1.94));
+          let hinge = (1.0 - smoothstep(0.025, 0.03, q.x + hs.x)) * (1.0 - smoothstep(0.06, 0.07, hy));
+          albedo = mix(albedo, vec3f(0.05, 0.05, 0.055), hinge); metal = mix(metal, 0.7, hinge);
+          let hand = exp(-dot(vec2f(q.x - (hs.x - 0.15), up - 1.05), vec2f(q.x - (hs.x - 0.15), up - 1.05)) * 22.0);
+          albedo *= 1.0 - 0.45 * hand * fineD;
+          let worn = (1.0 - smoothstep(0.0, 0.04, hs.x - q.x)) * smoothstep(0.75, 1.0, up) * (1.0 - smoothstep(1.3, 1.5, up)) * smoothstep(0.35, 0.6, vnoise(vec2f(up * 30.0, q.x * 9.0)));
+          albedo = mix(albedo, vec3f(0.3, 0.29, 0.28), worn * fineD);
+          metal = mix(metal, 0.85, worn * fineD);
+        } else if (abs(nd.z) > 0.7) {
+          // The frame: a steel section with a chamfered outer arris, a dark sealant joint
+          // against the wall and the line of the stop the leaf closes on.
+          let eside = hs.x - abs(q.x);
+          let ehead = 2.0 * hs.y - up;
+          let eo = min(eside, ehead);
+          let seal = 1.0 - smoothstep(0.006, 0.012, eo);
+          let chamfer = smoothstep(0.01, 0.018, eo) * (1.0 - smoothstep(0.03, 0.04, eo));
+          let outw = select(vec3f(0.0, 1.0, 0.0), Tw * sign(q.x), eside < ehead);
+          n = normalize(n + outw * chamfer * 0.8 * fineD);
+          let stop = smoothstep(0.052, 0.058, eo) * (1.0 - smoothstep(0.066, 0.072, eo));
+          albedo *= (1.0 - 0.75 * seal * fineD) * (1.0 - 0.45 * stop * fineD);
+        }
+      }
+      if (isStatic && G.world.z < 0.5 && dist < 30.0) {
+        // Street metal of every shape (posts, cabinets, lamps, bins and doors): a bloom of rust
+        // and splashed dirt at its foot, rust runs down from the top, and scuffs at bumper
+        // and bag height. Around a cylinder the pattern follows its circumference.
+        let fineM = 1.0 - smoothstep(12.0, 30.0, dist);
+        let rise = in.wpos.y - floorCell(in.wpos.xz + n.xz * 0.35).x;
+        let around = select(in.wpos.x + in.wpos.z, atan2(in.lpos.z, in.lpos.x) * in.size.x * 0.5, in.shape > 1.5);
+        let rn = vnoise(vec2f(around * 6.0, in.wpos.y * 3.0));
+        let bloom = (1.0 - smoothstep(0.04, 0.3 + 0.2 * rn, rise)) * smoothstep(0.3, 0.6, rn) * fineM;
+        albedo = mix(albedo, vec3f(0.15, 0.075, 0.035) * (0.75 + 0.5 * rn), bloom * 0.8);
+        rough = mix(rough, 0.85, bloom); metal = mix(metal, 0.15, bloom);
+        let runs = smoothstep(0.62, 0.86, vnoise(vec2f(around * 9.0, in.wpos.y * 0.35))) * smoothstep(0.15, 1.0, rise) * fineM;
+        albedo *= mix(vec3f(1.0), vec3f(0.78, 0.64, 0.54), runs * 0.6);
+        let scuff = step(0.35, rise) * step(rise, 1.15) * smoothstep(0.86, 0.95, vnoise(vec2f(around * 34.0, in.wpos.y * 70.0))) * (1.0 - smoothstep(5.0, 12.0, dist));
+        albedo = mix(albedo, vec3f(0.3, 0.29, 0.28), scuff * 0.7);
+        metal = mix(metal, 0.85, scuff); rough = mix(rough, 0.35, scuff);
       }
     } else if (px == ${SUB.FACE}.0 || (px > 6.5 && px < 7.5)) {
       if (px == ${SUB.FACE}.0 && G.misc.w > .5) {

@@ -311,8 +311,9 @@ export function dressFrontage(w, rng, x0, z0, x1, z1, h, style, sides, cellW, op
       if (w.cell(dx, dz) === 0) {
         doors.push({ s, c: t });
         if (back) {
-          put(BOX, t, 0.03, 1.12, 1.2, 2.36, 0.06, P, DARK);
-          put(BOX, t, 0.05, 1.1, 1.02, 2.2, 0.06, P, [0.17, 0.18, 0.2], 0, SUB.METAL);
+          // A steel service door (p1 1, drawn panelled in the shader) in a steel frame (p1 2).
+          put(BOX, t, 0.03, 1.12, 1.2, 2.36, 0.06, P, DARK, 0, SUB.METAL, 2);
+          put(BOX, t, 0.05, 1.1, 1.02, 2.2, 0.06, P, [0.17, 0.18, 0.2], 0, SUB.METAL, 1);
           put(BOX, t + 0.36, 0.1, 1.05, 0.05, 0.16, 0.05, P, PALE, 0, SUB.METAL);
           put(BOX, t, 0.4, 0.05, 1.4, 0.1, 0.8, P, CONCRETE, 0, SUB.WALL);
           put(SHAPE.SECURITY_LIGHT,t,.20,2.6,.32,.34,.41,P,STEEL,0,SUB.METAL);
@@ -320,8 +321,9 @@ export function dressFrontage(w, rng, x0, z0, x1, z1, h, style, sides, cellW, op
           if (rng.chance(0.4)) { const [lx, lz] = F.P(t, 1.2); light(w, lx, 2.4, lz, [1.0, 0.5, 0.2], 7, 1.1); }
         } else {
           const ac = rng.pick(NEON);
-          put(BOX, t, 0.06, 1.3, 2.4, 2.6, 0.12, P, DARK);
-          for (const d of [-0.54, 0.54]) { put(BOX, t + d, 0.1, 1.2, 1.0, 2.3, 0.06, MAT.GLOSS, [0.03, 0.05, 0.07]); put(BOX, t + d * 0.2, 0.15, 1.15, 0.04, 0.5, 0.04, P, PALE, 0, SUB.METAL); }
+          // A glazed lobby door: two leaves framed in aluminium (p1 1) in a steel frame (p1 2).
+          put(BOX, t, 0.06, 1.3, 2.4, 2.6, 0.12, P, DARK, 0, SUB.METAL, 2);
+          for (const d of [-0.54, 0.54]) { put(BOX, t + d, 0.1, 1.2, 1.0, 2.3, 0.06, MAT.GLOSS, [0.03, 0.05, 0.07], 0, 0, 1); put(BOX, t + d * 0.2, 0.15, 1.15, 0.04, 0.5, 0.04, P, PALE, 0, SUB.METAL); }
           put(BOX, t, 0.14, 2.5, 2.3, 0.14, 0.1, MAT.EMISSIVE, [0.9, 0.92, 1.0], 1.6);
           put(BOX, t, 0.6, 2.48, 3.0, 0.1, 1.2, P, [0.12, 0.12, 0.13], 0, SUB.METAL);
           put(BOX, t, 1.18, 2.415, 3.0, 0.06, 0.04, MAT.EMISSIVE, ac, 2.4, rng.float());
