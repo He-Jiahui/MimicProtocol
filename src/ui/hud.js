@@ -29,6 +29,11 @@ import { siteTimers } from './site-timers.js';
 import { toggleAutodrive } from '../sim/vehicle-guide.js';
 import { CAR_HP } from '../sim/cars.js';
 import { commTarget, extractLabel, nextOrderSite, routeAhead, routeTargets, selectOrderRoute, updateOrderRoutes, setRoute, dropPin } from '../sim/route.js';
+import { choiceKey, choiceReady } from './choice-input.js';
+import { laneAdd, laneAge, urgentToast } from './toast-lane.js';
+import { K } from './pending-keys.js';
+import { uiScale } from './ui-scale.js';
+import { doorLegendHTML } from './minimap.js';
 import { stallView, stallPick, stallAmount, stallBorrow, stallConfirm, stallBack, closeStall, loanText, clerkClock, CLERK } from '../sim/clerk.js';
 
 function canvasPoint(canvas, clientX, clientY) {
@@ -83,7 +88,7 @@ export class Hud {
     this.big = $('bigMap').getContext('2d');
     this.cache = {};
     this.nums = []; this.arcs = []; this.hitT = 0; this.hitKill = false; this.hitCrit = false; this.spread = 0;
-    this.toastQ = []; this.relayQ = []; this.relayT = 0; this.bannerT = 0;
+    this.toastLane = []; this.relayQ = []; this.relayT = 0; this.bannerT = 0;
     this.toastRenderers = new WeakMap();
     this.scr = [0, 0, 0];
     this.mapOpen = false; this.invOpen = false;
@@ -130,6 +135,13 @@ export class Hud {
     $('mapRoutes').onclick = (e) => this.pickRoute(e);
     // The Margin Clerk's counter: live, never modal. Pointer, touch and keys share one handler.
     $('stall').onclick = (e) => { const b = e.target.closest('button[data-stall]'); if (b) { this.stallAct(b.dataset.stall); b.blur(); } };
+    // The cards: a number key or an arrow moves to a card, Enter, a click or a tap takes it.
+    $('choice').addEventListener('keydown', (e) => {
+      const cards = [...$('choiceCards').children], k = choiceKey(e.code, cards.indexOf(document.activeElement), cards.length);
+      if (k === null) return;
+      e.preventDefault(); e.stopPropagation();
+      this.focusChoice(k);
+    });
     this.stallSel = 0;
   }
 
@@ -148,9 +160,10 @@ export class Hud {
     const t = this.tip, r = el.getBoundingClientRect();
     t.innerHTML = html;
     t.classList.remove('hidden');
-    const w = t.offsetWidth, h = t.offsetHeight;
-    t.style.left = `${Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2))}px`;
-    t.style.top = `${Math.max(8, r.top - h - 10)}px`;
+    // The tip is drawn at the HUD size (G5): measure it on screen, place it in its own units.
+    const z = uiScale(), box = t.getBoundingClientRect(), w = box.width || t.offsetWidth * z, h = box.height || t.offsetHeight * z;
+    t.style.left = `${Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)) / z}px`;
+    t.style.top = `${Math.max(8, r.top - h - 10) / z}px`;
   }
   show(id, on) { this.set(id, 'class', (this.baseClass?.[id] || '') + (on ? '' : ' hidden')); }
 
@@ -158,7 +171,7 @@ export class Hud {
     this.radioNotes = this.raid === raid ? this.radioNotes.filter(e => e.key === 'lesson') : [];
     if (this.minimap) minimap.hiddenMarkers = this.minimap.hiddenMarkers;
     this.raid = raid; this.minimap = minimap;
-    this.cache = {}; this.nums.length = 0; this.arcs.length = 0; this.toastQ.length = 0; this.relayQ.length = 0; this.relayT = 0; this.bannerT = 0;
+    this.cache = {}; this.nums.length = 0; this.arcs.length = 0; this.toastLane.length = 0; this.relayQ.length = 0; this.relayT = 0; this.bannerT = 0;
     this.currentRelay = null; this.bannerEvent = null; this.relayLine = null; this.radarCue = null; this.stallKey = null;
     clearTimeout(this.captionTimer); this.captions = new Map();
     $('threatCaption').textContent = '';
@@ -253,15 +266,18 @@ export class Hud {
   hide() { this.root.classList.add('hidden'); this.closeModals(); this.ctx.clearRect(0, 0, this.overlay.width, this.overlay.height); }
   closeModals() { for (const id of ['choice', 'mapModal', 'invModal']) $(id).classList.add('hidden'); this.mapOpen = this.invOpen = false; }
 
-  toast(col, render) {
+  // The toast lane (ui/toast-lane.js): warnings above pickups, never pushed off by them, and
+  // aged only on screen. Time is the HUD's own, so nothing expires behind the pause sheet.
+  toast(col, render, urgent = false) {
     const box = $('toasts'), el = document.createElement('div');
-    el.className = 'toast';
+    el.className = urgent ? 'toast urgent' : 'toast';
     el.style.borderRightColor = col;
+    if (urgent) el.setAttribute('role', 'alert');
     this.toastRenderers.set(el, render);
     el.innerHTML = render();
-    box.prepend(el);
-    while (box.children.length > 7) box.lastChild.remove();
-    setTimeout(() => el.remove(), 4200);
+    const toast = { el, urgent };
+    for (const gone of laneAdd(this.toastLane, toast)) gone.el.remove();
+    box.insertBefore(el, box.children[this.toastLane.indexOf(toast)] || null);
   }
 
   threatCaption(cue) {
@@ -309,7 +325,7 @@ export class Hud {
         case 'dodged': this.nums.push({ x: e.x, z: e.z, h: 2.2, text: 'CLEAN DODGE', sub: e.gain, t: 0 }); break;
         case 'hitmark': this.hitT = 0.14; this.hitKill = e.kill; this.hitCrit = e.crit; this.spread = Math.min(1, this.spread + 0.25); break;
         case 'hurt': this.arcs.push({ angle: e.angle, t: 0 }); break;
-        case 'toast': this.toast(e.col, () => `${icon(e.icon)} ${inputHint(e.text, this.touchMode)}`); break;
+        case 'toast': this.toast(e.col, () => `${icon(e.icon)} ${inputHint(e.text, this.touchMode)}`, urgentToast(e)); break;
         // The sim sends only the public view of a sealed piece; show its bid, not a value.
         case 'loot': this.toast(e.col, () => `${icon(itemArt(e.item))} ${itemName(e.item)}<small>${e.item.kind === 'resource' ? t('Banked on extraction') : e.item.bid ?? e.item.value}</small>`); break;
         case 'item': this.toast(e.col, () => `${icon(e.id)} <b style="color:${e.col}">${t(e.name)}</b>${e.count > 1 ? ' x' + e.count : ''}<small>${t(e.desc)}</small>`); this.cache.items = null; break;
@@ -335,7 +351,7 @@ export class Hud {
         case 'skill': { const s = this.skillEls.find((k) => k.slot === e.slot); if (s) { s.el.classList.remove('flash'); void s.el.offsetWidth; s.el.classList.add('flash'); } break; }
         case 'choice': this.openChoice(); break;
         case 'cell': this.gainT = 0.4; break;
-        case 'wave': this.toast('#ff8a80', () => `${icon('warning')} ${t('Wave {wave}: {count} hostiles inbound', { wave: e.n, count: e.size })}`); break;
+        case 'wave': this.toast('#ff8a80', () => `${icon('warning')} ${t('Wave {wave}: {count} hostiles inbound', { wave: e.n, count: e.size })}`, urgentToast(e)); break;
         case 'radar': this.radarCue = { id: e.id, x: e.x, z: e.z, ref: e.ref, at: performance.now() }; this.minimap.cue = this.radarCue; break;
         case 'stall': this.stallSel = 0; this.stallKey = null; break;
         case 'route': if (!e.quiet) { const tg = e.target; this.toast('#4ff2d8', () => `${icon('link')} ${tg ? t('Route: {name}', { name: t(tg.label) }) : t('Route cleared')}`); } break;
@@ -352,13 +368,30 @@ export class Hud {
     box.innerHTML = c.ids.map((id, i) => {
       // A curse, a face-down card or a way out: described by the offer itself.
       const k = c.cards && c.cards[id];
-      if (k) return `<div class="card" data-i="${i}" style="--rar:${k.col || '#a9d3dc'}"><div class="num">${i + 1}</div><div class="g">${k.glyph || ''}</div><div class="t">${t(k.name)}</div><div class="r">${t(k.tag || '')}</div><div class="d">${t(k.desc)}</div></div>`;
+      if (k) return `<button type="button" class="card" data-i="${i}" style="--rar:${k.col || '#a9d3dc'}"><span class="num">${i + 1}</span><span class="g">${k.glyph || ''}</span><span class="t">${t(k.name)}</span><span class="r">${t(k.tag || '')}</span><span class="d">${t(k.desc)}</span></button>`;
       const d = ITEMS[id];
       const have = raid.player.items[id] || 0;
-      return `<div class="card" data-i="${i}" style="--rar:${RARITY[d.rarity].css}"><div class="num">${i + 1}</div><div class="g">${icon(id)}</div><div class="t">${t(d.name)}</div><div class="r">${t(RARITY[d.rarity].name)} · ${t(d.tag)}</div><div class="d">${t(d.desc)}</div><div class="own">${have ? t('Owned x{count}', { count: have }) : t('New')}</div></div>`;
+      return `<button type="button" class="card" data-i="${i}" style="--rar:${RARITY[d.rarity].css}"><span class="num">${i + 1}</span><span class="g">${icon(id)}</span><span class="t">${t(d.name)}</span><span class="r">${t(RARITY[d.rarity].name)} · ${t(d.tag)}</span><span class="d">${t(d.desc)}</span><span class="own">${have ? t('Owned x{count}', { count: have }) : t('New')}</span></button>`;
     }).join('');
-    for (const el of box.children) el.onclick = () => { $('choice').classList.add('hidden'); raid.pickChoice(Number(el.dataset.i)); };
+    const reopened = !$('choice').classList.contains('hidden');
+    if (!reopened) this.choiceAt = performance.now();
+    for (const el of box.children) el.onclick = () => this.pickCard(Number(el.dataset.i));
+    $('choiceHint').textContent = t(this.touchMode ? K.choiceTouch : K.choiceKeys);
     $('choice').classList.remove('hidden');
+    this.focusChoice(0);
+  }
+  // Focus a card (a number key, an arrow, the pad). Focus alone never takes it.
+  focusChoice(i) {
+    const card = $('choiceCards').children[i];
+    if (card && !$('choice').classList.contains('hidden')) card.focus({ preventScroll: true });
+  }
+  // Take a card: only once the offer has been readable for a moment (ui/choice-input.js).
+  pickCard(i) {
+    const raid = this.raid;
+    if (!raid?.choice || !choiceReady(this.choiceAt || 0, performance.now())) return;
+    $('choice').classList.add('hidden');
+    document.activeElement?.blur?.();
+    raid.pickChoice(i);
   }
 
   toggleMap() {
@@ -397,7 +430,7 @@ export class Hud {
     // A real boolean: toggle() with undefined flips the class instead of clearing it.
     $('mapWalk').classList.toggle('blocked', !!(r && (!r.ok || r.parked)));
     $('mapLegend').innerHTML = legendHTML() + `<span><i class="walk"></i>${t('Walking route')}</span><span><i class="pinWalk"></i>${t('Pin routes')}</span><span><i></i>${t('Linked sites')}</span>`
-      + `<span><i class="stair"></i>${t('Stairs or ramp')}</span><span><i class="drop"></i>${t('Drop')}</span><span><i class="tick"></i>${t('Door you have seen')}</span>`;
+      + `<span><i class="stair"></i>${t('Stairs or ramp')}</span><span><i class="drop"></i>${t('Drop')}</span>` + doorLegendHTML();
     // A pin of the operator's own is listed with the rest, and carries its remove button.
     const unpin = (o) => (o.kind === 'pin' ? `<button class="unpin" data-unpin="${o.id}" aria-label="${t('Remove pin {n}', { n: o.id })}" title="${t('Remove pin {n}', { n: o.id })}">×</button>` : '');
     const items = this.routeList.map((o, i) => `<span class="rt"><button data-i="${i}" class="${cur && cur.key === o.key ? 'on' : ''}"><span>${symbolHTML(markerStyle(raid, o))}${t(o.label)}${clocksHTML(siteTimers(raid, o.kind, o.id))}</span><small>${cur?.key === o.key ? routeDistance(r) : `${Math.round(Math.hypot(o.x - p.x, o.z - p.z))} m`}</small></button>${unpin(o)}</span>`).join('');
@@ -667,6 +700,14 @@ export class Hud {
       const van = pr.type === 'job' && pr.ref?.ready && pr.ref;
       this.set('promptClocks', 'html', ex ? clocksHTML(siteTimers(raid, 'extract', ex.id)) : van ? clocksHTML(siteTimers(raid, 'job', van.id)) : '');
     }
+    // The lane hangs under the right column (P1, met while fixing G4): the column grows with
+    // the Burst comm chip and a long threat line, and a fixed 352 px top let it paint over them.
+    if (this.toastLane.length && !this.touchMode) {
+      const z = uiScale(), col = $('mapWrap').getBoundingClientRect(), hud = this.root.getBoundingClientRect();
+      if (col.height) this.set('toasts', 'top', `${Math.round(Math.max(352, (col.bottom - hud.top) / z + 8))}px`);
+    }
+    // Toasts age with the HUD; a warning ages only while it can be seen.
+    if (this.toastLane.length) for (const gone of laneAge(this.toastLane, dt, (x) => x.el.checkVisibility ? x.el.checkVisibility() : x.el.getClientRects().length > 0)) gone.el.remove();
     // Banner and Relay.
     if (this.bannerT > 0 && (this.bannerT -= dt) <= 0) $('banner').classList.add('hidden');
     if (this.currentRelay && !this.radioValid(this.currentRelay)) this.relayT = 0;

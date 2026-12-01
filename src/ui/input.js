@@ -4,6 +4,7 @@
 import { clamp } from '../core/math.js';
 import { clampElevation } from '../sim/gun.js';
 import { TouchControls } from './touch.js';
+import { padFrame } from './pad.js';
 
 export class Input {
   constructor(canvas) {
@@ -25,6 +26,8 @@ export class Input {
     this.dyaw = 0; this.dpitch = 0;
 
     addEventListener('keydown', (e) => {
+      // The pad's menu steps reach focused controls as synthetic keys; they are not gameplay.
+      if (e.isTrusted === false) return;
       if (document.querySelector?.('dialog[open]')) return;
       const bagOpen = !document.getElementById('invModal').classList.contains('hidden');
       if (bagOpen && !['Escape','KeyR'].includes(e.code)) return;
@@ -95,6 +98,29 @@ export class Input {
     if (document.pointerLockElement === this.canvas) document.exitPointerLock();
   }
   take(code) { return this.pressed.has(code); }
+  // A standard pad, read once a frame: held buttons, this frame's presses and a menu step.
+  pollPad(dt) {
+    const pad = this.standardPad();
+    if (!pad) { this.padHeld?.clear(); return null; }
+    this.padState ??= { prev: [], dir: null, t: 0 };
+    return padFrame(this.padState, pad, dt);
+  }
+  // In play, pad buttons stand for keys (ui/pad.js). A button still held from a menu press does
+  // not count until it is released, so the A that took a card is not also a held Interact.
+  setPadKeys(frame, map) {
+    this.padHeld ??= new Set(); this.padBlock ??= new Set();
+    this.padHeld.clear();
+    for (const b of [...this.padBlock]) if (!frame?.held.has(b)) this.padBlock.delete(b);
+    if (!frame) return;
+    for (const b of frame.held) { const code = map.get(b); if (code && !this.padBlock.has(b)) this.padHeld.add(code); }
+    for (const b of frame.edges) { const code = map.get(b); if (code && !this.padBlock.has(b)) this.pressed.add(code); }
+  }
+  // A menu owns the pad: nothing it holds reaches play until released.
+  blockPad(frame) {
+    this.padHeld?.clear();
+    this.padBlock ??= new Set();
+    for (const b of frame?.held || []) this.padBlock.add(b);
+  }
   endFrame() { this.pressed.clear(); this.wheel = 0; this.dyaw = 0; this.dpitch = 0; }
 
   standardPad() {
@@ -108,9 +134,13 @@ export class Input {
 
   // Build the per-frame simulation input from device state and the camera.
   build(scene, raid, dt) {
-    const s = this.sim, k = this.keys, c = scene.cam;
+    const s = this.sim, k = this.padHeld?.size ? new Set([...this.keys, ...this.padHeld]) : this.keys, c = scene.cam;
     const shoulder = c.blend > 0.5;
-    const f = -this.touch.move.y + (k.has('KeyW') ? 1 : 0) - (k.has('KeyS') ? 1 : 0), r = this.touch.move.x + (k.has('KeyD') ? 1 : 0) - (k.has('KeyA') ? 1 : 0);
+    // Arrow keys and a standard right stick share the touch stick's look rates; the left stick moves.
+    const pad = this.standardPad();
+    const axis = (n) => Math.abs(pad?.axes?.[n] || 0) > 0.16 ? pad.axes[n] : 0;
+    const f = clamp(-this.touch.move.y + (k.has('KeyW') ? 1 : 0) - (k.has('KeyS') ? 1 : 0) - axis(1), -1, 1);
+    const r = clamp(this.touch.move.x + (k.has('KeyD') ? 1 : 0) - (k.has('KeyA') ? 1 : 0) + axis(0), -1, 1);
     s.throttle = clamp(f, -1, 1); s.steer = clamp(r, -1, 1);
     if (shoulder) {
       const sy = Math.sin(c.yaw), cy = Math.cos(c.yaw);
@@ -119,9 +149,6 @@ export class Input {
     s.aimHeld = k.has('AltLeft');
 
     let ndcX = (this.mouse.x / innerWidth) * 2 - 1, ndcY = 1 - (this.mouse.y / innerHeight) * 2;
-    // Arrow keys and a standard right stick share the touch stick's look rates.
-    const pad = this.standardPad();
-    const axis = (n) => Math.abs(pad?.axes[n] || 0) > 0.16 ? pad.axes[n] : 0;
     const lx = clamp(this.touch.aim.x + axis(2) + Number(k.has('ArrowRight')) - Number(k.has('ArrowLeft')), -1, 1);
     const ly = clamp(this.touch.aim.y + axis(3) + Number(k.has('ArrowDown')) - Number(k.has('ArrowUp')), -1, 1);
     if (lx || ly) this.stickLook = true;
@@ -176,7 +203,7 @@ export class Input {
         s.aimY = raid.aimHeightOf(snap.e); s.aimPick = snap.e.id;
       }
     }
-    s.m1 = this.mouse.l || !!pad?.buttons[7]?.pressed; s.m2 = this.mouse.r;
+    s.m1 = this.mouse.l || !!pad?.buttons?.[7]?.pressed; s.m2 = this.mouse.r || !!pad?.buttons?.[6]?.pressed;
     s.dodge = k.has('ShiftLeft') || k.has('ShiftRight');
     s.ult = k.has('KeyR'); s.scan = k.has('KeyC'); s.interact = k.has('KeyE'); s.quick1 = k.has('Digit1');
     for (const action of ['m1', 'm2', 'dodge', 'ult', 'scan', 'interact', 'quick1']) s[action] ||= this.touch.active(action);

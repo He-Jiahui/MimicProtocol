@@ -2,7 +2,8 @@
 // the canal and building footprints are all visible. The zone field is known from
 // the start (Command satellite data) and tints the map (doc 17).
 
-import { message } from '../i18n/index.js';
+import { message, t } from '../i18n/index.js';
+import { K } from './pending-keys.js';
 import { drawScope } from './scan-display.js';
 import { COMM_COLOR } from '../sim/comms.js';
 import { MapView } from './map-view.js';
@@ -13,8 +14,55 @@ import { clamp } from '../core/math.js';
 
 const CUE_MS = 1600;   // the Margin Clerk's one radar pulse
 const stillMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-// Door ticks follow the state lights in the world (scene.js DOOR_COL).
-const DOOR_CSS = { closed: '#5ad8ff', open: '#3f9f62', locked: '#ff3d33', keyed: '#ffd040', jammed: '#ff8c1a', dead: '#9a6a64' };
+// Door ticks follow the state lights in the world (scene.js DOOR_COL), and each state also has
+// its own shape, so the map never relies on colour alone (G6; hud-layout): a closed door is a
+// solid bar, an open one a gap between two stubs, a locked one a bar with a cross, a locked door
+// whose key is in hand a bar with a ring, a jammed shutter a bar with a block, and a dead lift
+// door a dotted bar.
+export const DOOR_MARKS = {
+  closed: { col: '#5ad8ff', mark: 'bar', label: K.doorClosed },
+  open: { col: '#3f9f62', mark: 'gap', label: K.doorOpen },
+  locked: { col: '#ff3d33', mark: 'cross', label: 'Locked door' },
+  keyed: { col: '#ffd040', mark: 'ring', label: K.doorKeyed },
+  jammed: { col: '#ff8c1a', mark: 'block', label: K.doorJammed },
+  dead: { col: '#9a6a64', mark: 'dots', label: K.doorDead },
+};
+const DOOR_CSS = Object.fromEntries(Object.entries(DOOR_MARKS).map(([k, v]) => [k, v.col]));
+export const doorStateOf = (raid, d, st) => (st.state === 'locked' && raid.keys?.has(d.id) ? 'keyed' : st.state);
+
+// One door mark at (a, b) across a doorway running along (ux, uz), half its length long.
+// Drawn twice: a dark halo, then the state's colour.
+export function drawDoorMark(ctx, a, b, ux, uz, half, state) {
+  const mark = DOOR_MARKS[state]?.mark || 'bar', nx = -uz, nz = ux, r = half * 0.6;
+  const line = (x0, z0, x1, z1) => { ctx.moveTo(a + x0, b + z0); ctx.lineTo(a + x1, b + z1); };
+  for (const [w, col] of [[4, '#000'], [2, DOOR_CSS[state] || DOOR_CSS.closed]]) {
+    ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = w; ctx.beginPath();
+    if (mark === 'gap') { line(-ux * half, -uz * half, -ux * half * 0.35, -uz * half * 0.35); line(ux * half * 0.35, uz * half * 0.35, ux * half, uz * half); }
+    else if (mark === 'dots') ctx.setLineDash([Math.max(1, half * 0.3), Math.max(1.5, half * 0.35)]);
+    if (mark !== 'gap') line(-ux * half, -uz * half, ux * half, uz * half);
+    if (mark === 'cross') { line((-ux - nx) * r, (-uz - nz) * r, (ux + nx) * r, (uz + nz) * r); line((-ux + nx) * r, (-uz + nz) * r, (ux - nx) * r, (uz - nz) * r); }
+    ctx.stroke(); ctx.setLineDash([]);
+    if (mark === 'ring') { ctx.beginPath(); ctx.arc(a, b, r * 0.85, 0, 6.283); ctx.stroke(); }
+    if (mark === 'block') { const s = half * 0.9 + (w > 2 ? 2 : 0); ctx.fillRect(a - s / 2, b - s / 2, s, s); }
+  }
+}
+// The map legend's door entries: one per state, drawn with the same shape as on the map.
+export function doorLegendHTML() {
+  const svg = (mark, col) => {
+    const halo = (el) => el.replace('/>', ' stroke="#000" stroke-width="4"/>') + el.replace('/>', ` stroke="${col}" stroke-width="2"/>`);
+    const bar = '<line x1="2" y1="7" x2="16" y2="7"/>';
+    const body = {
+      bar: halo(bar),
+      gap: halo('<line x1="2" y1="7" x2="6" y2="7"/>') + halo('<line x1="12" y1="7" x2="16" y2="7"/>'),
+      cross: halo(bar) + halo('<line x1="5" y1="3" x2="13" y2="11"/>') + halo('<line x1="5" y1="11" x2="13" y2="3"/>'),
+      ring: halo(bar) + `<circle cx="9" cy="7" r="3.2" fill="none" stroke="#000" stroke-width="4"/><circle cx="9" cy="7" r="3.2" fill="none" stroke="${col}" stroke-width="2"/>`,
+      block: halo(bar) + `<rect x="6" y="4" width="6" height="6" fill="#000"/><rect x="7" y="5" width="4" height="4" fill="${col}"/>`,
+      dots: `<line x1="2" y1="7" x2="16" y2="7" stroke="#000" stroke-width="4"/><line x1="2" y1="7" x2="16" y2="7" stroke="${col}" stroke-width="2" stroke-dasharray="2 2.5"/>`,
+    }[mark];
+    return `<svg class="doorMark" viewBox="0 0 18 14" width="18" height="14" aria-hidden="true">${body}</svg>`;
+  };
+  return Object.values(DOOR_MARKS).map(({ mark, col, label }) => `<span data-door="${mark}">${svg(mark, col)}${t(label)}</span>`).join('');
+}
 
 function hex(css) { const n = parseInt(css.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
 
@@ -136,18 +184,15 @@ export class Minimap {
       ctx.fillStyle = '#ffa030'; ctx.beginPath();
       ctx.moveTo(a + dr.dx * r * 1.4, b + dr.dz * r * 1.4); ctx.lineTo(a - dr.dz * r, b + dr.dx * r); ctx.lineTo(a + dr.dz * r, b - dr.dx * r); ctx.fill();
     }
-    // Doors the operator has seen: a tick across the doorway in the colour of its state.
+    // Doors the operator has seen: a mark across the doorway in the colour and shape of its
+    // state, large enough for the shape to read on either map.
     if (raid.doors && markerVisible('door', this.hiddenMarkers)) {
-      const half = Math.max(1.6, scale * 1.2);
+      const half = Math.max((full ? 5 : 4) * Math.max(1, size / (ctx.canvas?.clientWidth || size)), scale * 1.2);
       for (const d of w.doors) {
         const st = raid.doors[d.id];
         if (!st.seen) continue;
-        const a = X(d.x), b = Z(d.z);
         if (!inView(d.x, d.z)) continue;
-        const ex = d.horiz ? half : 0, ez = d.horiz ? 0 : half;
-        for (const [lw, col] of [[4, '#000'], [2, DOOR_CSS[st.state === 'locked' && raid.keys.has(d.id) ? 'keyed' : st.state]]]) {
-          ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(a - ex, b - ez); ctx.lineTo(a + ex, b + ez); ctx.stroke();
-        }
+        drawDoorMark(ctx, X(d.x), Z(d.z), d.horiz ? 1 : 0, d.horiz ? 0 : 1, half, doorStateOf(raid, d, st));
       }
     }
     // Landmarks remain part of the base map; actionable pins are drawn above the route.

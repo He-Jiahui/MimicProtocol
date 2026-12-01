@@ -17,6 +17,7 @@ import { MAINLINE_TOTAL, currentBeat, deployMode, stageNote } from '../sim/mainl
 import { ensureOps, heldCount, OPS } from '../sim/contracts.js';
 import { classLevel } from '../sim/progress.js';
 import { t, upper, itemName } from '../i18n/index.js';
+import { K } from './pending-keys.js';
 import { departureBag, loadoutSummary, itineraryLabel, packWares, medWares, droneWares, medOrderRows } from './loadout.js';
 import { departureBagHtml } from './bag.js';
 import { districtSvg, mapLegend } from './district-map.js';
@@ -57,10 +58,18 @@ const tabState = (gaps, id) => {
   return g.some((x) => x.level === 'block') ? 'block' : g.length ? 'gap' : 'ok';
 };
 
+// Each step's state carries a mark as well as a colour (G6; hud-layout: never colour alone):
+// a tick when nothing is missing, an exclamation for an advisory, a cross for a blocker. The
+// same words are given to assistive technology and as a tooltip.
+export const STEP_STATE = {
+  ok: { glyph: '✓', say: 'Nothing missing' },
+  gap: { glyph: '!', say: K.stepAdvisory },
+  block: { glyph: '✕', say: 'Needed before deployment' },
+};
 function stepStrip(game, gaps) {
   return `<div class="liftSteps" role="tablist">${TAB_IDS.map((id) => {
-    const T = LIFT_TABS[id], on = game.liftTab === id;
-    return `<button type="button" class="liftStep st-${tabState(gaps, id)}${on ? ' on' : ''}" role="tab" aria-selected="${on}" data-act="liftTab" data-id="${id}"><span class="no">${T.n}</span>${t(T.title)}<i class="dot" aria-hidden="true"></i></button>`;
+    const T = LIFT_TABS[id], on = game.liftTab === id, st = tabState(gaps, id), S = STEP_STATE[st], say = t(S.say);
+    return `<button type="button" class="liftStep st-${st}${on ? ' on' : ''}" role="tab" aria-selected="${on}" data-act="liftTab" data-id="${id}" data-state="${st}" title="${say}"><span class="no">${T.n}</span>${t(T.title)}<i class="dot" aria-hidden="true">${S.glyph}</i><span class="vh">${say}</span></button>`;
   }).join('<span class="stepRule" aria-hidden="true"></span>')}</div>`;
 }
 function stepNav(tab) {

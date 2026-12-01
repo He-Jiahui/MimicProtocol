@@ -23,13 +23,17 @@ import { clampElevation } from './sim/gun.js';
 import { closeStall } from './sim/clerk.js';
 import { liftLabel } from './ui/loadout.js';
 import { escapeAction } from './ui/escape.js';
+import { askOnce } from './ui/confirm.js';
+import { PAD, PAD_PLAY, PAD_STALL, padNavigate, padActivate, focusables } from './ui/pad.js';
+import { applyUiScale, clampUiScale } from './ui/ui-scale.js';
+import { K } from './ui/pending-keys.js';
 import { Input } from './ui/input.js';
 import { Hud } from './ui/hud.js';
 import { Minimap } from './ui/minimap.js';
 import { AudioSys } from './ui/audio.js';
 import { HitStop } from './ui/hitstop.js';
 import { showTitle, showStation, closeStation, showBarracks, showDebrief, showLift, clearScreen, hubBar, nextStation } from './ui/hub.js';
-import { LANGUAGE_KEY, LANGUAGES, selectLanguage, setLanguage, t } from './i18n/index.js';
+import { LANGUAGE_KEY, LANGUAGES, message, selectLanguage, setLanguage, t } from './i18n/index.js';
 
 const STEP = 1 / 60;
 const CITY_SEED = 20261125; // Stable title backdrop and training yard.
@@ -84,7 +88,7 @@ const game = {
     try { s = JSON.parse(localStorage.getItem('mimicprotocol.settings.v1')); } catch { /* use defaults */ }
     // Combat comfort (doc 64, Package 3): warning length, a steady edge instead of the final
     // flash, and hit-stop on or off. Presets never touch these.
-    this.settings = { preset: 'high', fps: params.has('debug'), volume: 0.6, warning: 1, steady: false, hitStop: true, signalEffects: true, threatCaptions: true, ...this.PRESETS.high, ...(s || {}) };
+    this.settings = { preset: 'high', fps: params.has('debug'), volume: 0.6, warning: 1, steady: false, hitStop: true, signalEffects: true, threatCaptions: true, uiScale: 1, ...this.PRESETS.high, ...(s || {}) };
     this.applySettings();
   },
   applySettings() {
@@ -101,6 +105,7 @@ const game = {
     if (this.raid) this.raid.warnScale = s.warning;
     r.resize();
     this.audio.setVolume(s.volume);
+    s.uiScale = applyUiScale(document.documentElement, s.uiScale);
     $('fps').classList.toggle('hidden', !s.fps);
     try { localStorage.setItem('mimicprotocol.settings.v1', JSON.stringify(s)); } catch { /* private mode */ }
   },
@@ -129,13 +134,44 @@ const game = {
       this.applySettings();
     };
     $('volume').value = Math.round(s.volume * 100);
+    // One size for the HUD, the sheets and their text (G5; doc 12: 75 to 150 percent). Presets never touch it.
+    const ui = $('uiOpts'), pct = Math.round(clampUiScale(s.uiScale) * 100);
+    ui.innerHTML = `<label class="slider"><span>${t(K.uiScale)}</span><input type="range" data-k="uiScale" min="75" max="150" step="5" value="${pct}"><output>${pct}%</output></label>`;
+    ui.oninput = (e) => {
+      if (e.target.dataset.k !== 'uiScale') return;
+      s.uiScale = clampUiScale(Number(e.target.value) / 100);
+      e.target.nextElementSibling.textContent = `${Math.round(s.uiScale * 100)}%`;
+      this.applySettings();
+    };
   },
   openSettings() {
+    // Focus goes to the sheet and comes back to the control that opened it (hud-layout).
+    this.settingsFrom = document.activeElement;
     this.settingsOnly = true;
     this.buildSettingsUI();
     this.updatePauseLabels();
     $('touchNav').classList.add('hidden');
     $('pause').classList.remove('hidden');
+    $('resumeBtn').focus({ preventScroll: true });
+  },
+  closeSettings() {
+    this.settingsOnly = false;
+    $('pause').classList.add('hidden');
+    const back = this.settingsFrom;
+    this.settingsFrom = null;
+    if (back?.isConnected && back !== document.body) back.focus({ preventScroll: true });
+    else focusables($('screen'))[0]?.focus({ preventScroll: true });
+  },
+  // Pause contents run Resume first (focused), options, then the way out (mode-shell). The way
+  // out asks once more: the first press relabels it, a second press commits, focus moving away
+  // disarms it.
+  quitLabel() { return this.state === 'range' ? 'Leave range' : this.state === 'tutorial' ? 'Leave training' : 'Abandon raid'; },
+  quit() {
+    $('pause').classList.add('hidden');
+    if (this.state === 'range') { this.leaveRange(); return; }
+    if (this.state === 'tutorial') { this.toTitle(); return; }
+    this.raid.finish('dead');
+    this.paused = false;
   },
   updatePauseLabels() {
     $('rangeControls').hidden = this.state !== 'range';
@@ -143,7 +179,8 @@ const game = {
     if (this.settingsOnly) $('radioReader').hidden = true;
     $('pauseTitle').textContent = t(this.settingsOnly ? 'SETTINGS' : 'PAUSED');
     $('resumeBtn').textContent = t(this.settingsOnly ? 'Close' : 'Resume');
-    $('abandonBtn').textContent = t(this.state === 'range' ? 'Leave range' : this.state === 'tutorial' ? 'Leave training' : 'Abandon raid');
+    this.abandonAsk?.reset();
+    this.abandonAsk?.paint();
     $('abandonBtn').classList.toggle('hidden', this.settingsOnly);
   },
   refreshLanguage() {
@@ -320,6 +357,7 @@ const game = {
     if (on && this.raid) closeStall(this.raid, 'paused');
     this.paused = on;
     this.settingsOnly = false;
+    this.abandonAsk?.reset();
     if (on) { this.input.touch.reset(); this.hitStop.reset(); this.buildSettingsUI(); }
     $('touchNav').classList.remove('hidden');
     this.updatePauseLabels();
@@ -332,6 +370,7 @@ const game = {
       $('resumeBtn').blur();
       if (this.hud.invOpen) this.hud.bag.restoreFocus();
       else if (this.hud.mapOpen) $('closeMap').focus();
+      else if (this.raid.choice) this.hud.focusChoice(0);
       else if (!this.raid.choice && this.scene.cam.mode === 'shoulder') this.input.requestLock();
     }
   },
@@ -383,7 +422,7 @@ const game = {
     const raid = this.raid, scene = this.scene, input = this.input, r = this.renderer;
     const settings = !$('pause').classList.contains('hidden');
     if (input.take('Escape')) switch (escapeAction({ state: 'hub', settings, panel: this.hubPanel, view: this.hubView })) {
-      case 'closeSettings': this.settingsOnly = false; $('pause').classList.add('hidden'); break;
+      case 'closeSettings': this.closeSettings(); break;
       case 'barracksTree': showStation(this, 'barracks'); break;
       case 'closeStation': closeStation(this); break;
       case 'openSettings': this.openSettings(); break;
@@ -420,6 +459,37 @@ const game = {
     else if (go) { scene.cam.mode = 'top'; input.releaseLock(); this.audio.play('item'); this.liftTab = 'route'; showStation(this, 'elevator'); }
   },
 
+  // The sheet or panel that owns input now, top first; null while playing or walking the hall.
+  topSurface() {
+    const open = (id) => { const el = $(id); return el && !el.classList.contains('hidden') ? el : null; };
+    return document.querySelector('dialog[open]') || open('pause') || open('choice') || open('mapModal') || open('invModal')
+      || ($('screen').firstElementChild ? $('screen') : null);
+  },
+  // A standard pad (ui/pad.js): Start pauses, B backs out one layer, and on any sheet the d-pad
+  // or left stick moves the focus and A activates it. In play its buttons stand for keys.
+  padInput(f) {
+    const input = this.input;
+    if (!f) { input.setPadKeys(null); return; }
+    if (f.edges.size || f.nav) document.documentElement.classList.add('padNav');
+    const playing = ['raid', 'tutorial', 'range'].includes(this.state);
+    if (f.edges.has(PAD.START)) {
+      if (playing && this.raid && !this.raid.over) this.setPaused(!this.paused);
+      else if (this.state === 'hub' || this.state === 'title') {
+        if (!$('pause').classList.contains('hidden')) this.closeSettings();
+        else if (this.state === 'title' || !this.hubPanel) this.openSettings();
+      }
+    }
+    const surface = this.topSurface();
+    if (!surface) { input.setPadKeys(f, this.raid?.stall ? PAD_STALL : PAD_PLAY); return; }
+    input.blockPad(f);
+    if (f.nav) padNavigate(surface, f.nav);
+    if (f.edges.has(PAD.A)) padActivate(surface);
+    if (f.edges.has(PAD.B)) {
+      const dialog = document.querySelector('dialog[open]');
+      if (dialog) dialog.close();
+      else if (playing || this.state === 'hub') input.pressed.add('Escape');
+    }
+  },
   frame(now) {
     this.tick(now);
     requestAnimationFrame((t) => this.frame(t));
@@ -430,6 +500,7 @@ const game = {
     this.last = now;
     this.fps += (1 / Math.max(dt, 1e-4) - this.fps) * 0.05;
     const r = this.renderer, scene = this.scene, input = this.input;
+    this.padInput(input.pollPad(dt));
     const aspect = r.canvas.clientWidth / Math.max(1, r.canvas.clientHeight);
 
     if (this.state === 'hub' && this.raid) this.tickHub(dt, aspect);
@@ -446,9 +517,10 @@ const game = {
         default: this.setPaused(true); break;
       }
       if (raid.stall && !this.paused) this.hud.stallKeys(input);
-      // Level-up and cache choices: number keys pick a card.
+      // Level-up and cache choices: a number key only moves to a card; Enter, a click or a tap
+      // takes it (ui/choice-input.js). Digit1 is also the medkit, so it can never take card 1.
       const choosing = !!raid.choice;
-      if (choosing && !this.paused) for (let k = 0; k < raid.choice.ids.length; k++) if (input.take(`Digit${k + 1}`)) { document.getElementById('choice').classList.add('hidden'); raid.pickChoice(k); break; }
+      if (choosing && !this.paused) for (let k = 0; k < raid.choice.ids.length; k++) if (input.take(`Digit${k + 1}`)) { this.hud.focusChoice(k); break; }
       if (!this.paused && !raid.over) {
         if (input.take('KeyV')) this.toggleCamera();
         // Left Alt (hold) is the temporary Aim view: start it looking where the operator faces.
@@ -587,15 +659,20 @@ async function start(progress) {
   $('openMap').onclick = () => game.toggleMap();
   $('closeMap').onclick = () => game.toggleMap();
   $('closeInv').onclick = () => game.hud.bag.sel ? game.hud.bag.cancel() : game.toggleBag();
-  $('resumeBtn').onclick = () => { if (game.settingsOnly) { game.settingsOnly = false; $('pause').classList.add('hidden'); } else game.setPaused(false); };
+  $('resumeBtn').onclick = () => { if (game.settingsOnly) game.closeSettings(); else game.setPaused(false); };
   game.loadSettings();
-  $('abandonBtn').onclick = () => {
-    $('pause').classList.add('hidden');
-    if (game.state === 'range') { game.leaveRange(); return; }
-    if (game.state === 'tutorial') { game.toTitle(); return; }
-    game.raid.finish('dead');
-    game.paused = false;
-  };
+  game.abandonAsk = askOnce($('abandonBtn'), {
+    label: () => t(game.quitLabel()),
+    armed: () => t('Press again to confirm: {action}', { action: message(game.quitLabel()) }),
+    fire: () => game.quit(),
+  });
+  // A held Enter or Space never activates a control that took the focus under it (mode-shell:
+  // a screen waits for a fresh press), on the debrief, the drone lift, the cards or any sheet.
+  addEventListener('keydown', (e) => {
+    if (e.repeat && (e.key === 'Enter' || e.key === ' ') && e.target?.closest?.('button, summary, [role="button"]')) e.preventDefault();
+  }, true);
+  // The pad focus ring is shown until the pointer is used again.
+  addEventListener('pointerdown', () => document.documentElement.classList.remove('padNav'), true);
   $('volume').oninput = (e) => { game.settings.volume = Number(e.target.value) / 100; game.applySettings(); };
   addEventListener('resize', () => game.renderer.resize());
   if (params.has('debug')) {
@@ -618,4 +695,6 @@ export async function boot() {
   try { await start(progress); }
   catch (e) { fatal(`${t('Failed to start.')}\n\n${e.stack || e.message}`); }
   finally { progress.finish(); }
+  // The title drew while the loader still hid the page, where nothing can take focus; focus it now.
+  if (game.state === 'title' && !document.activeElement?.closest?.('#screen')) document.querySelector('#screen [data-act="begin"]')?.focus({ preventScroll: true });
 }
