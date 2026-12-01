@@ -54,12 +54,12 @@ export const SKILL_KITS = {
   surveyor: [
     slot('M1', 'tracerIndex', 'Tracer Index', 'Fire a seeking survey dart that steers onto the hostile nearest your cursor. A hit marks it; you hold one mark, and a new mark clears the old one.',
       { interval: 0.48, range: 29, speed: 64, damage: 21, lock: 4, turn: 6, marks: 1 }),
-    slot('M2', 'offsetBreak', 'Offset Break', 'Detonate each mark after 0.5 s. Each 10 m blast damages, stuns and slows hostiles and grants one death mark. A marked death grants one death mark and arms Offset Break at the body. Kills in the break window take 3 s off Datum Stake.',
-      { cd: 1, delay: 0.5, radius: 10, stun: 1.2, slow: 2, window: 1.2, ultCut: 3, pop: 24 }),
+    slot('M2', 'offsetBreak', 'Offset Break', 'Detonate each mark after 0.5 s. Each 5 m blast damages, stuns and slows hostiles and grants one death mark. A marked death grants one death mark and arms Offset Break at the body. Kills in the break window take 3 s off Datum Stake.',
+      { cd: 1, delay: 0.5, radius: 5, stun: 1.2, slow: 2, window: 1.2, ultCut: 3, pop: 24 }),
     slot('S', 'chainStep', 'Chain Step', 'Dash 5 m in your movement direction.',
       { cd: 4, distance: 5, duration: 0.24, iframes: 0.25 }),
     slot('R', 'datumStake', 'Datum Stake', 'Plant a stake here for 15 s. Every 3 s it arms a blast at its base that fires 0.5 s later. The stake spends one death mark per hostile tethered within 40 m. Tethers pull and burn; stronger enemies resist the pull.',
-      { cd: 22, minCd: 10, seek: 40, life: 15, pulseInterval: 3, dps: 8, tick: 0.25, leash: 1.6, accel: 12, maxSpeed: 8, referenceHp: 48 }),
+      { cd: 22, minCd: 10, seek: 40, life: 15, pulseInterval: 3, pulseRadius: 10, dps: 8, tick: 0.25, leash: 1.6, accel: 12, maxSpeed: 8, referenceHp: 48 }),
   ],
   rifleman: [
     slot('M1', 'burstRifle', 'Burst Rifle',
@@ -251,7 +251,7 @@ CLASS_TREES.seamwright = [
 ];
 CLASS_TREES.surveyor = [
   trial('m1', 'Field notes', node('secondIndex', 'Second Index', 'Hold {to} marks at once instead of {from}. A mark past the limit clears the oldest.', [P('m1', 'marks', 1)])),
-  trial('m2', 'Breaks', node('wideBreak', 'Wide Break', 'Each break stuns and slows within {to} m instead of {from} m.', [P('m2', 'radius', 1)])),
+  trial('m2', 'Breaks', node('wideBreak', 'Wide Break', 'Each break stuns and slows within {to} m instead of {from} m.', [P('m2', 'radius', 0.5), P('r', 'pulseRadius', 1)])),
   trial('s', 'Survey steps', mod('backsight', 'Backsight Step', 'Dash straight back from your aim instead of along your movement.')),
   trial('r', 'Stake work', node('longLine', 'Long Line', 'The stake reaches hostiles within {to} m instead of {from} m.', [P('r', 'seek', 4)])),
 ];

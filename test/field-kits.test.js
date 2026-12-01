@@ -186,20 +186,23 @@ test('Offset Reader: a dart steers onto the hostile at the cursor and marks it; 
   fly(h.r); assert.equal(d.cover, 19, 'an aimed dart still wears the disguise'); assert.ok(!d.st.offsetMark); assert.equal(h.p.readerMarks, undefined);
 });
 
-test('Offset Break locks each footprint for half a second and pays for empty and nonlethal blasts', () => {
-  const { r, p, aim, target, cast } = setup('surveyor', { secondIndex: 1 });
-  const a = target(6, 4), b = target(6, -4);
-  markShot(r, aim, a, cast); markShot(r, aim, b, cast);
-  const near = target(6, 14), far = target(6, 15), human = target(7, 4.5, 'disguised');
-  assert.ok(r.castM2(aim)); assert.equal(p.cd.m2, 1); assert.deepEqual(p.readerMarks, []);
-  const blasts = () => r.events.filter((ev) => ev.t === 'explode');
-  a.x += 40; b.x += 40; // both escape; the southern footprint is now empty
-  r.updateAreas(0.49); assert.deepEqual([near.hp, p.deathMarks, blasts().length], [1000, 0, 0]);
-  r.updateAreas(0.01); assert.deepEqual([near.hp, near.stunT, near.st.slowT], [976, 1.2, 2]);
-  assert.deepEqual(blasts().map(e => [e.x, e.z, e.r]).sort(), [[a.x - 40, a.z, 10], [b.x - 40, b.z, 10]].sort());
-  assert.equal(p.deathMarks, 2); assert.ok(!far.stunT && !human.stunT); assert.equal(human.cover, 40);
-  assert.equal(a.hp, 979); assert.equal(b.hp, 979); assert.equal(r.castM2(aim), false);
-});
+for (const [tree, radius] of [[{}, 5], [{ wideBreak: 1 }, 5.5]]) {
+  test(`Offset Break locks each ${radius} m footprint for half a second and pays for empty and nonlethal blasts`, () => {
+    const { r, p, aim, target, cast } = setup('surveyor', { secondIndex: 1, ...tree });
+    const a = target(6, 4), b = target(6, -4);
+    markShot(r, aim, a, cast); markShot(r, aim, b, cast);
+    const edge = 4 + radius + a.r; // A dummy is hit when its body overlaps the blast.
+    const near = target(6, edge - 0.01), far = target(6, edge + 0.01), human = target(7, 4.5, 'disguised');
+    assert.ok(r.castM2(aim)); assert.equal(p.cd.m2, 1); assert.deepEqual(p.readerMarks, []);
+    const blasts = () => r.events.filter((ev) => ev.t === 'explode');
+    a.x += 40; b.x += 40; // both escape; the southern footprint is now empty
+    r.updateAreas(0.49); assert.deepEqual([near.hp, p.deathMarks, blasts().length], [1000, 0, 0]);
+    r.updateAreas(0.01); assert.deepEqual([near.hp, near.stunT, near.st.slowT], [976, 1.2, 2]);
+    assert.deepEqual(blasts().map(e => [e.x, e.z, e.r]).sort(), [[a.x - 40, a.z, radius], [b.x - 40, b.z, radius]].sort());
+    assert.equal(p.deathMarks, 2); assert.ok(!far.stunT && !human.stunT); assert.equal(human.cover, 40);
+    assert.equal(a.hp, 979); assert.equal(b.hp, 979); assert.equal(r.castM2(aim), false);
+  });
+}
 
 test('a marked death grants one mark immediately and its M2 grants the second only on detonation', () => {
   const { r, p, aim, target, cast } = setup('surveyor');
@@ -251,9 +254,9 @@ test('a pulse killing a marked tether pays for the marked death and arms M2 at t
   r.updateAreas(0.25); assert.ok(a.dead); assert.ok(!stake.tethers.has(a));
   assert.equal(a.readerTether, null); assert.equal(a.st.offsetMark, false); assert.equal(p.deathMarks, 1);
   assert.notEqual(a.x, stake.x);
-  const blasts = () => r.events.filter(e => e.t === 'explode').map(e => [e.x, e.z]);
-  assert.deepEqual(blasts(), [[stake.x, stake.z]]);
-  r.updateAreas(0.5); assert.equal(p.deathMarks, 2); assert.deepEqual(blasts(), [[stake.x, stake.z], [a.x, a.z]]);
+  const blasts = () => r.events.filter(e => e.t === 'explode').map(e => [e.x, e.z, e.r]);
+  assert.deepEqual(blasts(), [[stake.x, stake.z, 10]]);
+  r.updateAreas(0.5); assert.equal(p.deathMarks, 2); assert.deepEqual(blasts(), [[stake.x, stake.z, 10], [a.x, a.z, 5]]);
 });
 
 test('Datum Stake spends old and new marks one per target, reserves excess, and releases at 15 s', () => {
@@ -305,7 +308,7 @@ test('Datum Stake cannot drag a hunter across the Shelter line or move one waiti
 
 test('reader modifications hold a second mark, widen the break, back the dash out along aim and reach farther with the stake', () => {
   const { r, p, aim, target, cast } = setup('surveyor', { secondIndex: 1, wideBreak: 1, backsight: 1, longLine: 1 });
-  const k = r.skillBuild.slots; assert.deepEqual([k.m1.params.marks, k.m2.params.radius, k.r.params.seek], [2, 11, 44]);
+  const k = r.skillBuild.slots; assert.deepEqual([k.m1.params.marks, k.m2.params.radius, k.r.params.seek], [2, 5.5, 44]);
   const a = target(6, 2), b = target(6, -2), c = target(6, 0);
   markShot(r, aim, a, cast); markShot(r, aim, b, cast); markShot(r, aim, c, cast);
   assert.deepEqual(p.readerMarks, [b, c]); assert.equal(a.st.offsetMark, false);

@@ -279,21 +279,22 @@ const gainDeathMark = (p) => { p.deathMarks = Math.min(CLASS_RESOURCE.surveyor.m
 // Lock the position and height when armed. Moving out before the fuse ends dodges the blast.
 function armBreak(raid, e, { m2 = true, share = 1, age = 0 } = {}) {
   const m = raid.skillBuild.slots.m2.params, { x, z } = e;
+  const radius = m2 ? m.radius : raid.skillBuild.slots.r.params.pulseRadius;
   const fy = raid.aloft(e) ? e.ay : raid.bodyY(e);
   const detonate = () => {
     if (m2) gainDeathMark(raid.player);
-    raid.forRadius(x, z, m.radius, (body) => {
+    raid.forRadius(x, z, radius, (body) => {
       if (!raid.isTarget(body)) return;
       body.stunT = Math.max(body.stunT || 0, m.stun); slow(body, m.slow);
       // Open the M2 cooldown-cut window before damage, including a lethal first hit.
       if (m2) body.st.breakUntil = Math.max(body.st.breakUntil || 0, raid.time + m.window);
       raid.playerHit(body, share * m.pop, 'skill', { m2, noProc: true, fx: x, fz: z });
     }, { y: fy });
-    raid.emit({ t: 'explode', x, z, y: fy + 0.8, r: m.radius, col: BREAK, shake: 0.05 });
+    raid.emit({ t: 'explode', x, z, y: fy + 0.8, r: radius, col: BREAK, shake: 0.05 });
     raid.sfx('pop', x, z); raid.payoff('break');
   };
   if (age >= m.delay) detonate();
-  else raid.addArea({ kind: 'readerFuse', x, z, fy, r: m.radius, t: age, life: m.delay, col: BREAK, end: detonate });
+  else raid.addArea({ kind: 'readerFuse', x, z, fy, r: radius, t: age, life: m.delay, col: BREAK, end: detonate });
 }
 export function offsetDeath(raid, e) {
   const p = raid.player;
