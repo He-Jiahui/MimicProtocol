@@ -57,6 +57,11 @@ test('dusk lingers: the afterglow and the sky hold on through the Dusk band, the
   assert.ok(lead > sky);
 });
 
+test('the street mist thickens through the night', () => {
+  let prev = -1;
+  for (const k of [0, 0.25, 0.5, 0.75, 1]) { const m = nightfall(k).mist; assert.ok(m > prev && m < 0.01); prev = m; }
+});
+
 test('district air stays a gentle tint over the track', () => {
   for (const tint of Object.values(AIR)) for (const c of tint) assert.ok(c >= 0.85 && c <= 1.15);
 });

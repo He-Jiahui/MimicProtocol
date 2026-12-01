@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { LANTERN, keyLightFrame } from '../src/render/scene.js';
+import { LANTERN, PANORAMA_TURN, keyLightFrame } from '../src/render/scene.js';
 
 // Where a world point lands in the shadow map, in texels.
 const texelOf = (lvp, p, size) => [0, 1].map((r) => ((lvp[r] * p[0] + lvp[4 + r] * p[1] + lvp[8 + r] * p[2] + lvp[12 + r]) * 0.5 + 0.5) * size);
@@ -30,4 +30,13 @@ test('the shadow square follows the focus in whole texels, so the texel grid sta
 test('the Lantern stays high in the north and is a unit direction', () => {
   assert.ok(Math.abs(Math.hypot(...LANTERN) - 1) < 1e-12);
   assert.ok(LANTERN[1] > 0.6 && LANTERN[2] < -0.5);
+});
+
+test('the sky panorama is turned so its brightest cloud lies on the Lantern bearing', () => {
+  // The sky shader reads the panorama at u = atan2(z, x) / 2pi + 0.5 + turn.
+  const u = Math.atan2(LANTERN[2], LANTERN[0]) / (2 * Math.PI) + 0.5 + PANORAMA_TURN;
+  assert.ok(Math.abs(u - 0.571) < 1e-9);
+  // ...and the photograph's warm horizon band (u = 0.257) faces west (-x), under the afterglow.
+  const west = Math.atan2(0, -1) / (2 * Math.PI) + 0.5 + PANORAMA_TURN;
+  assert.ok(Math.abs(((west - 0.257) % 1 + 1.5) % 1 - 0.5) < 0.03);
 });

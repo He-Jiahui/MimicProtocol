@@ -35,16 +35,44 @@ struct Globals {
   lightDir: vec4f,  // direction to the key light, shadow strength
   lightCol: vec4f,  // key light colour
   // From the nightfall track (render/nightfall.js):
-  skyGrade: vec4f,  // panorama multiplier rgb, unused
+  skyGrade: vec4f,  // panorama multiplier rgb, panorama turn (turns)
   zenith: vec4f,    // sky overhead without the panorama rgb, dusk glow strength
-  night: vec4f,     // stars, lit-window factor, lamp haze factor, unused
+  night: vec4f,     // stars, lit-window factor, lamp haze factor, street mist (per metre)
   lights: array<Light, ${MAX_LIGHTS}>,
   blobs: array<vec4f, ${MAX_BLOBS}>,
 }
 @group(0) @binding(0) var<uniform> G: Globals;
 `;
 
-const common = globals + /* wgsl */`
+// One atmosphere for the sky pass, the fog on every surface, the sky that wet and glossy surfaces
+// mirror and the screen-space reflections that replace it. Light has two bearings and no more:
+// the Lantern (G.lightDir), the only key light, with the panorama turned so that its brightest
+// cloud sits round it (G.skyGrade.w, in turns); and the dusk afterglow, low in the west where the
+// sun went down, which tints the sky, the haze and their reflections but casts no shadow. The
+// panorama's own warm horizon band lands in the west too.
+const atmosphere = /* wgsl */`
+const GLOW_BEARING = vec2f(-1.0, 0.0);
+const GLOW_COLOR = vec3f(0.9, 0.3, 0.25);
+const MIST_HEIGHT = 9.0;
+fn duskGlow(dir: vec3f) -> vec3f {
+  let toward = max(dot(normalize(dir.xz + vec2f(0.0001, 0.0)), GLOW_BEARING), 0.0);
+  return GLOW_COLOR * pow(toward, 3.0) * exp(-max(dir.y, 0.0) * 7.0) * G.zenith.w;
+}
+// The colour of the air looking along dir: the night's fog colour, warmed toward the afterglow.
+// The sky meets it at the horizon, so a fully fogged tower matches the sky behind it.
+fn hazeColor(dir: vec3f) -> vec3f { return G.fogColor.rgb + duskGlow(dir); }
+// How much of the panorama shows through the horizon haze.
+fn skyOpen(dir: vec3f) -> f32 { return smoothstep(0.0, 0.16, dir.y + 0.02); }
+fn panoUv(dir: vec3f) -> vec2f {
+  return vec2f(atan2(dir.z, dir.x) * 0.15915494 + 0.5 + G.skyGrade.w, acos(clamp(dir.y, -1.0, 1.0)) * 0.31830989);
+}
+// The sky a surface mirrors, given the graded panorama along dir: the horizon haze, the panorama
+// and the afterglow as the sky pass draws them, without stars, cloud or the Lantern's disc (the
+// key light's own highlight is that).
+fn mirroredSky(dir: vec3f, pano: vec3f) -> vec3f { return mix(hazeColor(dir), pano * 1.6 + duskGlow(dir), skyOpen(dir)); }
+`;
+
+const common = globals + atmosphere + /* wgsl */`
 @group(0) @binding(1) var zoneTex: texture_2d<f32>;
 @group(0) @binding(2) var surfTex: texture_2d<f32>;
 @group(0) @binding(3) var shadowTex: texture_depth_2d;
@@ -118,8 +146,7 @@ fn detailSample(uv: vec2f, tile: f32, layer: i32, dist: f32) -> vec3f {
   return textureSampleLevel(detailTex, texSmp, uv / tile, layer, lod).rgb;
 }
 fn skyDir(dir: vec3f, lod: f32) -> vec3f {
-  let uv = vec2f(atan2(dir.z, dir.x) * 0.15915494 + 0.5, acos(clamp(dir.y, -1.0, 1.0)) * 0.31830989);
-  return textureSampleLevel(skyTex, texSmp, uv, lod).rgb;
+  return textureSampleLevel(skyTex, texSmp, panoUv(dir), lod).rgb;
 }
 // The sky as the scene sees it: the panorama graded down to night.
 fn nightSky(dir: vec3f, lod: f32) -> vec3f {
@@ -286,8 +313,8 @@ fn lightingK(wpos: vec3f, n: vec3f, albedo: vec3f, rough: f32, f0: vec3f, envK: 
   // directional lobe loses some energy as it widens; below the horizon it sees the
   // dark street instead of the sky.
   let R = reflect(-V, n);
-  var sky = G.fogColor.rgb;
-  if (G.misc.w > 0.5) { sky = nightSky(R, 1.0 + rough * 6.0) * 1.6; }
+  var sky = hazeColor(R);
+  if (G.misc.w > 0.5) { sky = mirroredSky(R, nightSky(R, 1.0 + rough * 6.0)); }
   col += sky * Fa * (1.0 - 0.5 * rough) * mix(0.12, 1.0, smoothstep(-0.25, 0.15, R.y)) * envK;
   return col;
 }
@@ -315,12 +342,24 @@ fn glowOut(col: vec3f, wpos: vec3f, n: vec3f) -> FOut { return FOut(vec4f(applyF
 // on anything it leaves a smooth film (doc 43: wet where the rain reaches).
 fn wetRough(rough: f32, wet: f32) -> f32 { return mix(rough, min(rough, 0.16), wet); }
 fn wetAlbedo(albedo: vec3f, wet: f32, porous: f32) -> vec3f { return albedo * (1.0 - 0.45 * wet * porous); }
+// How much air lies between the camera and wpos (optical depth). The near field stays crisp; haze
+// builds up beyond it (doc 11: layered depth haze), thinning with the height of what it hides. The
+// rain mist (G.night.w) lies in the streets and thins out above the shopfronts: its mean along the
+// hazy part of the ray, from 22 m out to the point, has a closed form.
+fn fogDepth(wpos: vec3f, mist: f32) -> f32 {
+  let d = distance(wpos, G.camPos.xyz);
+  let hazy = max(d - 22.0, 0.0);
+  let base = hazy * G.fogColor.a * exp(-max(wpos.y, 0.0) * 0.006);
+  let y0 = max(mix(G.camPos.y, wpos.y, min(22.0 / max(d, 0.001), 1.0)), 0.0);
+  let y1 = max(wpos.y, 0.0);
+  let e0 = exp(-y0 / MIST_HEIGHT);
+  let e1 = exp(-y1 / MIST_HEIGHT);
+  let mean = select(0.5 * (e0 + e1), MIST_HEIGHT * (e0 - e1) / (y1 - y0), abs(y1 - y0) > 0.05);
+  return base + hazy * mist * mean;
+}
 fn applyFog(col: vec3f, wpos: vec3f) -> vec3f {
-  // The near field stays crisp; haze builds up beyond it (doc 11: layered depth haze).
-  let d = max(distance(wpos, G.camPos.xyz) - 22.0, 0.0);
-  let h = exp(-max(wpos.y, 0.0) * 0.006);
-  let f = 1.0 - exp(-d * G.fogColor.a * h);
-  return mix(col, G.fogColor.rgb, clamp(f, 0.0, 1.0));
+  let f = 1.0 - exp(-fogDepth(wpos, G.night.w));
+  return mix(col, hazeColor(normalize(wpos - G.camPos.xyz)), clamp(f, 0.0, 1.0));
 }
 `;
 
@@ -1233,10 +1272,9 @@ struct VOut { @builtin(position) pos: vec4f, @location(0) ndc: vec2f }
     return vec4f(roof, 1.0);
   }
   let up = max(dir.y, 0.0);
-  var col = mix(G.fogColor.rgb, G.zenith.rgb, pow(up, 0.45));
-  if (G.misc.w > 0.5) { col = mix(G.fogColor.rgb, nightSky(dir, 0.0), smoothstep(0.0, 0.16, dir.y + 0.02)); }
-  let west = max(dot(normalize(vec3f(dir.x, 0.0, dir.z) + vec3f(0.0001)), vec3f(-1.0, 0.0, 0.0)), 0.0);
-  col += vec3f(0.9, 0.3, 0.25) * pow(west, 3.0) * exp(-up * 7.0) * G.zenith.w;
+  // At the horizon the sky is the haze (hazeColor), afterglow and all.
+  var col = mix(G.fogColor.rgb, G.zenith.rgb, pow(up, 0.45)) + duskGlow(dir);
+  if (G.misc.w > 0.5) { col = mix(hazeColor(dir), nightSky(dir, 0.0) + duskGlow(dir), skyOpen(dir)); }
   // Low cloud lit from below by the city.
   let cp = dir.xz / (dir.y + 0.18) * 1.6 + G.camPos.w * 0.004;
   let cloud = smoothstep(0.45, 0.8, fbm(cp)) * smoothstep(0.02, 0.3, up);
@@ -1296,8 +1334,9 @@ struct VOut {
   o.color = b;
   o.size = a.w;
   o.extra = c;
-  let d = distance(wp, G.camPos.xyz);
-  o.fog = exp(-max(d - 22.0, 0.0) * G.fogColor.a * 0.7);
+  // The same haze as every surface, but not the street mist: telegraphs, rings and beacons on
+  // the ground keep their reach (doc 11 section 6).
+  o.fog = exp(-fogDepth(wp, 0.0) * 0.7);
   if (kind==${FX.smoke}.) { o.fog *= smoothstep(-.04,.23,wp.y-c.z); }
   return o;
 }
@@ -1412,7 +1451,7 @@ fn box4(uv: vec2f, o: vec2f) -> vec3f {
 //   fsSSR     half size   what a wet or glossy surface mirrors, as a change to the frame
 //   fsHaze    quarter     light scattered toward the camera by rain haze round every lamp
 //   fsApply   full size   the frame with all three applied
-export const fxShader = globals + /* wgsl */`
+export const fxShader = globals + atmosphere + /* wgsl */`
 struct VOut { @builtin(position) pos: vec4f, @location(0) uv: vec2f }
 @vertex fn vs(@builtin(vertex_index) vi: u32) -> VOut {
   var q = array<vec2f, 3>(vec2f(-1, -1), vec2f(3, -1), vec2f(-1, 3));
@@ -1456,8 +1495,7 @@ fn toUv(p: vec3f) -> vec3f {
   return vec3f(c.xy / max(c.w, 0.0001) * vec2f(0.5, -0.5) + 0.5, c.w);
 }
 fn nightSky(dir: vec3f, lod: f32) -> vec3f {
-  let uv = vec2f(atan2(dir.z, dir.x) * 0.15915494 + 0.5, acos(clamp(dir.y, -1.0, 1.0)) * 0.31830989);
-  return textureSampleLevel(skyTex, skySmp, uv, lod).rgb * G.skyGrade.rgb;
+  return textureSampleLevel(skyTex, skySmp, panoUv(dir), lod).rgb * G.skyGrade.rgb;
 }
 
 // Ambient occlusion: sample a disc of the surrounding surface and measure how much of it
@@ -1564,8 +1602,8 @@ fn nightSky(dir: vec3f, lod: f32) -> vec3f {
     + textureSampleLevel(frame, smp, huv + vec2f(ts.x, -ts.y) * blur, 0.0).rgb + textureSampleLevel(frame, smp, huv + vec2f(-ts.x, -ts.y) * blur, 0.0).rgb;
   c = min(c / 6.0, vec3f(12.0));
   // The sky this surface was shaded with, to take back.
-  var sky = G.fogColor.rgb;
-  if (F.b.z > 0.5) { sky = nightSky(R, 1.0 + rough * 6.0) * 1.6; }
+  var sky = hazeColor(R);
+  if (F.b.z > 0.5) { sky = mirroredSky(R, nightSky(R, 1.0 + rough * 6.0)); }
   sky *= mix(0.12, 1.0, smoothstep(-0.25, 0.15, R.y));
   // Confidence: away from the screen edge, not grazing back at the camera, smooth enough.
   let e = min(min(huv.x, 1.0 - huv.x), min(huv.y, 1.0 - huv.y));

@@ -66,6 +66,10 @@ export const AIR = { city: [1, 1, 1], homes: [1.1, 1.0, 0.9], fringe: [0.9, 1.08
 // Direction to the key light, the Lantern: high in the north, about 46 degrees up. It never
 // moves, whatever the hour (render/nightfall.js changes only its colour).
 export const LANTERN = (() => { const v = [0.3, 0.72, -0.62], l = Math.hypot(...v); return v.map((x) => x / l); })();
+// The sky panorama (assets/sky/night.jpg) is turned about the vertical so its brightest cloud,
+// measured at u = 0.571 across the image, sits on the Lantern's bearing. That also lands the
+// photograph's warm horizon band (u = 0.257) in the west, under the dusk afterglow.
+export const PANORAMA_TURN = 0.571 - (Math.atan2(LANTERN[2], LANTERN[0]) / (2 * Math.PI) + 0.5);
 // The key light's shadow square: an orthographic box ext metres either side of the focus (fx, fz),
 // looking down the light. The box follows the focus in whole shadow-map texels measured across the
 // light, so the texel grid stays fixed on the world and a caster's edges do not crawl as the
@@ -2608,9 +2612,9 @@ export class Scene {
     put4(GO.world, w.size, w.n, annex, wetness);
     put4(GO.lightDir, Lx, Ly, Lz, this.r.opts.shadows ? 0.92 : 0);
     put4(GO.lightCol, N.lantern[0], N.lantern[1], N.lantern[2], lightning);
-    put4(GO.skyGrade, N.grade[0], N.grade[1], N.grade[2], 0);
+    put4(GO.skyGrade, N.grade[0], N.grade[1], N.grade[2], PANORAMA_TURN);
     put4(GO.zenith, N.zenith[0], N.zenith[1], N.zenith[2], N.glow);
-    put4(GO.night, N.stars, N.windows, N.haze, 0);
+    put4(GO.night, N.stars, N.windows, N.haze, annex ? 0 : N.mist);
     const sf = raid.scanFx;
     if (sf && sf.t < 1.4) put4(GO.scan, sf.x, sf.z, Math.min(1, sf.t / 0.7) * SCAN_RANGE, clamp(1.4 - sf.t, 0, 1)); else g[GO.scan + 3] = 0;
 
