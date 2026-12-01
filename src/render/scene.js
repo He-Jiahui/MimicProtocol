@@ -16,8 +16,9 @@ import { FieldEffects, FX, beamKind, drawSockets } from './field-events.js';
 
 import { mat4Perspective, mat4LookAt, mat4Mul, mat4Ortho, project, clamp, lerp, smoothstep, hash2 } from '../core/math.js';
 import { LURK } from '../sim/lurkers.js';
-import { SPRITE_FLOATS, MAX_SPRITES } from './gpu.js';
+import { SPRITE_FLOATS, MAX_SPRITES, SHADOW_SIZE } from './gpu.js';
 import { MAX_LIGHTS, MAX_BLOBS, GO } from './shaders.js';
+import { nightfall } from './nightfall.js';
 import { INST_FLOATS, SHAPE, SHAPE_COUNT, MAT } from '../sim/world.js';
 import { bodyEntry } from '../sim/gun.js';
 import { gunRaycast } from '../sim/gun-cover.js';
@@ -62,6 +63,29 @@ export const SHRIKE_SHADOW = { r: 1.35, k: 0.42, grow: 1.1, dark: 0.45 };
 const MAX_PARTICLES = 2200;
 // Tint of fog and ambient per district preset (start values, within a tenth of neutral).
 export const AIR = { city: [1, 1, 1], homes: [1.1, 1.0, 0.9], fringe: [0.9, 1.08, 0.96], harbor: [0.92, 1.0, 1.1], yards: [0.98, 0.98, 1.04] };
+// Direction to the key light, the Lantern: high in the north, about 46 degrees up. It never
+// moves, whatever the hour (render/nightfall.js changes only its colour).
+export const LANTERN = (() => { const v = [0.3, 0.72, -0.62], l = Math.hypot(...v); return v.map((x) => x / l); })();
+// The sky panorama (assets/sky/night.jpg) is turned about the vertical so its brightest cloud,
+// measured at u = 0.571 across the image, sits on the Lantern's bearing. That also lands the
+// photograph's warm horizon band (u = 0.257) in the west, under the dusk afterglow.
+export const PANORAMA_TURN = 0.571 - (Math.atan2(LANTERN[2], LANTERN[0]) / (2 * Math.PI) + 0.5);
+// The key light's shadow square: an orthographic box ext metres either side of the focus (fx, fz),
+// looking down the light. The box follows the focus in whole shadow-map texels measured across the
+// light, so the texel grid stays fixed on the world and a caster's edges do not crawl as the
+// operator walks.
+export function keyLightFrame(lview, lproj, lvp, fx, fz, ext, size = SHADOW_SIZE) {
+  const [Lx, Ly, Lz] = LANTERN, texel = (2 * ext) / size;
+  mat4LookAt(lview, Lx * 220, Ly * 220, Lz * 220, 0, 0, 0);
+  // Across the light: lview's first two rows; the focus there, and the step to the nearest texel.
+  const a = lview[0] * fx + lview[8] * fz, b = lview[1] * fx + lview[9] * fz;
+  const da = Math.round(a / texel) * texel - a, db = Math.round(b / texel) * texel - b;
+  const tx = fx + lview[0] * da + lview[1] * db, ty = lview[4] * da + lview[5] * db, tz = fz + lview[8] * da + lview[9] * db;
+  mat4LookAt(lview, tx + Lx * 220, ty + Ly * 220, tz + Lz * 220, tx, ty, tz);
+  mat4Ortho(lproj, -ext, ext, -ext, ext, 20, 460);
+  mat4Mul(lvp, lproj, lview);
+  return lvp;
+}
 // The top of a body as drawn, over its base (its floor, or its height aloft).
 export const bodyTop = (e) => (e.ay ?? e.fy ?? 0) + (BODY_TOP[e.kind] || 2.1) * (e.scale || 1);
 // Sight picking estimates depth along the exact screen ray. Never change its bearing
@@ -2072,7 +2096,7 @@ export class Scene {
   // The city going about its night: a train on the viaduct, patrol drones with
   // searchlights, aircraft, steam from the vents, shafts under the lamps and rain
   // splashing on the ground. Stateless: everything is a function of time.
-  drawAmbience(w, t, fx, fz, nl) {
+  drawAmbience(w, t, fx, fz, streaks) {
     const S = w.size, net = w.net, n = w.n, rainK = this.opts.rain;
     if(this.weatherWorld!==w) { this.weatherWorld=w; this.coldDock=w.places?.find(p=>p.kind==='cold' && p.upper); }
     if(this.coldDock && Math.hypot(fx-this.coldDock.x,fz-this.coldDock.z)<80) coldStore(this,this.coldDock,FX);
@@ -2147,7 +2171,7 @@ export class Scene {
           shafts++;
           // Seen from above a shaft is just a haze over the road, so it is kept faint there.
           const sk = this.cam.shoulder ? 1 : 0.3;
-          this.streak(L[0], L[1] + 0.3, L[2], L[0], 0.15 + this.gy(L[0], L[2]), L[2], 3.0, [L[4], L[5], L[6]], 0.028 * sk * (0.5 + 0.5 * nl) * (0.5 + 0.5 * rainK));
+          this.streak(L[0], L[1] + 0.3, L[2], L[0], 0.15 + this.gy(L[0], L[2]), L[2], 3.0, [L[4], L[5], L[6]], 0.028 * sk * streaks * (0.5 + 0.5 * rainK));
           this.glow(L[0], L[1] + 0.35, L[2], 1.5, [L[4], L[5], L[6]], 0.9 * sk);
         }
       }
@@ -2558,21 +2582,19 @@ export class Scene {
 
     this.extra.length = 0;
     const dry = w.annex || w.hub;
-    if (!dry) this.drawAmbience(w,t,fx,fz,nl);
-    const wetness = dry ? 0 : .75+.25*nl;
-    this.frame.rainCount = dry ? 0 : Math.floor((500+900*nl)*this.opts.rain);
+    // Everything the night level changes on screen comes from one track (render/nightfall.js).
+    const N = this.night = nightfall(nl, this.night);
+    if (!dry) this.drawAmbience(w,t,fx,fz,N.streaks);
+    const wetness = dry ? 0 : N.wetness;
+    this.frame.rainCount = dry ? 0 : Math.floor(N.rain*this.opts.rain);
     const lightning=stormLight(t,this.opts.rain,this.opts.steady,dry);
 
     // -- globals --
     const g = this.r.globals, annex = w.hub ? 2 : w.annex ? 1 : 0;   // 2: the Command Hub, roofed
     g.set(c.vp, GO.viewProj);
     // Key light: the Lantern, high in the north. Shadows cover a square around the operator.
-    let Lx = 0.3, Ly = 0.72, Lz = -0.62;
-    const Ll = Math.hypot(Lx, Ly, Lz); Lx /= Ll; Ly /= Ll; Lz /= Ll;
-    const sx = Math.round(fx / 2) * 2, sz = Math.round(fz / 2) * 2, ext = c.free ? 14 : c.shoulder ? 95 : 70;
-    mat4LookAt(this.lview, sx + Lx * 220, Ly * 220, sz + Lz * 220, sx, 0, sz);
-    mat4Ortho(this.lproj, -ext, ext, -ext, ext, 20, 460);
-    mat4Mul(this.lvp, this.lproj, this.lview);
+    const [Lx, Ly, Lz] = LANTERN, ext = c.free ? c.free.ext ?? 14 : c.shoulder ? 95 : 70;
+    keyLightFrame(this.lview, this.lproj, this.lvp, fx, fz, ext);
     g.set(this.lvp, GO.lightVP);
     const put4 = (o, a, b, cc2, d) => { g[o] = a; g[o + 1] = b; g[o + 2] = cc2; g[o + 3] = d; };
     put4(GO.camPos, c.ex, c.ey, c.ez, t);
@@ -2584,12 +2606,15 @@ export class Scene {
     // Each deployed district leans the haze and the fill its own way: housing warm, the
     // planted fringe green, the harbour cold, the rail yards steel. The core is the reference.
     const air = AIR[w.pocket && w.preset] || AIR.city;
-    put4(GO.fog, lerp(0.045, 0.016, nl) * air[0], lerp(0.032, 0.026, nl) * air[1], lerp(0.07, 0.05, nl) * air[2], annex ? 0.002 : lerp(0.0045, 0.0065, nl));
-    put4(GO.ambient, lerp(0.15, 0.07, nl) * air[0], lerp(0.13, 0.1, nl) * air[1], lerp(0.22, 0.18, nl) * air[2], nl);
+    put4(GO.fog, N.fog[0] * air[0], N.fog[1] * air[1], N.fog[2] * air[2], annex ? 0.002 : N.fogDensity);
+    put4(GO.ambient, N.ambient[0] * air[0], N.ambient[1] * air[1], N.ambient[2] * air[2], nl);
     g[GO.ambient]+=lightning*.46; g[GO.ambient+1]+=lightning*.56; g[GO.ambient+2]+=lightning*.7;
     put4(GO.world, w.size, w.n, annex, wetness);
     put4(GO.lightDir, Lx, Ly, Lz, this.r.opts.shadows ? 0.92 : 0);
-    put4(GO.lightCol, lerp(0.3, 0.14, nl), lerp(0.24, 0.27, nl), lerp(0.36, 0.34, nl), lightning);
+    put4(GO.lightCol, N.lantern[0], N.lantern[1], N.lantern[2], lightning);
+    put4(GO.skyGrade, N.grade[0], N.grade[1], N.grade[2], PANORAMA_TURN);
+    put4(GO.zenith, N.zenith[0], N.zenith[1], N.zenith[2], N.glow);
+    put4(GO.night, N.stars, N.windows, N.haze, annex ? 0 : N.mist);
     const sf = raid.scanFx;
     if (sf && sf.t < 1.4) put4(GO.scan, sf.x, sf.z, Math.min(1, sf.t / 0.7) * SCAN_RANGE, clamp(1.4 - sf.t, 0, 1)); else g[GO.scan + 3] = 0;
 
@@ -2657,9 +2682,9 @@ export class Scene {
     const post = this.r.post;
     const low = p.maxHp > 0 && p.hp / p.maxHp < 0.3 && !p.dead && !p.hidden ? 0.12 + 0.08 * Math.sin(t * 6) : 0;
     // Bloom eases off (doc 43) but still rises as the shops light up through the night.
-    post[0] = lerp(0.34, 0.46, nl) * (this.opts.bloom ?? 1); post[1] = 1.15; post[2] = this.damageFlash + low; post[3] = t;
+    post[0] = N.bloom * (this.opts.bloom ?? 1); post[1] = 1.15; post[2] = this.damageFlash + low; post[3] = t;
     this.hitPulse = Math.max(0, this.hitPulse - dt * 5);
-    post[4] = 1.25; post[5] = 0.012 + this.hitPulse * 0.05; post[6] = this.healFlash; post[7] = sf && sf.t < 1 ? (1 - sf.t) * 0.18 : 0;
+    post[4] = N.exposure; post[5] = 0.012 + this.hitPulse * 0.05; post[6] = this.healFlash; post[7] = sf && sf.t < 1 ? (1 - sf.t) * 0.18 : 0;
     // Depth of field: focus on the operator from above, on the aim point over the shoulder.
     const fd = c.free ? Math.hypot(c.ex - p.x, c.ey - 1.2 - pY, c.ez - p.z) : c.shoulder ? Math.max(8, Math.hypot(c.ex - input.aimX, c.ey - (Number.isFinite(input.aimY) ? input.aimY : 1.2 + this.gy(input.aimX, input.aimZ)), c.ez - input.aimZ)) : Math.hypot(c.ex - fx, c.ey - 1 - this.py, c.ez - fz);
     post[8] = fd; post[9] = this.opts.dof ? (c.free ? 1.6 : c.shoulder ? 0.55 + (input.aimHeld ? 0.5 : 0) : 0.5) : 0; post[10] = 0.35; post[11] = this.hitPulse;
