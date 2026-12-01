@@ -1213,3 +1213,23 @@ html[data-hud-mode="prologue"] #touchMap { display: none; }
   #rangeTargets .frameTitle { flex-wrap: wrap; }
   #lessonCard .held { display: none; }
 }
+
+/* Cutscenes (t390u PR-O3; DESIGN 2.2, 2.4). The HUD leaves while a camera runs and comes back
+   through the handoff; the touch pause button stays, since Esc's job is still to pause. */
+#hud.cinematic > :not(.raidHeader), #hud.cinematic > .raidHeader > :not(#touchMenu) { opacity: 0 !important; pointer-events: none !important; transition: opacity 0.35s; }
+#hud.cinematicIn > :not(.raidHeader), #hud.cinematicIn > .raidHeader > :not(#touchMenu) { transition: opacity 1.2s; }
+html.cinematic canvas#overlay { opacity: 0; transition: opacity 0.35s; }
+html.cinematicIn canvas#overlay { transition: opacity 1.2s; }
+/* Hold to skip: one flat plate, the key, the label and the hold's progress as a fill line. */
+#skipPlate { position: fixed; right: 18px; bottom: 18px; z-index: 20; zoom: var(--ui-scale); display: grid; grid-template-columns: auto auto; align-items: center; gap: 4px 8px;
+  padding: 6px 10px 5px; background: var(--panel); border: 1px solid var(--edge); color: var(--dim); font: 11px var(--mono); letter-spacing: 0.08em; text-transform: uppercase; pointer-events: auto; touch-action: none; user-select: none; }
+#skipPlate .k { padding: 0 4px; color: var(--edge-hi); border: 1px solid var(--edge); background: #0a151b; }
+#skipPlate .keyPad, .padNav #skipPlate .keyDesktop, .touchUI #skipPlate .k { display: none; }
+.padNav #skipPlate .keyPad { display: inline; }
+#skipPlate i { grid-column: 1 / -1; height: 2px; background: var(--edge-lo); }
+#skipPlate b { display: block; height: 100%; width: 0; background: var(--edge-hi); }
+/* A verb not taught yet (DESIGN 2.2): its slot is dimmed and carries a small flat padlock. */
+.skill.locked .g, .skill.locked .cdt, .skill.locked .cdm { opacity: 0.3; }
+.skill.locked .k { color: var(--faint); }
+.skill.locked::before { content: ''; position: absolute; right: 3px; top: 3px; width: 6px; height: 5px; border: 1.5px solid var(--dim); border-bottom: 0; border-radius: 3px 3px 0 0; }
+.skill.locked::after { content: ''; position: absolute; right: 2px; top: 9px; width: 11px; height: 8px; background: var(--dim); }

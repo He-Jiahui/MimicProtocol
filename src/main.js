@@ -5,6 +5,8 @@ import { threatSound } from './ui/threat-sound.js';
 import { bootProgress } from './ui/boot-progress.js';
 import { Renderer } from './render/gpu.js';
 import { Scene } from './render/scene.js';
+import { Cutscene } from './render/cutscene.js';
+import { CutsceneView, skipHeld } from './ui/cutscene-view.js';
 import { generateDistrict, generateWorld } from './sim/world.js';
 import { cleanItinerary, districtPlan } from './sim/districts.js';
 import { Raid, stepRaid } from './sim/raid.js';
@@ -77,7 +79,7 @@ function fatal(msg) {
 
 const game = {
   state: 'boot', profile: null, renderer: null, scene: null, hud: null, input: null, audio: new AudioSys(),
-  raid: null, idle: null, city: null, annex: null, prologueWorld: null, minimap: null, paused: false, modeActs: [], acc: 0, overT: 0, last: 0, fps: 0, hitStop: new HitStop(),
+  raid: null, idle: null, city: null, annex: null, prologueWorld: null, minimap: null, paused: false, cutscene: null, cutsceneView: null, modeActs: [], acc: 0, overT: 0, last: 0, fps: 0, hitStop: new HitStop(),
 
   save() { try { saveProfile(localStorage, this.profile); } catch (e) { console.warn('Profile save failed', e); } },
 
@@ -558,6 +560,11 @@ const game = {
     const r = this.renderer, scene = this.scene, input = this.input;
     this.padInput(input.pollPad(dt));
     const aspect = r.canvas.clientWidth / Math.max(1, r.canvas.clientHeight);
+    // A camera belongs to the raid it started on: leaving play or that raid drops it (H4).
+    if (this.cutscene?.active && (!isPlayState(this.state) || this.cutscene.raid !== this.raid)) {
+      this.cutscene.stop();
+      this.cutsceneView.update(this.cutscene.view(), this.hud.root, null);   // the HUD back, no lock glyphs
+    }
 
     if (this.state === 'hub' && this.raid) this.tickHub(dt, aspect);
     else if (isPlayState(this.state)) {
@@ -579,7 +586,8 @@ const game = {
       // takes it (ui/choice-input.js). Digit1 is also the medkit, so it can never take card 1.
       const choosing = !!raid.choice;
       if (choosing && !this.paused) for (let k = 0; k < raid.choice.ids.length; k++) if (input.take(`Digit${k + 1}`)) { this.hud.focusChoice(k); break; }
-      if (!this.paused && !raid.over) {
+      // While a cutscene holds the camera the view, map, bag and route keys wait (H4).
+      if (!this.paused && !raid.over && !this.cutscene.active) {
         if (input.take('KeyV')) this.toggleCamera();
         // Left Alt (hold) is the temporary Aim view: start it looking where the operator faces.
         if (input.take('AltLeft') && !raid.driving && scene.cam.mode === 'top') { const f = raid.player.face; scene.cam.yaw = Math.atan2(Math.cos(f), -Math.sin(f)); scene.cam.pitch = this.aimPitch(); }
@@ -633,8 +641,13 @@ const game = {
         }
         ev.length = 0;
       }
+      // A cutscene runs on the frame's clock and stands still while paused or covered; Esc pauses
+      // it and never skips (render/cutscene.js, DESIGN 2.2 and 2.6). Control comes back in the
+      // shoulder view, whose pointer lock the next click takes.
+      if (this.cutscene.update(dt, { frozen, skip: skipHeld(input) || this.cutsceneView.pressed }) === 'control' && scene.cam.mode === 'shoulder') input.lockWanted = true;
       r.render(scene.build(raid, sim, frozen ? 0 : dt, aspect));
       this.hud.update(raid, scene, frozen ? 0 : dt, input);
+      this.cutsceneView.update(this.cutscene.view(), this.hud.root, raid);
       // A world's own look sets the bed when it has one (contract H2); else the Annex is silent.
       this.audio.setAmbient(ambientLevel(raid.world, raid.nl));
       // A mode action may have started a fresh session; the old raid's end is then moot.
@@ -688,6 +701,7 @@ async function start(progress) {
   // Let the new stage paint before world generation occupies the main thread.
   await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)));
   game.scene = new Scene(game.renderer);
+  game.cutscene = new Cutscene(game.scene); game.cutsceneView = new CutsceneView();
   game.hud = new Hud();
   game.input = new Input(canvas);
   game.input.onInterrupt = game.input.onLockLost = () => game.setPaused(true);

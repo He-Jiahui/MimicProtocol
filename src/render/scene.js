@@ -88,6 +88,34 @@ export function keyLightFrame(lview, lproj, lvp, fx, fz, ext, size = SHADOW_SIZE
   mat4Mul(lvp, lproj, lview);
   return lvp;
 }
+// The key light's shadow square, half size in metres, for each game camera.
+export const SHADOW_EXT = { top: 70, shoulder: 95, free: 14 };
+// Where the key light's shadow square sits (x, z) and its half size (ext): round the camera's
+// follow point for the game cameras, and round a free camera's focus when it names one, since a
+// cutscene's wide shot frames ground far from the operator (risk R18; render/cutscene.js).
+export function shadowFrame(c, fx, fz, out = {}) {
+  const F = c.free?.focus;
+  out.x = F ? F.x : fx; out.z = F ? F.z : fz;
+  out.ext = c.free ? c.free.ext ?? SHADOW_EXT.free : c.shoulder ? SHADOW_EXT.shoulder : SHADOW_EXT.top;
+  return out;
+}
+// The over-the-shoulder pose updateCamera settles on: the eye behind the right shoulder of the
+// follow point (px, py, pz), pulled in along the arm out of walls and kept above the floor,
+// looking 20 m along yaw and pitch. The cutscene handoff (render/cutscene.js) lands on it, so the
+// last frame of a camera and the first frame of play are the same picture (DESIGN 2.4).
+export const SHOULDER_FOV = 0.98, SHOULDER_CUT = 2.4;
+export function shoulderPose(w, px, py, pz, yaw, pitch, out = {}, back = 6.8) {
+  const fx = Math.sin(yaw), fz = -Math.cos(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+  const dirx = fx * cp, diry = -sp, dirz = fz * cp;
+  const rx = -fz, rz = fx;
+  let ex = px - dirx * back + rx * 1.05, ey = 2.0 + py - diry * back + 0.45, ez = pz - dirz * back + rz * 1.05;
+  const hit = w.raycast(px, pz, ex, ez, py + 2.0, ey - 0.5);
+  if (hit < 1) { const t = Math.max(0, hit - 0.08); ex = px + (ex - px) * t; ey = py + 2.0 + (ey - py - 2.0) * t; ez = pz + (ez - pz) * t; }
+  ey = Math.max(0.5 + Math.max(py, w.hasHeight ? w.floorAt(ex, ez) : 0), ey);
+  out.ex = ex; out.ey = ey; out.ez = ez; out.tx = ex + dirx * 20; out.ty = ey + diry * 20; out.tz = ez + dirz * 20;
+  out.fov = SHOULDER_FOV; out.cut = SHOULDER_CUT;
+  return out;
+}
 // The top of a body as drawn, over its base (its floor, or its height aloft).
 export const bodyTop = (e) => (e.ay ?? e.fy ?? 0) + (BODY_TOP[e.kind] || 2.1) * (e.scale || 1);
 // Sight picking estimates depth along the exact screen ray. Never change its bearing
@@ -583,26 +611,23 @@ export class Scene {
     const ax = Number.isFinite(input.aimX) ? input.aimX : px, az = Number.isFinite(input.aimZ) ? input.aimZ : pz - 1;
     const tTx = px + (ax - px) * la, tTz = pz + (az - pz) * la;
     const tEx = tTx, tEy = d * 0.866 + py, tEz = tTz + d * 0.5;
-    // Shoulder: over the right shoulder, free pitch.
-    const fx = Math.sin(c.yaw), fz = -Math.cos(c.yaw), cp = Math.cos(c.pitch), sp = Math.sin(c.pitch);
-    const dirx = fx * cp, diry = -sp, dirz = fz * cp;
-    const rx = -fz, rz = fx;
-    // Pulled back far enough to see what is closing in from the sides.
-    const back = car ? 9 : 6.8;
-    let sEx = px - dirx * back + rx * 1.05, sEy = 2.0 + py - diry * back + 0.45, sEz = pz - dirz * back + rz * 1.05;
-    // Keep the shoulder camera out of walls, and out of a terrace face: pull it in along the arm.
-    const hit = w.raycast(px, pz, sEx, sEz, py + 2.0, sEy - 0.5);
-    if (hit < 1) { const t = Math.max(0, hit - 0.08); sEx = px + (sEx - px) * t; sEy = py + 2.0 + (sEy - py - 2.0) * t; sEz = pz + (sEz - pz) * t; }
-    sEy = Math.max(0.5 + Math.max(py, w.hasHeight ? w.floorAt(sEx, sEz) : 0), sEy);
-    const sTx = sEx + dirx * 20, sTy = sEy + diry * 20, sTz = sEz + dirz * 20;
+    // Shoulder: over the right shoulder, free pitch, pulled back far enough to see what is
+    // closing in from the sides (shoulderPose).
+    const S = shoulderPose(w, px, py, pz, c.yaw, c.pitch, this.pose ||= {}, car ? 9 : 6.8);
+    const sEx = S.ex, sEy = S.ey, sEz = S.ez, sTx = S.tx, sTy = S.ty, sTz = S.tz;
     c.ex = lerp(tEx, sEx, b); c.ey = lerp(tEy, sEy, b); c.ez = lerp(tEz, sEz, b);
     c.tx = lerp(tTx, sTx, b); c.ty = lerp(1.0 + py, sTy, b); c.tz = lerp(tTz, sTz, b);
-    c.fov = lerp(0.62, 0.98, b);
-    c.cut = lerp(clamp(d * 0.72, 18, 34), 2.4, b);
+    c.fov = lerp(0.62, SHOULDER_FOV, b);
+    c.cut = lerp(clamp(d * 0.72, 18, 34), SHOULDER_CUT, b);
     c.shoulder = c.blend > 0.5;
     // A fixed camera for portraits and inspection overrides the game cameras.
-    if (c.free) { const f = c.free; c.ex = f.ex; c.ey = f.ey; c.ez = f.ez; c.tx = f.tx; c.ty = f.ty; c.tz = f.tz; c.fov = f.fov || 0.6; c.cut = 0; c.shoulder = true; }
-    if (c.shake > 0) {
+    // A cutscene key may carry its own cut-away (the handoff eases it to the shoulder's).
+    if (c.free) { const f = c.free; c.ex = f.ex; c.ey = f.ey; c.ez = f.ez; c.tx = f.tx; c.ty = f.ty; c.tz = f.tz; c.fov = f.fov || 0.6; c.cut = f.cut ?? 0; c.shoulder = true; }
+    // The steady frame aims (aimPoint): shake moves the drawn camera, never the aim (DESIGN 2.2).
+    const A = c.steady ||= {};
+    A.ex = c.ex; A.ey = c.ey; A.ez = c.ez; A.shoulder = c.shoulder;
+    const shaken = c.shake > 0;
+    if (shaken) {
       const s = c.shake * 0.5;
       c.ex += (Math.random() - 0.5) * s; c.ey += (Math.random() - 0.5) * s; c.ez += (Math.random() - 0.5) * s;
       c.shake = Math.max(0, c.shake - dt * 1.6);
@@ -613,12 +638,18 @@ export class Scene {
     const v = c.view;
     c.right = [v[0], v[4], v[8]]; c.up = [v[1], v[5], v[9]]; c.fwd = [-v[2], -v[6], -v[10]];
     c.tanY = Math.tan(c.fov / 2); c.tanX = c.tanY * aspect;
+    if (shaken) {
+      const m = this.steadyView ||= new Float32Array(16);
+      mat4LookAt(m, A.ex, A.ey, A.ez, c.tx, c.ty, c.tz);
+      A.right = [m[0], m[4], m[8]]; A.up = [m[1], m[5], m[9]]; A.fwd = [-m[2], -m[6], -m[10]];
+    } else { A.right = c.right; A.up = c.up; A.fwd = c.fwd; }
+    A.tanX = c.tanX; A.tanY = c.tanY;
   }
 
   // Return [x, z, y, body]. A sighted body contributes depth only; open plan ground
   // uses the chest-height plane, and empty shoulder sky gives a distant convergence point.
   aimPoint(ndcX, ndcY, raid) {
-    const c = this.cam, p = raid.player, w = raid.world;
+    const c = this.cam.steady || this.cam, p = raid.player, w = raid.world;
     let dx = c.fwd[0] + c.right[0] * ndcX * c.tanX + c.up[0] * ndcY * c.tanY;
     let dy = c.fwd[1] + c.right[1] * ndcX * c.tanX + c.up[1] * ndcY * c.tanY;
     let dz = c.fwd[2] + c.right[2] * ndcX * c.tanX + c.up[2] * ndcY * c.tanY;
@@ -2601,9 +2632,13 @@ export class Scene {
     // -- globals --
     const g = this.r.globals, annex = w.hub ? 2 : w.annex ? 1 : 0;   // 2: the Command Hub, roofed
     g.set(c.vp, GO.viewProj);
-    // Key light: the Lantern, high in the north. Shadows cover a square around the operator.
-    const [Lx, Ly, Lz] = LANTERN, ext = c.free ? c.free.ext ?? 14 : c.shoulder ? 95 : 70;
-    keyLightFrame(this.lview, this.lproj, this.lvp, fx, fz, ext);
+    // Key light: the Lantern, high in the north. Shadows cover a square around the operator, or
+    // round a free camera's focus when it names one: a cutscene's wide shot frames ground far
+    // from the operator, so the shadow square, the lamp choice, the drawn blocks and the depth
+    // of field follow what it frames (risk R18; render/cutscene.js).
+    const F = c.free?.focus, sf0 = shadowFrame(c, fx, fz, this.shadowAt ||= {}), sx = sf0.x, sz = sf0.z;
+    const [Lx, Ly, Lz] = LANTERN;
+    keyLightFrame(this.lview, this.lproj, this.lvp, sx, sz, sf0.ext);
     g.set(this.lvp, GO.lightVP);
     const put4 = (o, a, b, cc2, d) => { g[o] = a; g[o + 1] = b; g[o + 2] = cc2; g[o + 3] = d; };
     put4(GO.camPos, c.ex, c.ey, c.ez, t);
@@ -2651,7 +2686,7 @@ export class Scene {
     for (const L of this.extra) putLight(L[0], L[1], L[2], L[3], L[4], L[5], L[6], L[7]);
     const cand = this.lightScratch;
     cand.length = 0;
-    const lx = c.free ? p.x : c.shoulder ? p.x + c.fwd[0] * 14 : c.tx, lz = c.free ? p.z : c.shoulder ? p.z + c.fwd[2] * 14 : c.tz;
+    const lx = F ? F.x : c.free ? p.x : c.shoulder ? p.x + c.fwd[0] * 14 : c.tx, lz = F ? F.z : c.free ? p.z : c.shoulder ? p.z + c.fwd[2] * 14 : c.tz;
     const lbx = clamp(Math.floor(lx / 100), 0, n - 1), lbz = clamp(Math.floor(lz / 100), 0, n - 1), lim = c.shoulder ? 130 : 75;
     for (let bz = Math.max(0, lbz - 1); bz <= Math.min(n - 1, lbz + 1); bz++) {
       for (let bx = Math.max(0, lbx - 1); bx <= Math.min(n - 1, lbx + 1); bx++) {
@@ -2714,8 +2749,8 @@ export class Scene {
     // Chromatic aberration: a hint at rest (it split thin bright glazing bars at 0.012), more on a hit.
     post[4] = eye.exposure(N.exposure); post[5] = 0.006 + this.hitPulse * 0.05; post[6] = this.healFlash; post[7] = sf && sf.t < 1 ? (1 - sf.t) * 0.18 : 0;
     // Depth of field: focus on the operator from above, on the aim point over the shoulder.
-    const fd = c.free ? Math.hypot(c.ex - p.x, c.ey - 1.2 - pY, c.ez - p.z) : c.shoulder ? Math.max(8, Math.hypot(c.ex - input.aimX, c.ey - (Number.isFinite(input.aimY) ? input.aimY : 1.2 + this.gy(input.aimX, input.aimZ)), c.ez - input.aimZ)) : Math.hypot(c.ex - fx, c.ey - 1 - this.py, c.ez - fz);
-    post[8] = fd; post[9] = this.opts.dof ? (c.free ? 1.6 : c.shoulder ? 0.55 + (input.aimHeld ? 0.5 : 0) : 0.5) : 0; post[10] = 0.35; post[11] = this.hitPulse;
+    const fd = F ? Math.hypot(c.ex - F.x, c.ey - (F.y ?? this.gy(F.x, F.z) + 1.2), c.ez - F.z) : c.free ? Math.hypot(c.ex - p.x, c.ey - 1.2 - pY, c.ez - p.z) : c.shoulder ? Math.max(8, Math.hypot(c.ex - input.aimX, c.ey - (Number.isFinite(input.aimY) ? input.aimY : 1.2 + this.gy(input.aimX, input.aimZ)), c.ez - input.aimZ)) : Math.hypot(c.ex - fx, c.ey - 1 - this.py, c.ez - fz);
+    post[8] = fd; post[9] = this.opts.dof ? (c.free ? c.free.dof ?? 1.6 : c.shoulder ? 0.55 + (input.aimHeld ? 0.5 : 0) : 0.5) : 0; post[10] = 0.35; post[11] = this.hitPulse;
     let nr = 0;
     for (let i = this.ripples.length - 1; i >= 0; i--) {
       const r = this.ripples[i];
@@ -2732,7 +2767,7 @@ export class Scene {
     this.frame.xrayCount = this.nx;
     this.sortCoverage();
     this.frame.spriteCount = this.ns;
-    this.frame.focusX = fx; this.frame.focusZ = fz;
+    this.frame.focusX = sx; this.frame.focusZ = sz;
     this.frame.reach = c.shoulder ? 9 : 5;
     // Blocks wholly behind a level camera are not drawn.
     const fl = Math.hypot(c.fwd[0], c.fwd[2]);

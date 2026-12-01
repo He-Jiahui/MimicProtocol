@@ -20,6 +20,7 @@ import { tickDouble, updateTrapLinks } from './field-skills.js';
 import { fieldIncome, tickFlight, gainReserve, sentryFacing } from './switchyard.js';
 import { clearRoute, lobHeight } from './skill-movement.js';
 import { PROLOGUE_MODE, PROLOGUE_ISSUED_MEDS, PROLOGUE_START_HEALTH } from './prologue-mode.js';
+import { lockInput } from './locks.js';
 import { MEDS, ISSUED_MEDS, rollMedQuality, medSpec, medSeconds, nextMedkit, pocketCapacity, syncPockets } from './meds.js';
 import { castSkill, tickBarrage, witherCloudArea } from './skills.js';
 import { offsetDeath } from './field-skills.js';
@@ -3301,6 +3302,7 @@ export class Raid {
 
 // Convenience wrapper so tests and the game share one stepping contract.
 export function stepRaid(raid, dt, input) {
-  raid.step(dt, input);
+  // Input locks and a cutscene's hold are honoured here, in one place (sim/locks.js, H4).
+  raid.step(dt, lockInput(raid, input));
   if (raid.mode === 'raid' && !raid.quiet && !raid.over) raid.checkNests();
 }
