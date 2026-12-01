@@ -51,7 +51,7 @@ export function latchcut(raid,p,input,k) {
   if (p.chain || p.momentum < k.cost) return false;
   const target = firstTarget(raid,p,input,k);
   if (!target) return false;
-  const c = p.chain = { k, left: Math.floor(p.momentum/k.cost), visits:new Map(), landings:0, echo:raid.asp.has('twinned') && p.momentum >= 100 };
+  const c = p.chain = { k, left: Math.floor(p.momentum/k.cost) + k.freeLandings, visits:new Map(), landings:0, echo:raid.asp.has('twinned') && p.momentum >= 100 };
   // Keep the cast frame for the first cue as the camera follows the leap.
   c.firstView = input.vp?.slice();
   cue(raid,c,target);
@@ -74,7 +74,9 @@ export function shearwake(raid,p,_input,k) {
 }
 function landCut(raid,p,c,e,site) {
   const sx=c.from.x, sz=c.from.z, base=c.k.damage + c.k.perPoint*p.momentum, exposed=e.st.exposedT>0;
-  p.momentum -= c.k.cost; p.momT=raid.time;
+  // The last two leaps are free even if momentum was gained after the cast.
+  const payment = c.left > c.k.freeLandings ? Math.min(c.k.cost,p.momentum) : 0;
+  p.momentum -= payment; p.momT=raid.time;
   p.x=site.x; p.z=site.z; raid.world.place(p); p.face=Math.atan2(e.z-p.z,e.x-p.x); p.swingT=0.2;
   raid.emit({t:'beam',x:sx,z:sz,x2:p.x,z2:p.z,col:pink,life:0.18,w:0.22,k:4});
   raid.emit({t:'slash',x:p.x,z:p.z,r:e.r+1.5,half:1.2,angle:p.face,col:pink}); raid.sfx('slash3');
@@ -93,7 +95,7 @@ function landCut(raid,p,c,e,site) {
     raid.copying=false; raid.copyCrits=null;
   });
   c.visits.set(e.id,++c.landings); c.left--;
-  if (p.storm && raid.time < p.storm.end-1e-9) pulse(raid,p,p.storm.k);
+  if (payment > 0 && p.storm && raid.time < p.storm.end-1e-9) pulse(raid,p,p.storm.k);
 }
 export function tickBlade(raid,p) {
   const c=p.chain, s=p.storm, now=raid.time+1e-9;
@@ -102,14 +104,14 @@ export function tickBlade(raid,p) {
     if (next) cue(raid,c,next); else p.chain = null;
   } else if (c?.target) {
     const e = c.target, site = reachable(raid,c.from,e,c.k,c.landings ? null : c.firstView) && foothold(raid,c.from,e);
-    if (!site || p.momentum < c.k.cost) {
-      // Return to the last paid footprint. A body moving or dying mid-leap cannot buy a slash.
+    if (!site) {
+      // An invalid cue returns to its starting footprint without spending momentum or a leap.
       if (raid.world.circleFree(c.from.x,c.from.z,p.r)) { p.x=c.from.x; p.z=c.from.z; raid.world.place(p); }
       c.target = null;
-      if (!c.landings || p.momentum < c.k.cost) p.chain = null;
+      if (!c.landings) p.chain = null;
     } else if (now >= c.due) {
       landCut(raid,p,c,e,site); c.target = null;
-      if (!c.left || p.momentum < c.k.cost) p.chain = null;
+      if (!c.left) p.chain = null;
     } else {
       const t = 1 - (c.due - raid.time) / c.k.spacing;
       p.x = c.from.x + (site.x-c.from.x)*t; p.z = c.from.z + (site.z-c.from.z)*t;

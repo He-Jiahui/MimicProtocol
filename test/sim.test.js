@@ -613,7 +613,8 @@ test('blade: momentum from cuts, its ebb, and landing costs (64 Package 2)', () 
   assert.ok(Math.abs(p.momentum - 37.5) < 1, `then falls 25 a second: ${p.momentum}`);
   const r=sandbox({classId:'blade'}), q=r.player, enemy=bag(r,2.5);
   q.momentum=60; enemy.st.exposedT=5; const aim={...idle,aimX:enemy.x,aimZ:enemy.z};
-  run(r,1,{...aim,m2:true}); near(enemy.maxHp-enemy.hp,39+34+29);
+  run(r,1.2,{...aim,m2:true}); near(enemy.maxHp-enemy.hp,39+34+29+24+24);
+  assert.equal(q.chain,null);
   assert.equal(q.momentum,0); assert.equal(enemy.st.exposedT,0); near(q.cd.m2,0);
 });
 
