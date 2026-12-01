@@ -8,6 +8,8 @@ import { CONTAINER_KINDS, containerPrompt, searchNoise } from '../src/sim/contai
 import { rollGear, packItem, publicView } from '../src/sim/loot.js';
 import { applyRaidResult, newProfile, loadProfile, saveProfile } from '../src/sim/profile.js';
 import { BagScreen, bagHtml } from '../src/ui/bag.js';
+import { icon, itemArt } from '../src/ui/icons.js';
+import { itemColour } from '../src/sim/items.js';
 import { searchListHtml } from '../src/ui/hud.js';
 import { setLanguage, t } from '../src/i18n/index.js';
 
@@ -52,6 +54,7 @@ test('forcing the transit case is audible before it opens; the search cannot rer
   const item = st.items.find((i) => i.uid === st.prize); assert.ok(item.unid && item.rarity >= 2);
   assert.equal(item.ilvl, 10 * r.tier + 2 * c.zone + 8);
   const receipt = searchListHtml(r.prompt.results, false);
+  assert.ok(receipt.includes(icon(itemArt(item))) && receipt.includes(itemColour(item)));
   assert.match(receipt, /High-value find/); assert.ok(receipt.includes(`Item Power ${item.ilvl}`));
   assert.ok(!receipt.includes(item.name)); assert.deepEqual(r.prompt.results.rows.find((row) => row.prize).item, publicView(item));
   r.openContainer(c, st); assert.equal(r.searched, 1); assert.equal(st.items.find((i) => i.uid === st.prize), item);

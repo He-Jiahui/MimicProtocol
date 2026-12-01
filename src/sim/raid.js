@@ -1,3 +1,4 @@
+import { itemColour } from './items.js';
 import { startApproach, updateApproach, finishApproach } from './first-deployment.js';
 import { planMainline, beginMainline, updateMainline, updateFieldNotes, MAINLINE } from './mainline.js';
 import { initCabins, cabinOffer, setCabinPose, updateCabinPose } from './parked-cabin.js';
@@ -166,7 +167,7 @@ export class Raid {
     this.fieldX0 = 0; this.fieldZ0 = 0;
     this.scanFx = null; this.boss = null; this.bossArena = null; this.choice = null; this.prompt = null; this.markers = null;
     this.interactKey = null; this.interactRef = null; this.interactOffer = null; this.interactT = 0; this.interactNeed = 0;
-    this.confirmKey = null; this.confirmT = 0; this.interactDown = this.interactArmed = this.interactHold = false; this.focusOffer = null;
+    this.confirmKey = null; this.confirmT = 0; this.interactDown = this.interactHold = false; this.focusOffer = null;
     this.groups = {};
     this.over = false; this.result = null;
     this.noLethal = mode === 'tutorial' || mode === 'hub';
@@ -620,7 +621,7 @@ export class Raid {
     for (const { item, at } of moves) item.at = at;
     for (const { item, at } of fit) {
       item.at = { ...at }; this.player.inv.push(item);
-      if (item.kind !== 'med') this.emit({ t: 'loot', item: publicView(item), col: item.kind === 'gear' ? RARITY[item.rarity].css : '#cfd8e0' });
+      if (item.kind !== 'med') this.emit({ t: 'loot', item: publicView(item), slot: item.slot, col: itemColour(item) });
     }
     this.reweigh();
     return fit;
@@ -637,7 +638,9 @@ export class Raid {
   // Harm that goes straight to health: no barrier, no reduction, no clean dodge.
   drain(amount) {
     const p = this.player;
-    if (p.dead || p.invuln || this.over || amount <= 0) return;
+    if (p.dead || this.over || amount <= 0) return;
+    if (this.driving) { damageCar(this, this.driving, amount); return; }
+    if (p.invuln) return;
     if (this.noLethal) amount = Math.min(amount, Math.max(0, p.hp - 1));
     this.hits++;
     p.hp -= amount;
@@ -2870,7 +2873,7 @@ export class Raid {
     // `want` is the best public worth that does not fit: a reason to make room.
     const want = P.plan.filter((e) => !e.at).reduce((a, e) => Math.max(a, worth(e.item)), 0);
     const results = container && { name: CONTAINER_KINDS[container.kind]?.name || 'Search results',
-      rows: P.plan.map(({ item, at }) => ({ item: publicView(item), prize: item.uid === st.prize, fits: !!at })) };
+      rows: P.plan.map(({ item, at }) => ({ item: publicView(item), slot: item.slot, prize: item.uid === st.prize, fits: !!at })) };
     return { results, key, type: 'take', st, need: 0.35, label, ok: n > 0, items, pickup, want };
   }
   // Keep valid addresses in a replacement pack; try the same exact repack before spilling.

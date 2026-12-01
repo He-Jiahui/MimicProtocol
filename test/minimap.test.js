@@ -373,3 +373,11 @@ test('two named places at the same entrance have distinct selectable markers aft
     assert.equal(pickSite(r, map.fullSites, m.px, m.py, 3, () => assert.fail('missed a landmark')).target.key, m.key);
   }
 });
+
+test('clearing the walking guide keeps the marked lesson visible without revealing the second device', () => {
+  const r = new Raid({ world: ward, mainline: 'siren' }), map = new Minimap(r.world), m = r.mainline;
+  setRoute(r, null); map.drawFull(recorder(), 640, r);
+  assert.deepEqual(map.fullSites.filter(s => s.kind === 'event').map(s => s.id), [m.lesson.id]);
+  map.hiddenMarkers.add('objective'); map.drawFull(recorder(), 640, r);
+  assert.ok(!map.fullSites.some(s => s.kind === 'event'));
+});

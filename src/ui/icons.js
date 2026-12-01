@@ -47,11 +47,11 @@ const salvageArt = {
   'Sensor Array': 'sensor', 'Sensor Probe': 'sensor', 'Ration Pack': 'ration', 'Sealed Data Case': 'data_case',
   'Corporate Ledger': 'ledger', 'Intel Shard': 'intel_shard', 'Dispatch Radio': 'radio',
 };
-export function itemArt(it) {
+export function itemArt(it, slot = it?.slot) {
   if (!it) return 'salvage';
-  if (it.kind === 'gear') return it.slot && cells['slot_' + it.slot] ? 'slot_' + it.slot : 'sealed';
+  if (it.kind === 'gear') return slot && cells['slot_' + slot] ? 'slot_' + slot : 'sealed';
   if (it.kind === 'pack') return 'pack';
-  if (it.kind === 'drone') return !it.unid && cells['drone_' + it.drone] ? 'drone_' + it.drone : 'drone_case';
+  if (it.kind === 'drone') return cells['drone_' + it.drone] ? 'drone_' + it.drone : 'drone_case';
   if (it.kind === 'med') return 'medkit';
   if (it.kind === 'resource') return it.resource === 'core' ? 'boss_core' : 'sample_vial';
   return salvageArt[it.name] || 'salvage';

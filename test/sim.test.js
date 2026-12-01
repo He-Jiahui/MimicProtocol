@@ -971,7 +971,9 @@ test('doors: a locked door needs its key, which says which door it fits', () => 
   raid.openContainer(c, raid.cont[c.id]);
   assert.ok(raid.keys.has(d.id));
   assert.ok(shown(raid, new RegExp(`Key found: it fits the \\w+ door of the \\w+ in ${d.ref}`)), 'the key names its door');
-  run(raid, 1.2, { ...idle, interact: true });
+  stepRaid(raid, DT, { ...idle, interact: true });
+  assert.equal(raid.doors[d.id].state, 'locked', 'finding the key does not reuse a blocked press');
+  stepRaid(raid, DT, idle); stepRaid(raid, DT, { ...idle, interact: true });
   assert.equal(raid.doors[d.id].state, 'open');
   assert.equal(raid.doors[d.id].by, 'key');
 });

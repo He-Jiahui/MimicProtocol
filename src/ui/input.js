@@ -44,7 +44,7 @@ export class Input {
     });
     addEventListener('keyup', (e) => { this.keys.delete(e.code); });
     const interrupt = () => {
-      this.keys.clear(); this.endFrame(); this.mouse.l = this.mouse.r = false;
+      this.usePending = false; this.keys.clear(); this.endFrame(); this.mouse.l = this.mouse.r = false;
       this.touch.reset(); this.onInterrupt?.();
     };
     addEventListener('blur', interrupt);
@@ -120,6 +120,10 @@ export class Input {
     this.padHeld?.clear();
     this.padBlock ??= new Set();
     for (const b of frame?.held || []) this.padBlock.add(b);
+  }
+  consumedStep() {
+    this.touch.consumed();
+    this.usePending = this.sim.interactPressed = false;
   }
   endFrame() { this.pressed.clear(); this.wheel = 0; this.dyaw = 0; this.dpitch = 0; }
 
@@ -207,6 +211,9 @@ export class Input {
     s.dodge = k.has('ShiftLeft') || k.has('ShiftRight');
     s.ult = k.has('KeyR'); s.scan = k.has('KeyC'); s.interact = k.has('KeyE'); s.quick1 = k.has('Digit1');
     for (const action of ['m1', 'm2', 'dodge', 'ult', 'scan', 'interact', 'quick1']) s[action] ||= this.touch.active(action);
+    // Keep a short Use tap across render-only frames, but never through a modal.
+    this.usePending = !this.touch.blocked && !!(this.usePending || this.pressed?.has('KeyE') || this.touch.taps?.has('interact'));
+    s.interactPressed = this.usePending;
     if (!s.ult) this.releaseUlt = false;
     else if (raid.driving || this.releaseUlt) { this.releaseUlt = true; s.ult = false; }
     // The look stick doubles as Fire on foot. Dismounting while looking must not shoot

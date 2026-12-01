@@ -100,17 +100,21 @@ function lairTarget(raid, poi) {
   const g = gatePoint(raid, poi);
   return { kind: 'boss', id: poi.id, x: g.x, z: g.z, reach: 2.5, label: message('{name} (lair gate)', { name: message(poi.name) }) };
 }
+function exitTarget(raid, q) {
+  return { kind: 'extract', id: q.id, key: `extract:${q.id}`, x: q.x, z: q.z, reach: Math.max(2, (q.r || 6) - 1.5), label: extractLabel(raid, q) };
+}
 // Everything the operator knows of and could be led to, nearest first.
 export function routeTargets(raid) {
   const w = raid.world, p = raid.player, out = [], seen = raid.surveyed || new Set();
   if (raid.approach) {
     const a = raid.approach;
-    return a.step === 'contact' ? [{kind:'training', id:'contact', key:'training:contact', ...a.at, reach:5, label:'Street contact'}]
-      : [{kind:'terminal', id:a.terminal.id, key:`terminal:${a.terminal.id}`, x:a.terminal.x, z:a.terminal.z, reach:2, label:'Intel Terminal'}];
+    if (a.step === 'contact') return [{kind:'training', id:'contact', key:'training:contact', ...a.at, reach:5, label:'Street contact'}];
+    out.push({kind:'terminal', id:a.terminal.id, key:`terminal:${a.terminal.id}`, x:a.terminal.x, z:a.terminal.z, reach:2, label:'Intel Terminal'});
+    return out.concat(w.extractions.filter(q => q && raid.poi[q.id].known).map(q => exitTarget(raid, q)));
   }
   for (const poi of w.pois) {
     const st = raid.poi[poi.id], ref = w.refAt(poi.x, poi.z);
-    if (poi.type === 'extract' && st.known) out.push({ kind: 'extract', id: poi.id, x: poi.x, z: poi.z, reach: Math.max(2, (poi.r || 6) - 1.5), label: extractLabel(raid, poi) });
+    if (poi.type === 'extract' && st.known) out.push(exitTarget(raid, poi));
     else if (poi.type === 'passage') out.push({ kind: 'passage', id: poi.id, x: poi.x, z: poi.z, reach: 1.8, label: message('{gate} to {district}', { gate: message(poi.name), district: message(DISTRICTS[w.nextDistrict].name) }) });
     else if (poi.type === 'boss') { const gate = lairTarget(raid, poi); if (gate) out.push(gate); }
     else if (poi.type === 'broker' && st.known) out.push({ kind: 'broker', id: poi.id, x: poi.x, z: poi.z, reach: 2.6, label: message('{name}, {ref}', { name: message(poi.name), ref }) });

@@ -56,20 +56,17 @@ function tickWait(raid, it, dt) {
 
 export function updateInteraction(raid, dt, input) {
   const p = raid.player, down = !!(input && input.interact);
-  if (down && !raid.interactDown) raid.interactArmed = true;
-  if (!down) raid.interactArmed = false;
-  raid.interactDown = down;
+  const pressed = input?.interactPressed ?? (down && !raid.interactDown);
+  raid.interactHold = raid.interactDown = down;
   raid.holding = false;
-  if (p.dead || p.hidden) { raid.prompt = null; raid.interactHold = down && !raid.interactArmed; return; }
+  if (p.dead || p.hidden) { raid.prompt = null; return; }
   const best = raid.findInteract(), found = raid.focusOffer;
-  const spend = () => { const had = raid.interactArmed; raid.interactArmed = false; return had; };
   let shown = best, live = false, done = null;
   // The running wait keeps the prompt while it is in reach and allowed.
   if (raid.interactKey) {
     live = !!found && found.ok !== false;
     if (live) {
       shown = found;
-      spend();   // a press on a running wait is spent on it, not saved for the next target
       tickWait(raid, found, dt);
       if (raid.interactT >= found.need) done = found;
     } else {
@@ -80,9 +77,8 @@ export function updateInteraction(raid, dt, input) {
   if (shown?.signature !== raid.pendingPackSwap) raid.pendingPackSwap = null;
   if (raid.confirmKey && (!shown || raid.confirmKey !== shown.key || shown.ok === false)) raid.confirmKey = null;
   if (raid.confirmKey && (raid.confirmT -= dt) <= 0) raid.confirmKey = null;
-  if (shown && !live && shown.ok !== false && raid.interactArmed) {
+  if (shown && !live && shown.ok !== false && pressed) {
     const mode = interactMode(shown);
-    spend();
     if (mode === 'instant') done = shown;
     else if (mode === 'wait') {
       startWait(raid, shown);
@@ -98,7 +94,6 @@ export function updateInteraction(raid, dt, input) {
     if (raid.interactKey === done.key) dropWait(raid);
     raid.completeInteract(done);
   }
-  raid.interactHold = down && !raid.interactArmed;
 }
 
 // What the HUD draws for an offer: its mode, and how far a wait or a confirmation stands.

@@ -26,7 +26,6 @@ export function questSummary(raid, touch) {
 // Follow controls use keys from the visible list. Unlocated contracts keep their
 // progress row, but never guess a site or re-enable a marker the operator hid.
 export function mapQuestHTML(raid, touch, sites = [...routeTargets(raid), ...[commTarget(raid)].filter(Boolean)]) {
-  if (raid.approach) return questSummary(raid, touch).objective;
   const cur = raid.route?.target?.key;
   const row = (name, detail, site, done = false) => {
     const body = `<strong>${t(name)}</strong><small>${detail}</small>`;
@@ -34,6 +33,11 @@ export function mapQuestHTML(raid, touch, sites = [...routeTargets(raid), ...[co
       : `<div class="questRow${done ? ' done' : ''}">${body}</div>`;
   };
   const heading = key => `<h4>${t(key)}</h4>`, sections = [];
+  if (raid.approach) {
+    const { title, objective } = questSummary(raid, touch);
+    const site = sites.find(s => s.kind === (raid.approach.step === 'contact' ? 'training' : 'terminal'));
+    return heading(title) + row(objective, '', site);
+  }
   const m = raid.mainline;
   if (m?.gating) {
     const { title, objective, contracts } = questSummary(raid, touch);

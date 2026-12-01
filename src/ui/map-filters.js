@@ -14,10 +14,11 @@ const defaults = new Set(['objective', 'extract']);
 export const defaultHiddenMarkers = () => new Set(Object.keys(types).filter(key => !defaults.has(key)));
 export const markerVisible = (kind, hidden) => Object.hasOwn(types, group[kind] || kind) && !hidden.has(group[kind] || kind);
 
-// A followed site or the designated clearance terminal is one objective, not its entire category.
+// Following a site or marking a lesson never reveals the rest of its category.
 export function siteVisible(site, hidden, raid) {
-  const objective = (site.key && site.key === raid.route?.target?.key) || (site.kind === 'terminal' &&
-    (site.id === raid.approach?.terminal?.id || (!raid.extractUnlocked && site.id === raid.world.dispatch?.id)));
+  const objective = (site.key && site.key === raid.route?.target?.key) ||
+    (site.kind === 'event' && raid.mainline?.step === 'lesson' && site.id === raid.mainline.lesson?.id) ||
+    (site.kind === 'terminal' && (site.id === raid.approach?.terminal?.id || (!raid.extractUnlocked && site.id === raid.world.dispatch?.id)));
   return markerVisible(site.kind, hidden) || (objective && markerVisible('objective', hidden));
 }
 export const filterHTML = hidden => Object.entries(types).map(([key, label]) =>

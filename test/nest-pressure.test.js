@@ -36,7 +36,7 @@ test('Backtrace stacks once per field job, marked contract and collected prize; 
   const fresh = raid(); fresh.pressT = 539; assert.equal(lateStreet(fresh), false); fresh.pressT++; assert.equal(lateStreet(fresh), true);
 });
 test('a flat van battery fails the assignment; a separately completed dispatch contract still opens Shelter', () => {
-  const r = raid(), j = jobOf(r, 'van'); at(r, { x: j.x - j.dz * 2.6, z: j.z + j.dx * 2.6 }); run(r, 1.3, { interact: true });
+  const r = raid(), j = jobOf(r, 'van'); at(r, { x: j.x - j.dz * 2.6, z: j.z + j.dx * 2.6 }); run(r, 0.3); press(r);
   assert.equal(j.state, 'active'); j.t = JOB.VAN_LIMIT - dt; run(r, 0.2);
   assert.equal(j.state, 'failed'); assert.equal(j.stars, 0); assert.equal(exitInfo(r, city.extractions[0]).open, false);
   r.progress('intel'); assert.equal(exitInfo(r, city.extractions[0]).open, true);

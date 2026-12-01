@@ -439,3 +439,13 @@ test('a live marker selects the packed cinder cell in flight and the impact samp
   const cards = q.frame();
   assert.equal(cards(CAST.globule).length, 0); assert.ok(cards(FX.flash).length);
 });
+
+test('Offset Break draws a friendly warning at the marked footprint until detonation', () => {
+  const q = room('surveyor'), e = q.r.spawnEnemy('dummy', 104, 103, { state: 'static' });
+  e.st.offsetMark = true; q.p.readerMarks = [e]; q.cast('m2');
+  e.x += 6; q.r.updateAreas(0.49);
+  const rim = q.frame()(RANGE_RIM).find(c => c[0] === 104 && c[2] === 103);
+  assert.ok(rim && rim[3] === 10 && rim[5] > 5 * rim[4]);
+  q.r.updateAreas(0.01); assert.ok(q.r.events.some(e => e.t === 'explode' && e.x === 104 && e.r === 10));
+  assert.equal(q.frame()(RANGE_RIM).length, 0);
+});

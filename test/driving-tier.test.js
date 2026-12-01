@@ -219,10 +219,10 @@ test('driving: a shot detonates a weakened car immediately and hits every nearby
   assert.equal(r.events.filter(e => e.t === 'explode').length, 1);
 });
 
-test('driving: a fatal bumper impact empties the seat on legal ground and hurts the driver', () => {
+test('driving: a fatal bumper impact empties the seat on legal ground without passing the hit to the driver', () => {
   const r = junction(0, 50.5, 50.5, true), v = r.driving, p = r.player, hp = p.hp;
   v.hp = 1; v.speed = 16; drive(r, 0.55, { throttle: 1 });
-  assert.equal(r.driving, null); assert.equal(v.hp, 0); assert.ok(p.hp < hp);
+  assert.equal(r.driving, null); assert.equal(v.hp, 0); assert.equal(p.hp, hp);
   assert.deepEqual([p.x, p.z], [v.x, v.z]); assert.ok(r.world.circleFree(p.x, p.z, p.r));
 });
 
@@ -494,4 +494,15 @@ test('autodrive: takes a bend around a wall that blocks the straight line to the
   for (let i = 0; i < 900 && v.autodrive; i++) r.updatePlayer(dt, {});
   assert.ok(Math.hypot(v.x-82, v.z-77) <= 1.1, `stopped at ${v.x},${v.z}`);
   assert.ok(!v.autodrive && v.speed === 0);
+});
+
+test('an existing drain hits the occupied hull and a chain explosion cannot hit the ejected driver twice', () => {
+  const r = junction(0, 50.5, 50.5, true), v = r.driving, other = r.cars[1];
+  const hp = r.player.hp;
+  r.envenom(); r.updatePlayer(0.2, {});
+  assert.ok(v.hp < 1000); assert.equal(r.player.hp, hp);
+  drive(r, .8, { throttle: 1 }); drive(r, .1, { throttle: 1 });
+  v.hp = other.hp = 1; damageCar(r, v, 1);
+  assert.deepEqual([v.hp, other.hp, r.driving, r.player.hp], [0, 0, null, hp]);
+  r.drain(1); assert.equal(r.player.hp, hp - 1, 'later hits reach the operator on foot');
 });

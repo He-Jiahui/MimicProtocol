@@ -293,7 +293,7 @@ test('ordinary extracts refuse a full hold until the marked terminal is hacked; 
   for (const q of w.extractions) assert.equal(exitInfo(r, q).open, false);
   place(r, ex, 0, 1); run(r, EXTRACT_TIME + 1, hold);
   assert.equal(r.over, false); assert.equal(r.prompt.ok, false); assert.equal(r.prompt.progress, 0); assert.match(t(r.prompt.label), /hack an Intel Terminal/);
-  place(r, w.dispatch, 0, 1.6); run(r, 8.2, hold);
+  place(r, w.dispatch, 0, 1.6); run(r, dt); run(r, dt, hold); run(r, 8.2);
   assert.ok(r.extractUnlocked && r.intel === 1); assert.ok(r.poi[ex.id].known);
   assert.equal(exitInfo(r, w.extractions[1]).open, false, 'the boat still needs its relay');
   place(r, ex); run(r, dt); run(r, EXTRACT_TIME - 1, hold); assert.ok(!r.over && r.prompt.progress > 0.7);

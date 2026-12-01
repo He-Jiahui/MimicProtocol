@@ -76,3 +76,15 @@ test('a sold Annex case does not become replenishable by replay even during the 
     applyRaidResult(p,r.result); assert.deepEqual(p,before);
   }
 });
+
+test('the first hack links only disclosed exits and its quest row can restore the guide', async () => {
+  const { knownSites, visibleLinks } = await import('../src/ui/map-sites.js');
+  const { mapQuestHTML } = await import('../src/ui/map-quests.js');
+  const r = new Raid({ world: district, firstDeployment: true }), a = r.approach;
+  at(r,a.at); r.doScan(); stepRaid(r,1/60);
+  const sites = knownSites(r), key = `terminal:${a.terminal.id}`;
+  assert.ok(mapQuestHTML(r).includes(`data-site="${key}"`));
+  assert.deepEqual(visibleLinks(r,sites).filter(([s,,label]) => s.key === key && label === 'Hack for clearance').map(([,e]) => e.id),
+    district.extractions.filter(q => q && r.poi[q.id].known).map(q => q.id));
+  assert.ok(sites.some(s => s.kind === 'extract'));
+});
