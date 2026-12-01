@@ -2711,7 +2711,8 @@ export class Scene {
     this.frame.eye = { context, lit, k: eye.k, dazzle: eye.dazzle };
     post[0] = N.bloom * (this.opts.bloom ?? 1) * eye.bloom(); post[1] = 1.15; post[2] = this.damageFlash + low; post[3] = t;
     this.hitPulse = Math.max(0, this.hitPulse - dt * 5);
-    post[4] = eye.exposure(N.exposure); post[5] = 0.012 + this.hitPulse * 0.05; post[6] = this.healFlash; post[7] = sf && sf.t < 1 ? (1 - sf.t) * 0.18 : 0;
+    // Chromatic aberration: a hint at rest (it split thin bright glazing bars at 0.012), more on a hit.
+    post[4] = eye.exposure(N.exposure); post[5] = 0.006 + this.hitPulse * 0.05; post[6] = this.healFlash; post[7] = sf && sf.t < 1 ? (1 - sf.t) * 0.18 : 0;
     // Depth of field: focus on the operator from above, on the aim point over the shoulder.
     const fd = c.free ? Math.hypot(c.ex - p.x, c.ey - 1.2 - pY, c.ez - p.z) : c.shoulder ? Math.max(8, Math.hypot(c.ex - input.aimX, c.ey - (Number.isFinite(input.aimY) ? input.aimY : 1.2 + this.gy(input.aimX, input.aimZ)), c.ez - input.aimZ)) : Math.hypot(c.ex - fx, c.ey - 1 - this.py, c.ez - fz);
     post[8] = fd; post[9] = this.opts.dof ? (c.free ? 1.6 : c.shoulder ? 0.55 + (input.aimHeld ? 0.5 : 0) : 0.5) : 0; post[10] = 0.35; post[11] = this.hitPulse;
