@@ -3,13 +3,14 @@
 // hollow at its southern end and walks north, uphill, to an old fire-watch pad on its shoulder.
 // Pure data, like the generator.
 //
-// The ground, the climb, the anchors every prologue system stands on, and a flat box for each solid
-// piece (PR-F1's greybox), so the flow can run before the art. Since PR-F3 (John t395u, t396u) the
+// The ground, the climb, and the anchors every prologue system stands on. Since PR-F3 (John t395u, t396u) the
 // hill is one rolling wooded slope rather than ramps and terraces: the floor map climbs a quarter
 // metre at a time and w.terrain holds the smooth ground the renderer draws (src/sim/terrain.js);
 // the forest is planted round the route (src/sim/prologue-forest.js); the trail, the rock and the
 // pad have ground classes of their own; and openMistGate / breakBoulder open the route on a raid.
-// Lights and the final props (PR-F4) come later and do not move an anchor.
+// The set pieces of 7.6 replace PR-F1's greybox boxes (PR-F4: src/sim/prologue-props.js for what
+// never moves, src/render/prologue-props.js for what an event changes, and the scene's lights);
+// they stand round the anchors and move none of them.
 //
 // Coordinates as everywhere: +x east, +z south, so north is toward smaller z. Rectangles are
 // [x0, z0, x1, z1] in cells, half open.
@@ -29,12 +30,13 @@
 //   asks it where a body can ever stand.
 
 import { Rng } from '../core/rng.js';
-import { MAT, SHAPE, SUB, SURF, boxMM, cyl, primR } from './emit.js';
+import { MAT, SHAPE, SUB, SURF, cyl, primR } from './emit.js';
 import { valueNoise } from '../core/math.js';
 import { boxBlur, cornerHeights, distanceTo } from './terrain.js';
 import { generateWorld } from './world.js';
 import { prologueLook } from './look-profile.js';
 import { plantForest } from './prologue-forest.js';
+import { BOULDER_BLAST, dressSetPieces } from './prologue-props.js';
 
 export const PROLOGUE_SEED = 20261201;
 const SHEET_BLOCKS = 3;                   // 300 m a side
@@ -78,9 +80,8 @@ const ARMORY = { x: 150, z: 268, walls: [[144, 266, 156, 267], [144, 269, 156, 2
 // The tail section: the cone with its fin to the north-east of the anchor, the engine to its south-west.
 const TAIL = { x: 186, z: 116, cone: [187, 113, 192, 116], fin: [189, 114.3, 191.5, 114.7], engine: [182, 117, 185, 119] };
 const CABINS = { west: { x: 88, z: 200 }, east: { x: 224, z: 206 } };   // open ground, in mist, never reached
-// The three trail posts (W1 to W3), each a plain stake the waypoint ring stands round (7.11).
+// The three trail posts (W1 to W3), each a post the waypoint ring stands round (7.11; PR-F4).
 const WAYPOINTS = [[144, 240], [157, 222], [150, 204]];
-const POST = { h: 1.25, r: 0.06, col: [0.2, 0.17, 0.13], band: [0.42, 0.45, 0.47] };
 
 // ---- Mist gates (7.10): where each bank stands, and how long it takes to go ----
 const GATES = {
@@ -90,8 +91,7 @@ const GATES = {
   G4: { fade: 3, rects: [PAD_PATH, [LZ.x - SHOULDER, LZ.z - SHOULDER, LZ.x + SHOULDER, LZ.z + SHOULDER]] },
 };
 
-const ROCK = [0.21, 0.21, 0.22], STONE = [[0.2, 0.2, 0.2], [0.17, 0.175, 0.18], [0.23, 0.22, 0.21]], HULL = [0.2, 0.22, 0.25], BARK = [0.19, 0.15, 0.11], CASE = [0.14, 0.27, 0.32], CAP = [0.07, 0.07, 0.08];
-const CUT_AWAY = 2.58;                    // the tactical view slices static geometry above this
+const STONE = [[0.2, 0.2, 0.2], [0.17, 0.175, 0.18], [0.23, 0.22, 0.21]], CAP = [0.07, 0.07, 0.08];
 
 // Distance from a point to the trail's centre line.
 function offTrail(x, z) {
@@ -223,14 +223,6 @@ function dressRock(w, rng) {
   }
 }
 
-// A greybox solid standing on the ground under its middle. One taller than the cut-away gets a
-// cap inside it, so the tactical view shows a sliced block and not an open shell.
-function solid(w, [x0, z0, x1, z1], h, col, sub, lift = 0) {
-  const y = w.floorAt((x0 + x1) / 2, (z0 + z1) / 2) + lift;
-  boxMM(w, x0, z0, x1, z1, y, y + h, MAT.PLAIN, col, 0, sub);
-  if (!lift && h > CUT_AWAY) boxMM(w, x0 + 0.03, z0 + 0.03, x1 - 0.03, z1 - 0.03, y, y + CUT_AWAY, MAT.PLAIN, CAP, 0, SUB.CAP);
-}
-
 // The generator hands over its World class and its finalize pass, as it hands buildHub addPoi.
 // Called with a seed alone, this goes through generateWorld, so either call gives the same world.
 export function generatePrologue(seed = PROLOGUE_SEED, host = null) {
@@ -254,15 +246,8 @@ export function generatePrologue(seed = PROLOGUE_SEED, host = null) {
   // Solid pieces that never move: the armory's hull, the tail section, the two far cabins.
   for (const r of ARMORY.walls) w.fillRect(...r, 1);
   w.fillRect(...ARMORY.hatch, 0);
-  const [hx0, hz0, hx1, hz1] = ARMORY.hull, [ax0, , ax1] = ARMORY.hatch;
-  solid(w, [hx0, hz0, ax0, ARMORY.walls[0][3]], ARMORY.h, HULL, SUB.METAL);
-  solid(w, [ax1, hz0, hx1, ARMORY.walls[0][3]], ARMORY.h, HULL, SUB.METAL);
-  solid(w, [hx0, ARMORY.walls[1][1], hx1, hz1], ARMORY.h, HULL, SUB.METAL);
   for (const r of [TAIL.cone, TAIL.engine]) w.fillRect(...r, 1);
-  solid(w, [TAIL.cone[0], TAIL.cone[1] + 0.2, TAIL.cone[2] - 0.5, TAIL.cone[3] - 0.2], 2.4, HULL, SUB.METAL);
-  solid(w, TAIL.fin, 2.6, HULL, SUB.METAL, 2.4);                                  // the fin's tip stands 5 m up
-  solid(w, [TAIL.engine[0] + 0.2, TAIL.engine[1] + 0.2, TAIL.engine[2] - 0.2, TAIL.engine[3] - 0.2], 1.6, HULL, SUB.METAL);
-  for (const c of Object.values(CABINS)) solid(w, [c.x - 4.5, c.z - 1.7, c.x + 4.5, c.z + 1.7], 3.7, HULL, SUB.METAL, -0.5);
+  // Their shapes are PR-F4's set pieces (prologue-props.js), laid on these cells below.
 
   // The pieces a script moves or passes: record the cells each holds before closing any.
   const held = (rects) => {
@@ -278,25 +263,13 @@ export function generatePrologue(seed = PROLOGUE_SEED, host = null) {
   // The fallen tree: the trunk across the trail on its two rock shoulders, 1.1 m clear of the
   // ground, and a block under it on either side of the gap.
   const gap = { x: TREE.x, z: TREE.z, w: TREE.gap.w, h: TREE.gap.h, x0: TREE.x - TREE.gap.w / 2, z0: TREE.rect[1], x1: TREE.x + TREE.gap.w / 2, z1: TREE.rect[3] };
-  const tz0 = TREE.z - TREE.thick / 2, tz1 = TREE.z + TREE.thick / 2;
-  solid(w, [TREE.x - TREE.long / 2, tz0, TREE.x + TREE.long / 2, tz1], TREE.thick, BARK, SUB.BARK, gap.h);
-  solid(w, [SHOULDERS[0][2], tz0, gap.x0, tz1], gap.h, ROCK, SUB.STONE);
-  solid(w, [gap.x1, tz0, SHOULDERS[1][0], tz1], gap.h, ROCK, SUB.STONE);
-  // The boulder in the mouth of the cut; the case on the trail and the flat rock beside it,
-  // neither of which stops a step; the pad.
-  solid(w, BOULDER.rect, BOULDER.h, ROCK, SUB.STONE);
-  solid(w, [149.65, 188.8, 150.35, 189.2], 0.35, CASE, SUB.METAL);
-  solid(w, [152.2, 187.4, 153.8, 188.6], 0.12, ROCK, SUB.STONE);
-  // The pad itself is ground (SURF.PAD, old concrete) with four studs in its rim, set below.
+  // The trunk, the stones under it, the boulder, the case and the flat rock are PR-F4's set pieces
+  // (prologue-props.js; the boulder and the case are drawn by render/prologue-props.js). The pad
+  // itself is ground (SURF.PAD, old concrete) with four studs in its rim, set below.
 
   // Rock where the hill breaks through: the cut's two walls and the ledges under the trunk's ends.
   dressRock(w, rng.fork('rock'));
-  // A post at each trail waypoint for its ring to stand on (7.11), and four studs in the pad's rim.
-  for (const [x, z] of WAYPOINTS) {
-    const y = w.floorAt(x, z);
-    cyl(w, x, y, y + POST.h, z, POST.r, MAT.PLAIN, POST.col, 0, SUB.TIMBER);
-    cyl(w, x, y + POST.h - 0.16, y + POST.h - 0.06, z, POST.r + 0.012, MAT.PLAIN, POST.band, 0, SUB.METAL);
-  }
+  // Four studs in the pad's rim (7.11). The trail posts the waypoint rings stand on are PR-F4's.
   for (const [x, z] of padStuds()) cyl(w, x, w.floorAt(x, z) + 0.035, w.floorAt(x, z) + 0.075, z, 0.16, MAT.PLAIN, CAP, 0, SUB.METAL);
 
   // Anchors (7.3) under the names of 2.3, each with the floor it stands on.
@@ -324,6 +297,8 @@ export function generatePrologue(seed = PROLOGUE_SEED, host = null) {
     wrecks: { armory: at(ARMORY.x, ARMORY.z), tail: at(TAIL.x, TAIL.z), west: at(CABINS.west.x, CABINS.west.z), east: at(CABINS.east.x, CABINS.east.z) },
     gates,
   };
+  // The set pieces of 7.6 that never move (PR-F4): wrecks, trunk, posts, remains, pad paint, lookout.
+  dressSetPieces(w, rng.fork('props'));
 
   // The forest (7.4 Trees, 7.10's first layer): planted on the blocked ground round the route.
   w.forest = plantForest(w, walk, near, rng.fork('forest'));
@@ -372,7 +347,11 @@ export function mistGateFade(raid, id) {
 export function breakBoulder(raid) {
   if (raid.boulderBroken) return false;
   raid.boulderBroken = true;
-  for (const i of raid.world.prologueData.boulder.cells) raid.world.grid[i] = 0;
+  const B = raid.world.prologueData.boulder;
+  for (const i of B.cells) raid.world.grid[i] = 0;
   raid.emit({ t: 'prologue', what: 'boulder' });
+  // P-S1 (3.14): the break is an explosion with a 0.35 shake, above the floor so it leaves no
+  // scorch; render/prologue-props.js throws the seven pieces against the cut's walls (PR-F4).
+  raid.emit({ t: 'explode', x: B.x, z: B.z, y: B.y + BOULDER_BLAST.lift, r: BOULDER_BLAST.r, col: BOULDER_BLAST.col, shake: BOULDER_BLAST.shake });
   return true;
 }

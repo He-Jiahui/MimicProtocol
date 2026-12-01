@@ -335,34 +335,51 @@ test('prologue sheet: the hillside rolls instead of stepping, and the drawn grou
   assert.deepEqual(w.planes, []);
 });
 
-test('prologue sheet: a greybox solid stands at each set piece', () => {
-  // Static instances whose box (or disc) holds a point: centre and size are the first floats.
+test('prologue sheet: a set piece stands at each anchor (PR-F4 replaced the greybox)', () => {
+  // Static instances whose shape holds a point, each turned by its own quaternion: a box by its
+  // three half sizes, a cylinder or sphere by its radius across and its half height.
   const holding = (shape, x, y, z) => {
     const d = w.shapes[shape].data;
     let n = 0;
-    for (let o = 0; o < d.length; o += INST_FLOATS) if (Math.abs(x - d[o]) <= d[o + 4] / 2 && Math.abs(y - d[o + 1]) <= d[o + 5] / 2 && Math.abs(z - d[o + 2]) <= d[o + 6] / 2) n++;
+    for (let o = 0; o < d.length; o += INST_FLOATS) {
+      const [qx, qy, qz, qw] = [-d[o + 8], -d[o + 9], -d[o + 10], d[o + 11]], v = [x - d[o], y - d[o + 1], z - d[o + 2]];
+      const t = [2 * (qy * v[2] - qz * v[1]), 2 * (qz * v[0] - qx * v[2]), 2 * (qx * v[1] - qy * v[0])];
+      const l = [v[0] + qw * t[0] + (qy * t[2] - qz * t[1]), v[1] + qw * t[1] + (qz * t[0] - qx * t[2]), v[2] + qw * t[2] + (qx * t[1] - qy * t[0])];
+      const [hx, hy, hz] = [d[o + 4] / 2, d[o + 5] / 2, d[o + 6] / 2];
+      const inside = shape === SHAPE.BOX ? Math.abs(l[0]) <= hx && Math.abs(l[1]) <= hy && Math.abs(l[2]) <= hz
+        : shape === SHAPE.SPHERE ? (l[0] / hx) ** 2 + (l[1] / hy) ** 2 + (l[2] / hz) ** 2 <= 1
+        : (l[0] / hx) ** 2 + (l[2] / hz) ** 2 <= 1 && Math.abs(l[1]) <= hy;
+      if (inside) n++;
+    }
     return n;
   };
+  const any = (x, y, z) => holding(SHAPE.BOX, x, y, z) + holding(SHAPE.CYL, x, y, z) + holding(SHAPE.SPHERE, x, y, z);
   const T = D.tree, G = T.gap;
-  assert.ok(holding(SHAPE.BOX, T.x, T.y + G.h + 0.4, T.z) >= 1, 'the trunk over the gap');
-  assert.ok(holding(SHAPE.BOX, T.x0, T.y + G.h + 0.4, T.z) >= 1 && holding(SHAPE.BOX, T.x1, T.y + G.h + 0.4, T.z) >= 1, 'the trunk from x 145 to 155');
+  assert.ok(holding(SHAPE.CYL, T.x, T.y + G.h + 0.4, T.z) >= 1, 'the trunk over the gap');
+  assert.ok(holding(SHAPE.CYL, T.x0, T.y + G.h + 0.4, T.z) >= 1 && holding(SHAPE.CYL, T.x1, T.y + G.h + 0.4, T.z) >= 1, 'the trunk from x 145 to 155');
   // Under the trunk only the gap is open: 1.4 m wide, 1.1 m high.
-  const under = (x) => holding(SHAPE.BOX, x, T.y + 0.6, T.z);
+  const under = (x) => any(x, T.y + 0.6, T.z);
   assert.equal(under(G.x0 + 0.05), 0);
   assert.equal(under(G.x1 - 0.05), 0);
-  assert.equal(holding(SHAPE.BOX, T.x, T.y + G.h - 0.05, T.z), 0);
+  assert.equal(any(T.x, T.y + G.h - 0.05, T.z), 0);
   assert.ok(under(G.x0 - 0.05) >= 1 && under(G.x1 + 0.05) >= 1);
-  assert.ok(holding(SHAPE.BOX, D.boulder.x, D.boulder.y + 1.5, D.boulder.z) >= 1, 'the boulder');
-  assert.ok(holding(SHAPE.BOX, D.box.x, D.box.y + 0.2, D.box.z) >= 1, 'the case');
+  // The boulder, the case, the tail's fin and the teammates change with the story: they are drawn
+  // each frame (render/prologue-props.js; test/prologue-props.test.js).
   assert.ok(holding(SHAPE.BOX, D.signal.x, D.signal.y + 0.05, D.signal.z) >= 1, 'the signal rock');
-  assert.ok(holding(SHAPE.BOX, 146, 1, 266.5) >= 1 && holding(SHAPE.BOX, 150, 1, 269.5) >= 1, 'the armory hull');
-  assert.equal(holding(SHAPE.BOX, 150, 1, 266.5), 0, 'the armory hatch is open');
-  assert.ok(holding(SHAPE.BOX, 189, D.wreck.y + 1, 114.5) >= 1 && holding(SHAPE.BOX, 190, D.wreck.y + 4.5, 114.5) >= 1, 'the tail section and its fin');
-  assert.ok(holding(SHAPE.BOX, D.wrecks.west.x, D.wrecks.west.y + 1, D.wrecks.west.z) >= 1 && holding(SHAPE.BOX, D.wrecks.east.x, D.wrecks.east.y + 1, D.wrecks.east.z) >= 1, 'the far cabins');
+  // The armory is a tube 3.6 m across on its axis 1.5 m up: sample its skin on the north side, west
+  // of the hatch and at the hatch, and on the south side.
+  const skin = (x, side) => { let n = 0; for (let dy = -0.3; dy <= 0.31; dy += 0.1) for (let r = 1.68; r <= 1.81; r += 0.02) n += any(x, D.armory.y + 1.5 + dy, D.armory.z + side * r); return n; };
+  assert.ok(skin(146, -1) >= 1 && skin(150, 1) >= 1, 'the armory hull');
+  assert.equal(skin(150, -1), 0, 'the armory hatch is open');
+  assert.ok(any(189, D.wreck.y + 1.4, 114.5) >= 1 && any(183.5, D.wreck.y + 0.75, 118) >= 1, 'the tail section and its engine');
+  // A cabin is a tube too: a line straight down through its anchor meets its roof or its floor.
+  const column = (p) => { let n = 0; for (let y = p.y - 0.5; y < p.y + 4; y += 0.02) n += any(p.x, y, p.z); return n; };
+  assert.ok(column(D.wrecks.west) >= 1 && column(D.wrecks.east) >= 1, 'the far cabins');
   // The pad is its own ground (PR-F3: old concrete, SURF.PAD) with a stud in its rim at each quarter.
   assert.equal(w.surface[Math.floor(D.lz.z) * S + Math.floor(D.lz.x)], SURF.PAD, 'the pad');
   for (const [x, z] of [[D.lz.x + D.lz.r - 0.6, D.lz.z], [D.lz.x, D.lz.z - D.lz.r + 0.6]]) assert.ok(holding(SHAPE.CYL, x, D.lz.y + 0.05, z) >= 1, 'a stud in the pad');
-  // Nothing lit yet (PR-F4's lights) and nothing to search; the forest is PR-F3's
+  // No static light: the set pieces' lights move and change with the story, so the frame adds
+  // them (PR-F4, render/prologue-props.js). Nothing to search; the forest is PR-F3's
   // (test/prologue-forest.test.js).
   assert.equal(w.blocks.reduce((n, b) => n + b.lights.length, 0), 0);
   assert.ok(w.planting.data.length > 0 && w.treeCrowns.length > 1000);

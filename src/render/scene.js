@@ -40,6 +40,7 @@ import { Impacts } from './impacts.js';
 import { rampSlabs, RAMP_SLAB } from './ramps.js';
 import { mistFrame } from './mist-banks.js';
 import { drawGroundMarks, noteGroundMark } from './prologue-marks.js';
+import { drawSetPieces, noteSetPiece, setPieceLights } from './prologue-props.js';
 import { drawFixture, hasFixture } from './fixtures.js';
 import { coverOf, shelterAt } from './cover.js';
 import { PeopleBatch, PEOPLE_CAP } from './people.js';
@@ -511,7 +512,7 @@ export class Scene {
     let kills = 0;
     for (const e of events) {
       // The floor at the event: effects spawned for it sit on it. Impacts place their own.
-      if (e.t === 'prologue') noteGroundMark(this.raidRef, e);   // PR-F3: marks on the prologue's ground
+      if (e.t === 'prologue') { noteGroundMark(this.raidRef, e); noteSetPiece(this, this.raidRef, e); }   // PR-F3 marks, PR-F4 set pieces
       this.ey = e.x === undefined || e.t === 'muzzle' || e.t === 'tracer' || e.t === 'hit' || e.t === 'wallhit' ? 0 : e.t === 'explode' && e.y !== undefined ? e.y - 0.8 : e.t === 'kill' && e.y !== undefined ? e.y - 0.4 : this.gy(e.x, e.z);
       switch (e.t) {
         case 'muzzle': this.fx.muzzle(e); this.recoil = 1; break;
@@ -2367,7 +2368,7 @@ export class Scene {
         for (const poi of blk.pois) if (poi.type !== 'extract') { onFloor(poi.x, poi.z); this.drawPoi(poi, raid.poi[poi.id], t); }
       }
     }
-    if (w.prologueData) drawGroundMarks(this, raid, t);   // PR-F3 (render/prologue-marks.js)
+    if (w.prologueData) { drawGroundMarks(this, raid, t); drawSetPieces(this, raid, t); }   // PR-F3 (render/prologue-marks.js), PR-F4 (render/prologue-props.js)
     for (const e of w.extractions) { if (!e) continue; const st = raid.poi[e.id]; if (st.known && Math.hypot(e.x - fx, e.z - fz) < 900) { onFloor(e.x, e.z); this.drawPoi(e, st, t); } }
     if (!raid.cars) for (const st of raid.cabins || []) {
       const v=st.v, d2=(v.x-fx)**2+(v.z-fz)**2;
@@ -2691,6 +2692,7 @@ export class Scene {
       if (nlights < 9) putLight(f.x, f.y, f.z, f.radius, f.col[0], f.col[1], f.col[2], f.intensity * (f.life / f.max));
     }
     for (const L of this.extra) putLight(L[0], L[1], L[2], L[3], L[4], L[5], L[6], L[7]);
+    if (w.prologueData) for (const L of setPieceLights(this, raid, t)) putLight(L[0], L[1], L[2], L[3], L[4], L[5], L[6], L[7]);   // PR-F4: the set pieces' lights (7.5), moving with them
     const cand = this.lightScratch;
     cand.length = 0;
     const lx = F ? F.x : c.free ? p.x : c.shoulder ? p.x + c.fwd[0] * 14 : c.tx, lz = F ? F.z : c.free ? p.z : c.shoulder ? p.z + c.fwd[2] * 14 : c.tz;
