@@ -261,6 +261,12 @@ fn ggx(n: vec3f, V: vec3f, L: vec3f, a: f32, f0: vec3f) -> vec3f {
 // Ambient, the shadowed key light, the nearest point lights and the sky reflection.
 // rough is perceptual roughness, f0 the reflectance at normal incidence; envK scales
 // the sky reflection (sheltered and enclosed surfaces see less of the sky).
+// Extra visibility of the key light that the shadow map cannot see: a reveal or a sill drawn
+// on a flat wall shading the glass and the wall below it. Set per fragment; 1 elsewhere.
+var<private> keyVis: f32 = 1.0;
+// Where the shadow map is read, lifted off the wall for those drawn parts (a jamb's own point
+// lies on the wall's face, where the wall would shadow itself).
+var<private> keyLift: vec3f = vec3f(0.0);
 fn lighting(wpos: vec3f, n: vec3f, albedo: vec3f, rough: f32, f0: vec3f, envK: f32) -> vec3f {
   return lightingK(wpos, n, albedo, rough, f0, envK, 0.0);
 }
@@ -284,12 +290,12 @@ fn lightingK(wpos: vec3f, n: vec3f, albedo: vec3f, rough: f32, f0: vec3f, envK: 
   let L0 = G.lightDir.xyz;
   let nl0 = max(dot(n, L0), 0.0);
   if (nl0 > 0.0) {
-    let sh = shadow(wpos, n);
+    let sh = shadow(wpos + keyLift, n);
     // The Lantern is already a wide source, so less of it goes into the haze; the
     // street lamps' pools should stand out against its sheen.
     var sp = ggx(n, V, L0, a, f0);
     if (haze > 0.0) { sp = mix(sp, ggx(n, V, L0, aH, f0), haze * 0.5); }
-    col += G.lightCol.rgb * sh * (kd * nl0 + sp);
+    col += G.lightCol.rgb * sh * keyVis * (kd * nl0 + sp);
   }
   let count = u32(G.misc.x);
   for (var i = 0u; i < count; i++) {
@@ -460,6 +466,51 @@ fn meshVertex(p: vec3f, n: vec3f, inst: Inst) -> VOut {
   return o;
 }
 
+// ---- Close-range relief on flat walls ----
+// A facade is one box, so its openings, sills and courses are drawn rather than modelled.
+// Each is placed in wall coordinates (u along the wall, v up, in metres) and found along
+// the view ray, so depth reads as depth: a reveal shows its side when seen at an angle, a
+// sill or a course stands proud and hides what lies behind it, and the Lantern throws their
+// shadows onto the wall and the glass. into: the wall-plane offset per metre of depth into
+// the wall along the view ray; lit: the same toward the Lantern, per metre out of the wall.
+// part: 0 the wall, 1 a ledge's front, 2 its top, 3 its underside, 4 a jamb, 5 a head,
+// 6 an inner sill, 7 the glass or shutter at the back of an opening. z: metres out of the
+// wall (ledges) or into it (openings); at: the hit point on that part's own plane.
+struct Relief { part: i32, z: f32, at: vec2f }
+fn ledge(lp: vec2f, into: vec2f, u0: f32, u1: f32, y0: f32, y1: f32, proud: f32) -> Relief {
+  let q = lp - into * proud;
+  if (q.x >= u0 && q.x <= u1 && q.y >= y0 && q.y <= y1) { return Relief(1, proud, q); }
+  if (abs(into.y) > 1.0e-4) {
+    // From above the top shows, from below the underside.
+    let yy = select(y0, y1, into.y < 0.0);
+    let z = (lp.y - yy) / into.y;
+    let x = lp.x - into.x * z;
+    if (z > 0.0 && z < proud && x >= u0 && x <= u1) { return Relief(select(3, 2, into.y < 0.0), z, vec2f(x, yy)); }
+  }
+  return Relief(0, 0.0, lp);
+}
+// Key-light visibility on the wall under a ledge whose underside is at y0.
+fn ledgeShade(lp: vec2f, lit: vec2f, u0: f32, u1: f32, y0: f32, proud: f32, soft: f32) -> f32 {
+  if (lit.y <= 0.0 || lp.y >= y0 || proud <= 0.0) { return 1.0; }
+  let z = (y0 - lp.y) / lit.y;
+  let x = lp.x + lit.x * z;
+  return 1.0 - smoothstep(proud + soft, proud - soft, z) * smoothstep(u0 - soft, u0 + soft, x) * smoothstep(u1 + soft, u1 - soft, x);
+}
+fn opening(lp: vec2f, into: vec2f, o0: vec2f, o1: vec2f, depth: f32) -> Relief {
+  if (lp.x < o0.x || lp.y < o0.y || lp.x > o1.x || lp.y > o1.y) { return Relief(0, 0.0, lp); }
+  let tx = select((o0.x - lp.x) / min(into.x, -1.0e-5), (o1.x - lp.x) / max(into.x, 1.0e-5), into.x > 0.0);
+  let ty = select((o0.y - lp.y) / min(into.y, -1.0e-5), (o1.y - lp.y) / max(into.y, 1.0e-5), into.y > 0.0);
+  let z = min(min(tx, ty), depth);
+  let at = lp + into * z;
+  if (z >= depth) { return Relief(7, depth, at); }
+  if (tx < ty) { return Relief(4, z, at); }
+  return Relief(select(6, 5, into.y > 0.0), z, at);
+}
+// Key-light visibility at depth z inside an opening: does the ray to the light leave by it?
+fn openingShade(at: vec2f, z: f32, lit: vec2f, o0: vec2f, o1: vec2f, soft: f32) -> f32 {
+  let p = at + lit * z;
+  return smoothstep(-soft, soft, min(min(p.x - o0.x, o1.x - p.x), min(p.y - o0.y, o1.y - p.y)));
+}
 // Rounded arrises on a box: within r of an edge the normal leans toward it, up to 45 degrees
 // at the arris, as on a quarter-round fillet. Returns the lean (world space, to add to the
 // face normal) and the distance to the nearest edge. foot: leave the bottom edges sharp
@@ -556,10 +607,12 @@ fn glyphs(uv: vec2f, seed: f32) -> f32 {
       let u = select(in.wpos.z, in.wpos.x, alongX);
       let v = in.wpos.y;
       let T = select(vec3f(0.0, 0.0, 1.0), vec3f(1.0, 0.0, 0.0), alongX);
+      let Y = vec3f(0.0, 1.0, 0.0);
       let cw = max(in.params.z, 1.0);
       let ch = 3.3;
       let cell = vec2f(floor(u / cw), floor(v / ch));
       let f = vec2f(fract(u / cw), fract(v / ch));
+      let lp = f * vec2f(cw, ch);          // metres into the bay: along the wall, up from its floor
       let side = abs(n.x) * 17.0 + n.z * 5.0 + n.x * 3.0;
       let h1 = hash21(cell + vec2f(in.params.x * 1.31 + side, in.params.x * 0.77));
       let h2 = hash21(cell * 1.7 + vec2f(in.params.x + 11.0, side));
@@ -567,79 +620,193 @@ fn glyphs(uv: vec2f, seed: f32) -> f32 {
       let accent = neon(in.params.w);
       let Vw = normalize(G.camPos.xyz - in.wpos);
       let vn = max(dot(Vw, n), 0.14);
-      let into = -vec2f(dot(Vw, T), Vw.y) / vn;      // where the view ray travels behind the glass
+      let into = -vec2f(dot(Vw, T), Vw.y) / vn;      // where the view ray travels behind the wall, per metre of depth
       let detail = 1.0 - smoothstep(160.0, 420.0, dist);
       let texOn = G.misc.w > 0.5;
+      // Relief (reveals, sills, courses, the fascia) is drawn at full depth up close and
+      // flattens out where it would shrink under a pixel.
+      let near = 1.0 - smoothstep(70.0, 150.0, dist);
+      // The Lantern across this wall: plane offset per metre out of it toward the light.
+      let L0 = G.lightDir.xyz;
+      let ln = dot(L0, n);
+      let lit = select(vec2f(0.0, -1.0e3), vec2f(dot(L0, T), L0.y) / max(ln, 0.08), ln > 0.0);
+      // Per building: whether its floors are marked by courses that stand proud of the wall,
+      // and the finish of its window frames (black, bronze, grey or pale anodised metal).
+      let hb = fract(in.params.x * 0.731 + 0.17);
+      let proud = select(0.0, mix(0.035, 0.07, hb), hb > 0.22) * near;
+      let hf = fract(in.params.x * 0.513 + 0.41);
+      var frameCol = vec3f(0.035, 0.037, 0.042);
+      if (hf > 0.72) { frameCol = vec3f(0.36, 0.36, 0.35); } else if (hf > 0.45) { frameCol = vec3f(0.13, 0.135, 0.14); } else if (hf > 0.3) { frameCol = vec3f(0.07, 0.05, 0.035); }
       // Window shape varies per building: ribbon glazing, punched windows or tall bays.
       var w0 = vec2f(0.14, 0.24); var w1 = vec2f(0.86, 0.8);
       if (style < 0.33) { w0 = vec2f(0.03, 0.3); w1 = vec2f(0.97, 0.78); }
       else if (style > 0.7) { w0 = vec2f(0.24, 0.14); w1 = vec2f(0.76, 0.9); }
-      var shop = 0.0;      // lit panel (fascia) rather than glass
+      var shop = 0.0;      // 1: the lit fascia board, 0.5: a rolled shutter
       var e = vec3f(0.0);
-      var w = 0.0;
-      var frame = 0.0;
-      var sill = 0.0;
+      var w = 0.0;         // glass
+      var frame = 0.0;     // window or shopfront frame
+      var trim = 0.0;      // stone: courses, sills and the fascia's cap
+      var hollow = 1.0;    // ambient reaching into a reveal
+      var sky = 1.0;       // Lantern reaching past ledges and reveals
+      var nS = n;          // shading normal of the visible part
+      let nWall = n;
+      var at = lp;         // where on its own plane the visible part is hit
+      var rel = Relief(0, 0.0, lp);
+      var o0 = vec2f(0.0); var o1 = vec2f(0.0);
+      var bars = vec2f(0.0, 0.0);     // glazing bars: x = mullions, y = transom height (fraction of the opening, 0 none)
+      var sillY = -1.0e3;  // underside of the sill or fascia over the wall below
+      var sillU = vec2f(-1.0e3, 1.0e3);
       let top = step(in.size.y * 0.5 - 0.75, in.lpos.y);   // parapet band at the top of the mass
       let litFrac = clamp(in.params.y * G.night.y, 0.0, 0.9);
       if (v < ch) {
-        // Ground floor: a shop window with stock on shelves, or a shutter, under a lettered fascia.
+        // Ground floor: shop windows set back between piers, over a granite plinth and under
+        // a lettered fascia board that stands out from the wall; or a shutter.
         let open = step(0.35, shopHash(cell, in.params.x, side));
-        let s0 = vec2f(0.05, 0.08); let s1 = vec2f(0.95, 0.72);
-        let sf = (f - s0) / (s1 - s0);
-        let inWin = step(0.0, sf.x) * step(sf.x, 1.0) * step(0.0, sf.y) * step(sf.y, 1.0);
-        let edge = min(min(sf.x, 1.0 - sf.x) * (s1.x - s0.x) * cw, min(sf.y, 1.0 - sf.y) * (s1.y - s0.y) * ch);
-        frame = inWin * (1.0 - step(0.08, edge));
-        let ri = sf + into * 0.5;
-        let back = step(0.0, ri.x) * step(ri.x, 1.0) * step(0.0, ri.y) * step(ri.y, 1.0);
-        // Shelves: rows of coloured stock on the back wall.
-        let sc = floor(ri * vec2f(16.0, 5.0));
-        let stock = mix(vec3f(0.6, 0.55, 0.48), neon(floor(hash21(sc + cell * 3.7) * 8.0)), 0.45) * step(0.3, fract(ri.y * 5.0)) * step(0.18, fract(ri.x * 16.0)) * step(0.3, hash21(sc * 1.3 + cell));
-        let shopLight = mix(accent, vec3f(1.0, 0.9, 0.78), 0.6);
-        e = (shopLight * mix(0.14, 0.3, back) + stock * back * 0.34) * open;
-        w = inWin * (1.0 - frame);
-        if (open < 0.5 && texOn) { e = vec3f(0.0); w = 0.0; frame = 0.0; albedo = detailSample(vec2f(u, -v), 2.5, ${detail.shutter}, dist) * 0.38 * inWin + albedo * (1.0 - inWin); shop = inWin * 0.5; }
-        if (f.y > 0.76 && f.y < 0.96) {
-          // Fascia: each shop gets its own board from the sign atlas.
+        o0 = vec2f(0.05, 0.08) * vec2f(cw, ch); o1 = vec2f(0.95, 0.72) * vec2f(cw, ch);
+        bars = vec2f(select(0.0, 1.0, cw > 3.1), 0.78);
+        let fascia = 0.09 * near;
+        rel = ledge(lp, into, -1.0e3, 1.0e3, 0.76 * ch, 0.96 * ch, fascia);
+        // (The cornice over the ground floor and the plinth under the windows are real
+        // geometry, laid by the frontage dressing.)
+        sky = ledgeShade(lp, lit, -1.0e3, 1.0e3, 0.76 * ch, fascia, 0.03);
+        sillY = 0.76 * ch;
+        if (rel.part == 0) { rel = opening(lp, into, o0, o1, select(0.1, 0.22, open > 0.5) * near); }
+        at = rel.at;
+        let onFascia = rel.part != 0 && rel.part < 4 && rel.at.y > 0.7 * ch && rel.at.y < ch - 0.01;
+        if (onFascia && rel.part == 1) {
+          // Fascia: each shop gets its own board from the sign atlas, read where the ray meets
+          // the board's face, so the lettering stands out from the wall.
+          let fy = at.y / ch;
+          let uq = cell.x * cw + at.x;
           let bw = cw * 2.0;
-          let bi = floor(hash21(vec2f(floor(u / bw), in.params.x + side)) * 64.0);
+          let bi = floor(hash21(vec2f(floor(uq / bw), in.params.x + side)) * 64.0);
           // Lettering reads left to right from the street, whichever way the wall faces.
           let mirror = (alongX && n.z < 0.0) || (!alongX && n.x > 0.0);
-          let fu = select(fract(u / bw), 1.0 - fract(u / bw), mirror);
-          let buv = (vec2f(bi % 4.0, floor(bi / 4.0)) + vec2f(fu, 1.0 - (f.y - 0.76) / 0.2)) * vec2f(0.25, 0.03125);
+          let fu = select(fract(uq / bw), 1.0 - fract(uq / bw), mirror);
+          let buv = (vec2f(bi % 4.0, floor(bi / 4.0)) + vec2f(fu, 1.0 - (fy - 0.76) / 0.2)) * vec2f(0.25, 0.03125);
           let tx = textureSampleLevel(signTex, texSmp, buv, clamp(log2(max(dist * 0.03, 1.0)), 0.0, 6.0)).r;
-          let ink = select(glyphs(vec2f(u * 0.9, f.y * 4.0), in.params.x), tx, texOn);
-          e = accent * (0.18 + 1.5 * ink) * (0.35 + 0.65 * open);
-          w = 1.0; shop = 1.0; frame = 0.0;
+          let ink = select(glyphs(vec2f(uq * 0.9, fy * 4.0), in.params.x), tx, texOn);
+          // A thin metal edge frames the board.
+          let rim = (1.0 - smoothstep(0.02, 0.035, min(at.y - 0.76 * ch, 0.96 * ch - at.y))) * near;
+          e = accent * (0.18 + 1.5 * ink) * (0.35 + 0.65 * open) * (1.0 - rim);
+          w = 1.0; shop = 1.0; frame = rim;
+        } else if (onFascia) {
+          // The board's cap catches the light and the rain; its underside is in shade.
+          trim = 1.0; frame = 1.0;
+        } else if (rel.part == 7) {
+          let sf = (at - o0) / (o1 - o0);
+          if (open > 0.5) {
+            // Shelves: rows of coloured stock on the back wall of the shop.
+            let ri = sf + into * 0.5;
+            let back = step(0.0, ri.x) * step(ri.x, 1.0) * step(0.0, ri.y) * step(ri.y, 1.0);
+            let sc = floor(ri * vec2f(16.0, 5.0));
+            let stock = mix(vec3f(0.6, 0.55, 0.48), neon(floor(hash21(sc + cell * 3.7) * 8.0)), 0.45) * step(0.3, fract(ri.y * 5.0)) * step(0.18, fract(ri.x * 16.0)) * step(0.3, hash21(sc * 1.3 + cell));
+            let shopLight = mix(accent, vec3f(1.0, 0.9, 0.78), 0.6);
+            e = shopLight * mix(0.14, 0.3, back) + stock * back * 0.34;
+            w = 1.0;
+          } else if (texOn) {
+            albedo = detailSample(vec2f(cell.x * cw + at.x, -at.y), 2.5, ${detail.shutter}, dist) * 0.38; shop = 0.5;
+          } else { albedo *= 0.4; shop = 0.5; }
+        } else if (rel.part != 0 && rel.part < 4) {
+          trim = 1.0;
         }
+        // Rain gathers in the gutter of the fascia and drips down the piers.
+        let trail = smoothstep(0.5, 0.78, vnoise(vec2f(u * 3.7 + cell.x * 5.0, v * 0.3)));
+        runoff = trail * step(lp.y, 0.76 * ch) * (1.0 - smoothstep(0.0, 1.6, 0.76 * ch - lp.y)) * 0.6;
       } else if (top < 0.5) {
-        let wf = (f - w0) / (w1 - w0);
-        let inWin = step(0.0, wf.x) * step(wf.x, 1.0) * step(0.0, wf.y) * step(wf.y, 1.0);
-        let edge = min(min(wf.x, 1.0 - wf.x) * (w1.x - w0.x) * cw, min(wf.y, 1.0 - wf.y) * (w1.y - w0.y) * ch);
-        frame = inWin * (1.0 - step(0.07, edge));
-        sill = step(w0.y - 0.04, f.y) * step(f.y, w0.y) * step(w0.x - 0.03, f.x) * step(f.x, w1.x + 0.03);
-        let lit = step(1.0 - litFrac, h1);
-        var wc = mix(vec3f(1.0, 0.74, 0.42), vec3f(0.55, 0.78, 1.0), step(0.55, h2));
-        wc = mix(wc, accent, step(0.9, h2));
-        // The room: back wall with furniture shapes and a ceiling lamp, darker side walls.
-        let ri = wf + into * 0.42;
-        let back = step(0.0, ri.x) * step(ri.x, 1.0) * step(0.0, ri.y) * step(ri.y, 1.0);
-        let furn = 1.0 - 0.6 * step(ri.y, 0.2 + 0.28 * hash21(cell * 3.1 + floor(ri.x * 3.0)));
-        let lamp = 1.0 + 1.6 * exp(-dot(ri - vec2f(0.5, 0.92), ri - vec2f(0.5, 0.92)) * 16.0);
-        var room = wc * mix(0.28, 0.72 * furn * lamp, back);
-        // A blind pulled part way down, and a mullion.
-        let blind = step(1.0 - 0.55 * h2 * step(0.4, h1), wf.y);
-        room = mix(room, wc * 0.5, blind) * step(0.03, abs(wf.x - 0.5));
-        e = room * lit * (0.45 + 1.0 * h2);
-        // Dark panes mirror the sky: that comes from the glass roughness and Fresnel below.
-        w = inWin * (1.0 - frame);
+        o0 = w0 * vec2f(cw, ch); o1 = w1 * vec2f(cw, ch);
+        bars = select(vec2f(select(0.0, 1.0, o1.x - o0.x > 1.1), select(0.0, 0.68, style > 0.7)), vec2f(max(floor((o1.x - o0.x) / 1.3), 1.0), 0.0), style < 0.33);
+        let deep = select(select(0.15, 0.2, style > 0.7), 0.08, style < 0.33) * near;
+        // The course of the floor above and of this one, then the sill: a stone sill under
+        // each punched window, a sill course under ribbon glazing.
+        rel = ledge(lp, into, -1.0e3, 1.0e3, ch, ch + 0.2, proud);
+        let here = ledge(lp, into, -1.0e3, 1.0e3, 0.0, 0.2, select(0.0, proud, cell.y > 1.5));
+        if (here.part != 0 && (rel.part == 0 || here.z > rel.z)) { rel = here; }
+        let ribbon = style < 0.33;
+        sillU = select(vec2f(o0.x - 0.06, o1.x + 0.06), vec2f(-1.0e3, 1.0e3), ribbon);
+        let sh = select(0.075, 0.11, ribbon);
+        let sp = select(0.055, 0.04, ribbon) * near;
+        sillY = o0.y - sh;
+        let sill = ledge(lp, into, sillU.x, sillU.y, sillY, o0.y, sp);
+        if (sill.part != 0 && (rel.part == 0 || sill.z > rel.z)) { rel = sill; }
+        sky = ledgeShade(lp, lit, -1.0e3, 1.0e3, ch, proud, 0.02) * ledgeShade(lp, lit, sillU.x, sillU.y, sillY, sp, 0.02);
+        if (rel.part == 0) { rel = opening(lp, into, o0, o1, deep); }
+        at = rel.at;
+        if (rel.part != 0 && rel.part < 4) { trim = 1.0; }
+        if (rel.part == 7) {
+          let wf = (at - o0) / (o1 - o0);
+          let lit2 = step(1.0 - litFrac, h1);
+          var wc = mix(vec3f(1.0, 0.74, 0.42), vec3f(0.55, 0.78, 1.0), step(0.55, h2));
+          wc = mix(wc, accent, step(0.9, h2));
+          // The room: back wall with furniture shapes and a ceiling lamp, darker side walls.
+          let ri = wf + into * 0.42;
+          let back = step(0.0, ri.x) * step(ri.x, 1.0) * step(0.0, ri.y) * step(ri.y, 1.0);
+          let furn = 1.0 - 0.6 * step(ri.y, 0.2 + 0.28 * hash21(cell * 3.1 + floor(ri.x * 3.0)));
+          let lamp = 1.0 + 1.6 * exp(-dot(ri - vec2f(0.5, 0.92), ri - vec2f(0.5, 0.92)) * 16.0);
+          var room = wc * mix(0.28, 0.72 * furn * lamp, back);
+          // A blind pulled part way down.
+          let blind = step(1.0 - 0.55 * h2 * step(0.4, h1), wf.y);
+          room = mix(room, wc * 0.5, blind);
+          e = room * lit2 * (0.45 + 1.0 * h2);
+          w = 1.0;
+        }
         // Rain gathers on each sill and runs down the wall beneath it in uneven streaks.
-        let under = step(w0.x - 0.02, f.x) * step(f.x, w1.x + 0.02) * step(f.y, w0.y - 0.04);
+        let under = step(sillU.x + 0.04, lp.x) * step(lp.x, sillU.y - 0.04) * step(lp.y, sillY);
         let trail = smoothstep(0.45, 0.75, vnoise(vec2f(u * 4.3 + cell.x * 7.0, v * 0.35)));
-        runoff = under * trail * (1.0 - smoothstep(0.0, w0.y * 0.9, w0.y - f.y));
+        runoff = under * trail * (1.0 - smoothstep(0.0, 1.3, sillY - lp.y));
+      }
+      // Inside an opening the reveals take the wall's own finish and less of the sky; the
+      // back plane holds a frame round the glass and its glazing bars.
+      if (rel.part >= 4) {
+        let ed0 = min(min(at.x - o0.x, o1.x - at.x), min(at.y - o0.y, o1.y - at.y));
+        hollow = mix(0.68, 0.95, smoothstep(0.0, 0.2, ed0)) * select(1.0, mix(0.95, 0.78, rel.z / 0.22), rel.part < 7);
+        sky *= openingShade(at, rel.z, lit, o0, o1, 0.012);
+        if (rel.part == 4) { nS = -T * sign(into.x); }
+        else if (rel.part == 5) { nS = -Y; }
+        else if (rel.part == 6) { nS = Y; }
+        else if (shop != 0.5) {
+          let fw = select(0.055, 0.07, v < ch);
+          let ex = min(at.x - o0.x, o1.x - at.x);
+          let ey = min(at.y - o0.y, o1.y - at.y);
+          let ed = min(ex, ey);
+          let outward = select(Y * sign(at.y - 0.5 * (o0.y + o1.y)), T * sign(at.x - 0.5 * (o0.x + o1.x)), ex < ey);
+          // Frame and bars: box sections with their arrises rounded, so each catches a line of light.
+          var bar = 0.0;
+          var across = vec3f(0.0);
+          let bwid = select(0.026, 0.03, v < ch) * mix(1.6, 1.0, near);
+          if (bars.x > 0.5) {
+            let pitch = (o1.x - o0.x) / (bars.x + 1.0);
+            let bu = at.x - o0.x;
+            let k = clamp(round(bu / pitch), 1.0, bars.x);
+            let dx = bu - k * pitch;
+            if (abs(dx) < bwid) { bar = 1.0; across = T * (dx / bwid); }
+          }
+          if (bars.y > 0.0) {
+            let dy = at.y - mix(o0.y, o1.y, bars.y);
+            if (abs(dy) < bwid) { bar = 1.0; across = Y * (dy / bwid); }
+          }
+          if (ed < fw) {
+            frame = 1.0;
+            let inner = smoothstep(fw - 0.018, fw, ed);
+            let outer = 1.0 - smoothstep(0.0, 0.012, ed);
+            nS = normalize(n - outward * inner * 0.9 + outward * outer * 0.7);
+            hollow = min(hollow, 0.75 + 0.25 * smoothstep(0.0, 0.03, ed));
+          } else if (bar > 0.5) {
+            frame = 1.0;
+            nS = normalize(n + across * 0.9);
+          } else {
+            // Each pane sits a little out of true, so lamps and sky break from pane to pane.
+            let paneId = floor((at - o0) / max((o1 - o0) / vec2f(bars.x + 1.0, select(1.0, 2.0, bars.y > 0.0)), vec2f(0.05)));
+            let tilt = vec2f(hash21(paneId + cell * 3.3 + 0.7), hash21(paneId * 1.9 + cell + 5.1)) - 0.5;
+            nS = normalize(n + (T * tilt.x + Y * tilt.y) * 0.035 * near);
+          }
+          w = w * (1.0 - frame);
+        }
       }
       // Wall surface: brick, plaster or facade panels, chosen per building.
       var wl = 2 + i32(fract(in.params.x * 0.618) * 3.0);
       var wallN = vec2f(0.0);
+      let pane = w > 0.5 || shop == 0.5;
       if (texOn) {
         // Anchor a whole facade to its block, including skybridges spanning a boundary.
         let region = districtAt((in.wpos - qrot(in.rotation, in.lpos)).xz);
@@ -648,39 +815,79 @@ fn glyphs(uv: vec2f, seed: f32) -> f32 {
         if (region == ${STYLE.NEON} && v < ch && wl == 2) { wl = 3; }
         if (region == ${STYLE.CORPORATE} && wl == 2) { wl = 4; }
         if (shop == 0.5) {
-          let shutter = detailSample(vec2f(u, -v), 2.5, ${detail.shutter + 1}, dist);
+          let shutter = detailSample(vec2f(cell.x * cw + at.x, -at.y), 2.5, ${detail.shutter + 1}, dist);
           wallN = (shutter.xy * 2.0 - 1.0) * vec2f(1.0, -1.0);
           rough = clamp(shutter.z, 0.25, 0.8); metal = 0.6; porous = 0.0;
-        } else if (region == ${STYLE.ARCOLOGY} && hasSceneMaps() && w == 0.0) {
+        } else if (region == ${STYLE.ARCOLOGY} && hasSceneMaps() && !pane) {
           let tile = sceneMaps(vec2f(u, -v), ${district['ribbed-cladding']}, 2.0, dist);
           albedo *= tile.ink; wallN = tile.xy; rough = clamp(tile.rough, 0.2, 0.9); metal = 0.5; porous = 0.0;
-        } else if (wl == 4 && v >= ch && f.y < 0.22 && w == 0.0) {
+        } else if (wl == 4 && v >= ch && f.y < 0.22 && !pane && trim == 0.0) {
           // Enamel service panels between glazed floors on metal-clad buildings.
           albedo *= detailSample(vec2f(u, -v), 2.0, ${detail.enamel}, dist) * 2.0;
           let nr = detailSample(vec2f(u, -v), 2.0, ${detail.enamel + 1}, dist);
           wallN = (nr.xy * 2.0 - 1.0) * vec2f(1.0, -1.0);
           rough = clamp(nr.z, 0.18, 0.7); f0 = 0.05; porous = 0.0;
         } else {
-          albedo *= matCol(vec2f(u, v), wl, in.wpos) * 3.4;
-          let nr = matNR(vec2f(u, v), wl, in.wpos);
-          wallN = nr.xy; rough = mix(0.5, 0.95, nr.z);
+          // Two samples of the wall map at scales that never line up, blended by a broad
+          // mottle, so no tile repeats across a frontage; a finer pass of its relief on top.
+          let uv = vec2f(u, v);
+          let c1 = matCol(uv, wl, in.wpos);
+          let c2 = matCol(uv * 0.43 + vec2f(0.37, 0.71), wl, in.wpos);
+          let mixK = smoothstep(0.3, 0.7, vnoise(uv * 0.23 + in.params.x));
+          albedo *= mix(c1, c2, mixK * 0.6) * 3.4;
+          let nr = matNR(uv, wl, in.wpos);
+          let nf = matNR(uv * 2.7 + vec2f(0.53, 0.19), wl, in.wpos);
+          wallN = nr.xy + nf.xy * 0.45 * (1.0 - smoothstep(4.0, 14.0, dist));
+          rough = mix(0.5, 0.95, nr.z);
           porous = select(0.9, 0.35, wl == 4);
         }
       } else { rough = 0.8; }
-      // Floor slabs, a parapet band, streaks under the sills and general grime.
-      let slab = 1.0 - step(0.06, f.y);
-      albedo = albedo * (0.75 + 0.5 * grime) * (1.0 + 0.5 * slab) * (1.0 + 0.35 * top);
-      albedo *= 1.0 - 0.3 * step(w0.y - 0.3, f.y) * step(f.y, w0.y - 0.04) * step(w0.x, f.x) * step(f.x, w1.x) * step(0.5, hash21(cell + 2.0)) * step(ch, v);
-      albedo = mix(albedo, vec3f(0.34, 0.34, 0.35) * (0.6 + 0.4 * grime), sill * detail);
-      albedo = mix(albedo, mix(vec3f(0.035, 0.037, 0.042), vec3f(0.3, 0.3, 0.31), step(0.6, style)), frame * detail);
+      // Broad weathering at two scales and the parapet band.
+      let mottle = vnoise(vec2f(u * 0.08 + in.params.x, v * 0.06));
+      albedo = albedo * (0.75 + 0.5 * grime) * (0.88 + 0.24 * mottle) * (1.0 + 0.35 * top);
+      if (trim > 0.5) {
+        // Courses, sills and caps: a paler, finer stone than the wall. The top is washed to
+        // shed the rain; the underside is in its own shade.
+        albedo = mix(albedo, vec3f(0.3, 0.29, 0.27) * (0.7 + 0.6 * grime), select(0.6, 0.2, frame > 0.5));
+        if (rel.part == 2) { nS = normalize(Y + n * 0.25); }
+        else if (rel.part == 3) { nS = -Y; albedo *= 0.6; }
+        rough = mix(rough, 0.62, 0.6); porous = 0.6;
+      }
+      if (rel.part == 0 && trim == 0.0) {
+        // Black crust gathers just beneath each projecting course and sill, and pale lime and
+        // dark damp streaks run down from it.
+        let dropC = select(1.0e3, ch - lp.y, proud > 0.0);
+        let dropS = select(1.0e3, sillY - lp.y, lp.y < sillY && lp.x > sillU.x && lp.x < sillU.y);
+        let drop = min(dropC, dropS);
+        let st = vnoise(vec2f(u * 5.3 + cell.x * 3.0, v * 0.22));
+        albedo *= 1.0 - 0.38 * exp(-drop * 9.0) * near;
+        albedo = mix(albedo, albedo * 0.62, smoothstep(0.55, 0.8, st) * exp(-drop * 0.9));
+        albedo = mix(albedo, vec3f(0.33, 0.32, 0.3), smoothstep(0.7, 0.9, vnoise(vec2f(u * 2.1 + 9.0, v * 0.15))) * exp(-drop * 1.4) * 0.22);
+        // The foot of the wall: rain splash and rising damp.
+        let foot = 1.0 - smoothstep(0.0, 0.7 + 0.5 * mottle, v - floorCell(in.wpos.xz + n.xz * 0.35).x);
+        albedo *= 1.0 - 0.3 * foot;
+        // Arrises worn pale at the corners of the mass.
+        let wear = (1.0 - smoothstep(0.0, 0.1 + 0.08 * st, edgeD)) * smoothstep(0.35, 0.7, vnoise(vec2f(u * 9.0, v * 4.0))) * near;
+        albedo = mix(albedo, albedo * 1.35 + 0.015, wear * 0.7);
+        rough = mix(rough, 0.95, wear * 0.5);
+      }
       let avg = mix(vec3f(1.0, 0.74, 0.42), vec3f(0.55, 0.78, 1.0), 0.45) * litFrac * 0.3;
       emissive = mix(avg * step(ch, v), e * w, detail) * in.emis;
+      albedo = mix(albedo, frameCol * (0.85 + 0.3 * grime), frame * detail * (1.0 - step(0.9, shop)));
       albedo = mix(albedo, vec3f(0.014, 0.018, 0.026), w * detail * (1.0 - step(0.9, shop)));
-      n = normalize(n + (T * wallN.x + vec3f(0.0, 1.0, 0.0) * wallN.y) * 0.7 * (1.0 - w));
-      // Glass is smooth and dielectric; window frames are painted metal.
+      albedo *= hollow;
+      let inset = w > 0.5 || frame > 0.5 || rel.part >= 4;
+      n = normalize(nS + select((T * wallN.x + Y * wallN.y) * 0.7, vec3f(0.0), inset && shop != 0.5));
+      keyVis = mix(1.0, sky, near);
+      keyLift = select(vec3f(0.0), (L0 + nWall) * 0.06, inset);
+      // Glass is smooth and dielectric; rain leaves faint runs and grime gathers at the foot
+      // of each pane. Frames are painted or anodised metal.
       let glass = w * detail * (1.0 - step(0.9, shop));
-      rough = mix(mix(rough, 0.35, frame * detail), 0.05, glass);
-      metal = max(metal, 0.5 * frame * detail) * (1.0 - glass);
+      let runs = smoothstep(0.55, 0.85, vnoise(vec2f(at.x * 14.0 + cell.x * 3.0, at.y * 0.9)));
+      let foul = 1.0 - smoothstep(0.0, 0.25, at.y - o0.y);
+      rough = mix(mix(rough, 0.32, frame * detail), mix(0.04, 0.2, max(runs * 0.6, foul * 0.5) * near), glass);
+      albedo = mix(albedo, albedo + vec3f(0.012, 0.011, 0.01), glass * foul * near);
+      metal = max(metal, 0.55 * frame * detail) * (1.0 - glass);
       porous *= 1.0 - w;
       runoff *= 1.0 - w;
     }
