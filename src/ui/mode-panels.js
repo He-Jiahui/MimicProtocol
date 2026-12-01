@@ -45,7 +45,9 @@ export function prologueCardHTML(raid, touch = false) {
   const o = raid.script?.objective?.();
   if (!o) return '';
   const title = t('PROLOGUE {step}/{total}', { step: o.index + 1, total: o.total });
-  return `<div class="frameTitle">${title}</div>${trackHTML(o.index, o.total, title)}<b class="beat">${t(o.title)}</b><div class="prog">${inputHint(o.progress, touch)}</div>`;
+  // PR-O4: the step's prompt (2.5) under the progress line; lit while idle help highlights the target.
+  const hint = o.hint ? `<div class="prog hint${o.highlight ? ' hi' : ''}">${inputHint(o.hint, touch)}</div>` : '';
+  return `<div class="frameTitle">${title}</div>${trackHTML(o.index, o.total, title)}<b class="beat">${t(o.title)}</b><div class="prog">${inputHint(o.progress, touch)}</div>${hint}`;
 }
 
 // Annex training: the step, its progress, and how far through the course it sits.
@@ -123,7 +125,7 @@ export function pauseBriefHTML(layout, raid, touch = false) {
     // The prologue's current task (DESIGN 2.7); the radio log and the way out follow on the sheet.
     case 'prologue': {
       const o = raid.script?.objective?.();
-      return o ? `<b>${t('PROLOGUE {step}/{total}', { step: o.index + 1, total: o.total })} · ${t(o.title)}</b><p>${inputHint(o.progress, touch)}</p>` : '';
+      return o ? `<b>${t('PROLOGUE {step}/{total}', { step: o.index + 1, total: o.total })} · ${t(o.title)}</b><p>${inputHint(o.progress, touch)}</p>${o.hint ? `<p>${inputHint(o.hint, touch)}</p>` : ''}` : '';
     }
     default: return '';
   }

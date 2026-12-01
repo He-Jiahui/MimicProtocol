@@ -1233,3 +1233,9 @@ html.cinematicIn canvas#overlay { transition: opacity 1.2s; }
 .skill.locked .k { color: var(--faint); }
 .skill.locked::before { content: ''; position: absolute; right: 3px; top: 3px; width: 6px; height: 5px; border: 1.5px solid var(--dim); border-bottom: 0; border-radius: 3px 3px 0 0; }
 .skill.locked::after { content: ''; position: absolute; right: 2px; top: 9px; width: 11px; height: 8px; background: var(--dim); }
+
+/* PR-O4: the prologue's ending banner stays up over the camera; the card's prompt line, lit by idle help. */
+#hud.cinematic > .raidHeader > .raidMessages.cineBanner:not(#touchMenu) { opacity: 1 !important; }
+#hud.cinematic > .raidHeader > .raidMessages.cineBanner > :not(#banner) { opacity: 0 !important; }
+#lessonCard .prog.hint { color: var(--dim); }
+#lessonCard .prog.hint.hi { color: #58d8ff; outline: 1px solid #58d8ff; outline-offset: 2px; }

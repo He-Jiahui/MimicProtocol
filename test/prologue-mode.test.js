@@ -232,7 +232,7 @@ test('startPrologue builds the raid from the helper on a lazily generated sheet,
   assert.match(sp, /startPrologue\(\{ stage = null, replay = false \} = \{\}\)/);
   assert.match(sp, /this\.prologueWorld \|\|= generateWorld\(PROLOGUE_SEED, \{ prologue: true \}\);/);
   assert.match(sp, /new Raid\(prologueRaidOptions\(\{ world: this\.prologueWorld, script, warning: this\.settings\.warning \}\)\)/);
-  assert.match(sp, /makePrologueStub\(/);
+  assert.match(sp, /makePrologue\(/);   // PR-O4 replaced the stub with the script
   assert.match(sp, /this\.state = 'prologue';\s*this\.begin\(raid, this\.prologueWorld\);/);
   // Risk R16: boot generates the city, the Annex and the hall, never the prologue sheet.
   const boot = main.slice(main.indexOf('async function start('), main.indexOf('export async function boot'));

@@ -15,7 +15,8 @@ import { PracticeSession } from './sim/practice.js';
 import { showPracticeSetup } from './ui/practice.js';
 import { makeTutorial } from './sim/tutorial.js';
 import { PROLOGUE_SEED } from './sim/prologue-world.js';
-import { prologueRaidOptions, makePrologueStub } from './sim/prologue-mode.js';
+import { prologueRaidOptions } from './sim/prologue-mode.js';
+import { makePrologue } from './sim/prologue.js';
 import { toggleAutodrive } from './sim/vehicle-guide.js';
 import { cycleRoute, setRoute } from './sim/route.js';
 import { gearStats, starterItem } from './sim/loot.js';
@@ -337,13 +338,13 @@ const game = {
   // Rifleman in starter gear at 15% health with empty pockets (sim/prologue-mode.js). The sheet is
   // generated on first use, not at boot (risk R16). A replay, or a developer jump to a stage, writes
   // nothing to the profile; otherwise the script saves its checkpoint in p.tutorial.prologue (2.6).
-  // The script is a stub (a banner) until PR-O4.
+  // The script is makePrologue (PR-O4); its cameras play on the cutscene runner (PR-O3).
   startPrologue({ stage = null, replay = false } = {}) {
     const t = this.profile.tutorial;
     this.replaying = !!replay;
     const checkpoint = (at) => { if (!this.replaying && t.prologue !== at) { t.prologue = at; this.save(); } };
     this.prologueWorld ||= generateWorld(PROLOGUE_SEED, { prologue: true });
-    const script = makePrologueStub({ stage: stage ?? (this.replaying ? 0 : t.prologue ?? 0), checkpoint });
+    const script = makePrologue({ stage: stage ?? (this.replaying ? 0 : t.prologue ?? 0), checkpoint, play: (r, shot) => this.cutscene.play(r, shot) });
     const raid = new Raid(prologueRaidOptions({ world: this.prologueWorld, script, warning: this.settings.warning }));
     this.state = 'prologue';
     this.begin(raid, this.prologueWorld);

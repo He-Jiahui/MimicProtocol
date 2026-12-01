@@ -359,6 +359,8 @@ export class Hud {
         case 'item': this.toast(e.col, () => `${icon(e.id)} <b style="color:${e.col}">${t(e.name)}</b>${e.count > 1 ? ' x' + e.count : ''}<small>${t(e.desc)}</small>`); this.cache.items = null; break;
         case 'banner': {
           this.bannerEvent = e;
+          // PR-O4: a banner marked cine (the prologue's "PROLOGUE COMPLETE") stays visible over a camera.
+          this.root?.querySelector?.('.raidMessages')?.classList.toggle('cineBanner', !!e.cine);
           this.updateBannerText(e); $('bannerTitle').style.color = e.col;
           const b = $('banner'); b.classList.remove('hidden'); b.style.animation = 'none'; void b.offsetWidth; b.style.animation = '';
           this.bannerT = 3;
@@ -1276,10 +1278,21 @@ export class Hud {
       for (const m of raid.markers) {
         const dx = m.x - p.x, dz = m.z - p.z, dd = Math.hypot(dx, dz);
         const on = scene.toScreen(m.x, 1 + scene.gy(m.x, m.z), m.z, W, H, s) && s[0] > 40 && s[0] < W - 40 && s[1] > 40 && s[1] < H - 40;
+        // A highlighted target (the prologue's idle help, 45 s): flat corner brackets that breathe.
+        const hi = m.hi ? 0.5 + 0.5 * Math.sin(scene.time * 6) : 0;
+        if (m.hi && on) {
+          const b = 16 + 5 * hi, k = 6;
+          g.save(); g.strokeStyle = '#58d8ff'; g.globalAlpha = 0.55 + 0.45 * hi; g.lineWidth = 2;
+          for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+            g.beginPath(); g.moveTo(s[0] + sx * b, s[1] + sy * (b - k)); g.lineTo(s[0] + sx * b, s[1] + sy * b); g.lineTo(s[0] + sx * (b - k), s[1] + sy * b); g.stroke();
+          }
+          g.restore();
+        }
         if (on || dd < 4) continue;
         const d = toDir(dx / dd, dz / dd);
         const ax = W / 2 + d[0] * (W / 2 - 60), ay = H / 2 + d[1] * (H / 2 - 110);
         g.save(); g.translate(ax, ay); g.rotate(Math.atan2(d[1], d[0]));
+        if (m.hi) g.scale(1 + 0.35 * hi, 1 + 0.35 * hi);
         g.fillStyle = '#58d8ff'; g.beginPath(); g.moveTo(12, 0); g.lineTo(-7, -7); g.lineTo(-3, 0); g.lineTo(-7, 7); g.closePath(); g.fill();
         g.restore();
         g.font = '600 11px ui-monospace, Menlo'; g.fillStyle = '#58d8ff';
