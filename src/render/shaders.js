@@ -1810,6 +1810,9 @@ struct VOut { @builtin(position) pos: vec4f, @location(0) uv: vec2f }
 `;
 
 export const bloomShader = fullscreenVs + /* wgsl */`
+// The composite's settings; d.z is the bloom threshold the eye sets (eye.js).
+struct PostT { a: vec4f, b: vec4f, c: vec4f, d: vec4f }
+@group(0) @binding(2) var<uniform> PT: PostT;
 fn box4(uv: vec2f, o: vec2f) -> vec3f {
   return (textureSampleLevel(src, smp, uv + vec2f(-o.x, -o.y), 0.0).rgb + textureSampleLevel(src, smp, uv + vec2f(o.x, -o.y), 0.0).rgb
     + textureSampleLevel(src, smp, uv + vec2f(-o.x, o.y), 0.0).rgb + textureSampleLevel(src, smp, uv + vec2f(o.x, o.y), 0.0).rgb) * 0.25;
@@ -1818,8 +1821,9 @@ fn box4(uv: vec2f, o: vec2f) -> vec3f {
   let ts = 1.0 / vec2f(textureDimensions(src));
   var c = min(box4(in.uv, ts), vec3f(24.0));
   let br = max(c.r, max(c.g, c.b));
-  // Restrained bloom (doc 43): only what is clearly brighter than a lit wall spills.
-  let threshold = 1.1; let knee = 0.6;
+  // Restrained bloom (doc 43): only what is clearly brighter than a lit wall spills. The
+  // threshold follows the eye: a little lower where it is open, higher where it is closed.
+  let threshold = select(1.1, PT.d.z, PT.d.z > 0.0); let knee = 0.6;
   var soft = clamp(br - threshold + knee, 0.0, 2.0 * knee);
   soft = soft * soft / (4.0 * knee + 0.0001);
   c *= max(soft, br - threshold) / max(br, 0.0001);

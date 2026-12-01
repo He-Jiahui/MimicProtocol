@@ -306,6 +306,7 @@ export class Renderer {
       entries: [
         { binding: 0, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'float' } },
         { binding: 1, visibility: GPUShaderStage.FRAGMENT, sampler: { type: 'filtering' } },
+        { binding: 2, visibility: GPUShaderStage.FRAGMENT, buffer: { type: 'uniform' } },
       ],
     });
     this.compBGL = d.createBindGroupLayout({
@@ -500,7 +501,7 @@ export class Renderer {
       this.bloomTex.push(t);
       this.bloomView.push(t.createView());
     }
-    const bg = (view) => d.createBindGroup({ layout: this.postBGL, entries: [{ binding: 0, resource: view }, { binding: 1, resource: this.sampler }] });
+    const bg = (view) => d.createBindGroup({ layout: this.postBGL, entries: [{ binding: 0, resource: view }, { binding: 1, resource: this.sampler }, { binding: 2, resource: { buffer: this.postBuf } }] });
     // Two-step blurred copy of the frame for depth of field and sharpening.
     this.blurA = d.createTexture({ size: [Math.max(1, w >> 1), Math.max(1, h >> 1)], format: HDR, usage: RT | GPUTextureUsage.TEXTURE_BINDING });
     this.blurB = d.createTexture({ size: [Math.max(1, w >> 2), Math.max(1, h >> 2)], format: HDR, usage: RT | GPUTextureUsage.TEXTURE_BINDING });

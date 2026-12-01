@@ -19,6 +19,7 @@ import { LURK } from '../sim/lurkers.js';
 import { SPRITE_FLOATS, MAX_SPRITES, SHADOW_SIZE } from './gpu.js';
 import { MAX_LIGHTS, MAX_BLOBS, GO } from './shaders.js';
 import { lampState } from './lamps.js';
+import { Eye } from './eye.js';
 import { nightfall } from './nightfall.js';
 import { INST_FLOATS, SHAPE, SHAPE_COUNT, MAT } from '../sim/world.js';
 import { bodyEntry } from '../sim/gun.js';
@@ -164,6 +165,7 @@ export class Scene {
     this.fx = new Impacts(this);   // impacts by material, muzzle flashes, tracer ends
     this.openAt = new Map(); this.animRaid = null;
     this.hitPulse = 0; this.opts = { shake: 1, distort: true, dof: true, rain: 1 };
+    this.eye = new Eye(); this.eyeCut = true; this.eyeWorld = null;
     this.lightScratch = []; this.lampScratch = [0, 0, 0, 1]; this.shaftScratch = [0, 0, 0, 1]; this.lampClock = 1;
     this.extra = [];   // moving lights of the frame: train, drone searchlights
     this.tmp = [0, 0, 0];
@@ -569,7 +571,8 @@ export class Scene {
     const b = smoothstep(0, 1, c.blend);
     // The operator's floor (doc 64 Package 8), eased so a stair is a slope to the camera.
     const fy = w.hasHeight ? p.fy ?? w.floorAt(p.x, p.z) : 0;
-    if (Math.hypot(p.x - this.px, p.z - this.pz) > 30 || Math.abs(fy - this.py) > 6) { this.px = p.x; this.pz = p.z; this.py = fy; }
+    // A teleport or a storey jump is a cut: the camera and the eye snap to it.
+    if (Math.hypot(p.x - this.px, p.z - this.pz) > 30 || Math.abs(fy - this.py) > 6) { this.px = p.x; this.pz = p.z; this.py = fy; this.eyeCut = true; }
     const k = 1 - Math.exp(-dt * 14);
     this.px += (p.x - this.px) * k; this.pz += (p.z - this.pz) * k; this.py += (fy - this.py) * (1 - Math.exp(-dt * 9));
     const px = this.px, pz = this.pz, py = this.py;
@@ -2210,6 +2213,7 @@ export class Scene {
     this.clearDistrictEffects();
     this.fx.raid = raid;
     this.world = raid.world;
+    this.eyeCut = true;
   }
 
   build(raid, input, dt, aspect) {
@@ -2662,12 +2666,16 @@ export class Scene {
     picked.sort((a, b) => cand[a] - cand[b]);
     const cutoff = picked.length > want ? cand[picked[want]] : 1e9;
     // The selection and its fade do not change as lights switch on: an unlit lamp keeps its slot.
-    const ls = this.lampScratch;
+    // The eye reads how much lamp light falls round the operator (at chest height).
+    const ls = this.lampScratch, ey = pY + 1.4;
+    let lit = 0;
     for (let k = 0; k < Math.min(want, picked.length); k++) {
       const d = cand[picked[k]], L = cand[picked[k] + 1];
       const fade = picked.length > want ? smoothstep(cutoff, cutoff * 0.7, d) : 1;
       lampState(L, nl, this.opts.steady, annex > 0, ls);
       putLight(L[0], L[1], L[2], L[3], ls[0], ls[1], ls[2], L[7] * fade * ls[3]);
+      const r = Math.hypot(L[0] - p.x, L[1] - ey, L[2] - p.z) / (L[3] * 1.6);
+      if (r < 1) lit += L[7] * fade * ls[3] * (1 - r) * (1 - r) * (0.2126 * ls[0] + 0.7152 * ls[1] + 0.0722 * ls[2]);
     }
     let nblob = 0;
     // A contact shadow packs the floor it lies on (4 x 0.25 m units) into its strength.
@@ -2692,9 +2700,18 @@ export class Scene {
     const post = this.r.post;
     const low = p.maxHp > 0 && p.hp / p.maxHp < 0.3 && !p.dead && !p.hidden ? 0.12 + 0.08 * Math.sin(t * 6) : 0;
     // Bloom eases off (doc 43) but still rises as the shops light up through the night.
-    post[0] = N.bloom * (this.opts.bloom ?? 1); post[1] = 1.15; post[2] = this.damageFlash + low; post[3] = t;
+    // Context exposure (eye.js): where the operator stands, the lamps round them, the Pulse and
+    // the lightning. A fixed inspection camera is always settled.
+    if (this.eyeWorld !== w) { this.eyeWorld = w; this.eyeCut = true; }
+    const tower = !annex && w.towers?.find((tw) => p.x >= tw.foot[0] && p.x < tw.foot[2] && p.z >= tw.foot[1] && p.z < tw.foot[3]);
+    const context = annex === 2 ? 'hub' : annex === 1 || (tower && w.stacks?.[tower.id]?.layer > 0) ? 'storey'
+      : !dry && shelterAt(coverOf(w), p.x, p.z, pY + 1.6) > 0.5 ? 'cover' : 'street';
+    const eye = this.eye.update(dt, { context, lit, tactical: !c.shoulder, cut: this.eyeCut || !!c.free, steady: this.opts.steady, pulse: sf ? sf.t : null, lightning });
+    this.eyeCut = false;
+    this.frame.eye = { context, lit, k: eye.k, dazzle: eye.dazzle };
+    post[0] = N.bloom * (this.opts.bloom ?? 1) * eye.bloom(); post[1] = 1.15; post[2] = this.damageFlash + low; post[3] = t;
     this.hitPulse = Math.max(0, this.hitPulse - dt * 5);
-    post[4] = N.exposure; post[5] = 0.012 + this.hitPulse * 0.05; post[6] = this.healFlash; post[7] = sf && sf.t < 1 ? (1 - sf.t) * 0.18 : 0;
+    post[4] = eye.exposure(N.exposure); post[5] = 0.012 + this.hitPulse * 0.05; post[6] = this.healFlash; post[7] = sf && sf.t < 1 ? (1 - sf.t) * 0.18 : 0;
     // Depth of field: focus on the operator from above, on the aim point over the shoulder.
     const fd = c.free ? Math.hypot(c.ex - p.x, c.ey - 1.2 - pY, c.ez - p.z) : c.shoulder ? Math.max(8, Math.hypot(c.ex - input.aimX, c.ey - (Number.isFinite(input.aimY) ? input.aimY : 1.2 + this.gy(input.aimX, input.aimZ)), c.ez - input.aimZ)) : Math.hypot(c.ex - fx, c.ey - 1 - this.py, c.ez - fz);
     post[8] = fd; post[9] = this.opts.dof ? (c.free ? 1.6 : c.shoulder ? 0.55 + (input.aimHeld ? 0.5 : 0) : 0.5) : 0; post[10] = 0.35; post[11] = this.hitPulse;
@@ -2709,7 +2726,7 @@ export class Scene {
       post[o] = this.tmp[0] * 0.5 + 0.5; post[o + 1] = 1 - (this.tmp[1] * 0.5 + 0.5);
       post[o + 2] = (r.radius * (0.15 + 0.85 * f)) / (2 * this.tmp[2] * c.tanY); post[o + 3] = r.strength * (1 - f) * (1 - f);
     }
-    post[12] = nr; post[13] = aspect; post[14] = 0; post[15] = 0;
+    post[12] = nr; post[13] = aspect; post[14] = eye.threshold(); post[15] = 0;
 
     this.frame.xrayCount = this.nx;
     this.sortCoverage();
