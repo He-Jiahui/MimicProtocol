@@ -2,6 +2,7 @@
 // Rifleman cells, Blade momentum, Summoner hardware and radio, Venom on the Handler's hosts.
 // Every new payoff skips figures that are not valid targets and pays nothing for them.
 
+import { PIERCING_LINE, LINE_BURST } from './enemy-rules.js';
 import { shotWindow } from './doors.js';
 import { angleDiff, dist } from '../core/math.js';
 import { VENOM_DPS } from './skill-data.js';
@@ -22,7 +23,7 @@ function markBurst(raid, e, stacks, params, share = 1, m2 = false) {
   raid.payoff('burst');
   raid.emit({ t: 'explode', x: e.x, z: e.z, r: params.burstRadius, col: SUPP, shake: 0.05 });
   raid.forRadius(e.x, e.z, params.burstRadius, (o) => {
-    if (o !== e && raid.isTarget(o)) raid.playerHit(o, params.burstDamage * (1 + params.burstPerStack * stacks) * share, 'skill', { noProc: true, m2 });
+    if (o !== e && raid.isTarget(o)) raid.playerHit(o, params.burstDamage * (1 + params.burstPerStack * stacks) * share, 'skill', { noProc: true, m2, source: m2 ? LINE_BURST : undefined });
   }, raid.around(e));
 }
 
@@ -102,7 +103,7 @@ function piercingLine(raid, p, _input, params) {
     // Suppression read at contact is the base term and sizes the burst; the Brand goes once the hit
     // resolves, then each Suppressed body bursts (this replaces the old ricochet).
     const stacks = e.st.supp;
-    raid.playerHit(e, params.damage * (1 + params.perStack * stacks) * share, 'skill', { m2: true, aimed: true, spend: stacks > 0 ? 'supp' : null });
+    raid.playerHit(e, params.damage * (1 + params.perStack * stacks) * share, 'skill', { source: PIERCING_LINE, m2: true, aimed: true, spend: stacks > 0 ? 'supp' : null });
     if (stacks <= 0) continue;
     e.st.supp = 0; raid.consume(e); bursts++;
     if (!line) { markBurst(raid, e, stacks, params, share, true); continue; }
