@@ -22,7 +22,7 @@ import { lowerRampTreads } from './ramps.js';
 const HDR = 'rgba16float';
 const SURF_FMT = 'rgba8unorm';   // the surface buffer: normal (octahedral), roughness, mirror weight
 const BLOOM_MIPS = 6;
-const SHADOW_SIZE = 2048;
+export const SHADOW_SIZE = 2048;
 export const MAX_DYN = 16000;      // dynamic instances per frame, all shapes together
 export const MAX_SPRITES = 16000;
 export const SPRITE_FLOATS = 12;

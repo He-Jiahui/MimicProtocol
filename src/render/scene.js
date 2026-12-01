@@ -16,7 +16,7 @@ import { FieldEffects, FX, beamKind, drawSockets } from './field-events.js';
 
 import { mat4Perspective, mat4LookAt, mat4Mul, mat4Ortho, project, clamp, lerp, smoothstep, hash2 } from '../core/math.js';
 import { LURK } from '../sim/lurkers.js';
-import { SPRITE_FLOATS, MAX_SPRITES } from './gpu.js';
+import { SPRITE_FLOATS, MAX_SPRITES, SHADOW_SIZE } from './gpu.js';
 import { MAX_LIGHTS, MAX_BLOBS, GO } from './shaders.js';
 import { nightfall } from './nightfall.js';
 import { INST_FLOATS, SHAPE, SHAPE_COUNT, MAT } from '../sim/world.js';
@@ -63,6 +63,25 @@ export const SHRIKE_SHADOW = { r: 1.35, k: 0.42, grow: 1.1, dark: 0.45 };
 const MAX_PARTICLES = 2200;
 // Tint of fog and ambient per district preset (start values, within a tenth of neutral).
 export const AIR = { city: [1, 1, 1], homes: [1.1, 1.0, 0.9], fringe: [0.9, 1.08, 0.96], harbor: [0.92, 1.0, 1.1], yards: [0.98, 0.98, 1.04] };
+// Direction to the key light, the Lantern: high in the north, about 46 degrees up. It never
+// moves, whatever the hour (render/nightfall.js changes only its colour).
+export const LANTERN = (() => { const v = [0.3, 0.72, -0.62], l = Math.hypot(...v); return v.map((x) => x / l); })();
+// The key light's shadow square: an orthographic box ext metres either side of the focus (fx, fz),
+// looking down the light. The box follows the focus in whole shadow-map texels measured across the
+// light, so the texel grid stays fixed on the world and a caster's edges do not crawl as the
+// operator walks.
+export function keyLightFrame(lview, lproj, lvp, fx, fz, ext, size = SHADOW_SIZE) {
+  const [Lx, Ly, Lz] = LANTERN, texel = (2 * ext) / size;
+  mat4LookAt(lview, Lx * 220, Ly * 220, Lz * 220, 0, 0, 0);
+  // Across the light: lview's first two rows; the focus there, and the step to the nearest texel.
+  const a = lview[0] * fx + lview[8] * fz, b = lview[1] * fx + lview[9] * fz;
+  const da = Math.round(a / texel) * texel - a, db = Math.round(b / texel) * texel - b;
+  const tx = fx + lview[0] * da + lview[1] * db, ty = lview[4] * da + lview[5] * db, tz = fz + lview[8] * da + lview[9] * db;
+  mat4LookAt(lview, tx + Lx * 220, ty + Ly * 220, tz + Lz * 220, tx, ty, tz);
+  mat4Ortho(lproj, -ext, ext, -ext, ext, 20, 460);
+  mat4Mul(lvp, lproj, lview);
+  return lvp;
+}
 // The top of a body as drawn, over its base (its floor, or its height aloft).
 export const bodyTop = (e) => (e.ay ?? e.fy ?? 0) + (BODY_TOP[e.kind] || 2.1) * (e.scale || 1);
 // Sight picking estimates depth along the exact screen ray. Never change its bearing
@@ -2570,12 +2589,8 @@ export class Scene {
     const g = this.r.globals, annex = w.hub ? 2 : w.annex ? 1 : 0;   // 2: the Command Hub, roofed
     g.set(c.vp, GO.viewProj);
     // Key light: the Lantern, high in the north. Shadows cover a square around the operator.
-    let Lx = 0.3, Ly = 0.72, Lz = -0.62;
-    const Ll = Math.hypot(Lx, Ly, Lz); Lx /= Ll; Ly /= Ll; Lz /= Ll;
-    const sx = Math.round(fx / 2) * 2, sz = Math.round(fz / 2) * 2, ext = c.free ? c.free.ext ?? 14 : c.shoulder ? 95 : 70;
-    mat4LookAt(this.lview, sx + Lx * 220, Ly * 220, sz + Lz * 220, sx, 0, sz);
-    mat4Ortho(this.lproj, -ext, ext, -ext, ext, 20, 460);
-    mat4Mul(this.lvp, this.lproj, this.lview);
+    const [Lx, Ly, Lz] = LANTERN, ext = c.free ? c.free.ext ?? 14 : c.shoulder ? 95 : 70;
+    keyLightFrame(this.lview, this.lproj, this.lvp, fx, fz, ext);
     g.set(this.lvp, GO.lightVP);
     const put4 = (o, a, b, cc2, d) => { g[o] = a; g[o + 1] = b; g[o + 2] = cc2; g[o + 3] = d; };
     put4(GO.camPos, c.ex, c.ey, c.ez, t);

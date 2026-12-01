@@ -871,12 +871,15 @@ fn glyphs(uv: vec2f, seed: f32) -> f32 {
   // terrace's props and a pit's walls darken at their own foot (doc 64 Package 8).
   let gy = floorCell(in.wpos.xz + n.xz * 0.35).x;
   let ao = mix(0.5, 1.0, smoothstep(gy, gy + 2.4, in.wpos.y));
-  // Characters darken toward their feet and pick up a back rim from the key light.
+  // Characters darken toward their feet and pick up a back rim from the key light, but only
+  // where the Lantern reaches them: under an awning or in a building's shadow the rim goes too.
+  // The shadow is looked up 0.6 m toward the light, past the body's own shadow, which a grazing
+  // rim would otherwise fall into, and still under a shopfront awning.
   let charAo = mix(0.7, 1.0, smoothstep(gy, gy + 0.5, in.wpos.y));
   if (!isStatic && (mat == 0u || mat == 4u || mat == 8u)) {
     let Vr = normalize(G.camPos.xyz - in.wpos);
     let back = pow(1.0 - max(dot(n, Vr), 0.0), 3.0) * clamp(dot(n, G.lightDir.xyz) * 0.5 + 0.5, 0.0, 1.0);
-    emissive += G.lightCol.rgb * back * 0.7;
+    emissive += G.lightCol.rgb * back * 0.7 * shadow(in.wpos + G.lightDir.xyz * 0.6, n);
   }
   // Rain (doc 43): what faces the sky is wet unless something overhangs it; walls are
   // wet where water runs off a sill, streaks down the face or splashes up from the

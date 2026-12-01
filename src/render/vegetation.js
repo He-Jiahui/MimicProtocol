@@ -174,7 +174,10 @@ export const foliageLit =
   // Sub-pixel leaves transmit light from either side. Keep the broad waxy reflection faint
   // so an entire plane does not flash silver under a lamp or in screen-space reflections.
   let env = mix(.018,.055,open);
-  let col = lighting(v.world,n,ink,rough,f0,env) + ink * (G.ambient.rgb * .35 + G.lightCol.rgb * (.11+.20*open)*max(0.,dot(-n,G.lightDir.xyz)));
+  // Leaves lit from behind glow with the Lantern through them, unless something shades the tree:
+  // a building, an awning. Looked up 2.5 m toward the light, out past the crown's own shadow.
+  let through = G.lightCol.rgb * (.11+.20*open)*max(0.,dot(-n,G.lightDir.xyz)) * shadow(v.world + G.lightDir.xyz*2.5, n);
+  let col = lighting(v.world,n,ink,rough,f0,env) + ink * (G.ambient.rgb * .35 + through);
   return FOut(vec4f(applyFog(col,v.world),depthA(v.world)),surfOut(v.world,n,rough,f0,env));
 }`;
 export const foliageShadow =

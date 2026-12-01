@@ -66,3 +66,4 @@ test('the track globals sit before the light array and keep it aligned', () => {
   assert.equal(GO.lights % 4, 0);
   assert.equal(GLOBALS_FLOATS, GO.lights + MAX_LIGHTS * 8 + MAX_BLOBS * 4);
 });
+
