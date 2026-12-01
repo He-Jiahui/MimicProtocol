@@ -277,36 +277,38 @@ function markBody(raid, p, e) {
 }
 const gainDeathMark = (p) => { p.deathMarks = Math.min(CLASS_RESOURCE.surveyor.max, p.deathMarks + 1); };
 // Lock the position and height when armed. Moving out before the fuse ends dodges the blast.
-function armBreak(raid, e, share = 1) {
+function armBreak(raid, e, { m2 = true, share = 1, age = 0 } = {}) {
   const m = raid.skillBuild.slots.m2.params, { x, z } = e;
   const fy = raid.aloft(e) ? e.ay : raid.bodyY(e);
-  raid.addArea({ kind: 'readerFuse', x, z, fy, r: m.radius, life: m.delay, col: BREAK, end: () => {
-    gainDeathMark(raid.player);
+  const detonate = () => {
+    if (m2) gainDeathMark(raid.player);
     raid.forRadius(x, z, m.radius, (body) => {
       if (!raid.isTarget(body)) return;
       body.stunT = Math.max(body.stunT || 0, m.stun); slow(body, m.slow);
-      // Tag before damage so a lethal blast earns the additional mark too.
-      body.st.breakUntil = Math.max(body.st.breakUntil || 0, raid.time + m.window);
-      raid.playerHit(body, share * m.pop, 'skill', { m2: true, noProc: true, fx: x, fz: z });
+      // Open the M2 cooldown-cut window before damage, including a lethal first hit.
+      if (m2) body.st.breakUntil = Math.max(body.st.breakUntil || 0, raid.time + m.window);
+      raid.playerHit(body, share * m.pop, 'skill', { m2, noProc: true, fx: x, fz: z });
     }, { y: fy });
     raid.emit({ t: 'explode', x, z, y: fy + 0.8, r: m.radius, col: BREAK, shake: 0.05 });
     raid.sfx('pop', x, z); raid.payoff('break');
-  } });
+  };
+  if (age >= m.delay) detonate();
+  else raid.addArea({ kind: 'readerFuse', x, z, fy, r: m.radius, t: age, life: m.delay, col: BREAK, end: detonate });
 }
-// A break victim or tethered death pays once, even if both apply. A marked or tethered
-// body also leaves one delayed break; its guaranteed payout comes when it explodes.
 export function offsetDeath(raid, e) {
   const p = raid.player;
   if (p.classId !== 'surveyor') return;
   const stake = e.readerTether, inBreak = e.st.breakUntil > 0 && e.st.breakUntil >= raid.time - 1e-9, wasMarked = !!e.st.offsetMark;
   e.st.offsetMark = false; e.readerTether = null;
   if (stake) stake.tethers.delete(e);
-  if (stake || inBreak) gainDeathMark(p);
   if (inBreak) {
     const floor = Math.max(0, (p.ultFloorUntil || 0) - raid.time);
     if (p.cd.r > floor) p.cd.r = Math.max(floor, p.cd.r - raid.skillBuild.slots.m2.params.ultCut);
   }
-  if (wasMarked || stake) armBreak(raid, e);
+  if (wasMarked) {
+    gainDeathMark(p);
+    armBreak(raid, e);
+  }
 }
 
 function tracerIndex(raid, p, input, m) {
@@ -321,7 +323,7 @@ function offsetBreak(raid, p, _input, m) {
   const list = marked(p);
   if (!list.length) return false;
   p.readerMarks = [];
-  for (const e of list) { e.st.offsetMark = false; armBreak(raid, e, raid.powerMul); }
+  for (const e of list) { e.st.offsetMark = false; armBreak(raid, e, { share: raid.powerMul }); }
   raid.noise(p.x, p.z, 14); raid.setCd('m2', m.cd);
 }
 function chainStep(raid, p, input, m) {
@@ -362,10 +364,16 @@ function pull(raid, stake, e, line, m, dt) {
 }
 function datumStake(raid, p, _input, m) {
   if (raid.areas.some((a) => a.kind === 'stake')) return false;
+  let nextPulse = m.pulseInterval;
   const stake = raid.addArea({ kind: 'stake', ...point(raid, p), r: m.leash, life: m.life, col: ink, tethers: new Map(),
     step: (a, dt) => {
       const active = Math.min(dt, a.life - (a.t - dt));
       if (active <= 0) return;
+      // Carry time past the arm point into the fuse when a step crosses it.
+      while (nextPulse < a.life && nextPulse <= a.t) {
+        armBreak(raid, a, { m2: false, age: a.t - nextPulse });
+        nextPulse += m.pulseInterval;
+      }
       recruit(raid, p, a, m);
       for (const [e, line] of a.tethers) {
         if (!raid.isTarget(e)) { e.readerTether = null; a.tethers.delete(e); continue; }

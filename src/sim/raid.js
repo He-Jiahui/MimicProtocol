@@ -1055,7 +1055,7 @@ export class Raid {
     e.dead = true;
     // On-kill items answer only a kill by a deliberate aimed hit (doc 59): never a tick, sentry or copy.
     if (e === this.gateGuard) { this.gateCleared = true; this.toast('Passage clear.', '#8fffb0', 'complete'); }
-    // Offset Reader: a marked, tethered or freshly broken body pays on death (field-skills.js).
+    // Offset Reader resolves marked deaths, releases tethers and applies break-window cooldown cuts.
     if (e.st.offsetMark || e.readerTether || e.st.breakUntil) offsetDeath(this, e);
     if (e.stairGuard) clearStairGate(this, e);
     const aimedKill = this.aimedBlow;

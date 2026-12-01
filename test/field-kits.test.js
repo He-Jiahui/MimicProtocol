@@ -201,16 +201,59 @@ test('Offset Break locks each footprint for half a second and pays for empty and
   assert.equal(a.hp, 979); assert.equal(b.hp, 979); assert.equal(r.castM2(aim), false);
 });
 
-test('a marked death arms a break; its blast and each kill pay separately up to the bank cap', () => {
+test('a marked death grants one mark immediately and its M2 grants the second only on detonation', () => {
   const { r, p, aim, target, cast } = setup('surveyor');
   const a = target(6), victim = target(7), survivor = target(7, 2), late = target(8, -1);
   markShot(r, aim, a, cast); r.killEnemy(a); victim.hp = 1; r.setCd('r', 22);
-  assert.equal(p.deathMarks, 0); r.updateAreas(0.5);
-  assert.ok(victim.dead); assert.equal(p.deathMarks, 2); assert.equal(p.cd.r, 19);
-  p.cd.r = 11; r.killEnemy(survivor); assert.equal(p.deathMarks, 3); assert.equal(p.cd.r, 10);
-  r.time += 1.3; r.killEnemy(late); assert.equal(p.deathMarks, 3);
-  const extra = target(5, 2); markShot(r, aim, extra, cast); cast('m2');
-  p.deathMarks = 5; extra.hp = 1; r.updateAreas(0.5); assert.ok(extra.dead); assert.equal(p.deathMarks, 6);
+  assert.equal(a.st.offsetMark, false); assert.equal(p.deathMarks, 1);
+  r.updateAreas(0.49); assert.equal(p.deathMarks, 1); assert.ok(!victim.dead);
+  r.updateAreas(0.01); assert.ok(victim.dead); assert.equal(p.deathMarks, 2); assert.equal(p.cd.r, 19);
+  p.cd.r = 11; r.killEnemy(survivor); assert.equal(p.deathMarks, 2); assert.equal(p.cd.r, 10);
+  p.cd.r = 19; r.time += 1.3; r.killEnemy(late); assert.equal(p.deathMarks, 2); assert.equal(p.cd.r, 19);
+});
+
+test('an M2 kill pays only for the blast; marked deaths and their breaks respect the six-mark cap', () => {
+  const { r, p, aim, target, cast } = setup('surveyor');
+  const a = target(5); markShot(r, aim, a, cast); cast('m2'); a.hp = 1;
+  r.updateAreas(0.5); assert.ok(a.dead); assert.equal(p.deathMarks, 1);
+  const b = target(5); markShot(r, aim, b, cast); p.deathMarks = 6; r.killEnemy(b);
+  assert.equal(p.deathMarks, 6); r.updateAreas(0.5); assert.equal(p.deathMarks, 6);
+});
+
+test('Datum Stake arms four pulses at its planted position; unmarked deaths neither pay nor arm a fuse', () => {
+  const { r, p, target, cast } = setup('surveyor', { wideBreak: 1 });
+  const tethered = target(18); p.deathMarks = 1; cast('r');
+  const stake = tethered.readerTether, victim = target(4), edge = target(11);
+  const fuses = () => r.areas.filter(a => a.kind === 'readerFuse');
+  const blasts = () => r.events.filter(e => e.t === 'explode');
+  r.killEnemy(tethered); assert.equal(tethered.readerTether, null); assert.ok(!stake.tethers.has(tethered));
+  assert.equal(p.deathMarks, 0); assert.equal(fuses().length, 0);
+  victim.hp = 1; p.x += 40;
+  for (let i = 0; i < 4; i++) {
+    r.updateAreas(i ? 2.25 : 2.75); assert.equal(fuses().length, 0); assert.equal(blasts().length, i);
+    r.updateAreas(0.25); // 3, 6, 9 and 12 seconds after planting
+    assert.deepEqual(fuses().map(a => [a.x, a.z, a.fy]), [[stake.x, stake.z, stake.fy]]);
+    r.updateAreas(0.25); assert.equal(blasts().length, i);
+    r.updateAreas(0.25); assert.equal(blasts().length, i + 1); assert.equal(fuses().length, 0);
+    const { x, z, r: radius } = blasts().at(-1);
+    assert.deepEqual([x, z, radius], [stake.x, stake.z, 11]);
+    assert.deepEqual([edge.hp, edge.stunT, edge.st.slowT], [1000 - 24 * (i + 1), 1.2, 2]);
+    assert.ok(victim.dead); assert.equal(p.deathMarks, 0); assert.ok(!edge.readerTether); assert.equal(p.cd.r, 22);
+  }
+  r.updateAreas(2.5); assert.ok(!r.areas.includes(stake)); assert.equal(fuses().length, 0);
+  r.updateAreas(0.5); assert.equal(blasts().length, 4);
+});
+
+test('a pulse killing a marked tether pays for the marked death and arms M2 at the body', () => {
+  const { r, p, aim, target, cast } = setup('surveyor');
+  const a = target(5); markShot(r, aim, a, cast); p.deathMarks = 1; cast('r');
+  const stake = a.readerTether; r.updateAreas(3.25); a.hp = 24;
+  r.updateAreas(0.25); assert.ok(a.dead); assert.ok(!stake.tethers.has(a));
+  assert.equal(a.readerTether, null); assert.equal(a.st.offsetMark, false); assert.equal(p.deathMarks, 1);
+  assert.notEqual(a.x, stake.x);
+  const blasts = () => r.events.filter(e => e.t === 'explode').map(e => [e.x, e.z]);
+  assert.deepEqual(blasts(), [[stake.x, stake.z]]);
+  r.updateAreas(0.5); assert.equal(p.deathMarks, 2); assert.deepEqual(blasts(), [[stake.x, stake.z], [a.x, a.z]]);
 });
 
 test('Datum Stake spends old and new marks one per target, reserves excess, and releases at 15 s', () => {
@@ -224,14 +267,15 @@ test('Datum Stake spends old and new marks one per target, reserves excess, and 
   r.updateAreas(0.1); assert.equal(a.readerTether, stake); assert.ok(!next.readerTether); assert.equal(p.deathMarks, 0);
   markShot(r, aim, a, cast); cast('m2'); r.updateAreas(0.5);
   assert.equal(next.readerTether, stake, 'the active stake spent the break payout'); assert.ok(!waiting.readerTether);
-  r.killEnemy(a); assert.equal(p.deathMarks, 1, 'one refund even though both tethered and broken');
-  r.updateAreas(0.1); assert.equal(waiting.readerTether, stake); assert.equal(p.deathMarks, 0);
+  r.killEnemy(a); assert.equal(p.deathMarks, 0, 'no refund even though both tethered and broken');
+  r.updateAreas(0.1); assert.ok(!waiting.readerTether); assert.equal(p.deathMarks, 0);
   assert.ok(!out.readerTether && !human.readerTether); assert.equal(human.cover, 40);
   assert.equal(cast('r'), false, 'cooldown cuts cannot overlap active stakes');
+  far.x = stake.x; far.z = stake.z; // Keep the held dummy inside all four pulses.
   for (let i = 0; i < 140; i++) r.updateAreas(0.1);
   assert.ok(r.areas.includes(stake)); r.updateAreas(0.2); assert.ok(!r.areas.includes(stake));
   assert.equal(far.readerTether, null); const hp = far.hp; r.updateAreas(1); assert.equal(far.hp, hp);
-  assert.ok(Math.abs(hp - (1000 - 8 * 14.9)) < 1e-6, 'only the held portion of the 15 s window burns');
+  assert.ok(Math.abs(hp - (1000 - 4 * 24 - 8 * 14.9)) < 1e-6, 'four pulses plus burn for only the held portion of the 15 s window');
   p.deathMarks = 1; target(4); r.updateAreas(0.5); assert.equal(p.deathMarks, 1);
   assert.equal(compileSkills('surveyor').slots.r.params.cd, 22);
 });
