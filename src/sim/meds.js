@@ -14,8 +14,17 @@ export const MEDS = {
 };
 const tiers = Object.keys(MEDS), weights = tiers.map((id) => MEDS[id].weight);
 export const rollMedQuality = (rng) => tiers[rng.weighted(weights)];
-export const medSpec = (kit) => MEDS[kit.quality] ?? MEDS.standard;
-export const medSeconds = (kit, quick) => medSpec(kit).time * (quick ? 0.6 : 1);
+// A case supply, outside the grades the hub sells or the district rolls.
+const caseTreatment = { label: 'Medkit', heal: 0.85, time: 2.0 };
+export const medSpec = (kit) => kit.quality === 'prologue' ? caseTreatment : MEDS[kit.quality] ?? MEDS.standard;
+export const medSeconds = (kit, quick) => medSpec(kit).time * (quick && kit.quality !== 'prologue' ? 0.6 : 1);
+export function medHealing(kit, p) {
+  const dose = p.maxHp * medSpec(kit).heal;
+  // PR-O1 rounds the starting 15% down to whole HP. Cover that fraction
+  // when treating the starting wound; other grades keep their exact dose.
+  const missing = p.maxHp - p.hp;
+  return kit.quality === 'prologue' && p.hp >= Math.floor(p.maxHp - dose) && missing > dose ? missing : dose;
+}
 export const nextMedkit = (pockets) => pockets.find((it) => it?.kind === 'med');
 
 // Keep surviving pockets in place. The first packed spare feeds the first empty pocket.

@@ -8,7 +8,7 @@
 //   confirm  the first press arms it and a second press within CONFIRM_WINDOW fires it:
 //            anything that spends Credits, health or salvage, starts a fight or crosses one way.
 // A press is spent by the first thing it starts. E held down never repeats an action.
-import { clamp } from '../core/math.js';
+import { clamp, dist } from '../core/math.js';
 import { message } from '../i18n/index.js';
 import { searchNoise } from './containers.js';
 
@@ -22,6 +22,21 @@ const TYPE_MODE = {
   container: 'wait', comm: 'wait', terminal: 'wait', extract: 'wait', window: 'wait', fitting: 'wait', order: 'wait',
   cache: 'confirm', shrine: 'confirm', broker: 'confirm', passage: 'confirm', boss: 'confirm', roost: 'confirm', flare: 'confirm',
 };
+
+// H7: a script owns the offers and their completion; the ordinary E state machine
+// owns the press, range, wait and confirmation. Keep a running wait in focus.
+export function scriptInteract(raid) {
+  const offers = raid.script?.interactables?.(raid);
+  if (!offers) return null;
+  let best = null, nearest = Infinity;
+  for (const offer of Array.isArray(offers) ? offers : [offers]) {
+    const d = dist(raid.player.x, raid.player.z, offer.x, offer.z);
+    if (d > offer.r) continue;
+    if (offer.key === raid.interactKey) raid.focusOffer = offer;
+    if (d < nearest) { nearest = d; best = offer; }
+  }
+  return best;
+}
 
 // An offer may name its own mode (a jammed door, a job's act, an event device).
 export function interactMode(it) {
@@ -92,7 +107,8 @@ export function updateInteraction(raid, dt, input) {
   if (raid.interactRef && raid.interactNeed > 0) raid.interactRef.progress = clamp(raid.interactT / raid.interactNeed, 0, 1);
   if (done) {
     if (raid.interactKey === done.key) dropWait(raid);
-    raid.completeInteract(done);
+    if (done.onDone) done.onDone(raid);
+    else raid.completeInteract(done);
   }
 }
 
