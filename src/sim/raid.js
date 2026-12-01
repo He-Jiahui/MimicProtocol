@@ -53,6 +53,7 @@ import { generateDistrict, STEP, FLOOR_UNIT, FALL_HURT, FALL_SERIOUS, FALL_SHARE
 import { controlHint, itemNameMessage, message } from '../i18n/index.js';
 import { updateInteraction, dropWait } from './interact.js';
 
+const hasDestination = (entry) => !!(entry.at || entry.pocket);
 const FIELD = 160;                       // flow field window, cells (1 m)
 export { ELITE_CLIMB };
 export const DESCENT_REACH = 12;         // a clip-on descent line takes one drop of up to 12 m (doc 32)
@@ -607,20 +608,21 @@ export class Raid {
   }
   // Sealed pieces count for their public bid, never their hidden roll (doc 63).
   carryValue() { let v = 0; for (const i of this.player.inv) v += worth(i); return v; }
-  // Every automatic cargo pickup enters the grid. A requested cell is an exact manual move.
+  // Automatic takes reserve free med pockets first. A manual grid target still has to fit.
   addInv(item, at = null) {
     const p = this.player;
     if (item.kind === 'pack') return false; // a found field pack has its own fit/swap action
     if (at && !fitsAt(p.pack, occupancy(p.pack, p.inv), item, at.x, at.y, at.r)) return false;
-    const layout = at ? { plan: [{ item, at }], moves: [] } : planFit(p.pack, p.inv, [item]);
+    const layout = at ? { plan: [{ item, at }], moves: [] } : planFit(p.pack, p.inv, [item], p.pockets.length - p.medkits);
     return this.storePlan(layout).length > 0;
   }
   storePlan({ plan, moves }) {
-    const fit = plan.filter(e => e.at);
+    const fit = plan.filter(hasDestination);
     if (!fit.length) return fit;
     for (const { item, at } of moves) item.at = at;
     for (const { item, at } of fit) {
-      item.at = { ...at }; this.player.inv.push(item);
+      if (at) item.at = { ...at };
+      this.player.inv.push(item); // reweigh transfers reserved kits to the first empty pockets
       if (item.kind !== 'med') this.emit({ t: 'loot', item: publicView(item), slot: item.slot, col: itemColour(item) });
     }
     this.reweigh();
@@ -2620,7 +2622,7 @@ export class Raid {
       const d = dist(k.x, k.z, p.x, p.z);
       // Nothing is drawn up or down a terrace edge: only what lies on the operator's level.
       if (k.fy !== undefined && !this.sameLevel(k, p)) continue;
-      // A floor kit takes bag space: walking over it collects it, the magnet does not.
+      // Walking over a floor kit collects it if a pocket or grid cell is free; the magnet does not.
       if (!k.item && d < p.magnet * (k.kind === 'xp' ? 1.3 : 1) && k.t > 0.3) {
         const pull = Math.min(d, dt * (k.kind === 'xp' ? 16 : 9));
         if (pull > 0 && p.items.magnet) p.magnetPull = true;
@@ -2813,9 +2815,9 @@ export class Raid {
   medkit(quality = rollMedQuality(this.rMeds)) {
     return { uid: `med${this.cargoSeq++}`, kind: 'med', name: MEDS[quality].name, quality };
   }
-  reweigh(refill = false) {
+  reweigh() {
     const p = this.player;
-    syncPockets(p, pocketCapacity(this.gear.waistRarity), refill);
+    syncPockets(p, pocketCapacity(this.gear.waistRarity));
     p.kg = loadKg(p.pack, p.inv, p.pockets);
     this.samples = p.inv.filter((it) => it.resource === 'sample').length;
     this.cores = p.inv.filter((it) => it.resource === 'core').length;
@@ -2824,10 +2826,11 @@ export class Raid {
   }
   // Walking speed with this much extra weight: what a take or a swap would leave.
   loadedSpeed(extraKg = 0) { const p = this.player; return p.speed * speedMul(p.kg + extraKg, p.freeKg); }
-  medRoom() { const p = this.player; return !!findSpot(p.pack, occupancy(p.pack, p.inv), { kind: 'med' }); }
+  medRoom() { const p = this.player; return p.pockets.includes(null) || !!findSpot(p.pack, occupancy(p.pack, p.inv), { kind: 'med' }); }
   stowMedkit(med = this.medkit()) {
     if (!this.addInv(med)) return false;
-    this.toast(message('{kit} packed as a spare', { kit: message(med.name) }), '#7dffa0', 'medkit');
+    const kit = message(med.name);
+    this.toast(this.player.pockets.includes(med) ? message('{kit} pocketed', { kit }) : message('{kit} packed as a spare', { kit }), '#7dffa0', 'medkit');
     return true;
   }
   useMedkit() {
@@ -2838,7 +2841,7 @@ export class Raid {
     p.medT = medSeconds(kit, this.asp.has('quickdraw'));
     p.medRate = p.maxHp * medSpec(kit).heal / p.medT;
     p.pockets[p.pockets.indexOf(kit)] = null;
-    this.reweigh(true);
+    this.reweigh();
     p.cd.med = 2;
     this.emit({ t: 'heal' }); this.sfx('heal');
     return true;
@@ -2858,7 +2861,7 @@ export class Raid {
   // Fit preview for taking pieces, most valuable first by public worth.
   takePlan(items) {
     const p = this.player, list = items.filter((i) => i.kind !== 'pack').sort((a, b) => worth(b) - worth(a));
-    const { plan, moves } = planFit(p.pack, p.inv, list), fit = plan.filter(e => e.at);
+    const { plan, moves } = planFit(p.pack, p.inv, list, p.pockets.length - p.medkits), fit = plan.filter(hasDestination);
     const kg = fit.reduce((a, e) => a + weight(e.item), 0);
     return { plan, moves, fit, kg, speed: this.loadedSpeed(kg) };
   }
@@ -2871,9 +2874,9 @@ export class Raid {
       : n === m ? message('Take {count} pieces · +{kg} kg · {speed} m/s', { count: n, kg, speed })
       : message('Take {count} of {total} · +{kg} kg · {speed} m/s · no room for the rest', { count: n, total: m, kg, speed });
     // `want` is the best public worth that does not fit: a reason to make room.
-    const want = P.plan.filter((e) => !e.at).reduce((a, e) => Math.max(a, worth(e.item)), 0);
+    const want = P.plan.filter((e) => !hasDestination(e)).reduce((a, e) => Math.max(a, worth(e.item)), 0);
     const results = container && { name: CONTAINER_KINDS[container.kind]?.name || 'Search results',
-      rows: P.plan.map(({ item, at }) => ({ item: publicView(item), slot: item.slot, prize: item.uid === st.prize, fits: !!at })) };
+      rows: P.plan.map(e => ({ item: publicView(e.item), slot: e.item.slot, prize: e.item.uid === st.prize, fits: hasDestination(e) })) };
     return { results, key, type: 'take', st, need: 0.35, label, ok: n > 0, items, pickup, want };
   }
   // Keep valid addresses in a replacement pack; try the same exact repack before spilling.
@@ -3006,7 +3009,7 @@ export class Raid {
     if (f.where === 'inv') p.inv.splice(f.i, 1); else p.pockets[f.i] = null;
     delete f.item.at;
     this.dropPickup(this.floorKind(f.item), p.x, p.z, { item: f.item });
-    this.reweigh(f.where === 'pocket');
+    this.reweigh();
     return true;
   }
   // Searched containers and floor cargo within reach, for the bag screen.

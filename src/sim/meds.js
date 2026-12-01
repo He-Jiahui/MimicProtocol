@@ -19,12 +19,10 @@ export const medSeconds = (kit, quick) => medSpec(kit).time * (quick ? 0.6 : 1);
 export const nextMedkit = (pockets) => pockets.find((it) => it?.kind === 'med');
 
 // Keep surviving pockets in place. The first packed spare feeds the first empty pocket.
-export function syncPockets(p, capacity, refill) {
-  // Found supplies stay in the bag until readied, used to reload, or a belt is fitted.
-  refill ||= capacity !== p.pockets.length;
+export function syncPockets(p, capacity) {
   if (capacity < p.pockets.length) p.inv.push(...p.pockets.splice(capacity).filter(Boolean));
   while (p.pockets.length < capacity) p.pockets.push(null);
-  for (let i = 0; refill && i < capacity; i++) {
+  for (let i = 0; i < capacity; i++) {
     if (p.pockets[i]) continue;
     const j = p.inv.findIndex((it) => it.kind === 'med');
     if (j < 0) break;

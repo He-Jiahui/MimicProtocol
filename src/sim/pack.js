@@ -147,11 +147,16 @@ function layoutIn(pack, pieces) {
 
 // Preview a sequence without mutating any item. Keep manual placements whenever a
 // direct fit exists; otherwise repack every accepted piece plus the candidate together.
-export function planFit(pack, carried, incoming) {
+export function planFit(pack, carried, incoming, freeMedPockets = 0) {
   const pieces = carried.filter(it => it.at), places = pieces.map(it => it.at);
   const existing = pieces.length, grid = occupancy(pack, pieces), plan = [];
   let moved = false;
   for (const item of incoming) {
+    if (item.kind === 'med' && freeMedPockets > 0) {
+      freeMedPockets--;
+      plan.push({ item, pocket: true });
+      continue;
+    }
     let at = findSpot(pack, grid, item);
     if (!at) {
       const dense = denseLayout(pack, [...pieces, item]);

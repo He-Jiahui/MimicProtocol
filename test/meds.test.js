@@ -28,7 +28,6 @@ test('waist rarity sets pocket capacity; every deployment issues only two Standa
 test('fitting and removing a belt transfers the same spares in order, without changing carried weight', () => {
   const raid = raidWith(), p = raid.player;
   for (let i = 0; i < 7; i++) assert.ok(raid.stowMedkit());
-  for (const slot of [2, 3]) assert.ok(raid.bagPocket(p.inv[0].uid, slot));
   const ready = [...p.pockets], packed = [...p.inv], kg = p.kg;
   assert.equal(packed.length, 5);
   raid.setGear(belt(2));
@@ -45,7 +44,7 @@ test('fitting and removing a belt transfers the same spares in order, without ch
 
 test('a full pack retains belt overflow as visible spares and claims a freed grid cell before new cargo', () => {
   const raid = raidWith(belt(0)), p = raid.player;
-  for (let i = 2; i < 8; i++) { const m = raid.medkit(); assert.ok(raid.stowMedkit(m) && raid.bagPocket(m.uid, i)); }
+  for (let i = 2; i < 8; i++) assert.ok(raid.stowMedkit());
   fillCargo(raid, i => cargo('r' + i));
   const kg = p.kg, overflow = p.pockets.slice(4);
   raid.setGear(belt(null));
@@ -63,18 +62,21 @@ test('a full pack retains belt overflow as visible spares and claims a freed gri
 
 test('a floor medkit stays put inside magnet range until the operator walks over it', () => {
   const raid = raidWith(), p = raid.player;
+  const grid = fillCargo(raid, i => cargo('cell' + i));
   const kit = raid.dropPickup('med', p.x, p.z);
   const { x, z } = kit;
   p.x = x + 2; // Inside the base magnet radius, outside contact range.
   for (let i = 0; i < 60; i++) raid.updatePickups(1 / 60);
   assert.deepEqual([kit.x, kit.z], [x, z]);
-  assert.ok(raid.pickups.includes(kit) && !p.inv.includes(kit.item));
+  assert.ok(raid.pickups.includes(kit) && !p.pockets.includes(kit.item));
   p.x = x; p.z = z;
   raid.updatePickups(1 / 60);
-  assert.ok(!raid.pickups.includes(kit) && p.inv.includes(kit.item) && kit.item.at);
+  assert.ok(!raid.pickups.includes(kit) && p.pockets[2] === kit.item && !kit.item.at);
+  assert.deepEqual(p.inv, grid);
+  assert.equal(p.medkits, 3);
 });
 
-test('ground medkits go straight to the grid, retain quality, and can be readied and reloaded', () => {
+test('ground kits fill pockets before the grid; use, drop and inventory moves reload the first spare', () => {
   const raid = raidWith(), p = raid.player;
   const grab = (quality) => {
     const k = raid.dropPickup('med', p.x, p.z, { item: raid.medkit(quality) });
@@ -82,9 +84,12 @@ test('ground medkits go straight to the grid, retain quality, and can be readied
     return k;
   };
   const a = grab('field'), b = grab('trauma'), c = grab('stabilizer');
-  assert.deepEqual(p.pockets.slice(2), [null, null]);
-  assert.deepEqual(p.inv, [a.item, b.item, c.item]);
-  assert.ok(raid.bagPocket(a.item.uid, 2) && raid.bagPocket(b.item.uid, 3));
+  assert.deepEqual(p.pockets.slice(2), [a.item, b.item]);
+  assert.ok(!a.item.at && !b.item.at && c.item.at);
+  assert.deepEqual(p.inv, [c.item]);
+  assert.equal(p.medkits, 4);
+  assert.deepEqual(raid.events.filter(e => e.t === 'toast' && e.icon === 'medkit').map(e => t(e.text)),
+    ['Field Medkit pocketed', 'Trauma Medkit pocketed', 'Stabilizer Medkit packed as a spare']);
   assert.ok(raid.bagPocket(b.item.uid, 0), 'choose the next quality in a full row');
   assert.equal(p.pockets[0], b.item);
   const filler = fillCargo(raid, i => cargo('r' + i));
@@ -107,7 +112,11 @@ test('ground medkits go straight to the grid, retain quality, and can be readied
   const spare = p.inv.find((it) => it.kind === 'med');
   const cell = filler[4].at; raid.bagDrop(filler[4].uid);
   assert.ok(raid.bagMove(c.item.uid, cell.x, cell.y));
-  assert.equal(p.pockets[1], null); assert.ok(p.inv.includes(spare));
+  assert.equal(p.pockets[1], spare);
+  assert.ok(!spare.at && !p.inv.includes(spare));
+  assert.deepEqual(c.item.at, cell);
+  assert.ok(p.inv.includes(c.item));
+  assert.equal(p.medkits, 4);
   raid.finish('extracted');
   assert.equal(raid.result.inv.length, filler.length - 1);
   assert.ok(raid.result.inv.every((it) => it.kind !== 'med'));

@@ -4,6 +4,7 @@
 // tab included), interrupted and last-tick confirms, and an extract followed while it comes and goes.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { fillCargo } from './pack-fixture.js';
 import { readFileSync } from 'node:fs';
 import { generateWorld } from '../src/sim/world.js';
 import { Raid, stepRaid } from '../src/sim/raid.js';
@@ -237,16 +238,16 @@ test('clerk: medkits, the line and the parcel need room or fail without charging
   openCounter(raid);
   const p = raid.player;
   p.credits = 1000;
+  // A full grid still leaves space for the purchase in the pouch.
+  fillCargo(raid, i => ({ uid: `junk${i}`, kind: 'loot', name: 'Ration Pack', value: 1 }));
   const kits = p.medkits;
   buy(raid, 'med');
-  assert.equal(p.credits, 976); assert.equal(p.medkits, kits); assert.ok(p.inv.some(it => it.kind === 'med' && it.at));
+  assert.equal(p.credits, 976); assert.equal(p.medkits, kits + 1); assert.equal(p.pockets[2].quality, 'standard');
   buy(raid, 'line');
   assert.equal(p.credits, 944); assert.equal(p.descentLines, 1);
   assert.equal(stallView(raid).rows.find((r) => r.id === 'line').left, 0, 'sold out until it leaves');
   assert.equal(stallPick(raid, 'line'), false);
-  // Fill every bag cell, then try again.
-  for (let i = 0; i < 200; i++) if (!raid.addInv({ uid: `junk${i}`, kind: 'loot', name: 'Ration Pack', value: 1 })) break;
-  for (let i = 0; i < 20; i++) if (!raid.addInv(raid.medkit('standard'))) break;
+  while (p.medkits < p.pockets.length) assert.ok(raid.addInv(raid.medkit('standard')));
   const credits = p.credits, inv = p.inv.length, pockets = JSON.stringify(p.pockets);
   const ground = raid.pickups.filter((k) => k.kind === 'gear').map((k) => k.id);
   buy(raid, 'med');

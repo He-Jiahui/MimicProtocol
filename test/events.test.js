@@ -260,7 +260,7 @@ test('greed shrine: a Wanted pack with a two-affix leader; the Prototype comes w
   assert.ok(Object.keys(p.items).some((id) => ITEMS[id].rarity === 3));
 });
 
-test('supply drop: the first kit fills the last bag cell and the second waits at the crate', () => {
+test('supply drop: with a full grid the first kit fills the last pocket and the second waits at the crate', () => {
   const raid = quiet(11), p = raid.player;
   p.x = city.extractions[0].x - 30; p.z = city.extractions[0].z;
   raid.world.resolveCircle(p, 1);
@@ -269,10 +269,12 @@ test('supply drop: the first kit fills the last bag cell and the second waits at
   Object.assign(e, { state: 'landed', progress: 1, waveT: 10 });
   p.x = e.x + 1.5; p.z = e.z;
   fillCargo(raid, i => ({ kind: 'loot', uid: `r${i}`, name: 'Ration Pack' }));
-  raid.bagDrop('r0');
+  while (p.medkits < p.pockets.length - 1) assert.ok(raid.stowMedkit(raid.medkit('standard')));
   run(raid, DT);
   assert.equal(e.state, 'done');
-  assert.equal(p.inv.filter(it => it.kind === 'med' && it.at).length, 1);
+  assert.equal(p.medkits, p.pockets.length);
+  assert.equal(p.pockets.at(-1).kind, 'med');
+  assert.ok(!p.inv.some(it => it.kind === 'med'));
   const floor = raid.pickups.filter((k) => k.kind === 'med');
   assert.equal(floor.length, 1);
   assert.ok(floor[0].item.quality);
