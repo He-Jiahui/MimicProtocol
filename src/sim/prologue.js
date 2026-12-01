@@ -23,6 +23,7 @@ import { controlHint, message } from '../i18n/index.js';
 import { LOCK_KEYS, openLocks } from './locks.js';
 import { openMistGate, breakBoulder } from './prologue-world.js';
 import { blowWreck } from './prologue-props.js';
+import { initSquad, followSquad, reviveOffers, landingOffer } from './prologue-squad.js';
 import {
   sayLine, spawnProloguePack, unlockPrologueLine, startPrologueHorde, pollPrologueHorde,
   prologueCaseInteractables, grantPrologueCase, placePrologueSignal, scanPrologueSignal, prologueHordeDrop, CASE_UIDS,
@@ -37,7 +38,7 @@ const order = (beat) => PROLOGUE_BEATS.indexOf(beat);
 export const WAYPOINT_REACH = 2.2;        // P-T1 a: the Annex radius
 export const BOULDER_DELAY = 1.5;         // P-S1: healed, plus 1.5 s
 export const PACK_WAIT = 8;               // P-S1: the charge is 4-6 s (2.1); after this the task starts anyway
-export const REVIVE_TIME = 2.5, REVIVE_REACH = 2.3, LZ_WAIT = 6;
+export { REVIVE_TIME, REVIVE_REACH, LZ_WAIT } from './prologue-squad.js';
 export const IDLE_REPEAT = 20, IDLE_HIGHLIGHT = 45;
 export const G2_AT = 1.5;                 // P-C3: the clearing thins while the camera pans over it (2.5, 7.10)
 export const BANNER_AT = 3;               // the ending: "PROLOGUE COMPLETE" over the skyline frame (7.9)
@@ -211,16 +212,9 @@ export function makePrologue({ stage = 0, checkpoint = () => {}, play = null, sh
   // ---- Interactions (H7). ----
   const offers = (raid) => {
     if (raid.cutscene) return [];
-    const D = raid.world.prologueData;
     if (S.beat === 'P-T1' && S.sub === 'c') return prologueCaseInteractables(raid);
-    if (S.beat === 'P-T6') return D.mates.flatMap((m, i) => S.revived[i] ? [] : [{
-      key: 'revive' + i, type: 'revive', x: m.x, z: m.z, r: REVIVE_REACH, mode: 'wait', need: REVIVE_TIME,
-      label: message('Revive teammate'), onDone: (r) => revive(r, i),
-    }]);
-    if (S.beat === 'P-T8' && !has('prologueComplete')) return [{
-      key: 'lz', type: 'lz', x: D.lz.x, z: D.lz.z, r: D.lz.r, mode: 'wait', need: LZ_WAIT,
-      label: message('Extraction'), onDone: (r) => extracted(r),
-    }];
+    if (S.beat === 'P-T6') return reviveOffers(raid, S.revived, revive);
+    if (S.beat === 'P-T8' && !has('prologueComplete')) return [landingOffer(raid, extracted)];
     return [];
   };
   // Until the raid consults interactables itself (PR-A2's hook), the script drives its own offers
@@ -570,6 +564,7 @@ export function makePrologue({ stage = 0, checkpoint = () => {}, play = null, sh
       raid.setPieces ??= {};
       raid.markers = null;
       if (beat !== 'P-C1') rebuild(raid, beat);
+      initSquad(raid, S.revived);
       if (order(beat) < order('P-T4')) S.holdHp = raid.player.hp;
       if (beat === 'P-T3' && !raid.findCargo('prologue-medkit')) S.facts.kitUsed = raid.time;
       applyLocks(raid);
@@ -583,6 +578,7 @@ export function makePrologue({ stage = 0, checkpoint = () => {}, play = null, sh
       if (input.scan && !S.scanDown && S.scanAskedAt !== raid.time) this.onScan(raid);
       S.scanDown = !!input.scan;
       driveOffers(raid, dt, input);
+      followSquad(raid, S.revived, dt);
       if (S.facts.kitUsed === undefined && raid.prologueGrants?.['prologue-medkit'] && !raid.findCargo('prologue-medkit')) fact(raid, 'kitUsed');
       if (S.pendingShot) { const id = S.pendingShot; S.pendingShot = null; playShot(raid, id); }
       if (raid.cutscene || S.beat === 'P-END') { raid.markers = null; return; }

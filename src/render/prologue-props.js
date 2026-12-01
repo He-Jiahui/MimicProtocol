@@ -31,6 +31,7 @@
 import { MAT, SHAPE, SUB } from '../sim/emit.js';
 import { CLASSES } from '../sim/data.js';
 import { terrainAt } from '../sim/terrain.js';
+import { HELO_LOWER_TIME } from '../sim/prologue-squad.js';
 import { padStuds } from '../sim/prologue-world.js';
 import { clamp, lerp, smoothstep } from '../core/math.js';
 import { WEAR, tailoredBody } from './wardrobe.js';
@@ -105,8 +106,8 @@ export function setPieceState(raid) {
     up: [0, 1, 2].map((i) => flag(o.mates?.[i], m.up[i])),
     lz: flag(o.lz, m.lz),
     helo: o.helo !== undefined ? (helo ? LONG_AGO : null) : m.helo ?? null,
-    board: o.helo !== undefined ? (helo === 'board' || helo === 'lift' ? LONG_AGO : null) : m.board ?? null,
-    lift: o.helo !== undefined ? (helo === 'lift' ? LONG_AGO : null) : m.lift ?? null,
+    board: m.board ?? (helo === 'board' || helo === 'lift' ? LONG_AGO : null),
+    lift: m.lift ?? (helo === 'lift' ? LONG_AGO : null),
   };
 }
 
@@ -174,8 +175,8 @@ export function tailFireAt(D) { return TAIL_SECTION.fires.map(([x, y, z]) => [D.
 export function cabinFireAt(w, D) { return ['west', 'east'].flatMap((side) => CABIN.fires.map((f) => world(cabinPose(w, D.wrecks[side], side), f))); }
 export function wingFireAt(w, D) { return WING_FIRES.map((f) => world(wingPose(w, D.tree), f)); }
 export function mateAt(raid, i) {
-  const D = raid.world.prologueData, o = raid.setPieces?.mates?.[i], m = D.mates[i];
-  return o && typeof o === 'object' ? { x: o.x, z: o.z, y: raid.world.floorAt(o.x, o.z), face: o.face } : m;
+  const D = raid.world.prologueData, o = raid.squad?.[i] ?? raid.setPieces?.mates?.[i], m = D.mates[i];
+  return o && typeof o === 'object' ? { x: o.x, z: o.z, y: terrainAt(raid.world, o.x, o.z), face: o.face } : m;
 }
 // The helicopter: in from the north to a hover over the pad, lower over it to board, then up and
 // away north. Its searchlight wanders ahead of it, then finds the operator, then the pad.
@@ -185,7 +186,7 @@ export function heloPose(s, now, D, p) {
   let x = lerp(L.x + 35, L.x, ea), y = lerp(L.y + 75, L.y + 13, ea) + Math.sin(now * 0.9) * 0.35, z = lerp(L.z - 190, L.z, ea), yaw = -Math.PI / 2;
   let tx = lerp(x + 6 * Math.sin(now * 0.6), p.x, smoothstep(0.55, 1, ua)), tz = lerp(z + 16 + 6 * Math.cos(now * 0.45), p.z, smoothstep(0.55, 1, ua)), k = 1;
   if (s.board != null) {
-    const ub = smoothstep(0, 1, (now - s.board) / 4);
+    const ub = smoothstep(0, 1, (now - s.board) / HELO_LOWER_TIME);
     y = lerp(y, L.y + 3.4, ub); tx = lerp(tx, L.x, ub); tz = lerp(tz, L.z, ub);
   }
   if (s.lift != null) {
@@ -299,7 +300,7 @@ export function drawSetPieces(sc, raid, t) {
   // The work light's glow inside the armory.
   { const wl = world(armoryPose(D), ARMORY_TUBE.light); sc.glow(wl[0], wl[1] - 0.1, wl[2], 1.1, COL.cyan, 0.5); }
   // The teammates.
-  for (let i = 0; i < 3; i++) drawMate(sc, raid, i, s.up[i] != null, t);
+  for (let i = 0; i < 3; i++) if (raid.squad?.[i]?.state !== 'boarded') drawMate(sc, raid, i, s.up[i] != null, t);
   // The pad flood, lit with the landing zone.
   if (s.lz != null) { const f = floodAt(w); sc.glow(f[0], f[1], f[2], 1.4, COL.flood, 1.6); sc.streak(f[0], f[1], f[2], D.lz.x, D.lz.y + 0.1, D.lz.z, 3.5, COL.flood, 0.035); }
   // The helicopter and its searchlight.
@@ -337,7 +338,9 @@ function drawMate(sc, raid, i, up, t) {
   } else {
     const face = m.face ?? Math.atan2(p.z - m.z, p.x - m.x);
     sc.begin(m.x, m.z, face);
-    J = sc.rig({ s: 1, a: t * 0.3, m: 0, crouch: 0.07, lean: 0.2 + 0.02 * Math.sin(t * 1.3 + i), stance: 0.3, hr: [0.16, -0.12, 0.16], hl: null, nod: 0.08 });
+    const mate = raid.squad?.[i], phase = mate?.phase ?? 0;
+    // An uneven stride in the existing wounded pose: linger on one foot.
+    J = sc.rig({ s: 1, a: phase + Math.sin(phase) / 2, m: mate?.moving ? 1 : 0, crouch: 0.07, lean: 0.2 + 0.02 * Math.sin(t * 1.3 + i), stance: 0.3, hr: [0.16, -0.12, 0.16], hl: null, nod: 0.08 });
   }
   tailoredBody(sc, J, cloth, cloth, dark, 0, 1.06, 0.7);
   for (let k = 0; k < 2; k++) {

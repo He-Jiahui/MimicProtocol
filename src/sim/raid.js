@@ -53,7 +53,8 @@ import { FALL_KIT } from './height.js';
 import { initStacks, updateStacks, rideLift, returnLiftAvailable, liftLabel, stackSpot, climbShare, clearStairGate, ELITE_CLIMB } from './stacks.js';
 import { generateDistrict, STEP, FLOOR_UNIT, FALL_HURT, FALL_SERIOUS, FALL_SHARE } from './world.js';
 import { controlHint, itemNameMessage, message } from '../i18n/index.js';
-import { updateInteraction, dropWait } from './interact.js';
+import { rollCollision, resolveTrunkStep } from './prologue-squad.js';
+import { updateInteraction, dropWait, scriptOffer } from './interact.js';
 
 const FIELD = 160;                       // flow field window, cells (1 m)
 export { ELITE_CLIMB };
@@ -1711,7 +1712,7 @@ export class Raid {
   }
 
   movePlayer(dt, input, speed) {
-    const p = this.player, w = this.world;
+    const p = this.player, w = this.world, x0 = p.x, z0 = p.z, collision = p.dash?.trunkView ?? w;
     if (p.dash) {
       const d = p.dash;
       const step = Math.min(dt, d.t);
@@ -1736,7 +1737,7 @@ export class Raid {
       if ((p.shove.t -= step) <= 0) p.shove = null;
     }
     const sillCell = p.fc;
-    w.resolveCircle(p, p.r);
+    if (w.prologueData) resolveTrunkStep(w, p, x0, z0, collision); else w.resolveCircle(p, p.r);
     if (p.fell > 0) {
       const sx = sillCell % w.size, sz = Math.floor(sillCell / w.size), lx = Math.floor(p.x), lz = Math.floor(p.z);
       p.air = { m: p.fell, ground: p.fy, speed: 0, reeled: false, release: !!input.interact,
@@ -1778,7 +1779,9 @@ export class Raid {
     if ((input.dodge || p.breakChain) && !(p.webT > 0) && p.cd.s <= 0 && !p.dash && !p.chain?.target) {
       // The slash faces its target. A buffered escape still follows the operator's current aim.
       if (p.breakChain) p.face = Math.atan2(input.aimZ - p.z, input.aimX - p.x);
-      p.breakChain = false; castSkill(this, 's', input); this.emit({ t: 'skill', slot: 's' });
+      p.breakChain = false; castSkill(this, 's', input);
+      if (this.world.prologueData && p.dash && this.skillBuild.slots.s.behavior === 'tacticalRoll') p.dash.trunkView = rollCollision(this, p.dash);
+      this.emit({ t: 'skill', slot: 's' });
     }
     if (p.dash) return;
     if (input.ult && (p.classId !== 'summoner' || launchPress) && p.cd.r <= 0 && !p.channel) { this.powerMul = 1; if (castSkill(this, 'r', input) !== false) this.emit({ t: 'skill', slot: 'r' }); }
@@ -2689,6 +2692,8 @@ export class Raid {
     const p = this.player, w = this.world;
     if (p.air) return p.reels && !p.air.reeled && !(p.descentLines && p.air.m <= DESCENT_REACH)
       ? { key: 'deployReel', type: 'deployReel', st: p.air, need: 0.01, ok: !p.air.release, label: 'Deploy Spindle Reel' } : null;
+    const scripted = scriptOffer(this, keep);
+    if (scripted) return scripted;
     const comm = keep(commInteract(this)), early = comm && !this.cabinPose ? comm : null;
     if (early && (!focus || focus === early.key)) return early;
     let best = null, bd = 2.3;
@@ -3062,6 +3067,7 @@ export class Raid {
   resetInteract() { dropWait(this); this.confirmKey = null; this.confirmT = 0; }
 
   completeInteract(it) {
+    if (it.onDone) return it.onDone(this, it);
     if (it.type === 'practiceChest') { this.practice.openChest(this); return; }
     const p = this.player, rl = this.rLoot;
     switch (it.type) {

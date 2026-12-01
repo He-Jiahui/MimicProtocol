@@ -30,6 +30,20 @@ export function interactMode(it) {
 
 const asMessage = (label) => (typeof label === 'string' ? message(label) : label);
 
+// H7: consult every script offer, retaining the running wait in focus even
+// when a nearer offer would otherwise win. Out-of-reach offers never start.
+export function scriptOffer(raid, keep) {
+  if (!raid.script?.interactables) return null;
+  let best = null, nearest = Infinity;
+  for (const it of raid.script.interactables(raid)) {
+    const d = Math.hypot(it.x - raid.player.x, it.z - raid.player.z);
+    if (d > it.r) continue;
+    keep(it);
+    if (d < nearest) { nearest = d; best = it; }
+  }
+  return best;
+}
+
 // Drop the running wait and clear the progress it showed in the world.
 export function dropWait(raid) {
   if (raid.interactRef) raid.interactRef.progress = 0;
@@ -70,7 +84,7 @@ export function updateInteraction(raid, dt, input) {
       tickWait(raid, found, dt);
       if (raid.interactT >= found.need) done = found;
     } else {
-      raid.interactT = Math.max(0, raid.interactT - dt);
+      raid.interactT = raid.interactOffer?.resetOnLeave ? 0 : Math.max(0, raid.interactT - dt);
       if (raid.interactT <= 0) dropWait(raid);
     }
   }
@@ -102,7 +116,8 @@ function promptFor(raid, it, live, away = false) {
   const progress = mine && raid.interactNeed > 0 ? clamp(raid.interactT / raid.interactNeed, 0, 1)
     : armed ? clamp(raid.confirmT / INTERACT.CONFIRM_WINDOW, 0, 1) : 0;
   const label = away ? message('Return to resume: {action}', { action: asMessage(it.label) })
-    : armed ? message('Press again to confirm: {action}', { action: asMessage(it.label) }) : it.label;
+    : armed ? message('Press again to confirm: {action}', { action: asMessage(it.label) })
+    : it.subject ? message('{name}: {action}', { name: it.subject, action: asMessage(it.label) }) : it.label;
   return {
     key: it.key, results: it.results, label, need: it.need, progress, ok: it.ok !== false, type: it.type, want: it.want || 0,
     uids: it.items ? it.items.map((i) => i.uid) : null, ref: it.st,
