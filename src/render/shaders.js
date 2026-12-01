@@ -6,16 +6,19 @@ import { FX, vfxVertex, vfxFragment } from './vfx.js';
 import { foliageLit, foliageShadow } from './vegetation.js';
 import { STYLE, SUB, SURF } from '../sim/emit.js';
 import { FACE_LAYER, DETAIL_MATERIALS, SCENE_MATERIALS } from './assets.js';
+import { lampWgsl } from './lamps.js';
 const detail = Object.fromEntries(DETAIL_MATERIALS.map((name, i) => [name, i * 2]));
 
 const district = Object.fromEntries(SCENE_MATERIALS.map((name, i) => [name, i * 2]));
 
 export const MAX_LIGHTS = 40;
+// Vertex ranges of the box and the cylinder in the shared mesh buffer (basicShapes in gpu.js).
+export const BOX_VERTS = 36, CYL_RANGE = [624, 168];
 export const MAX_BLOBS = 32;
-export const GLOBALS_FLOATS = 92 + MAX_LIGHTS * 8 + MAX_BLOBS * 4;
+export const GLOBALS_FLOATS = 96 + MAX_LIGHTS * 8 + MAX_BLOBS * 4;
 export const GLOBALS_SIZE = GLOBALS_FLOATS * 4;
 // Float offsets into the globals block, shared with the scene builder.
-export const GO = { viewProj: 0, lightVP: 16, camPos: 32, camRight: 36, camUp: 40, camFwd: 44, focus: 48, fog: 52, ambient: 56, world: 60, misc: 64, scan: 68, lightDir: 72, lightCol: 76, skyGrade: 80, zenith: 84, night: 88, lights: 92, blobs: 92 + MAX_LIGHTS * 8 };
+export const GO = { viewProj: 0, lightVP: 16, camPos: 32, camRight: 36, camUp: 40, camFwd: 44, focus: 48, fog: 52, ambient: 56, world: 60, misc: 64, scan: 68, lightDir: 72, lightCol: 76, skyGrade: 80, zenith: 84, night: 88, lamps: 92, lights: 96, blobs: 96 + MAX_LIGHTS * 8 };
 
 const globals = /* wgsl */`
 struct Light { pos: vec4f, col: vec4f }
@@ -38,6 +41,7 @@ struct Globals {
   skyGrade: vec4f,  // panorama multiplier rgb, panorama turn (turns)
   zenith: vec4f,    // sky overhead without the panorama rgb, dusk glow strength
   night: vec4f,     // stars, lit-window factor, lamp haze factor, street mist (per metre)
+  lamps: vec4f,     // switch-on clock (night level; over 10 indoors: all on), steady, share of rooms lit, unused
   lights: array<Light, ${MAX_LIGHTS}>,
   blobs: array<vec4f, ${MAX_BLOBS}>,
 }
@@ -60,7 +64,10 @@ fn duskGlow(dir: vec3f) -> vec3f {
 }
 // The colour of the air looking along dir: the night's fog colour, warmed toward the afterglow.
 // The sky meets it at the horizon, so a fully fogged tower matches the sky behind it.
-fn hazeColor(dir: vec3f) -> vec3f { return G.fogColor.rgb + duskGlow(dir); }
+// After dark the rain mist low over the city carries the glow of its lamps, warm and strongest
+// at the horizon, as the rooms come on (G.lamps.z): the far skyline stands against it.
+fn cityGlow(dir: vec3f) -> vec3f { return vec3f(0.011, 0.0065, 0.0035) * G.lamps.z * exp(-max(dir.y, 0.0) * 9.0) * step(G.world.z, 0.5); }
+fn hazeColor(dir: vec3f) -> vec3f { return G.fogColor.rgb + duskGlow(dir) + cityGlow(dir); }
 // How much of the panorama shows through the horizon haze.
 fn skyOpen(dir: vec3f) -> f32 { return smoothstep(0.0, 0.16, dir.y + 0.02); }
 fn panoUv(dir: vec3f) -> vec2f {
@@ -69,10 +76,81 @@ fn panoUv(dir: vec3f) -> vec2f {
 // The sky a surface mirrors, given the graded panorama along dir: the horizon haze, the panorama
 // and the afterglow as the sky pass draws them, without stars, cloud or the Lantern's disc (the
 // key light's own highlight is that).
-fn mirroredSky(dir: vec3f, pano: vec3f) -> vec3f { return mix(hazeColor(dir), pano * 1.6 + duskGlow(dir), skyOpen(dir)); }
+fn mirroredSky(dir: vec3f, pano: vec3f) -> vec3f { return skyline(dir, mix(hazeColor(dir), pano * 1.6 + duskGlow(dir), skyOpen(dir)), false); }
+
+// The painted far skyline: the city goes on past the map. Three rings of tower silhouettes stand
+// round the district, 0.9, 1.8 and 3.6 km from its middle, each farther one taller and paler
+// with the haze; mist pools at the foot of each and drifts slowly along it. Rooms are lit here
+// and there as the night goes on (G.lamps.z, the share of rooms lit), and the tallest towers
+// carry an aircraft light. Each ring is met along the view ray, so it moves with the camera as a
+// far thing should and sinks as the camera climbs. Nothing is drawn above the highest crest, so
+// open sky pays only the elevation test. It is painted into the sky pass, the sky that wet and
+// glossy surfaces mirror and the sky the reflection pass takes back, so all three agree.
+// over: the colour behind the skyline along dir; windows: draw single lit rooms (the sky pass).
+const SKYLINE_TAN = 0.26;
+fn skyHash(p: vec2f) -> f32 { return fract(sin(dot(p, vec2f(127.1, 311.7))) * 43758.5453); }
+fn skyline(dir: vec3f, over: vec3f, windows: bool) -> vec3f {
+  let flat = length(dir.xz);
+  if (G.world.z > 0.5 || flat < 1.0e-3 || dir.y / flat > SKYLINE_TAN) { return over; }
+  let o = G.camPos.xz - vec2f(G.world.x * 0.5);
+  let d = dir.xz / flat;
+  let rise = dir.y / flat;
+  var col = over;
+  for (var i = 2; i >= 0; i--) {
+    let L = f32(i);
+    let D = 900.0 * exp2(L);
+    let b = dot(o, d);
+    let t = -b + sqrt(max(b * b - dot(o, o) + D * D, 0.0));
+    let p = o + d * t;
+    let s = (atan2(p.y, p.x) + 3.14159265) * D;     // metres along the ring
+    let y = G.camPos.y + rise * t;                   // height of the ray where it meets the ring
+    let px = t * G.camFwd.w;                         // metres per pixel there
+    // Towers of varied width with low fabric between; stepped crowns on some, a mast on a few.
+    let w = 34.0 + 22.0 * L;
+    let c = floor(s / w);
+    let f = fract(s / w);
+    let h1 = skyHash(vec2f(c, L * 17.0 + 3.0));
+    let h2 = skyHash(vec2f(c * 1.7 + 5.0, L * 31.0 + 1.0));
+    let tall = step(0.55, h1);
+    let top = mix(24.0 + 22.0 * h2, (55.0 + 25.0 * L) + (80.0 + 110.0 * L) * h1 * h1, tall);
+    let inset = abs(f - 0.5);
+    var h = select(top * mix(0.55, 0.95, h2), top, inset < 0.36 - 0.12 * h2);
+    h = select(h, top + 0.1 * top * step(0.75, h2), inset < 0.14);
+    let mast = tall * step(0.86, h2) * step(abs(f - 0.5) * w, 0.9 + px);
+    h = max(h, (top * 1.1 + 18.0 + 10.0 * L) * mast);
+    let cover = clamp((h - y) / max(px, 0.01) + 0.5, 0.0, 1.0);
+    if (cover <= 0.0) { continue; }
+    // Paler with distance, and with mist at the foot that drifts along the ring. The foot is
+    // taken from the horizon line, not the ground: from a roof the ground plane hides the rest.
+    let air = 0.7 + 0.09 * L;
+    let drift = 0.6 + 0.8 * skyHash(vec2f(floor(s / 260.0 + G.camPos.w * 0.004 * (1.0 + L)), L));
+    let foot = exp(-max(rise * t, 0.0) / ((22.0 + 16.0 * L) * drift));
+    // The city's glow is in the mist in front of and behind a ring, more behind: the towers stand
+    // dark against it.
+    let haze = hazeColor(dir) - cityGlow(dir) * 0.5 * (1.0 - foot);
+    var sil = mix(G.fogColor.rgb * 0.42, haze, min(air + (1.0 - air) * foot, 1.0));
+    if (windows) {
+      // Lit rooms, a few to a tower, more as the night deepens; too small to draw, a faint glow.
+      let cell = vec2f(s / (6.5 + 2.0 * L), y / 4.2);
+      let id = floor(cell);
+      let fw = abs(fract(cell) - 0.5);
+      let lit = step(skyHash(id + vec2f(c * 3.1, L * 7.0)), 0.075 * G.lamps.z * (0.6 + 0.8 * h2)) * step(8.0, y) * step(y, h - 4.0);
+      let sharp = smoothstep(0.42, 0.25, fw.x) * smoothstep(0.38, 0.22, fw.y);
+      let seen = smoothstep(1.2, 3.0, (6.5 + 2.0 * L) / px);
+      let warm = mix(vec3f(1.0, 0.72, 0.42), vec3f(0.6, 0.8, 1.0), step(0.6, skyHash(id * 1.3 + c)));
+      sil += warm * (lit * sharp * seen * 0.55 + 0.03 * G.lamps.z * (1.0 - seen) * step(8.0, y)) * (1.0 - foot) * (1.0 - 0.25 * L);
+      // A red aircraft light on each mast, slow, and steady with the steady setting.
+      let blink = select(step(0.82, fract(G.camPos.w * 0.5 + h1 * 7.0)), 0.6, G.lamps.y > 0.5);
+      let ac = mast * smoothstep(3.0 + px * 1.5, 0.0, length(vec2f(abs(f - 0.5) * w, y - h + 1.5))) * blink;
+      sil += vec3f(1.0, 0.12, 0.06) * ac * 2.2;
+    }
+    col = mix(col, sil, cover);
+  }
+  return col;
+}
 `;
 
-const common = globals + atmosphere + /* wgsl */`
+const common = globals + atmosphere + lampWgsl + /* wgsl */`
 @group(0) @binding(1) var zoneTex: texture_2d<f32>;
 @group(0) @binding(2) var surfTex: texture_2d<f32>;
 @group(0) @binding(3) var shadowTex: texture_depth_2d;
@@ -86,6 +164,7 @@ const common = globals + atmosphere + /* wgsl */`
 @group(0) @binding(10) var detailTex: texture_2d_array<f32>;
 @group(0) @binding(12) var coverTex: texture_2d<f32>;      // rain shelter: amount, height of the lowest cover
 @group(0) @binding(13) var floorTex: texture_2d<f32>;      // floor + 64 in 0.25 m units, height mark (doc 64 Package 8)
+@group(0) @binding(14) var canyonTex: texture_2d<f32>;     // canyon openness and Lantern visibility (openness.js)
 
 // Floor height (m) and height mark of the cell under p.
 fn floorCell(p: vec2f) -> vec2f {
@@ -210,6 +289,9 @@ fn shopHash(cell: vec2f, seed: f32, side: f32) -> f32 {
   return f32(h >> 8u) / 16777216.0;
 }
 
+// How much a far caster (a roofline, a tower) darkens the Lantern: the same in the shadow map and
+// in the baked canyon map past it, so the two meet without a seam.
+const FAR_SHADOW = 0.4;
 // Key light visibility from the shadow map (2x2 PCF).
 fn shadow(wpos: vec3f, n: vec3f) -> f32 {
   let lp = G.lightVP * vec4f(wpos + n * 0.12, 1.0);
@@ -228,8 +310,40 @@ fn shadow(wpos: vec3f, n: vec3f) -> f32 {
   let far = d - 0.012;
   let f = (textureSampleCompareLevel(shadowTex, shadowSmp, uv + vec2f(-ts, ts) * 2.5, far)
     + textureSampleCompareLevel(shadowTex, shadowSmp, uv + vec2f(ts, -ts) * 2.5, far)) * 0.5;
-  let vis = 1.0 - max(f - s * 0.25, 0.0) - 0.4 * (1.0 - f);
+  let vis = 1.0 - max(f - s * 0.25, 0.0) - FAR_SHADOW * (1.0 - f);
   return mix(1.0, vis, G.lightDir.w);
+}
+// How far inside the shadow square wpos lies: 1 well inside, falling to 0 at its edge and beyond,
+// and 0 when shadows are off.
+fn shadowReach(wpos: vec3f) -> f32 {
+  let lp = G.lightVP * vec4f(wpos, 1.0);
+  let uv = lp.xy * vec2f(0.5, -0.5) + 0.5;
+  let e = min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y));
+  return smoothstep(0.0, 0.08, e) * step(0.001, G.lightDir.w);
+}
+// The baked canyon map (openness.js) at a point of height y in one cell: how open the sky is (a
+// point up a wall sees more of it than the street below) and whether the Lantern clears the
+// building masses toward it.
+fn canyonCell(c: vec4f, y: f32) -> vec2f {
+  let base = c.a * 255.0 - 16.0;
+  let top = c.g * 255.0 - 16.0;
+  return vec2f(mix(c.r, 1.0, smoothstep(0.0, max(c.b * 255.0, 1.0), y - base)), smoothstep(top - 1.5, top + 1.5, y));
+}
+// Sky openness and Lantern visibility at wpos, a little out from the surface along n: bilinear over
+// the four nearest cells, each read at its own reference height. Off the map, open.
+fn canyon(wpos: vec3f, n: vec3f) -> vec2f {
+  let N = textureDimensions(canyonTex, 0);
+  let p = wpos.xz + n.xz * 0.6;
+  if (N.x <= 1u || p.x < 0.0 || p.y < 0.0 || p.x > G.world.x || p.y > G.world.x) { return vec2f(1.0); }
+  let q = p / (G.world.x / f32(N.x)) - 0.5;
+  let i = vec2i(floor(q));
+  let f = q - floor(q);
+  let m = vec2i(N) - 1;
+  let a = canyonCell(textureLoad(canyonTex, clamp(i, vec2i(0), m), 0), wpos.y);
+  let b = canyonCell(textureLoad(canyonTex, clamp(i + vec2i(1, 0), vec2i(0), m), 0), wpos.y);
+  let c = canyonCell(textureLoad(canyonTex, clamp(i + vec2i(0, 1), vec2i(0), m), 0), wpos.y);
+  let d = canyonCell(textureLoad(canyonTex, clamp(i + vec2i(1, 1), vec2i(0), m), 0), wpos.y);
+  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
 }
 
 // Shelter from the rain at a point: 0 in the open, 1 under an awning, a canopy, the
@@ -267,6 +381,8 @@ var<private> keyVis: f32 = 1.0;
 // Where the shadow map is read, lifted off the wall for those drawn parts (a jamb's own point
 // lies on the wall's face, where the wall would shadow itself).
 var<private> keyLift: vec3f = vec3f(0.0);
+// The canyon's share of the mirrored sky that lightingK() last used, for mirrorK() (1 elsewhere).
+var<private> canyonSky: f32 = 1.0;
 fn lighting(wpos: vec3f, n: vec3f, albedo: vec3f, rough: f32, f0: vec3f, envK: f32) -> vec3f {
   return lightingK(wpos, n, albedo, rough, f0, envK, 0.0);
 }
@@ -281,8 +397,10 @@ fn lightingK(wpos: vec3f, n: vec3f, albedo: vec3f, rough: f32, f0: vec3f, envK: 
   // is reflected is not also diffused.
   let Fa = f0 + (max(vec3f(1.0 - rough), f0) - f0) * pow(1.0 - nv, 5.0);
   let kd = albedo * (1.0 - Fa);
-  // Hemisphere ambient: cool sky above, dimmer bounce below.
-  var col = kd * G.ambient.rgb * mix(vec3f(0.5, 0.46, 0.44), vec3f(1.0), n.y * 0.5 + 0.5);
+  // Hemisphere ambient: cool sky above, dimmer bounce below; less of both at the bottom of a canyon.
+  let cv = canyon(wpos, n);
+  canyonSky = mix(0.45, 1.0, cv.x);
+  var col = kd * G.ambient.rgb * mix(vec3f(0.5, 0.46, 0.44), vec3f(1.0), n.y * 0.5 + 0.5) * mix(0.7, 1.0, cv.x);
   // Lamps and the Lantern are not points: a floor on the lobe width keeps highlights
   // from collapsing to single aliased pixels.
   let a = max(rough * rough, 0.012);
@@ -290,7 +408,10 @@ fn lightingK(wpos: vec3f, n: vec3f, albedo: vec3f, rough: f32, f0: vec3f, envK: 
   let L0 = G.lightDir.xyz;
   let nl0 = max(dot(n, L0), 0.0);
   if (nl0 > 0.0) {
-    let sh = shadow(wpos + keyLift, n);
+    // The shadow map inside its square; the baked building shadows past it (and where a tower
+    // outside the square shades into it), at a far caster's strength.
+    let baked = 1.0 - FAR_SHADOW * 0.92 * (1.0 - cv.y);
+    let sh = min(baked, mix(1.0, shadow(wpos + keyLift, n), shadowReach(wpos)));
     // The Lantern is already a wide source, so less of it goes into the haze; the
     // street lamps' pools should stand out against its sheen.
     var sp = ggx(n, V, L0, a, f0);
@@ -321,7 +442,8 @@ fn lightingK(wpos: vec3f, n: vec3f, albedo: vec3f, rough: f32, f0: vec3f, envK: 
   let R = reflect(-V, n);
   var sky = hazeColor(R);
   if (G.misc.w > 0.5) { sky = mirroredSky(R, nightSky(R, 1.0 + rough * 6.0)); }
-  col += sky * Fa * (1.0 - 0.5 * rough) * mix(0.12, 1.0, smoothstep(-0.25, 0.15, R.y)) * envK;
+  else { sky = skyline(R, sky, false); }
+  col += sky * Fa * (1.0 - 0.5 * rough) * mix(0.12, 1.0, smoothstep(-0.25, 0.15, R.y)) * envK * canyonSky;
   return col;
 }
 // The second colour target (the "surface" buffer) tells the screen-space passes what each
@@ -339,7 +461,7 @@ fn octEnc(n: vec3f) -> vec2f {
 fn mirrorK(wpos: vec3f, n: vec3f, rough: f32, f0: vec3f, envK: f32) -> f32 {
   let nv = max(dot(n, normalize(G.camPos.xyz - wpos)), 0.0);
   let Fa = f0 + (max(vec3f(1.0 - rough), f0) - f0) * pow(1.0 - nv, 5.0);
-  return dot(Fa, vec3f(0.2126, 0.7152, 0.0722)) * (1.0 - 0.5 * rough) * envK;
+  return dot(Fa, vec3f(0.2126, 0.7152, 0.0722)) * (1.0 - 0.5 * rough) * envK * canyonSky;
 }
 // A lit surface, and one that only glows (a sign, a screen): rough, mirroring nothing.
 fn surfOut(wpos: vec3f, n: vec3f, rough: f32, f0: vec3f, envK: f32) -> vec4f { return vec4f(octEnc(n), rough, sqrt(clamp(mirrorK(wpos, n, rough, f0, envK), 0.0, 1.0))); }
@@ -427,7 +549,7 @@ struct VOut {
   @location(6) @interpolate(flat) emis: f32,
   @location(7) @interpolate(flat) size: vec3f,
   @location(8) @interpolate(flat) rotation: vec4f,
-  @location(9) @interpolate(flat) shape: f32,       // 1 for the box mesh (rounded arrises)
+  @location(9) @interpolate(flat) shape: f32,       // 1 for the box mesh (rounded arrises), 2 the cylinder
 }
 fn meshVertex(p: vec3f, n: vec3f, inst: Inst) -> VOut {
   var lp = p * inst.i1.xyz;
@@ -450,10 +572,11 @@ fn meshVertex(p: vec3f, n: vec3f, inst: Inst) -> VOut {
   return o;
 }
 
-// The box is the first shape in the mesh buffer (36 vertices from 0, see buildMeshes in gpu.js).
+// The box is the first shape in the mesh buffer (36 vertices from 0) and the cylinder the third
+// (see basicShapes in gpu.js): 1 marks the box, 2 the cylinder.
 @vertex fn vs(@builtin(vertex_index) vi: u32, @location(0) p: vec3f, @location(1) n: vec3f, inst: Inst) -> VOut {
   var o = meshVertex(p, n, inst);
-  o.shape = select(0.0, 1.0, vi < 36u);
+  o.shape = select(select(0.0, 2.0, vi >= ${CYL_RANGE[0]}u && vi < ${CYL_RANGE[0] + CYL_RANGE[1]}u), 1.0, vi < ${BOX_VERTS}u);
   return o;
 }
 @vertex fn vsPerson(v: PersonVertex, inst: Inst) -> VOut {
@@ -579,7 +702,7 @@ fn glyphs(uv: vec2f, seed: f32) -> f32 {
   // fillet is narrower than a pixel, so it never shimmers.
   var bevel = vec3f(0.0);
   var edgeD = 1.0e3;
-  if (in.shape > 0.5 && (mi & 32u) == 0u) {
+  if (in.shape > 0.5 && in.shape < 1.5 && (mi & 32u) == 0u) {
     let minS = min(in.size.x, min(in.size.y, in.size.z));
     let stone = mat == 0u && in.params.x == ${SUB.STONE}.0;
     var r = min(0.02, 0.15 * minS);
@@ -587,6 +710,10 @@ fn glyphs(uv: vec2f, seed: f32) -> f32 {
     let b = boxBevel(in.lpos, in.size, in.rotation, n, r, mat == 1u || stone);
     edgeD = b.w;
     bevel = b.xyz * smoothstep(0.6, 2.0, r / max(dist * G.camFwd.w, 1.0e-4));
+  } else if (in.shape > 1.5) {
+    // A cylinder's rims (posts, bollards, poles): for the paint chipped along them.
+    let nc = qrot(vec4f(-in.rotation.xyz, in.rotation.w), n);
+    edgeD = select(in.size.y * 0.5 - abs(in.lpos.y), in.size.x * 0.5 - length(in.lpos.xz), abs(nc.y) > 0.7);
   }
   var sceneLayer = -1;
   var surface = -1;
@@ -600,6 +727,15 @@ fn glyphs(uv: vec2f, seed: f32) -> f32 {
       let seam = min(step(0.97, fract(in.wpos.x / 3.0)) + step(0.97, fract(in.wpos.z / 3.0)), 1.0);
       albedo *= (0.42 + 0.25 * grime + 0.14 * vnoise(in.wpos.xz * 7.0)) * (1.0 - 0.3 * seam);
       rough = 0.78 - 0.2 * seam; porous = 0.8;
+      // The parapet's coping runs round the roof's edge: washed stone, and inside it the shadow
+      // line of the upstand. Kept a pixel wide at least, so it never shimmers from above.
+      let hs = in.size.xz * 0.5;
+      let rimD = min(hs.x - abs(in.lpos.x), hs.y - abs(in.lpos.z));
+      let pxw = max(dist * G.camFwd.w, 0.002);
+      let rim = 1.0 - smoothstep(0.26 - pxw, 0.26 + pxw, rimD);
+      let lip = (1.0 - rim) * (1.0 - smoothstep(0.26, 0.26 + max(0.22, pxw * 2.0), rimD));
+      albedo = mix(albedo * (1.0 - 0.55 * lip), vec3f(0.3, 0.29, 0.27) * (0.75 + 0.5 * grime), rim);
+      rough = mix(rough, 0.6, rim); porous = mix(porous, 0.5, rim);
     } else if (n.y < -0.5) {
       albedo *= 0.3;
       rough = 0.9;
@@ -658,6 +794,10 @@ fn glyphs(uv: vec2f, seed: f32) -> f32 {
       var sillY = -1.0e3;  // underside of the sill or fascia over the wall below
       var sillU = vec2f(-1.0e3, 1.0e3);
       let top = step(in.size.y * 0.5 - 0.75, in.lpos.y);   // parapet band at the top of the mass
+      let yTop = in.wpos.y - in.lpos.y + in.size.y * 0.5;  // height of the roof line
+      var sunk = false;    // a sunk panel of the parapet (an opening with no glass)
+      var housing = 0.0;   // the box over a rolled shutter
+      var guide = 0.0;     // a shutter's channels and bottom rail
       let litFrac = clamp(in.params.y * G.night.y, 0.0, 0.9);
       if (v < ch) {
         // Ground floor: shop windows set back between piers, over a granite plinth and under
@@ -671,9 +811,18 @@ fn glyphs(uv: vec2f, seed: f32) -> f32 {
         // geometry, laid by the frontage dressing.)
         sky = ledgeShade(lp, lit, -1.0e3, 1.0e3, 0.76 * ch, fascia, 0.03);
         sillY = 0.76 * ch;
+        if (open < 0.5) {
+          // A rolled shutter hangs from a steel box over the opening, under the fascia, and runs
+          // in channels down both jambs.
+          let hp = 0.13 * near;
+          let hb = ledge(lp, into, o0.x - 0.05, o1.x + 0.05, o1.y - 0.18, 0.755 * ch, hp);
+          if (rel.part == 0 && hb.part != 0) { rel = hb; housing = 1.0; }
+          sky *= ledgeShade(lp, lit, o0.x - 0.05, o1.x + 0.05, o1.y - 0.18, hp, 0.02);
+          sillY = o1.y - 0.18; sillU = vec2f(o0.x - 0.05, o1.x + 0.05);
+        }
         if (rel.part == 0) { rel = opening(lp, into, o0, o1, select(0.1, 0.22, open > 0.5) * near); }
         at = rel.at;
-        let onFascia = rel.part != 0 && rel.part < 4 && rel.at.y > 0.7 * ch && rel.at.y < ch - 0.01;
+        let onFascia = housing < 0.5 && rel.part != 0 && rel.part < 4 && rel.at.y > 0.7 * ch && rel.at.y < ch - 0.01;
         if (onFascia && rel.part == 1) {
           // Fascia: each shop gets its own board from the sign atlas, read where the ray meets
           // the board's face, so the lettering stands out from the wall.
@@ -689,7 +838,9 @@ fn glyphs(uv: vec2f, seed: f32) -> f32 {
           let ink = select(glyphs(vec2f(uq * 0.9, fy * 4.0), in.params.x), tx, texOn);
           // A thin metal edge frames the board.
           let rim = (1.0 - smoothstep(0.02, 0.035, min(at.y - 0.76 * ch, 0.96 * ch - at.y))) * near;
-          e = accent * (0.18 + 1.5 * ink) * (0.35 + 0.65 * open) * (1.0 - rim);
+          // The board is lit with the frontage's signs (lamps.js); unlit it is a dull painted board.
+          let board = lampNow((in.wpos + T * (0.5 * cw - lp.x)).xz, 1).x;
+          e = accent * (0.18 + 1.5 * ink * mix(0.1, 1.0, board)) * mix(0.25, 1.0, board) * (0.35 + 0.65 * open) * (1.0 - rim);
           w = 1.0; shop = 1.0; frame = rim;
         } else if (onFascia) {
           // The board's cap catches the light and the rain; its underside is in shade.
@@ -703,12 +854,22 @@ fn glyphs(uv: vec2f, seed: f32) -> f32 {
             let sc = floor(ri * vec2f(16.0, 5.0));
             let stock = mix(vec3f(0.6, 0.55, 0.48), neon(floor(hash21(sc + cell * 3.7) * 8.0)), 0.45) * step(0.3, fract(ri.y * 5.0)) * step(0.18, fract(ri.x * 16.0)) * step(0.3, hash21(sc * 1.3 + cell));
             let shopLight = mix(accent, vec3f(1.0, 0.9, 0.78), 0.6);
-            e = shopLight * mix(0.14, 0.3, back) + stock * back * 0.34;
+            // The shop's lights come on with the rooms above it.
+            let on = mix(0.08, 1.0, lampNow(vec2f(u - lp.x + in.params.x * 7.0, in.params.x * 53.0 + side * 3.0 + 600.0), 2).x);
+            e = (shopLight * mix(0.14, 0.3, back) + stock * back * 0.34) * on;
             w = 1.0;
           } else if (texOn) {
             albedo = detailSample(vec2f(cell.x * cw + at.x, -at.y), 2.5, ${detail.shutter}, dist) * 0.38; shop = 0.5;
           } else { albedo *= 0.4; shop = 0.5; }
-        } else if (rel.part != 0 && rel.part < 4) {
+          if (open < 0.5) {
+            // The channels the shutter runs in down both jambs, and its bottom rail with a lock.
+            let rail = 1.0 - smoothstep(0.045, 0.055, min(at.x - o0.x, o1.x - at.x));
+            let foot = 1.0 - smoothstep(0.06, 0.07, at.y - o0.y);
+            let lock = foot * (1.0 - smoothstep(0.05, 0.06, abs(at.x - 0.5 * (o0.x + o1.x))));
+            guide = max(rail, foot) * near;
+            albedo = mix(albedo, vec3f(0.07, 0.075, 0.08) * (0.8 + 0.4 * grime), guide) + vec3f(0.06, 0.055, 0.05) * lock * near;
+          }
+        } else if (rel.part != 0 && rel.part < 4 && housing < 0.5) {
           trim = 1.0;
         }
         // Rain gathers in the gutter of the fascia and drips down the piers.
@@ -730,13 +891,17 @@ fn glyphs(uv: vec2f, seed: f32) -> f32 {
         sillY = o0.y - sh;
         let sill = ledge(lp, into, sillU.x, sillU.y, sillY, o0.y, sp);
         if (sill.part != 0 && (rel.part == 0 || sill.z > rel.z)) { rel = sill; }
-        sky = ledgeShade(lp, lit, -1.0e3, 1.0e3, ch, proud, 0.02) * ledgeShade(lp, lit, sillU.x, sillU.y, sillY, sp, 0.02);
+        sky = ledgeShade(lp, lit, -1.0e3, 1.0e3, ch, proud, 0.02) * ledgeShade(lp, lit, sillU.x, sillU.y, sillY, sp, 0.02)
+          * ledgeShade(vec2f(lp.x, v), lit, -1.0e3, 1.0e3, yTop - 0.74, 0.12 * near, 0.02);
         if (rel.part == 0) { rel = opening(lp, into, o0, o1, deep); }
         at = rel.at;
         if (rel.part != 0 && rel.part < 4) { trim = 1.0; }
         if (rel.part == 7) {
           let wf = (at - o0) / (o1 - o0);
-          let lit2 = step(1.0 - litFrac, h1);
+          // Each room switches on at its own time along the nightfall track, a floor of a building
+          // in runs of a few windows (lamps.js).
+          let roomKey = vec2f(u - lp.x + in.params.x * 7.0, in.params.x * 53.0 + cell.y * 12.0 + side * 3.0);
+          let lit2 = step(1.0 - litFrac, h1) * lampNow(roomKey, 2).x;
           var wc = mix(vec3f(1.0, 0.74, 0.42), vec3f(0.55, 0.78, 1.0), step(0.55, h2));
           wc = mix(wc, accent, step(0.9, h2));
           // The room: back wall with furniture shapes and a ceiling lamp, darker side walls.
@@ -755,6 +920,27 @@ fn glyphs(uv: vec2f, seed: f32) -> f32 {
         let under = step(sillU.x + 0.04, lp.x) * step(lp.x, sillU.y - 0.04) * step(lp.y, sillY);
         let trail = smoothstep(0.45, 0.75, vnoise(vec2f(u * 4.3 + cell.x * 7.0, v * 0.35)));
         runoff = under * trail * (1.0 - smoothstep(0.0, 1.3, sillY - lp.y));
+      } else {
+        // Parapet: a cornice at the roof line, a sunk panel over each bay, and a stone coping
+        // over a drip that sheds the rain clear of the wall. Heights here are world metres.
+        let lq = vec2f(lp.x, v);
+        let cp = 0.12 * near;
+        let kp = 0.075 * near;
+        rel = ledge(lq, into, -1.0e3, 1.0e3, yTop - 0.2, yTop, kp);
+        let cornice = ledge(lq, into, -1.0e3, 1.0e3, yTop - 0.74, yTop - 0.57, cp);
+        if (cornice.part != 0 && (rel.part == 0 || cornice.z > rel.z)) { rel = cornice; }
+        sky = ledgeShade(lq, lit, -1.0e3, 1.0e3, yTop - 0.2, kp, 0.02);
+        sillY = yTop - 0.2;
+        if (rel.part == 0) {
+          o0 = vec2f(0.1 * cw, yTop - 0.5); o1 = vec2f(0.9 * cw, yTop - 0.28);
+          rel = opening(lq, into, o0, o1, 0.05 * near);
+          sunk = rel.part != 0;
+        }
+        at = rel.at;
+        if (rel.part != 0 && rel.part < 4) { trim = 1.0; }
+        // Drips from the coping's edge, and grime washed out of the panels' sills.
+        let trail = smoothstep(0.5, 0.8, vnoise(vec2f(u * 4.1 + cell.x * 3.0, v * 0.4)));
+        runoff = trail * step(lq.y, yTop - 0.2) * (1.0 - smoothstep(0.0, 0.5, yTop - 0.2 - lq.y)) * 0.7;
       }
       // Inside an opening the reveals take the wall's own finish and less of the sky; the
       // back plane holds a frame round the glass and its glazing bars.
@@ -765,7 +951,7 @@ fn glyphs(uv: vec2f, seed: f32) -> f32 {
         if (rel.part == 4) { nS = -T * sign(into.x); }
         else if (rel.part == 5) { nS = -Y; }
         else if (rel.part == 6) { nS = Y; }
-        else if (shop != 0.5) {
+        else if (shop != 0.5 && !sunk) {
           let fw = select(0.055, 0.07, v < ch);
           let ex = min(at.x - o0.x, o1.x - at.x);
           let ey = min(at.y - o0.y, o1.y - at.y);
@@ -845,7 +1031,7 @@ fn glyphs(uv: vec2f, seed: f32) -> f32 {
       } else { rough = 0.8; }
       // Broad weathering at two scales and the parapet band.
       let mottle = vnoise(vec2f(u * 0.08 + in.params.x, v * 0.06));
-      albedo = albedo * (0.75 + 0.5 * grime) * (0.88 + 0.24 * mottle) * (1.0 + 0.35 * top);
+      albedo = albedo * (0.75 + 0.5 * grime) * (0.88 + 0.24 * mottle) * (1.0 + 0.1 * top);
       if (trim > 0.5) {
         // Courses, sills and caps: a paler, finer stone than the wall. The top is washed to
         // shed the rain; the underside is in its own shade.
@@ -854,12 +1040,28 @@ fn glyphs(uv: vec2f, seed: f32) -> f32 {
         else if (rel.part == 3) { nS = -Y; albedo *= 0.6; }
         rough = mix(rough, 0.62, 0.6); porous = 0.6;
       }
+      if (top > 0.5 && v >= ch && trim > 0.5 && at.y > yTop - 0.2) {
+        // The coping is washed paler than the cornice and the wall by the rain it sheds.
+        albedo *= 1.3;
+      }
+      if (housing > 0.5) {
+        // The shutter box: painted steel with a seam along it, its top shedding the rain and a
+        // dark slot along its underside where the shutter comes out.
+        let seam = 1.0 - smoothstep(0.006, 0.012, abs(at.y - (o1.y + 0.02)));
+        albedo = vec3f(0.12, 0.125, 0.13) * (0.75 + 0.5 * grime) * (0.88 + 0.24 * vnoise(vec2f(u * 1.7, 4.0))) * (1.0 - 0.5 * seam * near);
+        if (rel.part == 2) { nS = normalize(Y + n * 0.25); }
+        else if (rel.part == 3) { nS = -Y; albedo *= 0.2; }
+        wallN = vec2f(0.0); rough = 0.42; metal = 0.55; porous = 0.0;
+      }
+      if (guide > 0.5) { wallN = vec2f(0.0); rough = 0.38; metal = 0.7; }
       if (rel.part == 0 && trim == 0.0) {
         // Black crust gathers just beneath each projecting course and sill, and pale lime and
         // dark damp streaks run down from it.
         let dropC = select(1.0e3, ch - lp.y, proud > 0.0);
         let dropS = select(1.0e3, sillY - lp.y, lp.y < sillY && lp.x > sillU.x && lp.x < sillU.y);
-        let drop = min(dropC, dropS);
+        // and under the parapet's cornice, on the top floor.
+        let dropP = select(select(1.0e3, yTop - 0.74 - v, v < yTop - 0.74), yTop - 0.2 - v, v < yTop - 0.2 && v > yTop - 0.57);
+        let drop = min(min(dropC, dropS), dropP);
         let st = vnoise(vec2f(u * 5.3 + cell.x * 3.0, v * 0.22));
         albedo *= 1.0 - 0.38 * exp(-drop * 9.0) * near;
         albedo = mix(albedo, albedo * 0.62, smoothstep(0.55, 0.8, st) * exp(-drop * 0.9));
@@ -872,12 +1074,12 @@ fn glyphs(uv: vec2f, seed: f32) -> f32 {
         albedo = mix(albedo, albedo * 1.35 + 0.015, wear * 0.7);
         rough = mix(rough, 0.95, wear * 0.5);
       }
-      let avg = mix(vec3f(1.0, 0.74, 0.42), vec3f(0.55, 0.78, 1.0), 0.45) * litFrac * 0.3;
+      let avg = mix(vec3f(1.0, 0.74, 0.42), vec3f(0.55, 0.78, 1.0), 0.45) * litFrac * 0.3 * roomShare();
       emissive = mix(avg * step(ch, v), e * w, detail) * in.emis;
       albedo = mix(albedo, frameCol * (0.85 + 0.3 * grime), frame * detail * (1.0 - step(0.9, shop)));
       albedo = mix(albedo, vec3f(0.014, 0.018, 0.026), w * detail * (1.0 - step(0.9, shop)));
       albedo *= hollow;
-      let inset = w > 0.5 || frame > 0.5 || rel.part >= 4;
+      let inset = w > 0.5 || frame > 0.5 || rel.part >= 4 || housing > 0.5;
       n = normalize(nS + select((T * wallN.x + Y * wallN.y) * 0.7, vec3f(0.0), inset && shop != 0.5));
       keyVis = mix(1.0, sky, near);
       keyLift = select(vec3f(0.0), (L0 + nWall) * 0.06, inset);
@@ -899,13 +1101,26 @@ fn glyphs(uv: vec2f, seed: f32) -> f32 {
     fl = 0.86 + 0.14 * sin(time * 9.0 + ph) * step(0.82, fract(ph * 0.37));
     fl *= mix(1.0, 0.25, step(0.985, hash21(vec2f(floor(time * 14.0), ph))));
     if (in.params.y > 1.5) { fl = step(0.7, fract(time * 0.6 + ph)); }
-    return glowOut(in.color.rgb * in.emis * fl, in.wpos, n);
+    var glow = in.color.rgb;
+    if (isStatic && in.params.y < 1.5) {
+      // Lamp heads and neon switch on along the nightfall track with the light they throw
+      // (lamps.js); unlit, they are dark glass. Status lights low on cabinets and doors stay on.
+      let c0 = in.wpos - qrot(in.rotation, in.lpos);
+      let small = max(in.size.x, max(in.size.y, in.size.z)) < 0.6;
+      if (!(small && c0.y < 2.0)) {
+        let s = lampNow(c0.xz, select(1, 0, small));
+        fl *= mix(0.03, 1.0, s.x);
+        glow = warmTint(glow, s.y);
+      }
+    }
+    return glowOut(glow * in.emis * fl, in.wpos, n);
   } else if (mat == 3u) {
     // Holo panel: scanlines and a slow shimmer.
     let scan = 0.55 + 0.45 * sin(in.wpos.y * 9.0 - time * 3.0);
     let sweep = 0.7 + 0.3 * sin(time * 0.7 + in.params.x * 30.0 + (in.wpos.x + in.wpos.z) * 0.4);
     let blocky = step(0.35, hash21(floor(vec2f(in.wpos.x + in.wpos.z, in.wpos.y) * 0.8) + floor(time * 0.5 + in.params.x * 9.0)));
-    return glowOut(in.color.rgb * in.emis * scan * sweep * (0.35 + 0.65 * blocky), in.wpos, n);
+    let on = select(1.0, mix(0.05, 1.0, lampNow((in.wpos - qrot(in.rotation, in.lpos)).xz, 1).x), isStatic);
+    return glowOut(in.color.rgb * in.emis * scan * sweep * (0.35 + 0.65 * blocky) * on, in.wpos, n);
   } else if (mat == 4u || mat == 8u) {
     surface = select(${detail.membrane}, ${detail.chitin}, mat == 8u); meters = 0.9;
     // Mimic biomass: wet, lumpy flesh with pulsing veins and a translucent rim.
@@ -949,7 +1164,9 @@ fn glyphs(uv: vec2f, seed: f32) -> f32 {
     if (in.params.y > 1.5) { lit = tx.rgb * in.emis * 0.55; }
     else if (G.misc.w > 0.5) { lit = in.color.rgb * in.emis * (0.07 + tx.r * 1.1); }
     else { let gl = glyphs(vec2f(su * 6.0, sv * 2.0) + in.params.x * 9.0, in.params.x); lit = in.color.rgb * in.emis * (0.1 + gl); }
-    return glowOut(lit * fl * front + in.color.rgb * 0.01, in.wpos, n);
+    // Signs switch on with their frontage (lamps.js).
+    let on = select(1.0, lampNow((in.wpos - qrot(in.rotation, in.lpos)).xz, 1).x, isStatic);
+    return glowOut(lit * fl * front * mix(0.04, 1.0, on) + in.color.rgb * 0.01, in.wpos, n);
   } else if (mat == 6u) {
     // Foliage: mottled and soft.
     let m = vnoise(in.lpos.xz * 6.0 + in.lpos.y * 5.0 + in.params.x * 9.0);
@@ -965,6 +1182,25 @@ fn glyphs(uv: vec2f, seed: f32) -> f32 {
     rough = select(select(0.12, 0.24, mat == 9u), 0.42, mat == 10u);
     f0 = 0.05; porous = 0.0;
     if (mat == 10u) { metal = 0.3; }
+    if (mat == 7u && isStatic && in.params.y > 0.5 && in.shape > 0.5 && in.shape < 1.5) {
+      // A glazed door leaf (p1 1): aluminium stiles and head round the glass, a deep bottom
+      // rail as a kick plate, each with a rounded arris toward the glass.
+      let nd = qrot(vec4f(-in.rotation.xyz, in.rotation.w), normalize(in.nrm));
+      if (abs(nd.z) > 0.7) {
+        let q = in.lpos.xy;
+        let hs = in.size.xy * 0.5;
+        let up = q.y + hs.y;
+        let es = min(hs.x - abs(q.x), 2.0 * hs.y - up);
+        let eb = up - 0.22;
+        let ef = min(es - 0.065, eb);
+        let fr = 1.0 - smoothstep(-0.002, 0.002, ef);
+        let Tw = qrot(in.rotation, vec3f(1.0, 0.0, 0.0));
+        let toward = select(select(vec3f(0.0, -1.0, 0.0), -Tw * sign(q.x), hs.x - abs(q.x) < 2.0 * hs.y - up), vec3f(0.0, 1.0, 0.0), eb < es - 0.065);
+        n = normalize(n + toward * smoothstep(-0.016, -0.002, ef) * fr * 0.8 * (1.0 - smoothstep(8.0, 25.0, dist)));
+        albedo = mix(albedo, vec3f(0.2, 0.2, 0.21) * (0.9 + 0.2 * vnoise(vec2f(up * 40.0, q.x * 3.0))), fr);
+        metal = fr * 0.8; rough = mix(rough, 0.32, fr);
+      }
+    }
     emissive = in.color.rgb * in.emis;
   } else {
     // Plain lit surface. The emissive value is a flat boost (hit flashes).
@@ -1041,7 +1277,7 @@ fn glyphs(uv: vec2f, seed: f32) -> f32 {
         let centre = in.wpos - qrot(in.rotation, in.lpos);
         let clad = hash21(floor(centre.xz * 0.5) + vec2f(0.37, 0.71));
         let pxm = dist * G.camFwd.w;
-        if (in.shape > 0.5 && in.size.y > 1.8 && min(in.size.x, in.size.z) < 0.5 * max(in.size.x, in.size.z) && clad < 0.72) {
+        if (in.shape > 0.5 && in.shape < 1.5 && in.size.y > 1.8 && min(in.size.x, in.size.z) < 0.5 * max(in.size.x, in.size.z) && clad < 0.72) {
           let tiles = clad < 0.42;
           let ts = select(vec2f(1.8, 1.2), vec2f(0.227, 0.075), tiles);
           let jw = select(0.016, 0.008, tiles);
@@ -1134,6 +1370,72 @@ fn glyphs(uv: vec2f, seed: f32) -> f32 {
         let chip = (1.0 - smoothstep(0.004, 0.03, edgeD)) * smoothstep(0.4, 0.62, vnoise(in.wpos.xz * 23.0 + in.wpos.y * 17.0)) * (1.0 - smoothstep(6.0, 20.0, dist));
         albedo = mix(albedo, vec3f(0.3, 0.29, 0.28), chip);
         metal = mix(metal, 0.85, chip); rough = mix(rough, 0.36, chip);
+      }
+      if (isStatic && in.params.y > 0.5 && in.shape > 0.5 && in.shape < 1.5) {
+        // Doors (p1 1, the leaf; 2, its frame), drawn on their broad faces (local z is the
+        // thickness). q: metres across and up from the middle of the face.
+        let nd = qrot(vec4f(-in.rotation.xyz, in.rotation.w), normalize(in.nrm));
+        let q = in.lpos.xy;
+        let hs = in.size.xy * 0.5;
+        let up = q.y + hs.y;
+        let Tw = qrot(in.rotation, vec3f(1.0, 0.0, 0.0));
+        let fineD = 1.0 - smoothstep(8.0, 25.0, dist);
+        if (abs(nd.z) > 0.7 && in.params.y < 1.5) {
+          // A pressed-steel leaf: two sunk panels between stiles and rails, beaded round their
+          // edges; a brushed kick plate; three hinges on the side away from the handle (+x);
+          // hands' grime round the handle and the paint worn through at its edge.
+          let lower = up < 1.08;
+          let pa = select(vec2f(-hs.x + 0.13, 1.18), vec2f(-hs.x + 0.13, 0.32), lower);
+          let pb = select(vec2f(hs.x - 0.13, 2.0 * hs.y - 0.18), vec2f(hs.x - 0.13, 1.0), lower);
+          let e4 = vec4f(q.x - pa.x, pb.x - q.x, up - pa.y, pb.y - up);
+          let ed = min(min(e4.x, e4.y), min(e4.z, e4.w));
+          let bead = smoothstep(-0.022, -0.004, ed) * (1.0 - smoothstep(0.004, 0.022, ed));
+          var lean = vec3f(0.0, select(1.0, -1.0, e4.z == ed), 0.0);
+          if (e4.x == ed) { lean = -Tw; } else if (e4.y == ed) { lean = Tw; } else if (e4.w == ed) { lean = vec3f(0.0, 1.0, 0.0); }
+          n = normalize(n + lean * sign(ed) * bead * 0.7 * fineD);
+          albedo *= mix(1.0, 0.9, smoothstep(0.0, 0.01, ed));
+          let kick = 1.0 - smoothstep(0.24, 0.25, up);
+          let brush = 0.85 + 0.3 * vnoise(vec2f(q.x * 3.0, up * 260.0));
+          albedo = mix(albedo, vec3f(0.34, 0.33, 0.31) * brush, kick);
+          metal = mix(metal, 0.9, kick); rough = mix(rough, 0.28, kick);
+          let hy = min(min(abs(up - 0.26), abs(up - 1.1)), abs(up - 1.94));
+          let hinge = (1.0 - smoothstep(0.025, 0.03, q.x + hs.x)) * (1.0 - smoothstep(0.06, 0.07, hy));
+          albedo = mix(albedo, vec3f(0.05, 0.05, 0.055), hinge); metal = mix(metal, 0.7, hinge);
+          let hand = exp(-dot(vec2f(q.x - (hs.x - 0.15), up - 1.05), vec2f(q.x - (hs.x - 0.15), up - 1.05)) * 22.0);
+          albedo *= 1.0 - 0.45 * hand * fineD;
+          let worn = (1.0 - smoothstep(0.0, 0.04, hs.x - q.x)) * smoothstep(0.75, 1.0, up) * (1.0 - smoothstep(1.3, 1.5, up)) * smoothstep(0.35, 0.6, vnoise(vec2f(up * 30.0, q.x * 9.0)));
+          albedo = mix(albedo, vec3f(0.3, 0.29, 0.28), worn * fineD);
+          metal = mix(metal, 0.85, worn * fineD);
+        } else if (abs(nd.z) > 0.7) {
+          // The frame: a steel section with a chamfered outer arris, a dark sealant joint
+          // against the wall and the line of the stop the leaf closes on.
+          let eside = hs.x - abs(q.x);
+          let ehead = 2.0 * hs.y - up;
+          let eo = min(eside, ehead);
+          let seal = 1.0 - smoothstep(0.006, 0.012, eo);
+          let chamfer = smoothstep(0.01, 0.018, eo) * (1.0 - smoothstep(0.03, 0.04, eo));
+          let outw = select(vec3f(0.0, 1.0, 0.0), Tw * sign(q.x), eside < ehead);
+          n = normalize(n + outw * chamfer * 0.8 * fineD);
+          let stop = smoothstep(0.052, 0.058, eo) * (1.0 - smoothstep(0.066, 0.072, eo));
+          albedo *= (1.0 - 0.75 * seal * fineD) * (1.0 - 0.45 * stop * fineD);
+        }
+      }
+      if (isStatic && G.world.z < 0.5 && dist < 30.0) {
+        // Street metal of every shape (posts, cabinets, lamps, bins and doors): a bloom of rust
+        // and splashed dirt at its foot, rust runs down from the top, and scuffs at bumper
+        // and bag height. Around a cylinder the pattern follows its circumference.
+        let fineM = 1.0 - smoothstep(12.0, 30.0, dist);
+        let rise = in.wpos.y - floorCell(in.wpos.xz + n.xz * 0.35).x;
+        let around = select(in.wpos.x + in.wpos.z, atan2(in.lpos.z, in.lpos.x) * in.size.x * 0.5, in.shape > 1.5);
+        let rn = vnoise(vec2f(around * 6.0, in.wpos.y * 3.0));
+        let bloom = (1.0 - smoothstep(0.04, 0.3 + 0.2 * rn, rise)) * smoothstep(0.3, 0.6, rn) * fineM;
+        albedo = mix(albedo, vec3f(0.15, 0.075, 0.035) * (0.75 + 0.5 * rn), bloom * 0.8);
+        rough = mix(rough, 0.85, bloom); metal = mix(metal, 0.15, bloom);
+        let runs = smoothstep(0.62, 0.86, vnoise(vec2f(around * 9.0, in.wpos.y * 0.35))) * smoothstep(0.15, 1.0, rise) * fineM;
+        albedo *= mix(vec3f(1.0), vec3f(0.78, 0.64, 0.54), runs * 0.6);
+        let scuff = step(0.35, rise) * step(rise, 1.15) * smoothstep(0.86, 0.95, vnoise(vec2f(around * 34.0, in.wpos.y * 70.0))) * (1.0 - smoothstep(5.0, 12.0, dist));
+        albedo = mix(albedo, vec3f(0.3, 0.29, 0.28), scuff * 0.7);
+        metal = mix(metal, 0.85, scuff); rough = mix(rough, 0.35, scuff);
       }
     } else if (px == ${SUB.FACE}.0 || (px > 6.5 && px < 7.5)) {
       if (px == ${SUB.FACE}.0 && G.misc.w > .5) {
@@ -1660,6 +1962,8 @@ struct VOut { @builtin(position) pos: vec4f, @location(0) ndc: vec2f }
   let c = max(dot(dir, G.lightDir.xyz), 0.0);
   col += (vec3f(0.75, 1.0, 0.95) * pow(c, 1800.0) * 26.0 + vec3f(0.2, 0.8, 0.75) * pow(c, 60.0) * 0.18
     + vec3f(0.15, 0.4, 0.6) * pow(c, 6.0) * 0.05) * G.misc.z;
+  // The city past the map (skyline() in the atmosphere block).
+  col = skyline(dir, col, true);
   col += vec3f(.63,.78,1.)*G.lightCol.w*(.25+.75*cloud);
   return vec4f(col, 1.0);
 }
@@ -1786,6 +2090,9 @@ struct VOut { @builtin(position) pos: vec4f, @location(0) uv: vec2f }
 `;
 
 export const bloomShader = fullscreenVs + /* wgsl */`
+// The composite's settings; d.z is the bloom threshold the eye sets (eye.js).
+struct PostT { a: vec4f, b: vec4f, c: vec4f, d: vec4f }
+@group(0) @binding(2) var<uniform> PT: PostT;
 fn box4(uv: vec2f, o: vec2f) -> vec3f {
   return (textureSampleLevel(src, smp, uv + vec2f(-o.x, -o.y), 0.0).rgb + textureSampleLevel(src, smp, uv + vec2f(o.x, -o.y), 0.0).rgb
     + textureSampleLevel(src, smp, uv + vec2f(-o.x, o.y), 0.0).rgb + textureSampleLevel(src, smp, uv + vec2f(o.x, o.y), 0.0).rgb) * 0.25;
@@ -1794,8 +2101,9 @@ fn box4(uv: vec2f, o: vec2f) -> vec3f {
   let ts = 1.0 / vec2f(textureDimensions(src));
   var c = min(box4(in.uv, ts), vec3f(24.0));
   let br = max(c.r, max(c.g, c.b));
-  // Restrained bloom (doc 43): only what is clearly brighter than a lit wall spills.
-  let threshold = 1.1; let knee = 0.6;
+  // Restrained bloom (doc 43): only what is clearly brighter than a lit wall spills. The
+  // threshold follows the eye: a little lower where it is open, higher where it is closed.
+  let threshold = select(1.1, PT.d.z, PT.d.z > 0.0); let knee = 0.6;
   var soft = clamp(br - threshold + knee, 0.0, 2.0 * knee);
   soft = soft * soft / (4.0 * knee + 0.0001);
   c *= max(soft, br - threshold) / max(br, 0.0001);
@@ -1977,7 +2285,7 @@ fn nightSky(dir: vec3f, lod: f32) -> vec3f {
   c = min(c / 6.0, vec3f(12.0));
   // The sky this surface was shaded with, to take back.
   var sky = hazeColor(R);
-  if (F.b.z > 0.5) { sky = mirroredSky(R, nightSky(R, 1.0 + rough * 6.0)); }
+  if (F.b.z > 0.5) { sky = mirroredSky(R, nightSky(R, 1.0 + rough * 6.0)); } else { sky = skyline(R, sky, false); }
   sky *= mix(0.12, 1.0, smoothstep(-0.25, 0.15, R.y));
   // Confidence: away from the screen edge, not grazing back at the camera, smooth enough.
   let e = min(min(huv.x, 1.0 - huv.x), min(huv.y, 1.0 - huv.y));

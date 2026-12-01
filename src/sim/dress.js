@@ -311,8 +311,9 @@ export function dressFrontage(w, rng, x0, z0, x1, z1, h, style, sides, cellW, op
       if (w.cell(dx, dz) === 0) {
         doors.push({ s, c: t });
         if (back) {
-          put(BOX, t, 0.03, 1.12, 1.2, 2.36, 0.06, P, DARK);
-          put(BOX, t, 0.05, 1.1, 1.02, 2.2, 0.06, P, [0.17, 0.18, 0.2], 0, SUB.METAL);
+          // A steel service door (p1 1, drawn panelled in the shader) in a steel frame (p1 2).
+          put(BOX, t, 0.03, 1.12, 1.2, 2.36, 0.06, P, DARK, 0, SUB.METAL, 2);
+          put(BOX, t, 0.05, 1.1, 1.02, 2.2, 0.06, P, [0.17, 0.18, 0.2], 0, SUB.METAL, 1);
           put(BOX, t + 0.36, 0.1, 1.05, 0.05, 0.16, 0.05, P, PALE, 0, SUB.METAL);
           put(BOX, t, 0.4, 0.05, 1.4, 0.1, 0.8, P, CONCRETE, 0, SUB.WALL);
           put(SHAPE.SECURITY_LIGHT,t,.20,2.6,.32,.34,.41,P,STEEL,0,SUB.METAL);
@@ -320,8 +321,9 @@ export function dressFrontage(w, rng, x0, z0, x1, z1, h, style, sides, cellW, op
           if (rng.chance(0.4)) { const [lx, lz] = F.P(t, 1.2); light(w, lx, 2.4, lz, [1.0, 0.5, 0.2], 7, 1.1); }
         } else {
           const ac = rng.pick(NEON);
-          put(BOX, t, 0.06, 1.3, 2.4, 2.6, 0.12, P, DARK);
-          for (const d of [-0.54, 0.54]) { put(BOX, t + d, 0.1, 1.2, 1.0, 2.3, 0.06, MAT.GLOSS, [0.03, 0.05, 0.07]); put(BOX, t + d * 0.2, 0.15, 1.15, 0.04, 0.5, 0.04, P, PALE, 0, SUB.METAL); }
+          // A glazed lobby door: two leaves framed in aluminium (p1 1) in a steel frame (p1 2).
+          put(BOX, t, 0.06, 1.3, 2.4, 2.6, 0.12, P, DARK, 0, SUB.METAL, 2);
+          for (const d of [-0.54, 0.54]) { put(BOX, t + d, 0.1, 1.2, 1.0, 2.3, 0.06, MAT.GLOSS, [0.03, 0.05, 0.07], 0, 0, 1); put(BOX, t + d * 0.2, 0.15, 1.15, 0.04, 0.5, 0.04, P, PALE, 0, SUB.METAL); }
           put(BOX, t, 0.14, 2.5, 2.3, 0.14, 0.1, MAT.EMISSIVE, [0.9, 0.92, 1.0], 1.6);
           put(BOX, t, 0.6, 2.48, 3.0, 0.1, 1.2, P, [0.12, 0.12, 0.13], 0, SUB.METAL);
           put(BOX, t, 1.18, 2.415, 3.0, 0.06, 0.04, MAT.EMISSIVE, ac, 2.4, rng.float());
@@ -583,6 +585,30 @@ export function bikeRack(w, rng, at, t, off, vert) {
   }
 }
 
+// A street side's kerb from a0 to b0, split where a zebra crossing meets it: full-height runs
+// [t0, t1, false], each to be closed by a 0.9 m ramp stone at both ends, and dropped stretches
+// [t0, t1, true] across each crossing (the ramps lie between). road: the offset across the
+// street of the carriageway lane beside the kerb, where the crossing is painted.
+export function kerbRuns(w, at, a0, b0, road) {
+  const cross = (t) => { const [x, z] = at(t, road), s = w.surf(x, z); return s === SURF.XWALK_X || s === SURF.XWALK_Z; };
+  const spans = [];
+  for (let t = Math.floor(a0) + 0.5; t < b0; t += 1) {
+    if (!cross(t)) continue;
+    const last = spans[spans.length - 1];
+    if (last && t - 0.5 <= last[1] + 0.01) last[1] = t + 0.5; else spans.push([t - 0.5, t + 0.5]);
+  }
+  const out = [];
+  let t = a0;
+  for (const [c0, c1] of spans) {
+    const d0 = Math.max(c0 - 0.3, a0), d1 = Math.min(c1 + 0.3, b0);
+    if (d0 - 0.9 - t >= 1.5) out.push([t, d0 - 0.9, false]);
+    out.push([d0, d1, true]);
+    t = d1 + 0.9;
+  }
+  if (b0 - t >= 1.5) out.push([t, b0, false]);
+  return out;
+}
+
 // Extra furniture along one road segment. P maps (t along, offset across) to world.
 export function dressStreet(w, rng, vert, c, a, b, k, style, edge, half) {
   const at = (t, off) => (vert ? [c + off, t] : [t, c + off]);
@@ -598,13 +624,17 @@ export function dressStreet(w, rng, vert, c, a, b, k, style, edge, half) {
     if (w.surf(gx,gz)===SURF.ROAD && w.floorAt(gx,gz)===0) box(w,gx,.012,gz,vert?.30:.72,.02,vert?.72:.30,P,DARK,0,SUB.BARS,3);
   }
   // Kerb stones (granite, jointed and bevelled in the shader), each run ending in a stone
-  // that ramps down to the pavement rather than stopping square.
+  // that ramps down to the pavement rather than stopping square. At a zebra crossing the kerb
+  // is dropped: it ramps down to a flush stone across the crossing and up again beyond it.
   for (const side of [-1, 1]) {
-    const [x, z] = at((a0 + b0) / 2, side * (half + 0.12));
-    box(w, x, 0.07, z, vert ? 0.24 : b0 - a0, 0.14, vert ? b0 - a0 : 0.24, P, KERB, 0, SUB.STONE);
-    for (const [t, dir] of [[b0 + 0.45, 1], [a0 - 0.45, -1]]) {
-      const [ex, ez] = at(t, side * (half + 0.12));
-      prim(w, WEDGE, ex, 0.07, ez, 0.24, 0.14, 0.9, P, KERB, 0, SUB.STONE, 0, 0, 0, vert ? (dir > 0 ? 0 : Math.PI) : (dir > 0 ? HALF : -HALF));
+    for (const [r0, r1, drop] of kerbRuns(w, at, a0, b0, side * (half - 0.5))) {
+      const [x, z] = at((r0 + r1) / 2, side * (half + 0.12));
+      if (drop) { box(w, x, 0.015, z, vert ? 0.24 : r1 - r0, 0.03, vert ? r1 - r0 : 0.24, P, KERB, 0, SUB.STONE); continue; }
+      box(w, x, 0.07, z, vert ? 0.24 : r1 - r0, 0.14, vert ? r1 - r0 : 0.24, P, KERB, 0, SUB.STONE);
+      for (const [t, dir] of [[r1 + 0.45, 1], [r0 - 0.45, -1]]) {
+        const [ex, ez] = at(t, side * (half + 0.12));
+        prim(w, WEDGE, ex, 0.07, ez, 0.24, 0.14, 0.9, P, KERB, 0, SUB.STONE, 0, 0, 0, vert ? (dir > 0 ? 0 : Math.PI) : (dir > 0 ? HALF : -HALF));
+      }
     }
   }
   // Guard rails in short runs between the pavement and the traffic.

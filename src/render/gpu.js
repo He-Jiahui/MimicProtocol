@@ -17,6 +17,8 @@ import { appendFurniture, FURNITURE_PATH } from './packed-mesh.js';
 import { appendCityMeshes, drawPropRows, VEHICLE_PATH } from './vehicles.js';
 import { markWaterContacts } from './canal.js';
 import { coverOf } from './cover.js';
+import { bakeCanyon } from './openness.js';
+import { LANTERN } from './lantern.js';
 import { lowerRampTreads } from './ramps.js';
 
 const HDR = 'rgba16float';
@@ -30,6 +32,18 @@ export const SPRITE_FLOATS = 12;
 // ---- unit meshes, all inside [-0.5, 0.5]^3: position + normal ----
 function buildMeshes(vehicles, furniture) {
   const out = [], ranges = [];
+  basicShapes(out, ranges);
+  appendCoachwork(out, ranges);
+  const cars = appendCityMeshes(vehicles, out, ranges);
+  appendFurniture(furniture, out, ranges);
+  appendWardrobe(out, ranges);
+  ranges.push(...cars);
+  return { data: new Float32Array(out), ranges };
+}
+
+// The primitive shapes, first in the mesh buffer (the box shader tells the box and the cylinder
+// by their vertex ranges, BOX_VERTS and CYL_RANGE in shaders.js).
+export function basicShapes(out = [], ranges = []) {
   const tri = (a, b, c, na, nb, nc) => { out.push(...a, ...na, ...b, ...nb, ...c, ...nc); };
   const begin = () => out.length / 6;
   const end = (s) => ranges.push([s, out.length / 6 - s]);
@@ -90,12 +104,7 @@ function buildMeshes(vehicles, furniture) {
   tri(E, D, C, sn, sn, sn); tri(E, C, F, sn, sn, sn);
   tri(A, D, E, [-1, 0, 0], [-1, 0, 0], [-1, 0, 0]); tri(B, F, C, [1, 0, 0], [1, 0, 0], [1, 0, 0]);
   end(s);
-  appendCoachwork(out, ranges);
-  const cars = appendCityMeshes(vehicles, out, ranges);
-  appendFurniture(furniture, out, ranges);
-  appendWardrobe(out, ranges);
-  ranges.push(...cars);
-  return { data: new Float32Array(out), ranges };
+  return { out, ranges };
 }
 
 async function describeError(module, e) {
@@ -205,6 +214,7 @@ export class Renderer {
         { binding: 11, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'float', viewDimension: '2d-array' } },
         { binding: 12, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'float' } },
         { binding: 13, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'float' } },
+        { binding: 14, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'float' } },
       ],
     });
     this.shadowBGL = d.createBindGroupLayout({ entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: 'uniform' } }] });
@@ -306,6 +316,7 @@ export class Renderer {
       entries: [
         { binding: 0, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'float' } },
         { binding: 1, visibility: GPUShaderStage.FRAGMENT, sampler: { type: 'filtering' } },
+        { binding: 2, visibility: GPUShaderStage.FRAGMENT, buffer: { type: 'uniform' } },
       ],
     });
     this.compBGL = d.createBindGroupLayout({
@@ -395,7 +406,7 @@ export class Renderer {
         { binding: 5, resource: arr(t.col) }, { binding: 6, resource: arr(t.nrm) }, { binding: 7, resource: this.texSampler },
         { binding: 8, resource: t.sky.createView() }, { binding: 9, resource: t.signs.createView() }, { binding: 10, resource: arr(t.detail) },
         { binding: 11, resource: arr(t.scene) }, { binding: 12, resource: this.coverTex.createView() },
-        { binding: 13, resource: this.floorTex.createView() },
+        { binding: 13, resource: this.floorTex.createView() }, { binding: 14, resource: this.canyonTex.createView() },
       ],
     });
   }
@@ -453,6 +464,13 @@ export class Renderer {
     for (let z = 0; z < S; z++) for (let x = 0; x < S; x++) { const i = z * S + x, o = z * fstride + x * 2, own = K && K[i]; fsrc[o] = own ? 64 : F[i] + 64; fsrc[o + 1] = M && !own ? M[i] : 0; }
     this.floorTex = d.createTexture({ size: [S, S], format: 'rg8unorm', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
     d.queue.writeTexture({ texture: this.floorTex }, fsrc, { bytesPerRow: fstride }, [S, S]);
+    // Canyon openness and Lantern visibility (openness.js), baked once per world.
+    if (this.canyonTex) this.canyonTex.destroy();
+    const canyon = bakeCanyon(world, LANTERN), CY = canyon.size, ystride = Math.ceil(CY * 4 / 256) * 256;
+    let ysrc = canyon.data;
+    if (ystride !== CY * 4) { ysrc = new Uint8Array(ystride * CY); for (let y = 0; y < CY; y++) ysrc.set(canyon.data.subarray(y * CY * 4, (y + 1) * CY * 4), y * ystride); }
+    this.canyonTex = d.createTexture({ size: [CY, CY], format: 'rgba8unorm', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
+    d.queue.writeTexture({ texture: this.canyonTex }, ysrc, { bytesPerRow: ystride }, [CY, CY]);
     const planes = world.planes || [], pd = new Float32Array((planes.length + 1) * 8);
     pd.set([-900, -900, S + 900, S + 900, 0, 1, 0, 0]);
     planes.forEach((q, k) => pd.set([q.x0, q.z0, q.x1, q.z1, q.y, q.deck ? 2 : 0, 0, 0], (k + 1) * 8));
@@ -500,7 +518,7 @@ export class Renderer {
       this.bloomTex.push(t);
       this.bloomView.push(t.createView());
     }
-    const bg = (view) => d.createBindGroup({ layout: this.postBGL, entries: [{ binding: 0, resource: view }, { binding: 1, resource: this.sampler }] });
+    const bg = (view) => d.createBindGroup({ layout: this.postBGL, entries: [{ binding: 0, resource: view }, { binding: 1, resource: this.sampler }, { binding: 2, resource: { buffer: this.postBuf } }] });
     // Two-step blurred copy of the frame for depth of field and sharpening.
     this.blurA = d.createTexture({ size: [Math.max(1, w >> 1), Math.max(1, h >> 1)], format: HDR, usage: RT | GPUTextureUsage.TEXTURE_BINDING });
     this.blurB = d.createTexture({ size: [Math.max(1, w >> 2), Math.max(1, h >> 2)], format: HDR, usage: RT | GPUTextureUsage.TEXTURE_BINDING });
