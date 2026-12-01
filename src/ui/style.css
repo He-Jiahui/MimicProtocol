@@ -1168,6 +1168,10 @@ html:not(.touchUI) #hud[data-mode="range"] .mission { width: 300px; }
 #rangeBar button { flex: 1 1 auto; white-space: nowrap; pointer-events: auto; font-size: 13px; padding: 6px 10px; }
 html[data-hud-mode="range"] :is(#touchMap, #touchInv) { display: none; }
 
+/* Prologue (DESIGN 2.7): the lesson card and the Relay box; no map, so no map button on touch. */
+html:not(.touchUI) #hud[data-mode="prologue"] .mission { width: 310px; }
+html[data-hud-mode="prologue"] #touchMap { display: none; }
+
 /* Hub: the deployment strip names what the lift sends next and whether it is open. */
 #deployStrip { position: absolute; left: 50%; bottom: 40px; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: center;
   width: max-content; max-width: min(860px, calc(calc(100vw / var(--ui-scale)) - 28px)); padding: 8px 14px; border-left: 3px solid var(--amber); font-size: 13px; }

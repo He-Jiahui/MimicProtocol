@@ -35,7 +35,7 @@ import { K } from './pending-keys.js';
 import { uiScale } from './ui-scale.js';
 import { doorLegendHTML } from './minimap.js';
 import { hudModeOf, applyHudMode, clearHudMode, relayHold } from './hud-modes.js';
-import { lessonCardHTML, trainingCardHTML, rangeCardHTML, rangeTargetsHTML, rangeBarHTML } from './mode-panels.js';
+import { lessonCardHTML, trainingCardHTML, prologueCardHTML, rangeCardHTML, rangeTargetsHTML, rangeBarHTML } from './mode-panels.js';
 import { stallView, stallPick, stallAmount, stallBorrow, stallConfirm, stallBack, closeStall, loanText, clerkClock, CLERK } from '../sim/clerk.js';
 
 function canvasPoint(canvas, clientX, clientY) {
@@ -591,7 +591,7 @@ export class Hud {
 
   scanEffectsOn(raid) {
     return this.signalEffects && !this.reducedMotion.matches && !this.root.classList.contains('controlsBlocked')
-      && (raid.mode === 'raid' || raid.mode === 'tutorial');
+      && (raid.mode === 'raid' || raid.mode === 'tutorial' || raid.mode === 'prologue');
   }
 
   update(raid, scene, dt, input) {
@@ -664,6 +664,7 @@ export class Hud {
     const L = this.layout, board = L?.objective === 'board';
     if (L?.objective === 'lesson') this.set('lessonCard', 'html', lessonCardHTML(raid, this.touchMode));
     else if (L?.objective === 'steps') this.set('lessonCard', 'html', trainingCardHTML(raid, this.touchMode));
+    else if (L?.objective === 'prologue') this.set('lessonCard', 'html', prologueCardHTML(raid, this.touchMode));
     else if (L?.objective === 'range') {
       this.set('rangeCard', 'html', rangeCardHTML(raid.practice));
       this.set('rangeTargets', 'html', rangeTargetsHTML(raid.practice, this.rangeRate(raid)));

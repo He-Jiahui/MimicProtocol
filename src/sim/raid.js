@@ -19,6 +19,7 @@ import { tickBlade, tickFray } from './blade.js';
 import { tickDouble, updateTrapLinks } from './field-skills.js';
 import { fieldIncome, tickFlight, gainReserve, sentryFacing } from './switchyard.js';
 import { clearRoute, lobHeight } from './skill-movement.js';
+import { PROLOGUE_MODE, PROLOGUE_ISSUED_MEDS, PROLOGUE_START_HEALTH } from './prologue-mode.js';
 import { MEDS, ISSUED_MEDS, rollMedQuality, medSpec, medSeconds, nextMedkit, pocketCapacity, syncPockets } from './meds.js';
 import { castSkill, tickBarrage, witherCloudArea } from './skills.js';
 import { offsetDeath } from './field-skills.js';
@@ -72,7 +73,8 @@ const HOLD_DIVE = 1.5, STEP_FIRE = 0.25, SNAP_LANE = 0.9;
 const NO_INPUT = { mx: 0, mz: 0, aimX: 0, aimZ: 0, m1: false, m2: false, dodge: false, ult: false, scan: false, interact: false, quick1: false };
 
 export class Raid {
-  constructor({ world, seed = 1, classId = 'rifleman', tier = 1, gear = null, tree = {}, training = null, mode = 'raid', clockScale = 1, firstBossKill = true, signature = null, script = null, pack = null, paidMeds = [], drone = null, warning = 1, sectors = null, orders = null, lair = true, clerk = null, deployId = null, lender = null, firstDeployment = false, mainline = null, mainlineStage = 0, met = null }) {
+  constructor({ world, seed = 1, classId = 'rifleman', tier = 1, gear = null, tree = {}, training = null, mode = 'raid', clockScale = 1, firstBossKill = true, signature = null, script = null, pack = null, paidMeds = [], drone = null, warning = 1, sectors = null, orders = null, lair = true, clerk = null, deployId = null, lender = null, firstDeployment = false, mainline = null, mainlineStage = 0, met = null,
+    issuedMeds = mode === PROLOGUE_MODE ? PROLOGUE_ISSUED_MEDS : ISSUED_MEDS, startHealth = mode === PROLOGUE_MODE ? PROLOGUE_START_HEALTH : 1 }) {
     this.world = world.overlay();   // own grid: doors open in this raid only
     // Warning length (doc 64, Package 3): Normal 1.0, Longer 1.35, Longest 1.8.
     this.warnScale = warning;
@@ -136,7 +138,7 @@ export class Raid {
       ...(classId === 'seamwright' ? { comboPoints: 0, wreckage: 0 } : {}),
       reels: 0, braceUntil: 0, air: null, inv: [],
     };
-    this.initPack(pack, paidMeds);
+    this.initPack(pack, paidMeds, issuedMeds);
     // A mainline deployment (mainline.js) holds contracts, like the first deployment, until its handoff.
     // The teaching stage (mainline-track.js teachStage) and the kinds Relay has already noted.
     this.opening = !!firstDeployment;
@@ -170,11 +172,12 @@ export class Raid {
     this.confirmKey = null; this.confirmT = 0; this.interactDown = this.interactHold = false; this.focusOffer = null;
     this.groups = {};
     this.over = false; this.result = null;
-    this.noLethal = mode === 'tutorial' || mode === 'hub';
+    this.noLethal = mode === 'tutorial' || mode === 'hub' || mode === PROLOGUE_MODE;
     this.signature = signature; this.signatureDropped = false; this.payoffs = {};
     this.powerMul = 1; this.copying = false; this.cleanT = 0; this.m2Down = false; this.itemT = {}; this.aimedBlow = false;
     this.setGear(this.gear);
-    this.player.hp = this.player.maxHp;
+    // The prologue opens on barely any health (sim/prologue-mode.js); every other mode starts full.
+    this.player.hp = startHealth < 1 ? Math.max(1, Math.floor(this.player.maxHp * startHealth)) : this.player.maxHp;
     for (const slot of ['m2', 's', 'r']) this.player.cdMax[slot] = this.skillBuild.slots[slot].params.cd;
     this.fireSkillEvent('start');
     if (mode === 'raid') {
@@ -2800,14 +2803,14 @@ export class Raid {
   sellableValue() { let v = 0; for (const i of this.player.inv) if (i.kind === 'loot' && !i.key) v += i.value; return v; }
 
   // ---- field pack (docs 61, 64 package 4) ----
-  initPack(pack, paidMeds) {
+  initPack(pack, paidMeds, issued = ISSUED_MEDS) {
     const p = this.player;
     p.pack = pack && packAllowed(pack.pack, this.tier) ? { ...pack } : issuePack();
     this.startPack = p.pack;
     this.packOut = p.pack.starter ? null : p.pack.uid;   // the pack that left the hub
     this.cargoSeq = 0;
-    p.pockets = Array.from({ length: ISSUED_MEDS }, () => this.medkit('standard'));
-    for (const id of paidMeds.slice(0, pocketCapacity(this.gear.waistRarity) - ISSUED_MEDS)) p.pockets.push(this.medkit(id));
+    p.pockets = Array.from({ length: issued }, () => this.medkit('standard'));
+    for (const id of paidMeds.slice(0, pocketCapacity(this.gear.waistRarity) - issued)) p.pockets.push(this.medkit(id));
     this.reweigh();
   }
   medkit(quality = rollMedQuality(this.rMeds)) {

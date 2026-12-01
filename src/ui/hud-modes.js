@@ -8,6 +8,8 @@
 //             opportunities under time and threat.
 //   range     the practice range: choose a repeatable setup, tell retry from leaving.
 //   annex     the Annex training, the training family's scripted variant: one control at a time.
+//   prologue  the story prologue on the crash-site sheet (t390u PR-O1, DESIGN 2.7): follow the
+//             one scripted step; nothing else invites.
 //
 // The mode is read from the world state (hudModeOf), never passed in by a caller, so a mainline
 // raid becomes free exploration on the frame its NORMAL TRAFFIC handoff fires. One table below
@@ -29,9 +31,12 @@ export const GOVERNED = [
 const RAID_CORE = ['actionBar', 'itemRow', 'touchMenu', 'camHint'];
 const RAID_HINT = '[V] shoulder view · [wheel] zoom · [M] map · [Tab] bag';
 const HUB_HINT = '[WASD] walk · [E] talk · [V] view · [Esc] settings';
+// The prologue has no map, so its hint does not advertise one.
+const PROLOGUE_HINT = '[V] shoulder view · [wheel] zoom · [Tab] bag';
 // Relay keys that teach: the mainline lesson lines, the scan lesson, the first deployment's
-// terminal line and the Annex steps (comms-delivery: a lesson the player needs time to read).
-export const TEACH_KEYS = new Set(['mainline', 'lesson', 'terminal', 'annex']);
+// terminal line, the Annex steps and the prologue's own lesson lines (comms-delivery: a lesson
+// the player needs time to read).
+export const TEACH_KEYS = new Set(['mainline', 'lesson', 'terminal', 'annex', 'prologue']);
 
 export const HUD_MODES = {
   hub: {
@@ -77,6 +82,19 @@ export const HUD_MODES = {
     pause: { brief: 'steps', radio: 'open', range: false, quit: 'Leave training', notes: [K.annexQuit] },
     map: true, bag: true, hint: RAID_HINT, actions: {}, pad: {},
   },
+  // DESIGN 2.7. Shown: the action bar (untaught slots dimmed and locked), the item row, the lesson
+  // card, the Relay box, the prompt, toasts, the banner and the edge arrows to markers (the last
+  // four are not governed: every mode keeps them). Hidden: the quest panel, route chip, minimap and
+  // map (the route is the path; the map would only show mist), clock row, night bar, comm chip,
+  // zone chip, threat, credits, deploy strip and range widgets. The bag opens, for the quest items.
+  prologue: {
+    id: 'prologue', family: 'training', decision: 'Follow the one scripted step; nothing else invites.',
+    objective: 'prologue', show: [...RAID_CORE, 'lessonCard', 'relay'],
+    emphasis: ['lessonCard', 'relay'], minimap: 'none',
+    relay: { teach: true }, toasts: { quietPickups: true },
+    pause: { brief: 'prologue', radio: 'open', range: false, quit: 'Leave prologue', notes: [K.prologueQuit] },
+    map: false, bag: true, hint: PROLOGUE_HINT, actions: {}, pad: {},
+  },
 };
 export const MODE_IDS = Object.keys(HUD_MODES);
 
@@ -87,6 +105,7 @@ export function hudModeOf(raid) {
     case 'hub': return 'hub';
     case 'range': return 'range';
     case 'tutorial': return 'annex';
+    case 'prologue': return 'prologue';
     case 'raid': return raid.quiet ? 'mainline' : 'explore';
     default: return null;
   }

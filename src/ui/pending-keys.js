@@ -49,5 +49,8 @@ export const K = {
   nextDeployment: 'NEXT DEPLOYMENT',
   liftOpen: 'Lift open · north wall',
   liftShut: 'Lift locked · finish the checklist',
+
+  // TODO(codex): translate. The prologue's pause sheet (t390u PR-O1, DESIGN 2.6).
+  prologueQuit: 'Leaving returns to the title. The prologue resumes from your last checkpoint.',
 };
 export const PENDING_KEYS = Object.values(K);

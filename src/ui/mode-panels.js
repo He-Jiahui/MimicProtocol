@@ -39,6 +39,15 @@ export function lessonCardHTML(raid, touch = false) {
   return `<div class="frameTitle">${title}</div>${trackHTML(n - 1, MAINLINE_TOTAL, title)}<b class="beat">${t(o.name)}</b>${stepsHTML([K.stepTry, K.stepSpot, K.stepTraffic], at)}<div class="prog">${t(o.line)}</div>${held}`;
 }
 
+// The prologue (DESIGN 2.7): "PROLOGUE n/8 · title" and the progress line, from the script's
+// objective (the makeTutorial interface). The stub script before PR-O4 has none, so no card.
+export function prologueCardHTML(raid, touch = false) {
+  const o = raid.script?.objective?.();
+  if (!o) return '';
+  const title = t('PROLOGUE {step}/{total}', { step: o.index + 1, total: o.total });
+  return `<div class="frameTitle">${title}</div>${trackHTML(o.index, o.total, title)}<b class="beat">${t(o.title)}</b><div class="prog">${inputHint(o.progress, touch)}</div>`;
+}
+
 // Annex training: the step, its progress, and how far through the course it sits.
 export function trainingCardHTML(raid, touch = false) {
   const o = raid.script?.objective?.();
@@ -96,7 +105,7 @@ export function deployStripHTML(p) {
 }
 
 // What each mode's pause sheet says first, under Resume: the lesson, the run, the range setup or
-// the training step, so the choice to stay or leave is made with the stakes in view.
+// the training step or the prologue's task, so the choice to stay or leave is made with the stakes in view.
 export function pauseBriefHTML(layout, raid, touch = false) {
   if (!layout || !raid) return '';
   switch (layout.pause.brief) {
@@ -110,6 +119,11 @@ export function pauseBriefHTML(layout, raid, touch = false) {
     case 'steps': {
       const o = raid.script?.objective?.();
       return o ? `<b>${t('TRAINING {step}/{total}', { step: o.index + 1, total: o.total })} · ${t(o.title)}</b><p>${inputHint(o.progress, touch)}</p>` : '';
+    }
+    // The prologue's current task (DESIGN 2.7); the radio log and the way out follow on the sheet.
+    case 'prologue': {
+      const o = raid.script?.objective?.();
+      return o ? `<b>${t('PROLOGUE {step}/{total}', { step: o.index + 1, total: o.total })} · ${t(o.title)}</b><p>${inputHint(o.progress, touch)}</p>` : '';
     }
     default: return '';
   }

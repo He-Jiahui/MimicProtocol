@@ -56,9 +56,9 @@ test('a mainline raid becomes free exploration on the frame its lesson hands the
 
 // ---------- each mode composes its own HUD ----------
 test('each mode has its own objective widget, instruments and priorities', () => {
-  assert.deepEqual(MODE_IDS.sort(), ['annex', 'explore', 'hub', 'mainline', 'range']);
+  assert.deepEqual(MODE_IDS.sort(), ['annex', 'explore', 'hub', 'mainline', 'prologue', 'range']);
   const objective = Object.fromEntries(MODE_IDS.map((m) => [m, HUD_MODES[m].objective]));
-  assert.deepEqual(objective, { hub: 'hub', mainline: 'lesson', explore: 'board', range: 'range', annex: 'steps' });
+  assert.deepEqual(objective, { hub: 'hub', mainline: 'lesson', explore: 'board', range: 'range', annex: 'steps', prologue: 'prologue' });
   // No two modes show the same set: none is the shared HUD with a flag taped on.
   for (const a of MODE_IDS) for (const b of MODE_IDS) if (a < b) assert.notDeepEqual([...shown(a)].sort(), [...shown(b)].sort(), `${a} vs ${b}`);
   for (const m of MODE_IDS) {

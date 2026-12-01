@@ -12,6 +12,8 @@ import { jumpStorey } from './sim/stacks.js';
 import { PracticeSession } from './sim/practice.js';
 import { showPracticeSetup } from './ui/practice.js';
 import { makeTutorial } from './sim/tutorial.js';
+import { PROLOGUE_SEED } from './sim/prologue-world.js';
+import { prologueRaidOptions, makePrologueStub } from './sim/prologue-mode.js';
 import { toggleAutodrive } from './sim/vehicle-guide.js';
 import { cycleRoute, setRoute } from './sim/route.js';
 import { gearStats, starterItem } from './sim/loot.js';
@@ -23,6 +25,8 @@ import { clampElevation } from './sim/gun.js';
 import { closeStall } from './sim/clerk.js';
 import { liftLabel } from './ui/loadout.js';
 import { escapeAction } from './ui/escape.js';
+import { isPlayState, leaveLabel, leaveAction } from './ui/play-states.js';
+import { ambientLevel } from './ui/ambient-level.js';
 import { askOnce } from './ui/confirm.js';
 import { PAD, PAD_PLAY, PAD_STALL, padNavigate, padActivate, focusables } from './ui/pad.js';
 import { padMapFor } from './ui/hud-modes.js';
@@ -73,7 +77,7 @@ function fatal(msg) {
 
 const game = {
   state: 'boot', profile: null, renderer: null, scene: null, hud: null, input: null, audio: new AudioSys(),
-  raid: null, idle: null, city: null, annex: null, minimap: null, paused: false, modeActs: [], acc: 0, overT: 0, last: 0, fps: 0, hitStop: new HitStop(),
+  raid: null, idle: null, city: null, annex: null, prologueWorld: null, minimap: null, paused: false, modeActs: [], acc: 0, overT: 0, last: 0, fps: 0, hitStop: new HitStop(),
 
   save() { try { saveProfile(localStorage, this.profile); } catch (e) { console.warn('Profile save failed', e); } },
 
@@ -169,11 +173,13 @@ const game = {
   // out asks once more: the first press relabels it, a second press commits, focus moving away
   // disarms it.
   // Each mode names its own way out (ui/hud-modes.js pause.quit).
-  quitLabel() { return this.hud?.layout?.pause.quit || (this.state === 'range' ? 'Leave range' : this.state === 'tutorial' ? 'Leave training' : 'Abandon raid'); },
+  quitLabel() { return this.hud?.layout?.pause.quit || leaveLabel(this.state); },
   quit() {
     $('pause').classList.add('hidden');
-    if (this.state === 'range') { this.leaveRange(); return; }
-    if (this.state === 'tutorial') { this.toTitle(); return; }
+    const how = leaveAction(this.state);   // ui/play-states.js (contract H9)
+    if (how === 'leaveRange') { this.leaveRange(); return; }
+    // The Annex and the prologue go back to the title; the prologue's checkpoint stays saved (DESIGN 2.6).
+    if (how === 'toTitle') { this.toTitle(); return; }
     this.raid.finish('dead');
     this.paused = false;
   },
@@ -325,6 +331,21 @@ const game = {
     this.state = 'tutorial';
     this.begin(raid, this.annex);
   },
+  // The prologue (t390u PR-O1; DESIGN 2.2): its own raid mode on the fixed crash-site sheet, the
+  // Rifleman in starter gear at 15% health with empty pockets (sim/prologue-mode.js). The sheet is
+  // generated on first use, not at boot (risk R16). A replay, or a developer jump to a stage, writes
+  // nothing to the profile; otherwise the script saves its checkpoint in p.tutorial.prologue (2.6).
+  // The script is a stub (a banner) until PR-O4.
+  startPrologue({ stage = null, replay = false } = {}) {
+    const t = this.profile.tutorial;
+    this.replaying = !!replay;
+    const checkpoint = (at) => { if (!this.replaying && t.prologue !== at) { t.prologue = at; this.save(); } };
+    this.prologueWorld ||= generateWorld(PROLOGUE_SEED, { prologue: true });
+    const script = makePrologueStub({ stage: stage ?? (this.replaying ? 0 : t.prologue ?? 0), checkpoint });
+    const raid = new Raid(prologueRaidOptions({ world: this.prologueWorld, script, warning: this.settings.warning }));
+    this.state = 'prologue';
+    this.begin(raid, this.prologueWorld);
+  },
   startRaid() {
     const p = this.profile;
     if (p.pendingLift || !hubReady(p)) { this.openHub(); return; }
@@ -367,6 +388,8 @@ const game = {
   },
   endRaid() {
     if (this.state === 'tutorial' && this.replaying) { this.toTitle(); return; }
+    // The prologue writes no raid result (DESIGN 2.8); its completion is PR-O5's.
+    if (this.state === 'prologue') { this.toTitle(); return; }
     // The loss is saved at once; the drone lift, if any, is chosen next and saved on confirm.
     const d = applyRaidResult(this.profile, { ...this.raid.result, route: this.raid.itineraryRecord || null, at: Date.now() }, { choose: true });
     this.save();
@@ -376,7 +399,7 @@ const game = {
   },
 
   setPaused(on) {
-    if (!['raid','tutorial','range'].includes(this.state) || on === this.paused) return;
+    if (!isPlayState(this.state) || on === this.paused) return;
     // A paused screen dismisses the Margin Clerk's counter; it cannot commit a trade.
     if (on && this.raid) closeStall(this.raid, 'paused');
     this.paused = on;
@@ -504,7 +527,7 @@ const game = {
     const input = this.input;
     if (!f) { input.setPadKeys(null); return; }
     if (f.edges.size || f.nav) document.documentElement.classList.add('padNav');
-    const playing = ['raid', 'tutorial', 'range'].includes(this.state);
+    const playing = isPlayState(this.state);
     if (f.edges.has(PAD.START)) {
       if (playing && this.raid && !this.raid.over) this.setPaused(!this.paused);
       else if (this.state === 'hub' || this.state === 'title') {
@@ -537,7 +560,7 @@ const game = {
     const aspect = r.canvas.clientWidth / Math.max(1, r.canvas.clientHeight);
 
     if (this.state === 'hub' && this.raid) this.tickHub(dt, aspect);
-    else if (['raid','tutorial','range'].includes(this.state)) {
+    else if (isPlayState(this.state)) {
       const raid = this.raid;
       // UI keys. Escape takes away the layer on top: the pause sheet, the Margin Clerk's
       // counter, the full map or the bag; with none of them open it pauses (ui/escape.js).
@@ -612,7 +635,8 @@ const game = {
       }
       r.render(scene.build(raid, sim, frozen ? 0 : dt, aspect));
       this.hud.update(raid, scene, frozen ? 0 : dt, input);
-      this.audio.setAmbient(raid.world.annex ? 0 : 0.6 + 0.4 * raid.nl);
+      // A world's own look sets the bed when it has one (contract H2); else the Annex is silent.
+      this.audio.setAmbient(ambientLevel(raid.world, raid.nl));
       // A mode action may have started a fresh session; the old raid's end is then moot.
       for (const act of this.modeActs.splice(0)) this[act]();
       if (this.raid !== raid) this.overT = 0;
@@ -735,6 +759,8 @@ async function start(progress) {
 
   if (params.has('raid')) { game.profile.tutorial.annex = true; game.profile.tutorial.done = true; game.startRaid(); }
   else if (params.has('tutorial')) game.startTutorial();
+  // ?prologue plays from the saved checkpoint; ?prologue=<stage> jumps to a stage and saves nothing.
+  else if (params.has('prologue')) { const s = params.get('prologue'); game.startPrologue(s ? { stage: /^\d+$/.test(s) ? Number(s) : s, replay: true } : {}); }
   else if (params.has('hub')) game.openHub();
   else game.toTitle();
   game.last = performance.now();
