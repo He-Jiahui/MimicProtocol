@@ -49,11 +49,11 @@ test('a mainline lesson holds the district, teaches one marked siren lightly, th
   assert.match(t(questSummary(r).title), /MAINLINE 3\/5/); assert.match(t(questSummary(r).objective), /Swarm Siren/);
   assert.deepEqual(r.ops.list, []);
   assert.ok(!relays(r).some((l) => l.key === 'clearance'), 'clearance waits for the handoff');
-  assert.match(t(relays(r).find((l) => l.key === 'mainline').text), /Lesson: Swarm Siren.*three short waves/);
+  assert.match(t(relays(r).find((l) => l.key === 'mainline').text), /New lesson: Swarm Siren.*three short waves/);
   assert.ok(routeTargets(r).every((s) => s.kind !== 'event' || s.id === e.id));
-  // A held device answers only to say it is held.
-  const other = held(r)[0]; at(r, other); r.events.length = 0;
-  assert.equal(eventInteract(r).ok, false); assert.match(eventInteract(r).label, /Held offline/);
+  // A held device answers only to say it is on standby, once it is in sight.
+  const other = held(r)[0]; at(r, other); stepRaid(r, 1 / 60); r.events.length = 0;
+  assert.equal(eventInteract(r).ok, false); assert.match(eventInteract(r).label, /On standby/);
   // Nothing timed lands and no burst call starts, however long the operator stays out.
   r.pressT = E.dropAt + 1; r.time = 1e3; stepRaid(r, 1 / 60);
   assert.equal(E.dropped, false); assert.equal(r.comms.wait, null); assert.equal(r.threat.lesson, true);
@@ -85,7 +85,7 @@ test('a mainline lesson holds the district, teaches one marked siren lightly, th
   assert.ok(r.events.some((v) => v.t === 'banner' && v.title === 'NORMAL TRAFFIC'));
   stepRaid(r, 1 / 60); assert.ok(r.comms.wait > 0, 'burst calls start their own first wait');
   r.finish('dead');
-  assert.deepEqual(r.result.mainline, { beat: 'siren', taught: true, recognized: true });
+  assert.deepEqual(r.result.mainline, { beat: 'siren', taught: true, recognized: true, stage: 0 });
 });
 
 test('the crate lesson is called in the street, holds a light escort, and a second crate comes unannounced', () => {

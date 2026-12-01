@@ -49,17 +49,29 @@ export const EVENT_TERMS = {
 // A mainline lesson (mainline.js) is the same device with a lighter first attempt: fewer
 // answering, a smaller draw, no Hunted curse. Its terms say so before the operator commits.
 export const LESSON = { DROP_WAVE: 2, SIREN_WAVES: [3, 4, 5], STATIC_PRESS: 10, STATIC_BURST: 2, SPARED_CURSES: ['hunted'] };
+// The deepest teaching stage (mainline-track.js STAGES, 'full') runs the first attempt closer to
+// the ordinary terms: the operator has already recognised the lessons this one builds on.
+export const LESSON_STEPPED = { DROP_WAVE: 3, SIREN_WAVES: [4, 6, 8], STATIC_PRESS: 15, STATIC_BURST: 3, SPARED_CURSES: [] };
+const tuning = (e) => (e.stepped ? LESSON_STEPPED : LESSON);
 export const LESSON_TERMS = {
   drop: 'Stand by the crate for 30 s; a light escort converges. Two medkits and one item of two.',
   siren: 'Sound it and hold within 30 m through three short waves. The cache pays one item of three.',
   static: 'The horde moves up 10 s and two answer at once. Choose one item of three.',
   cursed: 'Take one of three curses until extraction (never Hunted). Two sealed pieces and a Prototype choice.',
 };
-export const termsOf = (e) => (e.lesson && LESSON_TERMS[e.kind]) || EVENT_TERMS[e.kind];
-const sirenWaves = (e) => e.lesson ? LESSON.SIREN_WAVES : EVENT.SIREN_WAVES;
-// While a mainline lesson runs, every other anchored device stands 'held': drawn dark, never
-// discovered, offered or routed to. The handoff puts back the state it had (mainline.js).
+export const LESSON_TERMS_STEPPED = {
+  drop: 'Stand by the crate for 30 s while an escort converges. Two medkits and one item of two.',
+  siren: 'Sound it and hold within 30 m through three waves. The cache pays one item of three.',
+  static: 'The horde moves up 15 s and three answer at once. Choose one item of three.',
+  cursed: 'Take one of three curses until extraction. Two sealed pieces and a Prototype choice.',
+};
+export const termsOf = (e) => (e.lesson && ((e.stepped && LESSON_TERMS_STEPPED[e.kind]) || LESSON_TERMS[e.kind])) || EVENT_TERMS[e.kind];
+const sirenWaves = (e) => e.lesson ? tuning(e).SIREN_WAVES : EVENT.SIREN_WAVES;
+// While a mainline lesson runs, every other anchored device stands 'held': on standby, never
+// offered or routed to. One that would still be hidden is found by sight as usual, silently,
+// and only then drawn on standby. The handoff puts back the state it had (mainline.js).
 export const heldBack = (e) => e.state === 'held';
+export const heldInSight = (e) => heldBack(e) && e.heldState !== 'hidden';
 // Kinds that can stand indoors, on a storey of the exchange: none that needs a street to hold.
 export const INDOOR_KINDS = ['cursed', 'wager', 'reprinter', 'compactor', 'static'];
 // Zones each anchored kind may stand in, and how often it is picked.
@@ -155,6 +167,11 @@ export function updateEvents(raid, dt) {
   const p = raid.player, scanned = raid.scanFx && raid.scanFx.t < 0.25;
   timed(raid, E);
   for (const e of E.list) {
+    if (heldBack(e) && e.heldState === 'hidden') {
+      // Held by a mainline lesson: seen, but nothing is announced until traffic returns.
+      if (present(raid.world, e) && dist(e.x, e.z, p.x, p.z) < EVENT.SEE) e.heldState = 'known';
+      continue;
+    }
     if (e.state === 'hidden') {
       // A device up a tower is seen from its own storey.
       if (!present(raid.world, e)) continue;
@@ -277,7 +294,7 @@ function fallTick(raid, e, dt) {
     e.waveT -= dt;
     if (e.waveT <= 0) {
       e.waveT = drop ? EVENT.DROP_WAVE : EVENT.DEBRIS_WAVE;
-      const n = room(raid, drop ? (e.lesson ? LESSON.DROP_WAVE : 4) : 5);
+      const n = room(raid, drop ? (e.lesson ? tuning(e).DROP_WAVE : 4) : 5);
       if (n > 0) raid.aliveHostile += raid.spawnWave(n, { near: e, rmin: 16, rmax: 26 }).length;
     }
   }
@@ -309,10 +326,10 @@ export function eventInteract(raid) {
   if (!E) return null;
   let best = null, bd = Infinity;
   for (const e of E.list) {
-    if (heldBack(e) && KINDS[e.kind] && present(raid.world, e)) {
-      // A held device answers, but only to say it is off until the lesson is done.
+    if (heldBack(e)) {
+      // A held device in sight answers, but only to say it comes back after the lesson.
       const d = dist(e.x, e.z, p.x, p.z);
-      if (d <= 2.6 && d < bd) { bd = d; best = { key: 'event' + e.id, type: 'event', ev: e, st: e, dist: d, need: 0.8, ok: false, label: 'Held offline by Command until the lesson is done', mode: 'confirm' }; }
+      if (heldInSight(e) && KINDS[e.kind] && present(raid.world, e) && d <= 2.6 && d < bd) { bd = d; best = { key: 'event' + e.id, type: 'event', ev: e, st: e, dist: d, need: 0.8, ok: false, label: 'On standby: Command switches it on after the lesson', mode: 'confirm' }; }
       continue;
     }
     if (e.state !== 'known' || !KINDS[e.kind] || !present(raid.world, e)) continue;
@@ -357,7 +374,7 @@ export function completeEventInteract(raid, it) {
       raid.sfx('boss');
       break;
     case 'cursed': {
-      const ids = rl.shuffle(CURSE_IDS.filter((id) => !(e.lesson && LESSON.SPARED_CURSES.includes(id)))).slice(0, 3);
+      const ids = rl.shuffle(CURSE_IDS.filter((id) => !(e.lesson && tuning(e).SPARED_CURSES.includes(id)))).slice(0, 3);
       e.state = 'done'; raid.evts.done++;
       raid.offerChoice('CURSED CACHE: choose a curse', ids, (id) => {
         takeCurse(raid, id);
@@ -391,8 +408,8 @@ export function completeEventInteract(raid, it) {
     case 'compactor': compactStep(raid, e, null, 0); break;
     case 'static':
       e.state = 'done'; raid.evts.done++;
-      advancePressure(raid, e.lesson ? LESSON.STATIC_PRESS : EVENT.STATIC_PRESS);
-      raid.aliveHostile += raid.spawnWave(room(raid, e.lesson ? LESSON.STATIC_BURST : EVENT.STATIC_BURST), { near: e, rmin: 10, rmax: 18 }).length;
+      advancePressure(raid, e.lesson ? tuning(e).STATIC_PRESS : EVENT.STATIC_PRESS);
+      raid.aliveHostile += raid.spawnWave(room(raid, e.lesson ? tuning(e).STATIC_BURST : EVENT.STATIC_BURST), { near: e, rmin: 10, rmax: 18 }).length;
       raid.offerChoice('STATIC SHRINE: choose one', pickItems(raid, 3, 1, e.zone), (id) => raid.giveItem(id));
       raid.emit({ t: 'event', id: e.id, state: 'done' });
       break;

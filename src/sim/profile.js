@@ -15,7 +15,7 @@ import {
 } from './progress.js';
 import { message } from '../i18n/index.js';
 import { DISTRICTS, cleanItinerary } from './districts.js';
-import { cleanMainline, advanceMainline } from './mainline-track.js';
+import { cleanMainline, migrateMainline, advanceMainline, noteRecognized } from './mainline-track.js';
 
 // Own storage root; never reads or writes the StormBound key (doc 13, section 6). The key
 // stays put across record versions so an old save is found and migrated, not orphaned.
@@ -69,7 +69,8 @@ export function loadProfile(storage) {
 // Fields added after a record was written default here, so older v2 saves still load.
 function withDefaults(p) {
   p.itinerary = cleanItinerary(p.itinerary);
-  p.mainline = cleanMainline(p.mainline);
+  // An older save that has deployed before is told about the mainline once, on the lift.
+  migrateMainline(p);
   itemizeCarry(p);
   for (const it of [...p.stash, ...p.bags]) if (it?.kind === 'pack' && PACKS[it.pack]) { it.w = PACKS[it.pack].w; it.h = PACKS[it.pack].h; }
   validatePackSelection(p);
@@ -723,6 +724,7 @@ export function applyRaidResult(p, res, { choose = false } = {}) {
   // A lesson that paid is learned on any ending; main.js records it as it happens, so this only
   // catches a result applied without that event (advanceMainline moves the current beat only).
   if (res.mainline?.taught) advanceMainline(p, res.mainline.beat);
+  if (res.mainline?.taught && res.mainline.recognized) noteRecognized(p, res.mainline.beat);
   const serviceBefore = operatorLevel(p);
   p.stats.raids++;
   p.stats.kills += res.kills;

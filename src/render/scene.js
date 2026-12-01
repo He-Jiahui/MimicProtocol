@@ -1039,11 +1039,16 @@ export class Scene {
     const steel = [0.16, 0.18, 0.21], dark = [0.06, 0.07, 0.08];
     for (const e of E.list) {
       if (e.state === 'hidden' || e.state === 'gone' || !present(raid.world, e)) continue;
+      // Held by a mainline lesson (sim/mainline.js): drawn only once in sight, closed and on
+      // standby, with a dim grey ring so it reads as switched off for now rather than spent.
+      const held = e.state === 'held';
+      if (held && e.heldState === 'hidden') continue;
       const x = e.x, z = e.z, live = e.state === 'known', on = e.state === 'active';
       if (Math.hypot(x - this.px, z - this.pz) > 140) continue;
       onFloor(x, z);
       const col = EVENT_COL[e.kind];
       if (live) { this.ring(x, z, 1.9, col, 1.0 + 0.4 * Math.sin(t * 3 + e.id), 0.9, 0.04); this.streak(x, 0, z, x, 20, z, 0.5, col, 0.32); }
+      else if (held) this.reachRing(x, z, 1.9, [0.42, 0.48, 0.52], 0.5, true);
       switch (e.kind) {
         // The Margin Clerk (sim/clerk.js): a folding table, a lamp on a pole and a board of
         // cancelled manifests. It has no cell in the grid: shots and bodies pass through it.
@@ -1068,7 +1073,7 @@ export class Scene {
           break;
         }
         case 'cursed': {
-          const open = !live;
+          const open = !live && !held;
           this.box(x, 0.4, z, 1.2, 0.8, 0.8, 0.3, P, [0.1, 0.07, 0.13], 0, ARM);
           this.box(x, open ? 1.1 : 0.86, z - (open ? 0.3 : 0), 1.24, 0.12, 0.84, 0.3, P, [0.16, 0.1, 0.2], 0, ARM);
           for (const dx of [-0.36, 0.36]) this.box(x + dx, 0.45, z, 0.07, 0.86, 0.86, 0.3, P, [0.3, 0.3, 0.33], 0, ARM);

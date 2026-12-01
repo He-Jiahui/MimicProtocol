@@ -15,7 +15,7 @@ export function questSummary(raid, touch) {
   // A mainline lesson: the one current event, and that the rest of the district is held.
   const ml = mainlineObjective(raid);
   if (ml) return { title: t('MAINLINE {n}/{total}', { n: raid.mainline.index + 2, total: MAINLINE_TOTAL }),
-    objective: `<b>${t(ml.name)}</b><div class="prog">${t(ml.line)}</div>`, contracts: t('Held by Command until the lesson is done: other events, field jobs and burst calls.') };
+    objective: `<b>${t(ml.name)}</b><div class="prog">${t(ml.line)}</div>`, contracts: t('Other events, field jobs and burst calls wait until this lesson is done.') };
   const o = raid.script?.objective?.();
   if (o) return { title: t('TRAINING {step}/{total}', { step: o.index + 1, total: o.total }),
     objective: `<b>${t(o.title)}</b><div class="prog">${inputHint(o.progress, touch)}</div>`, contracts: '' };

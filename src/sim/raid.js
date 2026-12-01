@@ -1,5 +1,5 @@
 import { startApproach, updateApproach, finishApproach } from './first-deployment.js';
-import { planMainline, beginMainline, updateMainline } from './mainline.js';
+import { planMainline, beginMainline, updateMainline, updateFieldNotes, MAINLINE } from './mainline.js';
 import { initCabins, cabinOffer, setCabinPose, updateCabinPose } from './parked-cabin.js';
 // Raid simulation: fixed-step, renderer-free, seeded (doc 13, section 4).
 // HUD, audio and VFX read state and drain `events`; they never write here.
@@ -71,7 +71,7 @@ const HOLD_DIVE = 1.5, STEP_FIRE = 0.25, SNAP_LANE = 0.9;
 const NO_INPUT = { mx: 0, mz: 0, aimX: 0, aimZ: 0, m1: false, m2: false, dodge: false, ult: false, scan: false, interact: false, quick1: false };
 
 export class Raid {
-  constructor({ world, seed = 1, classId = 'rifleman', tier = 1, gear = null, tree = {}, training = null, mode = 'raid', clockScale = 1, firstBossKill = true, signature = null, script = null, pack = null, paidMeds = [], drone = null, warning = 1, sectors = null, orders = null, lair = true, clerk = null, deployId = null, lender = null, firstDeployment = false, mainline = null }) {
+  constructor({ world, seed = 1, classId = 'rifleman', tier = 1, gear = null, tree = {}, training = null, mode = 'raid', clockScale = 1, firstBossKill = true, signature = null, script = null, pack = null, paidMeds = [], drone = null, warning = 1, sectors = null, orders = null, lair = true, clerk = null, deployId = null, lender = null, firstDeployment = false, mainline = null, mainlineStage = 0, met = null }) {
     this.world = world.overlay();   // own grid: doors open in this raid only
     // Warning length (doc 64, Package 3): Normal 1.0, Longer 1.35, Longest 1.8.
     this.warnScale = warning;
@@ -137,7 +137,10 @@ export class Raid {
     };
     this.initPack(pack, paidMeds);
     // A mainline deployment (mainline.js) holds contracts, like the first deployment, until its handoff.
-    this.mainline = !firstDeployment && mainline ? planMainline(this, mainline) : null;
+    // The teaching stage (mainline-track.js teachStage) and the kinds Relay has already noted.
+    this.opening = !!firstDeployment;
+    this.met = Array.isArray(met) ? new Set(met) : null; this.noteAt = 0;
+    this.mainline = !firstDeployment && mainline ? planMainline(this, mainline, mainlineStage) : null;
     initOrders(this, firstDeployment || this.mainline ? null : this.pendingOrders);
     this.nest = initNest(this);
     updateOrderRoutes(this);
@@ -1571,6 +1574,7 @@ export class Raid {
       if (!this.mainline?.gating) updateComms(this, dt);
     }
     if (this.mainline) updateMainline(this, dt);
+    updateFieldNotes(this);
     this.updateInteract(dt, input);
     if (this.boss) updateBoss(this, dt);
     if (this.practice) this.practice.tick(this, dt);
@@ -3090,7 +3094,7 @@ export class Raid {
         let revealed = 0;
         for (const e of this.world.extractions) if (e && !this.poi[e.id].known) { this.poi[e.id].known = true; revealed++; }
         if (this.approach) {
-          finishApproach(this); initOrders(this, this.pendingOrders); revealJobs(this, null, true); break;
+          finishApproach(this); initOrders(this, this.pendingOrders); revealJobs(this, null, true); this.noteAt = this.time + MAINLINE.NOTE_GAP; break;
         }
         if (!this.quiet) revealJobs(this);   // the terminal also lists who is asking for help (after a lesson's handoff)
         this.relay(revealed ? 'Relay: Terminal cracked. All extraction points are on your map. Contacts inbound.' : 'Relay: Intel secured. Contacts inbound.');
@@ -3279,7 +3283,7 @@ export class Raid {
       zmax: this.zmax, nl: this.nl, clock: this.clock, seconds: this.time, searched: this.searched,
       contracts: this.contracts.map((c) => ({ label: c.label, done: c.have >= c.need })),
       orders: done.orders, events: this.evts.done,
-      mainline: this.mainline ? { beat: this.mainline.beat.id, taught: this.mainline.taught, recognized: this.mainline.recognized } : null,
+      mainline: this.mainline ? { beat: this.mainline.beat.id, taught: this.mainline.taught, recognized: this.mainline.recognized, stage: this.mainline.stage } : null, first: this.opening,
       // A Margin Clerk loan is settled by the profile once for this deployment, on any ending.
       deployId: this.deployId, loan: this.clerk && this.clerk.loan ? { ...this.clerk.loan } : null,
       clerk: this.clerk ? { on: this.clerk.on, shown: this.clerk.shown, log: this.clerk.log.slice() } : null,
