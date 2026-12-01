@@ -2569,7 +2569,7 @@ export class Scene {
     // Key light: the Lantern, high in the north. Shadows cover a square around the operator.
     let Lx = 0.3, Ly = 0.72, Lz = -0.62;
     const Ll = Math.hypot(Lx, Ly, Lz); Lx /= Ll; Ly /= Ll; Lz /= Ll;
-    const sx = Math.round(fx / 2) * 2, sz = Math.round(fz / 2) * 2, ext = c.free ? 14 : c.shoulder ? 95 : 70;
+    const sx = Math.round(fx / 2) * 2, sz = Math.round(fz / 2) * 2, ext = c.free ? c.free.ext ?? 14 : c.shoulder ? 95 : 70;
     mat4LookAt(this.lview, sx + Lx * 220, Ly * 220, sz + Lz * 220, sx, 0, sz);
     mat4Ortho(this.lproj, -ext, ext, -ext, ext, 20, 460);
     mat4Mul(this.lvp, this.lproj, this.lview);
