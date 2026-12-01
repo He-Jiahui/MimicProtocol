@@ -13,7 +13,7 @@ import { DISTRICTS, PASSAGE, cleanItinerary } from '../sim/districts.js';
 import { itemColour } from '../sim/items.js';
 import { condition, wearMul, repairCost } from '../sim/loot.js';
 import { hubReady, hubTutorialActive, medCapacity, raidLoadout, deployedDrone, totalRating } from '../sim/profile.js';
-import { MAINLINE_TOTAL, currentBeat, deployMode } from '../sim/mainline-track.js';
+import { MAINLINE_TOTAL, currentBeat, deployMode, stageNote } from '../sim/mainline-track.js';
 import { ensureOps, heldCount, OPS } from '../sim/contracts.js';
 import { classLevel } from '../sim/progress.js';
 import { t, upper, itemName } from '../i18n/index.js';
@@ -173,15 +173,22 @@ function missionsTab(game) {
     + col('SECTOR INTEL', `${sectorList(p)}${O.lair ? '' : `<div class="empty" style="margin-top:6px">${t('Survey Old Town and collect three Power Cells to speed the Threefold Return. The inner seal still needs fittings or a spindle fix.')}</div>`}`, 'narrow');
 }
 
-// The deployment's mode (t361u): the next mainline beat, or free exploration. Two flat cards,
-// the chosen one lit; the line under them says what the raid will hold back, if anything.
+// The deployment's mode (t361u; copy paced in t367u): the next mainline beat, or free
+// exploration. Two flat cards, the chosen one lit. The lines under them say, in this order:
+// what the next lesson is, what it asks, what it pays, how guided it is, and what stays quiet.
+// An older save that has never chosen gets a one-time notice above the cards.
 function modePick(p) {
   const mode = deployMode(p), cur = currentBeat(p), first = mode === 'first';
   const card = (id, title, sub, sel, locked) => `<button type="button" class="tierCard${sel ? ' sel' : ''}${locked ? ' locked' : ''}" data-act="mode" data-id="${id}" aria-pressed="${sel}"${locked ? ' aria-disabled="true"' : ''}><b>${t(title)}</b><small>${sub}</small></button>`;
-  const beat = cur ? t('Beat {n}/{total} · {name}', { n: cur.n, total: MAINLINE_TOTAL, name: t(cur.beat.name) }) : t('Mainline complete');
-  const line = mode === 'explore' ? t('Every event, field job and burst call is live from the start. No lesson.')
-    : `${t(cur.beat.name)}: ${t(cur.beat.action)} ${t('Pays: {payoff}', { payoff: t(cur.beat.payoff) })}${first ? '' : ` ${t('Other events, field jobs and burst calls are held until the lesson is done.')}`}`;
-  return `<h3 class="sub">${t('MODE')}</h3><div class="tierCards modeCards" role="group" aria-label="${t('MODE')}">${card('mainline', 'MAINLINE', beat, mode !== 'explore', !cur)}${card('explore', 'FREE EXPLORATION', first ? t('Opens after the first deployment') : t('Choose among every opportunity'), mode === 'explore', first)}</div><div class="empty" style="margin:4px 0 8px">${line}</div>`;
+  const beat = cur ? t('Beat {n}/{total} · {name}', { n: cur.n, total: MAINLINE_TOTAL, name: t(cur.beat.name) }) : t('All lessons done');
+  const lines = mode === 'explore'
+    ? [cur ? t('Everything in the district is live from the start: no lesson, no markers. The mainline waits at the {name} whenever you want it.', { name: t(cur.beat.name) })
+      : t('You have finished the mainline. Everything in the district is live from the start.')]
+    : [`<b>${first ? t('First deployment') : t('Next lesson: {name}', { name: t(cur.beat.name) })}</b>`, t(cur.beat.action), t('You earn: {payoff}', { payoff: t(cur.beat.payoff) }),
+      ...(first ? [] : [t(stageNote(p)), t('The rest of the district stays quiet until you have the lesson.')])];
+  const intro = p.mainline?.intro && !first
+    ? `<div class="modeNote"><b>${t('NEW · MAINLINE')}</b> ${t('Your save carries over. The mainline is a short run of lessons, one district event per deployment, starting with the Supply Drop. Know the district already? Pick Free exploration; you can switch back here any time.')}</div>` : '';
+  return `<h3 class="sub">${t('MODE')}</h3>${intro}<div class="tierCards modeCards" role="group" aria-label="${t('MODE')}">${card('mainline', 'MAINLINE', beat, mode !== 'explore', !cur)}${card('explore', 'FREE EXPLORATION', first ? t('Opens after the first deployment') : t('Everything live, no lessons'), mode === 'explore', first)}</div><div class="empty modeLines">${lines.join('<br>')}</div>`;
 }
 
 // ---- 4 SUMMARY: the manifest drawn as plates; a missing piece is drawn struck through ----

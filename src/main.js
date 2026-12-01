@@ -18,7 +18,7 @@ import { gearStats, starterItem } from './sim/loot.js';
 import { SLOTS, CLASS_IDS } from './sim/data.js';
 import { opsForRaid } from './sim/contracts.js';
 import { newProfile, loadProfile, saveProfile, applyRaidResult, syncHubTutorial, hubReady, liftOpen, activePack, deployedDrone, deployment, PROFILE_KEY, raidLoadout, commitDeparture, lenderFor, settleAbandoned } from './sim/profile.js';
-import { mainlineFor, advanceMainline } from './sim/mainline-track.js';
+import { mainlineFor, advanceMainline, teachStage, noteRecognized, noteMet, acknowledgeMainline } from './sim/mainline-track.js';
 import { clampElevation } from './sim/gun.js';
 import { closeStall } from './sim/clerk.js';
 import { liftLabel } from './ui/loadout.js';
@@ -276,6 +276,8 @@ const game = {
     const classId = CLASS_IDS.includes(params.get('class')) ? params.get('class') : p.classId;
     // The class tree leaves as a snapshot of the validated allocation (doc 64, Package 7).
     const dep = deployment(p, classId);
+    // Deploying answers an older save's one-time mainline notice (commitDeparture saves it).
+    acknowledgeMainline(p);
     const raid = new Raid({
       world, seed, classId, tier: p.tier, gear: gearStats(p.equipped), tree: dep.tree, training: dep.training, mode: 'raid', ...raidLoadout(p),
       clockScale: Number(params.get('clock')) || 1, firstBossKill: p.stats.bossKills === 0, signature: dep.signature, warning: this.settings.warning,
@@ -283,6 +285,8 @@ const game = {
       firstDeployment: !(p.tutorial.districtBriefed ?? p.stats.raids > 0), ...opsForRaid(p),
       // Mainline teaches the next beat; free exploration sends none. ?mainline=<beat> names one for a test raid.
       mainline: params.get('mainline') || mainlineFor(p), ...(params.has('lair') ? { lair: true } : {}),
+      // How far the lesson's teaching has thickened (?stage=0-2 for a test raid), and the event kinds Relay has noted.
+      mainlineStage: params.has('stage') ? Number(params.get('stage')) : teachStage(p), met: p.mainline.met,
       deployId, lender: lenderFor(p, localStorage, deployId), ...(params.has('clerk') ? { clerk: true } : {}),
     });
     if (params.has('tp')) { const [x, z] = params.get('tp').split(',').map(Number); raid.player.x = x; raid.player.z = z; raid.world.resolveCircle(raid.player, 1); }
@@ -486,6 +490,8 @@ const game = {
         if (ev.some(e => e.t === 'districtBriefed')) { this.profile.tutorial.districtBriefed = true; this.save(); }
         // A mainline lesson that paid is recorded at once, once (mainline-track.js).
         for (const e of ev) if (e.t === 'mainlineTaught' && advanceMainline(this.profile, e.beat)) this.save();
+        // Recognising a lesson thickens the next one; a field note is read once per profile.
+        for (const e of ev) if ((e.t === 'mainlineRecognized' && noteRecognized(this.profile, e.beat)) || (e.t === 'eventMet' && noteMet(this.profile, e.kind))) this.save();
         const p = raid.player;
         for (const e of ev) if (e.t === 'sfx') {
           const d=e.x === undefined ? 0 : Math.hypot(e.x-p.x,e.z-p.z), cue=threatSound(e,p,scene.cam);

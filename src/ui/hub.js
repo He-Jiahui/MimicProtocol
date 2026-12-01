@@ -24,7 +24,7 @@ import {
   resolveLift, salePrice, repairItem,
   hubChecklist, hubReady, hubTutorialActive, syncHubTutorial, setTree, trainingState, trainPoint, resetTraining, deployment,
 } from '../sim/profile.js';
-import { setDeployMode } from '../sim/mainline-track.js';
+import { setDeployMode, mainlineDebrief } from '../sim/mainline-track.js';
 import {
   classLevel, operatorLevel, TREE_NODES, treeLastLevel, treeTake, treeRefund, treeSpent, branchSpent, treeBudget,
   APTITUDES, PRIMARY, TRAIN_LEVELS, trainingBase, trainingStats,
@@ -843,7 +843,9 @@ function suggestGoals(p, d) {
   else if (!p.stats.bossKills) goals.push('Find the Matron of Hollows in Z3 (magenta diamond on the map).');
   if (d.seconds < 300) goals.push('Survive five minutes of pressure and bring down a Titan.');
   goals.push('Reach level 15 in one raid.');
-  return goals.slice(0, 3);
+  // The mainline's beat transition leads: what this deployment taught and what the next one teaches.
+  const ml = mainlineDebrief(p, d);
+  return [...ml, ...goals.slice(0, Math.max(1, 3 - ml.length))];
 }
 
 // Death or curfew: what was kept, what the drone brought home and what was lost (doc 62).
