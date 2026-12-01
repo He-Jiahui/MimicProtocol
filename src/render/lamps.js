@@ -90,6 +90,13 @@ export function lampState(L, nl, steady, indoors, out = [0, 0, 0, 1]) {
 }
 const scratch = [0, 1];
 
+// The share of the rooms lit tonight that are lit at night level nl (switchAt() for rooms, as an
+// even spread): for windows too small or far to draw one by one.
+export function roomShare(nl) {
+  const span = SWITCH_TO - SWITCH_FROM;
+  return Math.min(Math.max((nl - (SWITCH_FROM - 0.35 * span)) / (1.3 * span), 0), 1);
+}
+
 // The same in WGSL. G.lamps.x is the night level (a large value indoors: everything on) and
 // G.lamps.y the steady setting.
 export const lampWgsl = /* wgsl */`
@@ -131,7 +138,7 @@ fn lampNow(p: vec2f, kind: i32) -> vec2f {
 }
 // The share of the rooms that will be lit tonight that are lit now (switchAt() for rooms, as an
 // even spread), for windows too far away to draw one by one.
-fn roomShare() -> f32 { return clamp((G.lamps.x - (${SWITCH_FROM} - 0.35 * LAMP_SPAN)) / (1.3 * LAMP_SPAN), 0.0, 1.0); }
+fn roomShare() -> f32 { return G.lamps.z; }
 fn warmTint(c: vec3f, warm: f32) -> vec3f {
   let k = select(0.0, 1.0 - warm, c.r > c.b);
   return c * vec3f(1.0, 1.0 - 0.6 * k, 1.0 - 0.8 * k);

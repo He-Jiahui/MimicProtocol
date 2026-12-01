@@ -18,7 +18,7 @@ import { mat4Perspective, mat4LookAt, mat4Mul, mat4Ortho, project, clamp, lerp, 
 import { LURK } from '../sim/lurkers.js';
 import { SPRITE_FLOATS, MAX_SPRITES, SHADOW_SIZE } from './gpu.js';
 import { MAX_LIGHTS, MAX_BLOBS, GO } from './shaders.js';
-import { lampState } from './lamps.js';
+import { lampState, roomShare } from './lamps.js';
 import { Eye } from './eye.js';
 import { nightfall } from './nightfall.js';
 import { INST_FLOATS, SHAPE, SHAPE_COUNT, MAT } from '../sim/world.js';
@@ -2625,7 +2625,7 @@ export class Scene {
     put4(GO.zenith, N.zenith[0], N.zenith[1], N.zenith[2], N.glow);
     put4(GO.night, N.stars, N.windows, N.haze, annex ? 0 : N.mist);
     // Lamps, signs and windows switch on along the track (lamps.js); indoors all are on.
-    put4(GO.lamps, annex ? 1e3 : nl, this.opts.steady ? 1 : 0, 0, 0);
+    put4(GO.lamps, annex ? 1e3 : nl, this.opts.steady ? 1 : 0, annex ? 1 : roomShare(nl), 0);
     const sf = raid.scanFx;
     if (sf && sf.t < 1.4) put4(GO.scan, sf.x, sf.z, Math.min(1, sf.t / 0.7) * SCAN_RANGE, clamp(1.4 - sf.t, 0, 1)); else g[GO.scan + 3] = 0;
 

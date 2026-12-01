@@ -39,7 +39,7 @@ struct Globals {
   skyGrade: vec4f,  // panorama multiplier rgb, panorama turn (turns)
   zenith: vec4f,    // sky overhead without the panorama rgb, dusk glow strength
   night: vec4f,     // stars, lit-window factor, lamp haze factor, street mist (per metre)
-  lamps: vec4f,     // switch-on clock (night level; over 10 indoors: all on), steady, unused, unused
+  lamps: vec4f,     // switch-on clock (night level; over 10 indoors: all on), steady, share of rooms lit, unused
   lights: array<Light, ${MAX_LIGHTS}>,
   blobs: array<vec4f, ${MAX_BLOBS}>,
 }
@@ -62,7 +62,10 @@ fn duskGlow(dir: vec3f) -> vec3f {
 }
 // The colour of the air looking along dir: the night's fog colour, warmed toward the afterglow.
 // The sky meets it at the horizon, so a fully fogged tower matches the sky behind it.
-fn hazeColor(dir: vec3f) -> vec3f { return G.fogColor.rgb + duskGlow(dir); }
+// After dark the rain mist low over the city carries the glow of its lamps, warm and strongest
+// at the horizon, as the rooms come on (G.lamps.z): the far skyline stands against it.
+fn cityGlow(dir: vec3f) -> vec3f { return vec3f(0.011, 0.0065, 0.0035) * G.lamps.z * exp(-max(dir.y, 0.0) * 9.0) * step(G.world.z, 0.5); }
+fn hazeColor(dir: vec3f) -> vec3f { return G.fogColor.rgb + duskGlow(dir) + cityGlow(dir); }
 // How much of the panorama shows through the horizon haze.
 fn skyOpen(dir: vec3f) -> f32 { return smoothstep(0.0, 0.16, dir.y + 0.02); }
 fn panoUv(dir: vec3f) -> vec2f {
@@ -71,7 +74,78 @@ fn panoUv(dir: vec3f) -> vec2f {
 // The sky a surface mirrors, given the graded panorama along dir: the horizon haze, the panorama
 // and the afterglow as the sky pass draws them, without stars, cloud or the Lantern's disc (the
 // key light's own highlight is that).
-fn mirroredSky(dir: vec3f, pano: vec3f) -> vec3f { return mix(hazeColor(dir), pano * 1.6 + duskGlow(dir), skyOpen(dir)); }
+fn mirroredSky(dir: vec3f, pano: vec3f) -> vec3f { return skyline(dir, mix(hazeColor(dir), pano * 1.6 + duskGlow(dir), skyOpen(dir)), false); }
+
+// The painted far skyline: the city goes on past the map. Three rings of tower silhouettes stand
+// round the district, 0.9, 1.8 and 3.6 km from its middle, each farther one taller and paler
+// with the haze; mist pools at the foot of each and drifts slowly along it. Rooms are lit here
+// and there as the night goes on (G.lamps.z, the share of rooms lit), and the tallest towers
+// carry an aircraft light. Each ring is met along the view ray, so it moves with the camera as a
+// far thing should and sinks as the camera climbs. Nothing is drawn above the highest crest, so
+// open sky pays only the elevation test. It is painted into the sky pass, the sky that wet and
+// glossy surfaces mirror and the sky the reflection pass takes back, so all three agree.
+// over: the colour behind the skyline along dir; windows: draw single lit rooms (the sky pass).
+const SKYLINE_TAN = 0.26;
+fn skyHash(p: vec2f) -> f32 { return fract(sin(dot(p, vec2f(127.1, 311.7))) * 43758.5453); }
+fn skyline(dir: vec3f, over: vec3f, windows: bool) -> vec3f {
+  let flat = length(dir.xz);
+  if (G.world.z > 0.5 || flat < 1.0e-3 || dir.y / flat > SKYLINE_TAN) { return over; }
+  let o = G.camPos.xz - vec2f(G.world.x * 0.5);
+  let d = dir.xz / flat;
+  let rise = dir.y / flat;
+  var col = over;
+  for (var i = 2; i >= 0; i--) {
+    let L = f32(i);
+    let D = 900.0 * exp2(L);
+    let b = dot(o, d);
+    let t = -b + sqrt(max(b * b - dot(o, o) + D * D, 0.0));
+    let p = o + d * t;
+    let s = (atan2(p.y, p.x) + 3.14159265) * D;     // metres along the ring
+    let y = G.camPos.y + rise * t;                   // height of the ray where it meets the ring
+    let px = t * G.camFwd.w;                         // metres per pixel there
+    // Towers of varied width with low fabric between; stepped crowns on some, a mast on a few.
+    let w = 34.0 + 22.0 * L;
+    let c = floor(s / w);
+    let f = fract(s / w);
+    let h1 = skyHash(vec2f(c, L * 17.0 + 3.0));
+    let h2 = skyHash(vec2f(c * 1.7 + 5.0, L * 31.0 + 1.0));
+    let tall = step(0.55, h1);
+    let top = mix(24.0 + 22.0 * h2, (55.0 + 25.0 * L) + (80.0 + 110.0 * L) * h1 * h1, tall);
+    let inset = abs(f - 0.5);
+    var h = select(top * mix(0.55, 0.95, h2), top, inset < 0.36 - 0.12 * h2);
+    h = select(h, top + 0.1 * top * step(0.75, h2), inset < 0.14);
+    let mast = tall * step(0.86, h2) * step(abs(f - 0.5) * w, 0.9 + px);
+    h = max(h, (top * 1.1 + 18.0 + 10.0 * L) * mast);
+    let cover = clamp((h - y) / max(px, 0.01) + 0.5, 0.0, 1.0);
+    if (cover <= 0.0) { continue; }
+    // Paler with distance, and with mist at the foot that drifts along the ring. The foot is
+    // taken from the horizon line, not the ground: from a roof the ground plane hides the rest.
+    let air = 0.7 + 0.09 * L;
+    let drift = 0.6 + 0.8 * skyHash(vec2f(floor(s / 260.0 + G.camPos.w * 0.004 * (1.0 + L)), L));
+    let foot = exp(-max(rise * t, 0.0) / ((22.0 + 16.0 * L) * drift));
+    // The city's glow is in the mist in front of and behind a ring, more behind: the towers stand
+    // dark against it.
+    let haze = hazeColor(dir) - cityGlow(dir) * 0.5 * (1.0 - foot);
+    var sil = mix(G.fogColor.rgb * 0.42, haze, min(air + (1.0 - air) * foot, 1.0));
+    if (windows) {
+      // Lit rooms, a few to a tower, more as the night deepens; too small to draw, a faint glow.
+      let cell = vec2f(s / (6.5 + 2.0 * L), y / 4.2);
+      let id = floor(cell);
+      let fw = abs(fract(cell) - 0.5);
+      let lit = step(skyHash(id + vec2f(c * 3.1, L * 7.0)), 0.075 * G.lamps.z * (0.6 + 0.8 * h2)) * step(8.0, y) * step(y, h - 4.0);
+      let sharp = smoothstep(0.42, 0.25, fw.x) * smoothstep(0.38, 0.22, fw.y);
+      let seen = smoothstep(1.2, 3.0, (6.5 + 2.0 * L) / px);
+      let warm = mix(vec3f(1.0, 0.72, 0.42), vec3f(0.6, 0.8, 1.0), step(0.6, skyHash(id * 1.3 + c)));
+      sil += warm * (lit * sharp * seen * 0.55 + 0.03 * G.lamps.z * (1.0 - seen) * step(8.0, y)) * (1.0 - foot) * (1.0 - 0.25 * L);
+      // A red aircraft light on each mast, slow, and steady with the steady setting.
+      let blink = select(step(0.82, fract(G.camPos.w * 0.5 + h1 * 7.0)), 0.6, G.lamps.y > 0.5);
+      let ac = mast * smoothstep(3.0 + px * 1.5, 0.0, length(vec2f(abs(f - 0.5) * w, y - h + 1.5))) * blink;
+      sil += vec3f(1.0, 0.12, 0.06) * ac * 2.2;
+    }
+    col = mix(col, sil, cover);
+  }
+  return col;
+}
 `;
 
 const common = globals + atmosphere + lampWgsl + /* wgsl */`
@@ -323,6 +397,7 @@ fn lightingK(wpos: vec3f, n: vec3f, albedo: vec3f, rough: f32, f0: vec3f, envK: 
   let R = reflect(-V, n);
   var sky = hazeColor(R);
   if (G.misc.w > 0.5) { sky = mirroredSky(R, nightSky(R, 1.0 + rough * 6.0)); }
+  else { sky = skyline(R, sky, false); }
   col += sky * Fa * (1.0 - 0.5 * rough) * mix(0.12, 1.0, smoothstep(-0.25, 0.15, R.y)) * envK;
   return col;
 }
@@ -1684,6 +1759,8 @@ struct VOut { @builtin(position) pos: vec4f, @location(0) ndc: vec2f }
   let c = max(dot(dir, G.lightDir.xyz), 0.0);
   col += (vec3f(0.75, 1.0, 0.95) * pow(c, 1800.0) * 26.0 + vec3f(0.2, 0.8, 0.75) * pow(c, 60.0) * 0.18
     + vec3f(0.15, 0.4, 0.6) * pow(c, 6.0) * 0.05) * G.misc.z;
+  // The city past the map (skyline() in the atmosphere block).
+  col = skyline(dir, col, true);
   col += vec3f(.63,.78,1.)*G.lightCol.w*(.25+.75*cloud);
   return vec4f(col, 1.0);
 }
@@ -2005,7 +2082,7 @@ fn nightSky(dir: vec3f, lod: f32) -> vec3f {
   c = min(c / 6.0, vec3f(12.0));
   // The sky this surface was shaded with, to take back.
   var sky = hazeColor(R);
-  if (F.b.z > 0.5) { sky = mirroredSky(R, nightSky(R, 1.0 + rough * 6.0)); }
+  if (F.b.z > 0.5) { sky = mirroredSky(R, nightSky(R, 1.0 + rough * 6.0)); } else { sky = skyline(R, sky, false); }
   sky *= mix(0.12, 1.0, smoothstep(-0.25, 0.15, R.y));
   // Confidence: away from the screen edge, not grazing back at the camera, smooth enough.
   let e = min(min(huv.x, 1.0 - huv.x), min(huv.y, 1.0 - huv.y));
