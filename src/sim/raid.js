@@ -49,7 +49,7 @@ import { DISTRICTS, CROSSING_SECONDS } from './districts.js';
 import { FALL_KIT } from './height.js';
 import { initStacks, updateStacks, rideLift, returnLiftAvailable, liftLabel, stackSpot, climbShare, clearStairGate, ELITE_CLIMB } from './stacks.js';
 import { generateDistrict, STEP, FLOOR_UNIT, FALL_HURT, FALL_SERIOUS, FALL_SHARE } from './world.js';
-import { controlHint, message } from '../i18n/index.js';
+import { controlHint, itemNameMessage, message } from '../i18n/index.js';
 import { updateInteraction, dropWait } from './interact.js';
 
 const FIELD = 160;                       // flow field window, cells (1 m)
@@ -2841,7 +2841,7 @@ export class Raid {
     return true;
   }
   cargoName(it) {
-    return it.kind === 'gear' && it.unid ? message('Sealed {quality} equipment (Item Power {power})', { quality: message(RARITY[it.rarity].name), power: it.ilvl }) : message(it.name);
+    return it.kind === 'gear' && it.unid ? message('Sealed {quality} equipment (Item Power {power})', { quality: message(RARITY[it.rarity].name), power: it.ilvl }) : itemNameMessage(it);
   }
   resource(kind) { return { uid: `res${this.cargoSeq++}`, kind: 'resource', resource: kind, name: kind === 'sample' ? 'Lab Sample' : 'Boss Core' }; }
   floorKind(it) { if (it.kind === 'resource') return it.resource; return ['gear', 'pack', 'med'].includes(it.kind) ? it.kind : 'loot'; }
