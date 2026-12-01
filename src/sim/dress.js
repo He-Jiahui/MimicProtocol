@@ -18,6 +18,8 @@ const CLOTH = [[0.3, 0.08, 0.08], [0.08, 0.16, 0.26], [0.26, 0.2, 0.08], [0.1, 0
 const PAINT = [[0.5, 0.1, 0.1], [0.1, 0.2, 0.4], [0.3, 0.3, 0.3], [0.1, 0.3, 0.15], [0.45, 0.36, 0.08], [0.05, 0.05, 0.06]];
 const CRATE = [[0.55, 0.42, 0.06], [0.5, 0.1, 0.08], [0.08, 0.2, 0.42], [0.1, 0.3, 0.16]];
 const WARM = [1.0, 0.72, 0.42];
+// Dressed granite: kerbs, cornices and plinths (tone of the stone; joints and grain are the shader's).
+const KERB = [0.3, 0.3, 0.31], CORNICE = [0.27, 0.26, 0.245], PLINTH = [0.15, 0.15, 0.16];
 
 // How busy each district's frontages are.
 const DENS = [
@@ -265,10 +267,18 @@ export function dressFrontage(w, rng, x0, z0, x1, z1, h, style, sides, cellW, op
     const nearDoor = (t) => doors.some((d) => d.s === s && Math.abs(d.c - t) < 2.6);
     const detail = rng.fork(`frontage ${s}`);
     if (back && (zone < 2 || w.preset==='fringe') && detail.chance(.35)) wallIvy(put,F.lo+1.1,1.95,detail);
-    // Ledge over the ground floor and a plinth course at the pavement.
-    if (opt.shell && h > 6) put(BOX, F.mid, 0.1, 4.05, F.len + 0.2, 0.14, 0.2, P, [0.15, 0.15, 0.16], 0, SUB.WALL);
-    if (h > 6 && !opt.shell) put(BOX, F.mid, 0.13, 3.36, F.len + 0.26, 0.14, 0.26, P, [0.15, 0.15, 0.16], 0, SUB.WALL);
-    if (!opt.shell) put(BOX, F.mid, 0.05, 0.2, F.len, 0.4, 0.1, P, [0.09, 0.09, 0.1], 0, SUB.WALL);
+    // A dressed-stone cornice over the ground floor, stepped out over a narrower bed course
+    // so it throws a double line of shade, and a granite plinth at the pavement that is the
+    // stall riser of the shop windows (its top is their sill, 0.08 of a 3.3 m storey).
+    if (opt.shell && h > 6) {
+      put(BOX, F.mid, 0.1, 4.05, F.len + 0.2, 0.14, 0.2, P, CORNICE, 0, SUB.STONE);
+      put(BOX, F.mid, 0.06, 3.95, F.len + 0.12, 0.06, 0.12, P, CORNICE, 0, SUB.STONE);
+    }
+    if (h > 6 && !opt.shell) {
+      put(BOX, F.mid, 0.13, 3.36, F.len + 0.26, 0.14, 0.26, P, CORNICE, 0, SUB.STONE);
+      put(BOX, F.mid, 0.07, 3.26, F.len + 0.14, 0.06, 0.14, P, CORNICE, 0, SUB.STONE);
+    }
+    if (!opt.shell) put(BOX, F.mid, 0.05, 0.132, F.len, 0.264, 0.1, P, PLINTH, 0, SUB.STONE);
     // Cable runs with junction boxes, and a downpipe at one end.
     if (rng.chance(D.cable)) {
       const y = rng.range(3.5, 3.9);
@@ -587,8 +597,16 @@ export function dressStreet(w, rng, vert, c, a, b, k, style, edge, half) {
     if (w.surf(x,z)===SURF.ROAD && w.floorAt(x,z)===0 && w.cell(x,z)===0) manhole(w,x,z);
     if (w.surf(gx,gz)===SURF.ROAD && w.floorAt(gx,gz)===0) box(w,gx,.012,gz,vert?.30:.72,.02,vert?.72:.30,P,DARK,0,SUB.BARS,3);
   }
-  // Kerb stones.
-  for (const side of [-1, 1]) { const [x, z] = at((a0 + b0) / 2, side * (half + 0.12)); box(w, x, 0.07, z, vert ? 0.24 : b0 - a0, 0.14, vert ? b0 - a0 : 0.24, P, [0.2, 0.2, 0.2], 0, SUB.WALL); }
+  // Kerb stones (granite, jointed and bevelled in the shader), each run ending in a stone
+  // that ramps down to the pavement rather than stopping square.
+  for (const side of [-1, 1]) {
+    const [x, z] = at((a0 + b0) / 2, side * (half + 0.12));
+    box(w, x, 0.07, z, vert ? 0.24 : b0 - a0, 0.14, vert ? b0 - a0 : 0.24, P, KERB, 0, SUB.STONE);
+    for (const [t, dir] of [[b0 + 0.45, 1], [a0 - 0.45, -1]]) {
+      const [ex, ez] = at(t, side * (half + 0.12));
+      prim(w, WEDGE, ex, 0.07, ez, 0.24, 0.14, 0.9, P, KERB, 0, SUB.STONE, 0, 0, 0, vert ? (dir > 0 ? 0 : Math.PI) : (dir > 0 ? HALF : -HALF));
+    }
+  }
   // Guard rails in short runs between the pavement and the traffic.
   for (const side of [-1, 1]) {
     for (let t = a0 + 7; t < b0 - 9; t += rng.irange(8, 15)) {

@@ -581,9 +581,10 @@ fn glyphs(uv: vec2f, seed: f32) -> f32 {
   var edgeD = 1.0e3;
   if (in.shape > 0.5 && (mi & 32u) == 0u) {
     let minS = min(in.size.x, min(in.size.y, in.size.z));
+    let stone = mat == 0u && in.params.x == ${SUB.STONE}.0;
     var r = min(0.02, 0.15 * minS);
-    if (mat == 1u) { r = 0.04; } else if (mat == 7u || mat == 9u) { r = min(0.03, 0.12 * minS); }
-    let b = boxBevel(in.lpos, in.size, in.rotation, n, r, mat == 1u);
+    if (mat == 1u) { r = 0.04; } else if (mat == 7u || mat == 9u) { r = min(0.03, 0.12 * minS); } else if (stone) { r = min(0.035, 0.25 * minS); }
+    let b = boxBevel(in.lpos, in.size, in.rotation, n, r, mat == 1u || stone);
     edgeD = b.w;
     bevel = b.xyz * smoothstep(0.6, 2.0, r / max(dist * G.camFwd.w, 1.0e-4));
   }
@@ -974,6 +975,30 @@ fn glyphs(uv: vec2f, seed: f32) -> f32 {
       surface = select(${detail['furniture-leather']}, ${detail['furniture-wood']}, wood);
       meters = select(.32, .95, wood); rough = select(.68, .60, wood);
     } else if (px == ${SUB.BARK}.0) { sceneLayer = ${district['street-bark']}; meters = 0.9; }
+    else if (px == ${SUB.STONE}.0) {
+      // Dressed granite (kerbs, plinths, cornices): stones about a metre long laid with sunk
+      // mortar joints, a fine grain of dark and pale crystals, each stone a shade apart, and
+      // near the ground the face splashed dark from the gutter. The rounded arris is the box
+      // bevel. The instance colour sets the stone's tone.
+      let wide = in.size.x >= in.size.z;
+      let along = select(in.wpos.z, in.wpos.x, wide);
+      let A = select(vec3f(0.0, 0.0, 1.0), vec3f(1.0, 0.0, 0.0), wide);
+      let s = along / 0.93;
+      let block = floor(s);
+      let jd = abs(fract(s) - 0.5) * 0.93;           // metres from the middle of the stone
+      let fine = 1.0 - smoothstep(5.0, 18.0, dist);
+      let grain = (vnoise(vec2f(along * 70.0, in.wpos.y * 70.0 + dot(in.wpos.xz, A.zx) * 70.0)) - 0.5) * fine * 0.7;
+      let fleck = step(0.92, hash21(floor(vec2f(along * 140.0, (in.wpos.y + dot(in.wpos.xz, A.zx)) * 140.0)))) * fine;
+      let tone = 0.85 + 0.3 * hash21(vec2f(block, 3.1));
+      albedo = in.color.rgb * mix(vec3f(1.0), vec3f(1.12, 1.04, 0.95), hash21(vec2f(block, 7.7))) * tone * (1.0 + 0.6 * grain) * (1.0 - 0.3 * fleck);
+      let joint = smoothstep(0.452, 0.46, jd);
+      albedo = mix(albedo, vec3f(0.06, 0.06, 0.065), joint);
+      let rise = in.wpos.y - floorCell(in.wpos.xz + n.xz * 0.35).x;
+      if (abs(n.y) < 0.5) { albedo *= 1.0 - 0.4 * (1.0 - smoothstep(0.0, 0.12, rise)) * (0.6 + 0.4 * vnoise(vec2f(along * 3.0, in.wpos.y * 20.0))); }
+      // the stones' ends are eased into the joint
+      n = normalize(n + A * sign(fract(s) - 0.5) * smoothstep(0.43, 0.458, jd) * 0.8 * (1.0 - smoothstep(10.0, 30.0, dist)));
+      rough = 0.5 + 0.15 * grain + 0.3 * joint; porous = 0.5;
+    }
     else if (px == ${SUB.QUAY}.0) {
       sceneLayer = ${district['quay-stone']};
       let tide = (1.-smoothstep(-2.,-1.38,in.wpos.y))*f32(abs(n.y)<.4);
@@ -1271,6 +1296,8 @@ fn isRoad(id: u32) -> bool { return id == 1u || (id >= 7u && id <= 10u); }
   var water = 0.0;
   var pool = 0.0;      // standing water: puddle patches and the gutter along the kerb
   var shel = 0.0;      // shelter from the rain overhead
+  var gutter = 1.0e3;  // metres from the kerb line, on the carriageway
+  var gdir = vec2f(0.0);
   let nA = fbm(p * 0.13);
   let nB = vnoise(p * 1.9);
   let nC = vnoise(p * 9.0);
@@ -1297,6 +1324,14 @@ fn isRoad(id: u32) -> bool { return id == 1u || (id >= 7u && id <= 10u); }
         if (id == 8u) { albedo = mix(albedo, vec3f(0.24, 0.24, 0.25), step(0.5, fract(p.x / 1.1)) * 0.9); }
         if (id == 9u) { albedo = mix(albedo, vec3f(0.32, 0.27, 0.1), (1.0 - smoothstep(0.08, 0.14, abs(f.y - 0.5))) * step(0.5, fract(p.x / 6.0))); }
         if (id == 10u) { albedo = mix(albedo, vec3f(0.32, 0.27, 0.1), (1.0 - smoothstep(0.08, 0.14, abs(f.x - 0.5))) * step(0.5, fract(p.y / 6.0))); }
+        // How far to the kerb, for the gutter: the pavement cells round this one.
+        if (in.wpos.y < 0.01) {
+          let c = floor(p);
+          if (surf(c + vec2f(1.5, 0.5)) == 2u) { gutter = c.x + 1.0 - p.x; gdir = vec2f(1.0, 0.0); }
+          if (surf(c + vec2f(-0.5, 0.5)) == 2u && p.x - c.x < gutter) { gutter = p.x - c.x; gdir = vec2f(-1.0, 0.0); }
+          if (surf(c + vec2f(0.5, 1.5)) == 2u && c.y + 1.0 - p.y < gutter) { gutter = c.y + 1.0 - p.y; gdir = vec2f(0.0, 1.0); }
+          if (surf(c + vec2f(0.5, -0.5)) == 2u && p.y - c.y < gutter) { gutter = p.y - c.y; gdir = vec2f(0.0, -1.0); }
+        }
       } else if (id == 2u) {
         // Sidewalk pavers with a kerb where they meet the road.
         albedo = vec3f(0.085, 0.086, 0.092) * (0.85 + 0.25 * nB) * (0.8 + 0.2 * step(0.04, f.x) * step(0.04, f.y));
@@ -1437,6 +1472,26 @@ fn isRoad(id: u32) -> bool { return id == 1u || (id >= 7u && id <= 10u); }
         rough = mix(rough, relief.z, wetPatch);
       }
     }
+  }
+
+  // The gutter: two rows of granite setts along the kerb, each crowned, laid falling toward
+  // the kerb and wetter than the carriageway, so lamps break up along their joints.
+  if (gutter < 0.3 && G.world.z < 0.5) {
+    let fine = 1.0 - smoothstep(25.0, 70.0, distance(in.wpos, G.camPos.xyz));
+    let A = vec2f(-gdir.y, gdir.x);
+    let row = floor(gutter / 0.15);
+    let s = vec2f(dot(p, A) / 0.21 + row * 0.5, gutter / 0.15);
+    let q = fract(s);
+    let jt = (1.0 - smoothstep(0.04, 0.1, min(min(q.x, 1.0 - q.x) * 1.4, min(q.y, 1.0 - q.y)))) * fine;
+    let tone = 0.7 + 0.5 * hash21(floor(s) + 13.0);
+    albedo = mix(vec3f(0.05, 0.05, 0.055) * tone * (0.85 + 0.3 * nC), vec3f(0.018, 0.018, 0.02), jt);
+    let dome = (q - 0.5) * 2.0;
+    let tilt = (A * dome.x + gdir * dome.y) * 0.18 * fine * (1.0 - jt) - gdir * 0.08;
+    texN = vec2f(tilt.x, -tilt.y) / 0.45;
+    rough = mix(0.42, 0.7, jt);
+    low = max(low, jt);
+    wet = max(wet, 0.85 * G.world.w * (1.0 - 0.92 * shel));
+    pool = max(pool, 0.6 * (1.0 - smoothstep(0.08, 0.28, gutter)) * (1.0 - shel) * G.world.w);
   }
 
   // Contact shadows under characters. w packs strength + 4 x the floor in 0.25 m units, so a
