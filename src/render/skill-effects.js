@@ -99,7 +99,14 @@ export function drawEncounterCast(s, B, t) {
 export function drawRelease(s, e, f) {
   const { x, y, z, col, radius: r, cast, angle, half } = e,
     fade = 1 - f;
-  if (cast === 'ruptureFront' || cast === 'cinder') {
+  if (cast === 'sparkNova') {
+    // A broken wheel of sparks travels to the measured blast edge.
+    const reach = r * Math.sqrt(f), tail = Math.max(0, reach - r * 0.22);
+    for (let i = 0; i < 10; i++) {
+      const angle = e.seed + i * tau / 10, dx = Math.cos(angle), dz = Math.sin(angle);
+      s.streak(x + dx * tail, y, z + dz * tail, x + dx * reach, y + 0.22, z + dz * reach, 0.12, col, 4 * fade, CAST.flux);
+    }
+  } else if (cast === 'ruptureFront' || cast === 'cinder') {
     const reach = r * (0.23 + 0.7 * Math.sqrt(f));
     quills(
       s,
@@ -169,8 +176,11 @@ export function drawCastArea(s, a, t) {
         a.id + i
       );
     }
-  } else if (a.kind === 'trap' && a.t >= a.delay && !a.fired) {
-    card(s, CAST.seal, x, 0.1, z, r * 0.76, col, 0.82 * end, f, a.id);
+  } else if (a.kind === 'trap') {
+    if (a.t >= a.delay && !a.fired) card(s, CAST.seal, x, 0.1, z, r * 0.76, col, 0.82 * end, f, a.id);
+    for (const spark of a.sparks) {
+      s.glow(spark.x, spark.fy - (a.fy ?? 0) + 0.22, spark.z, a.sparkWidth, col, 4);
+    }
   } else if (a.kind === 'stake') {
     card(s, CAST.seal, x, 0.1, z, r, col, 1.15 * end, f, a.id + t * 0.45);
     s.ring(x, z, r * 0.42, col, 1.2 * end, 0.86, 0, 0, 0, 0.94 + 0.18 * Math.sin(t * 2));

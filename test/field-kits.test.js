@@ -32,7 +32,7 @@ test('Seamwright: the basic is a melee thrust that shoves hostiles back and buil
   const far = target(8); cast('m1');
   assert.equal(r.projectiles.length, 0, 'no pin leaves the hand'); assert.equal(far.hp, 1000); assert.equal(p.comboPoints, 0);
   const e = hostile(target, 2); cast('m1');
-  assert.equal(e.hp, 980); assert.ok(e.kx > 5 && Math.abs(e.kz) < 1e-9, 'shoved on along the thrust'); assert.equal(p.comboPoints, 1);
+  assert.equal(e.hp, 980); assert.equal(e.kx, 2 + 20 / 1000 * 16 + 5); assert.equal(e.kz, 0); assert.equal(p.comboPoints, 1);
   const d = target(1.6, 1.2, 'disguised'); cast('m1');
   assert.equal(d.cover, 40, 'a figure off the aim line is not struck'); assert.equal(p.comboPoints, 2);
   cast('m1'); assert.deepEqual([p.charges, p.comboPoints], [2, 0]);
@@ -42,38 +42,89 @@ test('Seamwright: the basic is a melee thrust that shoves hostiles back and buil
   p.charges = 0; assert.equal(r.castM2(aim), false, 'no charge, no trap'); assert.equal(traps(r).length, 1);
 });
 
-test('Seamwright trap: fires only after its delay with damage, paralysis and slow, lingers, then breaks into wreckage the operator collects', () => {
-  const { r, p, aim, target } = setup('seamwright');
-  const e = hostile(target, 5), d = target(5, 1, 'disguised'), c = target(5, -1, 'civ'), hp = c.hp;
-  assert.ok(r.castM2(aim)); assert.equal(p.charges, 0);
-  const trap = r.areas.at(-1);
-  r.updateAreas(0.4); assert.equal(e.hp, 1000); assert.ok(!trap.fired);
-  r.updateAreas(0.41); assert.ok(trap.fired);
-  assert.deepEqual([e.hp, e.stunT, e.st.slowT], [960, 1.2, 2]);
-  assert.deepEqual([d.cover, d.stunT || 0, c.hp, c.st.slowT], [40, 0, hp, 0], 'the blast skips human-looking figures');
-  r.updateAreas(11.9); assert.ok(r.areas.includes(trap), 'it holds after firing');
-  r.updateAreas(0.2); assert.ok(!r.areas.includes(trap));
-  const wreck = r.areas.find(a => a.kind === 'wreck');
-  assert.ok(wreck); assert.equal(p.wreckage, 0);
-  p.x = wreck.x; p.z = wreck.z; r.updateAreas(0.01);
-  assert.equal(p.wreckage, 1); assert.ok(!r.areas.includes(wreck));
-  // A trap nobody steps into still breaks into wreckage when its life runs out.
-  e.dead = true; p.x -= 5; r.fillResource(); r.castM2(aim); r.updateAreas(29.9);
-  assert.ok(traps(r).length === 1 && !traps(r)[0].fired); r.updateAreas(0.2);
-  assert.equal(traps(r).length, 0); assert.ok(r.areas.some(a => a.kind === 'wreck'));
+test('Seam Thrust closes on the sighted hostile before striking; the double approaches from its own position', () => {
+  const { r, p, aim, target, cast } = fieldRoom();
+  const e = hostile(target, 8), start = p.x;
+  aim.aimPick = 0; aim.aimX = e.x; cast('m1');
+  assert.ok(!p.dash); assert.equal(p.x, start); assert.equal(e.hp, 1000, 'empty sight stays a standing thrust');
+  cast('r'); const [s] = r.summons; s.cd = 99;
+  const human = target(7, 1, 'disguised'); aim.aimPick = human.id; cast('m1'); assert.ok(!p.dash && !s.dash);
+  aim.aimPick = e.id; p.iframes = 0; cast('m1');
+  assert.ok(p.dash && s.dash); assert.equal(p.iframes, 0); assert.equal(p.cd.s, 0);
+  r.movePlayer(0.1, aim, 0); r.updateSummons(0.1);
+  assert.ok(p.x > start && s.x > start && s.dash && p.dash); assert.equal(e.hp, 1000);
+  r.movePlayer(0.2, aim, 0); assert.equal(e.hp, 980); assert.ok(Math.abs(e.x - p.x - 3.4) < 1e-8);
+  r.updateSummons(0.2); assert.equal(e.hp, 960); assert.equal(p.comboPoints, 1);
+  assert.ok(!p.dash && !s.dash);
+  e.x += 30; cast('m1'); assert.ok(p.dash.t <= 0.36); r.movePlayer(0.36, aim, 0);
+  assert.equal(e.hp, 960, 'a distant sight pick cannot turn a thrust into a map-wide leap');
 });
 
-test('Seamwright links: two traps draw a live line that cuts a hostile on it once per crossing cooldown, never a human-looking figure', () => {
-  const { r, p, target } = setup('seamwright'); r.fillResource();
-  const at = (dz) => ({ aimX: p.x + 2, aimZ: p.z + dz, mx: 1, mz: 0 });
-  assert.ok(r.castM2(at(-4))); assert.ok(r.castM2(at(4)));
-  const [a, b] = traps(r), e = hostile(target, 2), d = target(2, 1, 'disguised'), c = target(2, -1, 'civ'), hp = c.hp;
-  r.updateAreas(0.01);
-  assert.deepEqual(b.links, [a]); assert.deepEqual(a.links, []); assert.equal(e.hp, 986);
-  r.updateAreas(0.01); assert.equal(e.hp, 986, 'one cut per crossing cooldown');
-  r.time += 0.61; r.updateAreas(0.01); assert.equal(e.hp, 972);
-  assert.deepEqual([d.cover, c.hp], [40, hp]);
-  assert.ok(!a.fired && !b.fired, 'the line alone does not fire the traps');
+for (const [tree, delay, linger] of [[{}, 0.8, 12], [{ shortFuse: 1 }, 0.3, 6]]) {
+  test(`Fuse Tack arms at ${delay} s and repeats every 2 s only during its ${linger} s triggered lifetime`, () => {
+    const { r, p, aim, target } = setup('seamwright', tree);
+    const human = target(5, 1, 'disguised'), civ = target(5, -1, 'civ'), hp = civ.hp;
+    r.castM2(aim); const [trap] = traps(r);
+    assert.deepEqual([trap.r, trap.delay, trap.life, r.skillBuild.slots.m2.params.blastInterval], [5.2, delay, 30, 2]);
+    const e = hostile(target, 10.1);
+    r.updateAreas(delay - 0.01); assert.equal(e.hp, 1000); e.x += 10;
+    const novas = () => r.events.filter(ev => ev.cast === 'sparkNova');
+    r.updateAreas(3); assert.ok(!trap.fired); assert.equal(novas().length, 0);
+    e.x -= 10;
+    const titan = r.spawnEnemy('titan', trap.x + 1, trap.z, { state: 'hunt' });
+    const boss = r.spawnEnemy('matron', trap.x - 1, trap.z, { state: 'boss' });
+    r.updateAreas(0.01);
+    assert.deepEqual([e.hp, e.stunT, e.st.slowT], [960, 1.2, 2]);
+    const ordinary = hostile(target, 14);
+    r.playerHit(ordinary, 40, 'skill', { m2: true, fx: trap.x, fz: trap.z });
+    assert.equal(ordinary.kx, 2 + 40 / 1000 * 16); assert.equal(e.kx, 2 * ordinary.kx); assert.equal(e.kz, 0);
+    ordinary.dead = true;
+    assert.deepEqual([titan.stunT || 0, boss.stunT || 0, titan.st.slowT, boss.st.slowT], [0, 0, 2, 2]);
+    assert.equal(novas().length, 1); assert.equal(novas()[0].r, 5.2);
+    e.x += 10; titan.dead = boss.dead = true;
+    r.updateAreas(1.99); assert.equal(novas().length, 1);
+    r.updateAreas(0.01); assert.equal(novas().length, 2, 'even an empty footprint repeats');
+    e.x -= 10; r.updateAreas(2); assert.deepEqual([e.hp, novas().length], [920, 3]);
+    r.updateAreas(linger - 4 + 0.01);
+    assert.equal(novas().length, linger / 2, 'no blast at expiry or later');
+    assert.equal(e.hp, 1000 - 40 * (linger / 2 - 1));
+    assert.deepEqual([human.cover, human.stunT || 0, civ.hp, civ.st.slowT], [40, 0, hp, 0]);
+    assert.ok(!r.areas.includes(trap)); const wreck = r.areas.find(a => a.kind === 'wreck');
+    p.x = wreck.x; p.z = wreck.z; r.updateAreas(0.01); assert.equal(p.wreckage, 1);
+    e.dead = true; p.x -= 5; r.fillResource(); r.castM2(aim); r.updateAreas(29.99);
+    assert.ok(traps(r).length === 1 && !traps(r)[0].fired); r.updateAreas(0.02);
+    assert.equal(traps(r).length, 0); assert.ok(r.areas.some(a => a.kind === 'wreck'));
+  });
+}
+
+const fieldStep = (r, dt) => { r.time += dt; r.updateAreas(dt); };
+function fieldRoom(tree) {
+  const kit = setup('seamwright', tree), { r, p } = kit;
+  r.world.fillRect(65, 90, 134, 112, 0); r.world.setFloor(65, 90, 134, 112, 0);
+  p.x = 80; p.z = 100; r.world.place(p); kit.aim.aimX = p.x + 5; kit.aim.aimZ = p.z;
+  return kit;
+}
+
+test('mixed-owner magnetic sparks travel in both directions and hit only hostiles they reach', () => {
+  const { r, p, target, cast } = fieldRoom();
+  cast('r'); const [s] = r.summons; s.x = p.x + 20; s.z = p.z; r.fillResource();
+  r.powerMul = 0.5; castSkill(r, 'm2', { aimX: p.x, aimZ: p.z });
+  const [a, b] = traps(r), e = hostile(target, 7), other = hostile(target, 13);
+  const human = target(8, 0, 'disguised'), civ = target(12, 0, 'civ'), hp = civ.hp;
+  const off = hostile(target, 10, 1);
+  fieldStep(r, 0.6);
+  assert.deepEqual([a.by, b.by, a.links, b.links], ['operator', 'double', [], []]);
+  assert.equal(a.sparks[0].pole, b); assert.equal(b.sparks[0].pole, a);
+  fieldStep(r, 0.15); assert.deepEqual([e.hp, other.hp], [1000, 1000], 'no instant segment cut');
+  fieldStep(r, 0.09); assert.deepEqual([e.hp, other.hp], [993, 986], 'each emitter supplies its damage share');
+  fieldStep(r, 0.36); fieldStep(r, 0.24);
+  assert.deepEqual([e.hp, other.hp], [986, 972], 'the next wave hits after another period');
+  assert.deepEqual([human.cover, civ.hp, off.hp], [40, hp, 1000]);
+  assert.ok(!a.fired && !b.fired);
+  // A second mirrored placement gives the original clone trap a clone-owned receiver too.
+  castSkill(r, 'm2', { aimX: p.x - 3, aimZ: p.z });
+  const secondCopy = traps(r).at(-1); fieldStep(r, 0.36);
+  assert.equal(secondCopy.by, 'double'); assert.ok(b.sparks.some(spark => spark.pole === secondCopy));
 });
 
 test('Seamwright double draws lethal attacks, auto-casts when idle, and expires on its extended timer', () => {
@@ -108,7 +159,7 @@ test('Seamwright double mirrors successful thrust, tack and directional dodge on
   assert.deepEqual([p.comboPoints, p.charges], [0, 0]);
   const [op, copy] = traps(r);
   assert.deepEqual([op.by, copy.by, copy.x, copy.z], ['operator', 'double', op.x, op.z + 4]);
-  assert.deepEqual(copy.links, [op]);
+  assert.deepEqual([op.links, copy.links], [[], []]);
   assert.equal(r.castM2(aim), false); assert.equal(traps(r).length, 2, 'a failed player cast has no copy');
   r.updateSummons(0.01); assert.equal(e.hp, 980);
   const x = s.x, z = s.z;
@@ -118,17 +169,15 @@ test('Seamwright double mirrors successful thrust, tack and directional dodge on
   r.updateSummons(0.1); assert.deepEqual([s.x, s.z, s.dash], [x - 4, z, null]);
 });
 
-test('Seamwright links include all nearby pairs and preserve chains without adding long shortcuts', () => {
-  const { r, p } = setup('seamwright');
-  r.world.fillRect(65, 90, 134, 112, 0); r.world.setFloor(65, 90, 134, 112, 0);
+test('every trap emits toward each other live pole within 20 m, and a lost pole cancels its incoming spark', () => {
+  const { r, p } = fieldRoom();
   r.fillResource();
-  const place = (x,z) => { p.x = x; p.z = z; r.world.place(p); assert.ok(r.castM2({ aimX:x, aimZ:z })); return traps(r).at(-1); };
-  const a = place(75,100), far = place(115,100), b = place(85,100), c = place(95,100);
-  r.updateAreas(0.01);
-  assert.deepEqual(b.links, [a]); assert.deepEqual(c.links, [a, far, b]); assert.deepEqual(far.links, []);
-  const e = r.spawnEnemy('dummy', 90, 100, { state:'static' }); e.hp = 1000;
-  r.updateAreas(0.01); assert.equal(e.hp, 986, 'overlapping wires cut only once');
-  a.life = a.t; r.updateAreas(0.01); assert.deepEqual(c.links, [far, b]);
+  const place = x => { p.x = x; r.world.place(p); assert.ok(r.castM2({ aimX: x, aimZ: p.z })); return traps(r).at(-1); };
+  const a = place(75), far = place(115), b = place(85), c = place(95);
+  fieldStep(r, 0.6);
+  const poles = a => a.sparks.map(s => s.pole);
+  assert.deepEqual(poles(a), [b, c]); assert.deepEqual(poles(far), [c]); assert.deepEqual(poles(c), [a, far, b]);
+  a.life = a.t; fieldStep(r, 0.01); assert.deepEqual(poles(c), [far, b]);
 });
 
 test('Seamwright cap covers both owners; a late operator remnant extends the active double and clone traps leave none', () => {
@@ -140,7 +189,7 @@ test('Seamwright cap covers both owners; a late operator remnant extends the act
   r.fillResource(); assert.ok(r.castM2(aim));
   assert.equal(traps(r).length, 12); assert.ok(!traps(r).includes(oldOp) && !traps(r).includes(oldClone));
   r.updateAreas(0.01);
-  assert.equal(traps(r).reduce((n,a) => n+a.links.length,0), 66, 'all twelve in range share one wire per pair');
+  assert.ok(traps(r).every(a => a.links.length === 0), 'neither owner creates standing wires');
   assert.equal(r.areas.filter(a => a.kind === 'wreck').length, 1, 'only the retired operator trap drops wreckage');
   p.x = oldOp.x; p.z = oldOp.z;
   const newest = traps(r).at(-1); r.updateAreas(0.01);
@@ -152,8 +201,8 @@ test('Seamwright cap covers both owners; a late operator remnant extends the act
   assert.equal(r.areas.filter(a => a.kind === 'wreck').length, operators);
 });
 
-test('Seamwright modifications: crowded thrusts pay per body, short fuses fire early, Scrap Step banks a charge and Wire Walker drags a line', () => {
-  const { r, p, aim, target, cast } = setup('seamwright', { crowdSeam: 1, shortFuse: 1, scrapStep: 1, wireWalker: 1 });
+test('Seamwright modifications: crowded thrusts pay per body, short fuses fire early, Scrap Step banks a charge and Wire Walker attracts sparks from the newest trap', () => {
+  const { r, p, aim, target, cast } = fieldRoom({ crowdSeam: 1, shortFuse: 1, scrapStep: 1, wireWalker: 1 });
   target(2); target(2, 0.6); target(2, -0.6); cast('m1');
   assert.deepEqual([p.charges, p.comboPoints], [2, 0]);
   for (const e of r.enemies) e.dead = true;
@@ -164,9 +213,14 @@ test('Seamwright modifications: crowded thrusts pay per body, short fuses fire e
   r.castM2(far); const newest = r.areas.at(-1);
   cast('r'); const dbl = r.summons.find(s => s.kind === 'double');
   assert.equal(dbl.t, 21.5, 'the banked wreckage paid for time');
-  const copy = traps(r).at(-1); assert.equal(copy.by, 'double'); assert.deepEqual(copy.links, [newest]);
-  const walker = hostile(target, (copy.x - p.x + 5) / 2, (copy.z - p.z) / 2); dbl.x = p.x + 5; dbl.z = p.z; dbl.cd = 99; r.updateSummons(0.6);
-  assert.equal(dbl.link, copy); assert.equal(walker.hp, 986, 'the dragged line cuts'); assert.equal(traps(r).filter(a => a.by === 'double').length, 1);
+  const copy = traps(r).at(-1); assert.equal(copy.by, 'double'); assert.ok(copy.id > newest.id);
+  // The walker is beyond both blast circles, on the path to the moving double.
+  dbl.x = copy.x + 16; dbl.z = copy.z; dbl.cd = 99;
+  const walker = hostile(target, copy.x + 8 - p.x, copy.z - p.z);
+  fieldStep(r, 0.6); assert.ok(copy.sparks.some(s => s.pole === dbl)); assert.ok(!newest.sparks.some(s => s.pole === dbl)); assert.ok(!dbl.link); assert.equal(walker.hp, 1000);
+  fieldStep(r, 0.24); assert.equal(walker.hp, 986);
+  dbl.x = walker.x - 1; dbl.z = walker.z; p.x = dbl.x; p.z = dbl.z;
+  r.updateSummons(0.6); assert.equal(traps(r).filter(a => a.by === 'double').length, 1, 'no idle trap even in range');
   r.castM2(aim); assert.equal(traps(r).at(-1).by, 'double', 'Wire Walker still mirrors Fuse Tack');
 });
 

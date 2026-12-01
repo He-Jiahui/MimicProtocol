@@ -16,7 +16,7 @@ import {
 import { gearStats, rollGear, floorGrade, rollRunItem, rollSellable, worth, publicView, issuePack, packItem, droneCase } from './loot.js';
 import { footprint, weight, occupancy, mark, fitsAt, findSpot, denseLayout, planFit, loadKg, speedMul } from './pack.js';
 import { tickBlade, tickFray } from './blade.js';
-import { tickDouble, updateTrapLinks } from './field-skills.js';
+import { tickDouble, updateTrapFields } from './field-skills.js';
 import { fieldIncome, tickFlight, gainReserve, sentryFacing } from './switchyard.js';
 import { clearRoute, lobHeight } from './skill-movement.js';
 import { MEDS, ISSUED_MEDS, rollMedQuality, medSpec, medSeconds, nextMedkit, pocketCapacity, syncPockets } from './meds.js';
@@ -837,7 +837,7 @@ export class Raid {
     }
     // A kill by this hit counts as a deliberate kill for the on-kill items (see killEnemy).
     this.aimedBlow = procs;
-    const dealt = this.damageEnemy(e, d, { crit, dot, nonLethal: o.nonLethal, spend: o.spend, fx: o.fx, fz: o.fz, aimed, knock: o.knock });
+    const dealt = this.damageEnemy(e, d, { crit, dot, nonLethal: o.nonLethal, spend: o.spend, fx: o.fx, fz: o.fz, aimed, knock: o.knock, impactMul: o.impactMul });
     this.aimedBlow = false;
     // Hollow Heart (doc 23): a deliberate weapon kill may burst the body. Its own kills never do.
     if (e.dead && weapon && procs && this.latent.has('hollow_heart') && this.rCombat.chance(LATENTS.hollow_heart.chance)) this.hollowBurst(e);
@@ -995,7 +995,8 @@ export class Raid {
       if (!o.ram && !o.carBlast) {
         const kx = e.x - (o.fx ?? pl.x), kz = e.z - (o.fz ?? pl.z), kl = Math.hypot(kx, kz) || 1;
         // o.knock: a shove the attack itself adds (the Seamwright's thrust), on the same path.
-        const push = (Math.min(9, 2 + (amount / e.maxHp) * 16) + (o.knock || 0)) / mass * (o.crit ? 1.4 : 1);
+        const impact = Math.min(9, 2 + (amount / e.maxHp) * 16) * (o.impactMul ?? 1);
+        const push = (impact + (o.knock || 0)) / mass * (o.crit ? 1.4 : 1);
         e.kx = (e.kx || 0) + kx / kl * push; e.kz = (e.kz || 0) + kz / kl * push;
       }
       if (mass <= 1 && e.state === 'hunt' && !e.leap && amount > e.maxHp * 0.18) { e.stunT = 0.22; if (e.windupT > 0 && e.kind !== 'hollow') { e.windupT = 0; e.atkCd = Math.max(e.atkCd, 0.6); this.cancelTele(e); } }
@@ -2483,7 +2484,7 @@ export class Raid {
       }
       if (a.t >= a.life) { list.splice(i, 1); if (a.end) a.end(); }
     }
-    if (p.classId === 'seamwright') updateTrapLinks(this);
+    if (p.classId === 'seamwright') updateTrapFields(this, dt);
   }
 
   // ---- summons ----
