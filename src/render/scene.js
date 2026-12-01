@@ -20,6 +20,7 @@ import { SPRITE_FLOATS, MAX_SPRITES, SHADOW_SIZE } from './gpu.js';
 import { MAX_LIGHTS, MAX_BLOBS, GO } from './shaders.js';
 import { lampState, roomShare } from './lamps.js';
 import { Eye } from './eye.js';
+import { LANTERN } from './lantern.js';
 import { nightfall } from './nightfall.js';
 import { INST_FLOATS, SHAPE, SHAPE_COUNT, MAT } from '../sim/world.js';
 import { bodyEntry } from '../sim/gun.js';
@@ -65,9 +66,8 @@ export const SHRIKE_SHADOW = { r: 1.35, k: 0.42, grow: 1.1, dark: 0.45 };
 const MAX_PARTICLES = 2200;
 // Tint of fog and ambient per district preset (start values, within a tenth of neutral).
 export const AIR = { city: [1, 1, 1], homes: [1.1, 1.0, 0.9], fringe: [0.9, 1.08, 0.96], harbor: [0.92, 1.0, 1.1], yards: [0.98, 0.98, 1.04] };
-// Direction to the key light, the Lantern: high in the north, about 46 degrees up. It never
-// moves, whatever the hour (render/nightfall.js changes only its colour).
-export const LANTERN = (() => { const v = [0.3, 0.72, -0.62], l = Math.hypot(...v); return v.map((x) => x / l); })();
+// Direction to the key light, the Lantern (render/lantern.js): high in the north, about 46 degrees up.
+export { LANTERN };
 // The sky panorama (assets/sky/night.jpg) is turned about the vertical so its brightest cloud,
 // measured at u = 0.571 across the image, sits on the Lantern's bearing. That also lands the
 // photograph's warm horizon band (u = 0.257) in the west, under the dusk afterglow.

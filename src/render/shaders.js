@@ -162,6 +162,7 @@ const common = globals + atmosphere + lampWgsl + /* wgsl */`
 @group(0) @binding(10) var detailTex: texture_2d_array<f32>;
 @group(0) @binding(12) var coverTex: texture_2d<f32>;      // rain shelter: amount, height of the lowest cover
 @group(0) @binding(13) var floorTex: texture_2d<f32>;      // floor + 64 in 0.25 m units, height mark (doc 64 Package 8)
+@group(0) @binding(14) var canyonTex: texture_2d<f32>;     // canyon openness and Lantern visibility (openness.js)
 
 // Floor height (m) and height mark of the cell under p.
 fn floorCell(p: vec2f) -> vec2f {
@@ -286,6 +287,9 @@ fn shopHash(cell: vec2f, seed: f32, side: f32) -> f32 {
   return f32(h >> 8u) / 16777216.0;
 }
 
+// How much a far caster (a roofline, a tower) darkens the Lantern: the same in the shadow map and
+// in the baked canyon map past it, so the two meet without a seam.
+const FAR_SHADOW = 0.4;
 // Key light visibility from the shadow map (2x2 PCF).
 fn shadow(wpos: vec3f, n: vec3f) -> f32 {
   let lp = G.lightVP * vec4f(wpos + n * 0.12, 1.0);
@@ -304,8 +308,40 @@ fn shadow(wpos: vec3f, n: vec3f) -> f32 {
   let far = d - 0.012;
   let f = (textureSampleCompareLevel(shadowTex, shadowSmp, uv + vec2f(-ts, ts) * 2.5, far)
     + textureSampleCompareLevel(shadowTex, shadowSmp, uv + vec2f(ts, -ts) * 2.5, far)) * 0.5;
-  let vis = 1.0 - max(f - s * 0.25, 0.0) - 0.4 * (1.0 - f);
+  let vis = 1.0 - max(f - s * 0.25, 0.0) - FAR_SHADOW * (1.0 - f);
   return mix(1.0, vis, G.lightDir.w);
+}
+// How far inside the shadow square wpos lies: 1 well inside, falling to 0 at its edge and beyond,
+// and 0 when shadows are off.
+fn shadowReach(wpos: vec3f) -> f32 {
+  let lp = G.lightVP * vec4f(wpos, 1.0);
+  let uv = lp.xy * vec2f(0.5, -0.5) + 0.5;
+  let e = min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y));
+  return smoothstep(0.0, 0.08, e) * step(0.001, G.lightDir.w);
+}
+// The baked canyon map (openness.js) at a point of height y in one cell: how open the sky is (a
+// point up a wall sees more of it than the street below) and whether the Lantern clears the
+// building masses toward it.
+fn canyonCell(c: vec4f, y: f32) -> vec2f {
+  let base = c.a * 255.0 - 16.0;
+  let top = c.g * 255.0 - 16.0;
+  return vec2f(mix(c.r, 1.0, smoothstep(0.0, max(c.b * 255.0, 1.0), y - base)), smoothstep(top - 1.5, top + 1.5, y));
+}
+// Sky openness and Lantern visibility at wpos, a little out from the surface along n: bilinear over
+// the four nearest cells, each read at its own reference height. Off the map, open.
+fn canyon(wpos: vec3f, n: vec3f) -> vec2f {
+  let N = textureDimensions(canyonTex, 0);
+  let p = wpos.xz + n.xz * 0.6;
+  if (N.x <= 1u || p.x < 0.0 || p.y < 0.0 || p.x > G.world.x || p.y > G.world.x) { return vec2f(1.0); }
+  let q = p / (G.world.x / f32(N.x)) - 0.5;
+  let i = vec2i(floor(q));
+  let f = q - floor(q);
+  let m = vec2i(N) - 1;
+  let a = canyonCell(textureLoad(canyonTex, clamp(i, vec2i(0), m), 0), wpos.y);
+  let b = canyonCell(textureLoad(canyonTex, clamp(i + vec2i(1, 0), vec2i(0), m), 0), wpos.y);
+  let c = canyonCell(textureLoad(canyonTex, clamp(i + vec2i(0, 1), vec2i(0), m), 0), wpos.y);
+  let d = canyonCell(textureLoad(canyonTex, clamp(i + vec2i(1, 1), vec2i(0), m), 0), wpos.y);
+  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
 }
 
 // Shelter from the rain at a point: 0 in the open, 1 under an awning, a canopy, the
@@ -343,6 +379,8 @@ var<private> keyVis: f32 = 1.0;
 // Where the shadow map is read, lifted off the wall for those drawn parts (a jamb's own point
 // lies on the wall's face, where the wall would shadow itself).
 var<private> keyLift: vec3f = vec3f(0.0);
+// The canyon's share of the mirrored sky that lightingK() last used, for mirrorK() (1 elsewhere).
+var<private> canyonSky: f32 = 1.0;
 fn lighting(wpos: vec3f, n: vec3f, albedo: vec3f, rough: f32, f0: vec3f, envK: f32) -> vec3f {
   return lightingK(wpos, n, albedo, rough, f0, envK, 0.0);
 }
@@ -357,8 +395,10 @@ fn lightingK(wpos: vec3f, n: vec3f, albedo: vec3f, rough: f32, f0: vec3f, envK: 
   // is reflected is not also diffused.
   let Fa = f0 + (max(vec3f(1.0 - rough), f0) - f0) * pow(1.0 - nv, 5.0);
   let kd = albedo * (1.0 - Fa);
-  // Hemisphere ambient: cool sky above, dimmer bounce below.
-  var col = kd * G.ambient.rgb * mix(vec3f(0.5, 0.46, 0.44), vec3f(1.0), n.y * 0.5 + 0.5);
+  // Hemisphere ambient: cool sky above, dimmer bounce below; less of both at the bottom of a canyon.
+  let cv = canyon(wpos, n);
+  canyonSky = mix(0.45, 1.0, cv.x);
+  var col = kd * G.ambient.rgb * mix(vec3f(0.5, 0.46, 0.44), vec3f(1.0), n.y * 0.5 + 0.5) * mix(0.7, 1.0, cv.x);
   // Lamps and the Lantern are not points: a floor on the lobe width keeps highlights
   // from collapsing to single aliased pixels.
   let a = max(rough * rough, 0.012);
@@ -366,7 +406,10 @@ fn lightingK(wpos: vec3f, n: vec3f, albedo: vec3f, rough: f32, f0: vec3f, envK: 
   let L0 = G.lightDir.xyz;
   let nl0 = max(dot(n, L0), 0.0);
   if (nl0 > 0.0) {
-    let sh = shadow(wpos + keyLift, n);
+    // The shadow map inside its square; the baked building shadows past it (and where a tower
+    // outside the square shades into it), at a far caster's strength.
+    let baked = 1.0 - FAR_SHADOW * 0.92 * (1.0 - cv.y);
+    let sh = min(baked, mix(1.0, shadow(wpos + keyLift, n), shadowReach(wpos)));
     // The Lantern is already a wide source, so less of it goes into the haze; the
     // street lamps' pools should stand out against its sheen.
     var sp = ggx(n, V, L0, a, f0);
@@ -398,7 +441,7 @@ fn lightingK(wpos: vec3f, n: vec3f, albedo: vec3f, rough: f32, f0: vec3f, envK: 
   var sky = hazeColor(R);
   if (G.misc.w > 0.5) { sky = mirroredSky(R, nightSky(R, 1.0 + rough * 6.0)); }
   else { sky = skyline(R, sky, false); }
-  col += sky * Fa * (1.0 - 0.5 * rough) * mix(0.12, 1.0, smoothstep(-0.25, 0.15, R.y)) * envK;
+  col += sky * Fa * (1.0 - 0.5 * rough) * mix(0.12, 1.0, smoothstep(-0.25, 0.15, R.y)) * envK * canyonSky;
   return col;
 }
 // The second colour target (the "surface" buffer) tells the screen-space passes what each
@@ -416,7 +459,7 @@ fn octEnc(n: vec3f) -> vec2f {
 fn mirrorK(wpos: vec3f, n: vec3f, rough: f32, f0: vec3f, envK: f32) -> f32 {
   let nv = max(dot(n, normalize(G.camPos.xyz - wpos)), 0.0);
   let Fa = f0 + (max(vec3f(1.0 - rough), f0) - f0) * pow(1.0 - nv, 5.0);
-  return dot(Fa, vec3f(0.2126, 0.7152, 0.0722)) * (1.0 - 0.5 * rough) * envK;
+  return dot(Fa, vec3f(0.2126, 0.7152, 0.0722)) * (1.0 - 0.5 * rough) * envK * canyonSky;
 }
 // A lit surface, and one that only glows (a sign, a screen): rough, mirroring nothing.
 fn surfOut(wpos: vec3f, n: vec3f, rough: f32, f0: vec3f, envK: f32) -> vec4f { return vec4f(octEnc(n), rough, sqrt(clamp(mirrorK(wpos, n, rough, f0, envK), 0.0, 1.0))); }
