@@ -300,6 +300,8 @@ test('tutorial: the three containers always yield their guaranteed items (16-A-0
   const raid = new Raid({ world: annex, seed: 1, mode: 'tutorial', script: makeTutorial() });
   const A = annex.annexData;
   for (const c of A.containers) raid.openContainer(c, raid.cont[c.id]);
+  assert.equal(raid.player.inv.length, 0, 'opening leaves the contents in the cases');
+  for (const c of A.containers) assert.equal(raid.take(raid.cont[c.id].items), 1);
   const names = raid.player.inv.map((i) => i.name).sort();
   assert.deepEqual(names, ['Resonant Carapace', 'Sealed Data Case', 'Sealed Data Case']);
   assert.ok(raid.player.inv.find((i) => i.kind === 'gear').unid);
@@ -337,10 +339,10 @@ test('tutorial: a scripted operator clears stages A1 to A8', () => {
     for (const a of raid.areas) if (a.kind === 'tele' && a.life - a.t < 0.2) inp.dodge = true;
     switch (script.stage) {
       case 0: if (raid.markers.length) goto(raid.markers[0].x, raid.markers[0].z); break;
-      case 1: { const c = A.containers.find((k) => !raid.cont[k.id].opened); if (c && goto(c.x, c.z + 1.4)) inp.interact = true; break; }
+      case 1: { const c = A.containers.find((k) => !raid.cont[k.id].opened || raid.cont[k.id].items?.length); if (c && goto(c.x, c.z + 1.4)) inp.interact = i % 4 === 0; break; }
       case 2: { goto(102, 112); const d = script.dummies.find((k) => k.hp >= k.maxHp) || script.dummies[0]; inp.aimX = d.x; inp.aimZ = d.z; inp.m1 = script.sub === 0; inp.m2 = script.sub === 1; break; }
       case 3: goto(A.strike.x, A.strike.z); break;
-      case 4: inp.ult = true; break;
+      case 4: { goto(102,112); const d=script.dummies[2]; inp.aimX=d.x; inp.aimZ=d.z; inp.m1=true; inp.m2=(script.sub===1 || script.sub===2) && i%4===0; inp.ult=script.sub===3; break; }
       case 5: case 6: if (tgt && Math.hypot(tgt.x - p.x, tgt.z - p.z) > 12) goto(tgt.x, tgt.z); else if (!tgt) goto(128, 100); inp.scan = script.stage === 5 && script.sub === 0 && p.cd.scan <= 0; if (tgt) { inp.aimX = tgt.x; inp.aimZ = tgt.z; inp.m1 = inp.m2 = true; } break;
       default: if (goto(A.extract.x, A.extract.z)) inp.interact = true; break;
     }
@@ -414,7 +416,7 @@ test('profile: hub checklist gates the first raid; tiers and costs (16-A-03, 16-
   assert.equal(P.totalRating(p), 60, 'the six-piece starter kit is Gear Rating 60');
   assert.deepEqual([0, 1, 2, 3, 4].map(enhanceCost), [60, 96, 154, 246, 393]);
   const raid = new Raid({ world: annex, seed: 1, mode: 'tutorial', script: makeTutorial() });
-  for (const c of annex.annexData.containers) raid.openContainer(c, raid.cont[c.id]);
+  for (const c of annex.annexData.containers) { raid.openContainer(c, raid.cont[c.id]); raid.take(raid.cont[c.id].items); }
   raid.finish('extracted');
   P.applyRaidResult(p, raid.result);
   assert.equal(p.stash.length, 3);

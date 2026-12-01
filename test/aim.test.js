@@ -270,3 +270,24 @@ test('aim: a grazing, steep round enters the body before the closest point on it
   assert.ok(hurt(flier), 'the near side was struck as the round climbed past');
   assert.ok(pr.y < 1.3 + 12 && Math.abs(Math.hypot(pr.y - 1.3, pr.x - p.x) - 12) < 1e-7, 'flight stops at its true range even inside a long step');
 });
+
+test('blur and hidden-page interruption clear held and pending actions in every input mode; focus never resumes', context => {
+  const win = new EventTarget(), canvas = new EventTarget(), doc = Object.assign(new EventTarget(), {
+    getElementById: () => canvas, documentElement: {classList:{toggle(){}}},
+  });
+  for (const [k, v] of Object.entries({document:doc, addEventListener:win.addEventListener.bind(win), innerHeight:600, innerWidth:800, matchMedia:()=>({matches:false})})) {
+    const old=Object.getOwnPropertyDescriptor(globalThis,k); globalThis[k]=v;
+    context.after(()=>{if (old) Object.defineProperty(globalThis,k,old); else delete globalThis[k];});
+  }
+  const input=new Input(canvas); let pauses=0; input.onInterrupt=()=>{pauses++;};
+  for (const [locked,touch] of [[false,false],[true,false],[false,true]]) {
+    input.locked=locked; input.touchMode=touch;
+    for (const hidden of [false,true]) {
+      const before=pauses; input.pressed.add('Escape'); input.keys.add('KeyW'); input.mouse.l=true; input.touch.taps.add('m1');
+      if (hidden) { doc.hidden=true; doc.dispatchEvent(new Event('visibilitychange')); }
+      else win.dispatchEvent(new Event('blur'));
+      assert.equal(pauses,before+1); assert.deepEqual([input.keys.size,input.pressed.size,input.mouse.l,input.touch.taps.size],[0,0,false,0]);
+      doc.hidden=false; doc.dispatchEvent(new Event('visibilitychange')); win.dispatchEvent(new Event('focus')); assert.equal(pauses,before+1);
+    }
+  }
+});

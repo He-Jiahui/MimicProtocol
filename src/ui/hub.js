@@ -16,11 +16,11 @@ import { loadoutSummary, counterWares } from './loadout.js';
 import { pieceFacts } from './bag.js';
 import { elevatorBody, LIFT_TABS, LIFT_SUBS } from './elevator.js';
 import { historyBody } from './history.js';
-import { slotBaseValue, gearStats, sealedBid, sealedView, issuePack, worth, condition, wearMul, repairCost } from '../sim/loot.js';
+import { affixRange, slotBaseValue, gearStats, sealedBid, sealedView, issuePack, worth, condition, wearMul, repairCost } from '../sim/loot.js';
 import { compareGear } from '../sim/compare.js';
 import { itemName, t, upper } from '../i18n/index.js';
 import {
-  totalRating, saveLoadout, useLoadout, sellItem, processItem, equipItem, unequipItem, removeWaist, enhanceItem, rerollAffix, setClass, setTier, setItinerary, buyItem, orderMed,
+  totalRating, saveLoadout, useLoadout, sellItem, processItem, equipItem, unequipItem, removeWaist, enhanceItem, eligibleAffixes, rerollAffix, setClass, setTier, setItinerary, buyItem, orderMed,
   resolveLift, salePrice, repairItem,
   hubChecklist, hubReady, hubTutorialActive, syncHubTutorial, setTree, trainingState, trainPoint, resetTraining, deployment,
 } from '../sim/profile.js';
@@ -112,8 +112,10 @@ export function showTitle(game) {
     <div class="rule"></div>
     <p>${t('An alien vessel hangs in high orbit. Mimics walk among the crowd and only your sense rig can see them. The link works both ways: when you see them, they see you. Search the city, outlast the horde, and extract alive.')}</p>
     <div>
-      <button class="primary" data-act="begin">${t(fresh ? 'BEGIN TRAINING' : 'CONTINUE')}</button>
+      <button class="primary" data-act="begin">${t(fresh ? p.tutorial.stage ? 'CONTINUE TRAINING' : 'BEGIN TRAINING' : 'CONTINUE')}</button>
       <button data-act="${fresh ? 'skip' : 'training'}">${t(fresh ? 'SKIP TRAINING' : 'REPLAY TRAINING')}</button>
+      ${fresh && p.tutorial.stage ? `<button data-act="restart">${t('RESTART TRAINING')}</button>` : ''}
+      <button data-act="range">${t('Practice range')}</button>
       <button data-act="settings">${t('SETTINGS')}</button>
     </div>
     <div class="foot"><span class="touchOnly">Left stick to move · Right stick to aim and fire · Menu for camera, map and bag</span><span class="keyDesktop">${t('WASD move · mouse aim · LMB / RMB / Shift / R skills · C scan · E interact · V camera')}</span></div>
@@ -124,7 +126,9 @@ export function showTitle(game) {
     game.audio.start();
     if (act === 'begin') { if (fresh) game.startTutorial(); else game.openHub(); }
     if (act === 'skip') game.skipTutorial();
+    if (act === 'restart') game.startTutorial(true);
     if (act === 'training') game.startTutorial();
+    if (act === 'range') game.configureRange();
     if (act === 'settings') game.openSettings();
   };
 }
@@ -252,6 +256,14 @@ export function detail(game, station = null) {
   const lvl = it.enh || 0, cost = enhanceCost(lvl), needCore = lvl >= 5;
   const canEnh = lvl < 8 && (free || (p.cash >= cost && (!needCore || p.cores > 0)));
   const canRe = free || (p.cash >= REROLL_CASH && p.samples >= REROLL_SAMPLES);
+  const rerollPrice = fee(`${REROLL_CASH} ${t('Cash')} + ${REROLL_SAMPLES} ${t('Lab Sample')}`);
+  const alternatives = can('reroll') ? eligibleAffixes(it).map(k => {
+    const [lo, hi] = affixRange(k, it.ilvl), floor = it.prime ? lo + (hi-lo)*0.9 : lo;
+    return `${t(GEAR_AFFIXES[k].label)} ${floor.toFixed(1)}–${hi.toFixed(1)}${GEAR_AFFIXES[k].unit}`;
+  }).join(' · ') : '';
+  const reroll = (a,i) => `<details class="rerollPreview"><summary>${t('REROLL')} · ${rerollPrice}</summary>
+    <p>${t('Replace this line only. Possible replacements:')}</p>${alternatives}<p>${fmtAffix(a)} → ?</p>
+    <button class="small" data-act="reroll" data-uid="${it.uid}" data-i="${i}" ${canRe ? '' : 'disabled'}>${t('REROLL')} · ${rerollPrice}</button></details>`;
   return `<div class="detail">
     <div class="nm" style="color:${col}">${itemName(it)}${lvl ? ` +${lvl}` : ''}</div>
     <div class="meta">${gearInfo(it)} · ${t('Gear Rating')} ${gearRating(it).toFixed(1)}${equipped ? ` · ${t('equipped')}` : ''}</div>
@@ -260,7 +272,7 @@ export function detail(game, station = null) {
     <div class="aff"><span style="color:#fff">${fmtBase(it)}</span></div>
     ${it.aspect ? `<div class="aff"><span style="color:#ffb347">✦ ${t(ASPECTS[it.aspect].name)}: ${t(ASPECTS[it.aspect].desc)}</span></div>` : ''}
     ${it.latent ? `<div class="aff"><span style="color:#ff7a5c">❖ ${t('Latent Power')} · ${t(LATENTS[it.latent].name)}: ${t(LATENTS[it.latent].desc)}. ${t(LATENTS[it.latent].cost)}.</span></div>` : ''}
-    ${it.affixes.map((a, i) => `<div class="aff"><span>◆ ${fmtAffix(a)}</span>${can('reroll') ? `<button class="small" data-act="reroll" data-uid="${it.uid}" data-i="${i}" ${canRe ? '' : 'disabled'}>${t('REROLL')} · ${fee(`${REROLL_CASH}¤ ${REROLL_SAMPLES}⬢`)}</button>` : ''}</div>`).join('')}
+    ${it.affixes.map((a, i) => `<div class="aff"><span>◆ ${fmtAffix(a)}</span>${can('reroll') ? reroll(a,i) : ''}</div>`).join('')}
     ${equipped ? '' : compareHtml(p, it)}
     <div class="acts">
       ${equipped && it.slot === 'waist' && can('equip') ? `<button data-act="unbelt" data-uid="${it.uid}">${t('REMOVE BELT')}</button>` : ''}
@@ -460,7 +472,7 @@ function stationBody(game, id) {
       const c = CLASSES[p.classId];
       return col('CLASS', classes) + col('SELECTED', `<div class="tipName" style="color:${c.css}">${upper(c.name)}</div><div class="tipType">${t(c.role)} · ${t('{hp} health', { hp: c.hp })}</div><div class="tipBody">${t(c.blurb)}</div>
         ${c.skills.map((s) => `<div class="statline"><span><b>${s.key}</b> ${t(s.name)}</span><span>${s.params.cd ? t('{seconds}s', { seconds: s.params.cd }) : ''}</span></div>`).join('')}
-        ${barracksSummary(p)}<div class="acts"><button data-act="training">${t('REPLAY TRAINING')}</button></div>`) + col('SERVICE RECORD', servicePanel(p), 'narrow');
+        ${barracksSummary(p)}<div class="acts"><button data-act="range">${t('Practice range')}</button><button data-act="training">${t('REPLAY TRAINING')}</button></div>`) + col('SERVICE RECORD', servicePanel(p), 'narrow');
     }
     // The Threat Console is the deployment record only; the lift holds every deployment step.
     case 'dispatch': return historyBody(game);
@@ -599,6 +611,7 @@ export function showStation(game, id, note = '') {
       case 'repair': res = repairItem(p, uid); if (res.ok) game.audio.play('level'); break;
       case 'deploy': closeStation(game); game.startRaid(); return;
       case 'barracks': game.barracksClass = p.classId; game.treeDrafts = {}; showBarracks(game); return;
+      case 'range': game.configureRange(); return;
       case 'training': closeStation(game); game.startTutorial(); return;
       case 'settings': game.openSettings(); return;
       case 'reset': if (confirm(t('Erase this profile and start over?'))) { closeStation(game); game.resetProfile(); } return;

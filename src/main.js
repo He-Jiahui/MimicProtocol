@@ -1,3 +1,4 @@
+import { threatSound } from './ui/threat-sound.js';
 // Entry point: boot WebGPU, generate the worlds, run the fixed-step loop and
 // switch between title, training annex, hub, raid and debrief.
 
@@ -8,6 +9,8 @@ import { generateDistrict, generateWorld } from './sim/world.js';
 import { cleanItinerary, districtPlan } from './sim/districts.js';
 import { Raid, stepRaid } from './sim/raid.js';
 import { jumpStorey } from './sim/stacks.js';
+import { PracticeSession } from './sim/practice.js';
+import { showPracticeSetup } from './ui/practice.js';
 import { makeTutorial } from './sim/tutorial.js';
 import { toggleAutodrive } from './sim/vehicle-guide.js';
 import { cycleRoute, setRoute } from './sim/route.js';
@@ -80,7 +83,7 @@ const game = {
     try { s = JSON.parse(localStorage.getItem('mimicprotocol.settings.v1')); } catch { /* use defaults */ }
     // Combat comfort (doc 64, Package 3): warning length, a steady edge instead of the final
     // flash, and hit-stop on or off. Presets never touch these.
-    this.settings = { preset: 'high', fps: params.has('debug'), volume: 0.6, warning: 1, steady: false, hitStop: true, signalEffects: true, ...this.PRESETS.high, ...(s || {}) };
+    this.settings = { preset: 'high', fps: params.has('debug'), volume: 0.6, warning: 1, steady: false, hitStop: true, signalEffects: true, threatCaptions: true, ...this.PRESETS.high, ...(s || {}) };
     this.applySettings();
   },
   applySettings() {
@@ -117,7 +120,7 @@ const game = {
     };
     const combat = $('combatOpts');
     combat.innerHTML = `<label>${t('Warning length')}<select data-k="warning">${[[1, 'Normal'], [1.35, 'Longer'], [1.8, 'Longest']].map(([v, l]) => `<option value="${v}"${s.warning === v ? ' selected' : ''}>${t(l)} ×${v}</option>`).join('')}</select></label>`
-      + check('steady', 'Steady warning edge') + check('hitStop', 'Hit-stop') + check('signalEffects', 'HUD scan effects');
+      + check('steady', 'Steady warning edge') + check('hitStop', 'Hit-stop') + check('signalEffects', 'HUD scan effects') + check('threatCaptions', 'Directional attack captions');
     combat.oninput = (e) => {
       const k = e.target.dataset.k;
       if (!k) return;
@@ -134,9 +137,12 @@ const game = {
     $('pause').classList.remove('hidden');
   },
   updatePauseLabels() {
+    $('rangeControls').hidden = this.state !== 'range';
+    $('rangeRefresh').textContent = t('Practice range');
+    if (this.settingsOnly) $('radioReader').hidden = true;
     $('pauseTitle').textContent = t(this.settingsOnly ? 'SETTINGS' : 'PAUSED');
     $('resumeBtn').textContent = t(this.settingsOnly ? 'Close' : 'Resume');
-    $('abandonBtn').textContent = t(this.state === 'tutorial' ? 'Leave training' : 'Abandon raid');
+    $('abandonBtn').textContent = t(this.state === 'range' ? 'Leave range' : this.state === 'tutorial' ? 'Leave training' : 'Abandon raid');
     $('abandonBtn').classList.toggle('hidden', this.settingsOnly);
   },
   refreshLanguage() {
@@ -222,19 +228,39 @@ const game = {
     this.scene.bindRaid(raid);
     this.minimap = new Minimap(world);
     this.hud.setRaid(raid, this.minimap);
+    this.hud.root.classList.toggle('rangeMode', raid.mode === 'range');
     this.hud.root.classList.toggle('hubMode', raid.mode === 'hub');
     const c = this.scene.cam;
     if (!keepView) { c.mode = 'top'; c.blend = 0; c.pitch = 0.18; this.scene.px = raid.player.x; this.scene.pz = raid.player.z; }
     c.dist = world.annex ? 30 : 36;
+    for (const id of ['mapModal','invModal','choice','hud']) $(id).inert = false;
     this.paused = false; this.acc = 0; this.overT = 0;
     this.hitStop.reset();
     $('pause').classList.add('hidden');
     this.audio.start();
   },
-  startTutorial() {
+  configureRange() {
+    const session = this.range || new PracticeSession();
+    if (!this.range) { this.rangeFrom = this.state; session.setup.classId = this.profile.classId; }
+    showPracticeSetup(session, settings => {
+      this.range = session; this.state = 'range';
+      this.begin(session.build(this.annex, settings, this.settings.warning), this.annex);
+      document.activeElement?.blur?.();
+    });
+  },
+  leaveRange() {
+    this.range = null; this.hud.raid = null;
+    if (this.rangeFrom === 'hub') { this.state = 'hub'; this.hubPanel = null; this.enterHub(); showStation(this, 'barracks'); }
+    else this.toTitle();
+  },
+  startTutorial(restart = false) {
+    const t = this.profile.tutorial;
+    this.replaying = t.annex || t.done;
+    const checkpoint = stage => { if (!this.replaying && t.stage !== stage) { t.stage = stage; this.save(); } };
+    if (restart) checkpoint(0);
     const eq = {};
     for (const s of SLOTS) eq[s] = starterItem(s);
-    const raid = new Raid({ world: this.annex, seed: 1, classId: 'rifleman', tier: 1, gear: gearStats(eq), mode: 'tutorial', script: makeTutorial(), warning: this.settings.warning });
+    const raid = new Raid({ world: this.annex, seed: 1, classId: 'rifleman', tier: 1, gear: gearStats(eq), mode: 'tutorial', script: makeTutorial({ stage: this.replaying ? 0 : t.stage, checkpoint }), warning: this.settings.warning });
     this.state = 'tutorial';
     this.begin(raid, this.annex);
   },
@@ -253,7 +279,7 @@ const game = {
       world, seed, classId, tier: p.tier, gear: gearStats(p.equipped), tree: dep.tree, training: dep.training, mode: 'raid', ...raidLoadout(p),
       clockScale: Number(params.get('clock')) || 1, firstBossKill: p.stats.bossKills === 0, signature: dep.signature, warning: this.settings.warning,
       // Sector Intel, the lair's gate and the contracts held, as committed at the hub (doc 21). ?lair supplies Command power for testing.
-      ...opsForRaid(p), ...(params.has('lair') ? { lair: true } : {}),
+      firstDeployment: !(p.tutorial.districtBriefed ?? p.stats.raids > 0), ...opsForRaid(p), ...(params.has('lair') ? { lair: true } : {}),
       deployId, lender: lenderFor(p, localStorage, deployId), ...(params.has('clerk') ? { clerk: true } : {}),
     });
     if (params.has('tp')) { const [x, z] = params.get('tp').split(',').map(Number); raid.player.x = x; raid.player.z = z; raid.world.resolveCircle(raid.player, 1); }
@@ -261,7 +287,7 @@ const game = {
     if (params.has('storey')) jumpStorey(raid, Number(params.get('storey')));
     if (params.has('god')) raid.noLethal = true;
     // Both legs as drawn, for the Threat Console's record.
-    raid.route = districtPlan(seed, itinerary).map((leg) => leg.preset);
+    raid.itineraryRecord = districtPlan(seed, itinerary).map((leg) => leg.preset);
     try { commitDeparture(p, localStorage); } catch {
       this.openHub();
       this.liftTab = 'summary';
@@ -272,8 +298,9 @@ const game = {
     this.begin(raid, raid.world);
   },
   endRaid() {
+    if (this.state === 'tutorial' && this.replaying) { this.toTitle(); return; }
     // The loss is saved at once; the drone lift, if any, is chosen next and saved on confirm.
-    const d = applyRaidResult(this.profile, { ...this.raid.result, route: this.raid.route || null, at: Date.now() }, { choose: true });
+    const d = applyRaidResult(this.profile, { ...this.raid.result, route: this.raid.itineraryRecord || null, at: Date.now() }, { choose: true });
     this.save();
     this.state = 'debrief';
     this.backdrop();
@@ -281,7 +308,7 @@ const game = {
   },
 
   setPaused(on) {
-    if (this.state !== 'raid' && this.state !== 'tutorial') return;
+    if (!['raid','tutorial','range'].includes(this.state) || on === this.paused) return;
     // A paused screen dismisses the Margin Clerk's counter; it cannot commit a trade.
     if (on && this.raid) closeStall(this.raid, 'paused');
     this.paused = on;
@@ -290,7 +317,16 @@ const game = {
     $('touchNav').classList.remove('hidden');
     this.updatePauseLabels();
     $('pause').classList.toggle('hidden', !on);
-    if (on) this.input.releaseLock(); else if (this.scene.cam.mode === 'shoulder') this.input.requestLock();
+    for (const id of ['mapModal','invModal','choice','hud']) $(id).inert = on;
+    if (on) {
+      this.input.releaseLock(); $('resumeBtn').focus({preventScroll:true});
+      this.hud.readRadio();
+    } else {
+      $('resumeBtn').blur();
+      if (this.hud.invOpen) this.hud.bag.restoreFocus();
+      else if (this.hud.mapOpen) $('closeMap').focus();
+      else if (!this.raid.choice && this.scene.cam.mode === 'shoulder') this.input.requestLock();
+    }
   },
   // The full map and the bag are layers over the raid. Each needs the pointer free while it is
   // up (markers are hovered and clicked), and gives the shoulder view its lock back when it
@@ -302,13 +338,13 @@ const game = {
     else if (this.scene.cam.mode === 'shoulder') { if (byEscape) input.lockWanted = true; else input.requestLock(); }
   },
   toggleMap(byEscape = false) {
-    if (!this.raid) return;
+    if (!this.raid || this.state === 'range') return;
     closeStall(this.raid, 'paused');
     this.hud.toggleMap();
     if (!this.hud.invOpen) this.overlayLock(this.hud.mapOpen, byEscape);
   },
   toggleBag(byEscape = false) {
-    if (!this.raid) return;
+    if (!this.raid || this.state === 'range') return;
     closeStall(this.raid, 'paused');
     this.hud.toggleInv();
     this.overlayLock(this.hud.invOpen, byEscape);
@@ -390,21 +426,22 @@ const game = {
     const aspect = r.canvas.clientWidth / Math.max(1, r.canvas.clientHeight);
 
     if (this.state === 'hub' && this.raid) this.tickHub(dt, aspect);
-    else if (this.state === 'raid' || this.state === 'tutorial') {
+    else if (['raid','tutorial','range'].includes(this.state)) {
       const raid = this.raid;
       // UI keys. Escape takes away the layer on top: the pause sheet, the Margin Clerk's
       // counter, the full map or the bag; with none of them open it pauses (ui/escape.js).
-      if (input.take('Escape')) switch (escapeAction({ state: this.state, paused: this.paused, stall: !!raid.stall, map: this.hud.mapOpen, bag: this.hud.invOpen })) {
+      if (input.take('Escape')) switch (escapeAction({ state: this.state, paused: this.paused, stall: !!raid.stall, map: this.hud.mapOpen, bag: this.hud.invOpen, selected: !!this.hud.bag.sel })) {
         case 'resume': this.setPaused(false); break;
         case 'closeStall': closeStall(raid, 'closed'); break;
         case 'closeMap': this.toggleMap(true); break;
+        case 'cancelBag': this.hud.bag.cancel(); break;
         case 'closeBag': this.toggleBag(true); break;
         default: this.setPaused(true); break;
       }
       if (raid.stall && !this.paused) this.hud.stallKeys(input);
       // Level-up and cache choices: number keys pick a card.
       const choosing = !!raid.choice;
-      if (choosing) for (let k = 0; k < raid.choice.ids.length; k++) if (input.take(`Digit${k + 1}`)) { document.getElementById('choice').classList.add('hidden'); raid.pickChoice(k); break; }
+      if (choosing && !this.paused) for (let k = 0; k < raid.choice.ids.length; k++) if (input.take(`Digit${k + 1}`)) { document.getElementById('choice').classList.add('hidden'); raid.pickChoice(k); break; }
       if (!this.paused && !raid.over) {
         if (input.take('KeyV')) this.toggleCamera();
         // Left Alt (hold) is the temporary Aim view: start it looking where the operator faces.
@@ -443,14 +480,21 @@ const game = {
         scene.handleEvents(ev);
         this.hud.handleEvents(ev);
         this.hitStop.fromEvents(ev);
+        if (ev.some(e => e.t === 'districtBriefed')) { this.profile.tutorial.districtBriefed = true; this.save(); }
         const p = raid.player;
-        for (const e of ev) if (e.t === 'sfx') this.audio.play(e.name, e.x === undefined ? 0 : Math.hypot(e.x - p.x, e.z - p.z));
+        for (const e of ev) if (e.t === 'sfx') {
+          const d=e.x === undefined ? 0 : Math.hypot(e.x-p.x,e.z-p.z), cue=threatSound(e,p,scene.cam);
+          this.audio.play(e.name,d,cue?.pan);
+          if (cue && d < 110 && this.settings.threatCaptions) this.hud.threatCaption(cue);
+        }
         ev.length = 0;
       }
       r.render(scene.build(raid, sim, frozen ? 0 : dt, aspect));
       this.hud.update(raid, scene, frozen ? 0 : dt, input);
       this.audio.setAmbient(raid.world.annex ? 0 : 0.6 + 0.4 * raid.nl);
-      if (raid.over) {
+      if (raid.over && this.state === 'range') {
+        this.begin(this.range.build(this.annex, this.range.setup, this.settings.warning), this.annex);
+      } else if (raid.over) {
         this.overT += dt;
         if (this.overT > 2.2) this.endRaid();
       }
@@ -497,7 +541,7 @@ async function start(progress) {
   game.scene = new Scene(game.renderer);
   game.hud = new Hud();
   game.input = new Input(canvas);
-  game.input.onLockLost = () => game.setPaused(true);
+  game.input.onInterrupt = game.input.onLockLost = () => game.setPaused(true);
 
   // Only yield between worlds if generation used a frame's worth of time.
   // Cached/fast loads can skip intermediate counts without an artificial pause.
@@ -524,17 +568,19 @@ async function start(progress) {
   // A Margin Clerk draw whose raid never reported (the tab closed) is settled now, once.
   if (settleAbandoned(game.profile).length) game.save();
 
+  $('rangeRefresh').onclick = () => game.configureRange();
   $('touchMenu').onclick = () => game.setPaused(true);
   $('touchView').onclick = () => { game.setPaused(false); game.toggleCamera(); };
   $('touchMap').onclick = () => { game.setPaused(false); game.toggleMap(); };
   $('touchInv').onclick = () => { game.setPaused(false); game.toggleBag(); };
   $('openMap').onclick = () => game.toggleMap();
   $('closeMap').onclick = () => game.toggleMap();
-  $('closeInv').onclick = () => game.toggleBag();
+  $('closeInv').onclick = () => game.hud.bag.sel ? game.hud.bag.cancel() : game.toggleBag();
   $('resumeBtn').onclick = () => { if (game.settingsOnly) { game.settingsOnly = false; $('pause').classList.add('hidden'); } else game.setPaused(false); };
   game.loadSettings();
   $('abandonBtn').onclick = () => {
     $('pause').classList.add('hidden');
+    if (game.state === 'range') { game.leaveRange(); return; }
     if (game.state === 'tutorial') { game.toTitle(); return; }
     game.raid.finish('dead');
     game.paused = false;

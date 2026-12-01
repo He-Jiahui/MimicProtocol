@@ -119,3 +119,20 @@ test('drawing scan returns does not affect the 35 m contact boundary, links, coo
   for (const on of [false,true,true,false]) Minimap.prototype.draw.call(m,ctx(),208,r,110,on);
   assert.deepEqual(sim(),before); assert.equal(r.doScan(),false);
 });
+
+test('a muted dive warning identifies the same camera side that the stereo voice receives', async context => {
+  const { threatSound } = await import('../src/ui/threat-sound.js');
+  const { audio, started, finish } = await audioFixture(context); await finish();
+  audio.ctx.createStereoPanner = () => ({ pan:{value:0}, connect(to){this.output=to;} });
+  audio.setVolume(0);
+  const p={x:10,z:10};
+  for (const [cam,right] of [[{ex:0,ez:20,tx:0,tz:0},[1,0]],[{ex:0,ez:0,tx:20,tz:0},[0,1]]]) {
+    for (const sign of [-1,1]) {
+      const e={name:'wingbeat',x:p.x+20*right[0]*sign,z:p.z+20*right[1]*sign};
+      const cue=threatSound(e,p,cam); assert.equal(cue.label,'Shrike wingbeat');
+      assert.equal(cue.pan,sign); assert.match(cue.side,sign<0?/Left/:/Right/);
+      audio.ctx.currentTime++; audio.play(e.name,20,cue.pan);
+      const node=started.at(-1).output.output; assert.equal(node.pan.value,sign); assert.equal(node.output.gain.value,0);
+    }
+  }
+});

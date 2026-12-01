@@ -59,7 +59,7 @@
       <div id="threat"><div id="threatLabel"></div><div id="threatBar"><i id="threatFill"></i></div></div>
     </div>
     <div id="bossBar" class="hidden"><div id="bossName"></div><div id="bossHp"><i id="bossFill"></i><b style="left:70%"></b><b style="left:35%"></b></div><div id="bossPoise"><i id="bossPoiseFill"></i></div><div id="bossHint"></div></div>
-    <div class="raidMessages">
+    <div class="raidMessages"><div id="threatCaption" role="status"></div>
       <div id="banner" class="hidden"><div class="bannerRule"></div><div id="bannerTitle"></div><div id="bannerSub"></div><div class="bannerRule"></div></div>
       <div id="relay" class="hidden"><img id="relayAvatar" class="portrait" alt="" width="30" height="30"><div id="relayText"></div></div>
       <div id="toasts"></div>
@@ -93,8 +93,9 @@
 <div id="fps" class="hidden"></div>
 
 <div id="choice" class="modal hidden"><div class="modalBox"><h2 id="choiceTitle"></h2><div id="choiceCards"></div><div class="hint" data-i18n="Click a card or press 1, 2, 3">Click a card or press 1, 2, 3</div></div></div>
+<dialog id="rangeSetup" aria-labelledby="rangeTitle"></dialog>
 <div id="pause" class="modal hidden"><div class="modalBox">
-  <h2 id="pauseTitle">PAUSED</h2>
+  <h2 id="pauseTitle">PAUSED</h2><div id="rangeControls" hidden><button id="rangeRefresh"></button></div><details id="radioReader" hidden><summary>Relay</summary><div></div></details>
   <div id="touchNav" class="touchOnly">
     <button id="touchView" data-i18n="Toggle camera">Toggle camera</button>
     <button id="touchMap" data-i18n="Map">Map</button><button id="touchInv" data-i18n="Bag">Bag</button>
@@ -131,7 +132,7 @@
     </aside>
   </div>
 </div></div>
-<div id="invModal" class="modal hidden"><div class="modalBox wide"><h2><span data-i18n="CARRIED">CARRIED</span> <small data-i18n="Tab to close">Tab to close</small></h2><div id="invBody"></div><button class="modalClose touchOnly" id="closeInv" data-i18n="Close">Close</button></div></div>
+<div id="invModal" class="modal hidden"><div class="modalBox wide"><h2><span data-i18n="CARRIED">CARRIED</span> <small>Esc · Back</small></h2><div id="invBody"></div><button class="modalClose" id="closeInv" data-i18n="Close">Close</button></div></div>
 
 <div id="screen"></div>
 <div id="fatal" class="hidden"></div>

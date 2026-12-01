@@ -159,9 +159,12 @@ export class Hud {
   show(id, on) { this.set(id, 'class', (this.baseClass?.[id] || '') + (on ? '' : ' hidden')); }
 
   setRaid(raid, minimap) {
+    this.radioNotes = this.raid === raid ? this.radioNotes.filter(e => e.key === 'lesson') : [];
     this.raid = raid; this.minimap = minimap;
     this.cache = {}; this.nums.length = 0; this.arcs.length = 0; this.toastQ.length = 0; this.relayQ.length = 0; this.relayT = 0; this.bannerT = 0;
-    this.bannerEvent = null; this.relayLine = null; this.radarCue = null; this.stallKey = null;
+    this.currentRelay = null; this.bannerEvent = null; this.relayLine = null; this.radarCue = null; this.stallKey = null;
+    clearTimeout(this.captionTimer); this.captions = new Map();
+    $('threatCaption').textContent = '';
     $('stall').classList.add('hidden');
     $('banner').classList.add('hidden'); $('relay').classList.add('hidden');
     $('touchSkills').open = false;
@@ -263,6 +266,26 @@ export class Hud {
     setTimeout(() => el.remove(), 4200);
   }
 
+  threatCaption(cue) {
+    const line = `${t(cue.label)} · ${t(cue.side)}`;
+    this.captions.set(line, performance.now() + 1800);
+    const paint = () => {
+      const now = performance.now();
+      for (const [key, until] of this.captions) if (until <= now) this.captions.delete(key);
+      $('threatCaption').textContent = [...this.captions.keys()].join(' · ');
+      if (this.captions.size) this.captionTimer = setTimeout(paint, Math.ceil(Math.min(...this.captions.values()) - now));
+    };
+    clearTimeout(this.captionTimer); paint();
+  }
+  radioValid(e) {
+    if (e.valid && !e.valid()) return false;
+    return e.key === 'terminal' ? this.raid.approach?.step === 'terminal' : e.key === 'clearance' ? !this.raid.extractUnlocked : true;
+  }
+  readRadio() {
+    const reader = $('radioReader'), lines = this.radioNotes.filter(e => this.radioValid(e));
+    reader.hidden = !lines.length; reader.open = false;
+    reader.querySelector('div').textContent = lines.map(e => inputHint(e.text,this.touchMode)).join('\n');
+  }
   updateBannerText(event) {
     $('bannerTitle').textContent = t(event.title);
     $('bannerSub').textContent = t(event.sub);
@@ -295,7 +318,17 @@ export class Hud {
           this.bannerT = 3;
           break;
         }
-        case 'relay': this.relayQ.push(e.text); if (this.relayQ.length > 2) this.relayQ.shift(); this.relayT = Math.min(this.relayT, 1.2); break;
+        case 'relay': {
+          if (e.key) {
+            this.radioNotes = this.radioNotes.filter(n => n.key !== e.key && this.radioValid(n));
+            this.radioNotes.push(e);
+            if (this.currentRelay && !this.currentRelay.key) this.relayT = Math.min(this.relayT, 1.2);
+            const beforeChatter = this.relayQ.findIndex(n => !n.key);
+            this.relayQ.splice(beforeChatter < 0 ? this.relayQ.length : beforeChatter, 0, e);
+          }
+          else if (this.relayQ.filter(n => !n.key).length < 2) this.relayQ.push(e);
+          break;
+        }
         case 'scan': this.toast('var(--sense)', () => `${icon('scan')} ${t('Scan: {count} link{plural} opened', { count: e.links, plural: e.links === 1 ? '' : 's' })}${e.humans ? t(', {count} human', { count: e.humans }) : ''}${e.hosts ? t(', {count} Host', { count: e.hosts }) : ''}${e.promoted ? t(' · New elites: {count}', { count: e.promoted }) : ''}${e.keysLocated ? t(' · Key containers located: {count}', { count: e.keysLocated }) : ''}${e.traces ? t(', {count} uniform tracing', { count: e.traces }) : ''}`); break;
         case 'skill': { const s = this.skillEls.find((k) => k.slot === e.slot); if (s) { s.el.classList.remove('flash'); void s.el.offsetWidth; s.el.classList.add('flash'); } break; }
         case 'choice': this.openChoice(); break;
@@ -365,8 +398,8 @@ export class Hud {
       const guide = raid.route?.orders?.get(o.id);
       const next = guide?.target || nextOrderSite(raid, raid.ops.list[i]);
       const site = next && markerVisible(next.kind, this.minimap.hiddenMarkers) ? next : null;
-      const detail = o.done ? t('Counts when you extract.') : site ?
-        [t(site.label), routeDistance(guide?.result), routeReason(guide?.result)].filter(Boolean).join(' · ') : '';
+      const detail = o.done ? t('Complete · reward secured at debrief') : [t('Extract to bank partial progress'),
+        site && t(site.label), site && routeDistance(guide?.result), site && routeReason(guide?.result)].filter(Boolean).join(' · ');
       return `<button data-order="${i}" ${site ? '' : 'disabled'}><strong>${o.stars ? '★★★ ' : ''}${t(o.title)}</strong><small class="${o.done ? 'done' : ''}">${o.have}/${o.need}${o.note ? ` · ${t(o.note)}` : ''}</small>${detail ? `<small>${detail}</small>` : ''}</button>`;
     }).join('') || `<div class="empty">${t('No contract held.')}</div>`;
   }
@@ -521,7 +554,7 @@ export class Hud {
     const call = raid.comms?.active, step = commTarget(raid);
     this.set('commChip', 'html', call ? `${clocksHTML(siteTimers(raid, 'comm', call.id))}<div>${step ? t('{step}/{total} · {action}', { step: call.step + 1, total: call.steps.length, action: message(step.label) }) : t('Signal left in previous district')}</div>` : '');
     // Field jobs: what each one asks, its state, and its meter while it runs (doc 34).
-    const jobs = jobLines(raid);
+    const jobs = raid.approach ? [] : jobLines(raid);
     this.set('jobs', 'html', jobs.map((j) => `<div class="job ${j.state}"><div class="jh"><b>${t(j.name)}</b>${j.state === 'done' ? `<span class="stars">${'★'.repeat(j.stars)}${'☆'.repeat(3 - j.stars)}</span>` : j.state === 'failed' ? `<span class="stars bad">${t('FAILED')}</span>` : ''}</div>
       <div class="jl">${j.kind === 'van' && j.state === 'done' && !raid.jobs.list[j.id].gone ? '' : t(j.line)}</div>${clocksHTML(siteTimers(raid, 'job', j.id))}${j.meter !== null && j.kind !== 'relay' ? `<div class="jm"><i style="width:${Math.round(j.meter * 100)}%"></i></div>` : ''}${j.state === 'known' ? `<div class="jt">${t(j.terms[0])}<br>${t(j.terms[1])}<br>${t('Three stars: Backtrace Levy +75s.')}</div>` : ''}</div>`).join(''));
     // Hub contracts carried into this raid (doc 21): progress toward the remaining work.
@@ -586,10 +619,12 @@ export class Hud {
     }
     // Banner and Relay.
     if (this.bannerT > 0 && (this.bannerT -= dt) <= 0) $('banner').classList.add('hidden');
+    if (this.currentRelay && !this.radioValid(this.currentRelay)) this.relayT = 0;
     if (this.relayT > 0) this.relayT -= dt;
     if (this.relayT <= 0) {
+      while (this.relayQ.length && !this.radioValid(this.relayQ[0])) this.relayQ.shift();
       if (this.relayQ.length) {
-        this.relayLine = this.relayQ.shift();
+        this.currentRelay = this.relayQ.shift(); this.relayLine = this.currentRelay.text;
         const line = inputHint(this.relayLine, this.touchMode);
         $('relay').classList.remove('hidden');
         this.relayT = Math.max(4, line.length * 0.055);
@@ -1037,19 +1072,20 @@ export class Hud {
     }
 
     // Restore the nearest-exit bearing when the operator clears their route.
-    if (raid.mode === 'raid' && !raid.route?.target) {
-      const ex = raid.nearestExtraction();
+    const boardable = raid.mode === 'raid' && !raid.route?.target && !raid.approach && raid.nearestExtraction(true);
+    const ex = boardable || (raid.mode === 'raid' && !raid.extractUnlocked && raid.world.dispatch);
+    if (raid.mode === 'raid' && !raid.approach && !raid.route?.target && ex) {
       const dx = ex.x - p.x, dz = ex.z - p.z, dd = Math.hypot(dx, dz);
       const on = scene.toScreen(ex.x, 1 + scene.gy(ex.x, ex.z), ex.z, W, H, s) && s[0] > 60 && s[0] < W - 60 && s[1] > 60 && s[1] < H - 60;
       if (!on && dd > 12) {
         const d = toDir(dx / dd, dz / dd);
         const ax = W / 2 + d[0] * (W / 2 - 70), ay = H / 2 + d[1] * (H / 2 - 90);
         g.save(); g.translate(ax, ay); g.rotate(Math.atan2(d[1], d[0]));
-        const col = exitInfo(raid, ex).open ? '#52f08a' : '#ffa53a';
+        const col = boardable ? '#52f08a' : '#ffa53a';
         g.fillStyle = col; g.beginPath(); g.moveTo(12, 0); g.lineTo(-7, -7); g.lineTo(-3, 0); g.lineTo(-7, 7); g.closePath(); g.fill();
         g.restore();
         g.font = '600 11px ui-monospace, Menlo'; g.fillStyle = col;
-        g.fillText(`${upper(ex.name)} ${Math.round(dd)} m`, ax - d[0] * 46, ay - d[1] * 22);
+        g.fillText(`${upper(boardable ? ex.name : 'Intel Terminal')} ${Math.round(dd)} m`, ax - d[0] * 46, ay - d[1] * 22);
       }
     }
 

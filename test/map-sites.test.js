@@ -155,6 +155,7 @@ test('a rail marker resets to the duration of its current phase', () => {
   r.time = JOB.RAIL_CYCLE - JOB.RAIL_OPEN / 2;
   assert.equal(timer().fraction, 0.5); assert.equal(timer().label, 'Departure');
   const label = extractLabel(r, rail);
+  assert.match(t(label), /Locked: hack an Intel Terminal/);
   assert.match(t(label), /Train at the platform for 0:23/);
   try { setLanguage('zh-CN'); assert.match(t(label), /0:23/); assert.doesNotMatch(t(label), /Train/); }
   finally { setLanguage('en'); }
@@ -316,6 +317,11 @@ test('opening the map lists exactly the held Relay contracts and each selection 
     assert.ok(rows[i].includes(title) && rows[i].includes('0/2'));
     assert.equal(rows[i].includes('disabled'), i >= 2);
   }
+  assert.ok(rows.every(r => r.includes('Extract to bank partial progress')));
+  const survey = raid.ops.list[0]; survey.gained = survey.left;
+  hud.renderMapOrders();
+  assert.match(get('mapOrders').innerHTML, /Complete · reward secured at debrief/);
+  survey.gained = 0;
   assert.match(get('mapRoutes').innerHTML, /FOLLOW A ROUTE/);
   // A selection can restore a missing walk and recompute it from the operator's position.
   raid.route.orders.clear();

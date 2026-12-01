@@ -615,8 +615,7 @@ canvas#gpu, canvas#overlay { height: 100dvh; }
   .touchUI {
     /* Reserve the sightline on short screens. Orders take priority over flavor
        banners, and the newest pickup gets the lane when the radio is quiet. */
-    .raidMessages:has(#relay:not(.hidden)) #banner,
-    .raidMessages:has(:is(#banner, #relay):not(.hidden)) #toasts { display: none; }
+    .raidMessages:has(#relay:not(.hidden)) #banner { display: none; }
   }
 }
 
@@ -1014,8 +1013,9 @@ html:not(.touchUI) .mission :is(#questPanel, #links, #routeChip) { position: sta
 .gapMark { position: relative; width: 52px; height: 52px; padding: 0; display: grid; place-items: center; font-size: 26px; color: var(--amber);
   border: 1px dashed var(--amber); background: repeating-linear-gradient(135deg, #ffc23d1a 0 6px, transparent 6px 12px); }
 .gapMark .art { width: 30px; height: 30px; opacity: .55; }
-.gapMark::after { content: ""; position: absolute; inset: 6px; background: linear-gradient(to top right, transparent calc(50% - 1.5px), currentColor calc(50% - 1.5px) calc(50% + 1.5px), transparent calc(50% + 1.5px)); }
+.gapMark.block::after { content: ""; position: absolute; inset: 6px; background: linear-gradient(to top right, transparent calc(50% - 1.5px), currentColor calc(50% - 1.5px) calc(50% + 1.5px), transparent calc(50% + 1.5px)); }
 .gapMark.block { color: var(--red); border-color: var(--red); background: repeating-linear-gradient(135deg, #ff5b4d24 0 6px, transparent 6px 12px); }
+.gapMark.advisory { width:auto; padding:3px 10px; display:flex; gap:6px; font:600 12px var(--sans); border:1px solid var(--amber); background:var(--plate); }
 .gapMark.ok { color: var(--green); border: 1px solid var(--green); background: #6fe08a14; } .gapMark.ok::after { display: none; }
 .manifest { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .manTile { position: relative; display: grid; grid-template-rows: auto 1fr auto; justify-items: center; gap: 6px; padding: 8px; min-height: 132px; text-align: center; }
@@ -1061,3 +1061,19 @@ html:not(.touchUI) .mission :is(#questPanel, #links, #routeChip) { position: sta
   .histRow { grid-template-areas: "hn ho hc hc" "hn hr hr hr" "hn hv hv hv"; } .histRow .hv { text-align: left; }
 }
 .stationBox[data-station="elevator"] :is(.carrySlot, .kitRow) .cellLabel { display: none; }
+#rangeSetup { color: var(--text); background: #111b24; border: 1px solid #67848e; max-width: min(90vw, 30rem); max-height: 85dvh; overflow: auto; }
+#rangeSetup::backdrop { background: #030811cc; }
+#rangeSetup label { display:flex; justify-content:space-between; gap:1em; margin:.4em 0; }
+.rangeMode :is(#mapWrap,#stats,#xpRow,#routeChip), body:has(.rangeMode:not(.hidden)) :is(#touchMap,#touchInv) { display:none; }
+.rangeMode #questPanel { display:block; }
+#pause { z-index: 24; }
+
+#radioReader div { white-space:pre-line; }
+.packGrid .slot.ok { outline:2px solid currentColor; }
+.packGrid .slot.bad { outline:2px dashed currentColor; background-image:repeating-linear-gradient(45deg,transparent 0 4px,#fff6 4px 6px); }
+.packGrid .slot:focus-visible,.piece:focus-visible,.near:focus-visible { outline:3px solid white; z-index:4; }
+#threatCaption:not(:empty) { max-width:min(36rem, 80vw); position:fixed; left:50%; top:14%; transform:translateX(-50%); background:#180e15e8; color:white; border:1px solid #ffa15a; padding:.3em .7em; text-align:center; }
+
+.closedExit { position:relative; display:inline-flex; }
+.closedExit::after { content:""; position:absolute; inset:48% 0 auto; height:2px; background:white; box-shadow:0 0 2px black; transform:rotate(-45deg); }
+.rerollPreview { max-width: 100%; } .rerollPreview summary { cursor:pointer; } .aff:has(.rerollPreview[open]) { display:block; }

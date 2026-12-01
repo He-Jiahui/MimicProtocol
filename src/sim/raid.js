@@ -1,3 +1,4 @@
+import { startApproach, updateApproach, finishApproach } from './first-deployment.js';
 import { initCabins, cabinOffer, setCabinPose, updateCabinPose } from './parked-cabin.js';
 // Raid simulation: fixed-step, renderer-free, seeded (doc 13, section 4).
 // HUD, audio and VFX read state and drain `events`; they never write here.
@@ -69,7 +70,7 @@ const HOLD_DIVE = 1.5, STEP_FIRE = 0.25, SNAP_LANE = 0.9;
 const NO_INPUT = { mx: 0, mz: 0, aimX: 0, aimZ: 0, m1: false, m2: false, dodge: false, ult: false, scan: false, interact: false, quick1: false };
 
 export class Raid {
-  constructor({ world, seed = 1, classId = 'rifleman', tier = 1, gear = null, tree = {}, training = null, mode = 'raid', clockScale = 1, firstBossKill = true, signature = null, script = null, pack = null, paidMeds = [], drone = null, warning = 1, sectors = null, orders = null, lair = true, clerk = null, deployId = null, lender = null }) {
+  constructor({ world, seed = 1, classId = 'rifleman', tier = 1, gear = null, tree = {}, training = null, mode = 'raid', clockScale = 1, firstBossKill = true, signature = null, script = null, pack = null, paidMeds = [], drone = null, warning = 1, sectors = null, orders = null, lair = true, clerk = null, deployId = null, lender = null, firstDeployment = false }) {
     this.world = world.overlay();   // own grid: doors open in this raid only
     // Warning length (doc 64, Package 3): Normal 1.0, Longer 1.35, Longest 1.8.
     this.warnScale = warning;
@@ -134,7 +135,7 @@ export class Raid {
       reels: 0, braceUntil: 0, air: null, inv: [],
     };
     this.initPack(pack, paidMeds);
-    initOrders(this, this.pendingOrders);
+    initOrders(this, firstDeployment ? null : this.pendingOrders);
     this.nest = initNest(this);
     updateOrderRoutes(this);
     initClerk(this, clerk);
@@ -178,10 +179,10 @@ export class Raid {
     }
     this.computeField();
     if (mode === 'raid') {
-      this.relay(controlHint('Relay: You are on the ground at the Shelter. Press C to scan. A pulse traces disguises. Finish one with aimed hits to expose it.', 'Relay: You are on the ground at the Shelter. Tap Scan. A pulse traces disguises. Finish one with aimed hits to expose it.'));
-      this.relay(NEST_BRIEF);
+      this.relay(controlHint('Relay: You are on the ground at the Shelter. Press C to scan. A pulse traces disguises. Finish one with aimed hits to expose it.', 'Relay: You are on the ground at the Shelter. Tap Scan. A pulse traces disguises. Finish one with aimed hits to expose it.'), 'lesson');
+      if (firstDeployment) startApproach(this); else this.relay(NEST_BRIEF);
       this.banner(message(DISTRICTS[world.preset]?.name || 'MERIDIAN SOUTH SECTOR'), world.pocket ? message('{pocket} / {ref} / sheltered insertion', { pocket: message(world.pocket.name), ref: world.refAt(this.player.x, this.player.z) }) : 'Dusk, 18:30. Curfew at 02:00.', ZONES[0].css);
-      if (world.dispatch) this.relay(message('Relay: For extraction clearance, hack the marked terminal in {ref} or finish a field contract.', { ref: world.refAt(world.dispatch.x, world.dispatch.z) }));
+      if (!firstDeployment && world.dispatch) this.relay(message('Relay: For extraction clearance, hack the marked terminal in {ref} or finish a field contract.', { ref: world.refAt(world.dispatch.x, world.dispatch.z) }), 'clearance');
     }
     if (script) script.start(this);
   }
@@ -269,7 +270,9 @@ export class Raid {
   // ---- events ----
   emit(e) { this.events.push(e); }
   banner(title, sub = '', col = '#fff') { this.bannerAt = this.time; this.emit({ t: 'banner', title, sub, col }); }
-  relay(text) { this.emit({ t: 'relay', text }); }
+  relay(text, key = null, valid = null) {
+    if (this.mode !== 'range' && (!this.approach || key === 'terminal')) this.emit({ t: 'relay', text, key, valid });
+  }
   toast(text, col = '#cfe', icon = '') { this.emit({ t: 'toast', text, col, icon }); }
   sfx(name, x, z) { this.emit({ t: 'sfx', name, x, z }); }
   after(delay, fn) { this.timers.push({ t: delay, fn }); }
@@ -1026,6 +1029,8 @@ export class Raid {
 
   killEnemy(e) {
     if (e.dead) return;
+    if (e.practiceImmortal) { e.hp = e.maxHp; return; }
+    e.killed = true;
     e.dead = true;
     // On-kill items answer only a kill by a deliberate aimed hit (doc 59): never a tick, sentry or copy.
     if (e === this.gateGuard) { this.gateCleared = true; this.toast('Passage clear.', '#8fffb0', 'complete'); }
@@ -1528,7 +1533,7 @@ export class Raid {
     this.useSkills(dt, input);
     this.fieldT -= dt;
     if (this.fieldT <= 0) { this.fieldT = 0.2; this.computeField(); }
-    if (this.mode === 'raid') this.updatePassage();
+    if (this.mode === 'raid' && !this.approach) this.updatePassage();
     this.updateEnemies(dt);
     if ((this.hintT = (this.hintT ?? 1) - dt) <= 0) { this.hintT = 1; scanHint(this); }
     updateDoors(this, dt);
@@ -1545,15 +1550,16 @@ export class Raid {
       tm.t -= dt;
       if (tm.t <= 0) { this.timers.splice(i, 1); tm.fn(); }
     }
-    if (this.mode === 'raid') this.updateDirector(dt);
-    updateComms(this, dt);
+    if (this.approach) updateApproach(this);
+    else { if (this.mode === 'raid') this.updateDirector(dt); updateComms(this, dt); }
     this.updateInteract(dt, input);
     if (this.boss) updateBoss(this, dt);
+    if (this.practice) this.practice.tick(this, dt);
     if (this.script) this.script.update(this, dt, input);
-    updateJobs(this, dt);
-    updateSpindles(this, dt);
-    updateEvents(this, dt);
-    updateClerk(this, dt, input);
+    if (!this.approach) {
+      updateJobs(this, dt); updateSpindles(this, dt);
+      updateEvents(this, dt); updateClerk(this, dt, input);
+    }
     updateOrders(this, dt);
     updateRoute(this, dt);
     if (this.scanFx) this.scanFx.t += dt;
@@ -1584,15 +1590,15 @@ export class Raid {
     }
   }
 
-  nearestExtraction() {
+  nearestExtraction(boardable = false) {
     const p = this.player;
     let best = null, bd = Infinity;
     for (const e of this.world.extractions) {
-      if (!e || !this.poi[e.id].known) continue;
+      if (!e || !this.poi[e.id].known || (boardable && !exitInfo(this,e).open)) continue;
       const d = dist(p.x, p.z, e.x, e.z);
       if (d < bd) { bd = d; best = e; }
     }
-    return best || this.world.extractions[0];
+    return best || (boardable ? null : this.world.extractions[0]);
   }
 
   // ---- player ----
@@ -1820,6 +1826,7 @@ export class Raid {
       // Only this sets the identity readout over a human-looking body (lurkers.js overhead).
       e.scanned = true;
       e.outlineT = SCAN_TIME + (tracer ? 4 : 0);
+      if (contact && e === this.approach?.contact && this.world.zoneAt(p.x,p.z) !== 0) this.approach.read = true;
       if (contact) { e.linkT = SCAN_TIME; n.links++; }
       if (e.soldier) { e.escortUntil = 0; e.escortDone = true; e.target = null; }
     } else {
@@ -2624,6 +2631,7 @@ export class Raid {
 
   // ---- interaction (press E: interact.js) ----
   progress(id, n = 1) {
+    if (this.approach && id !== 'intel') return;
     const c = this.contracts.find((k) => k.id === id);
     if (!c || c.have >= c.need) return;
     c.have = Math.min(c.need, c.have + n);
@@ -2638,6 +2646,10 @@ export class Raid {
   // The best offer in reach. A running wait (interactKey) is also looked for on its own and
   // left in focusOffer when it is still in reach, even where something nearer outranks it.
   findInteract() {
+    if (this.mode === 'range') {
+      const c = this.practice.chest, p = this.player;
+      return dist(c.x,c.z,p.x,p.z) < 3 ? {key:'practiceChest',type:'practiceChest',need:0,ok:true,label:'Open practice chest · temporary bonus'} : null;
+    }
     const focus = this.interactKey;
     this.focusOffer = null;
     const keep = (o) => { if (focus && o && o.key === focus) this.focusOffer = o; return o; };
@@ -2675,17 +2687,18 @@ export class Raid {
     const door = keep(doorInteract(this));
     if (door && door.dist < bd) { bd = door.dist; best = door; }
     // A job is worked from beside a van or a mast, so it reaches a little further than a drawer.
-    const fitting = keep(nestInteract(this));
+    const fitting = !this.approach && keep(nestInteract(this));
     if (fitting && fitting.dist - 1 < bd) { bd = Math.max(0, fitting.dist - 1); best = fitting; }
-    const job = keep(jobInteract(this));
+    const job = !this.approach && keep(jobInteract(this));
     if (job && job.dist - JOB_REACH < bd) { bd = Math.max(0, job.dist - JOB_REACH); best = job; }
-    const ev = keep(eventInteract(this));
+    const ev = !this.approach && keep(eventInteract(this));
     if (ev && ev.dist - 0.6 < bd) { bd = Math.max(0, ev.dist - 0.6); best = ev; }
-    const clerk = clerkInteract(this);
+    const clerk = !this.approach && clerkInteract(this);
     if (clerk && clerk.dist - 0.6 < bd) { bd = Math.max(0, clerk.dist - 0.6); best = clerk; }
     const node = keep(orderInteract(this));
     if (node && node.dist - 0.6 < bd) { bd = Math.max(0, node.dist - 0.6); best = node; }
     for (const bi of near) for (const poi of w.blocks[bi].pois) {
+      if (this.approach && (poi.id !== this.approach.terminal.id || this.approach.step !== 'terminal')) continue;
       const st = this.poi[poi.id];
       const target = gatePoint(this, poi), d = dist(target.x, target.z, p.x, p.z);
       const reach = poi.type === 'extract' || poi.type === 'boss' || poi.type === 'deploy' ? poi.r : poi.type === 'broker' ? 3.2 : 2.3;
@@ -2718,7 +2731,7 @@ export class Raid {
             if (ex.flare && d < 3.5) { bd = Math.min(bd, d); best = flareInteract(this, poi); continue; }
             label = extractLabel(this, poi, ex); need = EXTRACT_TIME; ok = false; break;
           }
-          label = this.boss && this.boss.active ? 'Extraction blocked during the fight' : message('Extract: {name}', { name: message(poi.name) }); need = EXTRACT_TIME; ok = !(this.boss && this.boss.active) && !(this.script && this.script.blockExtract); break;
+          label = this.boss && this.boss.active ? 'Extraction blocked during the fight' : message('Extract: {name}', { name: ex.timetable ? extractLabel(this, poi, ex) : message(poi.name) }); need = EXTRACT_TIME; ok = !(this.boss && this.boss.active) && !(this.script && this.script.blockExtract); break;
         }
         case 'boss': ({ ok, need, label } = gateOffer(this)); break;
         // The Command Hub (hubworld.js): staff and the Deployment Lift answer at once on one press of E
@@ -2961,7 +2974,7 @@ export class Raid {
   }
   bagDrop(uid) {
     const p = this.player, f = this.findCargo(uid);
-    if (!f) return false;
+    if (!f || (this.mode === 'tutorial' && f.item.tutorial)) return false;
     if (f.where === 'inv') p.inv.splice(f.i, 1); else p.pockets[f.i] = null;
     delete f.item.at;
     this.dropPickup(this.floorKind(f.item), p.x, p.z, { item: f.item });
@@ -3017,6 +3030,7 @@ export class Raid {
   resetInteract() { dropWait(this); this.confirmKey = null; this.confirmT = 0; }
 
   completeInteract(it) {
+    if (it.type === 'practiceChest') { this.practice.openChest(this); return; }
     const p = this.player, rl = this.rLoot;
     switch (it.type) {
       case 'car': useCar(this, it); break;
@@ -3054,6 +3068,9 @@ export class Raid {
         this.stow({ uid: `intel${this.districtStep}:${it.poi.id}`, kind: 'loot', name: 'Intel Shard', value: Math.round(120 * (1 + 0.1 * it.poi.zone)) }, it.poi.x, it.poi.z);
         let revealed = 0;
         for (const e of this.world.extractions) if (e && !this.poi[e.id].known) { this.poi[e.id].known = true; revealed++; }
+        if (this.approach) {
+          finishApproach(this); initOrders(this, this.pendingOrders); revealJobs(this, null, true); break;
+        }
         revealJobs(this);   // the terminal also lists who is asking for help
         this.relay(revealed ? 'Relay: Terminal cracked. All extraction points are on your map. Contacts inbound.' : 'Relay: Intel secured. Contacts inbound.');
         this.spawnWave(rl.irange(3, 6), { near: it.poi });
@@ -3209,6 +3226,7 @@ export class Raid {
   // ---- end of raid ----
   finish(outcome) {
     if (this.over) return;
+    if (this.mode === 'range') { this.over = true; this.player.dead = true; return; }
     const p = this.player;
     closeStall(this, 'over');
     this.over = true;
@@ -3252,5 +3270,5 @@ export class Raid {
 // Convenience wrapper so tests and the game share one stepping contract.
 export function stepRaid(raid, dt, input) {
   raid.step(dt, input);
-  if (raid.mode === 'raid' && !raid.over) raid.checkNests();
+  if (raid.mode === 'raid' && !raid.approach && !raid.over) raid.checkNests();
 }

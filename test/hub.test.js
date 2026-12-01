@@ -360,7 +360,7 @@ test('Deployment Lift: a drone item is fitted in the bay from the DRONE step, bo
   assert.match(liftLabel(p), /Drone: Hauler Drone/);
   click('select', { uid: d.uid }); click('unequip', { uid: d.uid });
   assert.equal(P.deployedDrone(p), null); assert.ok(p.stash.includes(d), 'removing keeps the drone in the warehouse');
-  click('liftTab', { id: 'summary' }); assert.ok(el.innerHTML.includes('data-miss="drone"'), 'no drone in the bay is drawn as missing');
+  click('liftTab', { id: 'summary' }); assert.ok(text().includes('Uninsured') && !el.innerHTML.includes('data-miss="drone"'), 'insurance is optional');
   click('liftTab', { id: 'loadout', i: 'drone' }); click('equip', { uid: d.uid });
   click('liftTab', { id: 'summary' }); assert.ok(!el.innerHTML.includes('data-miss="drone"'));
   assert.ok(!/data-act="deploy" disabled/.test(el.innerHTML));
@@ -453,4 +453,21 @@ test('shelf cells: each item is its own picture on its quality plate, and keeps 
   assert.ok(el.innerHTML.includes(icon('drone_case')) || el.innerHTML.includes(icon('drone_courier')) || el.innerHTML.includes(icon('drone_hauler')));
   // The doll keeps each worn slot's name under its picture.
   for (const s of ['WEAPON', 'HEAD']) assert.ok(text().includes(s), s);
+});
+
+test('the Armory discloses the live replacement pool and paid price before replacing just one line', async () => {
+  const { detail } = await import('../src/ui/hub.js');
+  const { game,p }=setup(), gear=p.stash.find(it=>it.unid && it.kind==='gear');
+  P.processItem(p,gear.uid); game.hubSel=gear.uid;
+  assert.match(detail(game,'armory'), /<summary>REROLL · FREE/);
+  p.tutorial.done=true; p.cash=100; p.samples=5;
+  const before=structuredClone(p), old=gear.affixes.map(a=>({...a}));
+  const preview=detail(game,'armory').match(/<details class="rerollPreview">(.*?)<\/details>/s)[1];
+  assert.match(preview,/<summary>REROLL · 40 Cash \+ 1 Lab Sample<\/summary>/);
+  assert.match(preview,/Replace this line only\. Possible replacements:/);
+  assert.match(preview,/Attack speed [\d.]+–[\d.]+%/);
+  assert.doesNotMatch(preview,/Damage reduction [\d.]+–/,'an existing line cannot be rolled');
+  assert.deepEqual(p,before,'reading does not consume currency or RNG');
+  assert.ok(P.rerollAffix(p,gear.uid,0).ok); assert.deepEqual([p.cash,p.samples],[60,4]);
+  assert.deepEqual(gear.affixes.slice(1),old.slice(1));
 });
