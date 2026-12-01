@@ -38,6 +38,8 @@ import { CLASSES, AFFIXES, RARITY, SCAN_RANGE, ENEMIES } from '../sim/data.js';
 import { drawRoster, rosterInk, rosterTop } from './enemies.js';
 import { Impacts } from './impacts.js';
 import { rampSlabs, RAMP_SLAB } from './ramps.js';
+import { mistFrame } from './mist-banks.js';
+import { drawGroundMarks, noteGroundMark } from './prologue-marks.js';
 import { drawFixture, hasFixture } from './fixtures.js';
 import { coverOf, shelterAt } from './cover.js';
 import { PeopleBatch, PEOPLE_CAP } from './people.js';
@@ -509,6 +511,7 @@ export class Scene {
     let kills = 0;
     for (const e of events) {
       // The floor at the event: effects spawned for it sit on it. Impacts place their own.
+      if (e.t === 'prologue') noteGroundMark(this.raidRef, e);   // PR-F3: marks on the prologue's ground
       this.ey = e.x === undefined || e.t === 'muzzle' || e.t === 'tracer' || e.t === 'hit' || e.t === 'wallhit' ? 0 : e.t === 'explode' && e.y !== undefined ? e.y - 0.8 : e.t === 'kill' && e.y !== undefined ? e.y - 0.4 : this.gy(e.x, e.z);
       switch (e.t) {
         case 'muzzle': this.fx.muzzle(e); this.recoil = 1; break;
@@ -2364,6 +2367,7 @@ export class Scene {
         for (const poi of blk.pois) if (poi.type !== 'extract') { onFloor(poi.x, poi.z); this.drawPoi(poi, raid.poi[poi.id], t); }
       }
     }
+    if (w.prologueData) drawGroundMarks(this, raid, t);   // PR-F3 (render/prologue-marks.js)
     for (const e of w.extractions) { if (!e) continue; const st = raid.poi[e.id]; if (st.known && Math.hypot(e.x - fx, e.z - fz) < 900) { onFloor(e.x, e.z); this.drawPoi(e, st, t); } }
     if (!raid.cars) for (const st of raid.cabins || []) {
       const v=st.v, d2=(v.x-fx)**2+(v.z-fz)**2;
@@ -2629,6 +2633,7 @@ export class Scene {
     if (!dry) this.drawAmbience(w,t,fx,fz,N.streaks);
     const wetness = dry ? 0 : N.wetness;
     this.frame.rainCount = dry ? 0 : Math.floor(N.rain*this.opts.rain*look.rain);
+    this.frame.mist = w.prologueData ? mistFrame(raid, this.frame.mist || undefined) : null;   // PR-F3: the gates' banks (render/mist-banks.js)
     const lightning=stormLight(t,this.opts.rain*look.rain,this.opts.steady,dry);
 
     // -- globals --

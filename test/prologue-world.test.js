@@ -1,13 +1,14 @@
 // The prologue sheet (ALLOC PR-F1, contract H1; DESIGN.md 7.3, 7.4, 7.10): a fixed 300 m greybox
 // that is outdoors (never an annex), zone 1 throughout, blocked outside the playable ground,
-// climbing 9 m by eight ramps with no drop, with every anchor where 7.3 lists it and the route
-// opening in the order the gates do.
+// climbing 9 m with no step over STEP and no drop (one rolling slope since PR-F3, John t395u),
+// with every anchor where 7.3 lists it and the route opening in the order the gates do.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { generateWorld, reachable, STEP, FLOOR_UNIT, HMARK, SHAPE, INST_FLOATS } from '../src/sim/world.js';
+import { generateWorld, reachable, STEP, FLOOR_UNIT, HMARK, SHAPE, INST_FLOATS, SURF } from '../src/sim/world.js';
 import { PROLOGUE_SEED, generatePrologue } from '../src/sim/prologue-world.js';
 import { Raid, stepRaid } from '../src/sim/raid.js';
+import { terrainAt } from '../src/sim/terrain.js';
 
 const w = generateWorld(PROLOGUE_SEED, { prologue: true });
 const S = w.size, D = w.prologueData;
@@ -256,21 +257,25 @@ test('prologue sheet: twenty points 1 m inside the belt edge are blocked, and th
   for (let i = 0; i < S * S; i++) if (open[i] === 0) { const x = i % S, z = (i / S) | 0; assert.ok(x >= 30 && z >= 30 && x < S - 30 && z < S - 30, 'playable at ' + x + ', ' + z); }
 });
 
-test('prologue sheet: the climb is 9 m by eight ramps, no step over the walkable step and no drop', () => {
-  const open = gridWith(...ALL), F = w.floor, M = w.hmark;
-  // Between any two playable neighbours the floor differs by one unit at most (the walkable step
-  // is STEP units), so nothing on the route is a ledge to fall from.
+// John t395u / t396u replaced the look of PR-F1's eight ramps and quarter-metre terraces: the hill
+// is one rolling slope (PR-F3). What stays from 7.3 and 7.4: the 9 m rise from the hatch to the
+// pad, no step over STEP and no drop on the route, and level ground wherever something is taught.
+test('prologue sheet: the climb is 9 m up one rolling slope, no step over the walkable step and no drop', () => {
+  const open = gridWith(...ALL), F = w.floor;
+  // Between any two playable neighbours, sideways or diagonal, the floor differs by STEP units at
+  // most, so nothing on the route is a ledge to fall from.
   let worst = 0;
-  for (let z = 0; z < S - 1; z++) for (let x = 0; x < S - 1; x++) {
+  for (let z = 1; z < S - 1; z++) for (let x = 1; x < S - 1; x++) {
     const i = z * S + x;
     if (open[i] !== 0) continue;
-    for (const j of [i + 1, i + S]) if (open[j] === 0) worst = Math.max(worst, Math.abs(F[i] - F[j]));
+    for (const j of [i + 1, i + S, i + S + 1, i + S - 1]) if (open[j] === 0) worst = Math.max(worst, Math.abs(F[i] - F[j]));
   }
   assert.ok(worst <= STEP, 'a step of ' + worst + ' units');
-  assert.equal(worst, 1, 'ramps rise a quarter metre a cell');
   assert.ok(w.drop.every((d) => d === 0), 'no drop cell on the sheet');
-  // Walk the shortest way from the hatch to the pad: it never goes down, it rises 9 m, and it
-  // crosses exactly eight ramps.
+  // No ramp or stair bands anywhere: the slope is the ground itself.
+  assert.ok(!w.hmark || w.hmark.every((m) => m !== HMARK.RAMP && m !== HMARK.STAIR), 'no ramp or stair cells');
+  // Walk the shortest way from the hatch to the pad: no step on it exceeds STEP, it rises 9 m in
+  // all, and it climbs gently (never more than a quarter metre a metre along the way).
   const prev = new Int32Array(S * S).fill(-1), q = [cellOf(D.hatch)], goal = cellOf(D.lz);
   prev[q[0]] = q[0];
   for (let h = 0; h < q.length && prev[goal] < 0; h++) {
@@ -280,19 +285,11 @@ test('prologue sheet: the climb is 9 m by eight ramps, no step over the walkable
   assert.ok(prev[goal] >= 0);
   const path = [goal];
   while (path[0] !== prev[path[0]]) path.unshift(prev[path[0]]);
-  let ramps = 0;
-  const rises = [];
-  for (let k = 1; k < path.length; k++) {
-    assert.ok(F[path[k]] >= F[path[k - 1]], 'the route goes down at ' + (path[k] % S) + ', ' + ((path[k] / S) | 0));
-    if (M[path[k]] === HMARK.RAMP && M[path[k - 1]] !== HMARK.RAMP) { ramps++; rises.push(-F[path[k - 1]]); }
-    if (M[path[k]] !== HMARK.RAMP && M[path[k - 1]] === HMARK.RAMP) rises[rises.length - 1] += F[path[k - 1]];
-  }
-  assert.equal(ramps, 8);
-  assert.deepEqual(rises.map((u) => u * FLOOR_UNIT), [1, 1.5, 1.5, 0.5, 0.5, 0.5, 0.5, 3]);
+  for (let k = 1; k < path.length; k++) assert.ok(Math.abs(F[path[k]] - F[path[k - 1]]) <= 1, 'a step on the walk at ' + (path[k] % S) + ', ' + ((path[k] / S) | 0));
   assert.equal((F[goal] - F[path[0]]) * FLOOR_UNIT, 9);
   assert.ok(path.length > 185 && path.length < 260, 'a walk of ' + path.length + ' m');
   // Every space where something is taught is level: the hollow, the glade, the clearing, the pad.
-  const flat = (name, cells, y) => { for (const i of cells) { assert.equal(F[i] * FLOOR_UNIT, y, name + ' floor'); assert.notEqual(M[i], HMARK.RAMP, name + ' has a ramp cell'); } };
+  const flat = (name, cells, y) => { for (const i of cells) assert.equal(F[i] * FLOOR_UNIT, y, name + ' floor'); };
   const rectCells = (x0, z0, x1, z1) => { const out = []; for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++) if (open[z * S + x] === 0) out.push(z * S + x); return out; };
   flat('hollow', rectCells(143, 258, 157, 270), 0);
   flat('glade', rectCells(140, 174, 160, 192), 5);
@@ -304,6 +301,38 @@ test('prologue sheet: the climb is 9 m by eight ramps, no step over the walkable
   flat('pad', pad, 9);
   // The trunk lies on level ground, so the roll under it starts and lands on one floor.
   for (let z = D.tree.rect.z0 - 2; z < D.tree.rect.z1 + 3; z++) assert.equal(F[z * S + 150] * FLOOR_UNIT, 4.5);
+});
+
+test('prologue sheet: the hillside rolls instead of stepping, and the drawn ground meets the floor', () => {
+  const open = gridWith(...ALL), F = w.floor, T = w.terrain;
+  // Off the route the old sheet stood each row of hillside at one level, a quarter metre above the
+  // next. Now the rows beside the climb vary across their width by metres.
+  let rolling = 0, rows = 0;
+  for (let z = 100; z < 255; z += 3) {
+    const lv = [];
+    for (let x = 40; x < 260; x++) if (open[z * S + x] !== 0) lv.push(F[z * S + x]);
+    const lo = Math.min(...lv), hi = Math.max(...lv);
+    rows++;
+    if ((hi - lo) * FLOOR_UNIT >= 2) rolling++;
+  }
+  assert.equal(rolling, rows, 'every sampled row of hillside spans 2 m of height or more');
+  // The drawn ground (w.terrain, render/terrain.js) is one smooth surface over the cell corners.
+  assert.ok(T && T.size === S && T.h.length === (S + 1) * (S + 1));
+  assert.ok(T.h.every(Number.isFinite));
+  // On walkable ground it slopes a quarter metre a metre at most and is never more than half a
+  // floor unit from the floor a body stands on, so feet stay on it.
+  let slope = 0, off = 0;
+  for (let z = 0; z < S; z++) for (let x = 0; x < S; x++) {
+    const i = z * S + x;
+    if (open[i] !== 0) continue;
+    const o = z * (S + 1) + x, c = [T.h[o], T.h[o + 1], T.h[o + S + 1], T.h[o + S + 2]];
+    slope = Math.max(slope, Math.abs(c[0] - c[1]), Math.abs(c[2] - c[3]), Math.abs(c[0] - c[2]), Math.abs(c[1] - c[3]));
+    off = Math.max(off, Math.abs(terrainAt(w, x + 0.5, z + 0.5) - F[i] * FLOOR_UNIT));
+  }
+  assert.ok(slope <= 0.26, 'the drawn ground climbs ' + slope.toFixed(3) + ' m in a metre on the route');
+  assert.ok(off <= FLOOR_UNIT / 2 + 0.01, 'the drawn ground stands ' + off.toFixed(3) + ' m off the floor');
+  // A landscape draws no level planes or slabs: nothing to read as a terrace.
+  assert.deepEqual(w.planes, []);
 });
 
 test('prologue sheet: a greybox solid stands at each set piece', () => {
@@ -330,11 +359,13 @@ test('prologue sheet: a greybox solid stands at each set piece', () => {
   assert.equal(holding(SHAPE.BOX, 150, 1, 266.5), 0, 'the armory hatch is open');
   assert.ok(holding(SHAPE.BOX, 189, D.wreck.y + 1, 114.5) >= 1 && holding(SHAPE.BOX, 190, D.wreck.y + 4.5, 114.5) >= 1, 'the tail section and its fin');
   assert.ok(holding(SHAPE.BOX, D.wrecks.west.x, D.wrecks.west.y + 1, D.wrecks.west.z) >= 1 && holding(SHAPE.BOX, D.wrecks.east.x, D.wrecks.east.y + 1, D.wrecks.east.z) >= 1, 'the far cabins');
-  assert.ok(holding(SHAPE.CYL, D.lz.x + 10, D.lz.y + 0.02, D.lz.z) >= 1, 'the pad');
-  // Greybox only: nothing lit, nothing planted, nothing to search.
+  // The pad is its own ground (PR-F3: old concrete, SURF.PAD) with a stud in its rim at each quarter.
+  assert.equal(w.surface[Math.floor(D.lz.z) * S + Math.floor(D.lz.x)], SURF.PAD, 'the pad');
+  for (const [x, z] of [[D.lz.x + D.lz.r - 0.6, D.lz.z], [D.lz.x, D.lz.z - D.lz.r + 0.6]]) assert.ok(holding(SHAPE.CYL, x, D.lz.y + 0.05, z) >= 1, 'a stud in the pad');
+  // Nothing lit yet (PR-F4's lights) and nothing to search; the forest is PR-F3's
+  // (test/prologue-forest.test.js).
   assert.equal(w.blocks.reduce((n, b) => n + b.lights.length, 0), 0);
-  assert.equal(w.planting.data.length, 0);
-  assert.equal(w.treeCrowns, undefined);
+  assert.ok(w.planting.data.length > 0 && w.treeCrowns.length > 1000);
 });
 
 test('prologue sheet: a raid runs on it, and opening a gate in a raid leaves the sheet shut', () => {

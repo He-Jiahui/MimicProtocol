@@ -7,6 +7,8 @@ import { appendWardrobe } from './wardrobe.js';
 
 import { VegetationPass } from './vegetation.js';
 import { plantShader, plantShadowShader, boxShader, shadowShader, groundShader, skyShader, rainShader, spriteShader, bloomShader, compositeShader, fxShader, GLOBALS_SIZE } from './shaders.js';
+import { terrainMesh, TERRAIN_STRIDE } from './terrain.js';
+import { bakeMist } from './mist-banks.js';
 import { INST_FLOATS, SHAPE, SHAPE_COUNT, SURF } from '../sim/world.js';
 import { DETAIL_LAYERS, SCENE_LAYERS, FOLIAGE_PATHS, MATERIALS, loadEffectMasks, loadFoliage, loadDetail, loadSceneMaterials, loadMaterials, loadSky, makeSignAtlas, placeholders } from './assets.js';
 import { requestGraphicsDevice } from './device.js';
@@ -140,7 +142,7 @@ export class Renderer {
     this.post = new Float32Array(32);
     // ao, ssr, haze: strengths of the screen-space passes (0 turns one off and skips its work).
     this.opts = { shadows: true, textures: true, reach: 1, ao: 1, ssr: 1, haze: 1 };
-    this.fx = new Float32Array(8);
+    this.fx = new Float32Array(20);
     this.texReady = false;
     this.width = 0; this.height = 0;
     this.world = null;
@@ -186,7 +188,7 @@ export class Renderer {
     d.queue.writeBuffer(this.meshBuf, 0, meshes.data);
     this.globalsBuf = d.createBuffer({ size: GLOBALS_SIZE, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
     this.postBuf = d.createBuffer({ size: 128, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
-    this.fxBuf = d.createBuffer({ size: 32, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+    this.fxBuf = d.createBuffer({ size: 80, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
     this.dynBuf = d.createBuffer({ size: MAX_DYN * INST_FLOATS * 4, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
     this.spriteBuf = d.createBuffer({ size: MAX_SPRITES * SPRITE_FLOATS * 4, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
     this.zoneTex = d.createTexture({ size: [32, 32], format: 'rg8unorm', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
@@ -274,6 +276,14 @@ export class Renderer {
       primitive: { topology: 'triangle-list', cullMode: 'none' },
       depthStencil: depth(true, 'less'),
     });
+    // A landscape sheet's ground (render/terrain.js): one indexed mesh, position and normal a vertex.
+    this.terrainPipe = d.createRenderPipeline({
+      label: 'terrain', layout: sceneLayout, multisample: ms,
+      vertex: { module: mGround, entryPoint: 'vsTerrain', buffers: [{ arrayStride: TERRAIN_STRIDE * 4, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }, { shaderLocation: 1, offset: 12, format: 'float32x3' }] }] },
+      fragment: { module: mGround, entryPoint: 'fs', targets: [{ format: HDR }, { format: SURF_FMT }] },
+      primitive: { topology: 'triangle-list', cullMode: 'none' },
+      depthStencil: depth(true, 'less'),
+    });
     this.skyPipe = d.createRenderPipeline({
       label: 'sky', layout: sceneLayout, multisample: ms,
       vertex: { module: mSky, entryPoint: 'vs' },
@@ -351,7 +361,7 @@ export class Renderer {
         { binding: 0, visibility: FR, buffer: { type: 'uniform' } }, { binding: 1, visibility: FR, ...tex }, { binding: 2, visibility: FR, ...tex },
         { binding: 3, visibility: FR, sampler: { type: 'filtering' } }, { binding: 4, visibility: FR, ...tex }, { binding: 5, visibility: FR, ...tex },
         { binding: 6, visibility: FR, ...tex }, { binding: 7, visibility: FR, ...tex }, { binding: 8, visibility: FR, sampler: { type: 'filtering' } },
-        { binding: 9, visibility: FR, buffer: { type: 'uniform' } },
+        { binding: 9, visibility: FR, buffer: { type: 'uniform' } }, { binding: 10, visibility: FR, ...tex }, { binding: 11, visibility: FR, ...tex },
       ],
     });
     const fxLayout = d.createPipelineLayout({ bindGroupLayouts: [this.fxBGL] });
@@ -477,8 +487,39 @@ export class Renderer {
     if (this.planeBuf) this.planeBuf.destroy();
     this.planeBuf = d.createBuffer({ size: pd.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
     d.queue.writeBuffer(this.planeBuf, 0, pd);
-    this.planeCount = planes.length + 1;
+    // A landscape sheet draws its ground as one mesh instead of the street plane and the levels.
+    this.planeCount = world.terrain ? 0 : planes.length + 1;
+    for (const b of [this.terrainVB, this.terrainIB]) b?.destroy();
+    this.terrainVB = this.terrainIB = null;
+    const mesh = terrainMesh(world);
+    if (mesh) {
+      this.terrainVB = d.createBuffer({ size: mesh.verts.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
+      d.queue.writeBuffer(this.terrainVB, 0, mesh.verts);
+      this.terrainIB = d.createBuffer({ size: mesh.index.byteLength, usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST });
+      d.queue.writeBuffer(this.terrainIB, 0, mesh.index);
+      this.terrainCount = mesh.index.length;
+    }
+    this.setMist(bakeMist(world));
     this.makeSceneBG();
+    this.makeFxBG();
+  }
+
+  // The prologue's mist banks (render/mist-banks.js): two maps a sheet, or 1 x 1 blanks.
+  setMist(mist) {
+    const d = this.device;
+    for (const t of this.mistTex || []) t.destroy();
+    const S = mist ? mist.size : 1, stride = Math.ceil(S * 4 / 256) * 256;
+    this.mistTex = [mist?.a, mist?.b].map((data) => {
+      const tex = d.createTexture({ size: [S, S], format: 'rgba8unorm', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
+      const src = new Uint8Array(stride * S);
+      if (data) for (let y = 0; y < S; y++) src.set(data.subarray(y * S * 4, (y + 1) * S * 4), y * stride);
+      d.queue.writeTexture({ texture: tex }, src, { bytesPerRow: stride }, [S, S]);
+      return tex;
+    });
+    this.mistViews = this.mistTex.map((t) => t.createView());
+    const fx = this.fx;
+    fx[12] = mist ? 1 : 0; fx[13] = S;
+    fx[16] = mist ? mist.burn[0] : 0; fx[17] = mist ? mist.burn[1] : 0; fx[18] = mist ? mist.lift[0] : 0; fx[19] = mist ? mist.lift[1] : 0;
   }
 
   resize() {
@@ -541,6 +582,7 @@ export class Renderer {
   makeFxBG() {
     if (!this.litView || !this.fxBGL) return;
     const d = this.device, sky = this.tex.sky.createView();
+    if (!this.mistViews) this.setMist(null);
     if (!this.blackTex) { this.blackTex = d.createTexture({ size: [1, 1], format: HDR, usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT }); this.blackView = this.blackTex.createView(); }
     const bg = (a, b, c) => d.createBindGroup({
       layout: this.fxBGL,
@@ -548,6 +590,7 @@ export class Renderer {
         { binding: 0, resource: { buffer: this.globalsBuf } }, { binding: 1, resource: this.hdrView }, { binding: 2, resource: this.surfaceView },
         { binding: 3, resource: this.sampler }, { binding: 4, resource: a }, { binding: 5, resource: b }, { binding: 6, resource: c },
         { binding: 7, resource: sky }, { binding: 8, resource: this.texSampler }, { binding: 9, resource: { buffer: this.fxBuf } },
+        { binding: 10, resource: this.mistViews[0] }, { binding: 11, resource: this.mistViews[1] },
       ],
     });
     const K = this.blackView;
@@ -651,6 +694,7 @@ export class Renderer {
     const O = this.opts, fx = this.fx;
     fx[0] = 0.85 * O.ao; fx[1] = O.ssr; fx[2] = O.haze; fx[3] = 1.1;
     fx[4] = O.ao > 1 ? 14 : 9; fx[5] = O.ssr > 1 ? 40 : 28; fx[6] = this.texReady && O.textures ? 1 : 0; fx[7] = this.fxDebug || 0;
+    for (let k = 0; k < 4; k++) fx[8 + k] = frame.mist ? frame.mist[k] : 0;
     q.writeBuffer(this.fxBuf, 0, fx);
     // Pack the per-shape buckets and the x-ray list into one buffer.
     let off = 0, total = 0;
@@ -700,6 +744,13 @@ export class Renderer {
     pass.setVertexBuffer(0, this.planeBuf);
     pass.draw(6, this.planeCount);
     draws += 2;
+    if (this.terrainIB) {
+      pass.setPipeline(this.terrainPipe);
+      pass.setVertexBuffer(0, this.terrainVB);
+      pass.setIndexBuffer(this.terrainIB, 'uint32');
+      pass.drawIndexed(this.terrainCount);
+      draws++;
+    }
     pass.setPipeline(this.boxPipe);
     pass.setVertexBuffer(0, this.meshBuf);
     if (this.world) { const r = this.drawStatic(pass, frame.focusX, frame.focusZ, Math.max(2, Math.round((frame.reach || 10) * this.opts.reach)), frame.cull); draws += r[0]; inst += r[1]; }

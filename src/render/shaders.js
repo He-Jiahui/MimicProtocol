@@ -6,6 +6,7 @@ import { FX, vfxVertex, vfxFragment } from './vfx.js';
 import { foliageLit, foliageShadow } from './vegetation.js';
 import { STYLE, SUB, SURF } from '../sim/emit.js';
 import { FACE_LAYER, DETAIL_MATERIALS, SCENE_MATERIALS } from './assets.js';
+import { mistWgsl } from './mist-banks.js';
 import { lampWgsl } from './lamps.js';
 import { lookWgsl } from './look.js';
 const detail = Object.fromEntries(DETAIL_MATERIALS.map((name, i) => [name, i * 2]));
@@ -1632,7 +1633,7 @@ export const shadowShader = globals + instanceVs + personSkin + /* wgsl */`
 // keeps only the cells whose floor is its plane's (the street plane only drops sunken cells;
 // a raised level's slab hides it); a water plane also runs on under bridge decks.
 export const groundShader = common + /* wgsl */`
-struct VOut { @builtin(position) pos: vec4f, @location(0) wpos: vec3f, @location(1) @interpolate(flat) kind: f32 }
+struct VOut { @builtin(position) pos: vec4f, @location(0) wpos: vec3f, @location(1) @interpolate(flat) kind: f32, @location(2) nrm: vec3f }
 @vertex fn vs(@builtin(vertex_index) vi: u32, @location(0) rect: vec4f, @location(1) info: vec4f) -> VOut {
   var q = array<vec2f, 6>(vec2f(0, 0), vec2f(1, 0), vec2f(0, 1), vec2f(0, 1), vec2f(1, 0), vec2f(1, 1));
   let p = mix(rect.xy, rect.zw, q[vi]);
@@ -1640,6 +1641,16 @@ struct VOut { @builtin(position) pos: vec4f, @location(0) wpos: vec3f, @location
   o.wpos = vec3f(p.x, info.x, p.y);
   o.pos = G.viewProj * vec4f(o.wpos, 1.0);
   o.kind = info.y;
+  o.nrm = vec3f(0.0, 1.0, 0.0);
+  return o;
+}
+// A landscape sheet's ground (render/terrain.js): one smooth mesh with its own normals, kind 3.
+@vertex fn vsTerrain(@location(0) p: vec3f, @location(1) n: vec3f) -> VOut {
+  var o: VOut;
+  o.wpos = p;
+  o.pos = G.viewProj * vec4f(p, 1.0);
+  o.kind = 3.0;
+  o.nrm = n;
   return o;
 }
 fn packedSurface(p: vec2f) -> u32 {
@@ -1649,14 +1660,36 @@ fn packedSurface(p: vec2f) -> u32 {
 }
 fn surf(p: vec2f) -> u32 { return packedSurface(p) & 127u; }
 fn isRoad(id: u32) -> bool { return id == 1u || (id >= 7u && id <= 10u); }
+// Trail or grass at a point near their meeting: the trail cells round the point, blended across
+// their centres and pushed about by noise, so the edge frays and wanders instead of following
+// cell lines.
+fn trailOrGrass(p: vec2f, id: u32, nA: f32, nB: f32) -> u32 {
+  let c = p - 0.5;
+  let i = floor(c);
+  let f = fract(c);
+  let s = f * f * (3.0 - 2.0 * f);
+  var t = array<f32, 4>(0.0, 0.0, 0.0, 0.0);
+  var mixed = false;
+  for (var k = 0; k < 4; k++) {
+    let o = vec2f(f32(k % 2), f32(k / 2));
+    t[k] = select(0.0, 1.0, surf(i + o + 0.5) == ${SURF.TRAIL}u);
+    if ((t[k] > 0.5) != (id == ${SURF.TRAIL}u)) { mixed = true; }
+  }
+  if (!mixed) { return id; }
+  let share = mix(mix(t[0], t[1], s.x), mix(t[2], t[3], s.x), s.y);
+  return select(${SURF.GRASS}u, ${SURF.TRAIL}u, share + (vnoise(p * 1.1 + 7.0) - 0.5) * 0.55 + (nB - 0.5) * 0.25 > 0.5);
+}
 
 @fragment fn fs(in: VOut) -> FOut {
   let p = in.wpos.xz;
   let time = G.camPos.w;
   let size = G.world.x;
   let inside = p.x > 0.0 && p.y > 0.0 && p.x < size && p.y < size;
-  // Which plane owns this cell: kind 1 is the street plane, 0 a level, 2 a water level.
-  if (inside) {
+  // Which plane owns this cell: kind 1 is the street plane, 0 a level, 2 a water level. Kind 3,
+  // a landscape's ground mesh, owns every cell it covers, on the sheet and off it.
+  let terrain = in.kind > 2.5;
+  if (terrain) {}
+  else if (inside) {
     let fc = floorCell(p);
     if (in.kind > 0.5 && in.kind < 1.5) { if (fc.x < -0.01) { discard; } }
     else if (abs(fc.x - in.wpos.y) > 0.01 && !(in.kind > 1.5 && fc.y > 3.5)) { discard; }
@@ -1685,7 +1718,10 @@ fn isRoad(id: u32) -> bool { return id == 1u || (id >= 7u && id <= 10u); }
       wet = 0.25;
     } else {
       // A water plane is water all through, under a bridge deck too.
-      let id = select(surf(p), 6u, in.kind > 1.5);
+      var id = select(surf(p), 6u, in.kind > 1.5 && in.kind < 2.5);
+      // Where trodden earth meets grass on a landscape, the edge frays: the share of trail round
+      // the point, broken by noise, decides which it is, so the line follows no cell.
+      if (terrain && (id == ${SURF.TRAIL}u || id == ${SURF.GRASS}u)) { id = trailOrGrass(p, id, nA, nB); }
       let puddle = smoothstep(0.5, 0.72, nA);
       let f = fract(p);
       if (isRoad(id)) {
@@ -1733,6 +1769,30 @@ fn isRoad(id: u32) -> bool { return id == 1u || (id >= 7u && id <= 10u); }
         // Planted ground.
         albedo = mix(vec3f(.11,.088,.052),vec3f(.100,.165,.069),smoothstep(.30,.72,nA)) * (.92+.16*nB);
         wet = 0.1;
+      } else if (id == ${SURF.TRAIL}u) {
+        // Trodden earth (the prologue's trail and worn ground): dark, wet, gritty, with leaf litter
+        // and the odd root, holding water where it dips.
+        let grit = vnoise(p * 4.7);
+        albedo = mix(vec3f(0.052, 0.04, 0.03), vec3f(0.075, 0.062, 0.046), smoothstep(0.35, 0.75, nA)) * (0.8 + 0.25 * nB + 0.15 * grit);
+        let litter = smoothstep(0.62, 0.8, vnoise(p * 2.3 + 17.0)) * (0.6 + 0.4 * nC);
+        albedo = mix(albedo, vec3f(0.07, 0.045, 0.022), litter * 0.7);
+        let root = 1.0 - smoothstep(0.0, 0.045, abs(vnoise(vec2f(p.x * 0.35, p.y * 1.6) + 5.0) - 0.5));
+        albedo = mix(albedo, vec3f(0.035, 0.026, 0.02), root * step(0.55, vnoise(p * 0.3 + 3.0)) * 0.8);
+        wet = 0.6 + 0.35 * puddle;
+      } else if (id == ${SURF.ROCK}u) {
+        // Rock: grey, cracked, with lichen in patches.
+        let crack = 1.0 - smoothstep(0.0, 0.035, abs(vnoise(p * 0.9 + 31.0) - 0.5));
+        albedo = vec3f(0.075, 0.075, 0.08) * (0.7 + 0.35 * fbm(p * 0.7) + 0.15 * nC);
+        albedo = mix(albedo, vec3f(0.085, 0.095, 0.06), smoothstep(0.6, 0.78, vnoise(p * 1.3 + 8.0)) * 0.7);
+        albedo *= 1.0 - 0.6 * crack;
+        wet = 0.3 + 0.2 * puddle;
+      } else if (id == ${SURF.PAD}u) {
+        // The old fire-watch pad: weathered concrete slabs, moss in the joints.
+        let j = fract(p / 3.0);
+        let joint = 1.0 - step(0.025, j.x) * step(0.025, j.y);
+        albedo = vec3f(0.07, 0.07, 0.068) * (0.8 + 0.3 * nB) * (1.0 - 0.35 * smoothstep(0.62, 0.8, vnoise(p * 0.5 + 4.0)));
+        albedo = mix(albedo, vec3f(0.05, 0.07, 0.035), joint * 0.8 + smoothstep(0.7, 0.85, nA) * 0.4);
+        wet = 0.32 + 0.25 * puddle;
       } else {
         // Lot concrete: slabs and oil stains.
         let j = fract(p / 3.0);
@@ -1764,7 +1824,8 @@ fn isRoad(id: u32) -> bool { return id == 1u || (id >= 7u && id <= 10u); }
       // Standing water (doc 43): puddles where the paving dips, and a broken run of them
       // in the gutter along the kerb. None on planted ground; little on raised pavements.
       var poolK = 0.0;
-      if (isRoad(id) || id == 3u) { poolK = 1.0; } else if (id == 4u || id == 0u) { poolK = 0.7; } else if (id == 2u) { poolK = 0.3; }
+      if (isRoad(id) || id == 3u) { poolK = 1.0; } else if (id == 4u || id == 0u) { poolK = 0.7; } else if (id == ${SURF.PAD}u) { poolK = 0.3; } else if (id == 2u) { poolK = 0.3; }
+      else if (id == ${SURF.TRAIL}u) { poolK = 0.85; } else if (id == ${SURF.ROCK}u) { poolK = 0.1; }
       pool = puddle * poolK;
       if (isRoad(id) && G.misc.w > 0.5) {
         let kerbside = surf(p + vec2f(0.8, 0.0)) == 2u || surf(p - vec2f(0.8, 0.0)) == 2u || surf(p + vec2f(0.0, 0.8)) == 2u || surf(p - vec2f(0.0, 0.8)) == 2u;
@@ -1797,7 +1858,8 @@ fn isRoad(id: u32) -> bool { return id == 1u || (id >= 7u && id <= 10u); }
   if (water < 0.5) {
     // Under an awning, a canopy or the viaduct the ground stays dry; the drip line along
     // the edge of the cover is the wettest strip of all.
-    let drip = shel * (1.0 - shel) * 4.0;
+    // Under a forest's broken canopy (a landscape sheet) the drip line is everywhere: keep it faint.
+    let drip = shel * (1.0 - shel) * select(4.0, 1.0, terrain);
     wet = max(wet * (1.0 - 0.92 * shel), drip * 0.85 * G.world.w);
     pool *= (1.0 - shel) * G.world.w;
   }
@@ -1807,15 +1869,18 @@ fn isRoad(id: u32) -> bool { return id == 1u || (id >= 7u && id <= 10u); }
   var low = 0.5;       // how far down in the texture relief: dark joints and dips hold water
   if (G.misc.w > 0.5 && inside && G.world.z < 0.5 && water < 0.5) {
     let packed = packedSurface(p);
-    let id2 = packed & 127u;
+    var id2 = packed & 127u;
+    if (terrain && (id2 == ${SURF.TRAIL}u || id2 == ${SURF.GRASS}u)) { id2 = trailOrGrass(p, id2, nA, nB); }
     var layer = 1;
     var gain = 3.0;
-    if (isRoad(id2)) { layer = 0; gain = 3.6; } else if (id2 == 3u) { layer = 6; gain = 3.0; } else if (id2 == 11u) { gain = 0.0; }
+    if (isRoad(id2)) { layer = 0; gain = 3.6; } else if (id2 == 3u) { layer = 6; gain = 3.0; } else if (id2 == 11u || id2 >= ${SURF.TRAIL}u) { gain = 0.0; }
     var sceneLayer = -1;
     if ((packed & 128u) != 0u && hasSceneMaps()) { sceneLayer = ${district.apron}; }
     else if (!isRoad(id2) && hasSceneMaps()) {
       let region = districtAt(p);
       if (id2 == ${SURF.GRASS}u) { sceneLayer = ${district['vegetation/park-floor']}; }
+      else if (id2 == ${SURF.TRAIL}u) { sceneLayer = ${district['planting-soil']}; }
+      else if (id2 == ${SURF.PAD}u) { sceneLayer = ${district.apron}; }
       else if (id2 == ${SURF.WALK}u || id2 == ${SURF.PLAZA}u || id2 == ${SURF.FLOOR}u ||
                (region == ${STYLE.DOCK} && id2 == ${SURF.LOT}u) || (region == ${STYLE.NEON} && id2 == ${SURF.ALLEY}u)) {
         sceneLayer = districtFloor(region);
@@ -1824,6 +1889,7 @@ fn isRoad(id: u32) -> bool { return id == 1u || (id >= 7u && id <= 10u); }
     if (sceneLayer >= 0) {
       let tile = sceneMaps(p, sceneLayer, select(2.0, 3.2, planted), distance(in.wpos, G.camPos.xyz));
       albedo *= tile.ink; texN = tile.xy; rough = tile.rough;
+      if (id2 == ${SURF.PAD}u) { rough = max(rough, 0.62); texN *= 0.6; }
       if (planted) {
         let moss = smoothstep(.46,.70,fbm(p*.88+3.2));
         albedo *= mix(vec3f(1),vec3f(.66,.89,.61),moss); rough -= .15*moss; wet += .12*moss;
@@ -1888,7 +1954,13 @@ fn isRoad(id: u32) -> bool { return id == 1u || (id >= 7u && id <= 10u); }
   ${canalWaves}
   let amp = mix(mix(0.05, 0.1, pool), 0.22, water) * wet;
   texN *= 1.0 - pool;
-  let n = normalize(vec3f(rip.x * amp + texN.x * 0.45, 1.0, rip.y * amp - texN.y * 0.45));
+  var n = normalize(vec3f(rip.x * amp + texN.x * 0.45, 1.0, rip.y * amp - texN.y * 0.45));
+  // On a landscape's ground the detail normal is laid on the slope.
+  if (terrain) {
+    let up = normalize(in.nrm);
+    let tx = normalize(vec3f(up.y, -up.x, 0.0));
+    n = normalize(tx * n.x + up * n.y + cross(tx, up) * n.z);
+  }
   // Water darkens porous paving; a puddle is clear water over that wet stone, not ink.
   albedo *= mix(1.0, 0.7, wet) * mix(1.0, 0.92, pool);
   // Wet paving is smoother; standing water is a near mirror (F0 of water) over the stone.
@@ -2148,6 +2220,9 @@ struct VOut { @builtin(position) pos: vec4f, @location(0) uv: vec2f }
 struct Fx {
   a: vec4f,   // occlusion strength, reflection strength, haze strength, occlusion radius (m)
   b: vec4f,   // occlusion samples, reflection steps, sky maps ready, debug view
+  c: vec4f,   // prologue mist gates G1 to G4: how far each bank has gone (render/mist-banks.js)
+  d: vec4f,   // mist banks on, sheet size, unused, unused
+  e: vec4f,   // where G3 burns back from (x, z); the line G4 lifts along (z from, z to)
 }
 @group(0) @binding(1) var frame: texture_2d<f32>;    // colour, distance / 400
 @group(0) @binding(2) var surface: texture_2d<f32>;  // normal (oct), roughness, sqrt(mirror weight)
@@ -2327,7 +2402,9 @@ fn nightSky(dir: vec3f, lod: f32) -> vec3f {
   return vec4f(min(col * sigma, vec3f(3.0)), 1.0);
 }
 
-// The frame with occlusion, reflections and haze folded in. Distance stays in alpha.
+${mistWgsl}
+// The frame with occlusion, reflections and haze folded in, then the prologue's mist banks over
+// it. Distance stays in alpha.
 @fragment fn fsApply(in: VOut) -> @location(0) vec4f {
   let c = textureSampleLevel(frame, smp, in.uv, 0.0);
   var col = c.rgb;
@@ -2345,6 +2422,7 @@ fn nightSky(dir: vec3f, lod: f32) -> vec3f {
     + textureSampleLevel(auxB, smp, in.uv + hs * vec2f(1.0, -1.0), 0.0).rgb + textureSampleLevel(auxB, smp, in.uv + hs * vec2f(-1.0, -1.0), 0.0).rgb;
   col += refl / 6.0 * mix(1.0, occ, 0.7);
   col += textureSampleLevel(auxC, smp, in.uv, 0.0).rgb;
+  col = mistBanks(in.uv, col);
   // Debug views (?fx=ao, ssr, haze): one pass on its own.
   if (F.b.w > 2.5) { col = textureSampleLevel(auxC, smp, in.uv, 0.0).rgb * 4.0; }
   else if (F.b.w > 1.5) { col = abs(textureSampleLevel(auxB, smp, in.uv, 0.0).rgb) * 2.0; }

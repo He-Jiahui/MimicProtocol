@@ -153,7 +153,9 @@ function rects(S, x0, z0, x1, z1, key) {
 
 export function emitHeight(w) {
   w.planes = [];
-  if (!w.hasHeight) return;
+  // A landscape sheet (w.terrain, sim/terrain.js) draws its ground as one smooth surface instead
+  // (render/terrain.js): no slabs, treads or level planes, which would read as terraces.
+  if (!w.hasHeight || w.terrain) return;
   // A tower's storeys and spans bring their own floors: here their cells count as street.
   const mask = w.stackMask, held = mask && w.floor.slice();
   if (mask) for (let i = 0; i < mask.length; i++) if (mask[i]) w.floor[i] = 0;

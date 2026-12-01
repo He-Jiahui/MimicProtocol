@@ -18,7 +18,7 @@ export const SHAPE_COUNT = Object.keys(SHAPE).length;
 export const MAT = { PLAIN: 0, FACADE: 1, EMISSIVE: 2, HOLO: 3, ORGANIC: 4, SIGN: 5, FOLIAGE: 6, GLOSS: 7, SHELL: 8, ENAMEL: 9, FREIGHT: 10 };
 export const STYLE = { OLDTOWN: 0, NEON: 1, ARCOLOGY: 2, CORPORATE: 3, DOCK: 4 };
 // Surface classes written to the 1 m surface map and read by the ground shader.
-export const SURF = { LOT: 0, ROAD: 1, WALK: 2, ALLEY: 3, PLAZA: 4, FLOOR: 5, WATER: 6, XWALK_X: 7, XWALK_Z: 8, LANE_X: 9, LANE_Z: 10, GRASS: 11 };
+export const SURF = { LOT: 0, ROAD: 1, WALK: 2, ALLEY: 3, PLAZA: 4, FLOOR: 5, WATER: 6, XWALK_X: 7, XWALK_Z: 8, LANE_X: 9, LANE_Z: 10, GRASS: 11, TRAIL: 12, ROCK: 13, PAD: 14 };
 // Sub-materials of MAT.PLAIN (instance parameter p0).
 export const SUB = { WALL: 1, TILE: 2, CAP: 4, FABRIC: 5, METAL: 6, RUBBER: 9, CORRUGATED: 10, BARS: 11, ROOFTILE: 12, TIMBER: 13, HAZARD: 14, BARK: 15, QUAY: 16, APRON: 17, PLANTER: 18, FACE: 19, FURN_WOOD: 20, FURN_LEATHER: 21, STONE: 22 };
 
