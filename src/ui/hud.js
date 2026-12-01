@@ -34,7 +34,8 @@ import { laneAdd, laneAge, urgentToast } from './toast-lane.js';
 import { K } from './pending-keys.js';
 import { uiScale } from './ui-scale.js';
 import { doorLegendHTML } from './minimap.js';
-import { hudModeOf, applyHudMode, clearHudMode, relayHold } from './hud-modes.js';
+import { hudModeOf, applyHudMode, clearHudMode } from './hud-modes.js';
+import { OPERATOR_GLYPH, queueLine, advanceLine, lineHold, paintRelayBox, readerLines, readerRow } from './speakers.js';
 import { lessonCardHTML, trainingCardHTML, rangeCardHTML, rangeTargetsHTML, rangeBarHTML } from './mode-panels.js';
 import { stallView, stallPick, stallAmount, stallBorrow, stallConfirm, stallBack, closeStall, loanText, clerkClock, CLERK } from '../sim/clerk.js';
 
@@ -76,6 +77,7 @@ export class Hud {
     this.root = $('hud');
     this.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     $('relayAvatar').src = assetUrl(RELAY_AVATAR);
+    $('relayGlyph').innerHTML = OPERATOR_GLYPH;
     for (const [sheet, path] of Object.entries(HUD_ATLASES)) {
       const url = assetUrl(path);
       document.documentElement.style.setProperty(`--art-${sheet}`, `url("${url}")`);
@@ -170,7 +172,7 @@ export class Hud {
   show(id, on) { this.set(id, 'class', (this.baseClass?.[id] || '') + (on ? '' : ' hidden')); }
 
   setRaid(raid, minimap) {
-    this.radioNotes = this.raid === raid ? this.radioNotes.filter(e => e.key === 'lesson') : [];
+    this.radioNotes = this.raid === raid ? this.radioNotes.filter(e => e.key === 'lesson' || e.speaker) : [];
     if (this.minimap) minimap.hiddenMarkers = this.minimap.hiddenMarkers;
     this.raid = raid; this.minimap = minimap;
     this.cache = {}; this.nums.length = 0; this.arcs.length = 0; this.toastLane.length = 0; this.relayQ.length = 0; this.relayT = 0; this.bannerT = 0;
@@ -325,9 +327,9 @@ export class Hud {
     this.renderRadioNotes();
   }
   renderRadioNotes() {
-    const reader = $('radioReader'), lines = this.radioNotes.filter(e => this.radioValid(e));
+    const reader = $('radioReader'), lines = readerLines(this.radioNotes, (e) => this.radioValid(e));
     reader.hidden = !lines.length || this.layout?.pause.radio === 'none';
-    reader.querySelector('div').textContent = lines.map(e => inputHint(e.text,this.touchMode)).join('\n');
+    reader.querySelector('div').replaceChildren(...lines.map((l) => readerRow(document, l, inputHint(l.text, this.touchMode))));
   }
   updateBannerText(event) {
     $('bannerTitle').textContent = t(event.title);
@@ -364,17 +366,8 @@ export class Hud {
           this.bannerT = 3;
           break;
         }
-        case 'relay': {
-          if (e.key) {
-            this.radioNotes = this.radioNotes.filter(n => n.key !== e.key && this.radioValid(n));
-            this.radioNotes.push(e);
-            if (this.currentRelay && !this.currentRelay.key) this.relayT = Math.min(this.relayT, 1.2);
-            const beforeChatter = this.relayQ.findIndex(n => !n.key);
-            this.relayQ.splice(beforeChatter < 0 ? this.relayQ.length : beforeChatter, 0, e);
-          }
-          else if (this.relayQ.filter(n => !n.key).length < 2) this.relayQ.push(e);
-          break;
-        }
+        // Keyed and spoken lines queue ahead of chatter; speakers and kinds in src/ui/speakers.js.
+        case 'relay': queueLine(this, e, (n) => this.radioValid(n)); break;
         case 'scan': this.toast('var(--sense)', () => `${icon('scan')} ${t('Scan: {count} link{plural} opened', { count: e.links, plural: e.links === 1 ? '' : 's' })}${e.humans ? t(', {count} human', { count: e.humans }) : ''}${e.hosts ? t(', {count} Host', { count: e.hosts }) : ''}${e.promoted ? t(' · New elites: {count}', { count: e.promoted }) : ''}${e.keysLocated ? t(' · Key containers located: {count}', { count: e.keysLocated }) : ''}${e.traces ? t(', {count} uniform tracing', { count: e.traces }) : ''}`); break;
         case 'skill': { const s = this.skillEls.find((k) => k.slot === e.slot); if (s) { s.el.classList.remove('flash'); void s.el.offsetWidth; s.el.classList.add('flash'); } break; }
         case 'choice': this.openChoice(); break;
@@ -762,20 +755,14 @@ export class Hud {
     if (this.toastLane.length) for (const gone of laneAge(this.toastLane, dt, (x) => x.el.checkVisibility ? x.el.checkVisibility() : x.el.getClientRects().length > 0)) gone.el.remove();
     // Banner and Relay.
     if (this.bannerT > 0 && (this.bannerT -= dt) <= 0) $('banner').classList.add('hidden');
-    if (this.currentRelay && !this.radioValid(this.currentRelay)) this.relayT = 0;
-    if (this.relayT > 0) this.relayT -= dt;
-    if (this.relayT <= 0) {
-      while (this.relayQ.length && !this.radioValid(this.relayQ[0])) this.relayQ.shift();
-      if (this.relayQ.length) {
-        this.currentRelay = this.relayQ.shift(); this.relayLine = this.currentRelay.text;
-        const line = inputHint(this.relayLine, this.touchMode), hold = relayHold(L, this.currentRelay, line);
-        $('relay').classList.remove('hidden');
-        // A teaching mode tags a lesson line and gives it longer to read (comms-delivery).
-        $('relay').classList.toggle('lesson', hold.teach);
-        $('relayTag').textContent = hold.teach ? t(K.lessonTag) : '';
-        this.relayT = hold.seconds;
-      } else $('relay').classList.add('hidden');
-    }
+    // A teaching mode tags a lesson line and gives it longer to read (comms-delivery); a spoken
+    // line shows its speaker's tag and portrait instead (PR-O2).
+    const up = advanceLine(this, dt, (e) => this.radioValid(e), (e) => lineHold(L, e, inputHint(e.text, this.touchMode)));
+    if (up) {
+      this.relayLine = up.line.text;
+      $('relay').classList.remove('hidden');
+      paintRelayBox({ box: $('relay'), avatar: $('relayAvatar'), glyph: $('relayGlyph'), tag: $('relayTag'), noise: $('relayNoise') }, up.line, up.hold, t(K.lessonTag));
+    } else if (up === false) $('relay').classList.add('hidden');
     if (this.relayT > 0) this.set('relayText', 'text', inputHint(this.relayLine, this.touchMode));
     // Boss bar.
     const B = raid.boss;

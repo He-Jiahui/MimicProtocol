@@ -113,10 +113,11 @@ export function clearHudMode(doc, root) {
 }
 
 // How long a Relay line stays up, and whether it is tagged as a lesson. A teaching mode gives a
-// lesson line more reading time; chatter and moments keep the ordinary pace.
+// lesson line more reading time; chatter and moments keep the ordinary pace. A speaker line
+// (raid.say, src/ui/speakers.js) says its own kind: a lesson gets the teaching hold in any mode.
 export function relayHold(layout, entry, text) {
   const base = Math.max(4, text.length * 0.055);
-  const teach = !!(layout?.relay.teach && entry && TEACH_KEYS.has(entry.key));
+  const teach = entry?.kind ? entry.kind === 'lesson' : !!(layout?.relay.teach && entry && TEACH_KEYS.has(entry.key));
   return { seconds: teach ? Math.max(6, text.length * 0.075) : base, teach };
 }
 

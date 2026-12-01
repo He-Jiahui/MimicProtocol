@@ -52,6 +52,7 @@ import { initStacks, updateStacks, rideLift, returnLiftAvailable, liftLabel, sta
 import { generateDistrict, STEP, FLOOR_UNIT, FALL_HURT, FALL_SERIOUS, FALL_SHARE } from './world.js';
 import { controlHint, itemNameMessage, message } from '../i18n/index.js';
 import { updateInteraction, dropWait } from './interact.js';
+import { speakerLine } from './speaker-line.js';
 
 const FIELD = 160;                       // flow field window, cells (1 m)
 export { ELITE_CLIMB };
@@ -287,10 +288,18 @@ export class Raid {
   emit(e) { this.events.push(e); }
   banner(title, sub = '', col = '#fff') { this.bannerAt = this.time; this.emit({ t: 'banner', title, sub, col }); }
   relay(text, key = null, valid = null) {
-    // A mainline lesson keeps the radio to its own lines (and the opening scan lesson); what is
-    // muted is dropped, not queued, so nothing bursts out at the handoff.
-    if (this.mode === 'range' || (this.approach && key !== 'terminal') || (this.mainline?.gating && key !== 'mainline' && key !== 'lesson')) return;
+    if (this.radioMuted(key)) return;
     this.emit({ t: 'relay', text, key, valid });
+  }
+  // A line with a speaker and a kind (contract H3, src/sim/speaker-line.js): the same event, the same gate.
+  say(text, opts) {
+    const line = speakerLine(text, opts);
+    if (!this.radioMuted(line.key)) this.emit(line);
+  }
+  // A mainline lesson keeps the radio to its own lines (and the opening scan lesson); what is
+  // muted is dropped, not queued, so nothing bursts out at the handoff.
+  radioMuted(key) {
+    return this.mode === 'range' || (this.approach && key !== 'terminal') || (this.mainline?.gating && key !== 'mainline' && key !== 'lesson');
   }
   toast(text, col = '#cfe', icon = '') { this.emit({ t: 'toast', text, col, icon }); }
   sfx(name, x, z) { this.emit({ t: 'sfx', name, x, z }); }

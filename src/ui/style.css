@@ -1070,6 +1070,11 @@ html:not(.touchUI) .mission :is(#questPanel, #links, #routeChip) { position: sta
 #pause { z-index: 24; }
 
 #radioReader div { white-space:pre-line; }
+/* Each line with its speaker's mono tag (PR-O2); narration is a caption, set apart in italics. */
+#radioReader .radioLine { margin: 0 0 5px; }
+#radioReader .speakerTag { display: inline-block; margin-right: 6px; padding: 0 5px; border: 1px solid var(--edge); font: 700 11px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--edge-hi); }
+#radioReader .radioLine[data-speaker="self"] { font-style: italic; } #radioReader .radioLine[data-speaker="self"] .speakerTag { border-style: dashed; font-style: normal; }
+#radioReader .radioLine[data-speaker="narration"] { font-style: italic; color: var(--dim); }
 .packGrid .slot.ok { outline:2px solid currentColor; }
 .packGrid .slot.bad { outline:2px dashed currentColor; background-image:repeating-linear-gradient(45deg,transparent 0 4px,#fff6 4px 6px); }
 .packGrid .slot:focus-visible,.piece:focus-visible,.near:focus-visible { outline:3px solid white; z-index:4; }
@@ -1134,6 +1139,32 @@ html:not(.touchUI) #hud:is([data-mode="mainline"], [data-mode="annex"]) #clockRo
 #relayTag { flex: none; font: 700 12px var(--mono); letter-spacing: .12em; padding: 1px 6px; border: 1px solid var(--amber); color: var(--amber); }
 #relayTag:empty { display: none; }
 #relay.lesson { border-left-color: var(--amber); }
+/* Speakers (PR-O2, src/ui/speakers.js): a mono tag plate per line. The portrait, the word and the
+   layout say who speaks, never colour alone. A Relay line from raid.relay() keeps the look above. */
+#relay[data-speaker] #relayTag { border-color: var(--edge); color: var(--edge-hi); text-transform: uppercase; }
+#relay[data-speaker="operator"], #relay.self { border-left-color: var(--kit, var(--cyan)); }
+#relayGlyph { display: grid; place-items: center; color: var(--kit, var(--cyan)); border-color: var(--kit, var(--cyan)); background: color-mix(in srgb, var(--kit, #4ff2d8) 8%, transparent); }
+#relayGlyph svg { width: 82%; height: 82%; }
+#relay [hidden] { display: none; }
+/* To self: no radio. A dashed edge and tag, the line in italics. */
+#relay.self { border-left-style: dashed; }
+#relay.self #relayTag { border-style: dashed; }
+#relay.self #relayText { font-style: italic; color: var(--dim); }
+/* Narration and a resident's reply: a caption, centred between two rules, with no portrait. */
+#relay.caption { flex-direction: column; gap: 3px; min-width: 280px; padding: 6px 22px; text-align: center; background: #070c10d9; border: 0; border-block: 1px solid var(--edge); }
+#relay[data-speaker="narration"] #relayText { font-style: italic; letter-spacing: .02em; }
+/* The static before first contact: noise only, no speaker, no text. */
+#relay.effect { min-width: 260px; padding: 6px; }
+#relay.effect :is(#relayTag, #relayText) { display: none; }
+#relayNoise { display: block; flex: 1; height: 30px; opacity: .6;
+  /* Bars on three prime periods, so the pattern never reads as a regular ruler, cut by scan lines. */
+  background: repeating-linear-gradient(90deg, #cfe3e6 0 1px, transparent 1px 7px),
+    repeating-linear-gradient(90deg, transparent 0 4px, #cfe3e699 4px 6px, transparent 6px 11px),
+    repeating-linear-gradient(90deg, transparent 0 9px, #cfe3e655 9px 12px, transparent 12px 13px),
+    repeating-linear-gradient(0deg, transparent 0 2px, #0b1419 2px 3px, transparent 3px 5px, #0b1419aa 5px 7px);
+  animation: relayStatic .24s steps(1) infinite; }
+@keyframes relayStatic { 0% { background-position: 0 0, 0 0, 0 0, 0 0; } 33% { background-position: 3px 0, 8px 0, 5px 0, 0 2px; } 66% { background-position: 5px 0, 2px 0, 10px 0, 0 4px; } }
+@media (prefers-reduced-motion: reduce) { #relayNoise { animation: none; } }
 .toast.quiet { opacity: .72; font-size: 12px; padding-block: 2px; }
 
 /* Free exploration: the opportunity board is capped and yields to a search plate (P2). */
