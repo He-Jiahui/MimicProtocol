@@ -7,6 +7,7 @@ import { foliageLit, foliageShadow } from './vegetation.js';
 import { STYLE, SUB, SURF } from '../sim/emit.js';
 import { FACE_LAYER, DETAIL_MATERIALS, SCENE_MATERIALS } from './assets.js';
 import { lampWgsl } from './lamps.js';
+import { lookWgsl } from './look.js';
 const detail = Object.fromEntries(DETAIL_MATERIALS.map((name, i) => [name, i * 2]));
 
 const district = Object.fromEntries(SCENE_MATERIALS.map((name, i) => [name, i * 2]));
@@ -41,7 +42,7 @@ struct Globals {
   skyGrade: vec4f,  // panorama multiplier rgb, panorama turn (turns)
   zenith: vec4f,    // sky overhead without the panorama rgb, dusk glow strength
   night: vec4f,     // stars, lit-window factor, lamp haze factor, street mist (per metre)
-  lamps: vec4f,     // switch-on clock (night level; over 10 indoors: all on), steady, share of rooms lit, unused
+  lamps: vec4f,     // switch-on clock (night level; over 10 indoors: all on), steady, share of rooms lit, far view (render/look.js: 0 all round, 1 the city to the north)
   lights: array<Light, ${MAX_LIGHTS}>,
   blobs: array<vec4f, ${MAX_BLOBS}>,
 }
@@ -66,7 +67,8 @@ fn duskGlow(dir: vec3f) -> vec3f {
 // The sky meets it at the horizon, so a fully fogged tower matches the sky behind it.
 // After dark the rain mist low over the city carries the glow of its lamps, warm and strongest
 // at the horizon, as the rooms come on (G.lamps.z): the far skyline stands against it.
-fn cityGlow(dir: vec3f) -> vec3f { return vec3f(0.011, 0.0065, 0.0035) * G.lamps.z * exp(-max(dir.y, 0.0) * 9.0) * step(G.world.z, 0.5); }
+// On a hillside with the city to the north the glow keeps to that side (cityBearing, render/look.js).
+fn cityGlow(dir: vec3f) -> vec3f { return vec3f(0.011, 0.0065, 0.0035) * G.lamps.z * exp(-max(dir.y, 0.0) * 9.0) * step(G.world.z, 0.5) * cityBearing(normalize(dir.xz + vec2f(0.0001, 0.0))); }
 fn hazeColor(dir: vec3f) -> vec3f { return G.fogColor.rgb + duskGlow(dir) + cityGlow(dir); }
 // How much of the panorama shows through the horizon haze.
 fn skyOpen(dir: vec3f) -> f32 { return smoothstep(0.0, 0.16, dir.y + 0.02); }
@@ -118,7 +120,7 @@ fn skyline(dir: vec3f, over: vec3f, windows: bool) -> vec3f {
     h = select(h, top + 0.1 * top * step(0.75, h2), inset < 0.14);
     let mast = tall * step(0.86, h2) * step(abs(f - 0.5) * w, 0.9 + px);
     h = max(h, (top * 1.1 + 18.0 + 10.0 * L) * mast);
-    let cover = clamp((h - y) / max(px, 0.01) + 0.5, 0.0, 1.0);
+    let cover = clamp((h - y) / max(px, 0.01) + 0.5, 0.0, 1.0) * cityBearing(p / D);
     if (cover <= 0.0) { continue; }
     // Paler with distance, and with mist at the foot that drifts along the ring. The foot is
     // taken from the horizon line, not the ground: from a roof the ground plane hides the rest.
@@ -146,9 +148,10 @@ fn skyline(dir: vec3f, over: vec3f, windows: bool) -> vec3f {
     }
     col = mix(col, sil, cover);
   }
-  return col;
+  // Where the city is to one side only, a wooded ridge stands across the rest (render/look.js).
+  return ridgeLine(dir, o, d, rise, col);
 }
-`;
+${lookWgsl}`;
 
 const common = globals + atmosphere + lampWgsl + /* wgsl */`
 @group(0) @binding(1) var zoneTex: texture_2d<f32>;

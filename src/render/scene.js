@@ -22,6 +22,7 @@ import { lampState, roomShare } from './lamps.js';
 import { Eye } from './eye.js';
 import { LANTERN } from './lantern.js';
 import { nightfall } from './nightfall.js';
+import { sceneLook } from './look.js';
 import { INST_FLOATS, SHAPE, SHAPE_COUNT, MAT } from '../sim/world.js';
 import { bodyEntry } from '../sim/gun.js';
 import { gunRaycast } from '../sim/gun-cover.js';
@@ -2132,7 +2133,7 @@ export class Scene {
   // searchlights, aircraft, steam from the vents, shafts under the lamps and rain
   // splashing on the ground. Stateless: everything is a function of time.
   drawAmbience(w, t, fx, fz, streaks) {
-    const S = w.size, net = w.net, n = w.n, rainK = this.opts.rain;
+    const S = w.size, net = w.net, n = w.n, rainK = this.opts.rain * this.look.rain;
     if(this.weatherWorld!==w) { this.weatherWorld=w; this.coldDock=w.places?.find(p=>p.kind==='cold' && p.upper); }
     if(this.coldDock && Math.hypot(fx-this.coldDock.x,fz-this.coldDock.z)<80) coldStore(this,this.coldDock,FX);
     if (net) {
@@ -2159,7 +2160,7 @@ export class Scene {
       }
     }
     // Patrol drones: a slow orbit, navigation lights and a searchlight sweeping the streets.
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < (this.look.traffic ? 4 : 0); i++) {
       const cx = S * (0.22 + 0.56 * hash2(i, 31)), cz = S * (0.22 + 0.56 * hash2(i, 32)), rad = 34 + 60 * hash2(i, 33), sp = (0.1 + 0.08 * hash2(i, 34)) * (i % 2 ? -1 : 1);
       const a = t * sp + i * 1.7, x = cx + Math.cos(a) * rad, z = cz + Math.sin(a) * rad, y = 21 + 12 * hash2(i, 35) + Math.sin(t * 0.7 + i) * 0.8;
       if (Math.abs(x - fx) > 170 || Math.abs(z - fz) > 170) continue;
@@ -2177,7 +2178,7 @@ export class Scene {
       if (Math.abs(gx - fx) < 70 && Math.abs(gz - fz) < 70 && this.extra.length < 4) this.extra.push([gx, 3.5, gz, 11, 0.55, 0.75, 1.0, 1.5]);
     }
     // Aircraft high over the city.
-    for (let i = 0; i < 2; i++) {
+    for (let i = 0; i < (this.look.traffic ? 2 : 0); i++) {
       const x = ((t * (9 + i * 4) + i * 420) % (S + 800)) - 400, z = S * (0.2 + 0.6 * i) + x * (i ? -0.3 : 0.2);
       this.glow(x, 150 + i * 40, z, 2.5, [1, 1, 1], (t * 1.1 + i * 0.5) % 1 < 0.12 ? 5 : 0.6);
       this.glow(x - 3, 150 + i * 40, z, 1.8, [1.0, 0.1, 0.08], 1.5);
@@ -2257,7 +2258,8 @@ export class Scene {
     const t = this.time, w = raid.world, p = raid.player, c = this.cam;
     this.world = w; this.by = 0;
     this.updateCamera(raid, input, dt, aspect);
-    const fx = this.px, fz = this.pz, nl = raid.nl, H = w.hasHeight;
+    // The night the frame is drawn at: raid.nl, or a scripted outdoor world's own (render/look.js).
+    const look = this.look = sceneLook(w, raid.nl, this.look), fx = this.px, fz = this.pz, nl = look.nl, H = w.hasHeight;
     // Height (doc 64 Package 8): each thing below is drawn over the floor it stands on.
     const pY = H ? this.sfy(p.x, p.z, p.fy) : 0, onFloor = (x, z) => { this.by = H ? this.gy(x, z) : 0; };
 
@@ -2620,17 +2622,17 @@ export class Scene {
     }
 
     this.extra.length = 0;
-    const dry = w.annex || w.hub;
+    const dry = look.dry;
     // Everything the night level changes on screen comes from one track (render/nightfall.js).
     const N = this.night = nightfall(nl, this.night);
     this.lampClock = nl;
     if (!dry) this.drawAmbience(w,t,fx,fz,N.streaks);
     const wetness = dry ? 0 : N.wetness;
-    this.frame.rainCount = dry ? 0 : Math.floor(N.rain*this.opts.rain);
-    const lightning=stormLight(t,this.opts.rain,this.opts.steady,dry);
+    this.frame.rainCount = dry ? 0 : Math.floor(N.rain*this.opts.rain*look.rain);
+    const lightning=stormLight(t,this.opts.rain*look.rain,this.opts.steady,dry);
 
     // -- globals --
-    const g = this.r.globals, annex = w.hub ? 2 : w.annex ? 1 : 0;   // 2: the Command Hub, roofed
+    const g = this.r.globals, annex = look.indoor;   // 1: the Annex; 2: the Command Hub, roofed
     g.set(c.vp, GO.viewProj);
     // Key light: the Lantern, high in the north. Shadows cover a square around the operator, or
     // round a free camera's focus when it names one: a cutscene's wide shot frames ground far
@@ -2658,9 +2660,9 @@ export class Scene {
     put4(GO.lightCol, N.lantern[0], N.lantern[1], N.lantern[2], lightning);
     put4(GO.skyGrade, N.grade[0], N.grade[1], N.grade[2], PANORAMA_TURN);
     put4(GO.zenith, N.zenith[0], N.zenith[1], N.zenith[2], N.glow);
-    put4(GO.night, N.stars, N.windows, N.haze, annex ? 0 : N.mist);
+    put4(GO.night, N.stars, N.windows, N.haze, annex ? 0 : N.mist * look.mist);
     // Lamps, signs and windows switch on along the track (lamps.js); indoors all are on.
-    put4(GO.lamps, annex ? 1e3 : nl, this.opts.steady ? 1 : 0, annex ? 1 : roomShare(nl), 0);
+    put4(GO.lamps, annex ? 1e3 : nl, this.opts.steady ? 1 : 0, annex ? 1 : roomShare(nl), look.skyline);
     const sf = raid.scanFx;
     if (sf && sf.t < 1.4) put4(GO.scan, sf.x, sf.z, Math.min(1, sf.t / 0.7) * SCAN_RANGE, clamp(1.4 - sf.t, 0, 1)); else g[GO.scan + 3] = 0;
 

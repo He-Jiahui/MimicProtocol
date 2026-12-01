@@ -251,12 +251,15 @@ test('startPrologue builds the raid from the helper on a lazily generated sheet,
 test('ambient sound reads the world look first, then the old Annex and nightfall rule', () => {
   assert.equal(ambientLevel(annex, 0.5), 0, 'the Annex is silent');
   assert.equal(ambientLevel(district, 0.5), 0.8, 'a district rises with nightfall');
-  assert.equal(ambientLevel(sheet, 0), 0.6, 'the sheet without a look profile reads as a district');
-  assert.equal(sheet.look, undefined, 'PR-O1 does not invent a look profile');
+  // PR-F2 (H2) gives the sheet its look profile: the bed is on at look.nl. PR-O1 invents none; the
+  // sheet without the profile still reads as a district.
+  assert.equal(ambientLevel(sheet, 0), 0.6 + 0.4 * 0.9, 'the sheet with its H2 profile: on, at look.nl');
+  assert.deepEqual({ ...sheet.look }, { nl: 0.9, rain: 0.4, mistMul: 2, ambient: true, skyline: 'north' }, 'the profile is PR-F2\'s');
   const looked = (look) => Object.assign(Object.create(sheet), { look });
   assert.equal(ambientLevel(looked({ ambient: 0.75 }), 0), 0.75);
   assert.equal(ambientLevel(looked({ ambient: true, nl: 0.9 }), 0), 0.6 + 0.4 * 0.9);
   assert.equal(ambientLevel(looked({ ambient: false }), 1), 0);
-  assert.equal(ambientLevel(prologue().world, 0), 0.6, 'a raid reads through its own overlay');
+  assert.equal(ambientLevel(looked(undefined), 0), 0.6, 'the sheet without a look profile reads as a district');
+  assert.equal(ambientLevel(prologue().world, 0), 0.6 + 0.4 * 0.9, 'a raid reads through its own overlay');
   assert.match(method('tick'), /this\.audio\.setAmbient\(ambientLevel\(raid\.world, raid\.nl\)\);/);
 });

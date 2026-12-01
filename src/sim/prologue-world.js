@@ -28,6 +28,7 @@ import { Rng } from '../core/rng.js';
 import { MAT, SUB, SURF, boxMM, cyl } from './emit.js';
 import { level, slope, marks } from './height.js';
 import { generateWorld } from './world.js';
+import { prologueLook } from './look-profile.js';
 
 export const PROLOGUE_SEED = 20261201;
 const SHEET_BLOCKS = 3;                   // 300 m a side
@@ -130,6 +131,7 @@ export function generatePrologue(seed = PROLOGUE_SEED, host = null) {
   const rng = new Rng(seed).fork('prologue');
   const S = w.size, G = w.grid;
   w.prologue = true;
+  w.look = prologueLook();   // outdoors at deep night, in light rain, the city to the north (H2, PR-F2)
   w.zone.fill(1);
   layHill(w);
 
