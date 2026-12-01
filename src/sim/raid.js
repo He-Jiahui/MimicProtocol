@@ -1,4 +1,5 @@
 import { startApproach, updateApproach, finishApproach } from './first-deployment.js';
+import { planMainline, beginMainline, updateMainline } from './mainline.js';
 import { initCabins, cabinOffer, setCabinPose, updateCabinPose } from './parked-cabin.js';
 // Raid simulation: fixed-step, renderer-free, seeded (doc 13, section 4).
 // HUD, audio and VFX read state and drain `events`; they never write here.
@@ -70,7 +71,7 @@ const HOLD_DIVE = 1.5, STEP_FIRE = 0.25, SNAP_LANE = 0.9;
 const NO_INPUT = { mx: 0, mz: 0, aimX: 0, aimZ: 0, m1: false, m2: false, dodge: false, ult: false, scan: false, interact: false, quick1: false };
 
 export class Raid {
-  constructor({ world, seed = 1, classId = 'rifleman', tier = 1, gear = null, tree = {}, training = null, mode = 'raid', clockScale = 1, firstBossKill = true, signature = null, script = null, pack = null, paidMeds = [], drone = null, warning = 1, sectors = null, orders = null, lair = true, clerk = null, deployId = null, lender = null, firstDeployment = false }) {
+  constructor({ world, seed = 1, classId = 'rifleman', tier = 1, gear = null, tree = {}, training = null, mode = 'raid', clockScale = 1, firstBossKill = true, signature = null, script = null, pack = null, paidMeds = [], drone = null, warning = 1, sectors = null, orders = null, lair = true, clerk = null, deployId = null, lender = null, firstDeployment = false, mainline = null }) {
     this.world = world.overlay();   // own grid: doors open in this raid only
     // Warning length (doc 64, Package 3): Normal 1.0, Longer 1.35, Longest 1.8.
     this.warnScale = warning;
@@ -135,7 +136,9 @@ export class Raid {
       reels: 0, braceUntil: 0, air: null, inv: [],
     };
     this.initPack(pack, paidMeds);
-    initOrders(this, firstDeployment ? null : this.pendingOrders);
+    // A mainline deployment (mainline.js) holds contracts, like the first deployment, until its handoff.
+    this.mainline = !firstDeployment && mainline ? planMainline(this, mainline) : null;
+    initOrders(this, firstDeployment || this.mainline ? null : this.pendingOrders);
     this.nest = initNest(this);
     updateOrderRoutes(this);
     initClerk(this, clerk);
@@ -180,9 +183,10 @@ export class Raid {
     this.computeField();
     if (mode === 'raid') {
       this.relay(controlHint('Relay: You are on the ground at the Shelter. Press C to scan. A pulse traces disguises. Finish one with aimed hits to expose it.', 'Relay: You are on the ground at the Shelter. Tap Scan. A pulse traces disguises. Finish one with aimed hits to expose it.'), 'lesson');
-      if (firstDeployment) startApproach(this); else this.relay(NEST_BRIEF);
+      if (firstDeployment) startApproach(this);
+      else { if (this.mainline) beginMainline(this); this.relay(NEST_BRIEF); }
       this.banner(message(DISTRICTS[world.preset]?.name || 'MERIDIAN SOUTH SECTOR'), world.pocket ? message('{pocket} / {ref} / sheltered insertion', { pocket: message(world.pocket.name), ref: world.refAt(this.player.x, this.player.z) }) : 'Dusk, 18:30. Curfew at 02:00.', ZONES[0].css);
-      if (!firstDeployment && world.dispatch) this.relay(message('Relay: For extraction clearance, hack the marked terminal in {ref} or finish a field contract.', { ref: world.refAt(world.dispatch.x, world.dispatch.z) }), 'clearance');
+      if (!firstDeployment) this.clearanceBrief();
     }
     if (script) script.start(this);
   }
@@ -267,11 +271,22 @@ export class Raid {
     this.sfx('zone');
   }
 
+  // While the first deployment or a mainline lesson runs, Command holds the district's other
+  // traffic: field jobs, the lair's fittings, the passage guard, the Clerk and burst calls.
+  get quiet() { return !!this.approach || !!this.mainline?.gating; }
+  clearanceBrief() {
+    const d = this.world.dispatch;
+    if (d && !this.extractUnlocked) this.relay(message('Relay: For extraction clearance, hack the marked terminal in {ref} or finish a field contract.', { ref: this.world.refAt(d.x, d.z) }), 'clearance');
+  }
+
   // ---- events ----
   emit(e) { this.events.push(e); }
   banner(title, sub = '', col = '#fff') { this.bannerAt = this.time; this.emit({ t: 'banner', title, sub, col }); }
   relay(text, key = null, valid = null) {
-    if (this.mode !== 'range' && (!this.approach || key === 'terminal')) this.emit({ t: 'relay', text, key, valid });
+    // A mainline lesson keeps the radio to its own lines (and the opening scan lesson); what is
+    // muted is dropped, not queued, so nothing bursts out at the handoff.
+    if (this.mode === 'range' || (this.approach && key !== 'terminal') || (this.mainline?.gating && key !== 'mainline' && key !== 'lesson')) return;
+    this.emit({ t: 'relay', text, key, valid });
   }
   toast(text, col = '#cfe', icon = '') { this.emit({ t: 'toast', text, col, icon }); }
   sfx(name, x, z) { this.emit({ t: 'sfx', name, x, z }); }
@@ -1533,7 +1548,7 @@ export class Raid {
     this.useSkills(dt, input);
     this.fieldT -= dt;
     if (this.fieldT <= 0) { this.fieldT = 0.2; this.computeField(); }
-    if (this.mode === 'raid' && !this.approach) this.updatePassage();
+    if (this.mode === 'raid' && !this.quiet) this.updatePassage();
     this.updateEnemies(dt);
     if ((this.hintT = (this.hintT ?? 1) - dt) <= 0) { this.hintT = 1; scanHint(this); }
     updateDoors(this, dt);
@@ -1551,14 +1566,20 @@ export class Raid {
       if (tm.t <= 0) { this.timers.splice(i, 1); tm.fn(); }
     }
     if (this.approach) updateApproach(this);
-    else { if (this.mode === 'raid') this.updateDirector(dt); updateComms(this, dt); }
+    else {
+      if (this.mode === 'raid') this.updateDirector(dt);
+      if (!this.mainline?.gating) updateComms(this, dt);
+    }
+    if (this.mainline) updateMainline(this, dt);
     this.updateInteract(dt, input);
     if (this.boss) updateBoss(this, dt);
     if (this.practice) this.practice.tick(this, dt);
     if (this.script) this.script.update(this, dt, input);
     if (!this.approach) {
-      updateJobs(this, dt); updateSpindles(this, dt);
-      updateEvents(this, dt); updateClerk(this, dt, input);
+      const quiet = this.quiet;
+      if (!quiet) { updateJobs(this, dt); updateSpindles(this, dt); }
+      updateEvents(this, dt);
+      if (!quiet) updateClerk(this, dt, input);
     }
     updateOrders(this, dt);
     updateRoute(this, dt);
@@ -2687,13 +2708,13 @@ export class Raid {
     const door = keep(doorInteract(this));
     if (door && door.dist < bd) { bd = door.dist; best = door; }
     // A job is worked from beside a van or a mast, so it reaches a little further than a drawer.
-    const fitting = !this.approach && keep(nestInteract(this));
+    const fitting = !this.quiet && keep(nestInteract(this));
     if (fitting && fitting.dist - 1 < bd) { bd = Math.max(0, fitting.dist - 1); best = fitting; }
-    const job = !this.approach && keep(jobInteract(this));
+    const job = !this.quiet && keep(jobInteract(this));
     if (job && job.dist - JOB_REACH < bd) { bd = Math.max(0, job.dist - JOB_REACH); best = job; }
     const ev = !this.approach && keep(eventInteract(this));
     if (ev && ev.dist - 0.6 < bd) { bd = Math.max(0, ev.dist - 0.6); best = ev; }
-    const clerk = !this.approach && clerkInteract(this);
+    const clerk = !this.quiet && clerkInteract(this);
     if (clerk && clerk.dist - 0.6 < bd) { bd = Math.max(0, clerk.dist - 0.6); best = clerk; }
     const node = keep(orderInteract(this));
     if (node && node.dist - 0.6 < bd) { bd = Math.max(0, node.dist - 0.6); best = node; }
@@ -3071,7 +3092,7 @@ export class Raid {
         if (this.approach) {
           finishApproach(this); initOrders(this, this.pendingOrders); revealJobs(this, null, true); break;
         }
-        revealJobs(this);   // the terminal also lists who is asking for help
+        if (!this.quiet) revealJobs(this);   // the terminal also lists who is asking for help (after a lesson's handoff)
         this.relay(revealed ? 'Relay: Terminal cracked. All extraction points are on your map. Contacts inbound.' : 'Relay: Intel secured. Contacts inbound.');
         this.spawnWave(rl.irange(3, 6), { near: it.poi });
         this.sfx('contract');
@@ -3258,6 +3279,7 @@ export class Raid {
       zmax: this.zmax, nl: this.nl, clock: this.clock, seconds: this.time, searched: this.searched,
       contracts: this.contracts.map((c) => ({ label: c.label, done: c.have >= c.need })),
       orders: done.orders, events: this.evts.done,
+      mainline: this.mainline ? { beat: this.mainline.beat.id, taught: this.mainline.taught, recognized: this.mainline.recognized } : null,
       // A Margin Clerk loan is settled by the profile once for this deployment, on any ending.
       deployId: this.deployId, loan: this.clerk && this.clerk.loan ? { ...this.clerk.loan } : null,
       clerk: this.clerk ? { on: this.clerk.on, shown: this.clerk.shown, log: this.clerk.log.slice() } : null,
@@ -3270,5 +3292,5 @@ export class Raid {
 // Convenience wrapper so tests and the game share one stepping contract.
 export function stepRaid(raid, dt, input) {
   raid.step(dt, input);
-  if (raid.mode === 'raid' && !raid.approach && !raid.over) raid.checkNests();
+  if (raid.mode === 'raid' && !raid.quiet && !raid.over) raid.checkNests();
 }

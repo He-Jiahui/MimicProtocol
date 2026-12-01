@@ -46,6 +46,20 @@ export const EVENT_TERMS = {
   debris: 'Stand clear of the impact, then stay by the core for 30 s. Lab Samples and a sealed Rare piece.',
   clerk: 'Sells for raid Credits only, then leaves. Ignoring it costs nothing.',
 };
+// A mainline lesson (mainline.js) is the same device with a lighter first attempt: fewer
+// answering, a smaller draw, no Hunted curse. Its terms say so before the operator commits.
+export const LESSON = { DROP_WAVE: 2, SIREN_WAVES: [3, 4, 5], STATIC_PRESS: 10, STATIC_BURST: 2, SPARED_CURSES: ['hunted'] };
+export const LESSON_TERMS = {
+  drop: 'Stand by the crate for 30 s; a light escort converges. Two medkits and one item of two.',
+  siren: 'Sound it and hold within 30 m through three short waves. The cache pays one item of three.',
+  static: 'The horde moves up 10 s and two answer at once. Choose one item of three.',
+  cursed: 'Take one of three curses until extraction (never Hunted). Two sealed pieces and a Prototype choice.',
+};
+export const termsOf = (e) => (e.lesson && LESSON_TERMS[e.kind]) || EVENT_TERMS[e.kind];
+const sirenWaves = (e) => e.lesson ? LESSON.SIREN_WAVES : EVENT.SIREN_WAVES;
+// While a mainline lesson runs, every other anchored device stands 'held': drawn dark, never
+// discovered, offered or routed to. The handoff puts back the state it had (mainline.js).
+export const heldBack = (e) => e.state === 'held';
 // Kinds that can stand indoors, on a storey of the exchange: none that needs a street to hold.
 export const INDOOR_KINDS = ['cursed', 'wager', 'reprinter', 'compactor', 'static'];
 // Zones each anchored kind may stand in, and how often it is picked.
@@ -129,7 +143,7 @@ export const eventsOf = (raid, kind) => (raid.evts ? raid.evts.list.filter((e) =
 // A broadcasting Margin Clerk (clerk.js) holds one of the two running slots while it is open.
 export const eventRunning = (e) => e.state === 'active' || e.state === 'falling' || e.state === 'landed' || e.state === 'open';
 export const needsEventSlot = e => e.kind === 'siren' || e.kind === 'greed';
-const gone = (e) => e.state === 'hidden' || e.state === 'done' || e.state === 'failed' || e.state === 'gone';
+const gone = (e) => e.state === 'hidden' || e.state === 'held' || e.state === 'done' || e.state === 'failed' || e.state === 'gone';
 const openClerk = (raid) => raid.evts && raid.evts.list.find((e) => e.kind === 'clerk' && e.state === 'open');
 export const activeEvents = (raid) => (raid.evts ? raid.evts.list.filter(eventRunning).length : 0);
 const room = (raid, want) => Math.max(0, Math.min(want, AUTO_CAP - raid.aliveHostile));
@@ -166,31 +180,38 @@ function finish(raid, e, text, ok = true) {
   raid.sfx(ok ? 'win' : 'lose');
 }
 
+// Something coming down near the operator, out in the district.
+function fall(raid, kind, extra = {}) {
+  const p = raid.player, s = raid.hiddenSpot(p.x, p.z, 26, 42), stall = openClerk(raid);
+  if (!s || dist(s.x, s.z, p.x, p.z) < 12 || raid.world.zoneAt(s.x, s.z) < 1) return null;
+  // The anchors' spacing holds for an open stall too.
+  if (stall && dist(s.x, s.z, stall.x, stall.z) < EVENT.APART) return null;
+  const e = add(raid, kind, s.x, s.z, { state: 'falling', waveT: 0, life: 0, ...extra });
+  raid.emit({ t: 'event', id: e.id, state: 'falling' });
+  return e;
+}
+// Command sends a crate: the ordinary drop below, or a mainline lesson's (mainline.js). The
+// banner is the crate's own; Relay's terms are muted while a lesson holds other traffic.
+export function callDrop(raid, extra = {}) {
+  const e = fall(raid, 'drop', extra);
+  if (!e) return null;
+  raid.banner('SUPPLY DROP', message('Command marked a crate at {ref}. It lands in {s} s.', { ref: raid.world.refAt(e.x, e.z), s: EVENT.DROP_FALL }), '#7fe9ff');
+  raid.relay(message('Relay: Supply crate inbound at {ref}. {terms}', { ref: raid.world.refAt(e.x, e.z), terms: message(termsOf(e)) }), 'drop', () => e.state === 'falling');
+  raid.sfx('banner');
+  return e;
+}
+
 // A Supply Drop once the operator is out in the district; a Debris Fall late, in the worst zones.
+// Neither comes while a mainline lesson holds other traffic.
 function timed(raid, E) {
   const zone = raid.zone, fight = raid.boss && raid.boss.active;
-  if (fight || activeEvents(raid) >= EVENT.MAX_ACTIVE) return;
-  const fall = (kind) => {
-    const p = raid.player, s = raid.hiddenSpot(p.x, p.z, 26, 42), stall = openClerk(raid);
-    if (!s || dist(s.x, s.z, p.x, p.z) < 12 || raid.world.zoneAt(s.x, s.z) < 1) return null;
-    // The anchors' spacing holds for an open stall too.
-    if (stall && dist(s.x, s.z, stall.x, stall.z) < EVENT.APART) return null;
-    const e = add(raid, kind, s.x, s.z, { state: 'falling', waveT: 0, life: 0 });
-    raid.emit({ t: 'event', id: e.id, state: 'falling' });
-    return e;
-  };
+  if (fight || raid.mainline?.gating || activeEvents(raid) >= EVENT.MAX_ACTIVE) return;
   if (!E.dropped && raid.pressT >= E.dropAt && zone >= 1 && zone <= 3) {
-    const e = fall('drop');
-    if (e) {
-      E.dropped = true;
-      raid.banner('SUPPLY DROP', message('Command marked a crate at {ref}. It lands in {s} s.', { ref: raid.world.refAt(e.x, e.z), s: EVENT.DROP_FALL }), '#7fe9ff');
-      raid.relay(message('Relay: Supply crate inbound at {ref}. {terms}', { ref: raid.world.refAt(e.x, e.z), terms: message(EVENT_TERMS.drop) }), 'drop', () => e.state === 'falling');
-      raid.sfx('banner');
-    }
+    if (callDrop(raid)) E.dropped = true;
   } else if (!E.fallen && raid.nl >= EVENT.DEBRIS_NL && zone >= EVENT.DEBRIS_ZONE) {
     if (E.debrisFrom === undefined) E.debrisFrom = raid.pressT;
     if (raid.pressT - E.debrisFrom < E.debrisAt) return;
-    const e = fall('debris');
+    const e = fall(raid, 'debris');
     if (e) {
       E.fallen = true;
       raid.banner('DEBRIS FALL', message('Something is coming down at {ref}. Impact in {s} s.', { ref: raid.world.refAt(e.x, e.z), s: EVENT.DEBRIS_FALL }), '#ff9230');
@@ -214,13 +235,13 @@ function sirenTick(raid, e, dt) {
   const p = raid.player, G = raid.groups[e.g];
   if (dist(p.x, p.z, e.x, e.z) > EVENT.SIREN_LEASH) { e.away += dt; if (e.away > EVENT.SIREN_AWAY) { finish(raid, e, 'left unanswered: the cache stays shut', false); return; } } else e.away = 0;
   e.nextT -= dt;
-  const waves = EVENT.SIREN_WAVES;
+  const waves = sirenWaves(e);
   if (e.wave < waves.length && (e.wave === 0 || G.alive <= 2 || e.nextT <= 0)) {
     const n = room(raid, waves[e.wave]);
     e.wave++; e.nextT = EVENT.SIREN_GAP;
     if (n > 0) raid.aliveHostile += raid.spawnWave(n, { near: e, rmin: 16, rmax: 26, group: e.g }).length;
     // Late in the night the last wave is led (doc 20).
-    if (e.wave === waves.length && raid.nl >= 0.5 && room(raid, 1)) {
+    if (e.wave === waves.length && !e.lesson && raid.nl >= 0.5 && room(raid, 1)) {
       const s = raid.hiddenSpot(e.x, e.z, 16, 26);
       raid.aliveHostile += raid.spawnPack(s.x, s.z, ['walker'], { state: 'hunt', group: e.g, elite: true }).length;
     }
@@ -256,7 +277,7 @@ function fallTick(raid, e, dt) {
     e.waveT -= dt;
     if (e.waveT <= 0) {
       e.waveT = drop ? EVENT.DROP_WAVE : EVENT.DEBRIS_WAVE;
-      const n = room(raid, drop ? 4 : 5);
+      const n = room(raid, drop ? (e.lesson ? LESSON.DROP_WAVE : 4) : 5);
       if (n > 0) raid.aliveHostile += raid.spawnWave(n, { near: e, rmin: 16, rmax: 26 }).length;
     }
   }
@@ -288,6 +309,12 @@ export function eventInteract(raid) {
   if (!E) return null;
   let best = null, bd = Infinity;
   for (const e of E.list) {
+    if (heldBack(e) && KINDS[e.kind] && present(raid.world, e)) {
+      // A held device answers, but only to say it is off until the lesson is done.
+      const d = dist(e.x, e.z, p.x, p.z);
+      if (d <= 2.6 && d < bd) { bd = d; best = { key: 'event' + e.id, type: 'event', ev: e, st: e, dist: d, need: 0.8, ok: false, label: 'Held offline by Command until the lesson is done', mode: 'confirm' }; }
+      continue;
+    }
     if (e.state !== 'known' || !KINDS[e.kind] || !present(raid.world, e)) continue;
     const d = dist(e.x, e.z, p.x, p.z);
     if (d > 2.6 || d >= bd) continue;
@@ -319,6 +346,7 @@ export function eventInteract(raid) {
 
 export function completeEventInteract(raid, it) {
   const e = it.ev, p = raid.player, rl = raid.rLoot;
+  if (heldBack(e)) return;
   const card = (name, desc, extra = {}) => ({ name, desc, ...extra });
   switch (e.kind) {
     case 'siren':
@@ -329,7 +357,7 @@ export function completeEventInteract(raid, it) {
       raid.sfx('boss');
       break;
     case 'cursed': {
-      const ids = rl.shuffle(CURSE_IDS.slice()).slice(0, 3);
+      const ids = rl.shuffle(CURSE_IDS.filter((id) => !(e.lesson && LESSON.SPARED_CURSES.includes(id)))).slice(0, 3);
       e.state = 'done'; raid.evts.done++;
       raid.offerChoice('CURSED CACHE: choose a curse', ids, (id) => {
         takeCurse(raid, id);
@@ -363,8 +391,8 @@ export function completeEventInteract(raid, it) {
     case 'compactor': compactStep(raid, e, null, 0); break;
     case 'static':
       e.state = 'done'; raid.evts.done++;
-      advancePressure(raid, EVENT.STATIC_PRESS);
-      raid.aliveHostile += raid.spawnWave(room(raid, EVENT.STATIC_BURST), { near: e, rmin: 10, rmax: 18 }).length;
+      advancePressure(raid, e.lesson ? LESSON.STATIC_PRESS : EVENT.STATIC_PRESS);
+      raid.aliveHostile += raid.spawnWave(room(raid, e.lesson ? LESSON.STATIC_BURST : EVENT.STATIC_BURST), { near: e, rmin: 10, rmax: 18 }).length;
       raid.offerChoice('STATIC SHRINE: choose one', pickItems(raid, 3, 1, e.zone), (id) => raid.giveItem(id));
       raid.emit({ t: 'event', id: e.id, state: 'done' });
       break;
@@ -438,9 +466,9 @@ export function eventLines(raid) {
   if (!raid.evts) return out;
   for (const e of raid.evts.list) {
     if (!eventRunning(e)) continue;
-    const o = { id: e.id, kind: e.kind, name: e.name, state: e.state, meter: e.progress, terms: [EVENT_TERMS[e.kind]], line: null };
+    const o = { id: e.id, kind: e.kind, name: e.name, state: e.state, meter: e.progress, terms: [termsOf(e)], line: null };
     if (e.kind === 'clerk') { o.line = message('{ref} · Leaves in {time} · raid Credits only', { ref: e.ref, time: clock(e.leaveAt - raid.time) }); o.meter = Math.max(0, (e.leaveAt - raid.time) / e.stay); o.deadline = true; }
-    else if (e.kind === 'siren') o.line = message('Wave {n}/{total} · {left} left', { n: e.wave, total: EVENT.SIREN_WAVES.length, left: Math.max(0, raid.groups[e.g].alive) });
+    else if (e.kind === 'siren') o.line = message('Wave {n}/{total} · {left} left', { n: e.wave, total: sirenWaves(e).length, left: Math.max(0, raid.groups[e.g].alive) });
     else if (e.kind === 'greed') { o.line = message('Wanted pack: {left} left', { left: Math.max(0, raid.groups[e.g].alive) }); o.meter = null; }
     else if (e.state === 'falling') o.line = message('Lands in {s} s at {ref}', { s: Math.ceil((e.kind === 'drop' ? EVENT.DROP_FALL : EVENT.DEBRIS_FALL) - e.t), ref: raid.world.refAt(e.x, e.z) });
     else if (e.kind === 'drop') o.line = message('Hold by the crate · recalled in {s} s', { s: Math.ceil(EVENT.DROP_LIFE - e.life) });

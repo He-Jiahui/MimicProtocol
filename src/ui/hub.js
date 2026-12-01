@@ -24,6 +24,7 @@ import {
   resolveLift, salePrice, repairItem,
   hubChecklist, hubReady, hubTutorialActive, syncHubTutorial, setTree, trainingState, trainPoint, resetTraining, deployment,
 } from '../sim/profile.js';
+import { setDeployMode } from '../sim/mainline-track.js';
 import {
   classLevel, operatorLevel, TREE_NODES, treeLastLevel, treeTake, treeRefund, treeSpent, branchSpent, treeBudget,
   APTITUDES, PRIMARY, TRAIN_LEVELS, trainingBase, trainingStats,
@@ -569,6 +570,7 @@ export function showStation(game, id, note = '') {
       case 'order': res = orderMed(p, id2, Number(i)); break;
       case 'unequip': res = unequipItem(p, uid); if (res.ok) game.audio.play('item'); break;
       case 'tier': res = setTier(p, Number(id2)); break;
+      case 'mode': res = setDeployMode(p, id2); break;
       case 'leg': res = setItinerary(p, id2, i || null); break;
       case 'accept': res = acceptContract(p, id2); if (res.ok) game.audio.play('item'); break;
       case 'abandon': res = abandonContract(p, id2); break;

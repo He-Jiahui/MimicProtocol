@@ -974,6 +974,7 @@ html:not(.touchUI) .mission :is(#questPanel, #links, #routeChip) { position: sta
 .tierCard .tierBars { display: grid; gap: 3px; }
 .tierCard.sel { border-color: var(--amber); box-shadow: inset 0 3px 0 var(--amber); background: #ffc23d10; }
 .tierCard.locked { opacity: .42; cursor: not-allowed; }
+.tierCards.modeCards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .clsPicks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .clsPick { display: grid; justify-items: center; gap: 3px; padding: 8px 4px; color: var(--cls); letter-spacing: .06em; }
 .clsPick .sig .art { width: 34px; height: 34px; } .clsPick b { font-size: 11px; } .clsPick small { font: 9.5px var(--mono); color: var(--dim); letter-spacing: 0; }

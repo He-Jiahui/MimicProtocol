@@ -4,12 +4,18 @@ import { jobLines } from '../sim/jobs.js';
 import { eventLines } from '../sim/events.js';
 import { fieldContractAt } from './map-links.js';
 import { commTarget, routeTargets } from '../sim/route.js';
+import { mainlineObjective } from '../sim/mainline.js';
+import { MAINLINE_TOTAL } from '../sim/mainline-track.js';
 
 export const inputHint = (hint, touch) => touch && hint?.touch ? t(hint.touch, hint.values) : t(hint);
 
 export function questSummary(raid, touch) {
   if (raid.practice) return {title:t('Practice range'), objective:rangeSummary(raid.practice), contracts:`${t('RUN ITEMS')}: ${rangeBonuses(raid.practice)}<br>${t('Menu: setup / refresh · Use the chest beside spawn')}`};
   if (raid.approach) return {title:t('First deployment'), objective:t(raid.approach.step === 'contact' ? 'Scan the street contact outside Shelter.' : 'Hack the marked terminal to clear an exit.'), contracts:''};
+  // A mainline lesson: the one current event, and that the rest of the district is held.
+  const ml = mainlineObjective(raid);
+  if (ml) return { title: t('MAINLINE {n}/{total}', { n: raid.mainline.index + 2, total: MAINLINE_TOTAL }),
+    objective: `<b>${t(ml.name)}</b><div class="prog">${t(ml.line)}</div>`, contracts: t('Held by Command until the lesson is done: other events, field jobs and burst calls.') };
   const o = raid.script?.objective?.();
   if (o) return { title: t('TRAINING {step}/{total}', { step: o.index + 1, total: o.total }),
     objective: `<b>${t(o.title)}</b><div class="prog">${inputHint(o.progress, touch)}</div>`, contracts: '' };
@@ -28,12 +34,20 @@ export function mapQuestHTML(raid, touch, sites = [...routeTargets(raid), ...[co
       : `<div class="questRow${done ? ' done' : ''}">${body}</div>`;
   };
   const heading = key => `<h4>${t(key)}</h4>`, sections = [];
+  const m = raid.mainline;
+  if (m?.gating) {
+    const { title, objective, contracts } = questSummary(raid, touch);
+    const site = m.step === 'lesson' && m.lesson && sites.find(s => s.key === `event:${m.lesson.id}`);
+    sections.push(`<h4>${title}</h4>`, objective);
+    if (site) sections.push(row(site.label, '', site));
+    sections.push(`<div class="questRow done"><small>${contracts}</small></div>`);
+  }
   if (raid.script?.objective?.()) {
     const { title, objective } = questSummary(raid, touch);
     const site = sites.find(s => s.kind === 'training' || (!raid.script.blockExtract && s.kind === 'extract'));
     sections.push(heading(title), objective);
     if (site) sections.push(row(site.label, '', site));
-  } else if (raid.contracts.length) {
+  } else if (raid.contracts.length && !m?.gating) {
     sections.push(heading('CONTRACTS'), ...raid.contracts.map(c => row(c.label,
       `${c.have}/${c.need}`, c.have < c.need && sites.find(s => fieldContractAt(raid, s) === c.id), c.have >= c.need)));
   }
@@ -45,7 +59,7 @@ export function mapQuestHTML(raid, touch, sites = [...routeTargets(raid), ...[co
     if (fitting && n < 3) sections.push(row(fitting.label, '', fitting));
     if (lair) sections.push(row(lair.label, t(n === 3 ? 'Seat the fittings: Threefold Return' : '{items}/3 fittings · {rays}/3 bearings', { items: n, rays: b }), lair));
   }
-  const missions = jobLines(raid);
+  const missions = raid.quiet ? [] : jobLines(raid);
   if (missions.length) sections.push(heading('Field jobs'), ...missions.map(j => row(j.name, t(j.line), sites.find(s => s.linkTo === `job:${j.id}`) || sites.find(s => s.key === `job:${j.id}`), j.state === 'done')));
   const running = new Map(eventLines(raid).map(e => [e.id, e.line]));
   const events = raid.evts?.list.filter(e => e.state === 'known' || running.has(e.id)) || [];

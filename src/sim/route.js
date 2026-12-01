@@ -126,7 +126,8 @@ export function routeTargets(raid) {
     if (st.seen || st.lead || raid.keys.has(d.id)) out.push(doorTarget(raid, d));
     if (!raid.keys.has(d.id) && st.lead && d.key >= 0) out.push(leadTarget(raid, d));
   }
-  out.push(...objectiveTargets(raid), ...jobTargets(raid), ...nestTargets(raid));
+  // A mainline lesson holds field jobs and the lair's fittings off the list until its handoff.
+  out.push(...objectiveTargets(raid), ...(raid.quiet ? [] : [...jobTargets(raid), ...nestTargets(raid)]));
   out.push(...eventTargets(raid));
   out.push(...orderTargets(raid));
   // The operator's own pins are ordinary targets: listed, cycled and followed like the rest.
