@@ -328,6 +328,16 @@ test('Latchcut snapshots the leap count, reads live momentum, permits revisits a
   target.dead=true; run(14); near(p.momentum,20,'a failed landing is free');
 });
 
+test('Shearwake reaches a dummy 4.5 m away but misses one 7 m away',()=>{
+  const {r,p,cast,dummy}=room('blade');
+  assert.equal(r.skillBuild.slots.r.params.radius,5.6);
+  const inner=dummy(p.x-2,p.z), expanded=dummy(p.x-4.5,p.z), outside=dummy(p.x-7,p.z);
+  cast('r');
+  assert.ok(inner.hp < inner.maxHp, 'the inner target still takes pulse damage');
+  assert.ok(expanded.hp < expanded.maxHp, 'the pulse reaches beyond the old radius');
+  assert.equal(outside.hp,outside.maxHp, 'the outer target stays unharmed');
+});
+
 test('Shearwake has ten beats, one income per hit pulse, independent Red Fray ticks, M1 and paid landing pulses',()=>{
   const {r,p,cast,dummy,run,aim}=room('blade'); const a=dummy(102), b=dummy(100,102); cast('r');
   assert.equal(p.cd.r,22); assert.equal(p.momentum,8);
