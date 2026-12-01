@@ -720,6 +720,15 @@ fn glyphs(uv: vec2f, seed: f32) -> f32 {
       let seam = min(step(0.97, fract(in.wpos.x / 3.0)) + step(0.97, fract(in.wpos.z / 3.0)), 1.0);
       albedo *= (0.42 + 0.25 * grime + 0.14 * vnoise(in.wpos.xz * 7.0)) * (1.0 - 0.3 * seam);
       rough = 0.78 - 0.2 * seam; porous = 0.8;
+      // The parapet's coping runs round the roof's edge: washed stone, and inside it the shadow
+      // line of the upstand. Kept a pixel wide at least, so it never shimmers from above.
+      let hs = in.size.xz * 0.5;
+      let rimD = min(hs.x - abs(in.lpos.x), hs.y - abs(in.lpos.z));
+      let pxw = max(dist * G.camFwd.w, 0.002);
+      let rim = 1.0 - smoothstep(0.26 - pxw, 0.26 + pxw, rimD);
+      let lip = (1.0 - rim) * (1.0 - smoothstep(0.26, 0.26 + max(0.22, pxw * 2.0), rimD));
+      albedo = mix(albedo * (1.0 - 0.55 * lip), vec3f(0.3, 0.29, 0.27) * (0.75 + 0.5 * grime), rim);
+      rough = mix(rough, 0.6, rim); porous = mix(porous, 0.5, rim);
     } else if (n.y < -0.5) {
       albedo *= 0.3;
       rough = 0.9;
@@ -778,6 +787,10 @@ fn glyphs(uv: vec2f, seed: f32) -> f32 {
       var sillY = -1.0e3;  // underside of the sill or fascia over the wall below
       var sillU = vec2f(-1.0e3, 1.0e3);
       let top = step(in.size.y * 0.5 - 0.75, in.lpos.y);   // parapet band at the top of the mass
+      let yTop = in.wpos.y - in.lpos.y + in.size.y * 0.5;  // height of the roof line
+      var sunk = false;    // a sunk panel of the parapet (an opening with no glass)
+      var housing = 0.0;   // the box over a rolled shutter
+      var guide = 0.0;     // a shutter's channels and bottom rail
       let litFrac = clamp(in.params.y * G.night.y, 0.0, 0.9);
       if (v < ch) {
         // Ground floor: shop windows set back between piers, over a granite plinth and under
@@ -791,9 +804,18 @@ fn glyphs(uv: vec2f, seed: f32) -> f32 {
         // geometry, laid by the frontage dressing.)
         sky = ledgeShade(lp, lit, -1.0e3, 1.0e3, 0.76 * ch, fascia, 0.03);
         sillY = 0.76 * ch;
+        if (open < 0.5) {
+          // A rolled shutter hangs from a steel box over the opening, under the fascia, and runs
+          // in channels down both jambs.
+          let hp = 0.13 * near;
+          let hb = ledge(lp, into, o0.x - 0.05, o1.x + 0.05, o1.y - 0.18, 0.755 * ch, hp);
+          if (rel.part == 0 && hb.part != 0) { rel = hb; housing = 1.0; }
+          sky *= ledgeShade(lp, lit, o0.x - 0.05, o1.x + 0.05, o1.y - 0.18, hp, 0.02);
+          sillY = o1.y - 0.18; sillU = vec2f(o0.x - 0.05, o1.x + 0.05);
+        }
         if (rel.part == 0) { rel = opening(lp, into, o0, o1, select(0.1, 0.22, open > 0.5) * near); }
         at = rel.at;
-        let onFascia = rel.part != 0 && rel.part < 4 && rel.at.y > 0.7 * ch && rel.at.y < ch - 0.01;
+        let onFascia = housing < 0.5 && rel.part != 0 && rel.part < 4 && rel.at.y > 0.7 * ch && rel.at.y < ch - 0.01;
         if (onFascia && rel.part == 1) {
           // Fascia: each shop gets its own board from the sign atlas, read where the ray meets
           // the board's face, so the lettering stands out from the wall.
@@ -832,7 +854,15 @@ fn glyphs(uv: vec2f, seed: f32) -> f32 {
           } else if (texOn) {
             albedo = detailSample(vec2f(cell.x * cw + at.x, -at.y), 2.5, ${detail.shutter}, dist) * 0.38; shop = 0.5;
           } else { albedo *= 0.4; shop = 0.5; }
-        } else if (rel.part != 0 && rel.part < 4) {
+          if (open < 0.5) {
+            // The channels the shutter runs in down both jambs, and its bottom rail with a lock.
+            let rail = 1.0 - smoothstep(0.045, 0.055, min(at.x - o0.x, o1.x - at.x));
+            let foot = 1.0 - smoothstep(0.06, 0.07, at.y - o0.y);
+            let lock = foot * (1.0 - smoothstep(0.05, 0.06, abs(at.x - 0.5 * (o0.x + o1.x))));
+            guide = max(rail, foot) * near;
+            albedo = mix(albedo, vec3f(0.07, 0.075, 0.08) * (0.8 + 0.4 * grime), guide) + vec3f(0.06, 0.055, 0.05) * lock * near;
+          }
+        } else if (rel.part != 0 && rel.part < 4 && housing < 0.5) {
           trim = 1.0;
         }
         // Rain gathers in the gutter of the fascia and drips down the piers.
@@ -854,7 +884,8 @@ fn glyphs(uv: vec2f, seed: f32) -> f32 {
         sillY = o0.y - sh;
         let sill = ledge(lp, into, sillU.x, sillU.y, sillY, o0.y, sp);
         if (sill.part != 0 && (rel.part == 0 || sill.z > rel.z)) { rel = sill; }
-        sky = ledgeShade(lp, lit, -1.0e3, 1.0e3, ch, proud, 0.02) * ledgeShade(lp, lit, sillU.x, sillU.y, sillY, sp, 0.02);
+        sky = ledgeShade(lp, lit, -1.0e3, 1.0e3, ch, proud, 0.02) * ledgeShade(lp, lit, sillU.x, sillU.y, sillY, sp, 0.02)
+          * ledgeShade(vec2f(lp.x, v), lit, -1.0e3, 1.0e3, yTop - 0.74, 0.12 * near, 0.02);
         if (rel.part == 0) { rel = opening(lp, into, o0, o1, deep); }
         at = rel.at;
         if (rel.part != 0 && rel.part < 4) { trim = 1.0; }
@@ -882,6 +913,27 @@ fn glyphs(uv: vec2f, seed: f32) -> f32 {
         let under = step(sillU.x + 0.04, lp.x) * step(lp.x, sillU.y - 0.04) * step(lp.y, sillY);
         let trail = smoothstep(0.45, 0.75, vnoise(vec2f(u * 4.3 + cell.x * 7.0, v * 0.35)));
         runoff = under * trail * (1.0 - smoothstep(0.0, 1.3, sillY - lp.y));
+      } else {
+        // Parapet: a cornice at the roof line, a sunk panel over each bay, and a stone coping
+        // over a drip that sheds the rain clear of the wall. Heights here are world metres.
+        let lq = vec2f(lp.x, v);
+        let cp = 0.12 * near;
+        let kp = 0.075 * near;
+        rel = ledge(lq, into, -1.0e3, 1.0e3, yTop - 0.2, yTop, kp);
+        let cornice = ledge(lq, into, -1.0e3, 1.0e3, yTop - 0.74, yTop - 0.57, cp);
+        if (cornice.part != 0 && (rel.part == 0 || cornice.z > rel.z)) { rel = cornice; }
+        sky = ledgeShade(lq, lit, -1.0e3, 1.0e3, yTop - 0.2, kp, 0.02);
+        sillY = yTop - 0.2;
+        if (rel.part == 0) {
+          o0 = vec2f(0.1 * cw, yTop - 0.5); o1 = vec2f(0.9 * cw, yTop - 0.28);
+          rel = opening(lq, into, o0, o1, 0.05 * near);
+          sunk = rel.part != 0;
+        }
+        at = rel.at;
+        if (rel.part != 0 && rel.part < 4) { trim = 1.0; }
+        // Drips from the coping's edge, and grime washed out of the panels' sills.
+        let trail = smoothstep(0.5, 0.8, vnoise(vec2f(u * 4.1 + cell.x * 3.0, v * 0.4)));
+        runoff = trail * step(lq.y, yTop - 0.2) * (1.0 - smoothstep(0.0, 0.5, yTop - 0.2 - lq.y)) * 0.7;
       }
       // Inside an opening the reveals take the wall's own finish and less of the sky; the
       // back plane holds a frame round the glass and its glazing bars.
@@ -892,7 +944,7 @@ fn glyphs(uv: vec2f, seed: f32) -> f32 {
         if (rel.part == 4) { nS = -T * sign(into.x); }
         else if (rel.part == 5) { nS = -Y; }
         else if (rel.part == 6) { nS = Y; }
-        else if (shop != 0.5) {
+        else if (shop != 0.5 && !sunk) {
           let fw = select(0.055, 0.07, v < ch);
           let ex = min(at.x - o0.x, o1.x - at.x);
           let ey = min(at.y - o0.y, o1.y - at.y);
@@ -972,7 +1024,7 @@ fn glyphs(uv: vec2f, seed: f32) -> f32 {
       } else { rough = 0.8; }
       // Broad weathering at two scales and the parapet band.
       let mottle = vnoise(vec2f(u * 0.08 + in.params.x, v * 0.06));
-      albedo = albedo * (0.75 + 0.5 * grime) * (0.88 + 0.24 * mottle) * (1.0 + 0.35 * top);
+      albedo = albedo * (0.75 + 0.5 * grime) * (0.88 + 0.24 * mottle) * (1.0 + 0.1 * top);
       if (trim > 0.5) {
         // Courses, sills and caps: a paler, finer stone than the wall. The top is washed to
         // shed the rain; the underside is in its own shade.
@@ -981,12 +1033,28 @@ fn glyphs(uv: vec2f, seed: f32) -> f32 {
         else if (rel.part == 3) { nS = -Y; albedo *= 0.6; }
         rough = mix(rough, 0.62, 0.6); porous = 0.6;
       }
+      if (top > 0.5 && v >= ch && trim > 0.5 && at.y > yTop - 0.2) {
+        // The coping is washed paler than the cornice and the wall by the rain it sheds.
+        albedo *= 1.3;
+      }
+      if (housing > 0.5) {
+        // The shutter box: painted steel with a seam along it, its top shedding the rain and a
+        // dark slot along its underside where the shutter comes out.
+        let seam = 1.0 - smoothstep(0.006, 0.012, abs(at.y - (o1.y + 0.02)));
+        albedo = vec3f(0.12, 0.125, 0.13) * (0.75 + 0.5 * grime) * (0.88 + 0.24 * vnoise(vec2f(u * 1.7, 4.0))) * (1.0 - 0.5 * seam * near);
+        if (rel.part == 2) { nS = normalize(Y + n * 0.25); }
+        else if (rel.part == 3) { nS = -Y; albedo *= 0.2; }
+        wallN = vec2f(0.0); rough = 0.42; metal = 0.55; porous = 0.0;
+      }
+      if (guide > 0.5) { wallN = vec2f(0.0); rough = 0.38; metal = 0.7; }
       if (rel.part == 0 && trim == 0.0) {
         // Black crust gathers just beneath each projecting course and sill, and pale lime and
         // dark damp streaks run down from it.
         let dropC = select(1.0e3, ch - lp.y, proud > 0.0);
         let dropS = select(1.0e3, sillY - lp.y, lp.y < sillY && lp.x > sillU.x && lp.x < sillU.y);
-        let drop = min(dropC, dropS);
+        // and under the parapet's cornice, on the top floor.
+        let dropP = select(select(1.0e3, yTop - 0.74 - v, v < yTop - 0.74), yTop - 0.2 - v, v < yTop - 0.2 && v > yTop - 0.57);
+        let drop = min(min(dropC, dropS), dropP);
         let st = vnoise(vec2f(u * 5.3 + cell.x * 3.0, v * 0.22));
         albedo *= 1.0 - 0.38 * exp(-drop * 9.0) * near;
         albedo = mix(albedo, albedo * 0.62, smoothstep(0.55, 0.8, st) * exp(-drop * 0.9));
@@ -1004,7 +1072,7 @@ fn glyphs(uv: vec2f, seed: f32) -> f32 {
       albedo = mix(albedo, frameCol * (0.85 + 0.3 * grime), frame * detail * (1.0 - step(0.9, shop)));
       albedo = mix(albedo, vec3f(0.014, 0.018, 0.026), w * detail * (1.0 - step(0.9, shop)));
       albedo *= hollow;
-      let inset = w > 0.5 || frame > 0.5 || rel.part >= 4;
+      let inset = w > 0.5 || frame > 0.5 || rel.part >= 4 || housing > 0.5;
       n = normalize(nS + select((T * wallN.x + Y * wallN.y) * 0.7, vec3f(0.0), inset && shop != 0.5));
       keyVis = mix(1.0, sky, near);
       keyLift = select(vec3f(0.0), (L0 + nWall) * 0.06, inset);
