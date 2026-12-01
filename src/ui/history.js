@@ -5,7 +5,7 @@
 import { icon } from './icons.js';
 import { CLASSES, DRONES, ZONES, tierNumeral } from '../sim/data.js';
 import { DISTRICTS } from '../sim/districts.js';
-import { t, upper } from '../i18n/index.js';
+import { itemName, t, upper } from '../i18n/index.js';
 import { districtSvg } from './district-map.js';
 
 const OUTCOME = { extracted: ['EXTRACTED', '#6fe08a'], curfew: ['CURFEW', '#ffc23d'], dead: ['KILLED IN ACTION', '#e0453f'] };
@@ -33,7 +33,7 @@ function entryDetail(h) {
     ${line('Raid level', `${h.level}`)}
     ${line('Carried value', `${h.value}`, '#ffc23d')}
     ${line('Cash change', cash(h.cash), h.cash >= 0 ? '#6fe08a' : '#e0453f')}
-    ${h.pack ? line('Field pack', `${t(h.pack)}${h.packStatus ? ` · ${t(h.packStatus)}` : ''}`) : ''}
+    ${h.pack ? line('Field pack', `${itemName({ kind: 'pack', name: h.pack })}${h.packStatus ? ` · ${t(h.packStatus)}` : ''}`) : ''}
     ${line('Insurance drone', D ? t(D.name) : t('none assigned'))}
     ${line(h.outcome === 'extracted' ? 'Cargo kept' : 'Cargo lost', h.outcome === 'extracted' ? `${h.kept}` : `${h.lost}${h.lifted ? ` · ${t('{count} lifted', { count: h.lifted })}` : ''}`)}
     ${line('Contracts done', `${h.contracts + h.ops}`)}

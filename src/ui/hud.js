@@ -178,7 +178,7 @@ export class Hud {
     const actions = { m2: ['m2', 'Skill'], s: ['dodge', 'Dodge'], r: ['ult', 'Ultimate'], scan: ['scan', 'Scan'] };
     bar.innerHTML = this.skillDefs.map((d) => `<div class="skill" data-slot="${d.slot}" data-tip="skill-${d.slot}"><span class="g">${icon(d.art)}</span><div class="cdm"></div><div class="cdt"></div><span class="k">${d.k}</span>${actions[d.slot] ? touchTarget(...actions[d.slot]) : ''}</div>`).join('')
       + `<div class="skill potion" data-tip="skill-med"><span class="g">${icon('medkit')}</span><div class="cdm"></div><div class="cdt" id="medCount"></div><span id="medQuality"></span><span class="k">1</span>${touchTarget('quick1', 'Medkit')}</div>`
-      + `<button id="navDrive" type="button" aria-pressed="false"><span class="keyDesktop">R · </span>${t('Nav autodrive')}<small id="navDriveState"></small></button>`;
+      + `<button id="navDrive" type="button" aria-pressed="false"><span class="keyDesktop">R · </span><span data-i18n="Nav autodrive">${t('Nav autodrive')}</span><small id="navDriveState"></small></button>`;
     $('navDrive').onclick = e => {
       if (!this.root.classList.contains('controlsBlocked')) toggleAutodrive(this.raid);
       e.currentTarget.blur();
@@ -239,6 +239,7 @@ export class Hud {
   refreshLanguage() {
     this.cache = {};
     this.stallKey = null;
+    if (!$('radioReader').hidden) this.renderRadioNotes();
     this.updateTouchLabels();
     this.buildSkillTips();
     this.updateMedSlot();
@@ -279,8 +280,12 @@ export class Hud {
     return e.key === 'terminal' ? this.raid.approach?.step === 'terminal' : e.key === 'clearance' ? !this.raid.extractUnlocked : true;
   }
   readRadio() {
+    $('radioReader').open = false;
+    this.renderRadioNotes();
+  }
+  renderRadioNotes() {
     const reader = $('radioReader'), lines = this.radioNotes.filter(e => this.radioValid(e));
-    reader.hidden = !lines.length; reader.open = false;
+    reader.hidden = !lines.length;
     reader.querySelector('div').textContent = lines.map(e => inputHint(e.text,this.touchMode)).join('\n');
   }
   updateBannerText(event) {
@@ -333,7 +338,7 @@ export class Hud {
         case 'wave': this.toast('#ff8a80', () => `${icon('warning')} ${t('Wave {wave}: {count} hostiles inbound', { wave: e.n, count: e.size })}`); break;
         case 'radar': this.radarCue = { id: e.id, x: e.x, z: e.z, ref: e.ref, at: performance.now() }; this.minimap.cue = this.radarCue; break;
         case 'stall': this.stallSel = 0; this.stallKey = null; break;
-        case 'route': if (!e.quiet) { const tg = e.target; this.toast('#4ff2d8', () => `${icon('link')} ${t(tg ? message('Route: {name}', { name: tg.label }) : 'Route cleared')}`); } break;
+        case 'route': if (!e.quiet) { const tg = e.target; this.toast('#4ff2d8', () => `${icon('link')} ${tg ? t('Route: {name}', { name: t(tg.label) }) : t('Route cleared')}`); } break;
         default: break;
       }
     }

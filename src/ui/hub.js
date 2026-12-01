@@ -119,7 +119,7 @@ export function showTitle(game) {
       <button data-act="range">${t('Practice range')}</button>
       <button data-act="settings">${t('SETTINGS')}</button>
     </div>
-    <div class="foot"><span class="touchOnly">Left stick to move · Right stick to aim and fire · Menu for camera, map and bag</span><span class="keyDesktop">${t('WASD move · mouse aim · LMB / RMB / Shift / R skills · C scan · E interact · V camera')}</span></div>
+    <div class="foot"><span class="touchOnly">${t('Left stick to move · Right stick to aim and fire · Menu for camera, map and bag')}</span><span class="keyDesktop">${t('WASD move · mouse aim · LMB / RMB / Shift / R skills · C scan · E interact · V camera')}</span></div>
   </div>`;
   screen().onclick = (e) => {
     const act = e.target.closest('[data-act]')?.dataset.act;
@@ -907,8 +907,8 @@ export function showDebrief(game, d) {
       ${line('Level / run items', `${d.level} / ${d.items}`)}
       ${line('Carried value', `${d.value}`, '#ffc23d')}
       ${win ? line(`${t('Extraction Bonus')}  V x (0.05 x ${d.zmax} + 0.25 x ${d.nl.toFixed(2)})`, `+${d.bonus}¤`, '#6fe08a') : ending(d, line)}
-      ${d.packName ? line(d.packStatus, t(d.packName)) : ''}
-      ${d.abandonedPack ? line('Starting pack left behind', t(d.abandonedPack), '#e0453f') : ''}
+      ${d.packName ? line(d.packStatus, itemName({ kind: 'pack', name: d.packName })) : ''}
+      ${d.abandonedPack ? line('Starting pack left behind', itemName({ kind: 'pack', name: d.abandonedPack }), '#e0453f') : ''}
       ${win ? line('Cargo kept', d.kept) : ''}
       ${win ? line(t('Raid Credits converted ({pct}%)', { pct: CREDIT_CASH * 100 }), `${d.credits} → +${d.creditCash}¤`, '#6fe08a') : ''}
       ${d.contracts.map((c) => line(t('Contract: {name}', { name: t(c.label) }), t(c.done ? (win ? 'paid' : 'forfeit') : 'not done'), c.done && win ? '#6fe08a' : '#98adb3')).join('')}
