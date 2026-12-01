@@ -1,6 +1,6 @@
 import { commTarget, routeTargets, setRoute, placePin } from '../sim/route.js';
 import { landmarkTargets } from '../sim/landmarks.js';
-import { markerVisible } from './map-filters.js';
+import { siteVisible } from './map-filters.js';
 import { markerStyle, drawSymbol } from './map-symbols.js';
 import { siteTimers } from './site-timers.js';
 import { visibleLinks, linkColors } from './map-links.js';
@@ -47,59 +47,33 @@ function place(m, placed, size, full) {
 }
 const segment = (ctx, x, y, a, b) => { ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(a, b); ctx.stroke(); };
 const siteUnit = (full, scale) => (full ? Math.max(1, scale * 0.87) : Math.max(0.8, scale * 0.62));
-// The base-map markers, drawn where they stand under the route line and the actionable pins.
-// A named place keeps its name beside it on the full map; a tower's storey count is written
-// under its mark on both maps, and follows the climb while the operator is inside.
-export function drawLandmarks(ctx, raid, X, Z, size, full, scale, hidden) {
+// Landmarks at the same entrance get separate hits, with stems back to their world positions.
+export function drawLandmarks(ctx, raid, X, Z, size, full, scale, hidden, playerSize) {
   const unit = siteUnit(full, scale), out = [];
+  const placed = [{ px: X(raid.player.x), py: Z(raid.player.z), radius: playerSize }];
   ctx.save();
   for (const site of landmarkTargets(raid)) {
-    if (!markerVisible(site.kind, hidden)) continue;
+    if (!siteVisible(site, hidden, raid)) continue;
     const px = X(site.mx ?? site.x), py = Z(site.mz ?? site.z), tower = site.kind === 'tower', k = tower ? 0.8 : site.kind === 'lift' ? 0.72 : 0.95;
     const m = { ...site, ...markerStyle(raid, site), unit: unit * k, radius: unit * (tower ? 9 : site.kind === 'lift' ? 5 : 6.5), px, py, x0: px, y0: py };
-    if (!full && Math.hypot(px - size / 2, py - size / 2) > size / 2 + m.radius) continue;
-    if (tower) m.py = py - 4 * unit;
-    drawSymbol(ctx, m);
-    m.py = py;
-    if (tower) {
-      const text = t(site.count);
-      ctx.font = `700 ${Math.round(10 * unit)}px ui-monospace, monospace`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      const tw = ctx.measureText(text).width + 6 * unit, ty = py + 7 * unit;
-      ctx.fillStyle = '#071116d9'; ctx.fillRect(px - tw / 2, ty - 6 * unit, tw, 12 * unit);
-      ctx.fillStyle = m.color; ctx.fillText(text, px, ty + 0.5);
+    if (!onMap(m, size, full)) continue;
+    place(m, placed, size, full); placed.push(m);
+    if (m.px !== px || m.py !== py) {
+      ctx.strokeStyle = '#b8c7cd'; ctx.lineWidth = unit;
+      segment(ctx, px, py, m.px, m.py);
     }
-    out.push(m);
+    drawSymbol(ctx, m); out.push(m);
   }
-  if (full) nameLandmarks(ctx, out, size);
   ctx.restore();
   return out;
 }
-// Names on the full map: each place once, beside its mark on the first side with room. A
-// name that would run over another mark or name is left to the hover label.
-function nameLandmarks(ctx, marks, size) {
-  const taken = marks.map((m) => [m.px - m.radius, m.py - m.radius, m.px + m.radius, m.py + m.radius]), named = new Set(), h = 12;
-  ctx.font = '11px ui-monospace, monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
-  for (const m of marks) {
-    // A tower is named at its street door, a station at one of its mouths.
-    if (!m.name || m.kind === 'tower' || named.has(m.name)) continue;
-    const text = t(m.name), w = ctx.measureText(text).width, r = m.radius;
-    const spot = [[m.px + r + 2, m.py - h / 2], [m.px - r - 2 - w, m.py - h / 2], [m.px - w / 2, m.py + r + 1], [m.px - w / 2, m.py - r - 1 - h]]
-      .find(([x, y]) => x >= 1 && y >= 1 && x + w <= size - 1 && y + h <= size - 1 && taken.every((q) => x + w <= q[0] || x >= q[2] || y + h <= q[1] || y >= q[3]));
-    if (!spot) continue;
-    named.add(m.name); taken.push([spot[0], spot[1], spot[0] + w, spot[1] + h]);
-    ctx.strokeStyle = '#081219'; ctx.lineWidth = 3; ctx.strokeText(text, spot[0], spot[1] + h / 2);
-    ctx.fillStyle = '#e6d6ff'; ctx.fillText(text, spot[0], spot[1] + h / 2);
-  }
+function onMap(m, size, full) {
+  return full ? m.px >= 0 && m.py >= 0 && m.px <= size && m.py <= size
+    : Math.hypot(m.px - size / 2, m.py - size / 2) < size / 2 + m.radius;
 }
-// Place each caption on its dash, trying other points along the segment before
-// accepting a collision. Clip the candidate interval to the radar as well: a
-// link entering the scope can be read even when its midpoint is off screen.
-function drawLinkLines(ctx, links, unit, size, full, placed) {
-  const labels = [], taken = placed.map(m => [m.px, m.py, m.radius, m.radius]);
-  const overlaps = (x, y, w, h) => taken.reduce((n, [cx, cy, cw, ch]) =>
-    n + Math.max(0, Math.min(w, cw, (w + cw - Math.abs(x - cx)) / 2)) * Math.max(0, Math.min(h, ch, (h + ch - Math.abs(y - cy)) / 2)), 0);
-  ctx.font = `600 ${Math.max(9, Math.round(10 * unit))}px system-ui, sans-serif`;
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+
+// Keep the meaning of a dash with its endpoints for inspection on either map.
+function drawLinkLines(ctx, links, unit) {
   for (const [a, b, label, kind] of links) {
     const dx = b.px - a.px, dy = b.py - a.py, len = Math.hypot(dx, dy);
     if (!len) continue;
@@ -112,36 +86,22 @@ function drawLinkLines(ctx, links, unit, size, full, placed) {
       ctx.beginPath(); ctx.moveTo(a.px, a.py); ctx.lineTo(x + dx * k, y + dy * k);
       ctx.lineTo(x + dx * (1 - k), y + dy * (1 - k)); ctx.lineTo(b.px, b.py); ctx.stroke();
     }
-    const text = t(label), w = ctx.measureText(text).width + 6 * unit, h = 13 * unit;
-    let lo = k, hi = 1 - k;
-    for (const [start, d, inset] of [[x, dx, w / 2], [y, dy, h / 2]]) {
-      if (!d) { if (start < inset || start > size - inset) hi = -1; continue; }
-      const l = (inset - start) / d, r = (size - inset - start) / d;
-      lo = Math.max(lo, Math.min(l, r)); hi = Math.min(hi, Math.max(l, r));
-    }
-    // Short edge beside a border: anchor the caption to that edge inside the frame.
-    if (full && lo > hi) lo = hi = 0.5;
-    let best, score = Infinity;
-    if (lo <= hi) for (const f of [0.5, 0.35, 0.65, 0.2, 0.8, 0.05, 0.95]) {
-      const at = lo + f * (hi - lo), cx = Math.max(w / 2, Math.min(size - w / 2, x + dx * at)), cy = Math.max(h / 2, Math.min(size - h / 2, y + dy * at));
-      if (!full && Math.hypot(Math.abs(cx - size / 2) + w / 2, Math.abs(cy - size / 2) + h / 2) > size / 2) continue;
-      const cost = overlaps(cx, cy, w / 2, h / 2);
-      if (cost < score) { best = { text, x: cx, y: cy, w, h, color }; score = cost; }
-      if (!cost) break;
-    }
-    if (best) { labels.push(best); taken.push([best.x, best.y, w / 2, h / 2]); }
+    for (const end of [a, b]) (end.linkLabels ??= new Set()).add(label);
   }
   ctx.setLineDash([]);
-  return labels;
 }
-// reserved: base-map marks a pin should not cover (a tower's storey count).
+
+export function markerText(site) {
+  return site ? [t(site.label), ...Array.from(site.linkLabels || [], label => t(label))].join(' · ') : '';
+}
+// Reserve space around the player and visible landmarks.
 export function drawSites(ctx, raid, X, Z, size, full, scale, playerSize, reserved = [], hidden, drawRoutes, focusKey) {
   const unit = siteUnit(full, scale);
-  const marks = knownSites(raid).filter((site) => !site.base && markerVisible(site.kind, hidden)).map((site) => {
+  const marks = knownSites(raid).filter((site) => !site.base && siteVisible(site, hidden, raid)).map((site) => {
     const clocks = siteTimers(raid, site.kind, site.id), x0 = X(site.x), y0 = Z(site.z);
     return { ...site, ...markerStyle(raid, site), clocks, unit, radius: unit * (clocks.length ? 10 + (clocks.length - 1) * 4 + 1.5 : 8), px: x0, py: y0, x0, y0 };
   });
-  const visible = marks.filter((m) => full || Math.hypot(m.px - size / 2, m.py - size / 2) < size / 2 + m.radius);
+  const visible = marks.filter((m) => onMap(m, size, full));
   const placed = [{ px: X(raid.player.x), py: Z(raid.player.z), radius: playerSize }, ...reserved];
   // Give time-critical sites first choice of space; reserve the operator's arrow throughout.
   visible.sort((a, b) => b.clocks.length - a.clocks.length);
@@ -150,12 +110,8 @@ export function drawSites(ctx, raid, X, Z, size, full, scale, playerSize, reserv
   ctx.strokeStyle = '#b8c7cd'; ctx.lineWidth = unit;
   for (const m of visible) if (m.x0 !== m.px || m.y0 !== m.py) segment(ctx, m.x0, m.y0, m.px, m.py);
   const links = hidden?.has('links') ? [] : visibleLinks(raid, marks, placed[0]);
-  const labels = drawLinkLines(ctx, focusKey ? links.filter(([a, b]) => a.key === focusKey || b.key === focusKey) : links, unit, size, full, placed);
+  drawLinkLines(ctx, focusKey ? links.filter(([a, b]) => a.key === focusKey || b.key === focusKey) : links, unit);
   drawRoutes?.();
-  for (const { text, x, y, w, h, color } of labels) {
-    ctx.fillStyle = '#09151def'; ctx.fillRect(x - w / 2, y - h / 2, w, h);
-    ctx.fillStyle = color; ctx.fillText(text, x, y);
-  }
   for (const m of visible) m.clocks.forEach((clock, i) => {
     const radius = (10 + i * 4) * unit;
     for (const [fraction, width, color] of [[1, 3.7, '#0c1a22'], [1, 1.6, '#51646c'], [clock.fraction, 2.3, clock.color]]) {

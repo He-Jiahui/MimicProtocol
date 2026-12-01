@@ -309,7 +309,7 @@ test('opening the map lists exactly the held Relay contracts and each selection 
   const previous = globalThis.document;
   globalThis.document = { getElementById: get };
   context.after(() => { if (previous) globalThis.document = previous; else delete globalThis.document; });
-  const hud = Object.assign(Object.create(Hud.prototype), { raid, cache: {}, minimap: { hover: {}, hiddenMarkers: new Set(), drawFull() {} } });
+  const hud = Object.assign(Object.create(Hud.prototype), { raid, cache: {}, syncMapZoom() {}, minimap: { hiddenMarkers: new Set(), drawFull() {} } });
   hud.toggleMap();
   const rows = get('mapOrders').innerHTML.match(/<button\b[^>]*>.*?<\/button>/g);
   assert.equal(rows.length, 4);

@@ -2,14 +2,15 @@
 // the canal and building footprints are all visible. The zone field is known from
 // the start (Command satellite data) and tints the map (doc 17).
 
+import { message } from '../i18n/index.js';
 import { drawScope } from './scan-display.js';
 import { COMM_COLOR } from '../sim/comms.js';
-import { markerVisible } from './map-filters.js';
+import { MapView } from './map-view.js';
+import { defaultHiddenMarkers, markerVisible, siteVisible } from './map-filters.js';
 import { drawSites, drawLandmarks } from './map-sites.js';
 import { CLASSES, ZONES } from '../sim/data.js';
 import { clamp } from '../core/math.js';
 
-let RES = 4; // metres per map pixel (1 on a small map)
 const CUE_MS = 1600;   // the Margin Clerk's one radar pulse
 const stillMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 // Door ticks follow the state lights in the world (scene.js DOOR_COL).
@@ -20,9 +21,10 @@ function hex(css) { const n = parseInt(css.slice(1), 16); return [(n >> 16) & 25
 export class Minimap {
   constructor(world) {
     this.world = world;
-    this.hiddenMarkers = new Set();
-    this.fullSites = []; this.miniSites = []; this.hover = {};
-    RES = world.size <= 800 ? 1 : 4;
+    this.hiddenMarkers = defaultHiddenMarkers();
+    this.view = new MapView(world.size);
+    this.fullSites = []; this.miniSites = [];
+    const RES = world.size <= 800 ? 1 : 4;
     this.res = RES;
     const S = world.size, N = Math.ceil(S / RES), c = this.img = document.createElement('canvas');
     c.width = c.height = N;
@@ -115,10 +117,11 @@ export class Minimap {
     const X = (x) => (x - ox) * scale, Z = (z) => (z - oz) * scale;
     const dot = (x, z, r, col) => { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(X(x), Z(z), r, 0, 6.283); ctx.fill(); };
     // Stairs: three short treads across the way up; drops: an amber wedge toward the fall.
-    const inView = (x, z) => full || (Math.abs(X(x) - size / 2) <= size / 2 && Math.abs(Z(z) - size / 2) <= size / 2);
+    const inView = (x, z) => (Math.abs(X(x) - size / 2) <= size / 2 && Math.abs(Z(z) - size / 2) <= size / 2);
     const tread = Math.max(1.6, scale * 1.3);
     ctx.strokeStyle = '#d8f0ff'; ctx.lineWidth = 1;
-    for (const st of this.stairs) {
+    const terrain = markerVisible('terrain', this.hiddenMarkers);
+    if (terrain) for (const st of this.stairs) {
       if (!inView(st.x, st.z)) continue;
       const a = X(st.x), b = Z(st.z), px = -st.dz * tread, pz = st.dx * tread;
       ctx.beginPath();
@@ -126,21 +129,21 @@ export class Minimap {
       ctx.stroke();
     }
     // A window broken in this raid is a drop too (doc 32): its sill points out of the wall.
-    const broken = raid.windows ? (w.windows || []).filter((win, i) => raid.windows[i] && raid.windows[i].broken).map((win) => ({ x: win.x, z: win.z, dx: win.nx, dz: win.nz })) : [];
-    for (const dr of broken.length ? this.drops.concat(broken) : this.drops) {
+    const broken = terrain && raid.windows ? (w.windows || []).filter((win, i) => raid.windows[i] && raid.windows[i].broken).map((win) => ({ x: win.x, z: win.z, dx: win.nx, dz: win.nz })) : [];
+    if (terrain) for (const dr of broken.length ? this.drops.concat(broken) : this.drops) {
       if (!inView(dr.x, dr.z)) continue;
       const a = X(dr.x), b = Z(dr.z), r = Math.max(2.2, scale * 1.4);
       ctx.fillStyle = '#ffa030'; ctx.beginPath();
       ctx.moveTo(a + dr.dx * r * 1.4, b + dr.dz * r * 1.4); ctx.lineTo(a - dr.dz * r, b + dr.dx * r); ctx.lineTo(a + dr.dz * r, b - dr.dx * r); ctx.fill();
     }
     // Doors the operator has seen: a tick across the doorway in the colour of its state.
-    if (raid.doors) {
+    if (raid.doors && markerVisible('door', this.hiddenMarkers)) {
       const half = Math.max(1.6, scale * 1.2);
       for (const d of w.doors) {
         const st = raid.doors[d.id];
-        if (!st.seen || (st.state === 'locked' && !markerVisible('door', this.hiddenMarkers))) continue;
+        if (!st.seen) continue;
         const a = X(d.x), b = Z(d.z);
-        if (!full && (Math.abs(a - size / 2) > size / 2 || Math.abs(b - size / 2) > size / 2)) continue;
+        if (!inView(d.x, d.z)) continue;
         const ex = d.horiz ? half : 0, ez = d.horiz ? 0 : half;
         for (const [lw, col] of [[4, '#000'], [2, DOOR_CSS[st.state === 'locked' && raid.keys.has(d.id) ? 'keyed' : st.state]]]) {
           ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(a - ex, b - ez); ctx.lineTo(a + ex, b + ez); ctx.stroke();
@@ -150,9 +153,10 @@ export class Minimap {
     // Landmarks remain part of the base map; actionable pins are drawn above the route.
     // Named places, ways underground, lifts and tower storey counts (sim/landmarks.js).
     const pixelScale = size / (ctx.canvas?.clientWidth || size);
-    const base = drawLandmarks(ctx, raid, X, Z, size, full, pixelScale, this.hiddenMarkers);
+    const s = Math.max(full ? 7 : 6, pixelScale * (full ? 5.5 : 4.5));
+    const base = drawLandmarks(ctx, raid, X, Z, size, full, pixelScale, this.hiddenMarkers, s);
     if (!full) {
-      for (const e of raid.enemies) {
+      if (markerVisible('contacts', this.hiddenMarkers)) for (const e of raid.enemies) {
         if (e.dead) continue;
         const hostile = e.state === 'hunt' || e.state === 'revealing' || e.state === 'boss';
         // A Shrike on the wing or on its roost is a ring: over the street, not in it.
@@ -161,10 +165,9 @@ export class Minimap {
         else if (e.outlineT > 0 && e.isMimic) dot(e.x, e.z, 2.4, '#ff2e9a');
         else if (e.humanT > 0) dot(e.x, e.z, 1.8, '#9fb2c2');
       }
-      for (const k of raid.pickups) if (k.kind !== 'xp') dot(k.x, k.z, 2, '#fff');
+      if (markerVisible('pickups', this.hiddenMarkers)) for (const k of raid.pickups) if (k.kind !== 'xp') dot(k.x, k.z, 2, '#fff');
     }
-    const s = Math.max(full ? 7 : 6, pixelScale * (full ? 5.5 : 4.5));
-    const sites = drawSites(ctx, raid, X, Z, size, full, pixelScale, s, base.filter((m) => m.kind === 'tower'), this.hiddenMarkers,
+    const sites = drawSites(ctx, raid, X, Z, size, full, pixelScale, s, base, this.hiddenMarkers,
       () => this.drawRoutes(ctx, raid, X, Z, full), full && this.focusLinks && raid.route?.target?.key);
     // Everything a pointer can land on, for the hover label and the click.
     this[full ? 'fullSites' : 'miniSites'] = sites.concat(base);
@@ -194,9 +197,9 @@ export class Minimap {
       ctx.stroke(); ctx.restore();
     });
     // The followed route, whole: teal on the way, amber with a cross where it stops at a blocker.
-    const drawWalk = (rr, kind) => {
+    const drawWalk = (rr, target) => {
       if (!rr || rr.path.length < 2) return;
-      if (kind && !markerVisible(kind, this.hiddenMarkers)) return;
+      if (target && !siteVisible(target, this.hiddenMarkers, raid)) return;
       ctx.save(); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
       const col = rr.ok ? '#4ff2d8' : '#ffa040', end = rr.path[rr.path.length - 1];
       for (const [lw, c] of [[full ? 5 : 4, 'rgba(0,0,0,0.7)'], [full ? 2.5 : 2, col]]) {
@@ -207,8 +210,8 @@ export class Minimap {
       }
       ctx.restore();
     };
-    for (const guide of raid.route?.orders?.values() || []) drawWalk(guide.result, guide.target?.kind);
-    drawWalk(raid.route?.result, raid.route?.target?.kind);
+    for (const guide of raid.route?.orders?.values() || []) drawWalk(guide.result, guide.target);
+    drawWalk(raid.route?.result, raid.route?.target);
     // Dashes leave both colors visible where the Command walk shares the followed route.
     const comm = raid.comms?.guide?.result;
     if (markerVisible('comm', this.hiddenMarkers) && comm?.ok && !comm.parked && !comm.arrived) {
@@ -224,20 +227,21 @@ export class Minimap {
     ctx.fillStyle = '#05070a';
     ctx.fillRect(0, 0, size, size);
     ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(this.img, ox / RES, oz / RES, radius * 2 / RES, radius * 2 / RES, 0, 0, size, size);
+    ctx.drawImage(this.img, ox / this.res, oz / this.res, radius * 2 / this.res, radius * 2 / this.res, 0, 0, size, size);
     if (signalFx) drawScope(ctx, size, raid, scale);
     this.marks(ctx, raid, scale, ox, oz, size, false);
     this.drawCue(ctx, size, raid, radius, scale, ox, oz);
   }
   // One radar cue when a Margin Clerk goes on air: in range, a pulse on its triangle; out of
-  // range, one flash of the rim on its bearing with the block reference. Nothing stays behind.
+  // range, one flash of the rim on its bearing toward the site. Nothing stays behind.
   drawCue(ctx, size, raid, radius, scale, ox, oz) {
     const c = this.cue;
     if (!c) return;
     const e = raid.evts && raid.evts.list[c.id], k = (performance.now() - c.at) / CUE_MS;
     if (k >= 1 || !e || e.state !== 'open') { this.cue = null; return; }
+    if (!markerVisible('event', this.hiddenMarkers)) return;
     const p = raid.player, still = stillMotion(), col = '#e9c46a';
-    const inside = Math.abs(c.x - p.x) <= radius && Math.abs(c.z - p.z) <= radius;
+    const inside = Math.hypot(c.x - p.x, c.z - p.z) <= radius;
     ctx.save();
     ctx.strokeStyle = col; ctx.globalAlpha = still ? 0.9 : 1 - k;
     if (inside) {
@@ -245,27 +249,22 @@ export class Minimap {
     } else {
       const ang = Math.atan2(c.z - p.z, c.x - p.x), R = size / 2 - 3;
       ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(size / 2, size / 2, R, ang - 0.32, ang + 0.32); ctx.stroke();
-      ctx.globalAlpha = 1; ctx.font = '700 11px ui-monospace, monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      const tx = size / 2 + Math.cos(ang) * (R - 16), tz = size / 2 + Math.sin(ang) * (R - 16);
-      ctx.fillStyle = '#05070acc'; ctx.fillRect(tx - 14, tz - 8, 28, 16); ctx.fillStyle = col; ctx.fillText(c.ref, tx, tz);
+      this.miniSites.push({ key: `bearing:${c.id}`, base: true, px: size / 2 + Math.cos(ang) * R,
+        py: size / 2 + Math.sin(ang) * R, radius: 9, label: message('{name}, {ref}', { name: message(e.name), ref: c.ref }) });
     }
     ctx.restore();
   }
 
   drawFull(ctx, size, raid) {
-    const scale = size / this.world.size;
+    const { x, z, span } = this.view, scale = size / span;
     ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(this.img, 0, 0, size, size);
-    // Survey coordinates are static world references; danger colours and POIs stay live.
-    ctx.save(); ctx.font = '10px ui-monospace, monospace'; ctx.fillStyle = '#b1d0d6';
-    const spacing = 100 * scale;
-    for (let z = 0; z < this.world.n; z++) for (let x = 0; x < this.world.n; x++) {
-      const left = x * spacing, top = z * spacing;
-      ctx.fillStyle = '#91bbc2'; ctx.fillRect(left, top, 5, 1); ctx.fillRect(left, top, 1, 5);
-      ctx.fillStyle = '#071116bd'; ctx.fillRect(left + 4, top + 4, 19, 13);
-      ctx.fillStyle = '#b1d0d6'; ctx.fillText(`${String.fromCharCode(65 + x)}${z + 1}`, left + 7, top + 14);
+    ctx.drawImage(this.img, x / this.res, z / this.res, span / this.res, span / this.res, 0, 0, size, size);
+    // Survey corners provide scale; the block reference is in the ground hover readout.
+    ctx.fillStyle = '#91bbc2';
+    for (let j = Math.ceil(z / 100); j * 100 < z + span; j++) for (let i = Math.ceil(x / 100); i * 100 < x + span; i++) {
+      const left = (i * 100 - x) * scale, top = (j * 100 - z) * scale;
+      ctx.fillRect(left, top, 5, 1); ctx.fillRect(left, top, 1, 5);
     }
-    ctx.restore();
-    this.marks(ctx, raid, scale, 0, 0, size, true);
+    this.marks(ctx, raid, scale, x, z, size, true);
   }
 }

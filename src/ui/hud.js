@@ -22,8 +22,8 @@ import { BagScreen } from './bag.js';
 import { itemName, message, t, upper } from '../i18n/index.js';
 import { DISTRICTS } from '../sim/districts.js';
 import { inputHint, mapQuestHTML, questSummary } from './map-quests.js';
-import { filterHTML, markerVisible } from './map-filters.js';
-import { knownSites, visibleLinks, hitSite, pickSite } from './map-sites.js';
+import { filterHTML, siteVisible } from './map-filters.js';
+import { knownSites, visibleLinks, hitSite, markerText, pickSite } from './map-sites.js';
 import { drawSymbol, clocksHTML, legendHTML, markerStyle, symbolHTML } from './map-symbols.js';
 import { siteTimers } from './site-timers.js';
 import { toggleAutodrive } from '../sim/vehicle-guide.js';
@@ -94,23 +94,19 @@ export class Hud {
     // Tooltips: anything with data-tip inside the HUD shows a panel on hover.
     document.addEventListener('mouseover', (e) => { const el = e.target.closest && e.target.closest('[data-tip]'); if (el && this.tips[el.dataset.tip]) this.showTip(el, this.tips[el.dataset.tip]); });
     document.addEventListener('mouseout', (e) => { if (e.target.closest && e.target.closest('[data-tip]')) this.tip.classList.add('hidden'); });
-    $('bigMap').addEventListener('pointermove', (e) => this.mapHover(e));
-    $('bigMap').addEventListener('pointerdown', (e) => this.mapHover(e));
-    const clearHover = () => { if (this.mapOpen) this.setMapHover(null); $('mapTip').textContent = ''; };
+    this.bindMapNavigation();
+    // Other parts of the sheet scroll normally without also moving the gameplay camera.
+    $('mapModal').addEventListener('wheel', e => e.stopPropagation(), { passive: true });
+    const clearHover = () => { $('mapTip').textContent = ''; };
     $('bigMap').addEventListener('pointerleave', clearHover);
     $('bigMap').addEventListener('pointercancel', clearHover);
     new ResizeObserver(() => {
-      if (this.mapOpen) { this.minimap.hover.full = null; this.hoverKey = null; this.minimap.drawFull(this.big, 640, this.raid); }
+      if (this.mapOpen) { clearHover(); this.minimap.drawFull(this.big, 640, this.raid); }
     }).observe(this.big.canvas);
     this.bag = new BagScreen(this);
     // Route choice on the map screen: the list under the map, or a click near a marker.
     $('bigMap').addEventListener('click', (e) => this.mapPick(e));
     $('bigMap').addEventListener('contextmenu', (e) => this.mapUnpin(e));
-    $('mapZoom').onclick = () => {
-      const on = $('mapViewport').classList.toggle('zoomed');
-      $('mapZoom').setAttribute('aria-pressed', String(on));
-      this.minimap.drawFull(this.big, 640, this.raid);
-    };
     $('mapFocusLinks').onclick = () => {
       this.minimap.focusLinks = !this.minimap.focusLinks;
       $('mapFocusLinks').setAttribute('aria-pressed', String(this.minimap.focusLinks));
@@ -127,7 +123,7 @@ export class Hud {
     $('markerFilters').onchange = ({ target }) => {
       const hidden = this.minimap.hiddenMarkers;
       if (target.checked) hidden.delete(target.value); else hidden.add(target.value);
-      this.hoverKey = null; $('mapTip').textContent = '';
+      $('mapTip').textContent = '';
       this.renderRoutes(); this.minimap.drawFull(this.big, 640, this.raid);
       $('markerFilters').querySelector(`input[value="${target.value}"]`)?.focus({ preventScroll: true });
     };
@@ -160,6 +156,7 @@ export class Hud {
 
   setRaid(raid, minimap) {
     this.radioNotes = this.raid === raid ? this.radioNotes.filter(e => e.key === 'lesson') : [];
+    if (this.minimap) minimap.hiddenMarkers = this.minimap.hiddenMarkers;
     this.raid = raid; this.minimap = minimap;
     this.cache = {}; this.nums.length = 0; this.arcs.length = 0; this.toastQ.length = 0; this.relayQ.length = 0; this.relayT = 0; this.bannerT = 0;
     this.currentRelay = null; this.bannerEvent = null; this.relayLine = null; this.radarCue = null; this.stallKey = null;
@@ -359,23 +356,33 @@ export class Hud {
     $('choice').classList.remove('hidden');
   }
 
-  toggleMap() { this.hoverKey = null; this.minimap.hover.full = null; $('mapTip').textContent = ''; this.mapOpen = !this.mapOpen; $('mapModal').classList.toggle('hidden', !this.mapOpen); if (this.mapOpen) { $('closeMap').focus?.({ preventScroll: true }); updateOrderRoutes(this.raid); this.minimap.drawFull(this.big, 640, this.raid); this.renderRoutes(); } }
+  toggleMap() {
+    this.mapDrag = null; this.mapDragged = false;
+    this.set('miniTip', 'class', 'hidden'); $('mapTip').textContent = '';
+    this.mapOpen = !this.mapOpen;
+    $('mapModal').classList.toggle('hidden', !this.mapOpen);
+    if (!this.mapOpen) return;
+    $('closeMap').focus?.({ preventScroll: true });
+    updateOrderRoutes(this.raid); this.renderRoutes();
+    this.minimap.drawFull(this.big, 640, this.raid);
+  }
   // The known activities the operator can follow, nearest first (doc 36).
   renderRoutes() {
     const raid = this.raid, p = raid.player, cur = raid.route && raid.route.target;
     $('mapDistrict').textContent = t(DISTRICTS[raid.world.preset]?.name || 'MERIDIAN SOUTH SECTOR');
     const comm = commTarget(raid);
-    this.routeList = [...routeTargets(raid), ...(comm ? [comm] : [])].filter(o => markerVisible(o.kind, this.minimap.hiddenMarkers));
+    this.routeList = [...routeTargets(raid), ...(comm ? [comm] : [])].filter(o => siteVisible(o, this.minimap.hiddenMarkers, raid));
+    this.syncMapZoom();
     const focusButton = $('mapFocusLinks');
-    focusButton.disabled = !cur || !markerVisible(cur.kind, this.minimap.hiddenMarkers) || this.minimap.hiddenMarkers.has('links');
+    focusButton.disabled = !cur || !siteVisible(cur, this.minimap.hiddenMarkers, raid) || this.minimap.hiddenMarkers.has('links');
     if (focusButton.disabled) this.minimap.focusLinks = false;
     focusButton.setAttribute?.('aria-pressed', String(!!this.minimap.focusLinks));
     this.renderMapOrders();
-    for (const [id, key] of Object.entries({ mapFilterTitle: 'Map info filters', questHeading: 'Quest list', legendTitle: 'Map legend', mapZoom: 'Zoom map', mapFocusLinks: 'Only followed links' })) this.set(id, 'text', t(key));
+    for (const [id, key] of Object.entries({ mapFilterTitle: 'Map info filters', questHeading: 'Quest list', legendTitle: 'Map legend', mapFocusLinks: 'Only followed links' })) this.set(id, 'text', t(key));
     this.set('mapQuests', 'html', mapQuestHTML(raid, this.touchMode, this.routeList));
     this.set('markerFilters', 'html', filterHTML(this.minimap.hiddenMarkers));
     const hidden = this.minimap.hiddenMarkers;
-    const linked = cur && !hidden.has('links') ? visibleLinks(raid, knownSites(raid).filter(s => markerVisible(s.kind, hidden)))
+    const linked = cur && !hidden.has('links') ? visibleLinks(raid, knownSites(raid).filter(s => siteVisible(s, hidden, raid)))
       .filter(([a, b]) => a.key === cur.key || b.key === cur.key) : [];
     this.set('mapConnections', 'html', linked.length ? `<h4>${t('Linked sites')}</h4><ul>${linked.map(([a, b, label]) =>
       `<li>${t(label)} · ${t(a.key === cur.key ? b.label : a.label)}</li>`).join('')}</ul>` : '');
@@ -397,7 +404,7 @@ export class Hud {
     $('mapOrders').innerHTML = orderLines(raid).map((o, i) => {
       const guide = raid.route?.orders?.get(o.id);
       const next = guide?.target || nextOrderSite(raid, raid.ops.list[i]);
-      const site = next && markerVisible(next.kind, this.minimap.hiddenMarkers) ? next : null;
+      const site = next && siteVisible(next, this.minimap.hiddenMarkers, raid) ? next : null;
       const detail = o.done ? t('Complete · reward secured at debrief') : [t('Extract to bank partial progress'),
         site && t(site.label), site && routeDistance(guide?.result), site && routeReason(guide?.result)].filter(Boolean).join(' · ');
       return `<button data-order="${i}" ${site ? '' : 'disabled'}><strong>${o.stars ? '★★★ ' : ''}${t(o.title)}</strong><small class="${o.done ? 'done' : ''}">${o.have}/${o.need}${o.note ? ` · ${t(o.note)}` : ''}</small>${detail ? `<small>${detail}</small>` : ''}</button>`;
@@ -426,14 +433,14 @@ export class Hud {
   // A click on the full map follows the marker under it; on open ground it drops a pin there
   // and follows that (map-sites.js pickSite).
   mapPick(e) {
-    if (!this.raid) return;
-    const canvas = this.big.canvas, { x, y } = canvasPoint(canvas, e.clientX, e.clientY), S = this.raid.world.size;
+    if (!this.mapOpen || this.mapDragged) return;
+    const canvas = this.big.canvas, { x, y } = canvasPoint(canvas, e.clientX, e.clientY);
     const pad = (this.touchMode ? 8 : 3) * canvas.width / canvas.clientWidth;
-    const res = pickSite(this.raid, this.minimap.fullSites, x, y, pad, (a, b) => ({ x: a / canvas.width * S, z: b / canvas.height * S }));
+    const res = pickSite(this.raid, this.minimap.fullSites, x, y, pad, (a, b) => this.minimap.view.worldAt(a, b, canvas.width));
     this.renderRoutes();
     this.minimap.drawFull(this.big, 640, this.raid);
     if (res.refused) $('mapTip').textContent = t(res.refused);
-    else if (res.target) $('mapTip').textContent = t(res.target.label);
+    else if (e.pointerType !== 'touch') this.mapHover(e);
   }
   // A right-click on one of the operator's pins takes it off the map.
   mapUnpin(e) {
@@ -444,30 +451,68 @@ export class Hud {
   }
   unpin(id) {
     dropPin(this.raid, id);
-    this.hoverKey = null; $('mapTip').textContent = '';
+    $('mapTip').textContent = '';
     this.renderRoutes();
     this.minimap.drawFull(this.big, 640, this.raid);
   }
-  setMapHover(at) {
-    const hit = at && hitSite(this.minimap.fullSites, at.x, at.y, 0);
-    this.minimap.hover.full = at;
-    if (this.hoverKey !== hit?.key) {
-      this.hoverKey = hit?.key;
-      // The map pauses the simulation, so no animation tick will repaint a hover.
-      this.minimap.drawFull(this.big, 640, this.raid);
-    }
-    return hit;
+  syncMapZoom() {
+    const zoomed = this.minimap.view.zoom > 1;
+    this.set('mapZoom', 'text', t(zoomed ? 'Show whole map' : 'Zoom to player'));
+    $('mapZoom').setAttribute('aria-pressed', String(zoomed));
+    this.big.canvas.classList.toggle('canPan', zoomed);
+  }
+  bindMapNavigation() {
+    const canvas = this.big.canvas, point = e => canvasPoint(canvas, e.clientX, e.clientY);
+    const redraw = () => this.minimap.drawFull(this.big, canvas.width, this.raid);
+    canvas.addEventListener('wheel', e => {
+      if (!this.mapOpen) return;
+      e.preventDefault(); e.stopPropagation();
+      const view = this.minimap.view, at = point(e);
+      const pixels = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? canvas.clientHeight : 1);
+      view.zoomAt(view.zoom * Math.exp(-clamp(pixels, -500, 500) / 400), at.x, at.y, canvas.width);
+      this.syncMapZoom(); redraw(); this.mapHover(e);
+    }, { passive: false });
+    $('mapZoom').onclick = () => {
+      const view = this.minimap.view, p = this.raid.player;
+      view.zoomAt(view.zoom > 1 ? 1 : 4, canvas.width / 2, canvas.height / 2, canvas.width);
+      if (view.zoom > 1) view.moveTo(p.x - view.span / 2, p.z - view.span / 2);
+      this.syncMapZoom(); redraw(); $('mapTip').textContent = '';
+    };
+    canvas.addEventListener('pointerdown', e => {
+      if (!this.mapOpen || !e.isPrimary || e.button !== 0) return;
+      this.mapDragged = false;
+      this.mapDrag = this.minimap.view.zoom > 1 ? { id: e.pointerId, at: point(e), x: e.clientX, y: e.clientY } : null;
+      this.mapHover(e);
+    });
+    canvas.addEventListener('pointermove', e => {
+      const drag = this.mapDrag;
+      if (!drag || drag.id !== e.pointerId) { this.mapHover(e); return; }
+      if (!e.buttons) { this.mapDrag = null; this.mapHover(e); return; }
+      if (!this.mapDragged && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 4) return;
+      this.mapDragged = true; canvas.setPointerCapture(e.pointerId);
+      const at = point(e);
+      this.minimap.view.pan(at.x - drag.at.x, at.y - drag.at.y, canvas.width);
+      drag.at = at; redraw(); $('mapTip').textContent = '';
+    });
+    const release = e => { if (this.mapDrag?.id === e.pointerId) this.mapDrag = null; };
+    for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(event, release);
+  }
+  showMiniHover(at) {
+    const radius = this.mini.canvas.width / 2;
+    const over = at && Math.hypot(at.x - radius, at.y - radius) < radius && hitSite(this.minimap.miniSites, at.x, at.y, 2);
+    this.set('miniTip', 'text', markerText(over));
+    this.set('miniTip', 'class', over ? '' : 'hidden');
   }
   mapHover(e) {
     if (!this.mapOpen) return;
     const canvas = this.big.canvas, w = this.raid.world;
     const at = canvasPoint(canvas, e.clientX, e.clientY);
-    const site = this.setMapHover(at);
+    const site = hitSite(this.minimap.fullSites, at.x, at.y, 0);
     // What the marker is, then what a click on it does.
-    if (site) { $('mapTip').textContent = `${t(site.label)} · ${t(this.touchMode ? 'tap to follow' : site.kind === 'pin' ? 'click to follow, right-click to remove' : 'click to follow')}`; return; }
-    const x = at.x / canvas.width * w.size, z = at.y / canvas.height * w.size;
+    if (site) { $('mapTip').textContent = `${markerText(site)} · ${t(this.touchMode ? 'tap to follow' : site.kind === 'pin' ? 'click to follow, right-click to remove' : 'click to follow')}`; return; }
+    const { x, z } = this.minimap.view.worldAt(at.x, at.y, canvas.width);
     const Z = ZONES[w.zoneAt(x, z)], T = TIERS[this.raid.tier];
-    $('mapTip').textContent = t('{zone} {name}: health x{hp}  elite share {elite}%  loot x{loot}', {
+    $('mapTip').textContent = w.refAt(x, z) + ' · ' + t('{zone} {name}: health x{hp}  elite share {elite}%  loot x{loot}', {
       zone: t(Z.label), name: t(Z.name), hp: (Z.hp * T.hp).toFixed(2), elite: Math.round(this.raid.eliteShare(w.zoneAt(x, z)) * 100), loot: Z.loot.toFixed(1),
     });
   }
@@ -650,13 +695,10 @@ export class Hud {
       this.miniComm = step;
       this.miniT = 0.1;
       const at = !this.touchMode && !input.locked && !this.mapOpen && !this.invOpen && canvasPoint(this.mini.canvas, input.mouse.x, input.mouse.y);
-      this.minimap.hover.mini = at && Math.hypot(at.x - 104, at.y - 104) < 104 ? at : null;
       this.minimap.syncStoreys();
       this.minimap.draw(this.mini, 208, raid, raid.world.annex ? 80 : 110, signalFx);
       // What the marker under the pointer means, beside the minimap.
-      const over = this.minimap.hover.mini && hitSite(this.minimap.miniSites, at.x, at.y, 2);
-      this.set('miniTip', 'text', over ? t(over.label) : '');
-      this.set('miniTip', 'class', over ? '' : 'hidden');
+      this.showMiniHover(at);
       if (this.mapOpen) this.minimap.drawFull(this.big, 640, raid);
     }
 

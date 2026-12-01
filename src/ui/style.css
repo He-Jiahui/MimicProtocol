@@ -926,7 +926,8 @@ html:not(.touchUI) .mission :is(#questPanel, #links, #routeChip) { position: sta
 .mapPlot { min-width: 0; text-align: center; }
 .mapViewport { overflow: auto; max-height: 61dvh; overscroll-behavior: contain; }
 #mapModal #bigMap { width: min(100%, 61dvh, 640px); height: auto; aspect-ratio: 1; }
-#mapModal .zoomed #bigMap { width: 800px; max-width: none; }
+#bigMap.canPan { touch-action: none; cursor: grab; }
+#bigMap.canPan:active { cursor: grabbing; }
 #mapFocusLinks[aria-pressed=true] { border-color: var(--edge-hi); color: var(--edge-hi); }
 #mapZoom, #mapFocusLinks { margin-top: 4px; padding: 5px 10px; font-size: 12px; }
 .mapSidebar { min-width: 0; max-height: 69dvh; overflow: auto; overscroll-behavior: contain; padding: 0 7px; border-left: 1px solid var(--edge); overflow-wrap: anywhere; }
@@ -948,7 +949,7 @@ html:not(.touchUI) .mission :is(#questPanel, #links, #routeChip) { position: sta
 @media (max-height: 540px) {
   #markerFilters { max-height: 36px; }
   .mapViewport, .mapSidebar { max-height: 54dvh; }
-  #mapModal .mapViewport:not(.zoomed) #bigMap { width: min(100%, 54dvh); }
+  #mapModal .mapViewport #bigMap { width: min(100%, 54dvh); }
 }
 
 /* Tuning guess for the pin-route legend stroke. */

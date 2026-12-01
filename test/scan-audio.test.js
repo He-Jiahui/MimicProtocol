@@ -84,7 +84,7 @@ test('only a real pulse draws an echo and visor static, under the marks, with al
   const canvas = {clientWidth:800,clientHeight:600,width:800,height:600}, hud = Object.create(Hud.prototype);
   let blocked = false;
   Object.assign(hud,{overlay:canvas,signalEffects:true,reducedMotion:{matches:false},root:{classList:{contains:k=>blocked && k==='controlsBlocked'}},nums:[],arcs:[]});
-  const map = { img:{}, marks(g){ g.ops.push(['marks']); }, drawCue(){} };
+  const map = { res:1, img:{}, marks(g){ g.ops.push(['marks']); }, drawCue(){} };
   const raid = {mode:'tutorial',time:3,links:1,player:{x:6,z:10,dead:true},summons:[],enemies:[]};
   function draw() {
     const mini=ctx(), visor=ctx(); hud.ctx=visor;
@@ -115,7 +115,7 @@ test('drawing scan returns does not affect the 35 m contact boundary, links, coo
   const inside = r.spawnEnemy('walker',125,100,{state:'disguised'}), outside = r.spawnEnemy('walker',125.01,100,{state:'disguised'});
   const sim = () => [inside.linkT,outside.linkT,r.player.cd.scan,...Object.values(r).filter(v=>v instanceof Rng).map(v=>v.s)];
   assert.equal(r.doScan(),true);assert.ok(inside.linkT>0 && !outside.linkT);assert.equal(r.player.cd.scan,15);
-  const before = sim(), m = {img:{},marks(){},drawCue(){}};
+  const before = sim(), m = {res:1,img:{},marks(){},drawCue(){}};
   for (const on of [false,true,true,false]) Minimap.prototype.draw.call(m,ctx(),208,r,110,on);
   assert.deepEqual(sim(),before); assert.equal(r.doScan(),false);
 });

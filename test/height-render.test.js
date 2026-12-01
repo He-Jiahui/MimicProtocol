@@ -112,6 +112,7 @@ test('height render: the minimap marks stairs and drops and tones the levels', a
   globalThis.document = globalThis.document || { createElement: () => ({ width: 0, height: 0, getContext: () => ctx }) };
   const { Minimap } = await import('../src/ui/minimap.js');
   const map = new Minimap(city);
+  map.hiddenMarkers.delete('terrain');
   assert.ok(map.stairs.length >= 3, `stairs marked (${map.stairs.length})`);
   assert.ok(map.drops.length >= 2 && map.drops.some((d) => d.dx === 1), 'drops marked, pointing to where they land');
   const raid = new Raid({ world: city, seed: 4, mode: 'sandbox' });

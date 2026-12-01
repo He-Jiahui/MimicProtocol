@@ -6,10 +6,11 @@ import { generateWorld, generateDistrict } from '../src/sim/world.js';
 import { Raid } from '../src/sim/raid.js';
 import { routeTargets, selectOrderRoute, setRoute, dropPin, placePin, cycleRoute, updateRoute } from '../src/sim/route.js';
 import { updateComms, COMM_COLOR } from '../src/sim/comms.js';
-import { inFoot } from '../src/sim/towers.js';
+import { filterHTML } from '../src/ui/map-filters.js';
+import { Hud } from '../src/ui/hud.js';
 import { jumpStorey, storeyInfo } from '../src/sim/stacks.js';
 import { carInteract, exitCell, PARKED, useCar } from '../src/sim/cars.js';
-import { hitSite, pickSite } from '../src/ui/map-sites.js';
+import { hitSite, pickSite, markerText } from '../src/ui/map-sites.js';
 import { t } from '../src/i18n/index.js';
 
 // A context that records every stroke with the style it was drawn in.
@@ -35,6 +36,7 @@ const city = generateWorld(20261125);
 
 test('a located key stays on both maps after boarding, until its drawer is opened', () => {
   const r = new Raid({ world: city, seed: 5 }), map = new Minimap(r.world);
+  map.hiddenMarkers.delete('key');
   const drawers = city.containers.filter(c => c.key >= 0);
   const car = r.cars.find(v => v.stamp === PARKED && drawers.some(c => c.block === city.blockIndex(v.x, v.z)) && exitCell(r, v));
   const c = drawers.find(c => c.block === city.blockIndex(car.x, car.z)), key = `lead:${c.key}`;
@@ -69,6 +71,7 @@ test('a located key stays on both maps after boarding, until its drawer is opene
 
 test('minimap: seen doors are ticked in their state colour, and the route line is drawn whole', () => {
   const raid = new Raid({ world: city, seed: 5, mode: 'sandbox' }), map = new Minimap(city);
+  map.hiddenMarkers.delete('door');
   for (const st of raid.doors.slice(0, 12)) st.seen = true;
   raid.doors[0].state = 'open';
   setRoute(raid, routeTargets(raid).find((o) => o.kind === 'extract'));
@@ -89,6 +92,7 @@ test('minimap: seen doors are ticked in their state colour, and the route line i
 test('minimap: a window broken in this raid shows as a drop, pointing out of the wall', () => {
   const tower = city.scenes.find((s) => s.kind === 'tower'), win = tower.window, scale = 640 / city.size;
   const raid = new Raid({ world: city, seed: 5, mode: 'sandbox' }), map = new Minimap(city);
+  map.hiddenMarkers.delete('terrain');
   // The amber wedges drawn near the window, each as its tip and two base corners.
   const wedges = () => {
     const fills = [], ctx = recorder();
@@ -106,6 +110,7 @@ test('minimap: a window broken in this raid shows as a drop, pointing out of the
 
 test('a timed pin draws a half ring on both maps; key links stay visible without hover or tracking', () => {
   const r = new Raid({ world: city, seed: 3 }), map = new Minimap(city);
+  for (const kind of ['event', 'key', 'links', 'door']) map.hiddenMarkers.delete(kind);
   const e = Object.assign(r.evts.list[0], { kind: 'debris', state: 'falling', t: 10 });
   Object.assign(r.player, { x: e.x, z: e.z });
   const door = city.doors.find((d) => d.kind === 'locked');
@@ -150,44 +155,37 @@ function texts(map, raid, full) {
   return out;
 }
 
-test('both maps write a mall tower\'s storey count on its footprint, and the count follows the climb', () => {
+test('tower details follow the climb and are available only under the pointer on each map', () => {
   const raid = new Raid({ world: ward, seed: 2, mode: 'sandbox' }), map = new Minimap(raid.world), w = raid.world, p = raid.player;
-  const scale = 640 / w.size, tw = w.towers.find((q) => q.name === 'Halyard Exchange');
-  assert.deepEqual(w.towers.map((q) => q.name).sort(), ['Bobbin Court', 'Gimbal House', 'Halyard Exchange', 'Thimble Galleria']);
-  // The full map: every tower's count, inside its own footprint.
-  const full = texts(map, raid, true);
-  for (const q of w.towers) {
-    const hit = full.filter((s) => s.text === `${q.storeys}F` && inFoot(q, s.x / scale, s.y / scale));
-    assert.equal(hit.length, 1, `${q.name}: ${q.storeys}F on its footprint`);
-    const mark = map.fullSites.find((m) => m.key === `tower:${q.id}`);
-    assert.match(t(mark.label), new RegExp(`^${q.name}: ${q.storeys} floors, roof at \\+${q.storeys * 5} m$`));
-    assert.equal(hitSite(map.fullSites, mark.px, mark.py, 0).key, mark.key, 'and hovering it says so');
-  }
-  // The minimap: the count is there once the tower is in range, not from across the district.
-  assert.ok(!texts(map, raid, false).some((s) => /^\d+F$/.test(s.text)), 'no tower near the landing');
-  Object.assign(p, { x: tw.entry.x, z: tw.entry.z + 3 }); w.place(p);
-  assert.ok(texts(map, raid, false).some((s) => s.text === '20F'));
-  assert.ok(map.miniSites.some((m) => m.key === `tower:${tw.id}`) && map.miniSites.some((m) => m.kind === 'lift'));
-  // Inside, as with ?storey=: the HUD readout is unchanged and both maps show the floor stood on.
-  Object.assign(p, { x: tw.layers[0].anchor.x, z: tw.layers[0].anchor.z }); w.place(p);
+  const tw = w.towers.find(q => q.name === 'Halyard Exchange');
+  map.hiddenMarkers.delete('tower'); map.hiddenMarkers.delete('lift');
+  Object.assign(p, tw.layers[0].anchor); w.place(p);
+  const inspectFloor = expected => {
+    for (const full of [true, false]) {
+      assert.deepEqual(texts(map, raid, full), [], 'no text painted on the map');
+      const marks = full ? map.fullSites : map.miniSites, tower = marks.find(m => m.key === `tower:${tw.id}`);
+      assert.match(markerText(hitSite(marks, tower.px, tower.py, 0)), expected);
+      assert.equal(markerText(hitSite(marks, -1000, -1000, 0)), '');
+    }
+  };
+  inspectFloor(/^Halyard Exchange: 20 floors, roof at \+100 m$/);
   assert.ok(jumpStorey(raid, 6)); map.syncStoreys();
-  assert.deepEqual(storeyInfo(raid), { name: 'Halyard Exchange', storey: 6, storeys: 20, y: 30, roof: false });
-  for (const big of [true, false]) assert.ok(texts(map, raid, big).some((s) => s.text === '7/20F'), big ? 'full map' : 'minimap');
-  assert.match(t(map.fullSites.find((m) => m.key === `tower:${tw.id}`).label), /^Halyard Exchange: floor 7 of 20, roof at \+100 m$/);
-  assert.ok(texts(map, raid, true).some((s) => s.text === '20F'), 'its twin still shows the whole count');
+  assert.equal(storeyInfo(raid).storey, 6);
+  inspectFloor(/^Halyard Exchange: floor 7 of 20, roof at \+100 m$/);
   // The express plate marked is the one on this storey, if the car stops here at all.
   const liftLabels = () => map.fullSites.filter(m => m.kind === 'lift' && w.pois[m.id].tower === tw.id).map(m => t(m.label)).sort();
   assert.deepEqual(liftLabels(), ['Halyard Exchange: return lift to the street']);
   assert.ok(jumpStorey(raid, tw.mid)); map.syncStoreys(); texts(map, raid, true);
   assert.deepEqual(liftLabels(), ['Halyard Exchange: express lift, street to +50 m', 'Halyard Exchange: return lift to the street']);
   assert.ok(jumpStorey(raid, tw.storeys)); map.syncStoreys();
-  assert.ok(storeyInfo(raid).roof && texts(map, raid, true).some((s) => s.text === 'ROOF'));
+  assert.ok(storeyInfo(raid).roof); inspectFloor(/^Halyard Exchange: on the roof/);
   assert.match(t(map.fullSites.find((m) => m.key === `tower:${tw.id}`).label), /^Halyard Exchange: on the roof, \+100 m$/);
 });
 
 test('a click on any marker follows it; a click on open ground drops a pin; both maps name what the pointer is over', () => {
   const raid = new Raid({ world: ward, seed: 2, mode: 'sandbox' }), map = new Minimap(raid.world), w = raid.world;
   const world = (x, y) => ({ x: x / 640 * w.size, z: y / 640 * w.size }), draw = () => map.drawFull(recorder(), 640, raid);
+  map.hiddenMarkers.clear();
   for (const poi of w.pois) raid.surveyed.add(poi.id);
   draw();
   const kinds = ['scene', 'underground', 'lift', 'tower', 'extract', 'passage', 'broker', 'cache'];
@@ -202,6 +200,7 @@ test('a click on any marker follows it; a click on open ground drops a pin; both
   }
   // A tower's storey mark leads to its street door; an actionable pin wins over the base map under it.
   const plain = new Raid({ world: ward, seed: 2, mode: 'sandbox' }), sheet = new Minimap(plain.world), tw = w.towers[0];
+  sheet.hiddenMarkers.delete('tower');
   sheet.drawFull(recorder(), 640, plain);
   const mark = sheet.fullSites.find((s) => s.key === `tower:${tw.id}`);
   assert.equal(pickSite(plain, sheet.fullSites, mark.px, mark.py, 3, world).target.key, mark.key);
@@ -235,6 +234,7 @@ test('a click on any marker follows it; a click on open ground drops a pin; both
 test('both maps draw two Relay walks beside the burst guide through G, X and contract selection', () => {
   const orders = [0, 1].map(sector => ({ id: `survey${sector}`, type: 'survey', sector, left: 2 }));
   const raid = new Raid({ world: ward, seed: 1, orders }), map = new Minimap(raid.world);
+  map.hiddenMarkers.delete('order'); map.hiddenMarkers.delete('comm');
   const street = ward.blocks.flatMap(b => b.ped).find(q => ward.zoneAt(q.x, q.z) === 1);
   Object.assign(raid.player, { x: street.x, z: street.z });
   raid.world.place(raid.player);
@@ -259,6 +259,7 @@ test('both maps draw two Relay walks beside the burst guide through G, X and con
 
 test('following, clearing and filtering keep independent pin walks and the magenta burst guide on both maps', () => {
   const r = new Raid({ world: ward, seed: 2 }), map = new Minimap(r.world);
+  map.hiddenMarkers.clear();
   const a = placePin(r, 250, 250), b = placePin(r, 240, 250);
   const extract = routeTargets(r).find(s => s.kind === 'extract');
   setRoute(r, extract);
@@ -281,16 +282,94 @@ test('following, clearing and filtering keep independent pin walks and the magen
   assert.equal(r.route.target.id, b.id); assert.equal(r.comms.guide.target, step);
 });
 
-test('clearance captions are on the dash and disappear with either endpoint or the links filter', () => {
+test('link descriptions belong to the hovered endpoint and respect both endpoints, links and focus', () => {
   const r = new Raid({ world: ward, seed: 2 }), map = new Minimap(r.world);
   const terminal = r.world.dispatch, ex = r.world.extractions[0];
+  map.hiddenMarkers.clear(); map.hiddenMarkers.add('objective');
   for (const p of r.world.pois) if (p.type === 'terminal' && p !== terminal) r.poi[p.id].used = true;
   for (const e of r.world.extractions) if (e) r.poi[e.id].known = e === ex;
-  const label = () => texts(map, r, true).find(s => s.text === 'Hack for clearance');
-  const l = label(), get = key => map.fullSites.find(s => s.key === key);
-  const a = get(`terminal:${terminal.id}`), b = get(`extract:${ex.id}`), dx = b.px-a.px, dy = b.py-a.py;
-  assert.ok(l && Math.abs((l.x-a.px)*dy - (l.y-a.py)*dx)/Math.hypot(dx,dy) <= 6, 'caption stays on its offset dash');
-  for (const filter of ['terminal','extract','links']) { map.hiddenMarkers.add(filter); assert.equal(label(), undefined); map.hiddenMarkers.delete(filter); }
-  map.focusLinks = true; setRoute(r, a); assert.ok(label());
-  setRoute(r, get('spindle:0')); assert.equal(label(), undefined);
+  const get = key => map.fullSites.find(s => s.key === key);
+  const label = () => {
+    assert.deepEqual(texts(map, r, true), []);
+    return markerText(get(`terminal:${terminal.id}`));
+  };
+  assert.match(label(), /Hack for clearance/);
+  for (const filter of ['terminal','extract','links']) { map.hiddenMarkers.add(filter); assert.doesNotMatch(label(), /Hack for clearance/); map.hiddenMarkers.delete(filter); }
+  map.focusLinks = true; setRoute(r, get(`terminal:${terminal.id}`)); assert.match(label(), /Hack for clearance/);
+  setRoute(r, get('spindle:0')); assert.doesNotMatch(label(), /Hack for clearance/);
+});
+
+test('only objectives and known exits start checked; opting in reveals only known sites on either map', () => {
+  const r = new Raid({ world: ward, seed: 2 }), map = new Minimap(ward);
+  assert.deepEqual([...filterHTML(map.hiddenMarkers).matchAll(/value="([^"]+)" checked/g)].map(m => m[1]), ['objective', 'extract']);
+  const [cache, other] = ward.pois.filter(s => s.type === 'cache');
+  r.surveyed.add(cache.id); r.surveyed.delete(other.id);
+  Object.assign(r.player, { x: cache.x, z: cache.z });
+  const draw = () => { map.drawFull(recorder(), 640, r); map.draw(recorder(), 208, r); return [map.fullSites, map.miniSites]; };
+  for (const sites of draw()) assert.ok(sites.every(s => s.kind === 'extract' || s.key === `terminal:${ward.dispatch.id}`));
+  assert.ok(map.fullSites.some(s => s.kind === 'extract'));
+  assert.ok(map.fullSites.some(s => s.key === `terminal:${ward.dispatch.id}`));
+  map.hiddenMarkers.delete('cache');
+  for (const sites of draw()) assert.ok(sites.some(s => s.key === `cache:${cache.id}`));
+  assert.ok(!map.fullSites.some(s => s.key === `cache:${other.id}`));
+  map.hiddenMarkers.add('cache');
+  setRoute(r, { key: `cache:${cache.id}` });
+  for (const sites of draw()) assert.deepEqual(sites.filter(s => s.kind === 'cache').map(s => s.id), [cache.id]);
+  setRoute(r, null);
+  for (const sites of draw()) assert.ok(!sites.some(s => s.kind === 'cache'));
+  const lesson = new Raid({ world: ward, seed: 2, firstDeployment: true });
+  map.drawFull(recorder(), 640, lesson);
+  assert.deepEqual(map.fullSites.map(s => s.key), ['training:contact']);
+});
+
+test('wheel zoom crops terrain at the pointer, separates nearby pin hits and maps empty-ground clicks back into the crop', context => {
+  const r = new Raid({ world: ward, seed: 2 }), map = new Minimap(ward);
+  const seed = placePin(r, 250, 250), next = placePin(r, seed.x + 4, seed.z);
+  assert.ok(seed.id && next.id); map.hiddenMarkers.delete('pin');
+  const elems = {}, listeners = {}, samples = [], ctx = recorder();
+  const canvas = ctx.canvas = { width: 640, height: 640, clientWidth: 320, clientHeight: 320, classList: { toggle() {} },
+    getBoundingClientRect: () => ({ left: 10, top: 20, width: 320, height: 320 }), addEventListener: (key, fn) => { listeners[key] = fn; } };
+  const doc = globalThis.document;
+  globalThis.document = { ...doc, getElementById: id => elems[id] ??= { setAttribute() {} } };
+  context.after(() => { globalThis.document = doc; });
+  ctx.drawImage = (...args) => samples.push(args);
+  const hud = Object.assign(Object.create(Hud.prototype), { raid: r, minimap: map, cache: {}, mapOpen: true, big: ctx, renderRoutes() {} });
+  hud.bindMapNavigation(); map.drawFull(ctx, 640, r);
+  const find = id => map.fullSites.find(s => s.key === `pin:${id}`);
+  const before = find(seed.id), other = find(next.id), sep = Math.hypot(before.x0 - other.x0, before.y0 - other.y0);
+  const eventAt = (x, y) => ({ clientX: 10 + x / 2, clientY: 20 + y / 2 });
+  const wheel = { ...eventAt(before.x0, before.y0), deltaMode: 0, deltaY: -450, preventDefault() {}, stopPropagation() {} };
+  for (let i = 0; i < 3; i++) listeners.wheel(wheel);
+  const sample = samples.at(-1), a = find(seed.id), b = find(next.id);
+  assert.ok(sample[3] < samples[0][3] / 8); assert.deepEqual(sample.slice(5), [0, 0, 640, 640]);
+  assert.ok(Math.hypot(a.x0 - before.x0, a.y0 - before.y0) < 1e-8);
+  assert.ok(Math.hypot(a.x0 - b.x0, a.y0 - b.y0) > sep * 8);
+  assert.equal(a.radius, before.radius);
+  for (const pin of [a, b]) {
+    const at = eventAt(pin.px, pin.py); hud.mapHover(at); assert.match(elems.mapTip.textContent, new RegExp(`Pin ${pin.id},`));
+    hud.mapPick(at); assert.equal(r.route.target.key, pin.key); assert.equal(r.pins.length, 2);
+  }
+  const at = { x: 205, y: 330 }; assert.equal(hitSite(map.fullSites, at.x, at.y, 6), null);
+  const expected = map.view.worldAt(at.x, at.y, canvas.width);
+  hud.mapPick(eventAt(at.x, at.y)); assert.equal(r.pins.length, 3);
+  const pin = r.pins.at(-1); assert.ok(Math.hypot(pin.x - expected.x, pin.z - expected.z) <= 11, 'pin snaps near the inspected ground');
+  hud.mapHover(eventAt(80, 15)); assert.doesNotMatch(elems.mapTip.textContent, /Pin [123],/);
+  Object.assign(r.player, { x: seed.x, z: seed.z }); map.draw(recorder(), 208, r);
+  hud.mini = { canvas: { width: 208 } };
+  const mark = map.miniSites.find(s => s.key === a.key);
+  hud.showMiniHover({ x: mark.px, y: mark.py }); assert.match(elems.miniTip.textContent, /Pin 1,/);
+  hud.showMiniHover(null); assert.equal(elems.miniTip.textContent, ''); assert.equal(elems.miniTip.className, 'hidden');
+});
+
+test('two named places at the same entrance have distinct selectable markers after zoom', () => {
+  const world = Object.create(ward), poi = ward.pois.find(p => p.type === 'scene' && !p.storey && !ward.scenes.some(s => s.mouths?.some(m => m.x === p.x && m.z === p.z)));
+  const neighbor = { ...poi, id: ward.pois.length, name: 'Neighboring entrance' };
+  world.pois = [...ward.pois, neighbor];
+  const r = new Raid({ world, seed: 2 }), map = new Minimap(world);
+  map.hiddenMarkers.delete('scene'); map.view.zoomAt(8, poi.x * 640 / world.size, poi.z * 640 / world.size, 640);
+  map.drawFull(recorder(), 640, r);
+  for (const id of [poi.id, neighbor.id]) {
+    const m = map.fullSites.find(s => s.key === `scene:${id}`);
+    assert.equal(pickSite(r, map.fullSites, m.px, m.py, 3, () => assert.fail('missed a landmark')).target.key, m.key);
+  }
 });
