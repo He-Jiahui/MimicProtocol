@@ -18,6 +18,7 @@ import { gearStats, starterItem } from './sim/loot.js';
 import { SLOTS, CLASS_IDS } from './sim/data.js';
 import { opsForRaid } from './sim/contracts.js';
 import { newProfile, loadProfile, saveProfile, applyRaidResult, syncHubTutorial, hubReady, liftOpen, activePack, deployedDrone, deployment, PROFILE_KEY, raidLoadout, commitDeparture, lenderFor, settleAbandoned } from './sim/profile.js';
+import { mainlineFor, advanceMainline } from './sim/mainline-track.js';
 import { clampElevation } from './sim/gun.js';
 import { closeStall } from './sim/clerk.js';
 import { liftLabel } from './ui/loadout.js';
@@ -279,7 +280,9 @@ const game = {
       world, seed, classId, tier: p.tier, gear: gearStats(p.equipped), tree: dep.tree, training: dep.training, mode: 'raid', ...raidLoadout(p),
       clockScale: Number(params.get('clock')) || 1, firstBossKill: p.stats.bossKills === 0, signature: dep.signature, warning: this.settings.warning,
       // Sector Intel, the lair's gate and the contracts held, as committed at the hub (doc 21). ?lair supplies Command power for testing.
-      firstDeployment: !(p.tutorial.districtBriefed ?? p.stats.raids > 0), ...opsForRaid(p), ...(params.has('lair') ? { lair: true } : {}),
+      firstDeployment: !(p.tutorial.districtBriefed ?? p.stats.raids > 0), ...opsForRaid(p),
+      // Mainline teaches the next beat; free exploration sends none. ?mainline=<beat> names one for a test raid.
+      mainline: params.get('mainline') || mainlineFor(p), ...(params.has('lair') ? { lair: true } : {}),
       deployId, lender: lenderFor(p, localStorage, deployId), ...(params.has('clerk') ? { clerk: true } : {}),
     });
     if (params.has('tp')) { const [x, z] = params.get('tp').split(',').map(Number); raid.player.x = x; raid.player.z = z; raid.world.resolveCircle(raid.player, 1); }
@@ -481,6 +484,8 @@ const game = {
         this.hud.handleEvents(ev);
         this.hitStop.fromEvents(ev);
         if (ev.some(e => e.t === 'districtBriefed')) { this.profile.tutorial.districtBriefed = true; this.save(); }
+        // A mainline lesson that paid is recorded at once, once (mainline-track.js).
+        for (const e of ev) if (e.t === 'mainlineTaught' && advanceMainline(this.profile, e.beat)) this.save();
         const p = raid.player;
         for (const e of ev) if (e.t === 'sfx') {
           const d=e.x === undefined ? 0 : Math.hypot(e.x-p.x,e.z-p.z), cue=threatSound(e,p,scene.cam);

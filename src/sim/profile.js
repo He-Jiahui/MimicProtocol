@@ -15,6 +15,7 @@ import {
 } from './progress.js';
 import { message } from '../i18n/index.js';
 import { DISTRICTS, cleanItinerary } from './districts.js';
+import { cleanMainline, advanceMainline } from './mainline-track.js';
 
 // Own storage root; never reads or writes the StormBound key (doc 13, section 6). The key
 // stays put across record versions so an old save is found and migrated, not orphaned.
@@ -45,6 +46,8 @@ export function newProfile() {
     loans: [], cashOwed: 0, settled: [],
     stats: { raids: 0, extractions: 0, deaths: 0, kills: 0, elites: 0, bossKills: 0, bestValue: 0 },
     tutorial: { annex: false, districtBriefed: false, sold: 0, processed: false, equipped: false, enhanced: false, rerolled: false, classPicked: false, tierPicked: false, done: false },
+    // Mainline or free exploration for the next deployment, and the next mainline beat (mainline-track.js).
+    mainline: cleanMainline(null),
     lastDebrief: null,
     // Every finished deployment, oldest first, as the Threat Console shows it (John t299u item 14).
     history: [],
@@ -66,6 +69,7 @@ export function loadProfile(storage) {
 // Fields added after a record was written default here, so older v2 saves still load.
 function withDefaults(p) {
   p.itinerary = cleanItinerary(p.itinerary);
+  p.mainline = cleanMainline(p.mainline);
   itemizeCarry(p);
   for (const it of [...p.stash, ...p.bags]) if (it?.kind === 'pack' && PACKS[it.pack]) { it.w = PACKS[it.pack].w; it.h = PACKS[it.pack].h; }
   validatePackSelection(p);
@@ -716,6 +720,9 @@ export function applyRaidResult(p, res, { choose = false } = {}) {
     return p.lastDebrief;
   }
   p.tutorial.districtBriefed ??= p.stats.raids > 0;
+  // A lesson that paid is learned on any ending; main.js records it as it happens, so this only
+  // catches a result applied without that event (advanceMainline moves the current beat only).
+  if (res.mainline?.taught) advanceMainline(p, res.mainline.beat);
   const serviceBefore = operatorLevel(p);
   p.stats.raids++;
   p.stats.kills += res.kills;

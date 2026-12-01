@@ -13,6 +13,7 @@ import { DISTRICTS, PASSAGE, cleanItinerary } from '../sim/districts.js';
 import { itemColour } from '../sim/items.js';
 import { condition, wearMul, repairCost } from '../sim/loot.js';
 import { hubReady, hubTutorialActive, medCapacity, raidLoadout, deployedDrone, totalRating } from '../sim/profile.js';
+import { MAINLINE_TOTAL, currentBeat, deployMode } from '../sim/mainline-track.js';
 import { ensureOps, heldCount, OPS } from '../sim/contracts.js';
 import { classLevel } from '../sim/progress.js';
 import { t, upper, itemName } from '../i18n/index.js';
@@ -172,6 +173,17 @@ function missionsTab(game) {
     + col('SECTOR INTEL', `${sectorList(p)}${O.lair ? '' : `<div class="empty" style="margin-top:6px">${t('Survey Old Town and collect three Power Cells to speed the Threefold Return. The inner seal still needs fittings or a spindle fix.')}</div>`}`, 'narrow');
 }
 
+// The deployment's mode (t361u): the next mainline beat, or free exploration. Two flat cards,
+// the chosen one lit; the line under them says what the raid will hold back, if anything.
+function modePick(p) {
+  const mode = deployMode(p), cur = currentBeat(p), first = mode === 'first';
+  const card = (id, title, sub, sel, locked) => `<button type="button" class="tierCard${sel ? ' sel' : ''}${locked ? ' locked' : ''}" data-act="mode" data-id="${id}" aria-pressed="${sel}"${locked ? ' aria-disabled="true"' : ''}><b>${t(title)}</b><small>${sub}</small></button>`;
+  const beat = cur ? t('Beat {n}/{total} · {name}', { n: cur.n, total: MAINLINE_TOTAL, name: t(cur.beat.name) }) : t('Mainline complete');
+  const line = mode === 'explore' ? t('Every event, field job and burst call is live from the start. No lesson.')
+    : `${t(cur.beat.name)}: ${t(cur.beat.action)} ${t('Pays: {payoff}', { payoff: t(cur.beat.payoff) })}${first ? '' : ` ${t('Other events, field jobs and burst calls are held until the lesson is done.')}`}`;
+  return `<h3 class="sub">${t('MODE')}</h3><div class="tierCards modeCards" role="group" aria-label="${t('MODE')}">${card('mainline', 'MAINLINE', beat, mode !== 'explore', !cur)}${card('explore', 'FREE EXPLORATION', first ? t('Opens after the first deployment') : t('Choose among every opportunity'), mode === 'explore', first)}</div><div class="empty" style="margin:4px 0 8px">${line}</div>`;
+}
+
 // ---- 4 SUMMARY: the manifest drawn as plates; a missing piece is drawn struck through ----
 function summaryTab(game) {
   const p = game.profile, gaps = liftGaps(p), find = (id) => gaps.find((g) => g.id === id);
@@ -206,6 +218,7 @@ function summaryTab(game) {
     : `<span class="gapMark ok" aria-label="${t('Nothing missing')}">✓</span>`;
   const go = hubReady(p);
   return `<div class="stCol liftSummary"><h3>${t('DEPLOYMENT')} · ${itineraryLabel(p)}</h3><div class="box">
+      ${modePick(p)}
       <div class="gapStrip">${strip}</div>
       <div class="manifest">${tiles}</div>
       <div class="acts"><button class="primary deploy${go ? ' pulse' : ''}" data-act="deploy" ${go ? '' : 'disabled'}>${t('DEPLOY')}</button></div>

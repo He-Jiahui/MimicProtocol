@@ -566,7 +566,7 @@ export class Hud {
     // Pressure meter: how hard the horde is leaning on the operator.
     const th = raid.threat;
     if (raid.mode === 'raid') {
-      const label = th.zone === 0 ? t('SHELTER · no pressure') : th.approach ? t('Covered approach · {s} s', { s: Math.ceil(60 - raid.time) }) : th.paused
+      const label = th.zone === 0 ? t('SHELTER · no pressure') : th.approach ? t('Covered approach · {s} s', { s: Math.ceil(60 - raid.time) }) : th.lesson ? t('LESSON · reinforcements held · {alive} hostile', { alive: th.alive }) : th.paused
         ? t('REINFORCEMENTS PAUSED · {alive} hostile', { alive: th.alive })
         : t('WAVE {wave} · next {seconds}s · {alive}/{target} hostile', { wave: th.wave, seconds: Math.ceil(th.nextWave), alive: th.alive, target: th.target });
       const trace = raid.traces.size ? t('Backtrace +{s}s', { s: raid.traces.size * TRACE_SECONDS }) : '';
@@ -599,7 +599,7 @@ export class Hud {
     const call = raid.comms?.active, step = commTarget(raid);
     this.set('commChip', 'html', call ? `${clocksHTML(siteTimers(raid, 'comm', call.id))}<div>${step ? t('{step}/{total} · {action}', { step: call.step + 1, total: call.steps.length, action: message(step.label) }) : t('Signal left in previous district')}</div>` : '');
     // Field jobs: what each one asks, its state, and its meter while it runs (doc 34).
-    const jobs = raid.approach ? [] : jobLines(raid);
+    const jobs = raid.quiet ? [] : jobLines(raid);
     this.set('jobs', 'html', jobs.map((j) => `<div class="job ${j.state}"><div class="jh"><b>${t(j.name)}</b>${j.state === 'done' ? `<span class="stars">${'★'.repeat(j.stars)}${'☆'.repeat(3 - j.stars)}</span>` : j.state === 'failed' ? `<span class="stars bad">${t('FAILED')}</span>` : ''}</div>
       <div class="jl">${j.kind === 'van' && j.state === 'done' && !raid.jobs.list[j.id].gone ? '' : t(j.line)}</div>${clocksHTML(siteTimers(raid, 'job', j.id))}${j.meter !== null && j.kind !== 'relay' ? `<div class="jm"><i style="width:${Math.round(j.meter * 100)}%"></i></div>` : ''}${j.state === 'known' ? `<div class="jt">${t(j.terms[0])}<br>${t(j.terms[1])}<br>${t('Three stars: Backtrace Levy +75s.')}</div>` : ''}</div>`).join(''));
     // Hub contracts carried into this raid (doc 21): progress toward the remaining work.

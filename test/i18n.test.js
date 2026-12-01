@@ -175,6 +175,18 @@ test('literal messages have translations or the scheduled English fallback', () 
     'Autodrive stopped: vehicle path blocked.', 'Select a reachable nav route to autodrive.',
     'Auto-sort', 'Ready a packed medkit in a pocket. Using a kit reloads from the bag.',
     'Unknown equipment slot', // t328u: the original slot cannot be recovered.
+    // t361u: mainline lessons, the handoff to normal traffic and the lift's mode choice.
+    'Relay: Command marked a {name} at {ref}. Follow the route.', 'Relay: Lesson: {name}. {terms}',
+    'Relay: Command calls in a crate once you are out in the street.',
+    'Relay: That is a {name}. It paid: {payoff} Command holds other traffic a little longer.',
+    'Relay: The {name} closed without paying. Command has set it up again.',
+    'Relay: Lesson logged. Command restores normal traffic. Leave once you are cleared, or stay and explore.',
+    'Lesson done. Normal traffic returns in {s} s.', '{action} Pays: {payoff}', 'Pays: {payoff}',
+    'NORMAL TRAFFIC', 'Events, field jobs and burst calls are live again.', 'LESSON · reinforcements held · {alive} hostile',
+    'MAINLINE {n}/{total}', 'Held by Command until the lesson is done: other events, field jobs and burst calls.',
+    'MODE', 'Beat {n}/{total} · {name}', 'Mainline complete', 'Opens after the first deployment', 'Choose among every opportunity',
+    'Every event, field job and burst call is live from the start. No lesson.',
+    'Other events, field jobs and burst calls are held until the lesson is done.',
     // t299u item 14 (the Deployment Lift's steps and the Threat Console's record), ported in t304u.
     'BACK', 'NEXT', 'QUICK BUY', 'BAG BAR', 'Nothing missing', '{count} lifted', 'ALL DEPLOYMENTS', 'DEPLOYMENT #{n}',
     'Each sheet is a schematic: streets are laid out fresh every raid; the named places are always there.',
