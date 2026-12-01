@@ -47,6 +47,16 @@ test('the night only darkens the fill and the sky as it deepens', () => {
   }
 });
 
+test('dusk lingers: the afterglow and the sky hold on through the Dusk band, then fall', () => {
+  const dusk = nightfall(0), end = nightfall(4 / 15), mid = nightfall(8 / 15);
+  assert.ok(end.glow > 0.8 * dusk.glow, 'afterglow at 20:30');
+  assert.ok(end.grade[2] > 0.85 * dusk.grade[2], 'sky at 20:30');
+  assert.ok(mid.glow < 0.5 * dusk.glow, 'afterglow at 22:30');
+  // The shops come up before the sky goes: lit windows lead the darkening.
+  const lead = (end.windows - dusk.windows) / (1.3 - 0.7), sky = 1 - end.grade[2] / dusk.grade[2];
+  assert.ok(lead > sky);
+});
+
 test('district air stays a gentle tint over the track', () => {
   for (const tint of Object.values(AIR)) for (const c of tint) assert.ok(c >= 0.85 && c <= 1.15);
 });
