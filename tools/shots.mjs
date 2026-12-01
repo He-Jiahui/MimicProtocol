@@ -11,7 +11,9 @@
 //          view: 'top' | { shoulder: { yaw, pitch } } | { free: { ex, ey, ez, tx, ty, tz, fov, ext } },
 //          opts: { rain, steady, ... } (scene options), preset: 'low' | 'medium' | 'high' | 'ultra',
 //          walk: { step: [dx, dz], frames, settle } (one PNG per step, the operator moved each time),
-//          eval: 'JS run in the page just before the capture; its value is printed', evalWait: ms }
+//          eval: 'JS run in the page just before the capture; its value is printed', evalWait: ms,
+//          perf: frames (after the capture, stop the page's own frame loop and time that many
+//          frames back to back, each waited out on the GPU queue; prints p50/p90/p99 in ms) }
 // Extra Chrome switches can be passed in CHROME_FLAGS, e.g. CHROME_FLAGS=--force-webgpu-compat.
 // Yaw 0 looks north (-z), +pi/2 east; pitch below 0 looks up. A free camera's ext is the shadow
 // square's half size in metres (the game uses 70 top-down and 95 over the shoulder).
@@ -52,6 +54,24 @@ const setup = (job) => `(() => {
   else if (v.free) c.free = v.free;
   else { c.mode = 'top'; c.blend = 0; }
   return { nl: raid.nl, x: raid.player.x, z: raid.player.z, preset: raid.world.preset };
+})()`;
+
+// Frame times on the fixed camera: the page's rAF loop is stopped (the page is reloaded for the
+// next job) and each frame is driven through game.tick and waited out on the GPU queue, so the
+// figure is the whole frame, CPU and GPU, without the display's vsync.
+const timing = (frames) => `(async () => {
+  const g = window.__game, dev = g.renderer.device, times = [];
+  g.frame = () => {};
+  await new Promise((r) => setTimeout(r, 200));
+  for (let i = 0; i < ${frames} + 10; i++) {
+    const t0 = performance.now();
+    g.tick(t0);
+    await dev.queue.onSubmittedWorkDone();
+    if (i >= 10) times.push(performance.now() - t0);
+  }
+  times.sort((a, b) => a - b);
+  const q = (p) => +times[Math.min(times.length - 1, Math.floor(p * times.length))].toFixed(2);
+  return { p50: q(0.5), p90: q(0.9), p99: q(0.99), n: times.length };
 })()`;
 
 let ok = true;
@@ -98,7 +118,8 @@ try {
         await sleep(settle ?? 600);
       }
     } else await shot(join(outDir, `${job.name}.png`));
-    console.log(job.name, JSON.stringify(info), extra === undefined ? '' : JSON.stringify(extra), logs.slice(0, 4).join(' | ').slice(0, 400));
+    const perf = job.perf ? await run(timing(job.perf)) : undefined;
+    console.log(job.name, JSON.stringify(info), extra === undefined ? '' : JSON.stringify(extra), perf === undefined ? '' : 'perf ' + JSON.stringify(perf), logs.slice(0, 4).join(' | ').slice(0, 400));
   }
   ws.close();
 } finally {

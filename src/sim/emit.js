@@ -20,7 +20,7 @@ export const STYLE = { OLDTOWN: 0, NEON: 1, ARCOLOGY: 2, CORPORATE: 3, DOCK: 4 }
 // Surface classes written to the 1 m surface map and read by the ground shader.
 export const SURF = { LOT: 0, ROAD: 1, WALK: 2, ALLEY: 3, PLAZA: 4, FLOOR: 5, WATER: 6, XWALK_X: 7, XWALK_Z: 8, LANE_X: 9, LANE_Z: 10, GRASS: 11 };
 // Sub-materials of MAT.PLAIN (instance parameter p0).
-export const SUB = { WALL: 1, TILE: 2, CAP: 4, FABRIC: 5, METAL: 6, RUBBER: 9, CORRUGATED: 10, BARS: 11, ROOFTILE: 12, TIMBER: 13, HAZARD: 14, BARK: 15, QUAY: 16, APRON: 17, PLANTER: 18, FACE: 19, FURN_WOOD: 20, FURN_LEATHER: 21 };
+export const SUB = { WALL: 1, TILE: 2, CAP: 4, FABRIC: 5, METAL: 6, RUBBER: 9, CORRUGATED: 10, BARS: 11, ROOFTILE: 12, TIMBER: 13, HAZARD: 14, BARK: 15, QUAY: 16, APRON: 17, PLANTER: 18, FACE: 19, FURN_WOOD: 20, FURN_LEATHER: 21, STONE: 22 };
 
 // Added to a material id: the ground itself (terraces, stairs, retaining walls and their
 // parapets), which the camera cut-away leaves standing (doc 64 Package 8).
