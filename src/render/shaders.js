@@ -1018,10 +1018,71 @@ fn glyphs(uv: vec2f, seed: f32) -> f32 {
         albedo = mix(vec3f(.116,.094,.067),vec3f(.071,.103,.049),moss); rough = .91-.17*moss; porous = 1.;
       }
     } else if ((px > 0.5 && px < 1.5) || px == ${SUB.PLANTER}.0) {
-      // Wall: plaster with stains.
-      albedo *= 0.75 + 0.5 * fbm(vec2f(in.wpos.x + in.wpos.z, in.wpos.y) * 0.7);
-      if (G.misc.w > 0.5 && abs(n.y) < 0.5) { albedo *= matCol(vec2f(in.wpos.x + in.wpos.z, in.wpos.y), 3, in.wpos) * 3.0; }
-      rough = 0.86; porous = 1.0;
+      // Wall: rendered plaster, weathered. Two samples of the plaster map at scales that never
+      // line up and a finer pass of its relief; rain runs down from the top edge in dark
+      // streaks, the foot is darkened by splash and damp, and the arrises are worn pale.
+      let alongX = abs(n.x) <= 0.5;
+      let wu = select(in.wpos.z, in.wpos.x, alongX);
+      let st = vec2f(in.wpos.x + in.wpos.z, in.wpos.y);
+      albedo *= 0.75 + 0.5 * fbm(st * 0.7);
+      if (G.misc.w > 0.5 && abs(n.y) < 0.5) {
+        let c1 = matCol(st, 3, in.wpos);
+        let c2 = matCol(st * 0.41 + vec2f(0.29, 0.63), 3, in.wpos);
+        albedo *= mix(c1, c2, smoothstep(0.3, 0.7, vnoise(st * 0.19)) * 0.6) * 3.0;
+        let nr = matNR(st, 3, in.wpos);
+        let nf = matNR(st * 2.9 + vec2f(0.61, 0.17), 3, in.wpos);
+        let wn = nr.xy + nf.xy * 0.5 * (1.0 - smoothstep(4.0, 14.0, dist));
+        let T = select(vec3f(0.0, 0.0, 1.0), vec3f(1.0, 0.0, 0.0), alongX);
+        n = normalize(n + (T * wn.x + vec3f(0.0, wn.y, 0.0)) * 0.6);
+        rough = mix(0.72, 0.95, nr.z);
+        // Each wall of a storey or more is clad one of three ways: small glazed tiles, precast
+        // panels with sealed joints, or the render alone. Joints are drawn no finer than a
+        // pixel and fade into the average where the courses would shrink under a few pixels.
+        let centre = in.wpos - qrot(in.rotation, in.lpos);
+        let clad = hash21(floor(centre.xz * 0.5) + vec2f(0.37, 0.71));
+        let pxm = dist * G.camFwd.w;
+        if (in.shape > 0.5 && in.size.y > 1.8 && min(in.size.x, in.size.z) < 0.5 * max(in.size.x, in.size.z) && clad < 0.72) {
+          let tiles = clad < 0.42;
+          let ts = select(vec2f(1.8, 1.2), vec2f(0.227, 0.075), tiles);
+          let jw = select(0.016, 0.008, tiles);
+          let g = vec2f(wu, in.wpos.y) / ts;
+          let row = floor(g.y);
+          let gx = g.x + select(0.0, row * 0.5, tiles);
+          let id = vec2f(floor(gx), row);
+          let q = vec2f(fract(gx), fract(g.y)) * ts;            // metres within the unit
+          let e = min(q, ts - q);                               // metres to its edges
+          let blur = max(pxm, 0.002);
+          let jx = 1.0 - smoothstep(jw * 0.5 - blur * 0.5, jw * 0.5 + blur * 0.5, e.x);
+          let jy = 1.0 - smoothstep(jw * 0.5 - blur * 0.5, jw * 0.5 + blur * 0.5, e.y);
+          let seen = 1.0 - smoothstep(0.18, 0.45, pxm / ts.y);  // courses still a few pixels tall
+          let joint = max(jx, jy) * seen;
+          let h = hash21(id + floor(centre.xz));
+          let h2 = hash21(id * 1.7 + 3.1);
+          let tone = mix(1.0, 0.88 + 0.24 * h, seen) * select(1.0, mix(1.0, 0.94 + 0.12 * h2, seen), tiles);
+          let jointFrac = jw / ts.x + jw / ts.y;
+          albedo *= tone * mix(1.0 - 0.45 * jointFrac, 1.0, seen);
+          albedo = mix(albedo, albedo * select(0.45, 0.55, tiles), joint);
+          if (tiles) {
+            // Glazed: smooth and each tile a little out of true, so lamps break into a mosaic.
+            let tilt = (vec2f(h, h2) - 0.5) * 0.08 * seen;
+            let T2 = select(vec3f(0.0, 0.0, 1.0), vec3f(1.0, 0.0, 0.0), alongX);
+            n = normalize(n + (T2 * tilt.x + vec3f(0.0, tilt.y, 0.0)) * (1.0 - joint));
+            rough = mix(mix(rough, 0.2 + 0.12 * h2, seen), 0.85, joint);
+            f0 = mix(0.04, 0.05, seen);
+          } else {
+            rough = mix(rough, 0.9, joint);
+          }
+        }
+        let fromTop = in.size.y * 0.5 - in.lpos.y;
+        let run = smoothstep(0.5, 0.8, vnoise(vec2f(wu * 3.1 + in.params.y * 7.0, in.wpos.y * 0.25))) * exp(-fromTop * 0.45) * step(0.6, in.size.y);
+        albedo *= 1.0 - 0.35 * run - 0.25 * exp(-fromTop * 10.0) * step(0.6, in.size.y);
+        let foot = 1.0 - smoothstep(0.0, 0.6 + 0.4 * vnoise(vec2f(wu * 0.7, 3.0)), in.wpos.y - floorCell(in.wpos.xz + n.xz * 0.35).x);
+        albedo *= 1.0 - 0.3 * foot;
+        let wear = (1.0 - smoothstep(0.0, 0.09, edgeD)) * smoothstep(0.35, 0.7, vnoise(vec2f(wu * 9.0, in.wpos.y * 4.0))) * (1.0 - smoothstep(10.0, 40.0, dist));
+        albedo = mix(albedo, albedo * 1.3 + 0.012, wear * 0.7);
+        rough = mix(rough, 0.97, wear * 0.4);
+      } else { rough = 0.86; }
+      porous = select(1.0, 0.35, rough < 0.5);
     } else if (px > 1.5 && px < 2.5) {
       if (isStatic && G.world.z < 0.5 && hasSceneMaps()) {
         // A tile slab may name its own floor (params.y: 1 + the region), as a mall tower's do.
@@ -1066,6 +1127,13 @@ fn glyphs(uv: vec2f, seed: f32) -> f32 {
         emissive += vec3f(0.25, 0.4, 0.5) * rim * 0.3;
         // Painted plate and machined steel: scuffs are bare metal, seams collect grime.
         rough = mix(0.36, 0.6, seam); metal = 0.45 + 0.4 * scuff; porous = 0.0;
+      }
+      // Street metal is painted: along its arrises the paint is chipped back to bare steel,
+      // which takes the light as a thin bright line.
+      if (isStatic && edgeD < 0.05) {
+        let chip = (1.0 - smoothstep(0.004, 0.03, edgeD)) * smoothstep(0.4, 0.62, vnoise(in.wpos.xz * 23.0 + in.wpos.y * 17.0)) * (1.0 - smoothstep(6.0, 20.0, dist));
+        albedo = mix(albedo, vec3f(0.3, 0.29, 0.28), chip);
+        metal = mix(metal, 0.85, chip); rough = mix(rough, 0.36, chip);
       }
     } else if (px == ${SUB.FACE}.0 || (px > 6.5 && px < 7.5)) {
       if (px == ${SUB.FACE}.0 && G.misc.w > .5) {
