@@ -36,6 +36,9 @@
 <div id="hud" class="hidden">
   <div class="raidHeader">
     <div class="mission">
+      <div id="lessonCard" class="frame" data-mode-off></div>
+      <div id="rangeCard" class="frame" data-mode-off></div>
+      <div id="rangeBar" data-mode-off></div>
       <div id="questPanel" class="frame">
         <div class="frameTitle" id="questTitle" data-i18n="CONTRACTS">CONTRACTS</div>
         <div id="objective" class="hidden"></div>
@@ -44,7 +47,8 @@
         <div id="jobs"></div>
         <div id="events"></div>
       </div>
-      <div id="hubBar" class="frame"></div>
+      <div id="boardMore" class="hidden"></div>
+      <div id="hubBar" class="frame" data-mode-off></div>
       <div id="links" class="hidden"><span id="linkIcon"></span> <span id="linkText"></span></div>
       <div id="routeChip" class="hidden"><div id="routeHead"><span id="routeSymbol"></span><span id="routeName"></span><span id="routeDist"></span></div><div id="routeClocks"></div><div id="routeWhy"></div></div>
     </div>
@@ -58,10 +62,12 @@
       <div id="zoneChip"></div>
       <div id="threat"><div id="threatLabel"></div><div id="threatBar"><i id="threatFill"></i></div></div>
     </div>
+    <div id="rangeTargets" class="frame" data-mode-off></div>
+    <div id="deployStrip" class="frame" data-mode-off></div>
     <div id="bossBar" class="hidden"><div id="bossName"></div><div id="bossHp"><i id="bossFill"></i><b style="left:70%"></b><b style="left:35%"></b></div><div id="bossPoise"><i id="bossPoiseFill"></i></div><div id="bossHint"></div></div>
     <div class="raidMessages"><div id="threatCaption" role="status"></div>
       <div id="banner" class="hidden"><div class="bannerRule"></div><div id="bannerTitle"></div><div id="bannerSub"></div><div class="bannerRule"></div></div>
-      <div id="relay" class="hidden"><img id="relayAvatar" class="portrait" alt="" width="30" height="30"><div id="relayText"></div></div>
+      <div id="relay" class="hidden"><img id="relayAvatar" class="portrait" alt="" width="30" height="30"><b id="relayTag"></b><div id="relayText"></div></div>
       <div id="toasts"></div>
     </div>
   </div>
@@ -95,7 +101,7 @@
 <div id="choice" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="choiceTitle"><div class="modalBox"><h2 id="choiceTitle"></h2><div id="choiceCards"></div><div class="hint" id="choiceHint"></div></div></div>
 <dialog id="rangeSetup" aria-labelledby="rangeTitle"></dialog>
 <div id="pause" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="pauseTitle"><div class="modalBox">
-  <h2 id="pauseTitle">PAUSED</h2><div class="row pauseResume"><button id="resumeBtn" class="primary">Resume</button></div><div id="rangeControls" hidden><button id="rangeRefresh"></button></div><details id="radioReader" hidden><summary data-i18n="Relay">Relay</summary><div></div></details>
+  <h2 id="pauseTitle">PAUSED</h2><div class="row pauseResume"><button id="resumeBtn" class="primary">Resume</button></div><div id="modeBrief"></div><div id="rangeControls" class="row" hidden><button id="rangeAgain"></button><button id="rangeConfig"></button></div><details id="radioReader" hidden><summary data-i18n="Relay">Relay</summary><div></div></details>
   <div id="touchNav" class="touchOnly">
     <button id="touchView" data-i18n="Toggle camera">Toggle camera</button>
     <button id="touchMap" data-i18n="Map">Map</button><button id="touchInv" data-i18n="Bag">Bag</button>
@@ -117,7 +123,7 @@
   <div id="gfx"></div>
   <h3 class="sub" data-i18n="COMBAT">COMBAT</h3>
   <div id="combatOpts"></div>
-  <div class="row pauseQuit"><button id="abandonBtn" class="danger">Abandon raid</button></div>
+  <div class="row pauseQuit"><small id="quitNote"></small><button id="abandonBtn" class="danger">Abandon raid</button></div>
 </div></div>
 <div id="mapModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="mapDistrict"><div class="modalBox wide">
   <h2><span id="mapDistrict" data-i18n="MERIDIAN SOUTH SECTOR">MERIDIAN SOUTH SECTOR</span><button id="closeMap" data-i18n="Close">Close</button></h2>

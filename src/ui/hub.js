@@ -564,6 +564,8 @@ export function showStation(game, id, note = '') {
   const scroll = opening ? 0 : find('.stationBox')?.scrollTop || 0;
   if (opening) { game.hubPage = 0; game.hubSel = null; }
   game.hubPanel = id; game.hubView = 'station';
+  // Past the lift's first step, Escape steps back (escape.js liftBack), so BACK carries the Esc hint.
+  const liftStepped = id === 'elevator' && !!game.liftTab && game.liftTab !== 'route';
   game.hud.tips = {};
   screen().innerHTML = `
   <div class="station"><div class="modalBox stationBox${next && S.steps.includes(next.id) ? ' guide' : ''}" data-station="${id}">
@@ -571,7 +573,7 @@ export function showStation(game, id, note = '') {
     ${note ? `<div class="note">${t(note)}</div>` : ''}
     ${next && S.steps.includes(next.id) ? `<div class="check next">▶ ${t(next.label)}</div>` : ''}
     <div class="stCols">${stationBody(game, id)}</div>
-    <div class="row"><button data-act="leave">${t('LEAVE')} <span class="keyDesktop">· Esc</span></button></div>
+    <div class="row"><button data-act="leave">${t('LEAVE')}${liftStepped ? '' : ' <span class="keyDesktop">· Esc</span>'}</button></div>
     ${id !== 'quartermaster' ? '' : `<dialog class="saleOffer box" aria-labelledby="offerTitle" aria-describedby="offerItem offerPower offerPrice">
       <h3 id="offerTitle"></h3><p id="offerItem"></p><p id="offerPower"></p><p id="offerPrice"></p>
       <div class="acts"><button data-act="cancelOffer">${t('CANCEL')}</button><button class="primary" data-act="acceptOffer">${t('CONFIRM SALE')}</button></div></dialog>`}

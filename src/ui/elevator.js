@@ -74,7 +74,7 @@ function stepStrip(game, gaps) {
 }
 function stepNav(tab) {
   const i = TAB_IDS.indexOf(tab), prev = TAB_IDS[i - 1], next = TAB_IDS[i + 1];
-  return `<div class="liftNav">${prev ? `<button type="button" data-act="liftTab" data-id="${prev}">‹ ${t('BACK')}</button>` : '<span></span>'}${next ? `<button type="button" class="primary" data-act="liftTab" data-id="${next}">${t('NEXT')} · ${t(LIFT_TABS[next].title)} ›</button>` : ''}</div>`;
+  return `<div class="liftNav">${prev ? `<button type="button" data-act="liftTab" data-id="${prev}">‹ ${t('BACK')}<span class="keyDesktop"> · Esc</span></button>` : '<span></span>'}${next ? `<button type="button" class="primary" data-act="liftTab" data-id="${next}">${t('NEXT')} · ${t(LIFT_TABS[next].title)} ›</button>` : ''}</div>`;
 }
 
 // ---- 1 ROUTE: threat tier, departure sheets, class ----

@@ -694,15 +694,13 @@ canvas#gpu, canvas#overlay { height: 100dvh; }
    In the hall the raid instruments are put away: only the stock strip, the interaction
    prompt, the radio line and the key hint remain. A station panel is one plate over the
    scene, in the station's colour, with nothing but that station's verbs. */
-#hubBar { display: none; }
-#hud.hubMode { #questPanel, #mapWrap, #actionBar, #links, #routeChip, #bossBar, #touchMenu { display: none !important; } }
-#hud.hubMode #hubBar { display: block; position: absolute; top: 14px; left: 14px; width: max-content; max-width: min(440px, calc(calc(100vw / var(--ui-scale)) - 28px)); padding: 10px 14px 11px; }
+#hud[data-mode="hub"] #hubBar { display: block; position: absolute; top: 14px; left: 14px; width: max-content; max-width: min(440px, calc(calc(100vw / var(--ui-scale)) - 28px)); padding: 10px 14px 11px; }
 #hubBar .res { font-size: 12.5px; white-space: nowrap; }
 #hubBar .frameTitle { font-size: 11px; margin-bottom: 7px; }
 #hubBar .hubRes { display: flex; gap: 14px; flex-wrap: wrap; }
 #hubBar .hubWho { margin-top: 6px; font: 600 11px var(--mono); letter-spacing: .06em; color: var(--dim); }
 #hubBar .hubNext { margin-top: 7px; padding-top: 7px; border-top: 1px solid #ffffff14; font-size: 12.5px; color: var(--amber); }
-#hud.hubMode #camHint { left: 50%; right: auto; transform: translateX(-50%); bottom: 14px; }
+#hud[data-mode="hub"] #camHint { left: 50%; right: auto; transform: translateX(-50%); bottom: 14px; }
 .station { min-height: 100%; display: grid; place-items: center; padding: 18px; background: #04080b9c; }
 .stationBox { width: min(1180px, 100%); min-width: 0; }
 .stationBox h2 small { display: flex; gap: 14px; flex-wrap: wrap; justify-content: flex-end; margin: 0; }
@@ -716,7 +714,7 @@ canvas#gpu, canvas#overlay { height: 100dvh; }
 .stationBox .acts .deploy { width: 100%; }
 .stationBox h3.sub { margin: 12px 0 6px; }
 @media (max-width: 740px) { .station { padding: 6px; } .stationBox { padding: 14px 10px; } .stCols { gap: 10px; } }
-.touchUI #hud.hubMode #hubBar { position: static; width: auto; }
+.touchUI #hud[data-mode="hub"] #hubBar { position: static; width: auto; }
 
 /* Level-up and event cards wrap when an offer has more than three (the Reprinter, the Compactor). */
 #choiceCards { flex-wrap: wrap; justify-content: center; max-width: min(960px, calc(92vw / var(--ui-scale))); }
@@ -826,7 +824,7 @@ html:not(.touchUI) #hud.driving :is(#prompt, #scanMarkHint) { top: auto; bottom:
 .siteClock svg { width: 18px; height: 18px; fill: none; stroke-width: 2.8; }
 .siteClock circle:first-child { stroke: #51646c; }
 /* The route follows the tracker even when several time windows are active. */
-html:not(.touchUI) #hud:not(.hubMode) .mission { position: absolute; top: 14px; left: 14px; width: 270px; display: grid; gap: 4px; }
+html:not(.touchUI) #hud:not([data-mode="hub"]) .mission { position: absolute; top: 14px; left: 14px; width: 270px; display: grid; gap: 4px; }
 html:not(.touchUI) .mission :is(#questPanel, #links, #routeChip) { position: static; }
 .touchUI #questPanel { display: flex; flex-direction: column; max-height: calc(28dvh / var(--ui-scale)); overflow-y: auto; pointer-events: auto; touch-action: pan-y; }
 #mapTip { height: auto; min-height: 20px; }
@@ -1069,8 +1067,6 @@ html:not(.touchUI) .mission :is(#questPanel, #links, #routeChip) { position: sta
 #rangeSetup { color: var(--text); background: #111b24; border: 1px solid #67848e; max-width: min(90vw, 30rem); max-height: 85dvh; overflow: auto; }
 #rangeSetup::backdrop { background: #030811cc; }
 #rangeSetup label { display:flex; justify-content:space-between; gap:1em; margin:.4em 0; }
-.rangeMode :is(#mapWrap,#stats,#xpRow,#routeChip), body:has(.rangeMode:not(.hidden)) :is(#touchMap,#touchInv) { display:none; }
-.rangeMode #questPanel { display:block; }
 #pause { z-index: 24; }
 
 #radioReader div { white-space:pre-line; }
@@ -1109,3 +1105,107 @@ button.cls { width: 100%; font: inherit; letter-spacing: normal; text-align: lef
 /* G7: the pad's focus is always visible, and differs from hover. */
 .padNav :focus { outline: 3px solid #fff !important; outline-offset: 2px; }
 .modal button:focus-visible, #screen button:focus-visible, #screen summary:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+/* ---------- Per-mode HUD composition (t377u; ui/hud-modes.js) ----------
+   Each mode switches the governed elements it does not use off with data-mode-off, and lays out
+   its own objective zone and instruments. Everything new sits inside the zoomed #hud layer, so the
+   HUD and text size (G5) applies to every composition. */
+#hud [data-mode-off] { display: none !important; }
+
+/* Mainline and Annex training: one lesson card, a compact instrument column. */
+html:not(.touchUI) #hud:is([data-mode="mainline"], [data-mode="annex"]) .mission { width: 310px; }
+#lessonCard { padding: 9px 12px 10px; border-left: 3px solid var(--amber); }
+#lessonCard .frameTitle { font-size: 12px; margin-bottom: 4px; }
+.track { display: flex; gap: 3px; align-items: center; margin: 2px 0 8px; }
+.track i { flex: 1; height: 6px; border: 1px solid var(--edge-hi); font: 700 10px/10px var(--mono); font-style: normal; color: #fff; text-align: center; }
+.track i.done { background: var(--amber); border-color: var(--amber); }
+.track i.now { height: 12px; border: 2px solid #fff; }
+#lessonCard .beat { display: block; font: 700 17px var(--sans); color: #fff; letter-spacing: .04em; margin-bottom: 5px; }
+.beatSteps { list-style: none; margin: 0 0 6px; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--faint); }
+.beatSteps b { font-family: var(--mono); margin-right: 4px; }
+.beatSteps li.done { color: var(--dim); }
+.beatSteps li.now { color: #fff; font-weight: 700; }
+#lessonCard .prog { color: var(--amber); font-size: 14px; line-height: 1.35; }
+#lessonCard .held, #rangeCard .held { color: var(--faint); font-size: 12px; line-height: 1.35; margin-top: 6px; padding-top: 5px; border-top: 1px solid #ffffff14; }
+html:not(.touchUI) #hud[data-mode="mainline"] #mapWrap { width: 180px; }
+html:not(.touchUI) #hud:is([data-mode="mainline"], [data-mode="annex"]) :is(#mapRing, #minimap) { width: 150px; height: 150px; }
+html:not(.touchUI) #hud:is([data-mode="mainline"], [data-mode="annex"]) #clockRow { font-size: 16px; margin-top: 10px; }
+/* A lesson line on the radio carries a word, not only a tint. */
+#relayTag { flex: none; font: 700 12px var(--mono); letter-spacing: .12em; padding: 1px 6px; border: 1px solid var(--amber); color: var(--amber); }
+#relayTag:empty { display: none; }
+#relay.lesson { border-left-color: var(--amber); }
+.toast.quiet { opacity: .72; font-size: 12px; padding-block: 2px; }
+
+/* Free exploration: the opportunity board is capped and yields to a search plate (P2). */
+html:not(.touchUI) #hud[data-mode="explore"] #questPanel { max-height: calc(40vh / var(--ui-scale)); overflow: hidden; }
+html:not(.touchUI) #hud[data-mode="explore"]:has(#searchList:not(:empty)) #questPanel { max-height: calc(22vh / var(--ui-scale)); }
+html:not(.touchUI) #hud[data-mode="explore"] #prompt:has(#searchList:not(:empty)) { top: auto; bottom: 132px; transform: none; max-height: calc(44vh / var(--ui-scale)); overflow: hidden; }
+#boardMore { padding: 3px 12px; font-size: 12px; color: var(--dim); background: var(--panel); border: 1px solid var(--edge); border-top: 0; }
+#hud[data-mode="explore"] #carry { color: var(--amber); }
+.touchUI #boardMore { display: none; }
+
+/* Practice range: its own setup card, target panel and control bar; no clock, threat or map. */
+html:not(.touchUI) #hud[data-mode="range"] .mission { width: 300px; }
+#rangeCard { padding: 9px 12px 10px; border-left: 3px solid var(--acc); }
+#rangeCard .switches { display: grid; gap: 3px; margin: 2px 0 3px; }
+#rangeCard .sw { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; color: var(--dim); }
+#rangeCard .sw b { color: var(--text); font-weight: 600; text-align: right; }
+#rangeCard .sw b i { display: inline-block; width: 1.4em; font: 700 12px var(--mono); font-style: normal; text-align: center; color: var(--acc); }
+#rangeCard .sw[data-on="true"] b { color: #fff; }
+#rangeCard .temp { margin-top: 7px; padding: 6px 8px; border: 1px dashed var(--edge-hi); }
+#rangeCard .temp b { font: 700 12px var(--sans); letter-spacing: .12em; color: var(--amber); }
+#rangeCard .temp small { display: block; margin-top: 2px; font-size: 12px; color: var(--dim); }
+#rangeTargets { position: absolute; top: 12px; right: 14px; width: 240px; padding: 9px 12px 10px; }
+#rangeTargets .frameTitle { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; }
+#rangeTargets .frameTitle span { font-family: var(--mono); letter-spacing: 0; color: var(--text); }
+#rangeTargets .plates { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin: 6px 0; }
+#rangeTargets .plates i { height: 16px; border: 1px solid var(--edge-hi); background: linear-gradient(90deg, var(--red) var(--hp), transparent var(--hp)); font: 700 12px/14px var(--mono); font-style: normal; text-align: center; color: var(--faint); }
+#rangeTargets .plates i.down { background: none; border-style: dashed; }
+#rangeTargets .rt { font-size: 12px; color: var(--dim); }
+#rangeTargets .mono { font-family: var(--mono); color: var(--text); }
+/* The range bar sits under the setup it repeats or changes. */
+#rangeBar { display: flex; gap: 6px; }
+#rangeBar button { flex: 1 1 auto; white-space: nowrap; pointer-events: auto; font-size: 13px; padding: 6px 10px; }
+html[data-hud-mode="range"] :is(#touchMap, #touchInv) { display: none; }
+
+/* Hub: the deployment strip names what the lift sends next and whether it is open. */
+#deployStrip { position: absolute; left: 50%; bottom: 40px; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: center;
+  width: max-content; max-width: min(860px, calc(calc(100vw / var(--ui-scale)) - 28px)); padding: 8px 14px; border-left: 3px solid var(--amber); font-size: 13px; }
+#deployStrip .dsLabel { font: 700 12px var(--sans); letter-spacing: .16em; color: var(--dim); }
+#deployStrip .dsWhat { font: 700 14px var(--sans); letter-spacing: .08em; color: #fff; }
+#deployStrip .dsTier { font: 600 12px var(--mono); color: var(--text); }
+#deployStrip .lift { white-space: nowrap; }
+#deployStrip .lift b { font-family: var(--mono); margin-right: 6px; }
+#deployStrip .lift[data-open="true"] { color: var(--green); }
+#deployStrip .lift[data-open="false"] { color: #ffb86a; }
+/* A station panel owns the screen: the hall's plate and strip step back while it is open. */
+#hud[data-mode="hub"].controlsBlocked :is(#hubBar, #deployStrip) { visibility: hidden; }
+
+/* Each mode's pause sheet opens with its brief; the way out says what leaving costs. */
+#modeBrief { margin: 0 0 12px; padding: 7px 10px; border-left: 3px solid var(--acc); background: #ffffff08; }
+#modeBrief:empty { display: none; }
+#modeBrief b { font: 700 13px var(--sans); letter-spacing: .06em; }
+#modeBrief p { margin: 4px 0 0; color: var(--dim); }
+#rangeControls { gap: 8px; margin: 0 0 12px; justify-content: flex-start; }
+#rangeControls[hidden] { display: none; }
+#quitNote { flex: 1; color: var(--dim); font-size: 12px; text-align: left; align-self: center; }
+#quitNote:empty { display: none; }
+
+/* On a short landscape phone the step strip yields so the instruction stays in view. */
+@media (orientation: landscape) and (max-height: 500px) { .touchUI #lessonCard :is(.beatSteps, .track) { display: none; } }
+/* P3: the scan hint stacks above the interaction prompt instead of painting over it. */
+#scanMarkHint { transform: translate(-50%, calc(-100% - 6px)); }
+
+/* Touch: each mode's cards take the mission lane, the range panel takes the map lane and the
+   range bar or the deployment strip the boss lane. */
+.touchUI {
+  :is(#lessonCard, #rangeCard) { padding: 6px 8px; font-size: 12px; max-height: calc(28dvh / var(--ui-scale)); overflow-y: auto; pointer-events: auto; touch-action: pan-y; }
+  #lessonCard .beat { font-size: 14px; } #lessonCard .prog { font-size: 12.5px; }
+  #rangeTargets { position: static; grid-area: map; width: auto; padding: 6px; }
+  #rangeTargets .plates { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  #deployStrip { position: static; transform: none; grid-area: boss; width: auto; gap: 2px 10px; padding: 6px 8px; justify-content: flex-start; }
+  #rangeBar { margin-top: 4px; }
+  #rangeBar button { min-height: 44px; white-space: normal; }
+  #rangeTargets .frameTitle { flex-wrap: wrap; }
+  #lessonCard .held { display: none; }
+}

@@ -25,6 +25,9 @@ import { liftLabel } from './ui/loadout.js';
 import { escapeAction } from './ui/escape.js';
 import { askOnce } from './ui/confirm.js';
 import { PAD, PAD_PLAY, PAD_STALL, padNavigate, padActivate, focusables } from './ui/pad.js';
+import { padMapFor } from './ui/hud-modes.js';
+import { pauseBriefHTML, deployStripHTML } from './ui/mode-panels.js';
+import { LIFT_TABS } from './ui/elevator.js';
 import { applyUiScale, clampUiScale } from './ui/ui-scale.js';
 import { K } from './ui/pending-keys.js';
 import { Input } from './ui/input.js';
@@ -70,7 +73,7 @@ function fatal(msg) {
 
 const game = {
   state: 'boot', profile: null, renderer: null, scene: null, hud: null, input: null, audio: new AudioSys(),
-  raid: null, idle: null, city: null, annex: null, minimap: null, paused: false, acc: 0, overT: 0, last: 0, fps: 0, hitStop: new HitStop(),
+  raid: null, idle: null, city: null, annex: null, minimap: null, paused: false, modeActs: [], acc: 0, overT: 0, last: 0, fps: 0, hitStop: new HitStop(),
 
   save() { try { saveProfile(localStorage, this.profile); } catch (e) { console.warn('Profile save failed', e); } },
 
@@ -165,7 +168,8 @@ const game = {
   // Pause contents run Resume first (focused), options, then the way out (mode-shell). The way
   // out asks once more: the first press relabels it, a second press commits, focus moving away
   // disarms it.
-  quitLabel() { return this.state === 'range' ? 'Leave range' : this.state === 'tutorial' ? 'Leave training' : 'Abandon raid'; },
+  // Each mode names its own way out (ui/hud-modes.js pause.quit).
+  quitLabel() { return this.hud?.layout?.pause.quit || (this.state === 'range' ? 'Leave range' : this.state === 'tutorial' ? 'Leave training' : 'Abandon raid'); },
   quit() {
     $('pause').classList.add('hidden');
     if (this.state === 'range') { this.leaveRange(); return; }
@@ -173,9 +177,16 @@ const game = {
     this.raid.finish('dead');
     this.paused = false;
   },
+  // The pause sheet is composed per mode (ui/hud-modes.js pause): Resume first, then the mode's
+  // brief (the lesson, the run, the range setup or the training step), the range's own controls,
+  // the Relay log, options, and last the way out with what leaving costs.
   updatePauseLabels() {
-    $('rangeControls').hidden = this.state !== 'range';
-    $('rangeRefresh').textContent = t('Practice range');
+    const P = !this.settingsOnly && this.hud?.layout?.pause;
+    $('rangeControls').hidden = !P?.range;
+    $('rangeAgain').textContent = t(K.rangeAgain);
+    $('rangeConfig').textContent = t(K.rangeSetup);
+    $('modeBrief').innerHTML = P ? pauseBriefHTML(this.hud.layout, this.raid, this.input?.touchMode) : '';
+    $('quitNote').textContent = P ? P.notes.map((n) => t(n)).join(' ') : '';
     if (this.settingsOnly) $('radioReader').hidden = true;
     $('pauseTitle').textContent = t(this.settingsOnly ? 'SETTINGS' : 'PAUSED');
     $('resumeBtn').textContent = t(this.settingsOnly ? 'Close' : 'Resume');
@@ -226,6 +237,7 @@ const game = {
     if (syncHubTutorial(p)) this.save();
     this.state = 'hub';
     this.hubPanel = null;
+    this.liftTab = null;   // a new hub visit starts the lift at ROUTE; within a visit it keeps its step
     this.enterHub();
     // A death's drone lift left unfinished (a closed tab) is offered again before anything else.
     if (p.pendingLift) { this.hubPanel = 'lift'; showLift(this); }
@@ -250,6 +262,7 @@ const game = {
     raid.deployLabel = liftLabel(p);
     raid.hubNext = nextStation(p);
     $('hubBar').innerHTML = hubBar(this);
+    $('deployStrip').innerHTML = deployStripHTML(p);
   },
   onHubChange() { this.refreshHub(); },
   skipTutorial() {
@@ -268,8 +281,6 @@ const game = {
     this.scene.bindRaid(raid);
     this.minimap = new Minimap(world);
     this.hud.setRaid(raid, this.minimap);
-    this.hud.root.classList.toggle('rangeMode', raid.mode === 'range');
-    this.hud.root.classList.toggle('hubMode', raid.mode === 'hub');
     const c = this.scene.cam;
     if (!keepView) { c.mode = 'top'; c.blend = 0; c.pitch = 0.18; this.scene.px = raid.player.x; this.scene.pz = raid.player.z; }
     c.dist = world.annex ? 30 : 36;
@@ -282,11 +293,21 @@ const game = {
   configureRange() {
     const session = this.range || new PracticeSession();
     if (!this.range) { this.rangeFrom = this.state; session.setup.classId = this.profile.classId; }
+    // Back out of the setup returns the focus to the control that opened it (the pause sheet).
+    const back = document.activeElement;
+    $('rangeSetup').addEventListener('close', () => { if (back?.isConnected && back !== document.body) back.focus({ preventScroll: true }); }, { once: true });
     showPracticeSetup(session, settings => {
       this.range = session; this.state = 'range';
       this.begin(session.build(this.annex, settings, this.settings.warning), this.annex);
       document.activeElement?.blur?.();
     });
+  },
+  // Retry: the same setup again, a fresh group, chest picks kept (practice-range). The range
+  // keeps the camera where it was; a short banner says what carried over.
+  refreshRange(banner = K.rangeRefreshed) {
+    if (this.state !== 'range' || !this.range) return;
+    this.begin(this.range.build(this.annex, this.range.setup, this.settings.warning), this.annex, true);
+    this.hud.handleEvents([{ t: 'banner', title: banner, sub: K.rangeKept, col: '#9fe8ff' }]);
   },
   leaveRange() {
     this.range = null; this.hud.raid = null;
@@ -387,13 +408,13 @@ const game = {
     else if (this.scene.cam.mode === 'shoulder') { if (byEscape) input.lockWanted = true; else input.requestLock(); }
   },
   toggleMap(byEscape = false) {
-    if (!this.raid || this.state === 'range') return;
+    if (!this.raid || !this.hud.layout?.map) return;
     closeStall(this.raid, 'paused');
     this.hud.toggleMap();
     if (!this.hud.invOpen) this.overlayLock(this.hud.mapOpen, byEscape);
   },
   toggleBag(byEscape = false) {
-    if (!this.raid || this.state === 'range') return;
+    if (!this.raid || !this.hud.layout?.bag) return;
     closeStall(this.raid, 'paused');
     this.hud.toggleInv();
     this.overlayLock(this.hud.invOpen, byEscape);
@@ -424,8 +445,9 @@ const game = {
   tickHub(dt, aspect) {
     const raid = this.raid, scene = this.scene, input = this.input, r = this.renderer;
     const settings = !$('pause').classList.contains('hidden');
-    if (input.take('Escape')) switch (escapeAction({ state: 'hub', settings, panel: this.hubPanel, view: this.hubView })) {
+    if (input.take('Escape')) switch (escapeAction({ state: 'hub', settings, panel: this.hubPanel, view: this.hubView, liftTab: this.liftTab })) {
       case 'closeSettings': this.closeSettings(); break;
+      case 'liftBack': this.liftStepBack(); break;
       case 'barracksTree': showStation(this, 'barracks'); break;
       case 'closeStation': closeStation(this); break;
       case 'openSettings': this.openSettings(); break;
@@ -459,7 +481,15 @@ const game = {
     this.audio.setAmbient(0);
     if (go && go.t === 'station') { scene.cam.mode = 'top'; input.releaseLock(); this.audio.play('item'); showStation(this, go.id); }
     // The lift opens its deployment steps; DEPLOY on the last one starts the raid.
-    else if (go) { scene.cam.mode = 'top'; input.releaseLock(); this.audio.play('item'); this.liftTab = 'route'; showStation(this, 'elevator'); }
+    else if (go) { scene.cam.mode = 'top'; input.releaseLock(); this.audio.play('item'); this.liftTab ||= 'route'; showStation(this, 'elevator'); }
+  },
+  // Back on the Deployment Lift unwinds one step (mode-shell; GAP m2): SUMMARY to MISSIONS to
+  // LOADOUT to ROUTE; Escape on ROUTE leaves the lift.
+  liftStepBack() {
+    const ids = Object.keys(LIFT_TABS), i = ids.indexOf(this.liftTab);
+    this.liftTab = ids[Math.max(0, i - 1)];
+    showStation(this, 'elevator');
+    document.querySelector('#screen .liftNav .primary')?.focus({ preventScroll: true });
   },
 
   // The sheet or panel that owns input now, top first; null while playing or walking the hall.
@@ -483,7 +513,7 @@ const game = {
       }
     }
     const surface = this.topSurface();
-    if (!surface) { input.setPadKeys(f, this.raid?.stall ? PAD_STALL : PAD_PLAY); return; }
+    if (!surface) { input.setPadKeys(f, this.raid?.stall ? PAD_STALL : padMapFor(this.hud.layout, PAD_PLAY)); return; }
     input.blockPad(f);
     if (f.nav) padNavigate(surface, f.nav);
     if (f.edges.has(PAD.A)) padActivate(surface);
@@ -519,6 +549,8 @@ const game = {
         case 'closeBag': this.toggleBag(true); break;
         default: this.setPaused(true); break;
       }
+      // P toggles the pause sheet as Start does (mode-shell; GAP m4).
+      if (input.take('KeyP') && !raid.over) this.setPaused(!this.paused);
       if (raid.stall && !this.paused) this.hud.stallKeys(input);
       // Level-up and cache choices: a number key only moves to a card; Enter, a click or a tap
       // takes it (ui/choice-input.js). Digit1 is also the medkit, so it can never take card 1.
@@ -535,6 +567,9 @@ const game = {
         // Route guidance: G follows the next known activity, X puts the route away.
         if (input.take('KeyG')) cycleRoute(raid, this.hud.mapOpen ? this.hud.routeList : undefined);
         if (input.take('KeyX') && raid.route && raid.route.target) setRoute(raid, null);
+        // A mode's own keys (hud-modes.js actions): the range's F repeats the same setup.
+        // Run after this frame, so the frame finishes on the raid it started with.
+        if (!choosing && !this.hud.mapOpen && !this.hud.invOpen) for (const [code, act] of Object.entries(this.hud.layout?.actions || {})) if (input.take(code)) this.modeActs.push(act);
       }
       const blocked = this.paused || this.hud.mapOpen || this.hud.invOpen || raid.choice || raid.over;
       if (blocked) input.touch.reset();
@@ -578,8 +613,12 @@ const game = {
       r.render(scene.build(raid, sim, frozen ? 0 : dt, aspect));
       this.hud.update(raid, scene, frozen ? 0 : dt, input);
       this.audio.setAmbient(raid.world.annex ? 0 : 0.6 + 0.4 * raid.nl);
-      if (raid.over && this.state === 'range') {
+      // A mode action may have started a fresh session; the old raid's end is then moot.
+      for (const act of this.modeActs.splice(0)) this[act]();
+      if (this.raid !== raid) this.overT = 0;
+      else if (raid.over && this.state === 'range') {
         this.begin(this.range.build(this.annex, this.range.setup, this.settings.warning), this.annex);
+        this.hud.handleEvents([{ t: 'banner', title: K.rangeRespawned, sub: K.rangeKept, col: '#9fe8ff' }]);
       } else if (raid.over) {
         this.overT += dt;
         if (this.overT > 2.2) this.endRaid();
@@ -654,7 +693,16 @@ async function start(progress) {
   // A Margin Clerk draw whose raid never reported (the tab closed) is settled now, once.
   if (settleAbandoned(game.profile).length) game.save();
 
-  $('rangeRefresh').onclick = () => game.configureRange();
+  // The range's own controls: on the pause sheet, and on the range bar in play (hud-modes.js).
+  $('rangeAgain').onclick = () => { game.setPaused(false); game.refreshRange(); };
+  $('rangeConfig').onclick = () => game.configureRange();
+  $('rangeBar').onclick = (e) => {
+    const b = e.target.closest('button[data-range]');
+    if (!b || game.state !== 'range') return;
+    b.blur();   // a focused button would swallow the next gameplay key
+    if (b.dataset.range === 'again') game.refreshRange();
+    else { game.setPaused(true); game.configureRange(); }
+  };
   $('touchMenu').onclick = () => game.setPaused(true);
   $('touchView').onclick = () => { game.setPaused(false); game.toggleCamera(); };
   $('touchMap').onclick = () => { game.setPaused(false); game.toggleMap(); };
