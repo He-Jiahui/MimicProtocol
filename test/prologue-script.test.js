@@ -505,6 +505,7 @@ test('the lesson card reads "PROLOGUE n/8 · title", the progress line and the p
 
 test('startPrologue builds makePrologue with the checkpoint and the cutscene runner', () => {
   const i = main.indexOf('\n  startPrologue('), body = main.slice(i, main.indexOf('\n  startRaid(', i));
-  assert.match(body, /const script = makePrologue\(\{ stage: stage \?\? \(this\.replaying \? 0 : t\.prologue \?\? 0\), checkpoint, play: \(r, shot\) => this\.cutscene\.play\(r, shot\) \}\);/);
+  // PR-F5 adds its authored shots (contract H4: shots: {'P-C1', 'P-C2', 'P-C3', 'P-END'}).
+  assert.match(body, /const script = makePrologue\(\{ stage: stage \?\? \(this\.replaying \? 0 : t\.prologue \?\? 0\), checkpoint, play: \(r, shot\) => this\.cutscene\.play\(r, shot\), shots: PROLOGUE_SHOTS \}\);/);
   assert.ok(!/makePrologueStub/.test(main), 'the stub is no longer used by the game');
 });

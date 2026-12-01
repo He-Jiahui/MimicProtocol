@@ -6,6 +6,7 @@ import { bootProgress } from './ui/boot-progress.js';
 import { Renderer } from './render/gpu.js';
 import { Scene } from './render/scene.js';
 import { Cutscene } from './render/cutscene.js';
+import { PROLOGUE_SHOTS } from './render/prologue-shots.js';
 import { CutsceneView, skipHeld } from './ui/cutscene-view.js';
 import { generateDistrict, generateWorld } from './sim/world.js';
 import { cleanItinerary, districtPlan } from './sim/districts.js';
@@ -344,7 +345,7 @@ const game = {
     this.replaying = !!replay;
     const checkpoint = (at) => { if (!this.replaying && t.prologue !== at) { t.prologue = at; this.save(); } };
     this.prologueWorld ||= generateWorld(PROLOGUE_SEED, { prologue: true });
-    const script = makePrologue({ stage: stage ?? (this.replaying ? 0 : t.prologue ?? 0), checkpoint, play: (r, shot) => this.cutscene.play(r, shot) });
+    const script = makePrologue({ stage: stage ?? (this.replaying ? 0 : t.prologue ?? 0), checkpoint, play: (r, shot) => this.cutscene.play(r, shot), shots: PROLOGUE_SHOTS });
     const raid = new Raid(prologueRaidOptions({ world: this.prologueWorld, script, warning: this.settings.warning }));
     this.state = 'prologue';
     this.begin(raid, this.prologueWorld);

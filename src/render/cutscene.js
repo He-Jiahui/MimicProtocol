@@ -15,10 +15,20 @@
 //                 keep sharp, default the floor + 1.2 m). Without one they follow the operator.
 //       cut, dof  the cut-away and the depth-of-field strength (defaults 0 and 1.6)
 //       ease      how the move into this key runs: 'inOut' (default), 'linear', 'in', 'out'
+//       black, white  how much of the frame is covered by black or by white, 0 to 1 (default 0;
+//                 the page draws them, ui/cutscene-view.js): a cut to black, one white frame, a fade
+//       mist      0 switches the prologue's mist banks off for the frame (render/mist-banks.js;
+//                 default 1): a camera over open ground the route never reaches (PR-F5)
+//       rain      scales the rain drawn for the frame (default 1); 0 where it does not read from
+//                 that camera: far above it, or looking up through it (DESIGN 7.12; PR-F5)
 //   cues: [{ at, id, run(info) }]   fired once each as the time passes; on a skip every cue not
 //                 yet fired runs at once, in order, with info.skipped true, so a cue that sets
 //                 state still sets it and a cue that only plays a sound can ignore it
 //   onCue(cue, info), onEnd(info)   info: { skipped, raid, shot }
+//   onFrame(t, raid)  called with the timeline's time whenever the camera is sampled (each frame,
+//               the start and a skip's jump to the end), so a shot can stage what it frames
+//               (render/prologue-shots.js: the aircraft, the puppets of Camera 2)
+//   handoffTime the handoff's length in seconds (default HANDOFF_TIME)
 //   handoff     true (default): from the last key the camera eases over HANDOFF_TIME into the
 //               shoulder pose of play and then gives control back. false: the camera holds the last
 //               key, input stays locked, and the caller plays the next shot or calls release().
@@ -68,6 +78,7 @@ export function sampleKeys(keys, t, out = {}) {
   out.ext = a.ext == null && B.ext == null ? undefined : num('ext', SHADOW_EXT.free);
   out.cut = num('cut', 0);
   out.dof = num('dof', FREE_DOF);
+  out.black = num('black', 0); out.white = num('white', 0); out.mist = num('mist', 1); out.rain = num('rain', 1);
   const fa = a.focus, fb = B.focus;
   if (fa && fb) {
     const F = out.focus && out.focus !== fa && out.focus !== fb ? out.focus : (out.focus = {});
@@ -98,6 +109,7 @@ export class Cutscene {
     this.state = 'playing'; this.t = 0; this.h = 0; this.hold = 0; this.armed = false; this.fired = 0;
     this.end = Math.max(shot.end ?? 0, shot.keys[shot.keys.length - 1].at);
     this.scene.cam.free = sampleKeys(shot.keys, 0, this.free);
+    this.shot.onFrame?.(0, raid);
     this.fireDue(false);
     return this;
   }
@@ -115,14 +127,16 @@ export class Cutscene {
       this.t = Math.min(this.end, this.t + dt);
       this.fireDue(false);
       this.scene.cam.free = sampleKeys(this.shot.keys, this.t, this.free);
+      this.shot.onFrame?.(this.t, this.raid);
       if (this.t >= this.end) return this.finish(false);
       return null;
     }
     if (this.state === 'handoff') {
       this.h += dt;
       this.pin();
-      if (this.h >= HANDOFF_TIME) return this.giveControl();
-      this.blendHandoff(smooth(this.h / HANDOFF_TIME));
+      const len = this.shot.handoffTime ?? HANDOFF_TIME;
+      if (this.h >= len) return this.giveControl();
+      this.blendHandoff(smooth(this.h / len));
     }
     return null;
   }
@@ -144,6 +158,7 @@ export class Cutscene {
     this.t = this.end; this.hold = 0;
     this.fireDue(skipped);
     this.scene.cam.free = sampleKeys(this.shot.keys, this.end, this.free);
+    this.shot.onFrame?.(this.end, this.raid);
     if (!this.shot.handoff) {
       this.state = 'held';
       this.shot.onEnd?.({ skipped, raid: this.raid, shot: this.shot });
@@ -158,6 +173,7 @@ export class Cutscene {
     const f = this.free, F = this.from;
     for (const k of POSE) F[k] = f[k];
     F.fov = f.fov; F.cut = f.cut; F.dof = f.dof; F.ext = f.ext ?? SHADOW_EXT.free;
+    f.black = f.white = 0; f.mist = f.rain = 1;   // the handoff is play's own picture
     F.focus = f.focus ? { ...f.focus } : this.followPoint({});
     this.state = 'handoff'; this.h = 0;
     this.blendHandoff(0);
@@ -218,11 +234,14 @@ export class Cutscene {
   // in through the handoff; the skip plate shows after SKIP_PLATE_AT seconds of a skippable shot.
   view() {
     const s = this.state;
-    return {
+    const v = {
       active: s !== 'idle',
       hud: s === 'playing' || s === 'held' ? 'out' : s === 'handoff' ? 'in' : 'shown',
       plate: s === 'playing' && this.shot.skippable && this.t >= SKIP_PLATE_AT,
       hold: s === 'playing' ? clamp01(this.hold / SKIP_HOLD) : 0,
     };
+    // The shot's own black or white over the picture (a key's black and white; PR-F5).
+    if (s === 'playing' || s === 'held') { v.black = this.free.black || 0; v.white = this.free.white || 0; }
+    return v;
   }
 }

@@ -2633,8 +2633,9 @@ export class Scene {
     this.lampClock = nl;
     if (!dry) this.drawAmbience(w,t,fx,fz,N.streaks);
     const wetness = dry ? 0 : N.wetness;
-    this.frame.rainCount = dry ? 0 : Math.floor(N.rain*this.opts.rain*look.rain);
+    this.frame.rainCount = dry ? 0 : Math.floor(N.rain*this.opts.rain*look.rain*(c.free?.rain ?? 1));   // PR-F5: a camera key can switch it off (7.12)
     this.frame.mist = w.prologueData ? mistFrame(raid, this.frame.mist || undefined) : null;   // PR-F3: the gates' banks (render/mist-banks.js)
+    if (this.frame.mist && this.r?.fx) this.r.fx[12] = c.free && c.free.mist < 0.5 ? 0 : 1;   // PR-F5: a camera over open ground sees no banks
     const lightning=stormLight(t,this.opts.rain*look.rain,this.opts.steady,dry);
 
     // -- globals --
@@ -2742,7 +2743,8 @@ export class Scene {
     this.damageFlash = Math.max(0, this.damageFlash - dt * 1.4);
     this.healFlash = Math.max(0, this.healFlash - dt * 1.2);
     const post = this.r.post;
-    const low = p.maxHp > 0 && p.hp / p.maxHp < 0.3 && !p.dead && !p.hidden ? 0.12 + 0.08 * Math.sin(t * 6) : 0;
+    // The low-health pulse is the operator's; a cutscene's camera is not (PR-F5).
+    const low = p.maxHp > 0 && p.hp / p.maxHp < 0.3 && !p.dead && !p.hidden && !c.free ? 0.12 + 0.08 * Math.sin(t * 6) : 0;
     // Bloom eases off (doc 43) but still rises as the shops light up through the night.
     // Context exposure (eye.js): where the operator stands, the lamps round them, the Pulse and
     // the lightning. A fixed inspection camera is always settled.

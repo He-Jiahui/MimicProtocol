@@ -16,6 +16,23 @@ export function skipHeld(input) {
 export class CutsceneView {
   constructor(doc = document) {
     this.doc = doc; this.plate = null; this.hud = 'shown'; this.sig = ''; this.bar = null; this.pressed = false;
+    this.fade = null; this.fadeSig = '';
+  }
+  // The shot's black or white over the picture (a cut to black, one white frame, a fade; PR-F5),
+  // under the HUD so a banner still reads over it.
+  showFade(view, root) {
+    const black = view.black || 0, white = view.white || 0, sig = black.toFixed(3) + '/' + white.toFixed(3);
+    if (sig === this.fadeSig) return;
+    this.fadeSig = sig;
+    if (!this.fade) {
+      if (!black && !white) return;
+      const el = this.fade = this.doc.createElement('div');
+      el.id = 'cineFade';
+      if (root?.parentNode) root.parentNode.insertBefore(el, root); else this.doc.body.append(el);
+    }
+    const st = this.fade.style;
+    st.background = white > black ? '#fff' : '#000';
+    st.opacity = String(Math.max(black, white));
   }
   ensurePlate() {
     if (this.plate) return this.plate;
@@ -47,6 +64,7 @@ export class CutsceneView {
       if (!view.plate) this.pressed = false;
       if (view.plate) this.fill.style.width = `${Math.round(view.hold * 100)}%`;
     }
+    this.showFade(view, root);
     this.showLocks(root, raid);
   }
   // Dims each locked verb's slot. Only touches the page when the locks or the bar change.

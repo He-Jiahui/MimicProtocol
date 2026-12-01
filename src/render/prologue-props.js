@@ -37,6 +37,7 @@ import { clamp, lerp, smoothstep } from '../core/math.js';
 import { WEAR, tailoredBody } from './wardrobe.js';
 import { FX } from './field-events.js';
 import { drawAircraft, aircraftPoses } from './prologue-aircraft.js';
+import { drawStaged } from './prologue-puppets.js';
 import {
   COL, Q0, part, rod, place, qAxis, qRot, qYPR, finParts, finPose, FIN_FOLD, TAIL_SECTION, CABIN, cabinPose, WING_FIRES, wingPose,
   boulderRest, boulderWhole, BOULDER_PIECES, BOULDER_BREAK, armoryPose, ARMORY_TUBE, floodAt,
@@ -319,6 +320,7 @@ export function drawSetPieces(sc, raid, t) {
   // The aircraft, when a cutscene puts it in the sky (PR-F5 flies it).
   const air = raid.prologueAircraft;
   if (air) drawAircraft(sc, air.poses || aircraftPoses(air.pose || air, air.split), t);
+  drawStaged(sc, raid, t);   // PR-F5: Camera 1's pulse and Camera 2's puppets (render/prologue-puppets.js)
   sc.by = keep;
 }
 

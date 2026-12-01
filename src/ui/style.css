@@ -1239,3 +1239,5 @@ html.cinematicIn canvas#overlay { transition: opacity 1.2s; }
 #hud.cinematic > .raidHeader > .raidMessages.cineBanner > :not(#banner) { opacity: 0 !important; }
 #lessonCard .prog.hint { color: var(--dim); }
 #lessonCard .prog.hint.hi { color: #58d8ff; outline: 1px solid #58d8ff; outline-offset: 2px; }
+/* PR-F5: a camera's cut to black, its one white frame and its fade, under the HUD (ui/cutscene-view.js). */
+#cineFade { position: fixed; inset: 0; pointer-events: none; background: #000; opacity: 0; }
