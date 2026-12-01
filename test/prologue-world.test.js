@@ -1,0 +1,354 @@
+// The prologue sheet (ALLOC PR-F1, contract H1; DESIGN.md 7.3, 7.4, 7.10): a fixed 300 m greybox
+// that is outdoors (never an annex), zone 1 throughout, blocked outside the playable ground,
+// climbing 9 m by eight ramps with no drop, with every anchor where 7.3 lists it and the route
+// opening in the order the gates do.
+
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { generateWorld, reachable, STEP, FLOOR_UNIT, HMARK, SHAPE, INST_FLOATS } from '../src/sim/world.js';
+import { PROLOGUE_SEED, generatePrologue } from '../src/sim/prologue-world.js';
+import { Raid, stepRaid } from '../src/sim/raid.js';
+
+const w = generateWorld(PROLOGUE_SEED, { prologue: true });
+const S = w.size, D = w.prologueData;
+const cellOf = (p) => Math.floor(p.z) * S + Math.floor(p.x);
+const GATE_IDS = ['G1', 'G2', 'G3', 'G4'];
+
+// A copy of the sheet's grid with some of what starts shut cleared: 'gap' (the trunk's cells
+// under the gap, which a roll passes), 'boulder', and gate ids.
+function gridWith(...opened) {
+  const g = w.grid.slice();
+  for (const what of opened) {
+    if (what === 'gap') { for (const i of D.tree.cells) if ((i % S) + 1 > D.tree.gap.x0 && i % S < D.tree.gap.x1) g[i] = 0; }
+    else for (const i of (what === 'boulder' ? D.boulder : D.gates[what]).cells) g[i] = 0;
+  }
+  return g;
+}
+// Everything a walker starting at the hatch can reach on such a grid, by the world's own flood.
+function reachWith(...opened) {
+  const v = Object.create(w);
+  v.grid = gridWith(...opened);
+  return reachable(v);
+}
+const ALL = ['gap', 'boulder', ...GATE_IDS];
+// Is the point on a free cell, with free cells on every side of the corner it may sit on?
+const stands = (g, p) => [[0, 0], [-0.4, 0], [0.4, 0], [0, -0.4], [0, 0.4]].every(([dx, dz]) => g[Math.floor(p.z + dz) * S + Math.floor(p.x + dx)] === 0);
+const reached = (seen, p) => seen[cellOf(p)] === 1;
+
+// 7.3's anchor table: name, the listed x and z, the listed floor.
+const LISTED = [
+  ['armory', D.armory, 150, 268, 0], ['hatch', D.hatch, 150, 263, 0],
+  ['waypoints[0]', D.waypoints[0], 144, 240, 1], ['waypoints[1]', D.waypoints[1], 157, 222, 2.5], ['waypoints[2]', D.waypoints[2], 150, 204, 4],
+  ['tree', D.tree, 150, 197, 4.5], ['box', D.box, 150, 189, 5], ['signal', D.signal, 153, 188, 5], ['boulder', D.boulder, 150, 173, 5],
+  ['mates[0]', D.mates[0], 150, 125, 6], ['mates[1]', D.mates[1], 117, 143, 6], ['mates[2]', D.mates[2], 181, 132, 6],
+  ['wreck', D.wreck, 186, 116, 6],
+  ['hordeSpawns.a[0]', D.hordeSpawns.a[0], 204, 104, 6], ['hordeSpawns.a[1]', D.hordeSpawns.a[1], 210, 116, 6],
+  ['hordeSpawns.a[2]', D.hordeSpawns.a[2], 206, 130, 6], ['hordeSpawns.a[3]', D.hordeSpawns.a[3], 196, 100, 6],
+  ['hordeSpawns.b[0]', D.hordeSpawns.b[0], 176, 104, 6], ['hordeSpawns.b[1]', D.hordeSpawns.b[1], 160, 102, 6],
+  ['lz', D.lz, 150, 78, 9],
+];
+
+test('prologue sheet: a fixed 300 m world that is not an annex, the same on every build', () => {
+  assert.equal(S, 300);
+  assert.equal(w.n, 3);
+  assert.equal(w.prologue, true);
+  assert.equal(w.annex, false, 'the renderer reads w.annex as an interior');
+  assert.equal(w.hub, undefined);
+  const again = generateWorld(PROLOGUE_SEED, { prologue: true });
+  assert.notEqual(again, w);
+  for (const k of ['grid', 'floor', 'surface', 'zone', 'hmark', 'drop', 'reach']) assert.deepEqual(again[k], w[k], k);
+  assert.deepEqual(again.prologueData, D);
+  assert.deepEqual(again.insertion, w.insertion);
+  assert.equal(again.instances, w.instances);
+  again.shapes.forEach((s, i) => { assert.deepEqual(s.data, w.shapes[i].data, 'shape ' + i); assert.deepEqual(s.range, w.shapes[i].range); });
+  // The module's own entry gives the same world as the generator's switch.
+  const direct = generatePrologue(PROLOGUE_SEED);
+  assert.equal(direct.annex, false);
+  assert.deepEqual(direct.grid, w.grid);
+  assert.deepEqual(direct.prologueData, D);
+  // The switch beside it is untouched.
+  const annex = generateWorld(7, { annex: true });
+  assert.equal(annex.annex, true);
+  assert.equal(annex.prologue, undefined);
+  assert.equal(annex.prologueData, undefined);
+});
+
+test('prologue sheet: every block is zone 1, never the Shelter (risk R6)', () => {
+  assert.equal(w.zone.length, 9);
+  assert.ok(w.zone.every((z) => z === 1));
+  for (let z = 0; z < S; z += 7) for (let x = 0; x < S; x += 7) assert.equal(w.zoneAt(x + 0.5, z + 0.5), 1);
+});
+
+test('prologue sheet: the operator starts at the hatch facing north, and there is no ordinary exit', () => {
+  assert.deepEqual({ x: w.insertion.x, z: w.insertion.z }, { x: 150, z: 263 });
+  assert.equal(w.insertion.face, -Math.PI / 2);
+  assert.ok(Math.sin(w.insertion.face) < 0 && Math.abs(Math.cos(w.insertion.face)) < 1e-9, 'north is toward smaller z');
+  assert.deepEqual(w.extractions, []);
+  assert.equal(w.pois.length, 0);
+  assert.equal(w.containers.length, 0);
+  assert.equal(w.annexData, undefined);
+});
+
+test('prologue sheet: the anchors of 7.3 under the names of 2.3, each within 0.5 m and on its listed floor', () => {
+  for (const [name, p, x, z, y] of LISTED) {
+    assert.ok(Math.abs(p.x - x) <= 0.5 && Math.abs(p.z - z) <= 0.5, name + ' at ' + p.x + ', ' + p.z);
+    assert.equal(p.y, y, name + ' floor');
+    assert.equal(w.floorAt(p.x, p.z), y, name + ' floor on the sheet');
+  }
+  assert.equal(D.waypoints.length, 3);
+  assert.equal(D.mates.length, 3);
+  assert.equal(D.hordeSpawns.a.length, 4);
+  assert.equal(D.hordeSpawns.b.length, 2);
+  // Five pack spawns inside the cut behind the boulder: x 148.5 to 151.5, z 165 to 168, at 5.5 m,
+  // far enough apart for five Husks (radius 0.5) and clear of the cut's walls.
+  assert.equal(D.packSpawns.length, 5);
+  for (const p of D.packSpawns) {
+    assert.ok(p.x >= 148.5 && p.x <= 151.5 && p.z >= 165 && p.z <= 168, 'pack spawn at ' + p.x + ', ' + p.z);
+    assert.equal(p.y, 5.5);
+  }
+  D.packSpawns.forEach((a, i) => D.packSpawns.forEach((b, j) => { if (i < j) assert.ok(Math.hypot(a.x - b.x, a.z - b.z) >= 1, 'pack spawns ' + i + ' and ' + j); }));
+  // The landing zone, the tree and its gap, the wrecks and the remains.
+  assert.equal(D.lz.r, 11);
+  assert.deepEqual([D.tree.x0, D.tree.x1], [145, 155]);
+  assert.deepEqual([D.tree.gap.x, D.tree.gap.w, D.tree.gap.h], [150, 1.4, 1.1]);
+  assert.ok(Math.abs(D.tree.gap.x1 - D.tree.gap.x0 - 1.4) < 1e-9 && Math.abs((D.tree.gap.x0 + D.tree.gap.x1) / 2 - 150) < 1e-9);
+  assert.deepEqual([D.tree.gap.z0, D.tree.gap.z1], [D.tree.rect.z0, D.tree.rect.z1], 'the gap runs through the whole trunk line');
+  assert.deepEqual(Object.keys(D.wrecks), ['armory', 'tail', 'west', 'east']);
+  assert.deepEqual([D.wrecks.armory.x, D.wrecks.armory.z], [D.armory.x, D.armory.z]);
+  assert.deepEqual([D.wrecks.tail.x, D.wrecks.tail.z], [D.wreck.x, D.wreck.z]);
+  assert.deepEqual([D.wrecks.west.x, D.wrecks.west.z, D.wrecks.east.x, D.wrecks.east.z], [88, 200, 224, 206]);
+  assert.equal(D.remains.length, 3);
+  // The story's distances hold: W1 24 m from the hatch, the tree 7 m past W3, the case 8 m past
+  // the tree, the boulder 16 m past the case, the tail outside its own 14 m blast from mates[2].
+  const d = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+  assert.ok(Math.abs(d(D.hatch, D.waypoints[0]) - 24) < 0.5);
+  assert.equal(D.waypoints[2].z - D.tree.z, 7);
+  assert.equal(D.tree.z - D.box.z, 8);
+  assert.equal(D.box.z - D.boulder.z, 16);
+  assert.ok(d(D.wreck, D.mates[2]) > 14);
+});
+
+test('prologue sheet: anchors stand on walkable cells, the gated ones once their gate is open', () => {
+  const start = w.grid, open = gridWith(...ALL);
+  for (const [name, p] of [['armory', D.armory], ['hatch', D.hatch], ...D.waypoints.map((p, i) => ['waypoints[' + i + ']', p]), ['box', D.box], ['signal', D.signal]]) assert.ok(stands(start, p), name + ' is walkable from the start');
+  // Behind G1, G2, G3 and G4: shut at the start, walkable when that one gate opens.
+  const behind = { G1: D.packSpawns, G2: D.mates, G3: [D.wreck, ...D.hordeSpawns.a, ...D.hordeSpawns.b], G4: [D.lz] };
+  for (const id of GATE_IDS) {
+    const g = gridWith(id);
+    behind[id].forEach((p, i) => {
+      assert.notEqual(start[cellOf(p)], 0, id + ' anchor ' + i + ' starts behind its gate');
+      assert.ok(stands(g, p), id + ' anchor ' + i + ' is walkable once ' + id + ' opens');
+      assert.ok(D.gates[id].cells.includes(cellOf(p)));
+    });
+  }
+  // The two solid anchors: the boulder until it breaks, and the trunk, which is never walked.
+  assert.notEqual(start[cellOf(D.boulder)], 0);
+  assert.ok(stands(gridWith('boulder'), D.boulder));
+  assert.notEqual(open[Math.floor(D.tree.z) * S + 147], 0, 'the trunk blocks the trail beside the gap whatever opens');
+  // Remains and the two far cabins lie in the trees, off the playable ground.
+  for (const p of [...D.remains, D.wrecks.west, D.wrecks.east]) assert.notEqual(open[cellOf(p)], 0);
+  // The whole landing zone is ground: a body anywhere inside radius 11 stands on a free cell.
+  for (let a = 0; a < 64; a++) for (const r of [0, 4, 8, 10.9]) assert.equal(open[cellOf({ x: D.lz.x + Math.cos(a) * r, z: D.lz.z + Math.sin(a) * r })], 0);
+});
+
+test('prologue sheet: from the hatch the route reaches W1, W2 and W3 and stops at the trunk', () => {
+  const seen = reachWith();
+  for (const p of [D.armory, D.hatch, ...D.waypoints]) assert.ok(reached(seen, p));
+  for (const p of [D.box, D.signal, D.boulder, ...D.packSpawns, ...D.mates, D.wreck, D.lz]) assert.ok(!reached(seen, p));
+  // Nothing north of the trunk line is reached, and the walk comes right up to it.
+  for (let z = 0; z < D.tree.rect.z1; z++) for (let x = 0; x < S; x++) assert.equal(seen[z * S + x], 0, 'reached ' + x + ', ' + z);
+  assert.equal(seen[D.tree.rect.z1 * S + 150], 1);
+  for (let x = 0; x < S; x++) for (let z = D.tree.rect.z0; z < D.tree.rect.z1; z++) assert.notEqual(w.grid[z * S + x], 0, 'the trunk line is shut all the way across');
+});
+
+test('prologue sheet: past the trunk the route reaches the case, the signal rock and the boulder face, and no further', () => {
+  const seen = reachWith('gap');
+  assert.ok(reached(seen, D.box) && reached(seen, D.signal));
+  // The boulder's south face: the glade cell in front of it.
+  assert.equal(seen[D.boulder.rect.z1 * S + 150], 1);
+  assert.equal(seen[cellOf(D.boulder)], 0);
+  for (let z = 0; z < D.boulder.rect.z0; z++) for (let x = 0; x < S; x++) assert.equal(seen[z * S + x], 0, 'reached ' + x + ', ' + z);
+  // The boulder alone does not open the cut: G1 stands behind it. G1 alone does not either.
+  const broken = reachWith('gap', 'boulder'), mist = reachWith('gap', 'G1');
+  for (const p of D.packSpawns) assert.ok(!reached(broken, p) && !reached(mist, p));
+  // The gates open the route in order: the cut, then the clearing, then the east, then the pad.
+  const s1 = reachWith('gap', 'boulder', 'G1');
+  assert.ok(D.packSpawns.every((p) => reached(s1, p)) && !D.mates.some((p) => reached(s1, p)));
+  const s2 = reachWith('gap', 'boulder', 'G1', 'G2');
+  assert.ok(D.mates.every((p) => reached(s2, p)) && !reached(s2, D.wreck) && !reached(s2, D.lz));
+  assert.ok(!D.hordeSpawns.a.some((p) => reached(s2, p)) && !D.hordeSpawns.b.some((p) => reached(s2, p)));
+  const s3 = reachWith('gap', 'boulder', 'G1', 'G2', 'G3');
+  assert.ok(reached(s3, D.wreck) && [...D.hordeSpawns.a, ...D.hordeSpawns.b].every((p) => reached(s3, p)) && !reached(s3, D.lz));
+});
+
+test('prologue sheet: with the gates and the boulder cleared the route reaches every anchor, the pad included', () => {
+  const seen = reachWith(...ALL), open = gridWith(...ALL);
+  for (const [name, p] of LISTED) if (name !== 'tree') assert.ok(reached(seen, p), name);
+  for (const p of D.packSpawns) assert.ok(reached(seen, p));
+  // The tree's anchor is the trunk itself: reached at the gap, where the roll goes through.
+  assert.equal(seen[Math.floor(D.tree.z) * S + 150], 1);
+  // Every free cell is part of the one route, and w.reach is exactly that route.
+  let free = 0;
+  for (let i = 0; i < S * S; i++) { if (open[i] === 0) { free++; assert.equal(seen[i], 1, 'an island at ' + (i % S) + ', ' + ((i / S) | 0)); } }
+  assert.deepEqual(w.reach, seen);
+  assert.ok(free > 4800 && free < 5500, free + ' m2 of playable ground');
+});
+
+test('prologue sheet: the four gates and the boulder start shut, hold separate cells, and carry 7.10 fade seconds', () => {
+  assert.deepEqual(Object.keys(D.gates), GATE_IDS);
+  assert.deepEqual(GATE_IDS.map((id) => D.gates[id].fade), [0, 2, 1.5, 3]);
+  const owner = new Map();
+  for (const [id, set] of [...GATE_IDS.map((k) => [k, D.gates[k]]), ['boulder', D.boulder], ['tree', D.tree]]) {
+    assert.ok(set.cells.length > 0, id);
+    for (const i of set.cells) {
+      assert.equal(w.grid[i], 1, id + ' starts blocked');
+      assert.ok(!owner.has(i), id + ' shares a cell with ' + owner.get(i));
+      owner.set(i, id);
+    }
+  }
+  for (const id of GATE_IDS) {
+    const g = D.gates[id];
+    assert.equal(g.id, id);
+    // Every cell a gate holds lies inside one of its rectangles.
+    for (const i of g.cells) assert.ok(g.rects.some((r) => i % S >= r.x0 && i % S < r.x1 && ((i / S) | 0) >= r.z0 && ((i / S) | 0) < r.z1), id);
+    for (const r of g.rects) assert.ok(r.x0 < r.x1 && r.z0 < r.z1 && Number.isInteger(r.x0 + r.z0 + r.x1 + r.z1));
+  }
+  // The boulder plugs the whole mouth of the cut, four cells wide.
+  assert.equal(D.boulder.cells.length, 16);
+  for (let x = 148; x < 152; x++) assert.equal(w.grid[173 * S + x], 1);
+  assert.notEqual(w.grid[173 * S + 147], 0);
+  assert.notEqual(w.grid[173 * S + 152], 0);
+  // G3 stands round the tail section, whose cells stay solid when it opens.
+  const g3 = gridWith('G3');
+  assert.notEqual(g3[114 * S + 189], 0);
+});
+
+test('prologue sheet: twenty points 1 m inside the belt edge are blocked, and the belt runs to the sheet edge', () => {
+  const open = gridWith(...ALL);
+  // The belt: the blocked ground that runs unbroken to the sheet's edge, which leaves out the
+  // solids standing inside the playable ground (the armory's hull, the tail section) and the trunk.
+  const belt = new Uint8Array(S * S), q = [0];
+  belt[0] = 1;
+  for (let h = 0; h < q.length; h++) {
+    const i = q[h], x = i % S;
+    for (const j of [x > 0 ? i - 1 : -1, x < S - 1 ? i + 1 : -1, i - S, i + S]) if (j >= 0 && j < S * S && !belt[j] && open[j] !== 0 && !D.tree.cells.includes(j)) { belt[j] = 1; q.push(j); }
+  }
+  // Its edge: every side of a playable cell that faces a belt cell, in a fixed order.
+  const edges = [];
+  for (let z = 1; z < S - 1; z++) for (let x = 1; x < S - 1; x++) {
+    if (open[z * S + x] !== 0) continue;
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (belt[(z + dz) * S + x + dx]) edges.push([x + 0.5 + dx * 0.5, z + 0.5 + dz * 0.5, dx, dz]);
+  }
+  assert.ok(edges.length > 600, edges.length + ' edge sides');
+  const picks = Array.from({ length: 20 }, (_, k) => edges[Math.floor((k + 0.5) * edges.length / 20)]);
+  const blocks = new Set();
+  for (const [ex, ez, dx, dz] of picks) {
+    const p = { x: ex + dx * 1, z: ez + dz * 1 }, half = { x: ex + dx * 0.5, z: ez + dz * 0.5 };
+    assert.notEqual(open[cellOf(half)], 0, 'belt at ' + half.x + ', ' + half.z);
+    // Solid from the start, and still solid with every gate open.
+    assert.equal(w.cell(p.x + dx * 0.01, p.z + dz * 0.01), 1, 'belt at ' + p.x + ', ' + p.z);
+    assert.notEqual(open[Math.floor(p.z + dz * 0.01) * S + Math.floor(p.x + dx * 0.01)], 0);
+    assert.ok(!w.circleFree(half.x, half.z, 0.45), 'a body does not fit in the belt');
+    blocks.add(w.blockIndex(ex, ez));
+  }
+  assert.ok(blocks.size >= 3, 'the samples are spread over the sheet');
+  // No playable cell within 30 m of the sheet's edge: the belt and the mist have their room.
+  for (let i = 0; i < S * S; i++) if (open[i] === 0) { const x = i % S, z = (i / S) | 0; assert.ok(x >= 30 && z >= 30 && x < S - 30 && z < S - 30, 'playable at ' + x + ', ' + z); }
+});
+
+test('prologue sheet: the climb is 9 m by eight ramps, no step over the walkable step and no drop', () => {
+  const open = gridWith(...ALL), F = w.floor, M = w.hmark;
+  // Between any two playable neighbours the floor differs by one unit at most (the walkable step
+  // is STEP units), so nothing on the route is a ledge to fall from.
+  let worst = 0;
+  for (let z = 0; z < S - 1; z++) for (let x = 0; x < S - 1; x++) {
+    const i = z * S + x;
+    if (open[i] !== 0) continue;
+    for (const j of [i + 1, i + S]) if (open[j] === 0) worst = Math.max(worst, Math.abs(F[i] - F[j]));
+  }
+  assert.ok(worst <= STEP, 'a step of ' + worst + ' units');
+  assert.equal(worst, 1, 'ramps rise a quarter metre a cell');
+  assert.ok(w.drop.every((d) => d === 0), 'no drop cell on the sheet');
+  // Walk the shortest way from the hatch to the pad: it never goes down, it rises 9 m, and it
+  // crosses exactly eight ramps.
+  const prev = new Int32Array(S * S).fill(-1), q = [cellOf(D.hatch)], goal = cellOf(D.lz);
+  prev[q[0]] = q[0];
+  for (let h = 0; h < q.length && prev[goal] < 0; h++) {
+    const i = q[h];
+    for (const j of [i - S, i + S, i - 1, i + 1]) if (prev[j] < 0 && open[j] === 0 && w.stepOK(i, j)) { prev[j] = i; q.push(j); }
+  }
+  assert.ok(prev[goal] >= 0);
+  const path = [goal];
+  while (path[0] !== prev[path[0]]) path.unshift(prev[path[0]]);
+  let ramps = 0;
+  const rises = [];
+  for (let k = 1; k < path.length; k++) {
+    assert.ok(F[path[k]] >= F[path[k - 1]], 'the route goes down at ' + (path[k] % S) + ', ' + ((path[k] / S) | 0));
+    if (M[path[k]] === HMARK.RAMP && M[path[k - 1]] !== HMARK.RAMP) { ramps++; rises.push(-F[path[k - 1]]); }
+    if (M[path[k]] !== HMARK.RAMP && M[path[k - 1]] === HMARK.RAMP) rises[rises.length - 1] += F[path[k - 1]];
+  }
+  assert.equal(ramps, 8);
+  assert.deepEqual(rises.map((u) => u * FLOOR_UNIT), [1, 1.5, 1.5, 0.5, 0.5, 0.5, 0.5, 3]);
+  assert.equal((F[goal] - F[path[0]]) * FLOOR_UNIT, 9);
+  assert.ok(path.length > 185 && path.length < 260, 'a walk of ' + path.length + ' m');
+  // Every space where something is taught is level: the hollow, the glade, the clearing, the pad.
+  const flat = (name, cells, y) => { for (const i of cells) { assert.equal(F[i] * FLOOR_UNIT, y, name + ' floor'); assert.notEqual(M[i], HMARK.RAMP, name + ' has a ramp cell'); } };
+  const rectCells = (x0, z0, x1, z1) => { const out = []; for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++) if (open[z * S + x] === 0) out.push(z * S + x); return out; };
+  flat('hollow', rectCells(143, 258, 157, 270), 0);
+  flat('glade', rectCells(140, 174, 160, 192), 5);
+  flat('clearing and pockets', rectCells(112, 120, 184, 158), 6);
+  flat('east ground', rectCells(158, 97, 214, 136), 6);
+  const pad = [];
+  for (let i = 0; i < S * S; i++) if (open[i] === 0 && Math.hypot((i % S) + 0.5 - D.lz.x, ((i / S) | 0) + 0.5 - D.lz.z) <= 12) pad.push(i);
+  assert.ok(pad.length > 400);
+  flat('pad', pad, 9);
+  // The trunk lies on level ground, so the roll under it starts and lands on one floor.
+  for (let z = D.tree.rect.z0 - 2; z < D.tree.rect.z1 + 3; z++) assert.equal(F[z * S + 150] * FLOOR_UNIT, 4.5);
+});
+
+test('prologue sheet: a greybox solid stands at each set piece', () => {
+  // Static instances whose box (or disc) holds a point: centre and size are the first floats.
+  const holding = (shape, x, y, z) => {
+    const d = w.shapes[shape].data;
+    let n = 0;
+    for (let o = 0; o < d.length; o += INST_FLOATS) if (Math.abs(x - d[o]) <= d[o + 4] / 2 && Math.abs(y - d[o + 1]) <= d[o + 5] / 2 && Math.abs(z - d[o + 2]) <= d[o + 6] / 2) n++;
+    return n;
+  };
+  const T = D.tree, G = T.gap;
+  assert.ok(holding(SHAPE.BOX, T.x, T.y + G.h + 0.4, T.z) >= 1, 'the trunk over the gap');
+  assert.ok(holding(SHAPE.BOX, T.x0, T.y + G.h + 0.4, T.z) >= 1 && holding(SHAPE.BOX, T.x1, T.y + G.h + 0.4, T.z) >= 1, 'the trunk from x 145 to 155');
+  // Under the trunk only the gap is open: 1.4 m wide, 1.1 m high.
+  const under = (x) => holding(SHAPE.BOX, x, T.y + 0.6, T.z);
+  assert.equal(under(G.x0 + 0.05), 0);
+  assert.equal(under(G.x1 - 0.05), 0);
+  assert.equal(holding(SHAPE.BOX, T.x, T.y + G.h - 0.05, T.z), 0);
+  assert.ok(under(G.x0 - 0.05) >= 1 && under(G.x1 + 0.05) >= 1);
+  assert.ok(holding(SHAPE.BOX, D.boulder.x, D.boulder.y + 1.5, D.boulder.z) >= 1, 'the boulder');
+  assert.ok(holding(SHAPE.BOX, D.box.x, D.box.y + 0.2, D.box.z) >= 1, 'the case');
+  assert.ok(holding(SHAPE.BOX, D.signal.x, D.signal.y + 0.05, D.signal.z) >= 1, 'the signal rock');
+  assert.ok(holding(SHAPE.BOX, 146, 1, 266.5) >= 1 && holding(SHAPE.BOX, 150, 1, 269.5) >= 1, 'the armory hull');
+  assert.equal(holding(SHAPE.BOX, 150, 1, 266.5), 0, 'the armory hatch is open');
+  assert.ok(holding(SHAPE.BOX, 189, D.wreck.y + 1, 114.5) >= 1 && holding(SHAPE.BOX, 190, D.wreck.y + 4.5, 114.5) >= 1, 'the tail section and its fin');
+  assert.ok(holding(SHAPE.BOX, D.wrecks.west.x, D.wrecks.west.y + 1, D.wrecks.west.z) >= 1 && holding(SHAPE.BOX, D.wrecks.east.x, D.wrecks.east.y + 1, D.wrecks.east.z) >= 1, 'the far cabins');
+  assert.ok(holding(SHAPE.CYL, D.lz.x + 10, D.lz.y + 0.02, D.lz.z) >= 1, 'the pad');
+  // Greybox only: nothing lit, nothing planted, nothing to search.
+  assert.equal(w.blocks.reduce((n, b) => n + b.lights.length, 0), 0);
+  assert.equal(w.planting.data.length, 0);
+  assert.equal(w.treeCrowns, undefined);
+});
+
+test('prologue sheet: a raid runs on it, and opening a gate in a raid leaves the sheet shut', () => {
+  const idle = { mx: 0, mz: 0, aimX: 0, aimZ: 0, m1: false, m2: false, dodge: false, ult: false, scan: false, interact: false, quick1: false };
+  const raid = new Raid({ world: w, seed: 1, mode: 'sandbox' });
+  const p = raid.player;
+  assert.deepEqual([p.x, p.z], [150, 263]);
+  assert.equal(p.face, -Math.PI / 2);
+  for (let i = 0; i < 240; i++) stepRaid(raid, 1 / 60, { ...idle, mz: -1 });
+  assert.ok(p.z < 258 && p.z > 250, 'walked north out of the hollow onto the trail, to z ' + p.z);
+  assert.equal(raid.bodyY(p), 0);
+  assert.equal(raid.world.zoneAt(p.x, p.z), 1);
+  assert.notEqual(raid.world.grid, w.grid, 'a raid owns its grid');
+  for (const i of D.gates.G4.cells) raid.world.grid[i] = 0;
+  assert.equal(raid.world.cell(D.lz.x, D.lz.z), 0);
+  assert.equal(w.cell(D.lz.x, D.lz.z), 1);
+});

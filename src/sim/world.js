@@ -24,6 +24,7 @@ import { streetInterior, hotelTowers, underpass } from './interiors.js';
 import { MALL, mallTowers, stackTower, pickTowerLots, sealTowers, coreHeight } from './towers.js';
 import { buildHub } from './hubworld.js';
 import { reliquaryWorks, WORKS } from './works.js';
+import { generatePrologue } from './prologue-world.js';
 
 export { INST_FLOATS, SHAPE, SHAPE_COUNT, MAT, STYLE, SURF };
 export const STYLE_NAMES = ['Old Town Alleys', 'Neon Strip', 'Arcology Heights', 'Corporate Plaza', 'Dockside'];
@@ -1729,6 +1730,7 @@ function finalize(w, rng) {
 
 export function generateWorld(seed, opts = {}) {
   if (opts.annex) return generateAnnex(seed);
+  if (opts.prologue) return generatePrologue(seed, { World, finalize });
   if (opts.hub) return generateHub(seed);
   const w = new World(seed, BLOCKS);
   const rng = new Rng(seed).fork('city');
