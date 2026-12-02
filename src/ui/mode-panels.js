@@ -2,9 +2,10 @@
 // the mainline lesson card, the Annex step card, the practice range's setup card and target
 // panel, the hub's deployment strip, and the brief each mode's pause sheet opens with. Pure HTML
 // from simulation and profile state, so tests can read them without a page.
-import { CLASSES, tierNumeral } from '../sim/data.js';
+import { CLASSES, ENEMIES, tierNumeral } from '../sim/data.js';
 import { MAINLINE_TOTAL } from '../sim/mainline-track.js';
 import { BEATS, chapterMode, chapterStep } from '../sim/chapter-track.js';
+import { bossTactic } from './boss-readout.js';
 import { chapterCard, chapterField } from './chapter-card.js';
 import { mainlineObjective } from '../sim/mainline.js';
 import { liftOpen } from '../sim/profile.js';
@@ -90,7 +91,7 @@ export function rangeTargetsHTML(session) {
   const alive = list.filter((e) => !e.dead).length;
   const plates = list.map((e) => e.dead ? '<i class="down" aria-hidden="true">✕</i>'
     : `<i style="--hp:${Math.round(100 * Math.max(0, e.hp) / Math.max(1, e.maxHp))}%" aria-hidden="true"></i>`).join('');
-  return `<div class="frameTitle">${upper('Targets')}<span>${t(K.rangeStanding, { alive, total: list.length })}</span></div><div class="plates">${plates}</div>
+  return `<div class="frameTitle"><span class="rosterTitle">${upper('Targets')}</span><span class="rosterLabel">${t(K.rangeStanding, { alive, total: list.length })}</span><span class="rosterCount" role="img" aria-label="${t('Targets')}: ${t(K.rangeStanding, {alive,total:list.length})}">${alive}/${list.length}</span></div><div class="plates">${plates}</div>
     <div class="rt">${t(session?.setup.refresh === 'auto' ? 'Refresh on clear' : 'Manual refresh')}</div>`;
 }
 // The bar of range controls: retry the same setup, or change it. Leaving lives on the pause sheet.
@@ -112,7 +113,9 @@ export function deployStripHTML(p) {
 // What each mode's pause sheet says first, under Resume: the lesson, the run, the range setup or
 // the training step or the prologue's task, so the choice to stay or leave is made with the stakes in view.
 export function pauseBriefHTML(layout, raid, touch = false) {
-  const brief = modeBrief(layout, raid, touch);
+  let brief = modeBrief(layout, raid, touch);
+  const boss = raid?.boss;
+  if (boss?.active && !boss.e.dead) brief += `<p><b>${t(ENEMIES[boss.e.kind].name)} · ${t('PHASE {phase}', {phase: boss.phase})}</b><br>${bossTactic(boss).full}</p>`;
   if (!brief || raid.chapter || layout.id === 'prologue') return brief;
   const p = raid.player;
   const ledger = layout.show.includes('xpRow')

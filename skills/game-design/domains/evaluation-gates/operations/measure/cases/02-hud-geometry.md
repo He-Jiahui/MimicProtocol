@@ -1,5 +1,7 @@
 # HUD: distinguish a busy corner from lost aiming space
 
+X-EVAL-1: frozen practice at `fd454b60bd8791567d893a750ac36bc51c719b2b`; launch comparator `2e0068373f29a48ac6af8a05b38de5370fe49c71`. Any replay command here targets the source package.
+
 **Transfer fixture; invented rectangles, not a screenshot or a receipt.** Sample free exploration after prompts settle. Normalize to a viewport of 1,000 × 600 CSS pixels. Suppose the instrument stack occupies `[0,0,200,300]`, the radio `[0,200,200,400]` (left, top, right, bottom). Clip both to the screen; take their union: `(60,000+40,000−20,000)/600,000 = 13.33%`. Both miss the central rectangle `[W/3,H/3,2W/3,2H/3]`, so center coverage is 0/66,667. Do not add overlaps twice or divide center overlap by full-screen area. A 100 × 50 plate fully inside the center adds 5,000/66,667 = 7.5% central coverage even if overall coverage is still small.
 
 For a real sheet fix viewport, DPR, safe insets, UI scale, input and mode; export visible settled bounds and exclusions. Use footprint rather than alpha-weighted pixels and name its bias (transparent content overestimates painted pixels). Repeat in mainline and touch layout; the enabled cluster set differs by mode. The mode contract in `test/hud-modes.test.js` verifies ownership but cannot measure geometry. Compare 20% attention/25% upper band on the union. Separately flag any persistent overlap with the aiming reticle even when the total passes. Record late ephemeral toasts in a different sheet.

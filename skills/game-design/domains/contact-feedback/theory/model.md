@@ -1,3 +1,0 @@
-# Confirmation, emphasis and release
-
-Combat has three distinct questions: did my input land, which result matters now, and when can I read the world again? Their clocks differ. The simulation knows whether a body was hit; the mixer knows how many signals can start; the HUD can draw only one central result per frame. A paused simulation may still draw a new camera pose. Attach each question to the last consumer that can answer it. Keep ordinary hits below a kill in the center of the screen, and return any temporary displacement to the steady aim frame. A cosmetic change must not disclose a disguise or change damage, aim or loot.

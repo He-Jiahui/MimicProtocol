@@ -26,6 +26,6 @@ Study trail: t325u practice-range; src/sim/practice.js and test/practice.test.js
 
 **Set up.** Configure two level-2 dummies (160 HP each), strength 2, auto refresh, counter on, moving off. With mortal on, finish both and count replacement groups. Retest changing only mortal=false.
 
-**Work it.** Mark the last kill and next tick; auto refresh operates on an empty group. Keep one alive in a third trial. Observe counter timing independently (initial eligibility at 2 s; spacing 4 s when conditions permit (X-EVAL-1; the pre-eval fixture used 3 s)).
+**Work it.** Mark the last kill and next tick; auto refresh operates on an empty group. Keep one alive in a third trial. Observe counter timing independently (initial eligibility at 2 s; spacing 3 s when conditions permit).
 
 **Decide.** One replacement group after clearing both; zero after merely damaging immortal targets or retaining one survivor. Do not mislabel immortal HP restoration as effective outgoing damage.

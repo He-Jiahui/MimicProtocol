@@ -1,5 +1,7 @@
 # Range: finding the rest between two warnings
 
+X-EVAL-1: frozen practice at `fd454b60bd8791567d893a750ac36bc51c719b2b`; launch comparator `2e0068373f29a48ac6af8a05b38de5370fe49c71`. Any replay command here targets the source package.
+
 **Recorded baseline:** [range sheet](../../../../../practice/x-eval-1/baseline.json). One stationary, visible dummy, seed-controlled setup, 32 simulation steps/s, half-open window [0,28) s. Counter toggled ON; the OFF control retains the target. Threat onset = floor telegraph is created; threat end = that telegraph expires. Keep source identity if ordinary monsters share the room. A missing or unmatched expiry invalidates the corresponding pair; do not fill the gap with zero.
 
 1. Record onsets `[2,5,8,11,14,17,20,23,26]` and expiries `[3,6,9,12,15,18,21,24,27]` in seconds. Nine warnings make eight complete cue-to-cue intervals: the final tail after 27 s is censored.

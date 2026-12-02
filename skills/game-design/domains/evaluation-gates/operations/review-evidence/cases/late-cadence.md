@@ -1,0 +1,7 @@
+# A correct average can conceal a bad late pair
+
+X-REV-CONTENT-1, 2026-12-02. Decision: can the range reviewer substantiate every warning interval, including the ten seconds after the independent oracle stops? [Prior case: actual expiry to next cue](../../measure/cases/01-range-rhythm.md). The 32 Hz, [0,28) sheet has nine onsets; the separate 18 s observer has six. Use the raw edges as witnesses, and the calculated columns as results to cross-check.
+
+At `083817f7` move the eighth recorded onset/expiry from 22/23 to 23/24 s, holding the first six, exposure, total count, first/last time, paired-row durations and precomputed summaries fixed. The late gaps become 3/3 s instead of 2/4 s; the adjoining rests become 2/2 instead of 1/3. The reviewer returned PASS for rhythm and WAIVED overall. This is an intentionally contradictory sheet, **not an observed gameplay cadence**.
+
+The reviewer now subtracts adjacent raw onset times and the prior expiry across the full window. It requires those arrays to match both the recorded columns and the declared pattern. The same control returns BLOCKED. The original launch receipt remains BLOCKED and the genuine candidate remains WAIVED. [Executable counterexample](../../../../../../../test/design-eval-review.test.js) · [actual range sheet, oracle and hypotheses](../../../../../../../handoff/rev-content/range-eval.json). E2 for the discrepancy; no new human evidence.

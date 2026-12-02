@@ -1,22 +1,31 @@
-# Three checks for the Spindle Ward carrier choice
+# Cases: Prove a choice survives a join, interrupt or reload
 
-[Procedure](../SKILL.md) · [Chapter author’s two histories](../../carry-through-return/cases/two-histories.md) · [runnable two-route replay](../../review-trace/cases/replay.mjs)
+[Theory](../../../theory/model.md) · [rules](../../../rules/checks.md) · [procedure](../SKILL.md)
 
-X-CONTENT-FIX-1, December 2, 2026. Decision: keep both lanes on the same nine-task spine while making their costs survive resume. The catalog at `286db548` proposed a rescue route; the Chapter 1 author at `55e36c50` shipped carrier sockets with different readers. Use the latter to diagnose this game. The local study of ink gathers in [FIELDNOTES](../../../../../provenance/FIELDNOTES.md) supplies the test shape only.
+These three baseline exercises are preserved at X-DESIGN-SKILLS-1 `286db54863667a16bcce7f6fd6b41d0537814925`. They do not describe the nine-task Chapter 1 at X-QUEST-STORY-1 `55e36c509cfdd91a377127aca9abdb49bc08f017`. Its actual fork is [Pilot Well vs Vane Arcade](two-histories.md); follow [the authored spine](spindle-ward.md) to the shared pad, street nest and quiet close. Existing behavior is identified by source; proposed timings and trial traces are not new game behavior or observed player sessions.
 
-## 1. Interrupt the installation
+Study trail: t325u quest-consequences; gd-narrative-design; GameForge narrative director; ink Writing with ink (gathers and variables). [External examples and transfer limits](../../../../../provenance/FIELDNOTES.md).
 
-At T1 read the three different posts. At T2 stop once before confirming the carrier socket: both choices remain. Commit Pilot Well or Vane Arcade, try the stale alternate, save/load immediately, then install the two relays. Expected: one carrier, only its socket installed, both paths share T3. T3 needs five distinct traced identities. T4 needs ten real residents; the same mistaken direction cannot issue a second fine. Repeated interactions are not new decisions. See [street tests](../../../../../../../test/chapter-streets.test.js) and [settlement/duplicate tests](../../../../../../../test/chapter-flow.test.js).
+## 1. Cache debt at extraction
 
-## 2. Claim at the wrong lane, then try the same roof plate
+**Set up.** Cursed Cache already offers a handicap lasting to extraction. Paper variant: choice A restricts sprint, B delays recovery; these two example effects are proposed, not assertions about live curse names.
 
-| Receipt at T2 | T5 physical read after the shared investigation | T6 physical read after the claim |
-| --- | --- | --- |
-| Well | Pilot Well drop, +15 s over its route-derived clock; two scouts | Handset powers the floor-20 car |
-| Arcade | Vane Arcade drop, no bonus and no advance scouts | Same street plate denies ascent; twenty stairs remain passable |
+**Work it.** Record choice after confirmation; at the shared extraction approach compare an equal-length traversal and a recovery input on both paths. Snapshot before opening, after commitment and after extraction. Proposed recovery delay on B is 1 s; A must not inherit it.
 
-Execute the replay at the top. The T455u E2 traces, with the same seed and controlled starting position, showed **(35,376), 90 s** vs **(91,377), 72 s**. The displayed difference need not be exactly 15: base walk lengths also differ. The wrong claim was unavailable in both histories. On expiry, wait 20 s for another crate on the same lane; a retry does not create a new carrier choice. Both lanes owe a three-second valid claim and the same cleared pad. In [siege tests](../../../../../../../test/chapter-siege.test.js) the same plate admitted only the Well operator and the Arcade route was walked through 20/20 floors. Changing just a marker or radio line would fail these physical checks.
+**Decide.** Two paths rejoin at one exit, exactly one persistent restriction until settlement, zero restrictions in next raid. If both paths time identically on both probes, inspect the missing reader before adding dialogue.
 
-## 3. Remove the last threat, then leave on your own time
+## 2. Interrupted terminal
 
-T6 clear → T7 destroy the street nest → T8 scan three distinct spindles **and focus** → T9 defeat the unfinished Matron. Killing her saves step 10 immediately, releases the arena and offers voluntary return. Retreat from her is a retry, not completion. A third bearing alone is not a breach. Reopen the save and try to settle the result twice: no story XP, cash, samples, core, class upgrade, service extraction or boss bounty. Optional cargo and identity-specific fines are separate. The input/settlement checks in the linked tests are E2; no person played the chapter here. The source package’s E3 playtest remains WAIVED.
+**Set up.** The legacy first-deployment lesson scans a contact then hacks the terminal to clear an exit. Use a worksheet with unscanned/scanned/cleared rows and extraction as reader. Compare interruption just before vs just after completion.
+
+**Work it.** Before commit: return should still offer the hack and grant zero clearance. After commit: revisit twice and attempt the terminal; retain the open exit without paying the Intel Shard twice. Scope persistence to the actual supported checkpoint/raid policy.
+
+**Decide.** Expect 0 grants before, 1 after, never 2 after re-entry. An enabled objective label with a still-locked exit is a failure even if the quest log says done.
+
+## 3. One script after two rescue routes
+
+**Set up.** External method: ink's gather rejoins alternatives; its variables or visited-path checks can distinguish earlier choices. Transfer only the concept to a proposed crash-site fork, without ink runtime or dialogue.
+
+**Work it.** At beat 2 choose A: recover a beacon, or B: carry a battery. Rejoin at the lift at beat 4. A identifies the correct landing immediately; B powers one scan that reveals it. Mark one use on B; then run both paths to the same boarding condition at beat 5.
+
+**Decide.** A needs 0 scans and B exactly 1, no missing route to boarding, repeat entry never consumes a second battery. This is a paper case; neither the prologue nor the authored Spindle Ward chapter has this rescue fork.

@@ -1691,3 +1691,35 @@ html:not(.touchUI) #hud:has(#stall:not(.hidden)) #toasts { inset-inline: 0 auto;
 @media (max-width: 360px), (max-height: 350px) {
   .touchUI #hud #ultOrb:not(.res-summoner) .orbPips { display: none; } /* The same count remains in the number and fill. */
 }
+
+/* A phase is persistent chrome; its long advice belongs under Resume on a compact
+   field. A stagger, rush, exposed sac or burrow still changes the visible cue. */
+.bossAction, .rosterCount { display: none; }
+#hud[data-chapter]:has(#bossBar:not(.hidden)) .mission { display: none; }
+#hud #bossBar { max-width: min(350px, 30%); }
+.touchUI #hud[data-mode] {
+  #rangeTargets .rosterLabel, #rangeTargets .rosterTitle { display: none; }
+  #rangeTargets .rosterCount { display: inline; letter-spacing: 0; }
+  #rangeTargets .plates { gap: 2px; }
+  #bossBar { justify-self: start; width: fit-content; max-width: 100%; padding: .2em .4em; }
+  #bossName { font-size: 12px; letter-spacing: 0; }
+  #bossName .art { width: 1em; height: 1em; margin-right: .25em; vertical-align: -.1em; }
+  #bossName .bossIdentity, .bossAdvice { display: none; }
+  .bossAction { display: inline; }
+  #bossHint:not(:has(.bossAction:not(:empty))) { display: none; }
+  #bossHp { min-width: 5em; height: 6px; }
+}
+@media (max-width: 360px), (max-height: 350px) {
+  .touchUI #hud[data-chapter] #routeChip[data-chapter-route]:not(.blocked):has(#routeClocks:empty) { display: none; } /* Same destination is traced on the minimap; full distance and details remain in Map. */
+  .touchUI #hud[data-mode] #lessonCard:has([data-field-task]) { padding: .12em .28em; }
+  .touchUI #hud[data-mode] #lessonCard [data-field-task] { font: 600 12px/1.15 var(--sans); letter-spacing: 0; margin: 0; }
+}
+@media (orientation: landscape) and (min-width: 550px) and (max-height: 350px) {
+  /* Percentage widths inside a max-content column collapse to the 2px border. */
+  .touchUI #hud[data-mode] :is(#hpOrb, #ultOrb) { width: max(81px, calc(97px / var(--ui-scale))); }
+}
+@media (orientation: landscape) and (min-width: 550px) and (max-height: 350px) {
+  .touchUI #hud[data-chapter] .raidHeader:not(:has(#bossBar:not(.hidden))) {
+    grid-template-columns: minmax(0, 40%) minmax(0, 1fr) var(--field-target) var(--radar-span);
+  }
+}

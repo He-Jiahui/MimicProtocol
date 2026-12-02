@@ -56,3 +56,14 @@ test('a healthy global spread cannot hide a flat pair or a cue burst after resto
   const rows = evaluatePractice(sheet, models, oracle);
   assert.deepEqual(rows.filter(f=>f.status === 'BLOCKED').map(f=>f.id), ['R-RHYTHM','R-CHOICE','R-MODELS']);
 });
+
+// The shorter three-target oracle ends before this pair. Leave summaries and durations
+// intact, as they would be if a recorder reused derived columns from an earlier run.
+test('Review derives the late cadence from raw onsets and expiries before accepting the sheet', () => {
+  const sheet = receipt('candidate');
+  sheet.trace.cueTimesS[7]++;
+  sheet.trace.expiryTimesS[7]++;
+  const rows = evaluatePractice(sheet, receipt('candidate-personas'), receipt('review-candidate'));
+  assert.equal(rows.find(f => f.id === 'R-RHYTHM').status, 'BLOCKED');
+  assert.equal(auditReview(rows, REQUIRED_FINDINGS).status, 'BLOCKED');
+});

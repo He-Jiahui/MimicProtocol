@@ -6,6 +6,7 @@ import { Raid, stepRaid } from '../src/sim/raid.js';
 import { castSkill } from '../src/sim/skills.js';
 import { LOW_TOP } from '../src/sim/data.js';
 import { Input } from '../src/ui/input.js';
+import { TouchControls } from '../src/ui/touch.js';
 import { MIN_ELEVATION, MAX_ELEVATION } from '../src/sim/gun.js';
 import { SHAPE, MAT, INST_FLOATS } from '../src/sim/emit.js';
 import { Scene } from '../src/render/scene.js';
@@ -122,6 +123,71 @@ test('aim: mouse, keyboard, touch and right stick can look to both pitch stops w
       assert.equal(-scene.cam.pitch, sign < 0 ? MAX_ELEVATION : MIN_ELEVATION);
     }
   }
+});
+
+test('aim: an unlocked shoulder fires down the center ray and an idle edge pointer never turns the view', t => {
+  // Install actual pointer listeners. The canvas is also the bubbling window in this fixture.
+  const canvas = new EventTarget(), root = new EventTarget();
+  const doc = Object.assign(new EventTarget(), { getElementById: () => root, documentElement: { classList: { toggle() {} } } });
+  const { raid, scene } = controls(true);
+  for (const [key, value] of Object.entries({ document: doc, addEventListener: canvas.addEventListener.bind(canvas), matchMedia: () => ({ matches: false }) })) {
+    const old = Object.getOwnPropertyDescriptor(globalThis, key);
+    t.after(() => { if (old) Object.defineProperty(globalThis, key, old); else delete globalThis[key]; });
+    globalThis[key] = value;
+  }
+  const input = new Input(canvas), c = scene.cam;
+  const move = (dx, dy, buttons = 0) => canvas.dispatchEvent(Object.assign(new Event('pointermove'), {
+    pointerType: 'mouse', clientX: 1520, clientY: 135, movementX: dx, movementY: dy, buttons,
+  }));
+  const frame = () => { const s = input.build(scene, raid, DT); input.endFrame(); return s; };
+  Object.assign(c, { yaw: 0, pitch: 0 }); scene.updateCamera(raid, {}, 0, 16/9);
+  move(0, 0);
+  for (let i = 0; i < 60; i++) frame();
+  const projected = [];
+  assert.ok(scene.toScreen(input.sim.aimX, input.sim.aimY, input.sim.aimZ, 1600, 900, projected));
+  assert.ok(Math.hypot(projected[0]-800, projected[1]-450) < 0.01, `world aim at ${projected.slice(0,2)}`);
+  assert.deepEqual([c.yaw, c.pitch, input.ndcX, input.ndcY], [0, 0, 0, 0]);
+  move(100, -50); frame();
+  assert.deepEqual([c.yaw, c.pitch], [.24, -.1]);
+  // Middle mouse clutches the unlocked pointer. A panel owns all look, including
+  // the right stick and mouse movement just before/after the lock is released.
+  move(-100, 50, 4); frame();
+  move(-100, 50); input.releaseLock(); input.touch.blocked = true;
+  input.standardPad = () => ({ axes: [0,0,1,1], buttons: [] });
+  for (let i = 0; i < 60; i++) { move(-16,12); frame(); }
+  input.touch.blocked = false; input.standardPad = () => null; frame();
+  assert.deepEqual([c.yaw, c.pitch], [.24, -.1]);
+  const tRay = 19, target = bag(raid, c.ex + tRay*c.fwd[0], c.ez + tRay*c.fwd[2], c.ey + tRay*c.fwd[1] - 0.7);
+  assert.equal(frame().aimPick, target.id);
+  input.mouse.l = true;
+  for (let i = 0; i < 24 && !hurt(target); i++) stepRaid(raid, DT, frame());
+  assert.ok(hurt(target), 'a primary round actually hits the body in the centered sight');
+});
+
+test('aim: one recenter press restores shoulder framing; a sight-stick drag or cancellation cannot recenter it', t => {
+  const { raid, scene, input, look } = controls(true), c = scene.cam;
+  const root = new EventTarget();
+  const doc = new EventTarget();
+  for (const [key, value] of Object.entries({ document: doc, addEventListener() {} })) {
+    const old = Object.getOwnPropertyDescriptor(globalThis, key);
+    t.after(() => { if (old) Object.defineProperty(globalThis, key, old); else delete globalThis[key]; });
+    globalThis[key] = value;
+  }
+  input.touch = new TouchControls(root);
+  Object.assign(root, { dataset: { stick: 'aim' }, closest: () => root, classList: { add(){}, remove(){} },
+    style: { setProperty(){}, removeProperty(){} }, getBoundingClientRect: () => ({ left: 0, top: 0, width: 100, height: 100 }),
+    setPointerCapture(){}, hasPointerCapture: () => false });
+  const touch = (type,x) => root.dispatchEvent(Object.assign(new Event(type), { pointerId: 1, pointerType: 'touch', button: 0, clientX: x, clientY: 50 }));
+  const pose = () => [c.yaw, c.pitch];
+  raid.player.face = 0; Object.assign(c, { yaw: -1, pitch: -0.9 });
+  touch('pointerdown',50); touch('pointermove',75); touch('pointermove',50); touch('pointerup',50); look();
+  touch('pointerdown',50); touch('pointercancel',50); look();
+  assert.deepEqual(pose(), [-1, -.9]);
+  touch('pointerdown',50); touch('pointerup',50); look();
+  assert.deepEqual(pose(), [Math.PI/2, .18]);
+  assert.deepEqual([input.ndcX, input.ndcY], [0,0]);
+  Object.assign(c, { yaw: -2, pitch: 0.9 }); look(); assert.deepEqual(pose(), [-2,.9], 'touch reset is an edge');
+  input.pressed = new Set(['Home']); look(); assert.deepEqual(pose(), [Math.PI/2,.18]);
 });
 
 test('aim: a fresh touch input projects the operator on its first plan frame', (t) => {

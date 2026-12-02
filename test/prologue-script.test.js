@@ -318,6 +318,92 @@ test('every line goes through raid.say with its speaker and kind; the static com
   assert.equal(s.sub, 'd');
 });
 
+// The same P-T3 must work for a player who kept the case kit and one who
+// treated the wound before the mission. The main walkthrough covers the former.
+function reachFirstAid(d) {
+  d.tp(D.signal.x, D.signal.z);
+  d.press({ scan: true });
+  d.until(() => d.s.beat === 'P-T3', 30, 'First aid appears');
+}
+
+test('First aid credits early treatment and never asks an empty pocket to heal again', () => {
+  const d = drive({ stage: 'P-T2' });
+  d.press({ quick1: true });
+  assert.ok(d.p.medT > 0); assert.equal(d.p.medkits, 0);
+  reachFirstAid(d);
+  assert.equal(d.s.objective().hint, null, 'no dead Medkit action after use');
+  assert.equal(d.p.medkits, 0, 'no extra supplies once treated');
+  d.until(() => d.s.beat === 'P-S1', 7, 'early treatment advances without another input');
+  assert.equal(H5(d, 'boulder').length, 1);
+});
+
+test('First aid recognizes an actual early treatment even when the case UID remains at full HP', () => {
+  const d = drive({ stage: 'P-T2' }), spare = d.r.medkit('stabilizer');
+  d.r.stowMedkit(spare); d.r.bagPocket(spare.uid, 0);
+  d.press({ quick1: true });
+  assert.ok(d.p.medT > 0 && d.r.findCargo('prologue-medkit'));
+  d.until(() => d.p.hp === d.p.maxHp, 45, 'the early treatment and ordinary regeneration reach full HP');
+  reachFirstAid(d);
+  assert.equal(d.r.useMedkit(), false, 'regular healing still refuses at full HP');
+  d.until(() => d.s.beat === 'P-S1', 7, 'the spare treated the wound');
+  assert.ok(d.r.findCargo('prologue-medkit'), 'the objective did not spend a second kit');
+});
+
+test('First aid waits for a treatment that straddles the mission boundary, even with another kit still pocketed', () => {
+  const d = drive({ stage: 'P-T2' }), spare = d.r.medkit('standard');
+  d.r.stowMedkit(spare); d.r.bagPocket(spare.uid, 0);
+  d.tp(D.signal.x, D.signal.z); d.press({ scan: true });
+  const at = d.s.lineTimes('prologue.t2.self_aid').start;
+  d.until(() => d.r.time >= at - 0.1, 30, 'just before the self-aid beat');
+  d.press({ quick1: true });
+  d.until(() => d.s.beat === 'P-T3', 1, 'First aid appears');
+  assert.ok(d.p.medT > 0); assert.equal(d.s.objective().hint, null);
+  d.run(1); assert.ok(d.p.medT > 0); assert.equal(d.s.facts.healed, undefined);
+  d.until(() => d.s.beat === 'P-S1', 7, 'one completed treatment counts without requiring full HP');
+  assert.ok(d.p.hp < d.p.maxHp && d.r.findCargo('prologue-medkit'));
+});
+
+test('First aid supplies one usable kit to an untreated empty inventory without replaying the case', () => {
+  const d = drive({ stage: 'P-T2' });
+  // Recovery control: inventory cannot prove treatment. Keep the case receipts
+  // and remove the payload without ever calling the treatment action.
+  const kit = d.r.findCargo('prologue-medkit');
+  d.p.pockets[kit.i] = null; d.r.reweigh();
+  reachFirstAid(d);
+  assert.equal(d.p.medkits, 1);
+  assert.deepEqual(uids(d.r), ['prologue-blackbox', 'prologue-medkit']);
+  assert.equal(d.s.objective().hint, HINTS.med);
+  d.run(5);
+  assert.equal(d.p.medkits, 1); assert.equal(d.s.beat, 'P-T3');
+  d.press({ quick1: true });
+  assert.ok(d.p.medT > 0); assert.equal(d.p.medkits, 0);
+  d.until(() => d.s.beat === 'P-S1', 5, 'replacement treatment completes the lesson');
+  assert.equal(d.p.hp, d.p.maxHp);
+});
+
+test('First aid reuses a carried supply and can issue into a free pocket over a completely full pack', () => {
+  for (const hasSpare of [false, true]) {
+    const d = drive({ stage: 'P-T2' }); d.tp(D.signal.x, D.signal.z); d.press({ scan: true });
+    const { item: issued, i } = d.r.findCargo('prologue-medkit');
+    assert.ok(d.r.bagMove(issued.uid, 0, 1));
+    assert.equal(d.r.findCargo(issued.uid).where, 'pocket', 'an ordinary bag move readies the spare');
+    d.p.pockets[i] = null;
+    d.r.reweigh();
+    let n = 0;
+    while (d.r.addInv({ uid: `ballast-${n++}`, kind: 'loot', name: 'Ballast', value: 0 })) {}
+    const cargo = uids(d.r);
+    // Unsynchronized inventory boundary: a packed spare and a free pocket. Do
+    // not manufacture a second copy merely because the HUD count still says 0.
+    if (hasSpare) d.p.inv.push(issued);
+    d.until(() => d.s.beat === 'P-T3', 30, 'First aid appears');
+    assert.equal(d.p.medkits, 1);
+    assert.deepEqual(uids(d.r), [...cargo, issued.uid].sort());
+    if (hasSpare) assert.equal(d.p.pockets.find(Boolean), issued);
+    d.press({ quick1: true });
+    d.until(() => d.s.beat === 'P-S1', 5, 'pocketed treatment completes');
+  }
+});
+
 // ---------- resume (2.6) ----------
 const START_HP = (p) => Math.max(1, Math.floor(p.maxHp * PROLOGUE_START_HEALTH));
 const ROWS = {

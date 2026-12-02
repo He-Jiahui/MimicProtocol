@@ -9,6 +9,10 @@ export function evaluatePractice(sheet, personas, oracle = observeRange()) {
   const {low, high, off} = oracle, {trace, controls} = sheet;
   const gaps = low.cues.slice(1).map((cue, i) => cue - low.cues[i]);
   const rests = low.cues.slice(1).map((cue, i) => cue - low.impacts[i]?.at);
+  // The oracle stops at 18 s. Independently derive the full 28 s pairs from the
+  // recorded edges, including the tail that has no second observer.
+  const sheetGaps = trace.cueTimesS.slice(1).map((t, i) => t - trace.cueTimesS[i]);
+  const sheetRests = trace.cueTimesS.slice(1).map((t, i) => t - trace.expiryTimesS[i]);
   const results = [];
   function check(id, ok, observation, refs, kind = 'measurement') {
     results.push({id, severity: ok ? 'advisory' : 'blocking', status: ok ? 'PASS' : 'BLOCKED',
@@ -18,7 +22,8 @@ export function evaluatePractice(sheet, personas, oracle = observeRange()) {
   // Check every complete pair: two isolated extremes can make a global spread look healthy.
   const alternating = (xs, a, b) => xs.length > 1 && xs.every((v, i) => v === (i % 2 ? b : a));
   check('R-RHYTHM', alternating(gaps, 2, 4) && alternating(rests, 1, 3) &&
-    alternating(trace.cueGapsS, 2, 4) && alternating(trace.postExpiryRestsS, 1, 3) && sheet.gapSpreadS === 2 && sheet.shortestGapS === 2 && sheet.shortestRestS === 1 && sheet.longestRestS === 3,
+    same(sheetGaps, trace.cueGapsS) && same(sheetRests, trace.postExpiryRestsS) &&
+    alternating(sheetGaps, 2, 4) && alternating(sheetRests, 1, 3) && sheet.gapSpreadS === 2 && sheet.shortestGapS === 2 && sheet.shortestRestS === 1 && sheet.longestRestS === 3,
     `Three-target cue gaps ${gaps.join('/')} s, post-impact rests ${rests.join('/')} s; require alternating 2/4 and 1/3 at normal warning.`, ['oracle.low.cues+impacts', 'sheet.trace']);
   check('R-RATE', low.cues[0] === 2 && low.cues.length === 6 &&
     same(trace.cueTimesS.slice(0, 6), low.cues) && trace.cueTimesS.length === 9 && trace.expiryTimesS.length === 9 && trace.expiryTimesS.every((t,i) => t - trace.cueTimesS[i] === 1) && sheet.firstCueS === 2 && sheet.meanGapS === 3 && sheet.cueCount === 9 && sheet.expiryCount === 9,

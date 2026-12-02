@@ -4,7 +4,9 @@
 
 1. For each 3–7 beat segment list prerequisite → verb → observable fact → next reader; sketch intensity 1–5 (pipeline scale). Include a recovery decision after pressure and quiet competing invitations in the world, not just their labels. Write both paths through each load-bearing choice; erase its fact on paper: if nothing later changes, redesign it. Interrupt before and after commit and re-enter twice: one payoff, no lost next step.
 
-2. Bind the handoff to the mode. The retired device lesson restores ordinary traffic; Chapter 1 instead closes on a quiet ward at the Matron’s death. Neither handoff is interchangeable. Time-sensitive directions have a validity predicate checked when queued and displayed; lessons have a reading hold. Do not disgorge suppressed chatter. Test the boundary one tick on either side; a restored radio mode must not replay an expired invitation.
+2. Identify the handoff appropriate to the mode. Legacy event lessons restore ordinary traffic; the Spindle Ward close ends danger and offers voluntary return instead. Time-sensitive directions have a validity predicate checked when queued and displayed; lessons have a reading hold. Do not disgorge suppressed chatter. Test the boundary one tick on either side; a restored radio mode must not replay an expired invitation.
+
+3. Test the spine at three levels: one current task in the ward, a local fork with an advertised cost and a later consumer, and an observable change after each action. For an equal-progress comparison hold task/seed fixed; change only prior carrier. Check the wrong site and the same lift plate. Keep the authored 1–10 pressure scale separate from both the catalog worksheet and measured demands per active minute. See [nine tasks](../operations/quest-consequences/cases/spindle-ward.md), [two histories](../operations/quest-consequences/cases/two-histories.md) and [matched time windows](../operations/mainline-pacing/cases/pressure-curve.md).
 
 Apply these rules:
 

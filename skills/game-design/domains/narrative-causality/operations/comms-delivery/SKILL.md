@@ -15,4 +15,6 @@ Ported from the locally authored t325u brief; reading links point to the origina
 
 Classify the line by what would invalidate it. Track queued, visible and historical copies separately. Use a scripted timeline that interrupts one line and invalidates another.
 
+Chapter order changing while the old radio call survives? Retrieve [D1: skip the radio](../../../evaluation-gates/operations/review-evidence/cases/chapter-probes.md); compare the stale order, the fresh card and the visible prop at the same step transition.
+
 Study trail: t325u comms-delivery; src/ui/hud-modes.js relayHold; test/speakers.test.js. See [source decisions](../../../../provenance/SOURCES.md).

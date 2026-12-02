@@ -2835,6 +2835,7 @@ export class Raid {
     p.pockets[p.pockets.indexOf(kit)] = null;
     this.reweigh();
     p.cd.med = 2;
+    this.script?.onMedkitUsed?.(this);
     this.emit({ t: 'heal' }); this.sfx('heal');
     return true;
   }

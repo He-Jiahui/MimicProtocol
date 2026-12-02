@@ -17,4 +17,6 @@ Identify the actual play mode behind the design label, draw persistent cluster r
 
 Study trail: t325u hud-layout; awesome UI, Studios UX, agentic readability; W3C target-size example; REPORT-X-METER-1c.md. See [source decisions](../../../../provenance/SOURCES.md).
 
-[Practice: measure the actual public chapter, then check both masks](cases/spindle-field.md).
+Retrieve the [field cases](cases/worked.md): distinguish a budget sketch from the package fixtures for exploration deadlines, a lesson handoff, range retry/configure, enabled meter or touch rotation. Switch to [layout-sheet](../layout-sheet/SKILL.md) once the player opens a map, bag, reader or offer.
+
+Integrated comparison: [Measure the occupied union and both central masks with the requested world, objective and populated meter actually visible.](cases/spindle-field.md)

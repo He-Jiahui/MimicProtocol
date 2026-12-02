@@ -1,13 +1,24 @@
-# Rules: Who owns input while the surface changes?
+# UI profile: count from the event, not the first painted pixel
 
-[Theory and rationale](../theory/model.md)
+Use these rules on the screen owner’s real open/update/close path. An author's duration field alone cannot certify the wiring. `t=0` means the visible state is committed; measure the first *eligible fresh* input from there. The phase is chosen by what the player experiences: delaying an unreadable title and calling it a “settle” does not buy more time.
 
-1. Container enter ≤200 ms, exit ≤150 ms; one entrance per container. Optional child accent may stagger by 12–20 ms if it never delays selection. Bind focus, hit targets and action before first visibility. A fresh press during entrance works; the opener held across the boundary does not count as a fresh press. On dismissal transfer ownership once; fading ghosts never receive hits. In reduced motion make the state change immediate (0 ms) and keep the same focus path.
+| Rule | Operational test | When it fails |
+| --- | --- | --- |
+| Entrance ≤200 ms | Last end of a track that makes the container/content visible, including delay, is ≤200 ms. The first frame already communicates the action. | Remove travel or a second layer; never fade a button from unreadable behind decorations. |
+| Exit ≤150 ms | Last visible exit frame occurs by 150 ms. Input ownership is released at 0. Immediate removal is valid (0 ms). | Hide/cancel now; if a tail is necessary use an inert, presentation-only surface. |
+| Standard motion 200–300 ms inclusive | Finite, non-enter/exit feedback returns to its base appearance in that interval; no repeat/hold fill. No motion is valid instead. | Replace continuous pulses with a static state and a single edge cue. |
+| Exactly one entrance owner per animated container | Count parent entrances **and** nested entrances caused by this event; allow one, or zero for a static surface. | Remove children's slides/reveals. Decorative ink on visible glyphs does not reveal controls. |
+| Optional child stagger 20–40 ms, span ≤300 ms | For `n` participating accents compute `(n − 1) × step`. No delayed first item. For ordinary accent motion, **last start + duration ≤300 ms** as well. Thus 4 × 200 ms ink strokes stepped by 40 ms have a legal 120 ms start span but an illegal 320 ms finish; use 24 ms (272 ms finish) or fewer accents. `n=0/1` has span 0. | Limit count, make excess static, or set the whole group simultaneous. Never truncate the choice list. |
+| High frequency: zero stagger | On repeated updates, all changes start now; no timer queue, delayed sibling, or cascade via list remount. | Remove the sequence. Retain a static persistent cue for urgent state. |
+| Never block | On the first visible frame activate with a fresh pointer, key or pad press; a semantic action occurs exactly once, before any animation completion. Held opener must still be consumed. | Bind the control first, separate old input identity from elapsed time, then paint. |
+| Cancel/return to rest | Dismiss or replace at 1 ms and at mid-sequence. No pending action, orphan accent, focus jump or stale surface after the last track. Reduced motion keeps information and access with zero decorative tracks. | Cancel on replacement. Store durable state in the DOM/model independently of motion. |
 
-2. Measure from state change to settled container using wall time; separately log first visible, first accepted fresh input, action count and return focus. Probe at first visible frame, midway and after settle; repeat with keyboard, pointer and pad and with two quick presses. Zero visible dead controls, duplicate commits or leaked gameplay actions. A carry cancel unwinds one decision; it is not a panel exit.
+A toast may be **readable** for seconds; a warning may stay red as long as danger lasts; neither justifies moving pixels for that duration. Input validation (e.g. invalid practice group size) and intentional modality are semantic, never animation deadlines.
 
-Apply these rules:
+**Reconciliation.** X-DESIGN-SKILLS-1 `286db54863667a16bcce7f6fd6b41d0537814925` trialled 12–20 ms offsets. X-UI-CHOREO-1 `8bb5b1dfb241c30d2bcfd5fac2c36ffdcdfad450` validates 20–40 ms for optional accents with a 300 ms aggregate finish cap. The reward uses 24 ms and a maximum 272 ms finish. Use the latter contract; do not carry the 12–19 ms sketches forward. This package supersedes the broad 600 ms arming guard for the choreography recipe. Its removal is a fact about that sibling, not a runtime change here.
 
-- [Reveal a reward without withholding the choice](../operations/reveal-choice/SKILL.md) → [case shelf](../operations/reveal-choice/cases/worked.md)
-- [Transfer input and return focus across modes](../operations/mode-shell/SKILL.md) → [case shelf](../operations/mode-shell/cases/worked.md)
-- [Move, refuse or cancel an item without losing its identity](../operations/inventory-interaction/SKILL.md) → [case shelf](../operations/inventory-interaction/cases/worked.md)
+Measure first visible, first accepted fresh input, action count, focus return and actual wall-clock rest on interruption and reopen. An invalid form, required second confirmation, or stale held input can still be refused. Test fresh and held at the same instant. Validate on the real screen, not only a preview: at this revision `uiMotionProfile.validate` and `.preview` in `src/ui/choreography.js` certify finite paint tracks only; an invalid draft leaves the last valid preview intact. Neither API grants, moves focus, or proves runtime hit testing.
+
+**Receipt.** `REPORT-X-UI-CHOREO-1.md`, “Evaluation and independent Review”: E2 bounded windows, interruption, reduced-motion and shoulder-view chest, finite canvas/DOM updates; 51 focused checks rerun in independent review. A legal start span with a 320 ms finish, canvas oscillation hidden from CSS checks, and pointer lock despite correct focus each caught a real defect. **WAIVED:** E3 perception, physical phone/controller, Safari/Firefox and hardware latency. A Chrome click, emulated tap, synthetic pad press or named persona is not a real player's verdict. See [source and receipt pointers](../sources.md).
+
+Apply: [panel/input owner](../operations/mode-shell/SKILL.md), [reward](../operations/reveal-choice/SKILL.md), [bag cancel](../operations/inventory-interaction/SKILL.md), [HUD edge vs repeated update](../operations/paint-hud-event/SKILL.md).

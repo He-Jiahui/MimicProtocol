@@ -1,0 +1,79 @@
+{
+  "unit": "seconds of simulated raid time; t=0 at P-T2 restart",
+  "cases": {
+    "before": {
+      "spent-issued": {
+        "at": 13.933,
+        "kits": 0,
+        "hp": 123,
+        "maxHp": 123,
+        "hint": "Press 1 to use the medkit",
+        "after": 5.533,
+        "next": "P-S1",
+        "hpAfter": 123,
+        "kitsAfter": 0
+      },
+      "spent-other-at-full": {
+        "at": 46.95,
+        "kits": 1,
+        "hp": 123,
+        "maxHp": 123,
+        "hint": "Press 1 to use the medkit",
+        "actionConsumed": 0,
+        "after": 60.017,
+        "next": "P-T3",
+        "hpAfter": 123,
+        "kitsAfter": 1
+      },
+      "empty-untreated": {
+        "at": 13.917,
+        "kits": 0,
+        "hp": 18,
+        "maxHp": 123,
+        "hint": "Press 1 to use the medkit",
+        "actionConsumed": 0,
+        "after": 5.533,
+        "next": "P-S1",
+        "hpAfter": 18.303,
+        "kitsAfter": 0
+      }
+    },
+    "after": {
+      "spent-issued": {
+        "at": 13.933,
+        "kits": 0,
+        "hp": 123,
+        "maxHp": 123,
+        "hint": null,
+        "after": 5.533,
+        "next": "P-S1",
+        "hpAfter": 123,
+        "kitsAfter": 0
+      },
+      "spent-other-at-full": {
+        "at": 46.95,
+        "kits": 1,
+        "hp": 123,
+        "maxHp": 123,
+        "hint": null,
+        "actionConsumed": 0,
+        "after": 5.533,
+        "next": "P-S1",
+        "hpAfter": 123,
+        "kitsAfter": 1
+      },
+      "empty-untreated": {
+        "at": 13.917,
+        "kits": 1,
+        "hp": 18,
+        "maxHp": 123,
+        "hint": "Press 1 to use the medkit",
+        "actionConsumed": 1,
+        "after": 3.55,
+        "next": "P-S1",
+        "hpAfter": 123,
+        "kitsAfter": 0
+      }
+    }
+  }
+}

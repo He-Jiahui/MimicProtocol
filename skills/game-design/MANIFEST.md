@@ -9,18 +9,25 @@
 | Reveal a reward without withholding the choice | [reveal-choice](domains/ui-choreography/operations/reveal-choice/SKILL.md) |
 | Transfer input and return focus across modes | [mode-shell](domains/ui-choreography/operations/mode-shell/SKILL.md) |
 | Move, refuse or cancel an item without losing its identity | [inventory-interaction](domains/ui-choreography/operations/inventory-interaction/SKILL.md) |
+| Animate one changing HUD element or leave a frequent receipt static | [paint-hud-event](domains/ui-choreography/operations/paint-hud-event/SKILL.md) |
 | Budget the Experience HUD around the aim point | [hud-layout](domains/ui-layout/operations/hud-layout/SKILL.md) |
+| Fit a menu or offer and reach its controls with digital input | [layout-sheet](domains/ui-layout/operations/layout-sheet/SKILL.md) |
 | Arrange a taught segment and hand it back to exploration | [mainline-pacing](domains/narrative-causality/operations/mainline-pacing/SKILL.md) |
 | Prove a choice survives a join, interrupt or reload | [quest-consequences](domains/narrative-causality/operations/quest-consequences/SKILL.md) |
 | Keep an enduring lesson and expire a stale instruction | [comms-delivery](domains/narrative-causality/operations/comms-delivery/SKILL.md) |
 | Measure recognition on a second opportunity | [event-onboarding](domains/growth-flow/operations/event-onboarding/SKILL.md) |
 | Repeat one variable and prove practice cannot settle | [practice-range](domains/growth-flow/operations/practice-range/SKILL.md) |
 | Turn a numerical reward into a decision comparison | [change-the-verb](domains/growth-flow/operations/change-the-verb/SKILL.md) |
+| Separate the price of entering from choices inside a reveal | [replay-choice](domains/growth-flow/operations/replay-choice/SKILL.md) |
 | Score a cue, its rivals and a muted control | [cue-matrix](domains/feedback-juice/operations/cue-matrix/SKILL.md) |
+| Seal a hard sheet with units, clock, denominator and controls | [measure](domains/evaluation-gates/operations/measure/SKILL.md) |
+| Use a sealed sheet to compute named task hypotheses | [project](domains/evaluation-gates/operations/project/SKILL.md) |
 | Decide pass, fail, pending or waiver against a frozen artifact | [review-evidence](domains/evaluation-gates/operations/review-evidence/SKILL.md) |
 
-Todo map: 1 impact score; 2 reveal-choice; 3 mainline-pacing and quest-consequences; 4 hud-layout; 5 diagnose-and-file; 6 review-evidence; 7 [provenance](provenance/SOURCES.md) and [field notes](provenance/FIELDNOTES.md). Growth and feedback cut across these assignments. For a taught raid, start with its causal fact, then add teaching, pacing, and radio only where they change that decision. For a range task, start with reproducibility and reward isolation; load inventory only if manipulating cargo.
+The [four hard checks](pipeline/rules/checks.md) each link to a losing fixture. For a cross-domain request, follow the first observable divergence: score timing belongs to VFX, visibility and focus to UI, remembered decisions to narrative, paid or taught verbs to growth, cue priority and release to feedback, and the strength of a verdict to evaluation. Review uses the owner's measurements without creating a second standard.
 
-Use the trunk on every pass: retrieve and study a technique and a contrasting case; file the resulting trial next to its theory with provenance and a falsifier. Review independently before upgrading evidence. Numbers are either project constraints, source-derived facts at the named revision, or local trial settings; a case cannot promote the last category by itself.
+**Start with a live disagreement.** Trace [both carrier histories](domains/narrative-causality/operations/quest-consequences/cases/two-histories.md) before borrowing a paper route; compare [live contact with editor wind-up](domains/vfx-rhythm/operations/score-impact/cases/worked.md) before delaying a hit; distinguish [paying a stake](domains/growth-flow/operations/replay-choice/cases/wager.md) from picking a back. Use the [package ledger](provenance/PACKAGES.md) for exact revisions, open FAILs and scoped waivers.
 
-For an actual measured intervention, see [the overhaul case index](practice/x-content-fix-1/README.md). The original decision shelves above remain the starting point for new work.
+Retrieve a technique and a contrary case before tuning. File the comparison and its smallest retest next to the owner. Numbers are either project constraints, observed outputs at a named revision, or trial settings. Link the source and keep the losing trial after a repair. See [external rights and notices](provenance/SOURCES.md) and [research by failure](provenance/FIELDNOTES.md).
+
+On the integrated game, consult the [overhaul comparisons](practice/x-content-fix-1/README.md) for the rank, blind wager, chapter, UI and range. The pinned package cases above retain their original failures and waivers.

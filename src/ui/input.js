@@ -39,7 +39,7 @@ export class Input {
       const shellKey = e.code === 'Escape' || e.code === 'KeyP';
       if (!shellKey && ((!mapShortcut && e.target.closest?.('input, select, button')) || !document.getElementById('pause').classList.contains('hidden'))) return;
       this.setTouchMode(false);
-      if (['Tab', 'AltLeft', 'AltRight', 'Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
+      if (['Tab', 'AltLeft', 'AltRight', 'Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home'].includes(e.code)) e.preventDefault();
       if (e.repeat) return;
       this.keys.add(e.code);
       this.pressed.add(e.code);
@@ -56,10 +56,16 @@ export class Input {
       this.setTouchMode(false);
       this.stickLook = false;
       this.mouse.x = e.clientX; this.mouse.y = e.clientY;
-      if (this.locked) { this.dyaw += e.movementX; this.dpitch += e.movementY; }
+      // A sheet can leave the OS pointer at any edge. Only fresh gameplay motion
+      // may turn the shoulder view. Without capture, middle mouse lets the player
+      // lift/reposition the pointer for another sweep without turning or firing.
+      if (this.mouseLookActive && (this.locked || (e.target === canvas && !(e.buttons & 4)))) {
+        this.dyaw += e.movementX; this.dpitch += e.movementY;
+      }
     });
     canvas.addEventListener('mousedown', (e) => {
       if (this.touchMode) return;
+      if (e.button === 1 && this.mouseLookActive && !this.locked) { e.preventDefault(); return; }
       if (this.lockWanted && !this.locked && !this.lockUnavailable) { this.requestLock(); return; }
       if (e.button === 0) this.mouse.l = true;
       if (e.button === 2) this.mouse.r = true;
@@ -101,10 +107,12 @@ export class Input {
     this.lockWanted = true;
     if (this.touchMode || this.releasingLock) return;
     try { this.canvas.requestPointerLock()?.catch(() => { this.lockUnavailable = true; }); }
-    catch { this.lockUnavailable = true; } // Mouse aim and fire still work at the cursor.
+    catch { this.lockUnavailable = true; } // The shoulder keeps its center ray without capture.
   }
   releaseLock() {
     this.lockWanted = this.lockUnavailable = false;
+    this.mouseLookActive = false;
+    this.dyaw = this.dpitch = 0;
     if (!this.releasingLock && document.pointerLockElement === this.canvas) {
       // The loss event is async. A frame-zero claim may re-arm aim before it arrives.
       this.releasingLock = true;
@@ -154,6 +162,8 @@ export class Input {
   build(scene, raid, dt) {
     const s = this.sim, k = this.padHeld?.size ? new Set([...this.keys, ...this.padHeld]) : this.keys, c = scene.cam;
     const shoulder = c.blend > 0.5;
+    const lookActive = !this.touch.blocked && !c.free && !raid.stall;
+    this.mouseLookActive = shoulder && lookActive;
     // Arrow keys and a standard right stick share the touch stick's look rates; the left stick moves.
     const pad = this.standardPad();
     const axis = (n) => Math.abs(pad?.axes?.[n] || 0) > 0.16 ? pad.axes[n] : 0;
@@ -172,15 +182,16 @@ export class Input {
     if (lx || ly) this.stickLook = true;
     if (shoulder) {
       const oldYaw = c.yaw, oldPitch = c.pitch;
-      let turn = lx * 2.8 * dt, tilt = ly * 1.5 * dt;
-      if (this.locked) { turn += this.dyaw * 0.0024; tilt += this.dpitch * 0.002; }
-      if (this.locked || this.touchMode || this.stickLook) ndcX = ndcY = 0;
-      else {
-        // Without pointer lock the cursor aims freely, turning the view at the edge.
-        turn += Math.sign(ndcX) * Math.max(0, Math.abs(ndcX) - 0.35) * 3.2 * dt;
-        tilt -= Math.sign(ndcY) * Math.max(0, Math.abs(ndcY) - 0.5) * 1.6 * dt;
+      ndcX = ndcY = 0; // The muzzle and reticle use this same screen-center ray, with or without capture.
+      const recenter = this.touch.taps?.delete('recenter') || this.pressed?.has('Home');
+      if (lookActive && recenter) {
+        const p = raid.player;
+        c.yaw = raid.driving ? Math.PI - raid.driving.yaw : Math.atan2(Math.cos(p.face), -Math.sin(p.face));
+        c.pitch = 0.18; // The normal shoulder framing, even after looking straight up or down.
+      } else if (lookActive) {
+        const turn = lx * 2.8 * dt + this.dyaw * 0.0024, tilt = ly * 1.5 * dt + this.dpitch * 0.002;
+        c.yaw += turn; c.pitch = -clampElevation(-c.pitch - tilt);
       }
-      c.yaw += turn; c.pitch = -clampElevation(-c.pitch - tilt);
       // Shoot using this frame's look, even when the trigger and stick moved together.
       if (c.yaw !== oldYaw || c.pitch !== oldPitch) scene.updateCamera(raid, s, 0, innerWidth / innerHeight);
     } else if (this.wheel) c.dist = clamp(c.dist + this.wheel * 3, 24, 54);

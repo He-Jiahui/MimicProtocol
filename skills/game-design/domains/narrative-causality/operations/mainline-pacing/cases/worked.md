@@ -2,17 +2,17 @@
 
 [Theory](../../../theory/model.md) · [rules](../../../rules/checks.md) · [procedure](../SKILL.md)
 
-These are worked design or review exercises. Existing behavior is identified by source; proposed timings and trial traces are not new game behavior or observed player sessions.
+These are older event-lesson exercises from the catalog base `286db54863667a16bcce7f6fd6b41d0537814925`, not the public Chapter 1 at `55e36c509cfdd91a377127aca9abdb49bc08f017`. The covered/exposed approach is a paper variant; crate/siren and the second-device handoff test legacy lessons. Use the [ward peak and release](pressure-curve.md) for authored chapter pacing. Existing behavior is identified by source; proposed timings and trial traces are not new game behavior or observed player sessions.
 
 Study trail: t325u mainline-pacing; src/sim/mainline-track.js and src/sim/mainline.js; gd-pacing-progression; GameForge; ink; AISkills topic only. [External examples and transfer limits](../../../../../provenance/FIELDNOTES.md).
 
-## 1. T5 intercept → shared roof → street nest
+## 1. Contact to clearance, with a route choice
 
-**Set up.** Both carriers have completed the street survey and evacuation. The interception clock at T5 makes the handset urgent. Once claimed, the car (Well) or stairs (Arcade) leads to the same T6 pad. Make no separate visit to the Deployment Lift between these tasks.
+**Set up.** Anchor to the first deployment's scan and terminal. Proposed variant, not current script: (1) orient at Shelter [1], (2) scan contact [2], (3) choose a covered long approach or exposed short one [3], (4) hack under pressure [4], (5) read the unlocked exit and travel [2].
 
-**Work it.** Compare the [two physical histories and costs](../../quest-consequences/cases/worked.md). On a controlled Well ascent at 24 simulation steps/s, count distinct new demands from the roof arrival in each of two 20 s windows. Do not count each shot as a task or report test relocations as natural travel times.
+**Work it.** Both routes reach the terminal. Record approach once: covered route keeps a safe return marker but costs a trial 12 s; short route saves that time but requires crossing the exposed lane on exit. Step 5 must read the approach and mark the corresponding return. Hold unrelated jobs through the hack; restore normal traffic at the shared handoff.
 
-**Decide.** The [combined-tip replay](../../review-trace/cases/replay.mjs) recorded three waves and the T7 direction in the first window (12 demands/min), zero in the second. The operator can remain on the roof. T7 then asks for a street nest, not normal traffic or another deployment. Cases 2–3 below exercise the retired event-course fixture, not the public Chapter 1.
+**Decide.** Walk each route twice from checkpoint. Same clearance once, different actionable exit traversal, no side invitation before handoff. Erase approach and require the two resulting exit tests to disagree. If only narration changes, the choice fails.
 
 ## 2. Crate to siren
 

@@ -56,3 +56,26 @@ test('practice prepares a legal pair without reducing high levels, and refuses t
   s.openChest(r);pick('pair');assert.ok(!r.choice.ids.includes('residual_grid'));pick('keep');assert.equal(p.itemCount,7);
   s.openChest(r);pick('reset');pick('keep');assert.equal(p.itemCount,7);s.openChest(r);pick('reset');pick('confirm');assert.deepEqual(p.items,{});
 });
+
+
+test('the practice chest only offers preparation when at least one half can actually gain a rank', () => {
+  const s = new PracticeSession(), r = s.build(yard), p = r.player;
+  const prepare = k => {
+    s.openChest(r); r.pickChoice(r.choice.ids.indexOf('pair'));
+    assert.ok(r.choice.ids.includes(k)); r.pickChoice(r.choice.ids.indexOf(k));
+  };
+  prepare('cold_bus');
+  s.openChest(r);
+  assert.ok(r.choice.ids.includes('cold_bus'), 'the live link remains available');
+  r.pickChoice(r.choice.ids.indexOf('pair'));
+  assert.ok(!r.choice.ids.includes('cold_bus'), 'two rank-4 halves cannot be prepared again');
+  r.pickChoice(r.choice.ids.indexOf('keep'));
+  const six = ['cold_bus', 'cage_current', 'shatter_veil', 'tow_line', 'banked_pulse', 'open_interval'];
+  for (const k of six.slice(1)) prepare(k);
+  assert.equal(p.itemCount, 12); s.openChest(r);
+  assert.ok(!r.choice.ids.includes('pair'), 'full rows do not lead to an empty preparation submenu');
+  for (const k of six) assert.ok(r.choice.ids.includes(k));
+  r.pickChoice(r.choice.ids.indexOf('cold_bus'));
+  assert.ok(p.links.includes('cold_bus'));
+  assert.equal(p.items.meridian_pulse, 4);
+});

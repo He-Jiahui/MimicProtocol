@@ -21,4 +21,6 @@ Freeze the range config, use live combat, then track two ledgers: session loadou
 
 Study trail: t325u practice-range; src/sim/practice.js and test/practice.test.js; agentic invariants and first-divergence methods. See [source decisions](../../../../provenance/SOURCES.md).
 
-Practice: [Observe staging writes across a real page reload](cases/interrupted-reset.md).
+Integrated comparison: [Reload during an open Reset and count storage writes before a real deployment.](cases/interrupted-reset.md)
+
+[Exercise the already-ready and full-loadout cases before showing a preparation option. Preserve the distinct action that actually links the pair.](cases/prepared-pair.md)

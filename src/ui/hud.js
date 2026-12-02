@@ -1,4 +1,5 @@
 import { focusables } from './pad.js';
+import { bossTactic } from './boss-readout.js';
 import { accessoryGrid, discardControls } from './accessories.js';
 import { discardDraft } from '../sim/accessory-draft.js';
 // Raid HUD (doc 12). Reads simulation state and events; never writes them, except for
@@ -734,6 +735,7 @@ export class Hud {
     this.set('routeChip', 'class', R && R.target ? (rr && (!rr.ok || rr.parked) ? 'blocked' : '') : 'hidden');
     if (R && R.target) {
       const target = R.target;
+      $('routeChip').toggleAttribute('data-chapter-route', !!raid.chapter && target.key?.startsWith('chapter:'));
       this.set('routeSymbol', 'html', symbolHTML(markerStyle(raid, target)));
       const name = t(target.kind === 'extract' ? extractLabel(raid, raid.world.pois[target.id]) : target.label);
       this.set('routeName', 'text', name);
@@ -813,10 +815,11 @@ export class Hud {
     const bossOn = !!(B && B.active && !B.e.dead);
     this.set('bossBar', 'class', bossOn ? (B.unfinished ? 'unfinished' : '') : 'hidden');
     if (bossOn) {
-      this.set('bossName', 'html', `${icon('boss')}<span>${upper(ENEMIES[B.e.kind].name)}  ·  ${t('PHASE {phase}', { phase: B.phase })}</span>`);
+      this.set('bossName', 'html', `${icon('boss')}<span class="bossIdentity">${upper(ENEMIES[B.e.kind].name)} · </span><span>${t('PHASE {phase}', { phase: B.phase })}</span>`);
       this.set('bossFill', 'width', `${(clamp(B.e.hp / B.e.maxHp, 0, 1) * 100).toFixed(1)}%`);
       this.set('bossPoiseFill', 'width', `${B.e.staggerT > 0 ? 100 : (clamp(B.poise / (B.e.maxHp * 0.07), 0, 1) * 100).toFixed(0)}%`);
-      this.set('bossHint', 'text', t(B.e.staggerT > 0 ? 'STAGGERED' : B.swing ? 'Cut the Yoke Sac to drop her.' : B.rush ? 'Reel Run: step out of the amber lane.' : B.hint));
+      const tactic = bossTactic(B);
+      this.set('bossHint', 'html', `<span class="bossAdvice">${tactic.full}</span><span class="bossAction">${tactic.short}</span>`);
     }
     // Minimap (10 Hz is plenty).
     this.miniT = (this.miniT || 0) - dt;
@@ -1065,10 +1068,11 @@ export class Hud {
     g.clearRect(0, 0, W, H);
     g.textAlign = 'center'; g.textBaseline = 'middle';
 
+    // Drawing may cross the blend midpoint after the simulation sampled the plan cursor.
+    const rx = cam.shoulder ? W / 2 : (1 + input.ndcX) * W / 2, ry = cam.shoulder ? H / 2 : (1 - input.ndcY) * H / 2;
     if (signalFx && scanPaintProgress(raid) < 1) {
       // The tactical reticle can follow the pointer right to either edge. Reserve its
       // ticks, resource pips and aim label before drawing the visor under the HUD.
-      const rx = (1 + input.ndcX) * W / 2, ry = (1 - input.ndcY) * H / 2;
       const margin = Math.min(W * .12, 112) + 60;
       const nearEdge = rx < margin || rx > W - margin;
       if (nearEdge) {
@@ -1360,7 +1364,6 @@ export class Hud {
     // Reticle: a spread ring that widens while firing and moving (doc 04, section 2).
     this.ageHitMark(dt);
     if (!p.dead && !raid.driving) {
-      const rx = (1 + input.ndcX) * W / 2, ry = (1 - input.ndcY) * H / 2;
       const rr = 9 + this.spread * 9 + (p.moving ? 3 : 0);
       const col = CLASSES[p.classId].css;
       if (cam.shoulder) {
