@@ -14,7 +14,7 @@ export function endCardLines() {
 }
 
 export function endCardHTML() {
-  return `<div class="endCard" role="status" aria-live="polite"><div class="plate">${endCardLines().map((l) => `<div>${l}</div>`).join('')}</div></div>`;
+  return `<div class="endCard" data-ui-mode="Read" role="status" aria-live="polite"><div class="plate">${endCardLines().map((l) => `<div>${l}</div>`).join('')}</div></div>`;
 }
 
 export class EndCard {

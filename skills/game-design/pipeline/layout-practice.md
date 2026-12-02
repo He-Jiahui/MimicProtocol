@@ -1,0 +1,26 @@
+# X-UI-LAYOUT-1: an independent design review
+
+The reviewer wrote the catalog, not the game changes. Checked the browser geometry records against the budget, inspected control routes and destinations in the implementation, and independently reran seven targeted tests. Keep these scopes separate from the full package suite. The package report records the handoff revision and the final measurement matrix.
+
+**Settled field (E2):** six actual scene families × six viewport/input/scale configurations. Baseline: 27/36 over 25%, 18/36 with positive center intersection, nine with a clipped instrument. First iteration: 10/36 over and two center intersections. Final: 0/36 over, 0/36 center, 0/36 clipped; 3.09–21.18% in those samples. The instrument sweep found zero intersections between unrelated cluster rectangles and 221/221 visible button centers hit their intended control. All six world mode IDs were asserted before accepting the sample: consecutive raids can otherwise share a persisted profile and silently produce two exploration samples instead of a mainline/exploration comparison.
+
+**Populated field (E2):** seed a four-source meter (three rows in its preview), two resonance links, a live boarding deadline and an imminent surge. One early compact layout exceeded 25% in five of 18 stress states and put the map rectangle over Fire at 568×320/150%. Rectangles alone do not show which element takes a touch. After reworking corner slots and reducing the compact readout, the final seven viewport/input combinations × three scales (75%, 100%, 150%) measured **5.39–24.48%**, zero central intersections, zero clipped instruments, zero unrelated cluster collisions and 171/171 button-center hits. A center hit is not proof that an entire target meets a physical size minimum. Do not use these measurements to generalize to every device, locale or event combination.
+
+**Persona layer, all E0 hypotheses about players.** Each row cites an E2 proxy rather than inventing a session or outcome time.
+
+| Persona and task | Measured proxy, not human feedback | Remaining question |
+|---|---|---|
+| Noor, first-time mainline operator | At 1280×720/150% the observed resting footprint fell from 59.26% to 21.18%, and 37,432.63 px² of central intrusion fell to zero | Can a newcomer act on a compact step without opening Pause? |
+| Jo, large-type touch player | Resting exploration on a 390×844 emulated phone at 150% fell from 60.69% to 16.45% (−44.24 percentage points) | Can the same player hit the controls with real thumbs, a cutout and long labels? |
+| Lina, pad-only settings user | Synthetic shoulder traversal reached 8/8 collapsed Pause commands and 25/25 Graphics-open commands; closed descendants visited: zero | Can a player discover the shoulder fallback from the input reference? |
+| Val, map/pack operator | A populated sheet sample exposed 31/31 map and 4/4 bag controls; a map pin was created and one pack piece moved without a pointer | How quickly can an operator place a pin precisely under pressure? |
+| Ari, reader returning to combat | 40 eligible synthetic notes stayed in the actual receiver, one expired note was absent, a direction scrolled 80px, and B returned to the Relay summary | Does the compact field cue convey enough context to recognize the prior speaker? |
+
+**Four cross-checks (E1, seven independent targeted test passes):**
+
+- *Empty growth:* `test/accessories.test.js`, Open Interval: changes an immediate hit into a relocated pulse with a different impulse condition. `test/hud-gap.test.js` checks a number key selects but does not claim. These protect one real growth effect and the presentation boundary. An audit of every existing reward's balance is outside this package; no universal PASS.
+- *Exploration without tradeoff:* `test/jobs.test.js` exercises the optional relay: hold against three waves to unlock the Dock Boat. Map rows preserve action terms and reward consequence. The test establishes a real cost/outcome pair; it does not establish player preference.
+- *Never returning to rest:* `test/field-layout.test.js` exercises expiry and removes a duplicated tracked clock; its selector excludes non-running `Hold` progress. `test/hud-gap.test.js` checks ordinary toasts expire after 4.2s and displaced urgent warnings do not age away unseen. No animation timings changed and this is not a pass over every authored effect.
+- *Feedback unrelated to importance:* existing G4 guards warning precedence over pickups. Independent source review also found a two-second surge could show the next wave's 20-second value or be displaced by a floor label. The new pressure test reproduces the conflict: `Surge 2 s` now wins. In the populated browser fixture the true hazard and the distinct six-second boarding deadline are visible simultaneously.
+
+**Scope:** E3 human sessions and physical controller/phone ergonomics are **WAIVED for this implementation review**: only automated browser input and emulated viewports were available. Pending device/human checks cannot be labelled PASS. Desktop/native focus-ring contrast against every moving background and every translation also need separate verification. No waiver changes the 25% threshold or excuses a blocking defect in a tested configuration.

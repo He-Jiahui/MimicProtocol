@@ -64,10 +64,10 @@ export function mapQuestHTML(raid, touch, sites = [...routeTargets(raid), ...[co
     if (lair) sections.push(row(lair.label, t(n === 3 ? 'Seat the fittings: Threefold Return' : '{items}/3 fittings · {rays}/3 bearings', { items: n, rays: b }), lair));
   }
   const missions = raid.quiet ? [] : jobLines(raid);
-  if (missions.length) sections.push(heading('Field jobs'), ...missions.map(j => row(j.name, t(j.line), sites.find(s => s.linkTo === `job:${j.id}`) || sites.find(s => s.key === `job:${j.id}`), j.state === 'done')));
-  const running = new Map(eventLines(raid).map(e => [e.id, e.line]));
+  if (missions.length) sections.push(heading('Field jobs'), ...missions.map(j => row(j.name, [t(j.line), ...(j.state === 'known' ? [...j.terms, 'Three stars: Backtrace Levy +75s.'].map(term => t(term)) : [])].join(' · '), sites.find(s => s.linkTo === `job:${j.id}`) || sites.find(s => s.key === `job:${j.id}`), j.state === 'done')));
+  const running = new Map(eventLines(raid).map(e => [e.id, e]));
   const events = raid.evts?.list.filter(e => e.state === 'known' || running.has(e.id)) || [];
-  if (events.length) sections.push(heading('Events'), ...events.map(e => row(e.name, t(running.get(e.id) || 'Discovered'), sites.find(s => s.key === `event:${e.id}`))));
+  if (events.length) sections.push(heading('Events'), ...events.map(e => row(e.name, (running.has(e.id) ? [running.get(e.id).line, ...running.get(e.id).terms] : ['Discovered']).map(term => t(term)).join(' · '), sites.find(s => s.key === `event:${e.id}`))));
   const step = commTarget(raid);
   if (step) sections.push(heading('Burst comm'), row(step.label, t('Burst comm'), sites.find(s => s.key === step.key)));
   return sections.join('') || t('No active objectives.');

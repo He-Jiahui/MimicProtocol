@@ -129,7 +129,7 @@ select { border-radius: 0; }
 #bossPoiseFill { display: block; height: 100%; width: 0; background: var(--amber); }
 #bossHint { font-size: 12px; color: var(--dim); margin-top: 4px; }
 
-#toasts { position: absolute; right: 16px; top: 352px; width: 290px; display: flex; flex-direction: column; gap: 3px; align-items: flex-end; }
+#toasts { position: absolute; right: 0; top: 0; width: 290px; display: flex; flex-direction: column; gap: 3px; align-items: flex-end; }
 .toast { background: #0a1217d9; border-right: 2px solid var(--cyan); padding: 3px 10px 3px 18px; font-size: 12.5px; animation: toastIn 0.2s ease-out; max-width: 290px; text-align: right; }
 .toast small { color: var(--dim); font-family: var(--mono); margin-left: 6px; }
 @keyframes toastIn { from { transform: translateX(30px); opacity: 0; } }
@@ -647,6 +647,7 @@ canvas#gpu, canvas#overlay { height: 100dvh; }
    monospace readout, a segmented bar on a dark track and a tick ruler under it. No gloss,
    no ornament. Phones keep the compact strips above. */
 @media (min-width: 741px) and (min-height: 541px) {
+  :where(html:not(.touchUI)) {
   #actionBar { gap: 8px; align-items: stretch; bottom: 18px; }
   .orb { width: 204px; height: auto; min-height: 80px; flex: none; overflow: hidden; border-radius: 0; --orb: #ff5b4d;
     background: linear-gradient(180deg, #101b21f5, #0a1217f5); border: 1px solid #2b434c;
@@ -683,13 +684,14 @@ canvas#gpu, canvas#overlay { height: 100dvh; }
   .orbPips .pip.combo { width: 6px; height: 4px; }
   /* States: red and blinking when low, a cyan cap line while a barrier holds, kit-coloured when ready. */
   .orb.low { --orb: #ff3b30; border-color: #ff3b30; animation: flatLow .7s steps(2, jump-none) infinite; }
-  @keyframes flatLow { 50% { border-color: #5a1a17; } }
   .orb.shield { outline: 0; box-shadow: inset 0 2px 0 #8fe9ff; } .orb.shield .orbCap { color: #8fe9ff; }
   .orb.ult.ready { border-color: color-mix(in srgb, var(--kit) 70%, #2b434c); } .orb.ult.ready .orbCap { color: var(--kit); }
   .orb.gain { animation: gain 0.4s; }
   /* The key hint sits under the skill rail, clear of both panels. */
   #camHint { right: auto; left: 50%; transform: translateX(-50%); bottom: 0; font-size: 10px; white-space: nowrap; }
+  }
 }
+@keyframes flatLow { 50% { border-color: #5a1a17; } }
 @media (prefers-reduced-motion: reduce) { .orb.low { animation: none; } }
 
 /* ---------- Command Hub: the walked hall and its station panels ----------
@@ -876,7 +878,7 @@ html:not(.touchUI) .mission :is(#questPanel, #links, #routeChip) { position: sta
 
 /* The Margin Clerk's counter (src/sim/clerk.js): a live side plate, never a modal. The world, the
    operator's health and the threats around stay in view; every row and button is labelled. */
-#stall { --acc: #e9c46a; position: absolute; right: 14px; top: 334px; width: min(430px, calc(calc(100vw / var(--ui-scale)) - 28px)); max-height: max(260px, calc(calc(100vh / var(--ui-scale)) - 334px - 126px)); overflow-y: auto;
+#stall { --acc: #e9c46a; position: absolute; right: 0; top: 0; width: min(430px, calc(96vw / var(--ui-scale))); max-height: 100%; overflow-y: auto;
   padding: 10px 12px 10px; pointer-events: auto; font-size: 12px; text-shadow: none; z-index: 5; }
 #stall { scrollbar-width: thin; scrollbar-color: var(--edge) transparent; }
 #stall .sHead { position: sticky; top: -10px; margin: -10px -12px 0; padding: 10px 12px 1px; background: #0b141a; z-index: 1; border-bottom: 1px solid var(--edge-lo); }
@@ -1422,3 +1424,282 @@ html:not(.touchUI) #hud:has(#prompt:not(.hidden) #searchList:not(:empty)) #meter
 .discard summary,.accGrid summary { cursor:pointer; }
 .discard button { margin:.2em; }
 @media (max-width:600px){#choiceCards {flex-direction:row;gap:4px;}#choiceCards .card {flex:1 1 115px;min-height:0;} .accGrid {font-size:10px;} }
+
+/* A deployment offer: the commands share one rail. The brief and the itemized result each
+   open deliberately; reading either never gates Begin or Return to Hub. */
+.title[data-ui-mode] { min-height: 100%; height: auto; align-items: start; justify-content: center; text-align: start;
+  padding: max(1rem, env(safe-area-inset-top)) max(1rem, 5%, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom)) max(1rem, 5%, env(safe-area-inset-left)); }
+.title[data-ui-mode] h1 { font-size: clamp(1.75rem, calc(6vw / var(--ui-scale)), 4rem); letter-spacing: .12em; overflow-wrap: anywhere; }
+.title[data-ui-mode] .tag { letter-spacing: .12em; }
+.title[data-ui-mode] .rule { width: min(100%, 28rem); }
+.titleActions, .resultActions { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
+.titleActions button { margin: 0; padding: .6em 1em; font-size: .9rem; min-height: 44px; }
+.titleBrief, .resultBrief { max-width: 60ch; margin: .8em 0; }
+:is(.titleBrief, .resultBrief) summary { cursor: pointer; width: fit-content; padding: .4em .25em; color: var(--edge-hi); }
+.titleBrief p { margin: .5em 0; }
+.title[data-ui-mode] .foot { position: static; margin-top: 1rem; max-width: 60ch; }
+.resultActions > span { padding-inline: .5em; border-inline-start: 1px solid var(--edge); }
+.debrief[data-ui-mode] > .modalBox { min-width: 0; width: min(42rem, 96%); }
+/* The sheet is anchored inside the same safe frame at every UI scale. The rail compares
+   commands horizontally; only the chosen command opens a full-width workspace. */
+#pause, #invModal { padding: var(--safe-t) var(--safe-r) var(--safe-b) var(--safe-l); }
+#pause .modalBox, #invModal .modalBox { min-width: 0; max-width: 100%; max-height: 100%; overscroll-behavior: contain; }
+#pause .modalBox { width: min(100%, 43rem); }
+#pause .pauseRack { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: .4rem; margin-block: .8rem; }
+#pause .pauseRack > details { display: contents; }
+/* Explicit columns keep each trigger still when its body opens, including a locale change. */
+#pause .pauseRack > details:nth-child(1) { --column: 1; }
+#pause .pauseRack > details:nth-child(2) { --column: 2; }
+#pause .pauseRack > details:nth-child(3) { --column: 3; }
+#pause .pauseRack > details:nth-child(4) { --column: 4; }
+#pause .pauseRack summary { grid-column: var(--column); grid-row: 1; }
+#pause .pauseRack > details::details-content { display: contents; }
+#pause .pauseRack > details:not([open]) > .optionPane { display: none; }
+#pause .optionPane { grid-column: 1/-1; grid-row: 2; min-width: 0; padding: .65rem; border-left: 2px solid var(--edge-hi); background: var(--plate); }
+#pause .pauseRack summary, #radioReader summary { padding: .45em .55em; min-height: 32px; align-content: center; cursor: pointer; font: 700 .8rem var(--sans); border: 1px solid var(--edge-lo); overflow-wrap: anywhere; }
+#pause details[open] > summary { border-bottom: 2px solid var(--edge-hi); }
+#pause .pauseQuit { align-items: center; justify-content: space-between; }
+#pause .optionPane .keys { margin: .5rem 0; }
+#pause .padLegend { margin: .25rem 0; color: var(--dim); }
+#pause .readScroll { max-height: min(15rem, calc(37dvh / var(--ui-scale))); overflow: auto; overscroll-behavior: contain; padding: .65rem; line-height: 1.5; max-width: 65ch; }
+#pause .optionPane, #invBody { container-type: inline-size; }
+@container (max-width: 26rem) {
+  #gfx, #combatOpts { grid-template-columns: minmax(0,1fr); }
+  #gfx .presets { grid-column: 1; }
+}
+#invModal .modalBox h2 { position: sticky; top: 0; z-index: 6; background: var(--plate); }
+#invModal .modalClose { margin: 0; }
+#invModal .pocket[data-target] { color: var(--edge-hi); border-style: dashed; }
+@media (pointer: coarse) {
+  #pause .pauseRack summary, #radioReader summary { min-height: 44px; }
+}
+/* The map's cursor is positioned relative to the real canvas, independent of scroll/zoom. */
+#mapViewport { position: relative; }
+.mapKeyCursor { display: none; position: absolute; pointer-events: none; width: .9em; height: .9em; border: 2px solid white; outline: 2px solid #172029; border-radius: 50%; transform: translate(-50%, -50%); }
+#bigMap:focus-visible + .mapKeyCursor, .padNav #bigMap:focus + .mapKeyCursor { display: block; }
+:is(#screen,.modal,dialog) :focus-visible { outline: 2px solid #fff; outline-offset: -2px; box-shadow: 0 0 0 2px #162329; }
+/* The field has three always-available slots: an instruction at the upper start,
+   navigation at the upper end, and a horizontal command rail at the lower edge.
+   The inset belongs to the containing HUD; every child resolves against that safe box. */
+#hud[data-mode] {
+  --field-gap: clamp(4px, calc(1vmin / var(--ui-scale)), 10px);
+  --radar-span: min(160px, 26%, calc(23dvh / var(--ui-scale)));
+  --radar-face: min(112px, calc(16dvh / var(--ui-scale)));
+  inset: calc(var(--safe-t) / var(--ui-scale)) calc(var(--safe-r) / var(--ui-scale))
+    calc(var(--safe-b) / var(--ui-scale)) calc(var(--safe-l) / var(--ui-scale));
+}
+#hud [data-field-slot="sheet"], #hud #stats, #hud #boardMore, #hud #threat:not([data-urgent]) { display: none; }
+#hud #lessonCard :is(.track, .beatSteps, .held), #hud #lessonCard .hint:not(.hi),
+#hud #rangeTargets .rt, #hud #hubBar :is(.hubWho, .hubRes) { display: none; }
+#mapZoneDetail { display: block; font: 12px var(--mono); margin-block-start: .5em; }
+#hud #lessonCard:empty { display: none; }
+#hud #questPanel:not(.hidden) { display: flex; flex-flow: row wrap; align-items: baseline; gap: .25em .6em; }
+#hud #questPanel .frameTitle { margin: 0; }
+#hud #questPanel #objective { display: inline-flex; }
+#hud #questPanel :is(#orders, #jobs, #events, #contracts):empty { display: none; }
+#hud #lessonCard .frameTitle, #hud #lessonCard .beat { display: inline; margin: 0 .35em 0 0; }
+#hud #lessonCard .beat { font-size: 14px; }
+#hud #lessonCard .prog { margin: .25em 0 0; }
+#hud #questPanel, #hud #lessonCard, #hud #rangeTargets, #hud #hubBar { padding: .35em .6em; }
+#hud #mapWrap { width: var(--radar-span); min-width: 0; }
+#hud[data-mode] #mapWrap :is(#mapRing, #minimap) { width: var(--radar-face); height: var(--radar-face); max-width: 100%; }
+#hud #mapWrap #clockRow { margin: .25em 0 0; font-size: 14px; }
+#hud #mapWrap #clockBand { margin-left: .4em; font-size: 12px; letter-spacing: 0; }
+#hud #rangeTargets { width: min(190px, 29%); }
+#hud #rangeTargets .frameTitle { gap: .35em; }
+#hud #rangeTargets .plates { margin: .25em 0 0; }
+#hud #hubBar .frameTitle, #hud #hubBar .hubNext { display: inline; margin: 0 .35em 0 0; padding: 0; border: 0; }
+#hud #deployStrip { width: fit-content; max-width: 100%; gap: .25em .65em; padding: .4em .7em; }
+#hud #deployStrip .dsLabel { display: none; }
+#hud #statusRow { max-width: 100%; flex-wrap: wrap-reverse; }
+#hud #statusRow:empty { display: none; }
+#hud #links { width: fit-content; }
+#hud #links #linkIcon .art { width: 1.4em; height: 1.4em; }
+#hud #meterLive {
+  position: absolute; inset: 50% auto auto 0; transform: translateY(-50%); margin: 0;
+  width: min(240px, calc(31% - var(--field-gap))); padding: .3em .5em;
+}
+#hud #meterCycle { min-height: 24px; }
+#hud #meterTop:empty { display: none; }
+/* In the tight slot a single total and rate replace the preview ranking. The complete
+   ranking, comparison scale and category selector are still available on Pause. */
+@media (max-width: 680px), (max-height: 500px) {
+  #hud #meterLive :is(#meterTop, #meterHint) { display: none; }
+  #hud #meterLive #meterRate { font-size: 14px; }
+  #hud #meterLive .meterNumbers { gap: .15em .4em; }
+}
+html:not(.touchUI) {
+  #hud[data-mode] .mission { position: absolute; inset: 0 auto auto 0; width: min(300px, 30%); display: grid; gap: var(--field-gap); }
+  #hud[data-mode] #hubBar { position: static; width: fit-content; max-width: 100%; }
+  #hud[data-mode] :is(#questPanel, #routeChip) { width: 100%; }
+  #hud[data-mode] :is(#mapWrap, #rangeTargets) { inset: 0 0 auto auto; }
+  #hud[data-mode] #mapWrap { width: var(--radar-span); }
+  #hud #bossBar { top: 0; width: min(480px, 37%); }
+  #hud #deployStrip { bottom: 0; }
+  #hud #actionBar { bottom: 0; width: max-content; max-width: 100%; display: flex; gap: var(--field-gap); align-items: stretch; }
+  #hud #barMid { min-width: 0; padding: .22em; }
+  #hud #skillBar { gap: .2em; }
+  #hud .skill { width: min(49px, calc(8vw / var(--ui-scale))); height: 44px; }
+  #hud #actionBar .orb { flex: 1 1 auto; width: min(145px, calc(20vw / var(--ui-scale))); min-height: 48px; height: auto; }
+  #hud #actionBar .orbCap { inset: 4px auto auto 8px; font: 600 12px/1 var(--sans); letter-spacing: .03em; }
+  #hud #actionBar .orbText { inset: auto 8px 12px auto; font: 700 17px/1 var(--mono); }
+  #hud #actionBar .orbFill { inset-block: auto 4px; height: 5px; }
+  #hud #actionBar .orbGlass { display: none; }
+  #hud #actionBar .orbPips { top: auto; bottom: 14px; left: 8px; gap: 2px; }
+  #hud #actionBar .orbPips .pip { width: 5px; height: 5px; }
+  #hud #actionBar .res-summoner .orbPips { inset: 2px 6px; }
+  #hud #actionBar .orb.ult { clip-path: none; }
+  #hud #statusRow { bottom: calc(100% + var(--field-gap)); }
+  #hud #toasts { right: 0; top: 0; bottom: auto; width: min(285px, 30%); }
+  #hud :is(#prompt, #scanMarkHint) { top: auto; bottom: calc(55px + 2 * var(--field-gap)); }
+  #hud #scanMarkHint { bottom: calc(95px + 2 * var(--field-gap)); transform: translateX(-50%); }
+  #hud #relay { bottom: calc(110px + 2 * var(--field-gap)); width: max-content; max-width: 50%; }
+  #hud #relay.caption { min-width: 0; }
+}
+.touchUI #hud[data-mode] {
+  --radar-span: clamp(44px, calc(17vmin / var(--ui-scale)), 82px);
+  --radar-face: max(44px, calc(var(--radar-span) - 8px));
+  --stick: max(calc(48px / var(--ui-scale)), min(76px, calc(17vmin / var(--ui-scale))));
+  --slot: max(calc(44px / var(--ui-scale)), min(48px, calc(12vmin / var(--ui-scale))));
+  .raidHeader { gap: var(--field-gap); grid-template-columns: minmax(0, 1fr) 44px var(--radar-span); }
+  #mapWrap, #rangeTargets { width: 100%; }
+  #mapWrap, #rangeTargets { padding: 2px; }
+  #mapWrap .north { top: 0; }
+  #clockBand { display: none; }
+  #zoneChip { font-size: 12px; overflow-wrap: anywhere; }
+  #actionBar { bottom: 0; }
+  .orb { min-width: 0; }
+  #touchFire { width: max(44px, calc(44px / var(--ui-scale))); height: max(44px, calc(44px / var(--ui-scale))); }
+  #statusRow .chip .lbl { display: none; }
+  #meterCycle { min-height: 32px; }
+  #hubBar { width: 100%; }
+  #deployStrip { max-width: 100%; }
+}
+@media (orientation: portrait), (max-width: 549px) {
+  .touchUI #hud[data-mode] {
+    #actionBar { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto var(--slot); width: 100%; gap: var(--field-gap); }
+    #hpOrb, #ultOrb { grid-row: 1; grid-column: auto; }
+    #skillBar { grid-row: 2; grid-column: 1 / -1; margin: 0; gap: 2px; }
+    .stick { bottom: calc(var(--slot) + 24px + 2 * var(--field-gap)); }
+    #touchFire { bottom: calc(var(--slot) + 24px + 2 * var(--field-gap)); right: calc(var(--stick) + var(--field-gap)); }
+    #statusRow { inset: auto auto calc(100% + var(--stick) + var(--field-gap)) 0; }
+    #deployStrip { grid-column: 1 / -1; }
+  }
+}
+@media (orientation: landscape) and (min-width: 550px) {
+  .touchUI #hud[data-mode] {
+    .raidHeader, .raidHeader:has(#meterLive:not([hidden])) { grid-template-columns: minmax(0, 32%) minmax(0, 1fr) 44px var(--radar-span); }
+    #actionBar { inset: auto calc(var(--stick) + var(--field-gap)) 0; width: auto; grid-template-columns: minmax(0,1fr) minmax(0,1.5fr); grid-template-rows: auto auto; }
+    #skillBar { grid-column: 2; grid-row: 1 / 3; width: 100%; margin: 0; }
+    #hpOrb, #ultOrb { grid-column: 1; }
+    #touchFire { right: 0; bottom: calc(var(--stick) + var(--field-gap)); }
+    #deployStrip { position: absolute; inset: auto auto 0 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 2 * var(--stick) - 2 * var(--field-gap)); }
+  }
+}
+/* On a phone a task needs one active verb or beat name; the full instruction remains
+   under Resume. Map owns the route name, cause and contract terms. Keep Tap targets
+   at least 44 viewport CSS pixels even at the smallest user scale. */
+.touchUI #hud[data-mode] {
+  --field-target: max(calc(44px / var(--ui-scale)), min(44px, calc(11.5vmin / var(--ui-scale))));
+  .mission { min-width: 0; }
+  #lessonCard { width: fit-content; max-width: 100%; padding: .25em .45em; }
+  #lessonCard :is(.prog, .frameTitle), #lessonCard:has(.beatSteps) .beat { display: none; }
+  #lessonCard .beatSteps { display: inline; margin: 0; }
+  #lessonCard .beatSteps li { display: none; }
+  #lessonCard .beatSteps li.now { display: inline; }
+  #lessonCard .prog.hi { display: block; }
+  #routeChip { width: fit-content; max-width: 100%; padding: .2em .4em; }
+  #routeHead { align-items: center; gap: .25em; }
+  #routeName, #routeWhy { display: none; }
+  #routeChip.blocked #routeHead::before { content: '!'; color: var(--amber); font-weight: bold; }
+  #touchMenu, #touchFire { width: var(--field-target); height: var(--field-target); }
+  #meterLive { width: fit-content; max-width: calc(31% - var(--field-gap)); padding: .2em .35em; display: flex; align-items: center; }
+  #meterLive[hidden] { display: none; }
+  #meterCycle { position: static; min-height: calc(44px / var(--ui-scale)); }
+  #meterCycle #meterLabel, #meterTotal, #meterTop, #meterHint { display: none; }
+  #meterCycle::after { inset: 0; }
+  #meterRate { font-size: 12px; }
+  #deployStrip { font-size: 12px; }
+  #deployStrip .dsWhat, #hubBar .frameTitle, #hubBar .hubOp:not([style]) { display: none; }
+  #hubBar { width: fit-content; }
+  #hubBar .hubNext { font-size: 12px; }
+  #hubBar .hubOp { overflow-wrap: anywhere; }
+  .stick { width: var(--stick); height: var(--stick); }
+  .orb { height: max(20px, calc(24px / var(--ui-scale))); }
+  #skillBar { grid-template-columns: repeat(5,minmax(0,var(--field-target))); width: fit-content; justify-self: center; }
+  #skillBar .slotTrigger span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
+.touchUI #hud[data-mode="hub"] #touchFire { display: none; }
+@media (orientation: landscape) and (min-width: 550px) {
+  .touchUI #hud[data-mode] {
+    #actionBar { grid-template-columns: max-content max-content; justify-content: center; }
+    #hpOrb, #ultOrb { width: max(116px, calc(146px / var(--ui-scale))); }
+    #skillBar { width: auto; }
+    #skillBar .skill { width: var(--field-target); }
+  }
+}
+/* Developer counters share the upper center edge; their text never captures input. */
+#frameDiagnostics { position: fixed; inset: calc(var(--safe-t) + 1.4em) auto auto 50%; transform: translateX(-50%); z-index: 30; font: 11px var(--mono); color: #8f8; pointer-events: none; }
+
+html:not(.touchUI) #hud:has(#stall:not(.hidden)) #toasts { inset-inline: 0 auto; align-items: flex-start; }
+#hud:has(#stall:not(.hidden)) #meterLive { display: none; }
+/* The touch counter borrows the upper navigation space while open. Its live
+   heading still reports health and nearby threats, with the bottom rail accessible. */
+.touchUI #hud:has(#stall:not(.hidden)) :is(.mission, #mapWrap) { visibility: hidden; }
+.touchUI #hud[data-mode] #stall { inset: var(--field-gap) 0 auto; width: min(460px, 100%); margin-inline: auto; translate: none; transform: none; max-height: calc(100% - var(--slot) - var(--stick) - 48px - 4 * var(--field-gap)); }
+.touchUI #hud:has(#stall:not(.hidden)) #touchMenu { visibility: hidden; }
+
+/* Compare reward cards across the rail on mid-size screens as well as phones. */
+#choiceCards { flex-direction: row; }
+#fps { top: var(--safe-t); }
+
+.touchUI #hud[data-mode] #lessonCard .beat[data-field-task] { display: inline; }
+/* Training needs the current input or count, even if the stage title is already known. */
+.touchUI #hud[data-mode="annex"] #lessonCard .beat { display: none; }
+.touchUI #hud:is([data-mode="prologue"], [data-mode="annex"]) #lessonCard .prog:not(.hint) { display: block; }
+@media (max-width: 1100px) and (max-height: 650px) {
+  html:not(.touchUI) #hud #meterLive:not([hidden]) { display: flex; align-items: center; gap: .4em; width: fit-content; max-width: calc(30% - var(--field-gap)); }
+  html:not(.touchUI) #hud #meterLive :is(#meterLabel, #meterTotal, #meterTop, #meterHint) { display: none; }
+  html:not(.touchUI) #hud #meterCycle { width: 24px; }
+}
+.touchUI #hud[data-mode] {
+  --field-vital-height: max(20px, calc(24px / var(--ui-scale)));
+  .orb { height: var(--field-vital-height); }
+  .raidHeader { grid-template-columns: minmax(0, 1fr) var(--field-target) var(--radar-span); }
+  #questPanel { width: fit-content; max-width: 100%; }
+}
+@media (orientation: portrait), (max-width: 549px) {
+  .touchUI #hud[data-mode] :is(.stick, #touchFire) { bottom: calc(var(--slot) + var(--field-vital-height) + 2 * var(--field-gap)); }
+}
+@media (orientation: landscape) and (min-width: 550px) {
+  .touchUI #hud[data-mode] .raidHeader, .touchUI #hud[data-mode] .raidHeader:has(#meterLive:not([hidden])) { grid-template-columns: minmax(0, 32%) minmax(0, 1fr) var(--field-target) var(--radar-span); }
+}
+/* At the smallest phone size, keep the two competing deadlines and thumb actions.
+   The destination name, stocks, clock band and district data remain in Map/Pause.
+   The mini-map is still the actual 44px Open Map target, including at 75% scale. */
+@media (max-width: 360px), (max-height: 350px) {
+  .touchUI #hud[data-mode] {
+    --radar-span: calc(44px / var(--ui-scale)); --radar-face: var(--radar-span);
+    #mapWrap { padding: 0; background: none; border: 0; }
+    #mapWrap :is(#zoneChip, #nightBar) { display: none; }
+    #mapWrap:has(#threat[data-urgent], #commChip:not(:empty)) #clockRow { display: none; }
+    #mapWrap #threat { margin: .2em 0 0; }
+    #mapWrap #threatLabel { font-size: 12px; letter-spacing: 0; }
+    #questPanel .frameTitle { display: none; }
+    #questPanel { padding: .15em .35em; }
+    #links { display: none; }
+    #meterLive { padding: 0 .2em; }
+    #meterLive { min-height: calc(44px / var(--ui-scale)); }
+    #meterCycle { position: absolute; inset: 0; width: 100%; height: 100%; font-size: 0; }
+    #meterLive:focus-within { outline: 2px solid white; }
+    #meterRate { overflow-wrap: anywhere; }
+    #hpOrb, #ultOrb { width: min(100%, max(81px, calc(97px / var(--ui-scale)))); }
+    #hpOrb { justify-self: end; } #ultOrb { justify-self: start; }
+    .orbCap { left: 3px; font-size: 12px; letter-spacing: 0; }
+    .orbText { right: 3px; }
+  }
+}
+
+@media (max-width: 360px), (max-height: 350px) {
+  .touchUI #hud #ultOrb:not(.res-summoner) .orbPips { display: none; } /* The same count remains in the number and fill. */
+}

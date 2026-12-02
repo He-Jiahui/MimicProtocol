@@ -41,7 +41,7 @@ export const TEACH_KEYS = new Set(['mainline', 'lesson', 'terminal', 'annex', 'p
 export const HUD_MODES = {
   hub: {
     id: 'hub', family: 'hub', decision: 'Choose preparation or a destination; know where Back returns.',
-    objective: 'hub', show: ['hubBar', 'deployStrip', 'camHint'], emphasis: ['deployStrip'], minimap: 'none',
+    objective: 'hub', show: ['hubBar', 'deployStrip', 'camHint', 'touchMenu'], emphasis: ['deployStrip'], minimap: 'none',
     relay: { teach: false }, toasts: { quietPickups: false },
     pause: { brief: null, radio: 'none', range: false, quit: null, notes: [] },
     map: false, bag: false, hint: HUB_HINT, actions: {}, pad: {},

@@ -36,7 +36,7 @@ export function lessonCardHTML(raid, touch = false) {
   if (!m?.gating || !o) return '';
   const n = m.index + 2, title = t('MAINLINE {n}/{total}', { n, total: MAINLINE_TOTAL });
   const at = m.step === 'lesson' ? 0 : m.recognized ? 2 : 1;
-  return `<div class="frameTitle">${title}</div>${trackHTML(n - 1, MAINLINE_TOTAL, title)}<b class="beat">${t(o.name)}</b>${stepsHTML([K.stepTry, K.stepSpot, K.stepTraffic], at)}<div class="prog">${t(o.line)}</div>${held}`;
+  return `<div class="frameTitle">${title}</div>${trackHTML(n - 1, MAINLINE_TOTAL, title)}<b class="beat" data-field-task>${t(o.name)}</b>${stepsHTML([K.stepTry, K.stepSpot, K.stepTraffic], at)}<div class="prog">${t(o.line)}</div>${held}`;
 }
 
 // The prologue (DESIGN 2.7): "PROLOGUE n/8 · title" and the progress line, from the script's
@@ -109,6 +109,16 @@ export function deployStripHTML(p) {
 // What each mode's pause sheet says first, under Resume: the lesson, the run, the range setup or
 // the training step or the prologue's task, so the choice to stay or leave is made with the stakes in view.
 export function pauseBriefHTML(layout, raid, touch = false) {
+  const brief = modeBrief(layout, raid, touch);
+  if (!brief || layout.id === 'prologue') return brief;
+  const p = raid.player;
+  const ledger = layout.show.includes('xpRow')
+    ? `<p>${t('Level {level} · {xp}/{need} XP', { level: p.level, xp: p.xp, need: raid.xpNeed(p.level) })}${layout.show.includes('credits') ? ` · ${t('{credits} Credits', { credits: p.credits })}` : ''}</p>` : '';
+  const links = layout.show.includes('links') && raid.links > 0
+    ? `<p>${t('{count} RESONANCE LINK{plural} OPEN', { count: raid.links, plural: raid.links > 1 ? 'S' : '' })}</p>` : '';
+  return `${brief}${ledger}${links}${touch ? '' : `<small>${t(layout.hint)}</small>`}`;
+}
+function modeBrief(layout, raid, touch) {
   if (!layout || !raid) return '';
   switch (layout.pause.brief) {
     case 'lesson': {
@@ -117,7 +127,7 @@ export function pauseBriefHTML(layout, raid, touch = false) {
       return o ? `<b>${t('MAINLINE {n}/{total}', { n: raid.mainline.index + 2, total: MAINLINE_TOTAL })} · ${t(o.name)}</b><p>${t(o.line)}</p>` : '';
     }
     case 'run': return `<b>${t('FREE EXPLORATION')}</b><p>${t(K.exploreBrief, { value: raid.carryValue() })}</p>`;
-    case 'range': return raid.practice ? `<b>${t('Practice range')}</b><p>${raid.practice.setup ? rangeSummary(raid.practice) : ''}</p>` : '';
+    case 'range': return raid.practice ? `<b>${t('Practice range')}</b><p>${raid.practice.setup ? rangeSummary(raid.practice) : ''}</p><details><summary>${t('Range settings')}</summary>${rangeCardHTML(raid.practice)}</details>` : '';
     case 'steps': {
       const o = raid.script?.objective?.();
       return o ? `<b>${t('TRAINING {step}/{total}', { step: o.index + 1, total: o.total })} · ${t(o.title)}</b><p>${inputHint(o.progress, touch)}</p>` : '';

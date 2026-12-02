@@ -114,7 +114,7 @@ test('Annex training: the step card and the lesson radio, without the raid clock
 });
 
 test('hub: the hall plate and the deployment strip, nothing from a raid', () => {
-  assert.deepEqual([...shown('hub')].sort(), ['camHint', 'deployStrip', 'hubBar']);
+  assert.deepEqual([...shown('hub')].sort(), ['camHint', 'deployStrip', 'hubBar', 'touchMenu']);
   const L = HUD_MODES.hub;
   assert.ok(!L.map && !L.bag && L.pause.quit === null && L.pause.radio === 'none');
   assert.match(L.hint, /\[E\] talk/);
