@@ -1,0 +1,51 @@
+{
+  "immediate": {
+    "focused": true,
+    "ink": [
+      [
+        0,
+        160
+      ],
+      [
+        0,
+        200
+      ],
+      [
+        24,
+        200
+      ],
+      [
+        48,
+        200
+      ]
+    ],
+    "count": 1,
+    "closed": true
+  },
+  "pointer": {
+    "hit": true,
+    "count": 2
+  },
+  "reset": {
+    "focus": "1Keep everything",
+    "samePlate": true,
+    "backClosed": true,
+    "paused": false,
+    "count": 2
+  },
+  "reduced": {
+    "ink": [],
+    "count": 0,
+    "closed": true
+  },
+  "keyboard": {
+    "count": 1,
+    "closed": true
+  },
+  "pad": {
+    "held": 1,
+    "stillOpen": true,
+    "afterFresh": 2,
+    "closed": true
+  }
+}

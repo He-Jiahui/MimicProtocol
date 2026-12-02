@@ -20,3 +20,5 @@ Study trail: t325u hud-layout; awesome UI, Studios UX, agentic readability; W3C 
 Retrieve the [field cases](cases/worked.md): distinguish a budget sketch from the package fixtures for exploration deadlines, a lesson handoff, range retry/configure, enabled meter or touch rotation. Switch to [layout-sheet](../layout-sheet/SKILL.md) once the player opens a map, bag, reader or offer.
 
 Integrated comparison: [Measure the occupied union and both central masks with the requested world, objective and populated meter actually visible.](cases/spindle-field.md)
+
+[Measure the active boss and range slots](cases/occupied-navigation.md). Confirm the threat is active, both vitals have a readable span, and all painted text fits. A thin or collapsed rectangle is not a successful control.

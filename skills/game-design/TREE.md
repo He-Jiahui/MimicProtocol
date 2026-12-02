@@ -27,3 +27,11 @@ Read left to right: theory explains the failure, rules say what to measure, and 
 **Reconciled source: 19 operation leaves, 112 worked cases** in the pipeline and seven domains. [92 score windows](domains/vfx-rhythm/operations/score-impact/windows.md) · [Range review and receipts](practice/x-eval-1/REVIEW.md) · [Source revisions, conflicts and pending checks](provenance/PACKAGES.md).
 
 [Integrated overhaul comparisons](practice/x-content-fix-1/README.md) extend these same owners. Their tests are against the playable game; the 112 above count only the reconciled source studies.
+
+| Review symptom on the integrated branch | Case returned to the existing operation |
+|---|---|
+| First aid asks for an expended kit | [Credit the treatment or supply the missing kit](domains/narrative-causality/operations/quest-consequences/cases/medical-resupply.md) |
+| Shoulder sight drifts after menus | [Project the firing ray; move, cover and recenter](domains/ui-choreography/operations/mode-shell/cases/shoulder-center.md) |
+| Practice chest offers an already prepared pair | [Count the actions that can change a build](domains/growth-flow/operations/practice-range/cases/prepared-pair.md) |
+| A sparse field passes before the boss arrives | [Spawn the Matron; test occupied slots and visible vitals](domains/ui-layout/operations/hud-layout/cases/occupied-navigation.md) |
+| Rhythm passes despite a late timing mismatch | [Independently subtract the raw interval edges](domains/evaluation-gates/operations/review-evidence/cases/late-cadence.md) |

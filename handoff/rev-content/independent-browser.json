@@ -1,0 +1,109 @@
+{
+  "active": [
+    3,
+    0.13166666666666427,
+    0.20666666666666278
+  ],
+  "cover": [
+    true,
+    0,
+    0,
+    0
+  ],
+  "return": [
+    false,
+    0,
+    0,
+    0
+  ],
+  "sweep": {
+    "xy": [
+      529.9999169837682,
+      350.0000084078652
+    ],
+    "mouse": [
+      850,
+      300
+    ],
+    "yaw": 0.408,
+    "pitch": -0.04,
+    "map": false,
+    "bag": false,
+    "locked": false
+  },
+  "toggleMap": {
+    "xy": [
+      529.9999169837682,
+      350.0000084078652
+    ],
+    "mouse": [
+      43,
+      37
+    ],
+    "yaw": 0.408,
+    "pitch": -0.04,
+    "map": true,
+    "bag": false,
+    "locked": false
+  },
+  "toggleMapReturn": {
+    "xy": [
+      529.9999169837682,
+      350.0000084078652
+    ],
+    "mouse": [
+      43,
+      37
+    ],
+    "yaw": 0.408,
+    "pitch": -0.04,
+    "map": false,
+    "bag": false,
+    "locked": false
+  },
+  "toggleBag": {
+    "xy": [
+      529.9999169837682,
+      350.0000084078652
+    ],
+    "mouse": [
+      927,
+      570
+    ],
+    "yaw": 0.408,
+    "pitch": -0.04,
+    "map": false,
+    "bag": true,
+    "locked": false
+  },
+  "toggleBagReturn": {
+    "xy": [
+      529.9999169837682,
+      350.0000084078652
+    ],
+    "mouse": [
+      927,
+      570
+    ],
+    "yaw": 0.408,
+    "pitch": -0.04,
+    "map": false,
+    "bag": false,
+    "locked": false
+  },
+  "plan": {
+    "xy": [
+      926.9999819664175,
+      569.9998505928454
+    ],
+    "mouse": [
+      927,
+      570
+    ],
+    "yaw": 0.408,
+    "pitch": -0.04,
+    "map": false,
+    "bag": false,
+    "locked": false
+  }
+}
