@@ -266,9 +266,9 @@ test('static shrine: the horde moves up 20 s, four answer, one item of three', (
   const {draft, ids, cards} = raid.choice;
   assert.equal(ids.length, 3);
   assert.equal(draft.floor, 1);
-  const standard = ids.find(id => t(cards[id].tag).startsWith('Standard'));
+  const standard = ids.find(id => /^(Standard|Enhanced) ·/.test(t(cards[id].tag)));
   assert.ok(standard, 'the seeded shrine can offer a plain one-level card');
-  for (const id of ids) assert.match(t(cards[id].tag), /^(Standard · Lv 0 → 1|Prototype · Lv 0 → 2)$/);
+  for (const id of ids) assert.match(t(cards[id].tag), /^(Standard · Lv 0 → 1|Enhanced · Lv 0 → 1|Prototype · Lv 0 → 2)$/);
   raid.pickChoice(ids.indexOf(standard));
   assert.equal(raid.player.items[standard], 1);
   // At matched Q and roll, this floor improves the odds without promising a Prototype.

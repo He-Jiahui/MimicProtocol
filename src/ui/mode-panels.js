@@ -39,8 +39,8 @@ export function fieldLessonHTML(raid) {
     const name = t(m.beat.name);
     if (m.step === 'recognize') {
       if (m.recognized) cue = `✓ ${name}`;
-      else if (canSuggestSecond(m)) cue = `${t(K.stepSpot)}? · ${name}`;
-      else cue = t(K.stepTraffic);
+      else if (m.secondUse || !canSuggestSecond(m)) cue = t(K.stepTraffic);
+      else cue = `${t(K.stepSpot)}? · ${name}`;
     } else if (!m.lesson) cue = raid.zone > 0 ? `${t('Wait')} · ${name}` : `${t('LEAVE')} · ${t('Shelter')}`;
     else if (m.lesson.state === 'falling') cue = `${t('Landing')} · ${name}`;
     else if (m.lesson.state === 'landed') cue = `${t('Hold')} · ${name}`;
@@ -64,7 +64,7 @@ export function lessonCardHTML(raid, touch = false) {
   if (!m?.gating || !o) return '';
   const n = m.index + 2, title = t('MAINLINE {n}/{total}', { n, total: MAINLINE_TOTAL });
   const steps = canSuggestSecond(m) ? [K.stepTry, K.stepSpot, K.stepTraffic] : [K.stepTry, K.stepTraffic];
-  const at = m.step === 'lesson' ? 0 : m.recognized ? steps.length - 1 : 1;
+  const at = m.step === 'lesson' ? 0 : (m.secondUse || m.recognized) ? steps.length - 1 : 1;
   return `<div class="frameTitle">${title}</div>${trackHTML(n - 1, MAINLINE_TOTAL, title)}<b class="beat">${t(o.name)}</b>${stepsHTML(steps, at)}<div class="prog">${t(o.line)}</div>${held}`;
 }
 

@@ -1998,6 +1998,14 @@ export class Scene {
     return [w[0], w[1], w[2], yawOf(1, 0)];
   }
 
+  drawNestMass(poi, state, chapter) {
+    // Dormant nests are still solid scenery. Only a nest the spotter has located
+    // should light the street; the spent mass remains visible after the clear.
+    const lit = !state.used && (!chapter || chapter.ctx.local.nest?.id === poi.id);
+    const height = state.used ? 0.15 : 1;
+    for (const { x, z, s } of poi.lobes) this.box(x, s * 0.6 * height, z, s * 2, s * 1.6 * height, s * 2, 0, MAT.ORGANIC, [0.55, 0.06, 0.32], lit ? 1.4 : 0, 0, SPHERE);
+    if (lit) this.extra.push([poi.x, 3, poi.z, 26, 1, 0.1, 0.55, 2.2]);
+  }
   drawPoi(p, st, t) {
     const x = p.x, z = p.z;
     switch (p.type) {
@@ -2450,11 +2458,7 @@ export class Scene {
           if (raid.chapter && poi.type !== 'lift' && poi.type !== 'nest') continue;
           onFloor(poi.x, poi.z);
           const st = raid.poi[poi.id];
-          if (poi.lobes) {
-            const live = !st.used, height = live ? 1 : 0.15;
-            for (const { x, z, s } of poi.lobes) this.box(x, s * 0.6 * height, z, s * 2, s * 1.6 * height, s * 2, 0, MAT.ORGANIC, [0.55, 0.06, 0.32], live ? 1.4 : 0, 0, SPHERE);
-            if (live) this.extra.push([poi.x, 3, poi.z, 26, 1, 0.1, 0.55, 2.2]);
-          }
+          if (poi.lobes) this.drawNestMass(poi, st, raid.chapter);
           if (!raid.chapter || poi.type !== 'nest' || st.active) this.drawPoi(poi, st, t);
         }
       }

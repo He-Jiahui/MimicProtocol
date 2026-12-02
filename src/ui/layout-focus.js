@@ -4,6 +4,7 @@ const SELECTABLE = 'button, [tabindex="0"], input, select, summary, a[href], tex
 export function visibleControls(root) {
   return [...(root?.querySelectorAll?.(SELECTABLE) || [])].filter(el => {
     if (el.disabled || el.tabIndex < 0 || el.closest('[inert],[hidden],.hidden,[data-mode-off]') || !el.getClientRects().length) return false;
+    if (el.checkVisibility && !el.checkVisibility({ visibilityProperty: true })) return false;
     for (let closed = el.closest('details:not([open])'); closed; closed = closed.parentElement?.closest('details:not([open])')) {
       if (!closed.querySelector(':scope > summary')?.contains(el)) return false;
     }

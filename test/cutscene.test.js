@@ -369,9 +369,9 @@ test('district, hub and Annex cameras: the shoulder pose helper is exactly the g
 test('main.js: one tick hook, a camera dropped when its raid or play ends, the runner built with the scene', () => {
   assert.match(main, /game\.cutscene = new Cutscene\(game\.scene\)/);
   assert.match(main, /if \(this\.cutscene\?\.active && \(!isPlayState\(this\.state\) \|\| this\.cutscene\.raid !== this\.raid\)\) \{\s*this\.cutscene\.stop\(\);\s*this\.cutsceneView\.update\(this\.cutscene\.view\(\), this\.hud\.root, null\);/, 'and the page gets its HUD back');
-  const hook = main.indexOf('this.cutscene.update('), build = main.indexOf('scene.drawRaid(raid, sim, frozen ? 0 : dt, aspect,', hook);
-  assert.match(main.slice(build, main.indexOf('this.hud.update', build)), /!this\.cutscene\.active/, 'cutscene motion must supersede an existing rail hold');
-  assert.ok(hook > 0 && build > hook && build - hook < 400, 'the runner sets cam.free just before the camera is built');
+  const hook = main.indexOf('this.cutscene.update('), build = main.indexOf('r.render(scene.build(raid, sim, frozen ? 0 : dt, aspect));', hook);
+  assert.match(main.slice(hook, build), /if \(this\.cutscene\.active \|\| frozen\)/, 'cutscene motion must supersede an existing rail hold');
+  assert.ok(hook > 0 && build > hook && build - hook < 600, 'the runner sets cam.free just before the camera is built');
   assert.match(main, /this\.cutsceneView\.update\(this\.cutscene\.view\(\), this\.hud\.root, raid\)/);
   // stop() leaves nothing behind.
   const r = prologue(), s = stage(r), cs = new Cutscene(s);

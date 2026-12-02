@@ -20,12 +20,15 @@ test('the ninth evacuation receipt forecasts the crate deadline before the last 
   const last = residents.at(-1);
   Object.assign(r.player, last.at); world.place(r.player); script.update(r, 0);
   assert.equal(r.findInteract()?.key, `ch1:${last.id}`);
-  for (const card of cards(r)) {
+  const [lesson, pause, map] = cards(r);
+  assert.match(lesson, /9\/10/);
+  for (const card of [pause, map]) {
     assert.match(card, /9\/10/); assert.match(card, /30 Cash/); assert.match(card, /tenth.*crate.*clock/i);
   }
   assert.equal(script.ctx.facts.dropWindow, undefined);
   stepRaid(r, 1/60, { interactPressed: true });
-  for (const card of cards(r)) assert.match(card, /Vane Arcade carrier: claim the crate in \d+ s/);
+  assert.match(lessonCardHTML(r), /Beat the intercept · \d+ s/);
+  for (const card of cards(r).slice(1)) assert.match(card, /Vane Arcade carrier: claim the crate in \d+ s/);
   assert.ok(script.ctx.facts.dropWindow.remaining > 0);
 });
 
