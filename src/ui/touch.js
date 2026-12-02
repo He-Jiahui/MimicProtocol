@@ -15,7 +15,6 @@ export class TouchControls {
       el.setPointerCapture(e.pointerId);
       this.owners.set(el, e.pointerId);
       el.classList.add('held');
-      if (el.dataset.stick === 'aim') this.aimTap = true;
       if (el.dataset.stick) this.updateStick(el, e);
       if (el.dataset.action) {
         this.held.add(el.dataset.action);
@@ -27,7 +26,7 @@ export class TouchControls {
       if (el.dataset.stick && this.owners.get(el) === e.pointerId) this.updateStick(el, e);
     });
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) root.addEventListener(type, (e) => {
-      if (this.owners.get(e.target) === e.pointerId) this.release(e.target, type !== 'pointerup');
+      if (this.owners.get(e.target) === e.pointerId) this.release(e.target, type !== 'pointerup', e);
     });
     addEventListener('blur', () => this.reset());
     addEventListener('resize', () => this.reset());
@@ -43,15 +42,23 @@ export class TouchControls {
     v.y = len < 0.12 ? 0 : dy / Math.max(1, len);
     el.style.setProperty('--dx', `${v.x * radius}px`);
     el.style.setProperty('--dy', `${v.y * radius}px`);
-    if (el.dataset.stick === 'aim' && len >= 0.12) {
-      this.aimTap = false;
-      this.direction = { x: dx / len, y: dy / len, reach: Math.min(1, len) };
+    if (el.dataset.stick === 'aim') {
+      // The recenter target is a finger-sized 44 px across, independent of the analog dead zone.
+      if (e.type === 'pointerdown') this.aimTap = len * radius <= 22 ? {x:e.clientX, y:e.clientY, t:e.timeStamp} : null;
+      if (this.aimTap && Math.hypot(e.clientX - this.aimTap.x, e.clientY - this.aimTap.y) > 8) this.aimTap = null;
+      if (len >= 0.12) this.direction = { x: dx / len, y: dy / len, reach: Math.min(1, len) };
     }
   }
-  release(el, cancelled) {
+  release(el, cancelled, e) {
     const id = this.owners.get(el);
     this.owners.delete(el);
-    if (el.dataset.stick === 'aim' && this.aimTap && !cancelled) this.taps.add('recenter');
+    if (el.dataset.stick === 'aim') {
+      const a = this.aimTap;
+      const tap = !cancelled && a && e.timeStamp - a.t <= 250 && Math.hypot(e.clientX - a.x, e.clientY - a.y) <= 8;
+      if (tap && a.t - (this.lastAimTap ?? -Infinity) <= 300) { this.centerTap = true; this.lastAimTap = null; }
+      else this.lastAimTap = tap ? e.timeStamp : null;
+      this.aimTap = null;
+    }
     if (el.hasPointerCapture(id)) el.releasePointerCapture(id);
     el.classList.remove('held');
     if (el.dataset.stick) {
@@ -64,6 +71,7 @@ export class TouchControls {
   reset() {
     for (const el of this.owners.keys()) this.release(el, true);
     this.taps.clear();
+    this.centerTap = false; this.lastAimTap = null;
   }
   active(action) { return this.held.has(action) || this.taps.has(action); }
   // A quick press between fixed simulation steps must still reach one step.

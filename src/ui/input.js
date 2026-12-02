@@ -1,7 +1,7 @@
 // Keyboard, mouse and touch to simulation input (doc 15, section 5).
 // Q and Space are deliberately unassigned in the demo.
 
-import { clamp } from '../core/math.js';
+import { angleDiff, clamp } from '../core/math.js';
 import { clampElevation } from '../sim/gun.js';
 import { TouchControls } from './touch.js';
 import { padFrame } from './pad.js';
@@ -159,9 +159,12 @@ export class Input {
   // Build the per-frame simulation input from device state and the camera.
   build(scene, raid, dt) {
     const s = this.sim, k = this.padHeld?.size ? new Set([...this.keys, ...this.padHeld]) : this.keys, c = scene.cam;
-    const shoulder = c.blend > 0.5;
     const lookActive = !this.touch.blocked && !c.free && !raid.stall;
+    this.lookBlocked = !lookActive;
+    s.aimHeld = lookActive && k.has('AltLeft');
+    const shoulder = !!raid.driving || c.mode === 'shoulder' || s.aimHeld || c.blend > 0.5;
     this.mouseLookActive = shoulder && lookActive;
+    this.canvas?.classList?.toggle('shoulderLook', this.mouseLookActive);
     // Arrow keys and a standard right stick share the touch stick's look rates; the left stick moves.
     const pad = this.standardPad();
     const axis = (n) => Math.abs(pad?.axes?.[n] || 0) > 0.16 ? pad.axes[n] : 0;
@@ -172,23 +175,39 @@ export class Input {
       const sy = Math.sin(c.yaw), cy = Math.cos(c.yaw);
       s.mx = sy * f + cy * r; s.mz = -cy * f + sy * r;
     } else { s.mx = r; s.mz = -f; }
-    s.aimHeld = k.has('AltLeft');
 
     let ndcX = (this.mouse.x / innerWidth) * 2 - 1, ndcY = 1 - (this.mouse.y / innerHeight) * 2;
     const lx = clamp(this.touch.aim.x + axis(2) + Number(k.has('ArrowRight')) - Number(k.has('ArrowLeft')), -1, 1);
     const ly = clamp(this.touch.aim.y + axis(3) + Number(k.has('ArrowDown')) - Number(k.has('ArrowUp')), -1, 1);
-    if (lx || ly) this.stickLook = true;
+    if (lookActive && (lx || ly)) this.stickLook = true;
+    if (this.lookBlocked || !(lx || ly)) this.waitForLookRelease = !!(lx || ly);
+    const tapCenter = this.touch.centerTap; this.touch.centerTap = false;
+    if (!shoulder || c.free) this.footBearing = null;
     if (shoulder) {
       const oldYaw = c.yaw, oldPitch = c.pitch;
-      ndcX = ndcY = 0; // The muzzle and reticle use this same screen-center ray, with or without capture.
-      const recenter = this.touch.taps?.delete('recenter') || this.pressed?.has('Home');
-      if (lookActive && recenter) {
-        const p = raid.player;
-        c.yaw = raid.driving ? Math.PI - raid.driving.yaw : Math.atan2(Math.cos(p.face), -Math.sin(p.face));
-        c.pitch = 0.18; // The normal shoulder framing, even after looking straight up or down.
-      } else if (lookActive) {
-        const turn = lx * 2.8 * dt + this.dyaw * 0.0024, tilt = ly * 1.5 * dt + this.dpitch * 0.002;
-        c.yaw += turn; c.pitch = -clampElevation(-c.pitch - tilt);
+      // The world ray and HUD share the center even when pointer lock is pending or denied.
+      ndcX = ndcY = 0;
+      if (lookActive) {
+        const reset = this.pressed?.has('Home') || tapCenter;
+        const turn = this.dyaw * 0.0024 + (this.waitForLookRelease ? 0 : lx * 2.8 * dt);
+        if (!raid.driving && !scene.followCar) {
+          // Using the body facing after a reset fed shoulder parallax back into the next reset.
+          if (this.footBearing?.player !== raid.player) this.footBearing = {player:raid.player, yaw:c.yaw, move:null};
+          const ref = this.footBearing, direction = (f || r) ? Math.atan2(r,f) : null;
+          if (direction === null) ref.move = null;
+          else if (ref.move === null || Math.abs(angleDiff(direction,ref.move)) > 0.12 || (!reset && turn)) {
+            ref.yaw = c.yaw + direction + (reset ? 0 : turn);
+            ref.move = direction;
+          }
+        }
+        if (reset) {
+          c.yaw = raid.driving ? Math.PI - raid.driving.yaw : this.footBearing?.yaw ?? c.yaw;
+          c.pitch = 0.18;
+        } else {
+          c.yaw += turn;
+          const tilt = this.dpitch * 0.002 + (this.waitForLookRelease ? 0 : ly * 1.5 * dt);
+          c.pitch = -clampElevation(-c.pitch - tilt);
+        }
       }
       // Shoot using this frame's look, even when the trigger and stick moved together.
       if (c.yaw !== oldYaw || c.pitch !== oldPitch) scene.updateCamera(raid, s, 0, innerWidth / innerHeight);

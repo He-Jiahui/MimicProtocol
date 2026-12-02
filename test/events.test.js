@@ -2,11 +2,14 @@
 // rule, curses, the Wager Terminal's odds and its pity, the two that fall from the sky.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { t } from '../src/i18n/index.js';
+import { Rng } from '../src/core/rng.js';
+import { grade } from '../src/sim/accessory-draft.js';
 import { fillCargo } from './pack-fixture.js';
 import { generateWorld } from '../src/sim/world.js';
 import { Raid, stepRaid } from '../src/sim/raid.js';
 import { ITEMS, RAID_SECONDS } from '../src/sim/data.js';
-import { EVENT, CURSES, CURSE_IDS, eventsOf, activeEvents, eventLines, eventTargets, takeCurse, wagerResult, wagerCost, hasCurse } from '../src/sim/events.js';
+import { EVENT, CURSES, CURSE_IDS, eventsOf, activeEvents, eventLines, eventTargets, termsOf, takeCurse, wagerResult, wagerCost, hasCurse } from '../src/sim/events.js';
 import { routeTargets } from '../src/sim/route.js';
 
 const city = generateWorld(20261125), DT = 1 / 60;
@@ -171,6 +174,7 @@ test('curses: each bites where it says', () => {
 test('wager terminal: the price climbs, three paid draws per terminal, and the odds are the posted ones', () => {
   const { raid, e, p } = at('wager');
   assert.equal(raid.prompt.ok, false, 'no Credits, no card');
+  assert.match(termsOf(e), /one blind draw.*two blanks or ambushes/i);
   p.credits = 500;
   const costs = [];
   for (let k = 0; k < 3; k++) {
@@ -178,7 +182,7 @@ test('wager terminal: the price climbs, three paid draws per terminal, and the o
     const before = p.credits;
     run(raid, 0.2);
     assert.equal(p.credits, before, 'standing at the terminal leaves the stake in hand');
-    assert.match(raid.prompt.label.source, k < 2 ? /blind draw, possible ambush/ : /guaranteed Enhanced/);
+    assert.match(raid.prompt.label.source, k < 2 ? /blind draw, possible ambush/ : /guaranteed accessory pick/);
     confirm(raid); run(raid, 0.85);
     assert.equal(before - p.credits, costs[k], 'single stake before reveal');
     assert.deepEqual(raid.choice.ids, ['reveal']);
@@ -190,7 +194,15 @@ test('wager terminal: the price climbs, three paid draws per terminal, and the o
     raid.pickChoice(0);
     raid.rLoot.float = draw;
     assert.equal(e.last, k < 2 ? 'nothing' : 'enhanced');
-    if (raid.choice?.draft) raid.pickChoice(0);
+    if (k === 2) {
+      const { draft } = raid.choice;
+      assert.equal(draft.title, 'Wager prize');
+      assert.equal(draft.floor, 1);
+      assert.ok(draft.offers.length && draft.offers.every(o => o.grade >= 1));
+      const { id, grade } = draft.offers[0], level = p.items[id] || 0;
+      raid.pickChoice(raid.choice.ids.indexOf(id));
+      assert.equal(p.items[id], level + (grade === 3 ? 2 : 1), 'guarantee pays a usable pick');
+    }
     clear(raid);
     run(raid, 0.1);
   }
@@ -239,13 +251,30 @@ test('compactor: cancel keeps both pieces; Press adds all donor levels minus one
 
 test('static shrine: the horde moves up 20 s, four answer, one item of three', () => {
   const { raid, e } = at('static');
+  assert.match(termsOf(e), /20 s.*four.*better Prototype odds/);
+  assert.match(t(raid.prompt.label), /better Prototype odds/);
   const press = raid.pressT;
+  const { raid: pass, e: unused } = at('static');
+  run(pass, 4 * DT);
+  assert.equal(unused.state, 'known');
+  assert.ok(!pass.choice && !pass.enemies.some(m => pass.isHostile(m)) && pass.pressT - press < .2);
   confirm(raid); run(raid, 0.9 - 4 * DT);
   assert.equal(e.state, 'done');
   // The confirmation fires on its second press, a few frames in: the move is the 20 s alone.
   assert.ok(Math.abs(raid.pressT - press - EVENT.STATIC_PRESS) < 0.2);
   assert.equal(raid.enemies.filter((m) => raid.isHostile(m)).length, EVENT.STATIC_BURST);
-  assert.equal(raid.choice.ids.length, 3);
+  const {draft, ids, cards} = raid.choice;
+  assert.equal(ids.length, 3);
+  assert.equal(draft.floor, 1);
+  const standard = ids.find(id => t(cards[id].tag).startsWith('Standard'));
+  assert.ok(standard, 'the seeded shrine can offer a plain one-level card');
+  for (const id of ids) assert.match(t(cards[id].tag), /^(Standard · Lv 0 → 1|Prototype · Lv 0 → 2)$/);
+  raid.pickChoice(ids.indexOf(standard));
+  assert.equal(raid.player.items[standard], 1);
+  // At matched Q and roll, this floor improves the odds without promising a Prototype.
+  const rng = new Rng(1); rng.float = () => 0.9;
+  assert.equal(grade(rng, 1, 0), 1);
+  assert.equal(grade(rng, 1, draft.floor), 3);
 });
 
 test('greed shrine: a Wanted pack with a two-affix leader; the Prototype comes when it is dead', () => {

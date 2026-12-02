@@ -1219,7 +1219,7 @@ export class Scene {
         case 'wager': {
           this.box(x, 0.6, z, 0.8, 1.2, 0.5, 0, MAT.GLOSS, [0.07, 0.09, 0.12]);
           this.box(x, 1.7, z, 0.9, 0.9, 0.08, 0, MAT.HOLO, col, live ? 3.4 : 0.5, 0.3);
-          if (live) for (let k = 0; k < 3; k++) this.box(x - 0.26 + k * 0.26, 1.7 + Math.sin(t * 3 + k * 2) * 0.05, z + 0.08, 0.2, 0.3, 0.02, 0, E, k === Math.floor(t * 2) % 3 ? [1, 1, 1] : col, 2.4);
+          if (live) this.box(x, 1.7, z + 0.08, 0.32, 0.44, 0.02, 0, MAT.EMISSIVE, col, 2.4);
           break;
         }
         case 'reprinter': case 'compactor': {

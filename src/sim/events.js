@@ -36,12 +36,12 @@ export const EVENT_NAMES = {
 export const EVENT_COL = { siren: [1.0, 0.82, 0.25], cursed: [0.78, 0.5, 1.0], wager: [0.45, 0.9, 1.0], reprinter: [0.4, 1.0, 0.75], compactor: [1.0, 0.62, 0.2], static: [0.5, 0.7, 1.0], greed: [1.0, 0.78, 0.2], drop: [0.5, 0.9, 1.0], debris: [1.0, 0.5, 0.15], clerk: [0.91, 0.77, 0.42] };
 // What each asks and pays, said before the operator commits.
 export const EVENT_TERMS = {
-  siren: 'Sound it and hold within 30 m through three waves. The cache pays one Enhanced accessory pick of three.',
+  siren: 'Sound it and hold within 30 m through three waves. The cache offers three accessories with better Prototype odds. Pick one.',
   cursed: 'Take one of three curses until extraction. Two sealed pieces and a Prototype accessory pick.',
-  wager: 'Stake Credits on one blind draw. It may pay, come up blank, or call an ambush. The stake rises each time.',
+  wager: 'Stake Credits on one blind draw. The stake rises each time. After two blanks or ambushes at this terminal, the third draw guarantees an accessory pick.',
   reprinter: 'Replace a donor with a different unowned accessory in its row, one level lower (minimum 1). Two uses.',
   compactor: 'Fuse a ready pair, or Press a donor into a different owned accessory in its row. One use.',
-  static: 'The horde moves up 20 s and four answer at once. Choose one Enhanced accessory pick of three.',
+  static: 'The horde moves up 20 s and four answer at once. Choose one of three accessories with better Prototype odds.',
   greed: 'A Wanted pack answers. Kill it for a Prototype draft.',
   drop: 'Stand by the crate for 30 s while they converge. It is recalled after 4 minutes.',
   debris: 'Stand clear of the impact, then stay by the core for 30 s. Lab Samples and a sealed Rare piece.',
@@ -55,15 +55,15 @@ export const LESSON = { DROP_WAVE: 2, SIREN_WAVES: [3, 4, 5], STATIC_PRESS: 10, 
 export const LESSON_STEPPED = { DROP_WAVE: 3, SIREN_WAVES: [4, 6, 8], STATIC_PRESS: 15, STATIC_BURST: 3, SPARED_CURSES: [] };
 const tuning = (e) => (e.stepped ? LESSON_STEPPED : LESSON);
 export const LESSON_TERMS = {
-  drop: 'Stand by the crate for 30 s; a light escort converges. Two medkits and one Enhanced accessory pick of two.',
-  siren: 'Sound it and hold within 30 m through three short waves. The cache pays one Enhanced accessory pick of three.',
-  static: 'The horde moves up 10 s and two answer at once. Choose one Enhanced accessory pick of three.',
+  drop: 'Stand by the crate for 30 s; a light escort converges. Two medkits and a pick from two accessories with better Prototype odds.',
+  siren: 'Sound it and hold within 30 m through three short waves. The cache offers three accessories with better Prototype odds. Pick one.',
+  static: 'The horde moves up 10 s and two answer at once. Choose one of three accessories with better Prototype odds.',
   cursed: 'Take one of three curses until extraction (never Hunted). Two sealed pieces and a Prototype accessory pick.',
 };
 export const LESSON_TERMS_STEPPED = {
-  drop: 'Stand by the crate for 30 s while an escort converges. Two medkits and one Enhanced accessory pick of two.',
-  siren: 'Sound it and hold within 30 m through three waves. The cache pays one Enhanced accessory pick of three.',
-  static: 'The horde moves up 15 s and three answer at once. Choose one Enhanced accessory pick of three.',
+  drop: 'Stand by the crate for 30 s while an escort converges. Two medkits and a pick from two accessories with better Prototype odds.',
+  siren: 'Sound it and hold within 30 m through three waves. The cache offers three accessories with better Prototype odds. Pick one.',
+  static: 'The horde moves up 15 s and three answer at once. Choose one of three accessories with better Prototype odds.',
   cursed: 'Take one of three curses until extraction. Two sealed pieces and a Prototype accessory pick.',
 };
 export const termsOf = (e) => (e.lesson && ((e.stepped && LESSON_TERMS_STEPPED[e.kind]) || LESSON_TERMS[e.kind])) || EVENT_TERMS[e.kind];
@@ -338,12 +338,12 @@ export function eventInteract(raid) {
         const cost = wagerCost(e);
         ok = p.credits >= cost;
         label = message(!ok ? 'Wager Terminal: {cost} Credits (not enough)' : wagerGuaranteed(e)
-          ? 'Stake {cost} Credits · guaranteed Enhanced pick' : 'Stake {cost} Credits · blind draw, possible ambush', { cost });
+          ? 'Stake {cost} Credits · guaranteed accessory pick' : 'Stake {cost} Credits · blind draw, possible ambush', { cost });
         break;
       }
       case 'reprinter': ok = p.itemCount > 0; label = ok ? message('Reprinter: trade one accessory ({left} left)', { left: EVENT.REPRINTS - e.uses }) : 'Reprinter: no accessory to trade'; break;
       case 'compactor': ok = p.ready.length>0 || stationDonors(p,false).length>0; label = ok ? 'Compactor: Fuse or Press' : 'Compactor: needs a ready link or a level 2+ donor and recipient in one row'; break;
-      case 'static': label = 'Static Shrine: draw the horde for one Enhanced accessory pick of three'; break;
+      case 'static': label = 'Static Shrine: draw the horde for an accessory pick with better Prototype odds'; break;
       default: label = 'Greed Shrine: call a Wanted pack for a Prototype'; break;
     }
     if (starts && full) { ok = false; label = 'Two events are already running'; }
@@ -384,8 +384,8 @@ export function completeEventInteract(raid, it) {
       p.credits -= wagerCost(e);
       e.uses++;
       if (e.uses >= EVENT.WAGER_MAX) { e.state = 'done'; raid.evts.done++; }
-      const odds = wagerGuaranteed(e) ? 'Two misses: this draw pays an Enhanced accessory pick.'
-        : 'Prototype 8% · Enhanced 32% · double back 20% · nothing 25% · ambush 15%';
+      const odds = wagerGuaranteed(e) ? 'Two misses: this draw pays an accessory pick.'
+        : 'Prototype draft 8% · accessory draft 32% · double back 20% · nothing 25% · ambush 15%';
       raid.offerChoice('WAGER: turn one card', ['reveal'], () => wagerResult(raid, e),
         { reveal: card('Face down', odds, { tag: 'Wager', col: '#7fe9ff', glyph: '?' }) });
       break;
@@ -418,7 +418,7 @@ export function takeCurse(raid, id) {
   raid.emit({ t: 'curse', id });
 }
 
-// One card turned (doc 20, section 4). Two blanks in a row at one terminal make the third pay.
+// One card turned (doc 20, section 4). Two blanks or ambushes in a row at one terminal make the third pay.
 export function wagerResult(raid, e, roll = raid.rLoot.float()) {
   const O = EVENT.WAGER_ODDS, q = raid.quality(e.zone);
   let out;

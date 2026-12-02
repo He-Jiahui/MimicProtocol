@@ -2746,7 +2746,7 @@ export class Raid {
           label=terms.label;
           break;
         }
-        case 'shrine': label = 'Signal Shrine: pay 25% current health for an Enhanced draft and a wave'; need = 0.8; ok = p.hp > p.maxHp * 0.1 && optionsLeft(p)>0; break;
+        case 'shrine': label = 'Signal Shrine: pay 25% current health for an accessory pick with better Prototype odds; a wave answers'; need = 0.8; ok = p.hp > p.maxHp * 0.1 && optionsLeft(p)>0; break;
         case 'terminal': label = 'Hack Intel Terminal (loud)'; need = 8 / p.hackRate; break;
         case 'broker': {
           const value = this.sellableValue();
@@ -3100,7 +3100,7 @@ export class Raid {
       }
       case 'shrine': {
         if(it.st.used || !optionsLeft(p) || p.hp<=p.maxHp*.1)break;
-        // Blood Shrine: 25% of current health for an Enhanced-or-better item, plus a small burst.
+        // Blood Shrine: 25% of current health for a floor-1 draft (better Prototype odds), plus a small burst.
         it.st.used = true;
         const before = p.hp;
         p.hp = Math.max(1, p.hp * 0.75);

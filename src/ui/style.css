@@ -15,6 +15,7 @@
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: var(--sans); overflow: hidden; user-select: none; -webkit-user-select: none; }
 canvas#gpu, canvas#overlay { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
 canvas#overlay { pointer-events: none; }
+#gpu.shoulderLook { cursor: none; }
 .hidden { display: none !important; }
 
 /* ---------- shared pieces ---------- */

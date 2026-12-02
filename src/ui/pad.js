@@ -19,6 +19,7 @@ export const PAD_PLAY = new Map([
   [PAD.RB, 'ShiftLeft'],  // dodge
   [PAD.BACK, 'KeyM'],     // sector map
   [PAD.DOWN, 'Tab'],      // bag
+  [PAD.R3, 'Home'],      // recenter the shoulder camera
   [PAD.UP, 'KeyV'],       // camera
   [PAD.R3, 'Home'],       // restore the shoulder view behind the operator
   [PAD.B, 'Escape'],      // back one layer; with nothing open it pauses
