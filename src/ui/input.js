@@ -57,7 +57,7 @@ export class Input {
       // A sheet can leave the OS pointer at any edge. Only fresh gameplay motion
       // may turn the shoulder view. Without capture, middle mouse lets the player
       // lift/reposition the pointer for another sweep without turning or firing.
-      if (this.mouseLookActive && (this.locked || (e.target === canvas && !(e.buttons & 4)))) {
+      if (this.mouseLookActive !== false && (this.locked || (e.target === canvas && !(e.buttons & 4)))) {
         this.dyaw += e.movementX; this.dpitch += e.movementY;
       }
     });
@@ -85,7 +85,7 @@ export class Input {
     this.touch.reset();
     if (on) {
       this.mouse.l = this.mouse.r = false;
-      if (document.pointerLockElement === this.canvas) document.exitPointerLock();
+      if (document.pointerLockElement === this.canvas) document.exitPointerLock?.();
     }
   }
 
@@ -114,7 +114,7 @@ export class Input {
     if (!this.releasingLock && document.pointerLockElement === this.canvas) {
       // The loss event is async. A frame-zero claim may re-arm aim before it arrives.
       this.releasingLock = true;
-      document.exitPointerLock();
+      document.exitPointerLock?.();
     }
   }
   take(code) { return this.pressed.has(code); }
@@ -164,7 +164,7 @@ export class Input {
     s.aimHeld = lookActive && k.has('AltLeft');
     const shoulder = !!raid.driving || c.mode === 'shoulder' || s.aimHeld || c.blend > 0.5;
     this.mouseLookActive = shoulder && lookActive;
-    this.canvas?.classList?.toggle('shoulderLook', this.mouseLookActive);
+    this.canvas?.classList?.toggle?.('shoulderLook', this.mouseLookActive);
     // Arrow keys and a standard right stick share the touch stick's look rates; the left stick moves.
     const pad = this.standardPad();
     const axis = (n) => Math.abs(pad?.axes?.[n] || 0) > 0.16 ? pad.axes[n] : 0;

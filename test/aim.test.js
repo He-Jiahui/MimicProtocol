@@ -283,10 +283,12 @@ test('aim: one recenter press restores shoulder framing; a sight-stick drag or c
   touch('pointerdown',50); touch('pointercancel',50); look();
   assert.deepEqual(pose(), [-1, -.9]);
   touch('pointerdown',50); touch('pointerup',50); look();
-  assert.deepEqual(pose(), [Math.PI/2, .18]);
+  assert.deepEqual(pose(), [-1, -.9], 'a single center tap is not a reset');
+  touch('pointerdown',50); touch('pointerup',50); look();
+  assert.deepEqual(pose(), [-1, .18], 'a second center tap recenters pitch to the entry bearing');
   assert.deepEqual([input.ndcX, input.ndcY], [0,0]);
   Object.assign(c, { yaw: -2, pitch: 0.9 }); look(); assert.deepEqual(pose(), [-2,.9], 'touch reset is an edge');
-  input.pressed = new Set(['Home']); look(); assert.deepEqual(pose(), [Math.PI/2,.18]);
+  input.pressed = new Set(['Home']); look(); assert.deepEqual(pose(), [-1,.18], 'Home restores the stored foot bearing, not muzzle facing');
 });
 
 test('aim: a fresh touch input projects the operator on its first plan frame', (t) => {

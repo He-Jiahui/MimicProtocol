@@ -20,7 +20,7 @@ export function applyFieldSlots(doc, layout) {
       const el = doc.getElementById(id);
       if (!el) continue;
       el.dataset.fieldSlot = slot;
-      el.dataset.fieldIa = el.hasAttribute('data-mode-off') || !layout ? 'hidden' : priority;
+      el.dataset.fieldIa = el.hasAttribute?.('data-mode-off') || !layout ? 'hidden' : priority;
     }
   }
 }

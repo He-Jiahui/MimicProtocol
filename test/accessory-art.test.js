@@ -13,7 +13,15 @@ const rows = { ...ITEMS, ...UNIONS };
 
 test('every drawable accessory and union has a unique new picture in the actual choice card', () => {
   const elements = {}, previous = globalThis.document;
-  globalThis.document = { getElementById: id => elements[id] ??= { children: [], classList: { remove() {} } } };
+  const stub = () => ({
+    children: [], innerHTML: '', textContent: '', onclick: null,
+    classList: { add() {}, remove() {}, contains() { return false; } },
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    focus() {},
+  });
+  globalThis.document = { getElementById: id => elements[id] ??= stub(), activeElement: null };
+
   try {
     const pictures = new Set();
     for (const [id, item] of Object.entries(rows)) {
@@ -71,7 +79,15 @@ test('linked recipes, fusion toasts and attributed combat events use their own s
 // its picture must follow the public subject even when the eventual award is blind.
 test('station confirmations picture the known link, press recipient or surrendered reprint donor', () => {
   const elements = {}, previous = globalThis.document;
-  globalThis.document = { getElementById: id => elements[id] ??= { children: [], classList: { remove() {} } } };
+  const stub = () => ({
+    children: [], innerHTML: '', textContent: '', onclick: null,
+    classList: { add() {}, remove() {}, contains() { return false; } },
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    focus() {},
+  });
+  globalThis.document = { getElementById: id => elements[id] ??= stub(), activeElement: null };
+
   try {
     for (const [kind, selections, pictured] of [
       ['compactor', ['cage_current'], 'cage_current'],

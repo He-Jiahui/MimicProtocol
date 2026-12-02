@@ -269,7 +269,9 @@ export function makePrologue({ stage = 0, checkpoint = () => {}, play = null, sh
       case 'P-T1': return S.sub === 'a' ? { hint: HINTS.move, progress: message('{count}/3 markers', { count: S.n }) }
         : S.sub === 'b' ? { hint: HINTS.roll } : S.sub === 'c' ? { hint: HINTS.take } : {};
       case 'P-T2': return has('signalActive') ? {} : { hint: HINTS.signal };
-      case 'P-T3': return needsFirstAid(raid) && !has('healed') ? { hint: HINTS.med } : {};
+      case 'P-T3':
+        if (needsFirstAid(raid) && !has('healed')) return { hint: HINTS.med };
+        return has('kitUsed') && raid.player.medT <= 0 ? { progress: message('done') } : {};
       case 'P-T4': return has('packPinned') ? {} : { hint: HINTS.fire, progress: message('{count}/5 pinned at half health', { count: S.n }) };
       case 'P-T5': return has('packDead') ? {} : { hint: S.lineFired && S.n < 5 ? HINTS.finish : HINTS.line };
       case 'P-T6': return has('threeRevived') ? {} : { hint: HINTS.revive, progress: message('{count}/3 teammates', { count: S.revived.filter(Boolean).length }) };

@@ -401,7 +401,7 @@ export class Hud {
           const rank = e.kill ? 3 : e.crit ? 2 : 1;
           // A lesser contact still opens the spread, but cannot erase or prolong a finisher.
           if (!this.hitT || rank >= this.hitRank) { this.hitRank = rank; this.hitT = 0.14; }
-          this.spread = Math.min(1, this.spread + 0.25);
+          if (!this.reducedMotion?.matches) this.spread = Math.min(1, this.spread + 0.25);
           break;
         }
         case 'hurt': this.arcs.push({ angle: e.angle, t: 0 }); break;
@@ -452,7 +452,7 @@ export class Hud {
     const raid = this.raid, c = raid.choice;
     if (!c) return;
     const panel = $('choice'), box = $('choiceCards'), discard = $('choiceDiscard');
-    const opening = panel.classList.contains('hidden'), refresh = redraw && !opening;
+    const opening = panel.classList?.contains?.('hidden') !== false, refresh = redraw && !opening;
     // A nested decision can already be live when its queued simulation event arrives.
     // Keep the original buttons (and any press in flight) for the same offer.
     if (!opening && this.displayedChoice === c && !redraw) return;
@@ -463,7 +463,7 @@ export class Hud {
     // expanded discard details; if focus belongs to Settings, leave it there.
     const controls = () => [...panel.querySelectorAll('button, summary')];
     const focusIndex = refresh ? controls().indexOf(document.activeElement) : -1;
-    const expanded = refresh ? [...discard.querySelectorAll('details')].map(el => el.open) : [];
+    const expanded = refresh ? [...(discard.querySelectorAll?.('details') || [])].map(el => el.open) : [];
     $('choiceTitle').textContent = t(c.title);
     box.innerHTML = c.ids.map((id, i) => {
       // A curse, a face-down card or a way out: described by the offer itself.
@@ -480,16 +480,16 @@ export class Hud {
       const detail = e.target.closest('details');
       detail.open = false; detail.querySelector('summary')?.focus();
     };
-    for (const button of discard.querySelectorAll('[data-part]')) {
+    for (const button of discard.querySelectorAll?.('[data-part]') || []) {
       bindChoiceActivation(button, () => {
         if (raid.choice === c && discardDraft(raid, button.dataset.part)) this.openChoice();
       });
     }
     for (const el of box.children) bindChoiceActivation(el, () => { if (raid.choice === c) this.pickCard(Number(el.dataset.i)); });
     $('choiceHint').textContent = this.touchMode?t(K.choiceTouch):t('Use a number to focus a card, arrows to navigate, and Enter to select.');
-    showUiPanel(panel, true, 'reward', { accents: box.querySelectorAll('.g:not(:empty), .card > .art') });
+    showUiPanel(panel, true, 'reward', { accents: box.querySelectorAll?.('.g:not(:empty), .card > .art') || [] });
     if (refresh) {
-      [...discard.querySelectorAll('details')].forEach((el, i) => { el.open = !!expanded[i]; });
+      [...(discard.querySelectorAll?.('details') || [])].forEach((el, i) => { el.open = !!expanded[i]; });
       controls()[focusIndex]?.focus({ preventScroll: true });
     } else this.focusChoice(0);
   }
@@ -896,7 +896,7 @@ export class Hud {
       if (this.mapOpen) this.minimap.drawFull(this.big, 640, raid);
     }
 
-    this.drawOverlay(raid, scene, input, signalFx);
+    this.drawOverlay(raid, scene, dt, input, signalFx);
   }
 
   // ---- the Margin Clerk's counter (sim/clerk.js) ----
@@ -1115,7 +1115,7 @@ export class Hud {
   }
 
   // ---- world-space overlay: bars, awareness arcs, numbers, reticle ----
-  drawOverlay(raid, scene, input, signalFx) {
+  drawOverlay(raid, scene, dt, input, signalFx) {
     const cv = this.overlay, dpr = Math.min(window.devicePixelRatio || 1, 2);
     const W = cv.clientWidth, H = cv.clientHeight;
     if (cv.width !== Math.floor(W * dpr) || cv.height !== Math.floor(H * dpr)) { cv.width = Math.floor(W * dpr); cv.height = Math.floor(H * dpr); }
@@ -1268,7 +1268,7 @@ export class Hud {
       const n = this.nums[i];
       n.t += dt;
       const life = n.text ? (n.sub ? 1.2 : 0.8) : 0.75;
-      if (n.t > life) { this.nums.splice(i, 1); continue; }
+      if (n.t >= life) { this.nums.splice(i, 1); continue; }
       const rise = still ? 0 : Math.min(n.t / 0.2, 1) * 0.5;
       if (!scene.toScreen(n.x, n.h + rise + scene.gy(n.x, n.z), n.z, W, H, s)) continue;
       g.globalAlpha = readoutAlpha(n.t, life);
@@ -1292,7 +1292,10 @@ export class Hud {
     const toDir = (dx, dz) => [dx * cy + dz * sy, -(dx * sy - dz * cy)];
 
     // Expire bearings even when the camera cannot project the operator.
-    while (this.arcs.length && now - this.arcs[0].at >= 900) this.arcs.shift();
+    for (let i = this.arcs.length - 1; i >= 0; i--) {
+      this.arcs[i].t += dt;
+      if (this.arcs[i].t >= 0.9) this.arcs.splice(i, 1);
+    }
     // Damage direction ring around the operator.
     if (scene.toScreen(p.x, 1.2 + (p.fy || 0), p.z, W, H, s)) {
       const cx = cam.shoulder ? W / 2 : s[0], cyy = cam.shoulder ? H / 2 : s[1];
@@ -1425,7 +1428,7 @@ export class Hud {
       const col = CLASSES[p.classId].css;
       if (cam.shoulder) {
         // Crosshair: four ticks that open with spread, a centre dot, and the class resource.
-        const gap = 5 + spread * 9 + (p.moving ? 3 : 0), len = 8;
+        const gap = 5 + this.spread * 9 + (p.moving ? 3 : 0), len = 8;
         for (const pass of [0, 1]) {
           g.strokeStyle = pass ? '#fff' : 'rgba(0,0,0,0.7)'; g.lineWidth = pass ? 2 : 4.5; g.lineCap = 'round';
           g.beginPath();
