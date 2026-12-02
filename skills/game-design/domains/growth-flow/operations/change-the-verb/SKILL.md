@@ -19,6 +19,6 @@ Study trail: GameForge game-designer; gd-pacing-progression; src/sim/tutorial.js
 
 | Copy a case | Why this fixture? |
 |---|---|
-| [Second Skin: capped award](cases/second-skin.md) | Paid combat upgrade reaches a clamp one rank before the displayed increase. |
+| [Second Skin: capped award](cases/second-skin.md) | Compare the old clamp with a hit between two delivered grants on the sibling fix. |
 | [Rifleman: side versus lane](cases/rifleman.md) | A working allocation whose benefit disappears if the dummy is placed in the wrong spot. |
-| [Barracks: two retired branches](cases/retired-branches.md) | Separates an empty section from a point a player can actually spend. |
+| [Barracks: two retired branches](cases/retired-branches.md) | Separate zero targets from a lost point; keep a populated neighbor when checking Base kit. |

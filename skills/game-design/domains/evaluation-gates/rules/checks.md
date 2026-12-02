@@ -8,6 +8,8 @@
 
 Apply these rules:
 
+- [Measure the event](../operations/measure/SKILL.md) → [derive recovery from actual expiry](../operations/measure/cases/01-range-rhythm.md)
+- [Project a named task](../operations/project/SKILL.md) → [compare the baseline with the declared bands](../operations/project/cases/01-flat-drill.md)
 - [Decide pass, fail, pending or waiver against a frozen artifact](../operations/review-evidence/SKILL.md) → [case shelf](../operations/review-evidence/cases/worked.md)
 
 ## Measurement before interpretation
@@ -26,4 +28,4 @@ Use the [persona table](personas.md) and sealed observations. Keep native units;
 
 Hand a frozen candidate and original criteria to a separate reviewer/pass. The reviewer reads raw evidence or reruns probes before reading proposed dispositions, attacks an inverse case, and records a separate ledger: `finding ID | build | severity | claim + scope | observed vs limit | evidence path/selector/conditions | grade | disposition | next trigger`. Distinguish reviewer identity from a human evidence grade. A second agent is a separate pass, not a human participant.
 
-An unsatisfied blocking finding is **BLOCKED** (open failure); never label it PASS. If fixed, retain the baseline failure and identify a separate candidate verification that can pass on new evidence. **WAIVED** accepts a named exception only within recorded scope: give reason, remaining risk, authority under which deferral is permitted, owner and revisit trigger. If the condition is non-waivable or no authority exists, leave it open. A waiver is never a successful measurement. Substantiate exclusion separately; “not in this surface” is not a positive finding. Check dependent evidence whenever inputs or the build change.
+An unsatisfied blocking finding is **BLOCKED** (open failure); never label it PASS. If fixed, retain the baseline failure and identify a separate candidate verification that can pass on new evidence. **WAIVED** accepts a named exception only within recorded scope: give reason, remaining risk, authority under which deferral is permitted, owner and revisit trigger. If the condition is non-waivable or no authority exists, leave it open. A waiver is never a successful measurement. Substantiate exclusion separately; “not in this surface” is not a positive finding. Match the revision, mode and consumer to the claim. Preserve a passing component check alongside a failing integration; neither can stand in for the other. Try [adjudicating a mixed renderer receipt](../operations/review-evidence/cases/witness-scope.md).

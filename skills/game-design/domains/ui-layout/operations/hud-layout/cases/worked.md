@@ -53,6 +53,8 @@ The medkit's next dose is another example of compressing by decision: the narrow
 
 ## 5. Mainline: one lesson during the quiet window
 
+This is the layout package’s legacy event lesson. Use case 9 below for the public Spindle Ward chapter on the later content-fix tree.
+
 **Trigger:** first deployment teaches the street contact and marked terminal. `src/ui/mode-panels.js` has both a field rendering and a pause brief; the same explanation need not occupy both. The failure is two or more competing reading tasks while steering.
 
 | IA class | Information in Experience |
@@ -114,3 +116,11 @@ The medkit's next dose is another example of compressing by decision: the narrow
 **Check:** use e.g. 390×844 and 844×390 CSS px, touch enabled, 100% and 150% game scale. Report actual bounds, overlapping hit rectangles and center intersection. At 844×390 the center box starts at (281⅓,130) and ends at (562⅔,260); a stick wholly below y=260 cannot invade it. An invisible full-width touch-controls wrapper should not count, but each visible button does. Simulated screenshots establish geometry only; finger reach and grip comfort need people.
 
 **What practice changed.** A settled raid at the common phone sizes fit while the *same UI* could exceed the budget on a 568×320 landscape viewport with a populated meter, a live job deadline, open links and urgent pressure. Add a 320/568 rotation pair, three scale settings (75%, 100%, 150%), actual meter rows and two simultaneous clocks. Pairwise intersection of different slots is a separate metric from center intersection. Clip scroll content to its visible viewport, inspect each overlapping interactive target using hit testing, and distinguish an invisible wrapper from a target that actually steals a touch.
+
+## 9. Spindle Ward: budget the real task and the populated meter
+
+**Trigger:** “Mainline fits” relied on the old terminal lesson. On X-CONTENT-FIX-1 `083817f70744e5b8d34f16759d98f53f31096777`, assert a live `raid.chapter` and task number before measuring. At T2 show the current carrier decision on the field; open Pause and Map and verify both costs (Well: +15 s and two scouts; Arcade: no scouts and stairs). At T5 compare `9 s` to claim with `Replacement in 4 s`: showing a bare countdown for both would invite a claim before a replacement exists. `test/chapter-field.test.js` exercises those actual readers. The [quest owner](../../../../narrative-causality/operations/quest-consequences/cases/two-histories.md) checks what the handset does, separately from whether the terms are visible.
+
+**Try to break the geometry claim.** From that tip use `skills/game-design/practice/x-content-fix-1/meter-first-port.json`. Take the 390×844 and 320×568 *explore* rows with meter on at 150%. Both fit below 25% and clear the middle third. Against the wider stress box compare the meter's right edge to `0.3 × width`: 118.6875 − 117 = **1.6875 px** and 97 − 96 = **1 px** intrusion. A passing area percentage cannot erase either collision. Keep the two mask verdicts separate.
+
+**Decide.** From the content-fix checkout run `node tools/content-review/check-layout.mjs` over the stored rectangles: 36 settled (3.09–19.68%), 21 populated stress (5.39–24.48%), 18 additional high-scale rows (7.62–19.51%). Both centers clear on all 75; target centers hit in the recorded fixtures. These E2 results belong to the integrated content-fix revision. They do not upgrade the layout-only tree's central-third receipt to a 40% result or settle its E3/physical waiver.

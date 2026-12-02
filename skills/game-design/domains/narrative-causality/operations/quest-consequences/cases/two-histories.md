@@ -11,6 +11,8 @@ At T2 choose Pilot Well in one seed-matched run and Vane Arcade in the other. Ke
 | Pilot Well | Well drop, +15 s on top of its route-based initial claim window, two advance scouts | Powered direct car to floor 20 |
 | Vane Arcade | Arcade drop, no extra margin and no advance scouts | Ascend by the twenty storeys of stairs |
 
+Trace the two saved facts, not just the lane label: T5 reads `facts.carrier` for the crate and writes `facts.supply` on a successful claim; T6 reads `facts.supply` for the actual car. Seeing pilot instructions or the correct crate marker is not evidence that Use wrote the handset. These readers in `src/sim/chapter-{streets,siege}.js` are unchanged on the later content-fix revision `083817f70744e5b8d34f16759d98f53f31096777` (its `handoff/content-fix/chapter-replay.json` records both lanes).
+
 The source replay accepted only the correct site on both histories. It displayed 90 s at (35,376) and 72 s at (91,377) in its fixture; **the 18 s difference is not a universal margin**. Source computes a base from route length. The siege test also checks the plate on both branches and walks the Arcade stairs. Both reach the same defense, street nest and ending. Two markers backed by one usable crate or two identical call plates would falsify the readback.
 
 ## B2. The non-default lane after interruption

@@ -13,6 +13,6 @@ Fail a promised strategic exploration choice if changing the chosen route or opt
 
 | Copy a case | Distinguishing observation |
 |---|---|
-| [Wager: three covers](cases/wager.md) | One paid decision; zero demonstrated strategic distinctions across the reveal buttons. |
+| [Wager: three covers vs one reveal](cases/wager.md) | Legacy fixed-roll control, then a sibling where miss history changes the publicly offered terms. |
 | [Static Shrine: stay or pass](cases/static-shrine.md) | Exposure is charged in the world, not only in a prompt. |
 | [Recognition: a later read](cases/recognition.md) | The next lesson changes its guidance even though the current one is complete either way. |

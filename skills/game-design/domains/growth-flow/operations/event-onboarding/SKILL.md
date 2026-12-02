@@ -13,7 +13,7 @@ Read the [upstream skill](https://github.com/rondorkerin/gamestack/blob/0419358d
 
 Ported from the locally authored t325u brief; reading links point to the original pinned sources.
 
-Teach one verb under low pressure; remove the marker and vary one surface detail. Count who had a real opportunity, whether a hint intervened, and which action showed recognition.
+Teach one verb under low pressure; remove the marker and vary one surface detail. Use [the assisted-siren control](cases/worked.md#4-a-green-recognition-test-that-rewards-a-supplied-answer) when a stage calls itself independent: distinguish a prior invitation, a supplied location and an absent second opportunity. Count who had a real opportunity, whether a hint intervened, and which action showed recognition.
 
 Study trail: t325u event-onboarding; src/sim/mainline-track.js and tutorial.js; GameForge playtest. See [source decisions](../../../../provenance/SOURCES.md).
 

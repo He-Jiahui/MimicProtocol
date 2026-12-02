@@ -17,4 +17,4 @@ Identify the actual play mode behind the design label, draw persistent cluster r
 
 Study trail: t325u hud-layout; awesome UI, Studios UX, agentic readability; W3C target-size example; REPORT-X-METER-1c.md. See [source decisions](../../../../provenance/SOURCES.md).
 
-Retrieve the [field cases](cases/worked.md): distinguish a budget sketch from the package fixtures for exploration deadlines, a lesson handoff, range retry/configure, enabled meter or touch rotation. Switch to [layout-sheet](../layout-sheet/SKILL.md) once the player opens a map, bag, reader or offer.
+Retrieve the [field cases](cases/worked.md): distinguish a budget sketch from the package fixtures for exploration deadlines, a lesson handoff, range retry/configure, enabled meter or touch rotation. For Spindle Ward, compare the [actual task and both mask widths](cases/worked.md#9-spindle-ward-budget-the-real-task-and-the-populated-meter) on the later integrated source. Switch to [layout-sheet](../layout-sheet/SKILL.md) once the player opens a map, bag, reader or offer.

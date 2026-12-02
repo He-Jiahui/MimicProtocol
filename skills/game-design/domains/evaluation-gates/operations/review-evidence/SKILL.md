@@ -20,6 +20,7 @@ Start with the frozen evidence and criteria, not the author's proposed verdict. 
 | Would a perfectly flat drill pass, and would the profile identify who loses? | [Blocking flat zone](cases/01-blocking-flat-zone.md) |
 | Is there a reason to defer human confirmation without marking it green? | [Explicit local-only waiver](cases/02-waiver.md) |
 | Does a node change a live result? Does exploration impose a real price? | [Growth and exploration inverses](cases/03-growth-and-exploration.md) |
+| Would a passing component check clear a failing full run? | [Three claims against one renderer receipt](cases/witness-scope.md) |
 | Is feedback proportionate and does it settle? | [Importance ladder and return to rest](cases/04-importance-and-rest.md) |
 
 On other surfaces also ask whether the quest has a landing consequence and whether inactive channels incorrectly persist across a mode boundary. For the former, perform the same action twice and compare accessible exits or profile flags, not marker labels. For the latter, resolve an event while its radio line is queued and check that delayed delivery cannot resurrect the instruction. If a family lacks an exercised producer or consumer here, identify it as outside scope or uncovered and give the owning case; do not manufacture a PASS.

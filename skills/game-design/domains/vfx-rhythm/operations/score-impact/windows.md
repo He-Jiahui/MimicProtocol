@@ -2,7 +2,7 @@
 
 Use this sheet with [score-impact](SKILL.md) and the [worked examples](cases/worked.md). The values are **editor durations**, not damage delays. For a row `w / h / d`, read Anticipation `[0,w)`, Impact `[w,w+h)`, Dissipation `[w+h,w+h+d)`. Piercing Line's live pickup and committed warning exceptions are in the examples. At 120 Hz preserve wall time, not the count of display refreshes.
 
-Source: X-VFX-TL-1 `28592f16057c935b27377ac679c860d643695e1a`, `src/vfx/{library,score,edits}.js`. The two inventories in the Mini prologue handoff `REPORT-X-VFX-TL-1.md` (SHA-256 `6fd3c4c5dca2b1b3621b1924d43fe74e94b649fb01bb6849cec292aaf457471f`) supply the matching row names, body and sound. These 92 rows are instances of A/B. At this pin the committed override list is empty. They do not establish that 92 distinct sheets were hand-authored or that 92 attacks were played live.
+Source: X-VFX-TL-1 `28592f16057c935b27377ac679c860d643695e1a`, `src/vfx/{library,score,edits}.js`. The two inventories in the Mini prologue handoff `REPORT-X-VFX-TL-1.md` (SHA-256 `6fd3c4c5dca2b1b3621b1924d43fe74e94b649fb01bb6849cec292aaf457471f`) supply the matching row names, body and sound. These 92 rows are instances of A/B. At this pin the committed override list is empty. They do not establish that 92 distinct sheets were hand-authored or that 92 attacks were played live. For timing on the later X-VFX-SHEETS-1 pin, start with [the repeated muzzle, finisher, placement and emitter cases](cases/sheets-1.md); do not apply this TL lookup to that revision.
 
 ## Template A: 24 kit actions and one Blade finisher
 

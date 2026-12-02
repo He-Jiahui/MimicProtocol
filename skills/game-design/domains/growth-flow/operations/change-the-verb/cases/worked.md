@@ -12,7 +12,7 @@ Study trail: GameForge game-designer; gd-pacing-progression; src/sim/tutorial.js
 
 **Work it.** Trace input, cell count and eligible next action at t0, immediately after spend and after cooldown. Keep target HP high so death cannot end the comparison. Then ask a player to choose without a prompt.
 
-**Decide.** Spend path makes one immediate extra Line possible; saving path retains a cell for the ultimate. A damage increase with identical available actions would not illustrate this theory. Whether the choice is legible needs player evidence.
+**Decide.** Spend path makes one immediate extra Line possible; saving path retains a cell for the ultimate. A damage increase with identical available actions would not illustrate this theory. Whether the choice is legible needs player evidence. The later, runnable control at X-CONTENT-FIX-1 `083817f7:test/content-transfer.test.js` also checks the Annex A5 reader: after one coached cell shot, either another cell shot or Barrage with `channel.cells=1` qualifies. A free Line and empty Barrage do not. A green combat verb test alone would miss a lesson that still demands one specific spender.
 
 ## 2. Pair prepared vs fused
 

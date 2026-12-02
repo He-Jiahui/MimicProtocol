@@ -20,12 +20,12 @@ Study trail: t325u practice-range; src/sim/practice.js and test/practice.test.js
 
 **Work it.** Within the range, compare retained picks against the chosen session contract (current rebuild restores session items and links). On exit discard session ownership. Record any unrelated settings save separately by origin.
 
-**Decide.** Expect zero range-originated profile writes at every boundary, identical campaign rewards, no practice picks in the real raid. A temporary write followed by cleanup is a Blocking failure even if end-state hashes match.
+**Decide.** Expect zero range-originated profile writes at every boundary, identical campaign rewards, no practice picks in the real raid. A temporary write followed by cleanup is a Blocking failure even if end-state hashes match. For a measured positive control, inspect X-CONTENT-FIX-1 `083817f7:handoff/content-fix/range-isolation.json`: reload before confirming Reset; 2 picks survive death and refresh, 0 enter fresh practice or a real raid. Range writes = 0; the subsequent real departure produces 4 writes, showing the observer was live.
 
 ## 3. Auto vs immortal
 
 **Set up.** Configure two level-2 dummies (160 HP each), strength 2, auto refresh, counter on, moving off. With mortal on, finish both and count replacement groups. Retest changing only mortal=false.
 
-**Work it.** Mark the last kill and next tick; auto refresh operates on an empty group. Keep one alive in a third trial. Observe counter timing independently (initial eligibility at 2 s; spacing 3 s when conditions permit).
+**Work it.** Mark the last kill and next tick; auto refresh operates on an empty group. Keep one alive in a third trial. Observe counter timing independently. At catalog start `d2685cd0` eligibility starts at 2 s and the checks recur every 3 s. X-EVAL-1 `fd454b60` uses alternating 2/4 s onset gaps when the target stays in sight; [measure actual warning expiry](../../../../evaluation-gates/operations/measure/cases/01-range-rhythm.md). A cadence change cannot establish that mortality or refresh works.
 
 **Decide.** One replacement group after clearing both; zero after merely damaging immortal targets or retaining one survivor. Do not mislabel immortal HP restoration as effective outgoing damage.
