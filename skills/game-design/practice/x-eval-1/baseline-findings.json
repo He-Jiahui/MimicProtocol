@@ -1,0 +1,155 @@
+[
+  {
+    "id": "R-RHYTHM",
+    "severity": "blocking",
+    "status": "BLOCKED",
+    "grade": "E2",
+    "claim": "metric",
+    "observation": "Three-target cue gaps 3/3/3/3/3 s, post-impact rests 2/2/2/2/2 s; require alternating 2/4 and 1/3 at normal warning.",
+    "evidence": [
+      {
+        "kind": "measurement",
+        "ref": "oracle.low.cues+impacts"
+      },
+      {
+        "kind": "measurement",
+        "ref": "sheet.trace"
+      }
+    ]
+  },
+  {
+    "id": "R-RATE",
+    "severity": "advisory",
+    "status": "PASS",
+    "grade": "E2",
+    "claim": "metric",
+    "observation": "First cue 2 s; 18 s observed 6 cues; main sheet 9 cues, 9 expiries in [0,28) s and mean gap 3 s.",
+    "evidence": [
+      {
+        "kind": "measurement",
+        "ref": "oracle.low.cues"
+      },
+      {
+        "kind": "measurement",
+        "ref": "sheet.trace.cueTimesS+expiryTimesS"
+      }
+    ]
+  },
+  {
+    "id": "R-SIGNALS",
+    "severity": "advisory",
+    "status": "PASS",
+    "grade": "E2",
+    "claim": "metric",
+    "observation": "Paired warning events 9/9; misplaced/redundant rings 0; 6 actual impacts. Telegraph lifetimes: 1/1.35/1.8 s.",
+    "evidence": [
+      {
+        "kind": "measurement",
+        "ref": "oracle.low"
+      },
+      {
+        "kind": "measurement",
+        "ref": "sheet.controls.warningDurationsS+warningMaxConcurrent"
+      },
+      {
+        "kind": "measurement",
+        "ref": "sheet.pairedCues+dangerEvents"
+      }
+    ]
+  },
+  {
+    "id": "R-REST",
+    "severity": "advisory",
+    "status": "PASS",
+    "grade": "E2",
+    "claim": "metric",
+    "observation": "After counterfire disabled and 1.5 s grace, sampled residual alert/impact/ring/hold frames: 0/0/0; low/high hit counts 6/1. No pixel/audio-tail measurement.",
+    "evidence": [
+      {
+        "kind": "measurement",
+        "ref": "oracle.low+high+off.signalsAfterDrain"
+      },
+      {
+        "kind": "measurement",
+        "ref": "oracle.low+high.hits"
+      }
+    ]
+  },
+  {
+    "id": "R-IMPORTANCE",
+    "severity": "advisory",
+    "status": "PASS",
+    "grade": "E2",
+    "claim": "metric",
+    "observation": "Strength 1/5 hit 8/40 HP; actual HitStop requests 0/0.05 s. Equal blast radius warning need not amplify; landed consequence distinguishes the heavy hit.",
+    "evidence": [
+      {
+        "kind": "measurement",
+        "ref": "oracle.low.hits[0]"
+      },
+      {
+        "kind": "measurement",
+        "ref": "oracle.high.hits[0]"
+      }
+    ]
+  },
+  {
+    "id": "R-CHOICE",
+    "severity": "advisory",
+    "status": "PASS",
+    "grade": "E2",
+    "claim": "metric",
+    "observation": "Passive three-target control cues/impacts/hits: 0/0/0; active hits: 6. Matched one-target runs retain 1/1 live targets; sight blocked until 7 s, restored cues 8/11 s (no backlog).",
+    "evidence": [
+      {
+        "kind": "measurement",
+        "ref": "oracle.off+low.hits"
+      },
+      {
+        "kind": "measurement",
+        "ref": "sheet.controls"
+      }
+    ]
+  },
+  {
+    "id": "R-MODELS",
+    "severity": "blocking",
+    "status": "BLOCKED",
+    "grade": "E2",
+    "claim": "hypothesis",
+    "observation": "Signed deviations: Mara -0.8 s; Ivo 0.6 s; Tess 0 %; Ren 0 cues. Hypotheses only. Require all four in band and distances to agree with observations.",
+    "evidence": [
+      {
+        "kind": "simulation",
+        "ref": "personas[*]"
+      },
+      {
+        "kind": "simulation",
+        "ref": "oracle.low.cues+impacts"
+      },
+      {
+        "kind": "simulation",
+        "ref": "sheet.trace+controls+pairedCues+dangerEvents"
+      }
+    ]
+  },
+  {
+    "id": "R-HUMAN",
+    "severity": "advisory",
+    "status": "WAIVED",
+    "claim": "human",
+    "grade": "E0",
+    "observation": "Device readability, actual dodging and enjoyment have no recorded human observation in this review.",
+    "evidence": [
+      {
+        "kind": "gap",
+        "ref": "Review session ledger: 0 human sessions"
+      }
+    ],
+    "waiver": {
+      "reason": "John t445u permits simulation-only package review; no participant session was available.",
+      "impact": "No evidence of real-player comfort or skill transfer; mechanical acceptance only.",
+      "reopen": "Owner: next human playtest lead. Record named touch, controller/muted and keyboard trials before making a player-facing effectiveness claim."
+    }
+  }
+]
