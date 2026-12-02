@@ -6,4 +6,4 @@
 4. **Validate.** Measure the whole named surface in Layer 1 (including disabled/absent inputs); only then score 3–5 named models in Layer 2. Keep a failing baseline eligible for diagnostic projection, never for acceptance. Hand a frozen result, scenario and source paths to a separate reviewer. They must measure or inspect the consumer, challenge a control, check all four cross-domain questions, and grade each finding. Do not ask Design to choose the disposition of its own patch.
 5. **File.** Preserve the losing finding with its receipt. A repair receives a new result; the baseline never turns green. A remaining exemption says WAIVED, gives the reason, residual impact and reopen condition. Add the new counterexample, setup and observable to the nearest operating leaf; do not turn a local tolerance into a universal rule.
 
-[Copy an operation](../operations/freeze-and-review/cases/range.md) · [review scope and grades](../../domains/evaluation-gates/SKILL.md)
+[Copy an operation](../operations/diagnose-and-file/cases/range-review.md) · [review scope and grades](../../domains/evaluation-gates/SKILL.md)

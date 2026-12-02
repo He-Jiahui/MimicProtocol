@@ -1,49 +1,74 @@
-import { observeRange } from './review-oracle.mjs';
+import { verifiedSheetId } from './range-sheet.mjs';
 
-export const REQUIRED_FINDINGS = Object.freeze(['R-RHYTHM', 'R-RATE', 'R-SIGNALS', 'R-REST', 'R-IMPORTANCE', 'R-CHOICE', 'R-MODELS', 'R-HUMAN']);
-const same = (left, right) => JSON.stringify(left) === JSON.stringify(right);
-// The third argument is only for replay of a retained observation (e.g. the launch tip).
-// Without it, Review starts its own live raid. It never imports the cadence algorithm or
-// the generator's metric/persona functions and does not trust their PASS flags.
-export function evaluatePractice(sheet, personas, oracle = observeRange()) {
-  const {low, high, off} = oracle, {trace, controls} = sheet;
-  const gaps = low.cues.slice(1).map((cue, i) => cue - low.cues[i]);
-  const rests = low.cues.slice(1).map((cue, i) => cue - low.impacts[i]?.at);
+export const REQUIRED_FINDINGS = Object.freeze(['R-RHYTHM','R-RATE','R-SIGNALS','R-REST','R-IMPORTANCE','R-CHOICE','R-DODGE','R-MODELS','R-HUMAN','T-GROWTH','T-EXPLORATION']);
+export const EXEMPTIONS = Object.freeze({'R-HUMAN': {claim: 'human', scope: 'Local X-REV-EVAL-1 implementation handoff only', authority: 'John t445u as retained in t457u'}});
+const same = (a,b) => JSON.stringify(a) === JSON.stringify(b);
+const gaps = times => times.slice(1).map((t,i) => t - times[i]);
+const alternating = (xs,a,b) => xs.length > 1 && xs.every((v,i) => v === (i % 2 ? b : a));
+const evidenceAt = (kind, refs) => refs.map(ref => ({kind, ref}));
+
+// Raw observations only. This pass does not call the scheduler, sampler or projection.
+export function evaluatePractice({sheet, personas, oracle, transfers, humanSessions}) {
+  const id = verifiedSheetId(sheet);
+  const {trace, controls} = sheet, {cueTimesS: cues, expiryTimesS: expires} = trace;
+  const {low, high, off, sidestep} = oracle;
+  const primaryGaps = gaps(cues), primaryRests = cues.slice(1).map((t,i) => t - expires[i]);
+  const oracleGaps = gaps(low.cues), rests = low.cues.slice(1).map((t,i) => t - low.impacts[i]?.at);
   const results = [];
   function check(id, ok, observation, refs, kind = 'measurement') {
-    results.push({id, severity: ok ? 'advisory' : 'blocking', status: ok ? 'PASS' : 'BLOCKED',
-      grade: 'E2', claim: kind === 'simulation' ? 'hypothesis' : 'metric', observation,
-      evidence: refs.map(ref => ({kind, ref}))});
+    results.push({id, severity: ok ? 'advisory' : 'blocking', status: ok ? 'PASS' : 'FAIL', grade:'E2',
+      claim: kind === 'simulation' ? 'hypothesis' : 'metric', observation, evidence: evidenceAt(kind, refs)});
   }
-  // Check every complete pair: two isolated extremes can make a global spread look healthy.
-  const alternating = (xs, a, b) => xs.length > 1 && xs.every((v, i) => v === (i % 2 ? b : a));
-  check('R-RHYTHM', alternating(gaps, 2, 4) && alternating(rests, 1, 3) &&
-    alternating(trace.cueGapsS, 2, 4) && alternating(trace.postExpiryRestsS, 1, 3) && sheet.gapSpreadS === 2 && sheet.shortestGapS === 2 && sheet.shortestRestS === 1 && sheet.longestRestS === 3,
-    `Three-target cue gaps ${gaps.join('/')} s, post-impact rests ${rests.join('/')} s; require alternating 2/4 and 1/3 at normal warning.`, ['oracle.low.cues+impacts', 'sheet.trace']);
-  check('R-RATE', low.cues[0] === 2 && low.cues.length === 6 &&
-    same(trace.cueTimesS.slice(0, 6), low.cues) && trace.cueTimesS.length === 9 && trace.expiryTimesS.length === 9 && trace.expiryTimesS.every((t,i) => t - trace.cueTimesS[i] === 1) && sheet.firstCueS === 2 && sheet.meanGapS === 3 && sheet.cueCount === 9 && sheet.expiryCount === 9,
-    `First cue ${low.cues[0]} s; 18 s observed ${low.cues.length} cues; main sheet ${sheet.cueCount} cues, ${sheet.expiryCount} expiries in [0,28) s and mean gap ${sheet.meanGapS} s.`, ['oracle.low.cues', 'sheet.trace.cueTimesS+expiryTimesS']);
-  check('R-SIGNALS', low.badCues === 0 && low.peakRings === 1 && low.impacts.length === 6 &&
-    low.impacts.every((impact, i) => impact.at - low.cues[i] === 1) && sheet.maxConcurrent === 1 && sheet.audibleCues === 9 && sheet.visualCuePct === 100 && sheet.pairedCues === 9 && sheet.dangerEvents === 9 &&
-    same(controls.warningDurationsS, [[1], [1.35], [1.8]]) && same(controls.warningMaxConcurrent, [1,1,1]),
-    `Paired warning events ${sheet.pairedCues}/${sheet.dangerEvents}; misplaced/redundant rings ${low.badCues}; ${low.impacts.length} actual impacts. Telegraph lifetimes: ${controls.warningDurationsS.join('/')} s.`, ['oracle.low', 'sheet.controls.warningDurationsS+warningMaxConcurrent', 'sheet.pairedCues+dangerEvents']);
-  check('R-REST', [low, high, off].every(run => run.signalsAfterDrain === 0) && low.hits.length === 6 && high.hits.length === 1,
-    `After counterfire disabled and 1.5 s grace, sampled residual alert/impact/ring/hold frames: ${[low,high,off].map(run=>run.signalsAfterDrain).join('/')}; low/high hit counts ${low.hits.length}/${high.hits.length}. No pixel/audio-tail measurement.`, ['oracle.low+high+off.signalsAfterDrain', 'oracle.low+high.hits']);
+  function missing(id, observation, ref) {
+    results.push({id, severity:'blocking', status:'PENDING', grade:'E0', claim:'metric', observation, evidence:evidenceAt('gap',[ref])});
+  }
+  check('R-RHYTHM', alternating(oracleGaps,2,4) && alternating(rests,1,3) && alternating(primaryGaps,2,4) && alternating(primaryRests,1,3) &&
+    same(trace.cueGapsS,primaryGaps) && same(trace.postExpiryRestsS,primaryRests) && sheet.gapSpreadS === 2 && sheet.shortestGapS === 2 && sheet.shortestRestS === 1 && sheet.longestRestS === 3,
+    `One-target gaps ${primaryGaps} s, post-expiry rests ${primaryRests} s; three-target gaps ${oracleGaps} s and post-blast rests ${rests} s. Require 2/4 and 1/3 throughout.`, ['/sheet/trace','/oracle/low/cues','/oracle/low/impacts']);
+  const mean = primaryGaps.reduce((a,b) => a+b,0) / primaryGaps.length;
+  check('R-RATE', oracle.tickSeconds === 1/32 && low.cues[0] === 2 && low.cues.length === 6 && same(cues.slice(0,6),low.cues) &&
+    cues.length === 9 && expires.length === 9 && expires.every((t,i) => t-cues[i] === 1 && t < 28) &&
+    mean === 3 && sheet.firstCueS === cues[0] && sheet.meanGapS === mean && sheet.cueCount === cues.length && sheet.expiryCount === expires.length,
+    `First cue ${cues[0]} s, ${low.cues.length} cues in independent 18 s window, ${cues.length}/${expires.length} onsets/expiries before 28 s; mean ${mean} s.`, ['/oracle/tickSeconds','/oracle/low/cues','/sheet/trace']);
+  if (trace.signalFrames && trace.rings) {
+    const pairs = trace.signalFrames.every((f,i) => f.at === cues[i] && f.sounds.length === 1 && same(f.sounds[0],f.source) && f.ringStarts.length === 1 &&
+      same([f.ringStarts[0].x,f.ringStarts[0].z],f.target) && f.ringStarts[0].id === trace.rings[i]?.id && trace.rings[i]?.onsetS === cues[i] && trace.rings[i]?.expiryS === expires[i]);
+    check('R-SIGNALS', pairs && trace.signalFrames.length === 9 && trace.rings.length === 9 && new Set(trace.rings.map(r=>r.id)).size === 9 &&
+      [low,high,off].every(r=>r.badCues === 0) && low.peakRings === 1 && high.peakRings === 1 && off.peakRings === 0 && low.impacts.length === 6 && low.impacts.every((e,i)=>e.at-low.cues[i] === 1) &&
+      sheet.maxConcurrent === 1 && sheet.audibleCues === 9 && sheet.visualCuePct === 100 && sheet.pairedCues === 9 && sheet.dangerEvents === 9 && same(controls.warningDurationsS,[[1],[1.35],[1.8]]) && same(controls.warningMaxConcurrent,[1,1,1]),
+      `${sheet.pairedCues}/${sheet.dangerEvents} paired; check sound at emitter and new ring at target on every frame. Warning lifetimes ${controls.warningDurationsS.join('/')} s; peak rings ${controls.warningMaxConcurrent}.`, ['/sheet/trace','/sheet/controls','/oracle/low','/oracle/high','/oracle/off']);
+  } else missing('R-SIGNALS','This archive has no per-event position and identity receipt.','/sheet/trace');
+  const activeRuns = [low,high,off];
+  check('R-REST', activeRuns.every(r => r.signalsAfterDrain === 0) && low.hits.length === 6 && high.hits.length === 1,
+    `Residual ring, sound, impact or active hold frames in final 0.5 s after 1.5 s drain: ${activeRuns.map(r=>r.signalsAfterDrain)}. Event/hold consumers only.`, ['/oracle/low','/oracle/high','/oracle/off']);
   const light = low.hits[0], heavy = high.hits[0];
-  check('R-IMPORTANCE', light?.damage === 8 && heavy?.damage === 40 && sheet.targetDamage === 8 && sheet.strongDamage === 40 && !light.heavy && heavy.heavy && light.hold === 0 && heavy.hold === 0.05,
-    `Strength 1/5 hit ${light?.damage}/${heavy?.damage} HP; actual HitStop requests ${light?.hold}/${heavy?.hold} s. Equal blast radius warning need not amplify; landed consequence distinguishes the heavy hit.`, ['oracle.low.hits[0]', 'oracle.high.hits[0]']);
+  check('R-IMPORTANCE', low.hits.length === 6 && low.hits.every((h,i)=>h.damage === 8 && h.heavy === false && h.hold === 0 && h.at === low.impacts[i]?.at) &&
+    heavy?.damage === 40 && heavy.heavy === true && heavy.hold === 0.05 && heavy.at === high.impacts[0]?.at && high.impacts.length === 1 && sheet.targetDamage === 8 && sheet.strongDamage === 40,
+    `Strength 1/5: first hit ${light?.damage}/${heavy?.damage} HP; hold ${light?.hold}/${heavy?.hold} s. Ordinary hits must remain ordinary on later impacts.`, ['/oracle/low','/oracle/high','/sheet/targetDamage','/sheet/strongDamage']);
   const restored = controls.restoredSightCueTimesS;
-  const noCatchup = controls.blockedUntilS === 7 && restored.length >= 2 && restored[0] >= 7 && restored[0] <= 9 && restored.slice(1).every((t,i) => t - restored[i] >= 2);
-  check('R-CHOICE', noCatchup && sheet.effectiveChoices === 1 && !off.cues.length && !off.impacts.length && !off.hits.length && controls.offCueCount === 0 && controls.offAudibleCues === 0 && controls.offLiveTargets === 1 && controls.onLiveTargets === 1 && low.hits.length > 0,
-    `Passive three-target control cues/impacts/hits: ${off.cues.length}/${off.impacts.length}/${off.hits.length}; active hits: ${low.hits.length}. Matched one-target runs retain ${controls.offLiveTargets}/${controls.onLiveTargets} live targets; sight blocked until 7 s, restored cues ${restored.join('/')} s (no backlog).`, ['oracle.off+low.hits', 'sheet.controls']);
-  const expected = [ ['Mara', Math.max(...rests), 2.8, null], ['Ivo', Math.min(...gaps), 1.8, 2.4], ['Tess', 100 * sheet.pairedCues / sheet.dangerEvents, 100, 100], ['Ren', trace.cueTimesS.length - controls.offCueCount, 1, null] ];
-  const valid = expected.every(([name, value, lo, hi]) => {
-    const row = personas.find(p => p.name === name);
-    const d = Number((value < lo ? value - lo : hi !== null && value > hi ? value - hi : 0).toFixed(4));
-    return row && row.grade === 'E2' && row.kind === 'hypothesis' && row.value === value && row.lower === lo && row.upper === hi && row.deviation === d && row.inBand === (d === 0);
+  check('R-CHOICE', controls.blockedUntilS === 7 && same(restored,[8,10]) && sheet.effectiveChoices === 1 && !off.cues.length && !off.impacts.length && !off.hits.length &&
+    controls.offCueCount === 0 && controls.offAudibleCues === 0 && controls.offLiveTargets === 1 && controls.onLiveTargets === 1 && low.hits.length > 0,
+    `Off/on viable targets ${controls.offLiveTargets}/${controls.onLiveTargets}; off cues/impacts/hits ${off.cues.length}/${off.impacts.length}/${off.hits.length}. Sight restored at 7 s: ${restored} s in [0,14).`, ['/sheet/controls','/oracle/off','/oracle/low/hits']);
+  if (sidestep) check('R-DODGE', same(sidestep.cues,[2]) && sidestep.badCues === 0 && same(sidestep.impacts.map(e=>e.at),[3]) && !sidestep.hits.length && low.hits[0]?.at === 3,
+    `First blast at ${sidestep.impacts[0]?.at} s; moving hits ${sidestep.hits.length}, stationary first hit at ${light?.at} s. Scripted movement, no participant.`, ['/oracle/sidestep','/oracle/low/hits']);
+  else missing('R-DODGE','Missing sidestep trial.','/oracle');
+  const expected = [['Mara',Math.max(...rests),2.8,null,'s','longestRestS'],['Ivo',Math.min(...oracleGaps),1.8,2.4,'s','shortestGapS'],
+    ['Tess',100*sheet.pairedCues/sheet.dangerEvents,100,100,'%','visualCuePct'],['Ren',cues.length-controls.offCueCount,1,null,'cues','additionalCues']];
+  const valid = expected.every(([name,value,lo,hi,unit,metric]) => {
+    const p = personas.find(r=>r.name === name);
+    const deviation = Number((value < lo ? value-lo : hi !== null && value > hi ? value-hi : 0).toFixed(4));
+    return p && p.sheetId === id && p.profile === 'range-v1' && p.metric === metric && p.unit === unit && p.deviationUnit === (unit === '%' ? 'percentage points' : unit) &&
+      p.grade === 'E2' && p.kind === 'hypothesis' && p.value === value && p.lower === lo && p.upper === hi && p.deviation === deviation && p.inBand === (deviation === 0);
   });
-  check('R-MODELS', personas.length === 4 && valid && personas.every(p => p.inBand),
-    `Signed deviations: ${personas.map(p => `${p.name} ${p.deviation} ${p.unit}`).join('; ')}. Hypotheses only. Require all four in band and distances to agree with observations.`, ['personas[*]', 'oracle.low.cues+impacts', 'sheet.trace+controls+pairedCues+dangerEvents'], 'simulation');
-  results.push({id:'R-HUMAN', severity:'advisory', status:'WAIVED', claim:'human', grade:'E0', observation:'Device readability, actual dodging and enjoyment have no recorded human observation in this review.', evidence:[{kind:'gap',ref:'Review session ledger: 0 human sessions'}], waiver:{ reason:'John t445u permits simulation-only package review; no participant session was available.', impact:'No evidence of real-player comfort or skill transfer; mechanical acceptance only.', reopen:'Owner: next human playtest lead. Record named touch, controller/muted and keyboard trials before making a player-facing effectiveness claim.' }});
+  check('R-MODELS', personas.length === 4 && valid && personas.every(p=>p.inBand), `Hypotheses: ${personas.map(p=>`${p.name} ${p.value} ${p.unit} (deviation ${p.deviation} ${p.deviationUnit})`).join('; ')}.`, ['/personas'],'simulation');
+  results.at(-1).evidence.push(...evidenceAt('measurement',['/oracle/low','/sheet/trace','/sheet/controls','/sheet/pairedCues','/sheet/dangerEvents']));
+  if (!Array.isArray(humanSessions) || humanSessions.length) throw new Error('The local E0 waiver requires an explicitly empty participant ledger. Review actual sessions separately.');
+  const {scope,authority} = EXEMPTIONS['R-HUMAN'];
+  results.push({id:'R-HUMAN',severity:'advisory',status:'WAIVED',claim:'human',grade:'E0',observation:'No participant or device trial for readability, comfort, dodging or learning.', evidence:evidenceAt('gap',['/humanSessions']), waiver:{scope,authority,owner:'Next human playtest lead',reason:'The brief permits a simulation-only local review.',impact:'No player-effectiveness claim or release exemption.',reopen:'Before claiming effectiveness, record build, input, prompts and observed actions with first-time touch, muted controller and keyboard participants.'}});
+  const {growth:g, exploration:x} = transfers;
+  check('T-GROWTH', same(g.edgeDamage,[0,46]) && same(g.axisDamage,[46,46]),
+    `Broad Aperture vs legal prerequisite alone: edge damage ${g.edgeDamage}, on-axis ${g.axisDamage} HP. One sampled node.`, ['/transfers/growth']);
+  check('T-EXPLORATION', x.locked === true && x.seconds[1] > x.seconds[0] && x.noise[1] > x.noise[0] && x.awareDuring > x.awareBefore && x.inProgress && x.opened && !!x.prizeBeforeReopen && x.prizeBeforeReopen === x.prizeAfterReopen && x.searchCount === 1,
+    `Transit case unlocked/locked ${x.seconds} s, noise ${x.noise}; 23-unit listener awareness ${x.awareBefore}→${x.awareDuring} before opening. Search count after reopen ${x.searchCount}. One detour.`, ['/transfers/exploration']);
   return results;
 }

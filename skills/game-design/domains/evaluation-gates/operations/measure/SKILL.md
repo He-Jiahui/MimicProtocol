@@ -1,3 +1,8 @@
+---
+name: measure
+description: Seal a comparable hard-metric sheet before projecting a task.
+---
+
 # Capture layer 1
 
 Assign a sheet ID, source revision, deterministic setup, observation interval and sampling rate. For each row specify event × channel × importance, raw samples with units, extraction formula, limit and comparator. Run a positive and an inverse condition. Link the actual output before computing a persona distance. If repeated samples are identical, do not mistake sample count for independent players. When an input, consumer or time unit changes, make a new sheet.

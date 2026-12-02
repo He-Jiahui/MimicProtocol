@@ -1,22 +1,47 @@
-// Local task models. Keep these in sync with the domain's versioned persona cards.
-// The bounds are design hypotheses; an E2 distance is not a participant response.
+// Local task models. The bounds are design hypotheses; E2 supports the arithmetic only.
+import { verifiedSheetId } from './range-sheet.mjs';
+
 const models = [
-  ['Mara', 'Longest recovery after a resolved incoming attack', 's', 2.8, null, s => s.longestRestS],
-  ['Ivo', 'Shortest interval between incoming warnings', 's', 1.8, 2.4, s => s.shortestGapS],
-  ['Tess', 'Danger events with concurrent sound and world telegraph', '%', 100, 100, s => 100 * s.pairedCues / s.dangerEvents],
-  ['Ren', 'Additional incoming warnings with counterfire enabled', 'cues', 1, null, s => s.cueCount - s.controls.offCueCount],
+  ['Mara', 'Longest recovery after a resolved incoming attack', 'longestRestS', 's', 2.8, null,
+    'Whether a first-time touch operator can notice and use the recovery.'],
+  ['Ivo', 'Shortest interval between incoming warnings', 'shortestGapS', 's', 1.8, 2.4,
+    'Whether a keyboard/mouse operator finds the follow-up useful.'],
+  ['Tess', 'Danger events with concurrent sound and world telegraph', 'visualCuePct', '%', 100, 100,
+    'Whether the floor ring is visible to a controller player with sound muted.'],
+  ['Ren', 'Additional incoming warnings with counterfire enabled', 'additionalCues', 'cues', 1, null,
+    'Whether a keyboard explorer discovers the setting or prefers either drill.'],
 ];
 
 export function projectPersonas(sheet) {
-  if (!sheet?.scope || !sheet.trace?.cueTimesS?.length || !sheet.controls || !Number.isInteger(sheet.dangerEvents) || sheet.dangerEvents <= 0)
-    throw new Error('Layer 2 needs a populated Layer 1 sheet and at least one observed danger event.');
-  if (sheet.controls.onLiveTargets !== 1 || sheet.controls.offLiveTargets !== 1)
+  const sheetId = verifiedSheetId(sheet);
+  if (!sheet.scope || !Array.isArray(sheet.trace?.cueTimesS) || !sheet.controls)
+    throw new Error('Layer 2 needs a populated Layer 1 sheet.');
+  const count = n => Number.isSafeInteger(n) && n >= 0;
+  const {cueCount, audibleCues, pairedCues, dangerEvents, trace, controls} = sheet;
+  if (![cueCount, audibleCues, pairedCues, dangerEvents, controls.offCueCount].every(count) ||
+      pairedCues > Math.min(cueCount,audibleCues) || dangerEvents !== cueCount + audibleCues - pairedCues)
+    throw new Error('Tess needs a consistent union of observed sounds and rings with one-to-one pairing.');
+  if (controls.onLiveTargets !== 1 || controls.offLiveTargets !== 1)
     throw new Error('Ren needs matched live targets in both trials.');
-  return models.map(([name, task, unit, lower, upper, read]) => {
-    const value = read(sheet);
-    if (!Number.isFinite(value)) throw new Error(`Missing Layer 1 observation for ${name}`);
-    const raw = value < lower ? value - lower : upper !== null && value > upper ? value - upper : 0;
-    const deviation = Number(raw.toFixed(4));
-    return { name, task, kind: 'hypothesis', grade: 'E2', unit, lower, upper, value, deviation, inBand: raw === 0 };
+  const {cueTimesS, cueGapsS, postExpiryRestsS} = trace;
+  const nGaps = Math.max(0, cueCount - 1);
+  if (cueTimesS.length !== cueCount || !cueTimesS.every(Number.isFinite) || cueGapsS.length !== nGaps ||
+      postExpiryRestsS.length !== nGaps || !postExpiryRestsS.every(v => v === null || Number.isFinite(v)) ||
+      !cueGapsS.every((v,i) => Number.isFinite(v) && v === cueTimesS[i+1] - cueTimesS[i] && v > 0))
+    throw new Error('The projection needs complete, chronological recovery and onset observations.');
+  const values = { longestRestS: nGaps && !postExpiryRestsS.includes(null) ? Math.max(...postExpiryRestsS) : null,
+    shortestGapS: nGaps ? Math.min(...cueGapsS) : null,
+    visualCuePct: dangerEvents ? 100 * pairedCues / dangerEvents : null, additionalCues: cueCount - controls.offCueCount };
+  for (const key of ['longestRestS','shortestGapS','visualCuePct'])
+    if (values[key] !== sheet[key]) throw new Error(`Layer 1 summary disagrees with observations: ${key}`);
+  return models.map(([name, task, metric, unit, lower, upper, unobserved]) => {
+    const value = values[metric];
+    const raw = value === null ? null : value < lower ? value - lower : upper !== null && value > upper ? value - upper : 0;
+    const deviation = raw === null ? null : Number(raw.toFixed(4));
+    return { name, task, kind: 'hypothesis', grade: value === null ? 'E0' : 'E2', sheetId, profile: 'range-v1', metric,
+      unit, lower, upper, value, deviation, deviationUnit: unit === '%' ? 'percentage points' : unit,
+      inBand: raw === null ? null : raw === 0, unobserved,
+      ...(value === null ? {status: 'PENDING', reason: metric === 'visualCuePct' ? 'No danger event in the sampled window.' :
+        'No complete measured interval for this task.'} : {}) };
   });
 }

@@ -1,3 +1,8 @@
+---
+name: review-evidence
+description: Test an independent witness against a scoped claim and disposition.
+---
+
 # Adjudicate layer 3
 
 Start with the frozen evidence and criteria, not the author's proposed verdict. Attempt to invalidate at least one good-looking row: repeat with no target, blocked sight, a different warning scale or the opposite mode. Compare build and conditions, inspect raw pairs, intervals and late residuals, then record a separate decision. A mismatch is useful even if the suite stays green. Repeat the evidence bind after a fix; retain old failures. Do not erase or relabel a baseline row.
@@ -10,3 +15,5 @@ Start with the frozen evidence and criteria, not the author's proposed verdict. 
 | Is feedback proportionate and does it settle? | [Importance ladder and return to rest](cases/04-importance-and-rest.md) |
 
 On other surfaces also ask whether the quest has a landing consequence and whether inactive channels incorrectly persist across a mode boundary. For the former, perform the same action twice and compare accessible exits or profile flags, not marker labels. For the latter, resolve an event while its radio line is queued and check that delayed delivery cannot resurrect the instruction. If a family lacks an exercised producer or consumer here, identify it as outside scope or uncovered and give the owning case; do not manufacture a PASS.
+
+[Break an approval with a contradictory raw timestamp, unit or sidestep](cases/05-break-an-approval.md). For two sampled cross-domain checks, `npm run --silent eval:range` also binds `transfers.growth` and `transfers.exploration`; these are separate exercises in the same build, not claims about every node or route.
