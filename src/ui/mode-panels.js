@@ -6,7 +6,7 @@ import { CLASSES, tierNumeral } from '../sim/data.js';
 import { MAINLINE_TOTAL, deployMode, currentBeat } from '../sim/mainline-track.js';
 import { mainlineObjective } from '../sim/mainline.js';
 import { liftOpen } from '../sim/profile.js';
-import { rangeBonuses } from './practice.js';
+import { rangeBonuses, rangeSummary, hasDrills, targetNames } from './practice.js';
 import { inputHint } from './map-quests.js';
 import { K } from './pending-keys.js';
 import { t, upper } from '../i18n/index.js';
@@ -68,12 +68,13 @@ const SWITCHES = [
 export function rangeCardHTML(session) {
   if (!session) return '';
   const s = session.setup;
-  const rows = SWITCHES.map(([label, key, on, off]) => {
+  const rows = SWITCHES.filter(([, key]) => key === 'mortal' || hasDrills(s)).map(([label, key, on, off]) => {
     const [glyph, word] = s[key] ? on : off;
     return `<div class="sw" data-on="${!!s[key]}"><span>${t(label)}</span><b><i aria-hidden="true">${glyph}</i>${t(word)}</b></div>`;
   }).join('');
   return `<div class="frameTitle">${upper('Practice range')} · ${upper(CLASSES[s.classId].name)}</div><div class="switches">${rows}</div>
-    <div class="sw"><span>${t('Targets')}</span><b>${s.count} × ${t('Lv {level}', { level: s.level })} · ${t('Strength')} ${s.strength}</b></div>
+    <div class="sw"><span>${t('Targets')}</span><b>${hasDrills(s) ? `${s.count} × ${t('Lv {level}', { level: s.level })} · ${t('Strength')} ${s.strength}` : s.count}</b></div>
+    <div class="sw"><span>${t('Spawn targets')}</span><b>${targetNames(s)}</b></div>
     <div class="sw"><span>${t('Refresh')}</span><b>${t(s.refresh === 'auto' ? 'Refresh on clear' : 'Manual refresh')}</b></div>
     <div class="held">${t(K.rangeNext)}</div>
     <div class="temp"><b>${t(K.rangeTemp)}</b><div>${rangeBonuses(session)}</div><small>${t(K.rangeTempNote)}</small></div>`;
@@ -116,7 +117,7 @@ export function pauseBriefHTML(layout, raid, touch = false) {
       return o ? `<b>${t('MAINLINE {n}/{total}', { n: raid.mainline.index + 2, total: MAINLINE_TOTAL })} · ${t(o.name)}</b><p>${t(o.line)}</p>` : '';
     }
     case 'run': return `<b>${t('FREE EXPLORATION')}</b><p>${t(K.exploreBrief, { value: raid.carryValue() })}</p>`;
-    case 'range': return raid.practice ? `<b>${t('Practice range')}</b><p>${raid.practice.setup ? rangeSummaryLine(raid.practice) : ''}</p>` : '';
+    case 'range': return raid.practice ? `<b>${t('Practice range')}</b><p>${raid.practice.setup ? rangeSummary(raid.practice) : ''}</p>` : '';
     case 'steps': {
       const o = raid.script?.objective?.();
       return o ? `<b>${t('TRAINING {step}/{total}', { step: o.index + 1, total: o.total })} · ${t(o.title)}</b><p>${inputHint(o.progress, touch)}</p>` : '';
@@ -128,9 +129,4 @@ export function pauseBriefHTML(layout, raid, touch = false) {
     }
     default: return '';
   }
-}
-function rangeSummaryLine(session) {
-  const s = session.setup;
-  return [t(CLASSES[s.classId].name), `${s.count} × ${t('Lv {level}', { level: s.level })}`, t(s.moving ? 'Moving' : 'Stationary'),
-    t(s.counter ? 'Counterattacking' : 'Passive'), t(s.mortal ? 'Mortal' : 'Unkillable')].join(' · ');
 }

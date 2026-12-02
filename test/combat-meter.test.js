@@ -174,7 +174,7 @@ test('both views paint project art beside skill, bleed, healing, hazard and unkn
   const { view, nodes, raid } = meterHUD();
   view.bind(raid, true);
   for (const [category, examples] of Object.entries({
-    dealt: [['Shearwake', 'shearwake'], ['Anticoagulant bleed', 'anticoagulant'], ['Red Fray', 'fray'], ['Three-Strike Combo', 'threeStrike']],
+    dealt: [['Shearwake', 'shearwake'], ['Thermite Thread', 'thermite_thread'], ['Red Fray', 'fray'], ['Three-Strike Combo', 'threeStrike']],
     healing: [['Standard Medkit', 'medkit'], ['Healing drone', 'medicalDrone'], ['Second Wind', 'secondWind']],
     taken: [['Target Dummy · Counterfire', 'returnFire'], ['Husk · Slash', 'clawCut'], ['Unclassified hazard', 'unknown']],
   })) {

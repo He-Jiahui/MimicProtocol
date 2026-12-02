@@ -540,7 +540,7 @@ function stationBody(game, id) {
       const c = CLASSES[p.classId];
       return col('CLASS', classes) + col('SELECTED', `<div class="tipName" style="color:${c.css}">${upper(c.name)}</div><div class="tipType">${t(c.role)} · ${t('{hp} health', { hp: c.hp })}</div><div class="tipBody">${t(c.blurb)}</div>
         ${c.skills.map((s) => `<div class="statline"><span><b>${s.key}</b> ${t(s.name)}</span><span>${s.params.cd ? t('{seconds}s', { seconds: s.params.cd }) : ''}</span></div>`).join('')}
-        ${barracksSummary(p)}<div class="acts"><button data-act="range">${t('Practice range')}</button><button data-act="replay">${t('REPLAY PROLOGUE')}</button></div>`) + col('SERVICE RECORD', servicePanel(p), 'narrow');
+        ${barracksSummary(p)}<div class="acts"><button data-act="bestiary">${t('Monster bestiary')}</button><button data-act="range">${t('Practice range')}</button><button data-act="replay">${t('REPLAY PROLOGUE')}</button></div>`) + col('SERVICE RECORD', servicePanel(p), 'narrow');
     }
     // The Threat Console is the deployment record only; the lift holds every deployment step.
     case 'dispatch': return historyBody(game);
@@ -691,6 +691,7 @@ export function showStation(game, id, note = '') {
       case 'repair': res = repairItem(p, uid); if (res.ok) game.audio.play('level'); break;
       case 'deploy': closeStation(game); game.startRaid(); return;
       case 'barracks': game.barracksClass = p.classId; game.treeDrafts = {}; showBarracks(game); return;
+      case 'bestiary': game.openBestiary(); return;
       case 'range': game.configureRange(); return;
       case 'replay': closeStation(game); game.startPrologue({ replay: true }); return;   // writes nothing (DESIGN 2.2)
       case 'settings': game.openSettings(); return;

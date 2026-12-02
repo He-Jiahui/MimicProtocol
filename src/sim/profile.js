@@ -1,6 +1,7 @@
 // Persistent profile and hub economy (docs 16, 19). Storage is injected so the
 // same code runs in Node tests with an in-memory store.
 
+import { knownMonsters } from './bestiary.js';
 import { ensureOps, commitOrders } from './contracts.js';
 import { Rng } from '../core/rng.js';
 import { SLOTS, GEAR_AFFIX_IDS, enhanceCost, REROLL_CASH, REROLL_SAMPLES, PROCESS_SAMPLES, gearRating, CLASS_IDS, PACKS, packAllowed, tierNumeral, DRONES, CREDIT_CASH, WEAR } from './data.js';
@@ -50,7 +51,7 @@ export function newProfile() {
     mainline: cleanMainline(null),
     lastDebrief: null,
     // Every finished deployment, oldest first, as the Threat Console shows it (John t299u item 14).
-    history: [],
+    history: [], bestiary: [],
   });
 }
 
@@ -68,6 +69,7 @@ export function loadProfile(storage) {
 
 // Fields added after a record was written default here, so older v2 saves still load.
 function withDefaults(p) {
+  p.bestiary = knownMonsters(p.bestiary);
   p.itinerary = cleanItinerary(p.itinerary);
   // An older save that has deployed before is told about the mainline once, on the lift.
   migrateMainline(p);

@@ -484,3 +484,7 @@ misrepresented as being the original software.
 3. This notice may not be removed or altered from any source distribution.
 
 - `ui/meter-sources.webp` — Original operator-meter attack, hazard and recovery pictograms generated for this project with GPT Image 2.6 via Niuma (2026-12-02). Sixteen silhouettes cut from one high-quality sheet, centered and reduced to white alpha masks for runtime tint. Prompt, unmodified PNG and packing script: `art-x-meter-icons/` at the repository root.
+
+## Bestiary portraits
+
+`ui/bestiary.webp` contains 19 stills of DarkSignal’s own procedural bodies: the practice dummy and 18 monsters. `tools/bestiary-portraits.mjs` poses `Scene.drawEnemy` and renders the game’s primitive meshes, colours and emissive parts against transparency at a fixed three-quarter angle. The journal uses the same alpha channel for locked silhouettes.

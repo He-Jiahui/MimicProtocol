@@ -22,6 +22,7 @@ import { tickBlade, tickFray } from './blade.js';
 import { tickDouble, updateTrapFields } from './field-skills.js';
 import { fieldIncome, tickFlight, gainReserve, sentryFacing } from './switchyard.js';
 import { clearRoute, lobHeight } from './skill-movement.js';
+import { meetMonster } from './bestiary.js';
 import { floorDamage } from './enemy-rules.js';
 import { prologueEnemy, prologueHordeKill, steerProloguePack } from './prologue-combat.js';
 import { PROLOGUE_MODE, PROLOGUE_ISSUED_MEDS, PROLOGUE_START_HEALTH } from './prologue-mode.js';
@@ -859,6 +860,7 @@ export class Raid {
     const p = this.player, dot = type === 'dot';
     // A deliberate aimed hit: never a tick, a copy, a sentry, an arc or any other follow-up.
     const aimed = !!o.aimed && !dot && type !== 'summon' && !o.area && !this.copying && !o.noProc;
+    if (aimed) meetMonster(this, e);
     // Snapshot Hands eligibility before an aimed hit can reveal the body.
     const procs = aimed && this.isTarget(e);
     // Hands Aspects (doc 63) are pool lines that a deliberate weapon hit earns: never M2, never a skill.
@@ -977,7 +979,7 @@ export class Raid {
   damageEnemy(e, amount, o = {}) {
     if (e.dead || e.invuln || amount <= 0) return 0;
     if (this.humanLooking(e)) return this.hitHuman(e, amount, o);
-    if (ENEMIES[e.kind].boss) amount = bossDamaged(this, e, amount);
+    if (ENEMIES[e.kind].boss && !this.practice) amount = bossDamaged(this, e, amount);
     if (amount <= 0) return 0;
     // Recipient: stagger is its own factor; "takes more" lines (Catalyst, the Matron's torn
     // carapace) share one vulnerability sum. A Brand being spent is not also a vulnerability.
@@ -1078,8 +1080,20 @@ export class Raid {
     if (e.noDrop) return;
     this.kills++;
     // Kills drop XP shards to collect (in a raid); elsewhere XP is granted at once.
-    if (e.xp) { if (this.mode === 'raid') this.dropXp(e.x, e.z, e.xp); else this.addXp(e.xp); }
-    if (e.credits) { const c = this.addCredits(e.credits); this.emit({ t: 'credits', x: e.x, z: e.z, amount: c }); }
+    if (!this.practice && e.xp) { if (this.mode === 'raid') this.dropXp(e.x, e.z, e.xp); else this.addXp(e.xp); }
+    if (!this.practice && e.credits) { const c = this.addCredits(e.credits); this.emit({ t: 'credits', x: e.x, z: e.z, amount: c }); }
+    if (!this.practice) this.dropEnemyLoot(e);
+    // Plague: infected deaths release a small cloud.
+    if (e.st.plagueT > 0) {
+      const params = e.st.plagueParams;
+      witherCloudArea(this, e.x, e.z, params.cloudRadius, params.cloudTime, params.cloudDps, params);
+    }
+    this.fireSkillEvent('kill', e);
+    if (ENEMIES[e.kind].boss) bossKilled(this, e);
+    if (e.kind === 'sac' && this.boss) sacBurst(this, e);
+  }
+
+  dropEnemyLoot(e) {
     const zone = this.world.zoneAt(e.x, e.z);
     if (e.elite) {
       this.elites++;
@@ -1107,14 +1121,6 @@ export class Raid {
       else if (r < 0.085) this.dropPickup('med', e.x, e.z);
       else if (r < 0.115) this.dropPickup('sample', e.x, e.z);
     }
-    // Plague: infected deaths release a small cloud.
-    if (e.st.plagueT > 0) {
-      const params = e.st.plagueParams;
-      witherCloudArea(this, e.x, e.z, params.cloudRadius, params.cloudTime, params.cloudDps, params);
-    }
-    this.fireSkillEvent('kill', e);
-    if (ENEMIES[e.kind].boss) bossKilled(this, e);
-    if (e.kind === 'sac' && this.boss) sacBurst(this, e);
   }
 
   // Horizontal clearance to the exposed target. Some attacks use half the operator's
@@ -1131,6 +1137,7 @@ export class Raid {
   damagePlayer(amount, sx, sz, o = {}) {
     const p = this.player;
     if (p.dead || this.over || !(amount>0)) return false;
+    if (o.src) meetMonster(this, o.src);
     if (this.driving) { damageCar(this, this.driving, amount, { trigger: this.hitSource(o) }); return false; } // no operator on-hit effects
     if (p.invuln) return false;
     if (p.iframes > 0 && !o.unavoidable) {
@@ -1999,6 +2006,9 @@ export class Raid {
       if (st.plagueT > 0) st.plagueT -= dt;
       if (e.decoyT !== undefined && (e.decoyT -= dt) <= 0) { e.dead = true; this.emit({ t: 'blink', x: e.x, z: e.z }); continue; }
       const dx = p.x - e.x, dz = p.z - e.z, d = Math.hypot(dx, dz);
+
+      if (this.seenMonsters && d <= SCAN_RANGE && this.isHostile(e) && !this.seenMonsters.has(e.kind)
+          && this.seesBody(p.x, p.z, this.aimHeightOf(p), e)) meetMonster(this, e);
 
       // A soldier's longer trace: lost out of range, read out when it completes.
       if (e.traceT > 0) {

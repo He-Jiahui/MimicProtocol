@@ -12,7 +12,7 @@ const sources = new Map([
     'Line Discharge': 'piercingLine', 'Suppression burst': 'burstRifle',
     'Fuse Tack link': 'fuseTack', 'Pattern Double thrust': 'patternDouble', 'Pattern Double trap': 'patternDouble',
     'Datum Stake burn': 'datumStake', 'Plague death cloud': 'plagueBurst', 'Venom rupture': 'witherCloud',
-    'Red Fray': 'fray', 'Venom': 'venom', 'Anticoagulant bleed': 'anticoagulant', 'Hive Core drone': 'hive_core',
+    'Red Fray': 'fray', 'Venom': 'venom',
     'Hollow Heart': 'hollowPulse', 'Rending': 'slot_weapon', 'Melee strike': 'clawCut',
     'Medkit': 'medkit', 'Second Wind': 'secondWind', 'Healing drone': 'medicalDrone',
     'Gear regeneration': 'repair', 'Level up': 'level', 'Vehicle ram': 'ramImpact', 'Vehicle explosion': 'blastFragments',

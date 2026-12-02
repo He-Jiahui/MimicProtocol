@@ -13,7 +13,8 @@ import { cleanItinerary, districtPlan } from './sim/districts.js';
 import { Raid, stepRaid } from './sim/raid.js';
 import { jumpStorey } from './sim/stacks.js';
 import { PracticeSession } from './sim/practice.js';
-import { showPracticeSetup } from './ui/practice.js';
+import { watchEncounters, fileEncounters } from './sim/bestiary.js';
+import { showPracticeSetup, showBestiary } from './ui/practice.js';
 import { makeTutorial } from './sim/tutorial.js';
 import { PROLOGUE_SEED } from './sim/prologue-world.js';
 import { prologueRaidOptions } from './sim/prologue-mode.js';
@@ -295,6 +296,7 @@ const game = {
     this.input.planCursor = { x: 0, y: 0.22 };
     this.useWorld(world);
     this.raid = raid;
+    watchEncounters(raid, this.profile, this.replaying);
     this.meterView.bind(raid, this.settings.damageMeter);
     this.scene.bindRaid(raid);
     this.minimap = new Minimap(world);
@@ -308,8 +310,9 @@ const game = {
     $('pause').classList.add('hidden');
     this.audio.start();
   },
+  openBestiary() { showBestiary(this.profile.bestiary); },
   configureRange() {
-    const session = this.range || new PracticeSession();
+    const session = this.range || new PracticeSession(this.profile.bestiary);
     if (!this.range) { this.rangeFrom = this.state; session.setup.classId = this.profile.classId; }
     // Back out of the setup returns the focus to the control that opened it (the pause sheet).
     const back = document.activeElement;
@@ -640,6 +643,7 @@ const game = {
       }
       const ev = raid.events;
       if (ev.length) {
+        fileEncounters(raid, ev, this.profile, () => this.save());
         scene.handleEvents(ev);
         this.hud.handleEvents(ev);
         this.hitStop.fromEvents(ev);
