@@ -1,3 +1,4 @@
+import { leaveFootCombat } from './accessory-combat.js';
 // Parked cars occupy the same low cover as street props. Distinct raw grid stamps let a
 // driver move only their own cover, even if a later dressing pass wrote a prop over it.
 import { Rng } from '../core/rng.js';
@@ -358,7 +359,7 @@ export function useCar(raid, it) {
     raid.toast('Vehicle stopped. Use again to get in.');
   } else {
     if (it.stop || car.speed || car.stamp !== PARKED) return;
-    raid.driving = car; car.contacts = new Set(); seat(raid);
+    leaveFootCombat(raid);raid.driving = car; car.contacts = new Set(); seat(raid);
     stamp(raid, car, car.cells, OCCUPIED);
     raid.toast(controlHint('W/S: drive or reverse. A/D: steer. Press E to get out.', 'Move stick: up/down to drive or reverse, left/right to steer. Tap Use to get out.'));
   }

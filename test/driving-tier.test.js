@@ -202,7 +202,7 @@ test('driving: a shot detonates a weakened car immediately and hits every nearby
   const civ = r.spawnEnemy('walker', x + 2, z, { state: 'civ', isMimic: false });
   const far = r.spawnEnemy('walker', x, z + 8), outside = far.hp;
   const post = r.addSummon('sentry', x, z + 2, 10, undefined, { post: true });
-  const drone = r.addSummon('drone', x, z - 3, 10);
+  const unposted = r.addSummon('sentry', x, z - 3, 10);
   const hp = p.hp, eh = hostile.hp, lh = lurker.hp, sh = post.hp, damage = p.maxHp * 0.45;
   const cells = v.cells.slice(); v.hp = 8;
   const shoot = y => { r.fireBullet(p.x, z, 1, 0, { dmg: 12, y, line: { k: 0 }, range: 20 }); r.updateProjectiles(0.12); };
@@ -214,7 +214,7 @@ test('driving: a shot detonates a weakened car immediately and hits every nearby
   assert.ok(Math.abs(hp - p.hp - damage * (1 - p.dr)) < 1e-6);
   assert.ok(hostile.hp < eh); assert.equal(lurker.hp, lh - 240); assert.equal(lurker.state, 'disguised');
   assert.ok(civ.dead && r.civKills === 1); assert.equal(far.hp, outside);
-  assert.equal(post.hp, Math.max(0, sh - 240)); assert.ok(drone.dead);
+  assert.equal(post.hp, Math.max(0, sh - 240)); assert.ok(unposted.dead);
   assert.equal(carInteract(r), null); shoot(1.3);
   assert.equal(r.events.filter(e => e.t === 'explode').length, 1);
 });

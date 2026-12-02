@@ -1,7 +1,7 @@
 // Gear and run-item generation (docs 18, 19, 23). Pure functions of an Rng.
 
 import {
-  ITEMS, ITEM_IDS, itemRarityWeights, SLOTS, SLOT_WEIGHTS, SLOT_BASE, GEAR_AFFIXES, GEAR_AFFIX_IDS, AFFIX_COUNT,
+  SLOTS, SLOT_WEIGHTS, SLOT_BASE, GEAR_AFFIXES, GEAR_AFFIX_IDS, AFFIX_COUNT,
   GEAR_NAMES, GEAR_PREFIX, DROP_TABLES, RARITY, TIERS, SELLABLES, gearRating, ASPECTS, ASPECT_IDS,
   SEALED, SEALED_BID, PRIME_CHANCE, BOSS_PRIME_CHANCE, PACKS, WEAR, LATENTS, DRONES,
 } from './data.js';
@@ -174,16 +174,6 @@ export function slotBaseValue(item) {
 }
 // Armory repair: (100 - condition) x (0.4 + 0.03 x Item Power x quality factor) Cash (doc 64, start).
 export const repairCost = (it) => Math.ceil((100 - condition(it)) * (0.4 + 0.03 * it.ilvl * RARITY[it.rarity].q));
-
-// Run item roll with quality Q (doc 18): Common 70, Enhanced 25Q, Prototype 5Q^1.5.
-export function rollRunItem(rng, Q, minRarity = 0, exclude = null) {
-  const w = itemRarityWeights(Q);
-  if (minRarity >= 1) w[0] = 0;
-  if (minRarity >= 3) w[1] = 0;
-  const r = [0, 1, 3][rng.weighted(w)];
-  const pool = ITEM_IDS.filter((id) => ITEMS[id].rarity === r && id !== exclude);
-  return rng.pick(pool);
-}
 
 // names: limit the roll to the sellables a kind of container holds (containers.js).
 export function rollSellable(rng, zone, lootMul = 1, names = null, grade = 0) {

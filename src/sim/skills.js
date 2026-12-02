@@ -1,3 +1,4 @@
+import { beginCast, success, contact, areaContact } from './accessory-combat.js';
 // Combat behaviors for the four-slot kits. Each class has its own resource (doc 64, Package 2):
 // Rifleman cells, Blade momentum, Summoner hardware and radio, Venom on the Handler's hosts.
 // Every new payoff skips figures that are not valid targets and pays nothing for them.
@@ -29,7 +30,7 @@ function markBurst(raid, e, stacks, params, share = 1, m2 = false) {
 
 function burstRifle(raid, p, _input, params) {
   p.cd.m1 = params.interval;
-  const contacts = new Map();
+  const ticket=raid.ticket, contacts = new Map();
   for (let i = 0; i < params.shots; i++) {
     raid.after(i * params.spacing, () => {
       if (p.dead || p.hidden || raid.driving) return;
@@ -38,7 +39,7 @@ function burstRifle(raid, p, _input, params) {
       let landed = false; // a round counts once toward a cell, however many bodies it passes through
       raid.fireBullet(p.x, p.z, dx, dz, {
         barrel: 0.9, flash: true,
-        source: 'Burst Rifle', dmg: params.damage, range: params.range,
+        ticket, source: 'Burst Rifle', dmg: params.damage, range: params.range,
         onHit: (e, valid) => {
           if (valid && raid.isTarget(e) && raid.skillBuild.rules.staple && i === params.shots - 1 && e.st.supp > 0) e.st.slowT = Math.max(e.st.slowT || 0, 1.5);
           else if (raid.isTarget(e)) { e.st.supp = Math.min(params.brandCap, e.st.supp + 1); e.st.suppT = params.brandTime; }
@@ -93,23 +94,25 @@ function piercingLine(raid, p, _input, params) {
   }
   // Nearest first. It is a piercing round: it stops in the first body that looks human.
   const along = (e) => (e.x - p.x) * dx + (e.z - p.z) * dz;
-  hits.sort((a, b) => along(a) - along(b));
+  hits.sort((a, b) => along(a) - along(b) || a.id-b.id);
   const stop = hits.findIndex((e) => raid.humanLooking(e));
   if (stop >= 0) { hits.length = stop + 1; L = Math.min(L, along(hits[stop])); }
   if (stop < 0 && L < range && !raid.copying) shotWindow(raid, p.x + dx * L, p.z + dz * L, tr.ys.at(-1), dx, dz);
   const share = raid.powerMul, line = raid.skillBuild.rules.m2Burst === 'line';
+  const spend=contact(raid,raid.ticket,p,hits,along);
   let bursts = 0, last = null, lastAt = -1, lastStacks = 0;
   for (const e of hits) {
     // Suppression read at contact is the base term and sizes the burst; the Brand goes once the hit
     // resolves, then each Suppressed body bursts (this replaces the old ricochet).
     const stacks = e.st.supp;
-    raid.playerHit(e, params.damage * (1 + params.perStack * stacks) * share, 'skill', { source: PIERCING_LINE, playerSource: 'Piercing Line', m2: true, aimed: true, spend: stacks > 0 ? 'supp' : null });
+    raid.playerHit(e, params.damage * (1 + params.perStack * stacks) * share, 'skill', { direct:!!raid.ticket, source: PIERCING_LINE, playerSource: 'Piercing Line', m2: true, aimed: true, spend: stacks > 0 ? 'supp' : null });
     if (stacks <= 0) continue;
     e.st.supp = 0; raid.consume(e); bursts++;
     if (!line) { markBurst(raid, e, stacks, params, share, true); continue; }
     const at = (e.x - p.x) * dx + (e.z - p.z) * dz;
     if (at > lastAt) { last = e; lastAt = at; lastStacks = stacks; }
   }
+  spend?.();
   if (bursts >= 2 && raid.skillBuild.rules.railRelay && !raid.copying) p.cd.s = 0;
   const discharged = last ? lineDischarge(raid, p, dx, dz, last, lastAt, lastStacks, params, share, tr) : 0;
   // Drawn along its own heights: one straight piece, or a few where it settles onto lower ground.
@@ -147,7 +150,7 @@ function tacticalRoll(raid, p, input, params) {
 
 function barrage(raid, p, _input, params) {
   // Snapshot the bank: later resource income belongs to the next cast.
-  p.channel = { kind: 'barrage', t: params.duration, moveMul: params.moveMul, params: params, acc: 0, cells: p.cells };
+  p.channel = { kind: 'barrage', ticket:raid.ticket, t: params.duration, moveMul: params.moveMul, params: params, acc: 0, cells: p.cells };
   p.cells = 0;
   raid.setCd('r', params.cd);
   raid.sfx('ult');
@@ -172,7 +175,7 @@ export function tickBarrage(raid, p, dt) {
     const paint = !!raid.skillBuild.rules.barragePaint, m1 = raid.skillBuild.slots.m1.params;
     raid.fireBullet(p.x, p.z, dx, dz, {
       barrel: 0.9, flash: true,
-      source: 'Suppressive Barrage', dmg: params.damage * (1 + (params.perCell || 0) * c.cells), range: params.range, col: [1, 0.7, 0.35], aimed: false, pierce: params.pierce, at: tgt,
+      ticket:c.ticket, source: 'Suppressive Barrage', dmg: params.damage * (1 + (params.perCell || 0) * c.cells), range: params.range, col: [1, 0.7, 0.35], aimed: false, pierce: params.pierce, at: tgt,
       onHit: c.bursts > 0 || paint ? (e, valid) => {
         if (c.bursts > 0 && valid && e.st.supp > 0) { c.bursts--; markBurst(raid, e, e.st.supp, params); }
         if (paint && valid && raid.isTarget(e)) { e.st.supp = Math.min(m1.brandCap, e.st.supp + 1); e.st.suppT = m1.brandTime; }
@@ -195,21 +198,23 @@ function threeStrike(raid, p, _input, params) {
   let built = 0, struck = 0, behind = false; // momentum counts at most two enemies a swing
   const inSwing = (e, d) => d <= params.closeRange || Math.abs(angleDiff(a, Math.atan2(e.z - p.z, e.x - p.x))) <= params.halfArc;
   // The deliberate cut lands on the one body nearest the aim line; only it can wound someone who looks human.
-  let aimed = null, best = Infinity;
+  const candidates=[];let aimed = null, best = Infinity;
   raid.forRadius(p.x, p.z, range, (e) => {
     const d = dist(e.x, e.z, p.x, p.z), off = Math.abs(angleDiff(a, Math.atan2(e.z - p.z, e.x - p.x))) + d * 0.01;
     if (raid.humanLooking(e)) {
       const ex = e.x - p.x, ez = e.z - p.z;
       if (ex * Math.cos(a) + ez * Math.sin(a) <= 0 || Math.abs(ex * Math.sin(a) - ez * Math.cos(a)) > e.r || !raid.world.hasLos(p.x, p.z, e.x, e.z)) return;
     }
+    if(inSwing(e,d))candidates.push(e);
     if (inSwing(e, d) && off < best) { best = off; aimed = e; }
   }, REACH);
+  const spend=contact(raid,raid.ticket,p,candidates,e=>Math.abs((e.x-p.x)*Math.sin(a)-(e.z-p.z)*Math.cos(a)));
   raid.forRadius(p.x, p.z, range, (e) => {
     const d = dist(e.x, e.z, p.x, p.z);
     if (!inSwing(e, d)) return;
     // Judge the body before the cut can reveal it: a disguise pays no momentum and drops no fragment.
     const valid = raid.isTarget(e), fresh = e.st.exposedT <= 0;
-    raid.playerHit(e, dmg, 'melee', { source: 'Three-Strike Combo', aimed: e === aimed });
+    raid.playerHit(e, dmg, 'melee', { source: 'Three-Strike Combo', direct:true, aimed: e === aimed });
     if (valid) struck++;
     if (valid && built++ < params.builderTargets) raid.addMomentum(params.gain);
     // The third strike applies Exposed for 6 s; a fresh opening knocks a plate fragment beyond the body.
@@ -223,6 +228,7 @@ function threeStrike(raid, p, _input, params) {
       else raid.dropFragment(e, d > 0.05 ? e.x - p.x : Math.cos(a), d > 0.05 ? e.z - p.z : Math.sin(a));
     }
   }, REACH);
+  spend?.();
   // Duelist (tree): a swing that struck exactly one enemy pays more.
   if (params.soloGain > 0 && struck === 1) raid.addMomentum(params.soloGain);
   raid.emit({ t: 'slash', x: p.x, z: p.z, r: range, half: params.halfArc, angle: a, col: step === 2 ? [1, 0.8, 0.9] : [1, 0.35, 0.5] });
@@ -252,7 +258,7 @@ function lunge(raid, p, input, params) {
       hit.add(e.id);
       const valid = raid.isTarget(e);
       if (valid) p.momT = raid.time; // a landed hit holds momentum
-      raid.playerHit(e, params.damage, 'melee', { source: 'Lunge Dash', aimed: !raid.skillBuild.rules.crossStep }); // only the aim-directed lunge is deliberate contact
+      raid.playerHit(e, params.damage, 'melee', { source: 'Lunge Dash', direct:true, aimed: !raid.skillBuild.rules.crossStep }); // only the aim-directed lunge is deliberate contact
       // Opening Lunge (tree): the first valid body struck is Exposed, with no fragment of its own.
       if (valid && params.exposeTime > 0 && !opened && raid.isTarget(e)) { opened = true; e.st.exposedT = Math.max(e.st.exposedT, params.exposeTime); }
       // A hit makes the next M1 start at strike 2.
@@ -309,7 +315,7 @@ function toxicSpit(raid, p, _input, params) {
   const a = p.face + raid.rCombat.range(-params.spread, params.spread), dx = Math.cos(a), dz = Math.sin(a);
   raid.fireBullet(p.x, p.z, dx, dz, {
     barrel: 0.8,
-    kind: 'tox', source: 'Toxic Spit', speed: params.speed, range: params.range, dmg: params.damage, r: params.radius, col: TOX, size: 0.55,
+    ticket:raid.ticket, kind: 'tox', source: 'Toxic Spit', speed: params.speed, range: params.range, dmg: params.damage, r: params.radius, col: TOX, size: 0.55,
     onHit: (e) => {
       if (!raid.isTarget(e)) return;
       if (raid.skillBuild.rules.rinse && e.st.venom > 0) e.st.slowT = Math.max(e.st.slowT || 0, 2);
@@ -326,8 +332,8 @@ function toxicSpit(raid, p, _input, params) {
 function witherCloud(raid, p, input, params) {
   const [ax, az] = clampAim(p, input, params.range);
   const [tx, tz] = landing(raid, p, ax, az);
-  const share = raid.powerMul;
-  raid.lob(p.x, p.z, tx, tz, params.flight, TOX, (x, z) => { witherCloudArea(raid, x, z, params.radius, params.duration, params.dps, params, { share, m2: true }); raid.sfx('hiss', x, z); }, undefined, 'ichor');
+  const share = raid.powerMul, ticket=raid.ticket;
+  raid.lob(p.x, p.z, tx, tz, params.flight, TOX, (x, z) => { areaContact(raid,ticket,{x,z},params.radius)?.(); witherCloudArea(raid, x, z, params.radius, params.duration, params.dps, params, { share, m2: true }); raid.sfx('hiss', x, z); }, undefined, 'ichor');
   raid.sfx('thump');
   raid.setCd('m2', params.cd);
 }
@@ -370,7 +376,7 @@ function plagueBurst(raid, p, input, params) {
       if (next) infect(next, e, hops - 1);
     });
   };
-  infect(first, p, params.hops);
+  const spend=contact(raid,raid.ticket,p,[first]);infect(first, p, params.hops);spend?.();
   raid.sfx('ult');
   raid.setCd('r', params.cd);
   return true;
@@ -386,5 +392,10 @@ const behaviors = {
 
 export function castSkill(raid, slot, input) {
   const { behavior, params } = raid.skillBuild.slots[slot];
-  return behaviors[behavior](raid, raid.player, input, params);
+  const previous=raid.ticket,ticket=beginCast(raid,slot);raid.ticket=ticket;
+  try {
+    const result=behaviors[behavior](raid,raid.player,input,params);
+    if(result!==false)success(raid,ticket);
+    return result;
+  } finally {raid.ticket=previous;}
 }

@@ -5,7 +5,7 @@ import { BROOD, broodCast, castRush, spitFan, clearLoom, tickBrood } from './bro
 import { atShelter, shelterPursuit } from './shelter.js';
 import { ENCOUNTERS } from './encounters.js';
 import { dist, angleDiff, clamp, lerp } from '../core/math.js';
-import { ITEMS, ITEM_IDS, SIGNATURE, AUTO_CAP } from './data.js';
+import { SIGNATURE, AUTO_CAP } from './data.js';
 import { rollGear, rollSignature, rollSellable, floorGrade } from './loot.js';
 import { message } from '../i18n/index.js';
 
@@ -491,7 +491,6 @@ export function bossKilled(raid, e) {
   for (let i = 0; i < cores; i++) raid.dropPickup('core', e.x + i * 1.5 - 0.7, e.z + 6);
   raid.bossCash = Math.round(500 * (1 + 0.15 * (T - 1)));
   // Boss Cache: choose 1 of 3 Prototype run items.
-  const protos = raid.rLoot.shuffle(ITEM_IDS.filter((id) => ITEMS[id].rarity === 3)).slice(0, 3);
-  raid.after(1.2, () => raid.offerChoice('BOSS CACHE: choose one Prototype item', protos, (id) => raid.giveItem(id)));
+  raid.draft('Boss Cache',3,3,raid.quality());
   raid.relay(message('Relay: Confirmed kill. You earned the {cash} Cash bounty.', { cash: raid.bossCash }));
 }

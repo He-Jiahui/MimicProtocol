@@ -135,7 +135,7 @@ function land(raid, e) {
   raid.sfx('slam', D.x, D.z);
   raid.hitPosts(D.x,D.z,FLY.reach,e.dmg);
   if (!p.dead && dist(p.x, p.z, D.x, D.z) <= FLY.reach + p.r * 0.5 && Math.abs(raid.bodyY(p) - D.y) <= 1.5) {
-    if (raid.damagePlayer(e.dmg, D.x, D.z, { src: e, source: 'Dive' })) raid.leech(e, e.dmg);
+    if (raid.damagePlayer(e.dmg, D.x, D.z, { src: e, hitKind:'direct', source: 'Dive' })) raid.leech(e, e.dmg);
   }
 }
 

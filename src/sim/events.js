@@ -1,3 +1,4 @@
+import { station, stationDonors } from './accessory-draft.js';
 // In-raid events (doc 20), scaled to the one 500 m district (doc 64). Seven kinds stand at
 // anchors seeded for each raid, so the same streets ask something different every night:
 // a Swarm Siren, a Cursed Cache, a Wager Terminal, a Reprinter, a Compactor, a Static Shrine
@@ -12,8 +13,8 @@
 // jobs.js cover doc 20's rescue and relay; the fixed Signal Shrine is its Blood Shrine.
 
 import { dist } from '../core/math.js';
-import { ITEMS, ITEM_IDS, AUTO_CAP } from './data.js';
-import { rollRunItem, rollGear } from './loot.js';
+import { AUTO_CAP } from './data.js';
+import { rollGear } from './loot.js';
 import { advancePressure } from './jobs.js';
 import { message } from '../i18n/index.js';
 import { present } from './towers.js';
@@ -35,13 +36,13 @@ export const EVENT_NAMES = {
 export const EVENT_COL = { siren: [1.0, 0.82, 0.25], cursed: [0.78, 0.5, 1.0], wager: [0.45, 0.9, 1.0], reprinter: [0.4, 1.0, 0.75], compactor: [1.0, 0.62, 0.2], static: [0.5, 0.7, 1.0], greed: [1.0, 0.78, 0.2], drop: [0.5, 0.9, 1.0], debris: [1.0, 0.5, 0.15], clerk: [0.91, 0.77, 0.42] };
 // What each asks and pays, said before the operator commits.
 export const EVENT_TERMS = {
-  siren: 'Sound it and hold within 30 m through three waves. The cache pays one item of three.',
-  cursed: 'Take one of three curses until extraction. Two sealed pieces and a Prototype choice.',
+  siren: 'Sound it and hold within 30 m through three waves. The cache pays one Enhanced accessory pick of three.',
+  cursed: 'Take one of three curses until extraction. Two sealed pieces and a Prototype accessory pick.',
   wager: 'Pay Credits and turn one card of three. The price rises with each wager.',
-  reprinter: 'Trade one run item for a different one of its grade. Two uses.',
-  compactor: 'Feed three run items of one grade for one of the next. One use.',
-  static: 'The horde moves up 20 s and four answer at once. Choose one item of three.',
-  greed: 'A Wanted pack answers. Kill it for a Prototype item.',
+  reprinter: 'Replace a donor with a different unowned accessory in its row, one level lower (minimum 1). Two uses.',
+  compactor: 'Fuse a ready pair, or Press a donor into a different owned accessory in its row. One use.',
+  static: 'The horde moves up 20 s and four answer at once. Choose one Enhanced accessory pick of three.',
+  greed: 'A Wanted pack answers. Kill it for a Prototype draft.',
   drop: 'Stand by the crate for 30 s while they converge. It is recalled after 4 minutes.',
   debris: 'Stand clear of the impact, then stay by the core for 30 s. Lab Samples and a sealed Rare piece.',
   clerk: 'Sells for raid Credits only, then leaves. Ignoring it costs nothing.',
@@ -54,16 +55,16 @@ export const LESSON = { DROP_WAVE: 2, SIREN_WAVES: [3, 4, 5], STATIC_PRESS: 10, 
 export const LESSON_STEPPED = { DROP_WAVE: 3, SIREN_WAVES: [4, 6, 8], STATIC_PRESS: 15, STATIC_BURST: 3, SPARED_CURSES: [] };
 const tuning = (e) => (e.stepped ? LESSON_STEPPED : LESSON);
 export const LESSON_TERMS = {
-  drop: 'Stand by the crate for 30 s; a light escort converges. Two medkits and one item of two.',
-  siren: 'Sound it and hold within 30 m through three short waves. The cache pays one item of three.',
-  static: 'The horde moves up 10 s and two answer at once. Choose one item of three.',
-  cursed: 'Take one of three curses until extraction (never Hunted). Two sealed pieces and a Prototype choice.',
+  drop: 'Stand by the crate for 30 s; a light escort converges. Two medkits and one Enhanced accessory pick of two.',
+  siren: 'Sound it and hold within 30 m through three short waves. The cache pays one Enhanced accessory pick of three.',
+  static: 'The horde moves up 10 s and two answer at once. Choose one Enhanced accessory pick of three.',
+  cursed: 'Take one of three curses until extraction (never Hunted). Two sealed pieces and a Prototype accessory pick.',
 };
 export const LESSON_TERMS_STEPPED = {
-  drop: 'Stand by the crate for 30 s while an escort converges. Two medkits and one item of two.',
-  siren: 'Sound it and hold within 30 m through three waves. The cache pays one item of three.',
-  static: 'The horde moves up 15 s and three answer at once. Choose one item of three.',
-  cursed: 'Take one of three curses until extraction. Two sealed pieces and a Prototype choice.',
+  drop: 'Stand by the crate for 30 s while an escort converges. Two medkits and one Enhanced accessory pick of two.',
+  siren: 'Sound it and hold within 30 m through three waves. The cache pays one Enhanced accessory pick of three.',
+  static: 'The horde moves up 15 s and three answer at once. Choose one Enhanced accessory pick of three.',
+  cursed: 'Take one of three curses until extraction. Two sealed pieces and a Prototype accessory pick.',
 };
 export const termsOf = (e) => (e.lesson && ((e.stepped && LESSON_TERMS_STEPPED[e.kind]) || LESSON_TERMS[e.kind])) || EVENT_TERMS[e.kind];
 const sirenWaves = (e) => e.lesson ? tuning(e).SIREN_WAVES : EVENT.SIREN_WAVES;
@@ -92,13 +93,6 @@ export const CURSE_IDS = Object.keys(CURSES);
 export const hasCurse = (raid, id) => !!(raid.evts && raid.evts.curses.has(id));
 
 const sealed = (raid, zone, o = {}) => rollGear(raid.rLoot, { tier: raid.tier, zone, nl: raid.nl, source: 'elite', ...o });
-// n different run items of at least a grade (0 Common, 1 Enhanced, 3 Prototype).
-function pickItems(raid, n, min, zone) {
-  const out = [];
-  for (let k = 0; k < 40 && out.length < n; k++) { const id = rollRunItem(raid.rLoot, raid.quality(zone), min); if (!out.includes(id)) out.push(id); }
-  return out;
-}
-
 // ---------------------------------------------------------------- seeding
 export function initEvents(raid) {
   const E = raid.evts = { list: [], curses: new Set(), dropAt: Infinity, debrisAt: Infinity, dropped: false, fallen: false, done: 0 };
@@ -184,7 +178,7 @@ export function updateEvents(raid, dt) {
     // The stall has its own clock (clerk.js): no hold, no wave, no completion credit.
     if (e.kind === 'clerk') continue;
     if (e.kind === 'siren') sirenTick(raid, e, dt);
-    else if (e.kind === 'greed') { if (raid.groups[e.g].alive <= 0) { raid.giveItem(rollRunItem(raid.rLoot, raid.quality(e.zone), 3)); finish(raid, e, 'The pack is dead: the shrine pays'); } }
+    else if (e.kind === 'greed') { if (raid.groups[e.g].alive <= 0) { raid.draft('Greed Shrine',3,3,raid.quality(e.zone)); finish(raid, e, 'The pack is dead: the shrine pays'); } }
     else fallTick(raid, e, dt);
   }
 }
@@ -270,7 +264,7 @@ function sirenTick(raid, e, dt) {
   if (e.wave >= waves.length && G.alive <= 0) {
     const credits = raid.addCredits(Math.round(30 * (1 + 0.3 * e.zone)));
     finish(raid, e, message('the cache opens · +{credits} Credits', { credits }));
-    raid.offerChoice('SIREN CACHE: choose one', pickItems(raid, 3, 1, e.zone), (id) => raid.giveItem(id));
+    raid.draft('SIREN CACHE: choose one',3,1,raid.quality(e.zone));
   }
 }
 
@@ -303,7 +297,7 @@ function fallTick(raid, e, dt) {
     if (drop) {
       for (let k = 0; k < 2; k++) raid.stow(raid.medkit(), e.x, e.z);
       finish(raid, e, 'opened · 2 medkits');
-      raid.offerChoice('SUPPLY DROP: choose one', pickItems(raid, 2, 1, e.zone), (id) => raid.giveItem(id));
+      raid.draft('SUPPLY DROP: choose one',2,1,raid.quality(e.zone));
     } else {
       for (let k = 0; k < 4; k++) raid.dropPickup('sample', e.x + Math.cos(k * 1.57) * 1.6, e.z + Math.sin(k * 1.57) * 1.6);
       let g = sealed(raid, e.zone);
@@ -318,7 +312,6 @@ function fallTick(raid, e, dt) {
 }
 
 // ---------------------------------------------------------------- interaction
-const rarityCount = (p, r) => Object.entries(p.items).reduce((a, [id, n]) => a + (ITEMS[id].rarity === r ? n : 0), 0);
 export const wagerCost = (e) => Math.round(EVENT.WAGER * Math.pow(EVENT.WAGER_UP, e.uses));
 // The nearest device within reach, as an offer in the shape findInteract uses.
 export function eventInteract(raid) {
@@ -346,9 +339,9 @@ export function eventInteract(raid) {
         label = message(ok ? 'Wager Terminal: {cost} Credits for a card' : 'Wager Terminal: {cost} Credits (not enough)', { cost });
         break;
       }
-      case 'reprinter': ok = p.itemCount > 0; label = ok ? message('Reprinter: trade one run item ({left} left)', { left: EVENT.REPRINTS - e.uses }) : 'Reprinter: no run item to trade'; break;
-      case 'compactor': ok = rarityCount(p, 0) >= EVENT.COMPACT || rarityCount(p, 1) >= EVENT.COMPACT; label = ok ? 'Compactor: feed three items of one grade' : 'Compactor: needs three run items of one grade'; break;
-      case 'static': label = 'Static Shrine: draw the horde for one item of three'; break;
+      case 'reprinter': ok = p.itemCount > 0; label = ok ? message('Reprinter: trade one accessory ({left} left)', { left: EVENT.REPRINTS - e.uses }) : 'Reprinter: no accessory to trade'; break;
+      case 'compactor': ok = p.ready.length>0 || stationDonors(p,false).length>0; label = ok ? 'Compactor: Fuse or Press' : 'Compactor: needs a ready link or a level 2+ donor and recipient in one row'; break;
+      case 'static': label = 'Static Shrine: draw the horde for one Enhanced accessory pick of three'; break;
       default: label = 'Greed Shrine: call a Wanted pack for a Prototype'; break;
     }
     if (starts && full) { ok = false; label = 'Two events are already running'; }
@@ -380,7 +373,7 @@ export function completeEventInteract(raid, it) {
         takeCurse(raid, id);
         for (let k = 0; k < 2; k++) raid.stow(sealed(raid, Math.min(4, e.zone + 1)), e.x, e.z);
         raid.toast(message('Cursed Cache: {curse} until you leave · 2 sealed pieces', { curse: message(CURSES[id].name) }), '#c79bff', 'warning');
-        raid.after(0.5, () => raid.offerChoice('CURSED CACHE: choose one', pickItems(raid, 2, 3, e.zone), (item) => raid.giveItem(item)));
+        raid.draft('CURSED CACHE: choose one',2,3,raid.quality(e.zone));
       }, Object.fromEntries(ids.map((id) => [id, card(CURSES[id].name, CURSES[id].desc, { tag: 'Curse', col: '#c79bff', glyph: '☠' })])));
       raid.emit({ t: 'event', id: e.id, state: 'done' });
       break;
@@ -394,23 +387,12 @@ export function completeEventInteract(raid, it) {
         Object.fromEntries(ids.map((id) => [id, card('Face down', 'Prototype 8% · Enhanced 32% · double back 20% · nothing 25% · ambush 15%', { tag: 'Wager', col: '#7fe9ff', glyph: '?' })])));
       break;
     }
-    case 'reprinter': {
-      const ids = Object.keys(p.items).filter((id) => p.items[id] > 0).sort((a, b) => ITEMS[b].rarity - ITEMS[a].rarity || p.items[b] - p.items[a]).slice(0, 9);
-      raid.offerChoice('REPRINTER: feed one item', ids, (id) => {
-        const next = rl.pick(ITEM_IDS.filter((k) => ITEMS[k].rarity === ITEMS[id].rarity && k !== id));
-        raid.removeItem(id);
-        raid.giveItem(next);
-        e.uses++;
-        if (e.uses >= EVENT.REPRINTS) { e.state = 'done'; raid.evts.done++; raid.emit({ t: 'event', id: e.id, state: 'done' }); }
-      });
-      break;
-    }
-    case 'compactor': compactStep(raid, e, null, 0); break;
+    case 'reprinter': case 'compactor': station(raid,e);break;
     case 'static':
       e.state = 'done'; raid.evts.done++;
       advancePressure(raid, e.lesson ? tuning(e).STATIC_PRESS : EVENT.STATIC_PRESS);
       raid.aliveHostile += raid.spawnWave(room(raid, e.lesson ? tuning(e).STATIC_BURST : EVENT.STATIC_BURST), { near: e, rmin: 10, rmax: 18 }).length;
-      raid.offerChoice('STATIC SHRINE: choose one', pickItems(raid, 3, 1, e.zone), (id) => raid.giveItem(id));
+      raid.draft('STATIC SHRINE: choose one',3,1,raid.quality(e.zone));
       raid.emit({ t: 'event', id: e.id, state: 'done' });
       break;
     default: {
@@ -446,35 +428,13 @@ export function wagerResult(raid, e, roll = raid.rLoot.float()) {
   e.miss = out === 'nothing' || out === 'ambush' ? (e.miss || 0) + 1 : 0;
   e.last = out;
   const paid = Math.round(EVENT.WAGER * Math.pow(EVENT.WAGER_UP, e.uses - 1));
-  if (out === 'proto') { raid.giveItem(rollRunItem(raid.rLoot, q, 3)); raid.toast('Wager: a Prototype', '#ffd76a', 'complete'); }
-  else if (out === 'enhanced') { raid.giveItem(rollRunItem(raid.rLoot, q, 1)); raid.toast('Wager: it pays', '#7fe9ff', 'complete'); }
+  if (out === 'proto') { raid.draft('Wager prize',3,3,q); raid.toast('Wager: a Prototype', '#ffd76a', 'complete'); }
+  else if (out === 'enhanced') { raid.draft('Wager prize',3,1,q); raid.toast('Wager: it pays', '#7fe9ff', 'complete'); }
   else if (out === 'refund') { raid.player.credits += paid * 2; raid.toast(message('Wager: double back · +{credits} Credits', { credits: paid * 2 }), '#7fe9ff', 'credits'); }
   else if (out === 'nothing') raid.toast('Wager: a blank card', '#98adb3');
   else { raid.aliveHostile += raid.spawnWave(room(raid, raid.rLoot.irange(3, 5)), { near: e, rmin: 10, rmax: 18 }).length; raid.toast('Wager: the card was bait', '#ff9a8f', 'warning'); raid.sfx('wave'); }
   raid.emit({ t: 'wager', id: e.id, out });
   return out;
-}
-
-// Three picks, one after another; the first fixes the grade and may still be declined.
-function compactStep(raid, e, grade, n) {
-  const p = raid.player;
-  if (n >= EVENT.COMPACT) {
-    const up = grade === 0 ? 1 : 3;
-    raid.giveItem(raid.rLoot.pick(ITEM_IDS.filter((id) => ITEMS[id].rarity === up)));
-    e.state = 'done'; raid.evts.done++;
-    raid.emit({ t: 'event', id: e.id, state: 'done' });
-    return;
-  }
-  const grades = grade === null ? [0, 1].filter((r) => rarityCount(p, r) >= EVENT.COMPACT) : [grade];
-  const ids = Object.keys(p.items).filter((id) => p.items[id] > 0 && grades.includes(ITEMS[id].rarity)).slice(0, 9);
-  const cards = {};
-  if (n === 0) { ids.push('keep'); cards.keep = { name: 'Keep everything', desc: 'Leave the Compactor unused', tag: 'Compactor', col: '#98adb3', glyph: '×' }; }
-  raid.offerChoice(message('COMPACTOR: feed item {n} of {total}', { n: n + 1, total: EVENT.COMPACT }), ids, (id) => {
-    if (id === 'keep') return;
-    const g = ITEMS[id].rarity;
-    raid.removeItem(id);
-    compactStep(raid, e, g, n + 1);
-  }, cards);
 }
 
 // ---------------------------------------------------------------- what the HUD and the map show

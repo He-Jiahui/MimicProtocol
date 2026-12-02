@@ -1,3 +1,5 @@
+import { legal, ready, fuse, linked } from './accessory-draft.js';
+import { ITEMS, UNIONS } from './accessory-data.js';
 import { Raid } from './raid.js';
 import { CLASS_IDS, ITEM_IDS } from './data.js';
 
@@ -11,9 +13,10 @@ const bounded = (v, lo, hi) => Math.min(hi, Math.max(lo, Math.trunc(Number(v)) |
 export class PracticeSession {
   constructor() {
     this.setup = { ...RANGE_DEFAULTS };
-    this.picks = []; this.chestPage = 0;
+    this.loadout = {}; this.links=[]; this.chestPage = 0;
   }
   build(world, settings = this.setup, warning = 1) {
+    if(this.current)this.save(this.current);
     this.setup = {
       classId: CLASS_IDS.includes(settings.classId) ? settings.classId : 'rifleman',
       moving: !!settings.moving, counter: !!settings.counter, mortal: !!settings.mortal,
@@ -24,7 +27,9 @@ export class PracticeSession {
     raid.practice = this;
     this.chest = world.annexData.containers[1];
     Object.assign(raid.player, { x: this.chest.x, z: this.chest.z + 2 });
-    for (const id of this.picks) raid.giveItem(id, true);
+    for (const [id,n] of Object.entries(this.loadout)) raid.giveItem(id,true,n);
+    for(const k of this.links)fuse(raid,k);
+    this.current=raid;
     raid.player.hp = raid.player.maxHp;
     this.spawn(raid);
     return raid;
@@ -55,10 +60,22 @@ export class PracticeSession {
       }
     }
   }
+  save(raid){this.loadout={...raid.player.items};this.links=raid.player.links.slice();}
   openChest(raid) {
-    const start = this.chestPage++ * 3;
-    raid.offerChoice('Practice chest · session only', [0, 1, 2].map(n => ITEM_IDS[(start + n) % ITEM_IDS.length]), id => {
-      this.picks.push(id); raid.giveItem(id);
+    const p=raid.player, pool=ITEM_IDS.filter(id=>legal(p,id)), start=this.chestPage++*3;
+    const cards=Object.fromEntries([0,1,2].map(i=>{const id=pool[(start+i)%pool.length];return [id,ITEMS[id]];}));
+    for(const k of p.ready) cards[k]={...UNIONS[k],tag:'Link'};
+    cards.pair={name:'Prepare a pair',desc:'Raise both halves to at least level 4. Leaves them unlinked.'};
+    cards.reset={name:'Reset practice accessories',desc:'Clear session accessories and links.'};
+    const show=(options,pick)=>raid.offerChoice('Practice chest · session only',Object.keys(options),id=>{pick(id);this.save(raid);},options);
+    show(cards,id=>{
+      if(id==='reset')return show({confirm:{name:'Confirm reset'},keep:{name:'Keep everything'}},key=>{if(key==='confirm')for(const slug of Object.keys(p.items))raid.removeItem(slug);});
+      if(id==='pair'){
+        const pairs=Object.fromEntries(Object.entries(UNIONS).filter(([,u])=>[u.weapon,u.armor].every(h=>legal(p,h)&&!linked(p,h))));
+        pairs.keep={name:'Keep everything',desc:'Reset practice accessories in the chest to make room.'};
+        return show(pairs,k=>{if(k==='keep')return;for(const h of [UNIONS[k].weapon,UNIONS[k].armor])if(!(p.items[h]>=4))raid.giveItem(h,true,4-(p.items[h]||0));});
+      }
+      if(ready(p,id))fuse(raid,id);else raid.giveItem(id);
     });
   }
 }

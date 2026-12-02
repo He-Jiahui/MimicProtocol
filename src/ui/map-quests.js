@@ -10,7 +10,7 @@ import { MAINLINE_TOTAL } from '../sim/mainline-track.js';
 export const inputHint = (hint, touch) => touch && hint?.touch ? t(hint.touch, hint.values) : t(hint);
 
 export function questSummary(raid, touch) {
-  if (raid.practice) return {title:t('Practice range'), objective:rangeSummary(raid.practice), contracts:`${t('RUN ITEMS')}: ${rangeBonuses(raid.practice)}<br>${t('Menu: setup / refresh · Use the chest beside spawn')}`};
+  if (raid.practice) return {title:t('Practice range'), objective:rangeSummary(raid.practice), contracts:`${t('Accessories')}: ${rangeBonuses(raid.practice)}<br>${t('Menu: setup / refresh · Use the chest beside spawn')}`};
   if (raid.approach) return {title:t('First deployment'), objective:t(raid.approach.step === 'contact' ? 'Scan the street contact outside Shelter.' : 'Hack the marked terminal to clear an exit.'), contracts:''};
   // A mainline lesson: the one current event, and that the rest of the district is held.
   const ml = mainlineObjective(raid);

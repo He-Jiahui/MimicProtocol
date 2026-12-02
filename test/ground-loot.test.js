@@ -73,11 +73,11 @@ test('a spilling pack stays focused through the preview and only swaps on a seco
 
 test('the pile shows only public names and catalogue colours, including passive pickups; XP gets no plate', () => {
   const r = yard(), gear = rollGear(r.rLoot, { rarity: 2 }), kit = medItem('trauma'), drone = droneCase(r.rLoot);
-  r.dropPickup('med', 60, 100, { item: kit }); r.dropPickup('item', 60, 100, { id: 'magnet' });
+  r.dropPickup('med', 60, 100, { item: kit }); r.dropCase({x:60,z:100},1,1,'nest:2');
   r.dropXp(60, 100, 1); r.dropPickup('loot', 60, 100, { item: drone }); r.dropPickup('gear', 60, 100, { item: gear });
   const rows = labels(r); assert.equal(rows.length, 4); assert.ok(rows.every(v => !v.focused));
   assert.deepEqual(rows.map(v => [v.label, v.colour]), [
-    ['Trauma Medkit', itemColour(kit)], ['Salvage Magnet', RARITY[0].css], ['Sealed Drone Case', itemColour(drone)],
+    ['Trauma Medkit', itemColour(kit)], ['Enhanced Accessory Case', RARITY[1].css], ['Sealed Drone Case', itemColour(drone)],
     [`Sealed Rare equipment · Item Power ${gear.ilvl}`, itemColour(gear)],
   ]);
   assert.equal(new Set(rows.map(v => v.top)).size, rows.length);

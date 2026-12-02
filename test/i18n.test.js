@@ -1,3 +1,4 @@
+import { UNIONS, REACH, READOUT } from '../src/sim/accessory-data.js';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { test } from 'node:test';
@@ -77,9 +78,10 @@ test('the Chinese catalogue covers static controls and gameplay descriptions', (
   const records = [
     ...Object.values(CLASSES).flatMap((record) => [record, ...record.skills]),
     ...Object.values(PLANNED_VARIANTS).flatMap(Object.values),
-    ...Object.values(ITEMS),
+    ...Object.values(ITEMS), ...Object.values(UNIONS),
     ...Object.values(ASPECTS),
   ];
+  keys.push(...Object.values(REACH), ...Object.values(READOUT));
   for (const record of records) keys.push(...[record.name, record.role, record.blurb, record.desc, record.tag].filter(Boolean));
   // Worn slots, their base stats and names, field packs, drones and salvage.
   keys.push(...Object.values(SLOT_LABEL), ...Object.values(SLOT_BASE).map((b) => b.label), ...Object.values(GEAR_NAMES).flat());

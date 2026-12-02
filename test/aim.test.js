@@ -233,11 +233,6 @@ test('aim: sentries, drones and the Barrage aim in three dimensions', () => {
   assert.ok(hurt(near), 'the sentry shoots the body aloft in its lane');
   assert.ok(!hurt(high), 'one out of its true range is left alone');
   assert.ok(tracer && tracer.y2 >= raid.bodySpan(near)[0] && tracer.target === near.id && tracer.y < 2, 'its tracer climbs from the gun to the body');
-  // Drones too.
-  raid.addSummon('drone',p.x,p.z,10); // Hive Core item
-  const drone = raid.summons.find((k) => k.kind === 'drone'), d = bag(raid, p.x - 6, p.z + 6, 5);
-  for (let i = 0; i < 90; i++) { stepRaid(raid, DT, idle); raid.events.length = 0; }
-  assert.ok(drone && hurt(d), 'a drone meets a body aloft');
   // The Barrage's rounds climb to the deliberately held aim height.
   const rf = sandbox(w), q = rf.player, up = bag(rf, q.x, q.z - 10, 6);
   q.face = -Math.PI / 2;

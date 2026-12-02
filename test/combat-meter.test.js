@@ -1,3 +1,4 @@
+import {updateAccessories} from '../src/sim/accessory-combat.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { generateAnnex } from '../src/sim/world.js';
@@ -14,17 +15,17 @@ const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-8, `${a} ≠ ${b}`);
 test('operator meter: direct skill, bleed, shielded enemy slash and medkit reconcile with actual HP', () => {
   const r = make(), p = r.player, e = r.practice.targets[0];
   enableCombatMeter(r, true);
-  r.giveItem('anticoagulant', true);
+  r.giveItem('thermite_thread', true);
   Object.assign(p, { x: e.x - 1, z: e.z, face: 0, crit: 0 });
   const before = e.hp;
   castSkill(r, 'm1', idle);
   const cut = before - e.hp;
-  assert.ok(cut > 0 && e.st.bleedT > 0);
-  r.time += 2; r.updateDots(0.25);
+  assert.ok(cut > 0 && r.acc.patches.length === 1);
+  r.time += 2; updateAccessories(r,0.25);
   const bleed = before - cut - e.hp;
   assert.ok(bleed > 0);
   const outgoing = r.meter.read(r.time, 'dealt');
-  assert.deepEqual(outgoing.rows, [['Three-Strike Combo', cut], ['Anticoagulant bleed', bleed]]);
+  assert.deepEqual(outgoing.rows, [['Three-Strike Combo', cut], ['Thermite Thread', bleed]]);
   near(outgoing.total, before - e.hp); near(outgoing.rate, outgoing.total / 2);
 
   const husk = r.spawnEnemy('walker', p.x - 1, p.z, { state: 'hunt', flat: true });

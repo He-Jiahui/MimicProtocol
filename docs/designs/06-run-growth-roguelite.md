@@ -1,5 +1,7 @@
 # In-Raid Roguelite Growth
 
+**Raid accessory update (X-ACC-1).** The local implementation in [59](59-what-a-raid-item-can-do.md) supersedes this page’s stack catalogue, run-item payouts and draft assumptions. Worn gear, sealed rewards and class progression keep their own rules.
+
 Status: Draft v0.1. Updated: 2026-11-25. Requirements: R-05.
 
 [Back to index](README.md) | Previous: [05 Classes and Skills](05-classes-and-skills.md) | Next: [07 Meta Progression and Threat Tiers](07-meta-progression-and-difficulty.md)

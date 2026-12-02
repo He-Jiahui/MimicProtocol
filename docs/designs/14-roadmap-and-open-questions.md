@@ -1,5 +1,7 @@
 # Roadmap and Open Questions
 
+**Raid accessory update (X-ACC-1).** The local implementation in [59](59-what-a-raid-item-can-do.md) supersedes this page’s stack catalogue, run-item payouts and draft assumptions. Worn gear, sealed rewards and class progression keep their own rules.
+
 Status: Draft v0.1. Updated: 2026-11-25. Applies to: the whole project.
 
 [Back to index](README.md) | Previous: [13 Technical Architecture](13-technical-architecture.md) | Next: [15 Web Demo Scope and Overrides](15-web-demo-scope-and-overrides.md)

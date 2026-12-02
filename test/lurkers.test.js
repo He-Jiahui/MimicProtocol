@@ -157,7 +157,7 @@ test('an aimed finish on a disguise reveals a living elite scaled by zone and pr
     const corpse = r.events.find(k => k.t === 'kill'); assert.ok(corpse.elite && corpse.body.unmasked && corpse.body.kind === 'walker');
     assert.deepEqual(corpse.body.affixes, e.elite);
     const drops = r.pickups.slice(loot);
-    assert.ok(drops.some(k => k.kind === 'item' && k.rarity >= 1) && drops.some(k => k.kind === 'gear'));
+    assert.ok(drops.some(k => k.kind === 'case' && k.rarity >= 1) && drops.some(k => k.kind === 'gear'));
     return e;
   }
   const early = engage(1, 0), hot = engage(3, 0), late = engage(1, 16);

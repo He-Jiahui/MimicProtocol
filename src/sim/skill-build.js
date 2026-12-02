@@ -1,4 +1,5 @@
-import { ASPECTS, ITEMS, stackStat } from './data.js';
+import { ASPECTS } from './data.js';
+import { value } from './accessory-data.js';
 import { SKILL_KITS, TREE_RULES } from './skill-data.js';
 import { TREE_NODES, treeIssue, treeOrder } from './progress.js';
 
@@ -54,23 +55,28 @@ export function compileSkills(classId, { gear = {}, items = {}, tree = {}, direc
     }
   }
   for (const id of new Set(gear.aspects)) apply(ASPECTS[id]?.effects);
-  for (const [id, stacks] of Object.entries(items)) if (stacks > 0) apply(ITEMS[id]?.effects, stacks);
   if (!preview) {
     const issue = treeIssue(classId, tree);
     if (issue) throw new Error(`Invalid tree for ${classId}: ${issue.code} ${issue.id || issue.branch || ''}`.trim());
   }
   for (const id of treeOrder(classId)) if (tree[id] > 0) apply(TREE_NODES[id].effects, Math.min(tree[id], TREE_NODES[id].ranks));
-  const attackSpeed = 1 + (gear.aspd || 0) / 100 + stackStat(0.08, items.hair_trigger || 0) + (direct.m1Rate || 0);
+  const attackSpeed = 1 + (gear.aspd || 0) / 100 + value(items,'cadence_spring')/100 + (direct.m1Rate || 0);
   const builder = slots.m1.params;
   builder.interval /= attackSpeed;
   if (builder.finisherInterval !== undefined) builder.finisherInterval /= attackSpeed;
   // Rates divide (doc 64, Package 1): time = base / (1 + rate sum). Gear's cooldown rate is capped
-  // at +100%; Coolant stacks resolve through stackStat first.
-  const cdRate = 1 + Math.min(1, (gear.cdr || 0) / 100) + stackStat(0.06, items.coolant || 0);
+  // at +100%; Coolant Spine joins that rate after the gear cap.
+  const cdRate = 1 + Math.min(1, (gear.cdr || 0) / 100) + value(items,'coolant_spine')/100;
   for (const [key, { params }] of Object.entries(slots)) if (params.cd !== undefined) {
     params.cd = Math.max(key === 'r' ? 10 : 0, params.minCd || 0, params.cd / (cdRate + (key === 'r' ? stats.rRate : 0)));
   }
   if (classId === 'summoner') slots.r.params.cd = Math.max(slots.r.params.cd, slots.r.params.duration + slots.r.params.absent);
+  const reach = 1 + value(items,'reach_collar') / 100;
+  const dimensions = { rifleman: [rules.m2Burst === 'line' ? 'dischargeWidth' : 'burstRadius','halfArc'], blade:['range','radius'], summoner:['range','openingRadius'], toxic:['radius','hopRange'], seamwright:['radius',null], surveyor:['radius','pulseRadius'] }[classId];
+  for (const [i,slot] of ['m2','r'].entries()) if (dimensions[i]) {
+    const k=dimensions[i], params=slots[slot].params;
+    params[k+'Base']=params[k]; params[k]*=reach;
+  }
   return { slots, stats, triggers, rules, attackSpeed };
 }
 

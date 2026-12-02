@@ -13,8 +13,8 @@ import { openNest } from '../src/sim/nest.js';
 import { makeTutorial } from '../src/sim/tutorial.js';
 import { Rng } from '../src/core/rng.js';
 import { ZONES, ITEMS, ITEM_IDS, ENEMIES, ASPECTS, SLOTS, AUTO_CAP, ENEMY_HP, ENEMY_DMG, GEAR_AFFIX_IDS, stackStat, itemRarityWeights, enhanceCost, HOSTILE_CAP, SUMMON_CAP, RAID_SECONDS, SCAN_RANGE } from '../src/sim/data.js';
-import { levelChoices } from '../src/sim/horde.js';
-import { rollRunItem, rollGear, gearStats, starterItem } from '../src/sim/loot.js';
+import { grade, baseOffers } from '../src/sim/accessory-draft.js';
+import { rollGear, gearStats, starterItem } from '../src/sim/loot.js';
 import * as P from '../src/sim/profile.js';
 import { makeBot } from './bot.js';
 import { castSkill, witherCloudArea } from '../src/sim/skills.js';
@@ -160,19 +160,15 @@ test('death brings no cargo home by itself: the two-item secure case is gone (62
   assert.equal(raid.result.samples, 0);
 });
 
-test('items: Hair Trigger stacking follows the formula and its limit (18-A-05)', () => {
-  assert.ok(Math.abs(stackStat(0.08, 1) - 0.08) < 1e-12);
-  assert.ok(Math.abs(stackStat(0.08, 20) - (0.08 * 20) / (1 + 0.1 * 19)) < 1e-12);
-  for (let s = 1; s <= 200; s++) assert.ok(stackStat(0.08, s) <= 0.8 + 1e-12);
-  const raid = sandbox();
-  for (let i = 0; i < 20; i++) raid.giveItem('hair_trigger', true);
-  assert.ok(Math.abs(raid.player.aspd - (1 + stackStat(0.08, 20))) < 1e-9);
+test('Cadence Spring keeps growing past level four', () => {
+  const r=sandbox();r.giveItem('cadence_spring',true,20);
+  near(r.player.aspd,1+(15+3*Math.log2(17))/100);
 });
 
 test('items: rarity shares at Q 1 and Q 5.2 (18-A-06)', () => {
   const shares = (Q) => {
     const rng = new Rng(9), c = { 0: 0, 1: 0, 3: 0 };
-    for (let i = 0; i < 10000; i++) c[ITEMS[rollRunItem(rng, Q)].rarity]++;
+    for (let i = 0; i < 10000; i++) c[grade(rng,Q,0)]++;
     return [c[0] / 100, c[1] / 100, c[3] / 100];
   };
   const a = shares(1), b = shares(5.2);
@@ -262,7 +258,7 @@ test('summoner: the cap of six summons holds, the oldest retires, posted sentrie
   const raid = sandbox({ classId: 'summoner' }), p = raid.player;
   const post = raid.addSummon('sentry', p.x, p.z, Infinity, undefined, { post: true });
   const first = raid.addSummon('sentry', p.x, p.z, 20);
-  for (let i = 0; i < 9; i++) raid.addSummon('drone', p.x, p.z, 15);
+  for (let i = 0; i < 9; i++) raid.addSummon('sentry', p.x, p.z, 15);
   assert.equal(raid.summons.length, SUMMON_CAP);
   assert.ok(!raid.summons.includes(first));
   assert.ok(raid.summons.includes(post), 'paid posts keep their own slots');
@@ -384,9 +380,9 @@ test('boss: the Matron runs three phases and drops her package (22, 23 section 4
   assert.equal(raid.pickups.filter((k) => k.kind === 'gear').length + raid.player.inv.filter((k) => k.kind === 'gear' && k.unid).length >= 3, true);
   // A level-up card that lands first is picked too; the cache follows it.
   let cache = false;
-  for (let k = 0; k < 6 && !cache; k++) { run(raid, 2); if (raid.choice) { cache = String(raid.choice.title).startsWith('BOSS CACHE'); raid.pickChoice(0); } }
+  for (let k = 0; k < 6 && !cache; k++) { run(raid, 2); if (raid.choice) { cache = String(raid.choice.title).startsWith('Boss Cache'); raid.pickChoice(0); } }
   assert.ok(cache, 'the Boss Cache offers its choice');
-  assert.ok(Object.keys(p.items).some((id) => ITEMS[id].rarity === 3), 'the Boss Cache grants a Prototype item');
+  assert.ok(Object.values(p.items).some(n=>n>=2), 'the Boss Cache grants a Prototype item');
 });
 
 test('boss: leaving before phase 2 resets the fight (22 commit rule)', () => {
@@ -698,9 +694,7 @@ test('items: the six Charge items are gone and never offered (64 Package 2)', ()
   const gone = ['capacitor', 'overflow', 'feedback', 'catalyst', 'afterglow', 'echo'];
   for (const id of gone) assert.ok(!ITEM_IDS.includes(id) && !ITEMS[id], id);
   const raid = new Raid({ world: city, seed: 31 });
-  for (let i = 0; i < 300; i++) { raid.nl = (i % 10) / 10; for (const id of levelChoices(raid)) assert.ok(ITEMS[id] && !gone.includes(id), id); }
-  const rng = new Rng(3);
-  for (let i = 0; i < 2000; i++) assert.ok(!gone.includes(rollRunItem(rng, 5, i % 4)));
+  for (let i = 0; i < 300; i++) { raid.nl = (i % 10) / 10; for (const id of baseOffers(raid,{q:raid.quality(),floor:0},['weapon','armor',null]).map(o=>o.id)) assert.ok(ITEMS[id] && !gone.includes(id), id); }
 });
 
 test('profile: old gear with Charge affixes and retired Aspects loads and does the new thing or nothing (64 Package 2)', () => {
@@ -721,18 +715,18 @@ test('profile: old gear with Charge affixes and retired Aspects loads and does t
 });
 
 test('damage: like lines share one pool, then one crit factor (doc 64 Package 1, doc 53)', () => {
-  // Worked example: +15% weapon damage, raid level 6 (+10%), two Spike Gloves and a crit.
+  // Worked example: +15% weapon damage, raid level 6 (+10%), level 2 Impact Reserve and a crit.
   const raid = geared({ dmg: 15 }), p = raid.player;
-  p.level = 6; raid.giveItem('spike_gloves', true); raid.giveItem('spike_gloves', true);
+  p.level = 6; raid.giveItem('impact_reserve', true); raid.giveItem('impact_reserve', true);
   p.crit = 1;
-  const pool = 1 + 0.15 + 0.10 + stackStat(0.1, 2);
+  const pool = 1 + 0.15 + 0.10 + 0.05;
   near(raid.playerHit(bag(raid), 100, 'melee'), 100 * pool * 1.75, 'melee crit'); // 250.6; multiplied lines gave 261.6
   // Doc 53's shot: Piercing Line with three Suppression (base 80.5), +15% gear and +10% raid lines.
   p.crit = 0;
   const e = bag(raid, 6);
   e.st.supp = 3; e.st.suppT = 4;
   run(raid, 0.05, { ...idle, aimX: e.x, aimZ: e.z, m2: true });
-  near(e.maxHp - e.hp, 46 * 1.75 * 1.25, 'piercing line');
+  near(e.maxHp - e.hp, 46 * 1.75 * 1.30, 'piercing line');
   // The old "Spender damage" affix is now M2 damage: it no longer reaches other skill hits.
   const m2 = geared({ spend: 10 }), t = bag(m2, 6);
   near(m2.playerHit(bag(m2), 100, 'skill', { noProc: true }), 100, 'a non-M2 skill hit');
@@ -853,26 +847,11 @@ test('levels: each level-up in a raid offers three distinct run items', () => {
   assert.ok(raid.time > time);
 });
 
-test('run items: the horde tools keep working for a while after a deliberate hit (doc 59)', () => {
-  for (const id of ['arc_emitter', 'orbit_blades', 'nova_core']) {
-    const raid = sandbox();
-    const p = raid.player;
-    const e = raid.spawnEnemy('dummy', p.x + 2.6, p.z); e.hp = e.maxHp = 5000;
-    raid.giveItem(id, true);
-    run(raid, 7);
-    assert.equal(e.hp, e.maxHp, `${id} stays quiet with no deliberate hit`);
-    // Keep landing deliberate hits; the tool works alongside them.
-    run(raid, 7, (r) => { if (r.time % 1 < DT) r.playerHit(e, 1, 'ballistic', { aimed: true }); return idle; });
-    assert.ok(e.maxHp - e.hp > 7, id);
-  }
-  const raid = sandbox();
-  const p = raid.player;
-  raid.giveItem('piercer', true);
-  const a = raid.spawnEnemy('dummy', p.x + 2.5, p.z), b = raid.spawnEnemy('dummy', p.x + 4.5, p.z), c = raid.spawnEnemy('dummy', p.x + 6.5, p.z);
-  for (const e of [a, b, c]) e.hp = e.maxHp = 500;
-  raid.fireBullet(p.x + 1, p.z, 1, 0, { dmg: 10 });
-  run(raid, 0.5);
-  assert.ok(a.hp < 500 && b.hp < 500 && c.hp < 500, 'a Tungsten Core shot passes through three targets');
+test('native rifle pierce passes one body without a run-item modifier', () => {
+  const raid=sandbox(),p=raid.player;
+  const [a,b,c]=[2.5,4.5,6.5].map(dx=>bag(raid,dx));
+  raid.fireBullet(p.x+1,p.z,1,0,{dmg:10});run(raid,.5);
+  assert.deepEqual([a,b,c].map(e=>e.maxHp-e.hp),[10,10,0]);
 });
 
 test('monsters: a Mote beam hits along its locked line and can be sidestepped', () => {

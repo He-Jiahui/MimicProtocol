@@ -31,18 +31,18 @@ export const FIRST_BEAT = {
 export const MAINLINE_BEATS = [
   { id: 'drop', kind: 'drop', name: 'Supply Drop', decisions: 1, cost: 0,
     action: 'Stand within 5 m of the crate for 30 s while they converge.',
-    payoff: 'Two medkits and one run item of two.' },
+    payoff: 'Two medkits and one Enhanced accessory pick of two.' },
   { id: 'siren', kind: 'siren', name: 'Swarm Siren', decisions: 2, cost: 1,
     action: 'Sound it, then stay within 30 m through three waves.',
-    payoff: 'Credits and one run item of three.',
+    payoff: 'Credits and one Enhanced accessory pick of three.',
     builds: 'Like holding the crate, but you choose when the fight starts.' },
   { id: 'static', kind: 'static', name: 'Static Shrine', decisions: 2, cost: 2,
     action: 'Use it: the horde moves up and a burst answers at once.',
-    payoff: 'One run item of three.',
+    payoff: 'One Enhanced accessory pick of three.',
     builds: 'Like the siren, you buy a reward with danger, but this cost lands the moment you touch it.' },
   { id: 'cursed', kind: 'cursed', name: 'Cursed Cache', decisions: 3, cost: 3,
     action: 'Open it and choose one curse that lasts until you extract.',
-    payoff: 'Two sealed gear pieces and one Prototype run item of two.',
+    payoff: 'Two sealed gear pieces and one Prototype accessory pick of two.',
     builds: 'Like the shrine, you pay for the item, but this cost stays with you until you extract.' },
 ];
 const BEAT_IDS = MAINLINE_BEATS.map((b) => b.id);

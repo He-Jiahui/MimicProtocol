@@ -1,5 +1,7 @@
 # Web Demo Scope and Overrides
 
+**Raid accessory update (X-ACC-1).** The local implementation in [59](59-what-a-raid-item-can-do.md) supersedes this page’s stack catalogue, run-item payouts and draft assumptions. Worn gear, sealed rewards and class progression keep their own rules.
+
 Status: Draft v0.1. Updated: 2026-11-25. Requirements: D-01 to D-14, defined on this page.
 
 [Back to index](README.md) | Previous: [14 Roadmap and Open Questions](14-roadmap-and-open-questions.md) | Next: [16 Demo Tutorial and Hub Onboarding](16-demo-tutorial-and-hub-onboarding.md)

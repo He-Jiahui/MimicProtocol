@@ -83,7 +83,7 @@ test('a guided lesson is short and light; a full one links back, runs closer to 
   full.pickChoice(0); stepRaid(full, 1 / 60);
   assert.equal(full.mainline.step, 'recognize');
   const paid = said(full).find((l) => l.includes('Well done'));
-  assert.match(paid, /The Static Shrine paid: One run item of three\. Command keeps the district quiet/);
+  assert.match(paid, /The Static Shrine paid: One Enhanced accessory pick of three\. Command keeps the district quiet/);
   assert.ok(!paid.includes('Another'), 'a full lesson leaves the second device unannounced');
   assert.match(t(questSummary(full).objective), /Lesson done\. Normal traffic returns in/);
   // No pointer, however long the quiet window runs.
@@ -141,7 +141,7 @@ test('a missed second device is met kindly, and a lesson with no second device h
 test('the crate lesson opens with one plain instruction instead of three lines', () => {
   const r = new Raid({ world: district, mainline: 'drop' });
   const lines = said(r).filter((l) => !l.includes('Press C to scan') && !l.includes('Tap Scan'));
-  assert.deepEqual(lines, ['Relay: New lesson: Supply Drop. Step out into the street and Command drops a crate near you. Stand by the crate for 30 s; a light escort converges. Two medkits and one item of two.']);
+  assert.deepEqual(lines, ['Relay: New lesson: Supply Drop. Step out into the street and Command drops a crate near you. Stand by the crate for 30 s; a light escort converges. Two medkits and one Enhanced accessory pick of two.']);
   assert.equal(t(questSummary(r).objective).replace(/<[^>]+>/g, ' ').trim().replace(/\s+/g, ' '), 'Supply Drop Step out of the Shelter into the street. Command drops the crate near you.');
 });
 

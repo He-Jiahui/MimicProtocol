@@ -586,7 +586,7 @@ const game = {
       const raid = this.raid;
       // UI keys. Escape takes away the layer on top: the pause sheet, the Margin Clerk's
       // counter, the full map or the bag; with none of them open it pauses (ui/escape.js).
-      if (input.take('Escape')) switch (escapeAction({ state: this.state, paused: this.paused, stall: !!raid.stall, map: this.hud.mapOpen, bag: this.hud.invOpen, selected: !!this.hud.bag.sel })) {
+      if (input.take('Escape') && (this.paused || !this.hud.cancelAccessoryAction())) switch (escapeAction({ state: this.state, paused: this.paused, stall: !!raid.stall, map: this.hud.mapOpen, bag: this.hud.invOpen, selected: !!this.hud.bag.sel })) {
         case 'resume': this.setPaused(false); break;
         case 'closeStall': closeStall(raid, 'closed'); break;
         case 'closeMap': this.toggleMap(true); break;

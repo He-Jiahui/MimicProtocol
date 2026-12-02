@@ -19,8 +19,7 @@ export function rangeSummary(session) {
 }
 
 export function rangeBonuses(session) {
-  const counts = new Map();
-  for (const id of session.picks) counts.set(id, (counts.get(id) || 0) + 1);
+  const counts=Object.entries(session.current?.player.items ?? session.loadout);
   return [...counts].map(([id, n]) => `${t(ITEMS[id].name)} ×${n}`).join(', ') || t('none');
 }
 

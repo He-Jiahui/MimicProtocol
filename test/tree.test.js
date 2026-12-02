@@ -133,7 +133,7 @@ test('trees: the raid gets a frozen snapshot at deployment and can neither spend
   assert.ok(Object.isFrozen(raid.tree));
   assert.throws(() => { raid.tree.longRail = 0; }, TypeError);
   P.refundNode(p, 'rifleman', 'longRail');
-  raid.giveItem('coolant', true); // a run item recompiles the build mid-raid
+  raid.giveItem('coolant_spine', true); // a run item recompiles the build mid-raid
   assert.equal(raid.skillBuild.slots.m2.params.range, 50, 'the raid keeps what it left with');
   raid.finish('dead');
   P.applyRaidResult(p, raid.result);

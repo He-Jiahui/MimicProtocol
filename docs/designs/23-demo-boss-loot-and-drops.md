@@ -1,5 +1,7 @@
 # Demo Boss Loot and Drops
 
+**Raid accessory update (X-ACC-1).** The local implementation in [59](59-what-a-raid-item-can-do.md) supersedes this page’s stack catalogue, run-item payouts and draft assumptions. Worn gear, sealed rewards and class progression keep their own rules.
+
 Status: Draft v0.1. Updated: 2026-11-25. Requirements: D-20.
 
 [Back to index](README.md) | Previous: [22 Demo Bosses](22-demo-bosses.md)

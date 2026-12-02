@@ -90,7 +90,7 @@ function rushTick(raid, B, dt) {
   const L = R.lane, d = Math.min(L.len, (R.t - R.lead) * 18), e = B.e, p = raid.player;
   e.x = L.x + d * L.ux; e.z = L.z + d * L.uz;
   const x = p.x - L.x, z = p.z - L.z, along = x * L.ux + z * L.uz;
-  if (!R.hit && along >= prev - p.r && along <= d + p.r && Math.abs(x * L.uz - z * L.ux) <= L.hw + p.r && raid.sameLevel(p, e)) { R.hit = true; raid.damagePlayer(e.dmg * 0.9 * B.rage, e.x, e.z, { src: e, source: 'Rush' }); }
+  if (!R.hit && along >= prev - p.r && along <= d + p.r && Math.abs(x * L.uz - z * L.ux) <= L.hw + p.r && raid.sameLevel(p, e)) { R.hit = true; raid.damagePlayer(e.dmg * 0.9 * B.rage, e.x, e.z, { src: e, hitKind:'direct', source: 'Rush' }); }
   if (d === L.len) B.rush = null;
 }
 export function tickBrood(raid, B, dt) {

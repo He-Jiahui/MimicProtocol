@@ -110,39 +110,7 @@ export const RARITY = [
   { name: 'Prototype', css: '#ffc23d', color: [1.0, 0.78, 0.25], q: 1.45 },
   { name: 'Legendary', css: '#ff5e3a', color: [1.0, 0.4, 0.2], q: 1.7 },
 ];
-// Run item rarity index: 0 Common, 1 Enhanced, 3 Prototype (shares the gear palette).
-export const ITEMS = {
-  hair_trigger: { name: 'Hair Trigger', rarity: 0, tag: 'Ballistic', desc: '+8% attack speed' },
-  spike_gloves: { name: 'Spike Gloves', rarity: 0, tag: 'Melee', desc: '+10% melee damage' },
-  plating: { name: 'Reinforced Plating', rarity: 0, tag: 'Defense', desc: '+12% max health' },
-  coolant: { name: 'Coolant Loop', rarity: 0, tag: 'Utility', desc: '+6% skill cooldown rate' },
-  salvage_eye: { name: 'Salvage Eye', rarity: 0, tag: 'Economy', desc: '+8% Credits' },
-  // Under doc 59 (doc 64, Package 4) a raid item either changes a direct stat for this raid or adds
-  // an effect started only by a deliberate aimed hit on a revealed hostile, once per attack. Nothing
-  // starts from a tick, a sentry, a copy or another item's hit, and nothing touches a figure that
-  // looks human. The effects live in Raid.itemsOnHit, killEnemy and updateRunItems.
-  static_coil: { name: 'Static Coil', rarity: 1, tag: 'Elemental', desc: '8% on a deliberate hit: lightning arcs to another revealed hostile in sight for 20' },
-  venom_sac: { name: 'Venom Sac', rarity: 1, tag: 'DoT', desc: '+15% damage over time' },
-  overwatch: { name: 'Overwatch Node', rarity: 1, tag: 'Summon', desc: 'Summon shots deal +10% damage. Item drones last +15% longer.' },
-  hardlight: { name: 'Hardlight Barrier', rarity: 1, tag: 'Defense', desc: 'Barrier of 10% max health, returns after 8 s' },
-  hive_core: { name: 'Hive Core', rarity: 3, tag: 'Summon', desc: '6% when a deliberate hit kills: a drone for 10 s' },
-  mimic_heart: { name: 'Mimic Heart', rarity: 3, tag: 'Sustain', desc: 'A kill by a deliberate hit heals 1% and adds +0.5% damage (max +10%)' },
-  ghost_signal: { name: 'Ghost Signal', rarity: 3, tag: 'Sense', desc: 'Linked disguises take 25% longer to act on a scan' },
-  piercer: { name: 'Tungsten Core', rarity: 0, tag: 'Ballistic', desc: 'Shots pierce +1 enemy' },
-  magnet: { name: 'Salvage Magnet', rarity: 0, tag: 'Utility', desc: '+40% pickup range' },
-  frag_rounds: { name: 'Frag Rounds', rarity: 1, tag: 'Explosive', desc: 'A kill by a deliberate hit has a 20% chance to burst for 40' },
-  // These keep working for 3 s after a deliberate hit, then fall quiet.
-  orbit_blades: { name: 'Orbit Blades', rarity: 1, tag: 'Melee', desc: 'For 3 s after a deliberate hit, blades circle you and cut revealed hostiles' },
-  arc_emitter: { name: 'Arc Emitter', rarity: 1, tag: 'Elemental', desc: 'For 3 s after a deliberate hit, chain lightning strikes nearby revealed hostiles every 2.4 s' },
-  nova_core: { name: 'Nova Core', rarity: 3, tag: 'Elemental', desc: 'For 3 s after a deliberate hit, a shock nova bursts from you every 6 s and slows' },
-  // A chain, a bleed and a burn patch (doc 59).
-  arc_lead: { name: 'Arc Lead', rarity: 1, tag: 'Elemental', desc: 'A deliberate hit arcs to another revealed hostile within 6 m for 12; each find adds a hop' },
-  anticoagulant: { name: 'Anticoagulant Rounds', rarity: 1, tag: 'DoT', desc: 'A deliberate hit makes the target bleed 8 a second for 4 s; more finds lengthen it' },
-  thermite: { name: 'Thermite Tips', rarity: 3, tag: 'Elemental', desc: 'A deliberate hit leaves a burning patch under the target (every 1.5 s at most)' },
-  // Capacitor, Overflow Valve, Feedback Loop, Catalyst, Afterglow and Echo Chamber left with
-  // Charge and Overdrive (doc 64, Package 2). Raids are never saved, so nothing holds them.
-};
-export const ITEM_IDS = Object.keys(ITEMS);
+export { ITEMS, ITEM_IDS } from './accessory-data.js';
 
 // Stat item stacking: e*s / (1 + 0.1(s-1)), limited to 10e (doc 18).
 export const stackStat = (e, s) => (s <= 0 ? 0 : Math.min(10 * e, (e * s) / (1 + 0.1 * (s - 1))));

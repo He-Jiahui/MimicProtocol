@@ -16,9 +16,7 @@ const sheets = {
   signal: [4, 'scan menu credits carry level penalty elite sample core complete host gear unknown loot warning link'],
   // The six worn slots, pack, drones, aptitudes and hub tools, drawn as the objects themselves.
   gear: [4, 'slot_weapon slot_head slot_body slot_hands slot_waist slot_shoes pack drone_courier drone_hauler handling conditioning systems key descent_line repair sealed'],
-  // Cells 18 to 23 held the retired Charge items; three are reused: the lead cable for Arc Lead,
-  // the amber ampoule for Anticoagulant Rounds and the glowing canister for Thermite Tips.
-  item: [5, 'hair_trigger spike_gloves plating coolant salvage_eye static_coil venom_sac overwatch hardlight hive_core mimic_heart ghost_signal piercer magnet frag_rounds orbit_blades arc_emitter nova_core capacitor overflow arc_lead anticoagulant thermite echo medkit'],
+  item: [5, 'cadence_spring thorn_mesh plate_reserve coolant_spine salvage_hem split_filament quiet_suture reach_collar hardlight_weave aftershock_lattice return_draw ghost_veil scoring_bit drag_hook follow_charge echo_step meridian_pulse rime_plate stride_capacitor ablative_film stall_pin crit_lattice thermite_thread second_skin medkit'],
   // Statuses on the operator, one picture each (hud.statusChips).
   status: [4, 'web numb traffic heelprint sapped venom_drain slowed susceptible curse elevation reel parachute wickerbrace wreckage descent hourglass'],
   // Statuses on hostiles, the people a scan reads, and base-map places.
@@ -30,6 +28,7 @@ const sheets = {
 };
 const cells = Object.fromEntries(Object.entries(sheets).flatMap(([sheet, [size, keys]]) => keys.split(' ').map((key, i) =>
   [key, { sheet, size, x: i % size, y: Math.floor(i / size) }])));
+Object.assign(cells,{impact_reserve:cells.power_cell,stride_oils:cells.slot_shoes,slip_ward:cells.conditioning});
 export const artCell = (key) => cells[key] || null;
 
 export function icon(key, color = '') {
