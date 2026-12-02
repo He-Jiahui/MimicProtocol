@@ -1,3 +1,4 @@
+import { soundAtRelease } from './presentation-cues.js';
 import { contact, areaContact } from './accessory-combat.js';
 // Field trial kits. All start values are tuning guesses. Device pulses and delayed
 // shots never count as deliberate contact with a human-looking figure.
@@ -275,7 +276,7 @@ function patternDouble(raid, p, _input, m) {
   raid.summons.push(s);
   for (let i = 0; i < wreck; i++) spendWreck(raid, s);
   raid.emit({ t: 'ring', x: s.x, z: s.z, r: 1.4, col: seam, life: 0.35, k: 4 });
-  raid.sfx('ult'); raid.setCd('r', m.cd);
+  soundAtRelease(raid,'patternDouble',p,s,'ult'); raid.setCd('r', m.cd);
   return true;
 }
 function stepToward(raid, s, x, z, speed, dt) {

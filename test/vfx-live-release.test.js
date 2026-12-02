@@ -100,3 +100,15 @@ test('Spitter and Mote contacts own one sound, with only the Mote’s actual bea
     const heard=[...sfx.filter(e=>!live.claimed.has(e)).map(e=>e.name),...hear(live)];assert.deepEqual(heard,[name]);
   }
 });
+
+test('Plague Burst and Pattern Double put their release on the infected host or summon while posing the operator',()=>{
+  for(const [actor,kind] of [['toxic','plagueBurst'],['seamwright','patternDouble']]) {
+    const {r,p,live,cast}=room(actor),target=r.spawnEnemy('dummy',110,100);
+    if(actor==='toxic'){assert.equal(cast('r',95,95),false);assert.deepEqual(ids(live),[]);}
+    assert.equal(cast('r',target.x,target.z),true);
+    const site=actor==='toxic'?target:r.summons.find(s=>s.kind==='double');
+    assert.deepEqual(ids(live),[kind]);const {anchor}=live.transport.casts[0];
+    assert.equal(anchor.actor,p);assert.deepEqual([anchor.x,anchor.z],[site.x,site.z]);assert.notDeepEqual([site.x,site.z],[p.x,p.z]);
+    assert.ok(live.claimed.has(r.events.find(e=>e.name==='ult')));
+  }
+});

@@ -1,3 +1,4 @@
+import { soundAtRelease } from './presentation-cues.js';
 import { beginCast, success, contact, areaContact } from './accessory-combat.js';
 // Combat behaviors for the four-slot kits. Each class has its own resource (doc 64, Package 2):
 // Rifleman cells, Blade momentum, Summoner hardware and radio, Venom on the Handler's hosts.
@@ -385,13 +386,13 @@ function plagueBurst(raid, p, input, params) {
     });
   };
   const spend=contact(raid,raid.ticket,p,[first]);infect(first, p, params.hops);spend?.();
-  raid.sfx('ult');
+  soundAtRelease(raid,'plagueBurst',p,first,'ult');
   raid.setCd('r', params.cd);
   return true;
 }
 
 // These have an authoritative release callback or placement inside the behavior.
-const boundAtRelease = new Set(['latchcut','burstRifle','witherCloud','offsetBreak','seamThrust','fuseTack']);
+const boundAtRelease = new Set(['latchcut','burstRifle','witherCloud','offsetBreak','seamThrust','fuseTack','plagueBurst','patternDouble']);
 const behaviors = {
   ...fieldSkills,
   burstRifle, piercingLine, tacticalRoll, barrage,
