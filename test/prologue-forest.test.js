@@ -7,7 +7,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { generateWorld, STEP, FLOOR_UNIT } from '../src/sim/world.js';
 import { PROLOGUE_SEED, openMistGate, mistGateFade, breakBoulder, padStuds } from '../src/sim/prologue-world.js';
-import { FOREST, ARCHES, VIEWS, inView, cellsUnder } from '../src/sim/prologue-forest.js';
+import { FOREST, ARCHES, VIEWS, SIGHTS, SIGHT_REACH, inView, viewCap, inMeadow, sightDist, sightCap, cellsUnder } from '../src/sim/prologue-forest.js';
+import { CUTS } from '../src/render/prologue-shots.js';
 import { PLANT, PATCH_FLOATS } from '../src/sim/planting.js';
 import { SURF, SUB } from '../src/sim/emit.js';
 import { terrainAt, distanceTo } from '../src/sim/terrain.js';
@@ -29,31 +30,88 @@ for (let o = 0; o < w.planting.data.length; o += PATCH_FLOATS) patches.push(w.pl
 const trees = patches.filter((p) => p[6] === PLANT.TREE), shrubs = patches.filter((p) => p[6] === PLANT.SHRUB), tufts = patches.filter((p) => p[6] === PLANT.GRASS);
 const idle = { mx: 0, mz: 0, aimX: 0, aimZ: 0, m1: false, m2: false, dodge: false, ult: false, scan: false, interact: false, quick1: false };
 
-test('prologue forest: very dense, on the budget of 7.4, 9 to 16 m tall, nothing past 30 m', () => {
+// X-HILL-1 (John t408u: from the air the trees were too sparse, in rectangular clumps with bare
+// ground between the belts) carried the forest on past 30 m over the whole hill. PR-F3 asserted
+// "nothing past 30 m" (1,379 trees and 1,877 shrubs in all); inside 30 m the budgets of 7.4 still hold.
+test('prologue forest: very dense, on the budget of 7.4 inside 30 m, on over the whole hill past it, 4 to 16 m tall', () => {
   const f = w.forest;
   // 7.4: a dense belt (about 850), a thinner belt (about 500), 20 specimens, about 1,800 shrubs.
   assert.equal(trees.length, w.treeCrowns.length);
-  assert.ok(trees.length >= 1300, trees.length + ' trees');
-  assert.ok(f.dense + f.saplings >= 700, (f.dense + f.saplings) + ' in the dense belt');
-  assert.ok(f.thin >= 450, f.thin + ' in the thin belt');
+  const band = (lo, hi) => trees.filter((p) => near[cellOf(p[0], p[2])] > lo && near[cellOf(p[0], p[2])] <= hi).length;
+  assert.ok(band(0, FOREST.dense) >= 800, band(0, FOREST.dense) + ' trees in the dense belt');
+  assert.ok(band(FOREST.dense, FOREST.thin) >= 500, band(FOREST.dense, FOREST.thin) + ' in the thin belt');
+  assert.ok(f.outer >= 2000 && band(FOREST.thin, Infinity) >= 2400, band(FOREST.thin, Infinity) + ' trees past 30 m');
+  assert.ok(trees.length >= 4000, trees.length + ' trees');
   assert.equal(f.specimens, FOREST.specimens);
   assert.equal(f.arches, 7);
-  assert.ok(shrubs.length >= 1700, shrubs.length + ' shrubs');
-  // Trees 9 to 16 m; saplings (4 to 9 m) only where a full tree's crown would reach the route.
+  assert.ok(shrubs.length >= 1800, shrubs.length + ' shrubs');
+  // Trees 9 to 16 m; saplings 4 to 9 m (near the edge, in young stands and under a view's line).
   const heights = trees.map((p) => p[5] * 0.98);
   assert.ok(heights.every((h) => h >= FOREST.sapling[0] - 1e-3 && h <= FOREST.tall[1] + 1e-3));
   assert.equal(heights.filter((h) => h < FOREST.tall[0] - 1e-3).length, f.saplings);
   // The dense belt really is dense: within 12 m of the edge a trunk stands about every 6 to 10 m².
   let belt = 0;
   for (let i = 0; i < S * S; i++) if (!walk[i] && near[i] <= FOREST.dense && w.surface[i] === SURF.GRASS) belt++;
-  assert.ok(belt / (f.dense + f.saplings + f.specimens) < 11, (belt / (f.dense + f.saplings + f.specimens)).toFixed(1) + ' m² a trunk');
-  // Every tree and shrub stands on blocked ground, on the drawn ground, within 30 m of the route.
+  assert.ok(belt / band(0, FOREST.dense) < 10.5, (belt / band(0, FOREST.dense)).toFixed(1) + ' m² a trunk');
+  // Every tree and shrub stands on blocked ground, on the drawn ground, inside the sheet.
   for (const p of [...trees, ...shrubs]) {
     const i = cellOf(p[0], p[2]);
     assert.equal(walk[i], 0, 'a plant on the route at ' + p[0].toFixed(1) + ', ' + p[2].toFixed(1));
-    assert.ok(near[i] <= FOREST.thin + 1, 'planted ' + near[i].toFixed(1) + ' m out');
+    // Inside the sheet; past the belts, inside the ragged margin the outer forest keeps.
+    assert.ok(Math.min(p[0], p[2], S - p[0], S - p[2]) >= (near[i] > FOREST.thin ? FOREST.edge[0] : 1), 'planted at the sheet edge, ' + p[0].toFixed(1) + ', ' + p[2].toFixed(1));
     assert.ok(Math.abs(p[1] + (p[6] === PLANT.TREE ? 0.02 : 0) - terrainAt(w, p[0], p[2])) < 1e-3, 'rooted on the ground');
   }
+});
+
+// John t408u: "too sparse ... laid out too regularly: rectangular clumps, an even canopy, and visible
+// ground between belts".
+test('prologue forest: from the air, a broken canopy over closed ground, stand by stand, never a grid', () => {
+  const outer = trees.filter((p) => near[cellOf(p[0], p[2])] > FOREST.thin);
+  // The crown is not an even lid: its tops (ground plus tree) spread over metres, and stands of
+  // young and old trees differ by metres in height.
+  const sd = (a) => { const m = a.reduce((s, v) => s + v, 0) / a.length; return Math.sqrt(a.reduce((s, v) => s + (v - m) ** 2, 0) / a.length); };
+  assert.ok(sd(outer.map((p) => p[1] + p[5])) > 4, 'canopy tops spread ' + sd(outer.map((p) => p[1] + p[5])).toFixed(2) + ' m');
+  const blocks = new Map();
+  for (const p of outer) { const k = Math.floor(p[0] / 30) + ',' + Math.floor(p[2] / 30); (blocks.get(k) ?? blocks.set(k, []).get(k)).push(p[5] * 0.98); }
+  const means = [...blocks.values()].filter((b) => b.length >= 20).map((b) => b.reduce((s, v) => s + v, 0) / b.length);
+  assert.ok(Math.max(...means) - Math.min(...means) > 3, 'stands differ by ' + (Math.max(...means) - Math.min(...means)).toFixed(2) + ' m');
+  // Both cards, mixed stand by stand.
+  const broadShare = means.length && [...blocks.keys()].map((k) => { const [bx, bz] = k.split(',').map(Number); const b = outer.filter((p) => Math.floor(p[0] / 30) === bx && Math.floor(p[2] / 30) === bz); return b.filter((p) => p[9] === 1).length / b.length; }).filter(Number.isFinite);
+  assert.ok(Math.max(...broadShare) - Math.min(...broadShare) > 0.3, 'the mix of broad and slender crowns changes from stand to stand');
+  // No grid: trunks fall at every offset of PR-F3's old pitches.
+  for (const pitch of [2.45, 4.2]) {
+    const bins = new Array(8).fill(0);
+    for (const p of outer) bins[Math.floor(((p[0] % pitch) / pitch) * 8)]++;
+    assert.ok(Math.min(...bins) > outer.length / 8 * 0.7, 'trunks line up on a ' + pitch + ' m grid');
+  }
+  // No bare ground between the belts: away from the meadows, the kept views, the cameras' sight
+  // lines and the ragged margin, crowns cover the plantable ground.
+  const cov = new Uint8Array(S * S);
+  for (const c of w.treeCrowns) for (let z = Math.floor(c.z - c.r); z <= c.z + c.r; z++) for (let x = Math.floor(c.x - c.r); x <= c.x + c.r; x++) if (x >= 0 && z >= 0 && x < S && z < S && Math.hypot(x + 0.5 - c.x, z + 0.5 - c.z) < c.r) cov[z * S + x] = 1;
+  let ground = 0, covered = 0;
+  for (let i = 0; i < S * S; i++) {
+    const x = (i % S) + 0.5, z = ((i / S) | 0) + 0.5;
+    if (walk[i] || near[i] < FOREST.dense || w.surface[i] !== SURF.GRASS || Math.min(x, z, S - x, S - z) < 25 || inView(x, z) || inMeadow(x, z, w.seed | 0) > -4 || sightDist(x, z) < SIGHT_REACH + 2) continue;
+    ground++;
+    if (cov[i]) covered++;
+  }
+  assert.ok(ground > 30000 && covered / ground > 0.97, (covered / ground * 100).toFixed(1) + '% of ' + ground + ' m² under crowns');
+});
+
+test('prologue forest: P-C2 sees each cabin over low growth only, and the cabins lie in open ground', () => {
+  for (const [k, side] of [[0, 'west'], [1, 'east']]) {
+    const s = SIGHTS[k], cabin = D.wrecks[side];
+    assert.deepEqual(s.eye, CUTS[side].eye, side + ' eye');
+    assert.deepEqual([s.at[0], s.at[2]], [cabin.x, cabin.z], side + ' cabin');
+    // The ground under the line stays a metre below it all the way.
+    const ye = terrainAt(w, s.eye[0], s.eye[2]) + s.eye[1], ya = terrainAt(w, s.at[0], s.at[2]) + s.at[1];
+    for (let t = 0; t <= 1; t += 0.01) assert.ok(ye + (ya - ye) * t - terrainAt(w, s.eye[0] + (s.at[0] - s.eye[0]) * t, s.eye[2] + (s.at[2] - s.eye[2]) * t) > 1, side + ' line meets the ground');
+    // Nothing in the meadow round the cabin where its survivor comes out (it was bare before X-HILL-1).
+    for (const p of [...trees, ...shrubs]) assert.ok(Math.hypot(p[0] - cabin.x, p[2] - cabin.z) > 9, 'a plant ' + Math.hypot(p[0] - cabin.x, p[2] - cabin.z).toFixed(1) + ' m from the ' + side + ' cabin');
+  }
+  // Every plant near a line keeps its top under it; every crown away from one stays out of reach.
+  for (const p of [...trees, ...shrubs]) assert.ok(p[1] + p[5] <= sightCap(w, p[0], p[2]) + 1e-3, 'a plant over a sight line at ' + p[0].toFixed(1) + ', ' + p[2].toFixed(1));
+  for (const c of w.treeCrowns) if (sightDist(c.x, c.z) < c.r + 0.5) assert.ok(sightCap(w, c.x, c.z) < Infinity);
 });
 
 test('prologue forest: the forest floor is grass and the understory pass tufts it', () => {
@@ -164,11 +222,23 @@ test('prologue rock: the stones dressing the cut and the trunk\'s ledges never r
   assert.ok(stones > 30, stones + ' stones');
 });
 
-test('prologue forest: the two kept views hold no tree (W2 toward the city, north off the pad)', () => {
+// PR-F3 kept both views free of trees. X-HILL-1 lets low growth stand in them where its top stays
+// under the eye's line to the city (VIEWS eye, 1.2 m clear), so from the air they are no bare wedges.
+test('prologue forest: the two kept views hold nothing over the eye line (W2 toward the city, north off the pad)', () => {
   assert.equal(inView(D.waypoints[1].x + Math.sin(VIEWS[0].bearing) * 20, D.waypoints[1].z - Math.cos(VIEWS[0].bearing) * 20), 'w2');
   assert.equal(inView(D.lz.x, D.lz.z - 30), 'pad');
   assert.equal(inView(D.lz.x, D.lz.z + 30), null);
-  for (const p of trees) assert.equal(inView(p[0], p[2]), null, 'a tree in a kept view at ' + p[0].toFixed(1) + ', ' + p[2].toFixed(1));
+  // Each eye is a person's eye over the floor of its viewpoint.
+  assert.ok(Math.abs(VIEWS[0].eye - D.waypoints[1].y - 1.6) < 0.01 && Math.abs(VIEWS[1].eye - D.lz.y - 1.6) < 0.01);
+  // Brush along the playable edge stands there as in PR-F3; every tree keeps under the line.
+  let low = 0;
+  for (const p of trees) {
+    if (!inView(p[0], p[2])) continue;
+    assert.ok(p[1] + p[5] <= viewCap(p[0], p[2]) + 1e-3, 'a tree over the view at ' + p[0].toFixed(1) + ', ' + p[2].toFixed(1));
+    assert.ok(p[5] * 0.98 <= FOREST.sapling[1] + 1e-3);
+    low++;
+  }
+  assert.ok(low > 100, low + ' low trees in the views');
 });
 
 test('openMistGate: a gate stays shut until its bank passes half its fade, then opens on the raid grid only', () => {

@@ -8,7 +8,8 @@ import assert from 'node:assert/strict';
 import { generateWorld, reachable, STEP, FLOOR_UNIT, HMARK, SHAPE, INST_FLOATS, SURF } from '../src/sim/world.js';
 import { PROLOGUE_SEED, generatePrologue } from '../src/sim/prologue-world.js';
 import { Raid, stepRaid } from '../src/sim/raid.js';
-import { terrainAt } from '../src/sim/terrain.js';
+import { terrainAt, distanceTo } from '../src/sim/terrain.js';
+import { MIST } from '../src/render/mist-banks.js';
 
 const w = generateWorld(PROLOGUE_SEED, { prologue: true });
 const S = w.size, D = w.prologueData;
@@ -333,6 +334,40 @@ test('prologue sheet: the hillside rolls instead of stepping, and the drawn grou
   assert.ok(off <= FLOOR_UNIT / 2 + 0.01, 'the drawn ground stands ' + off.toFixed(3) + ' m off the floor');
   // A landscape draws no level planes or slabs: nothing to read as a terrace.
   assert.deepEqual(w.planes, []);
+});
+
+// John t408u: from the air the hill still read as a flat or smoothly ramped sheet. X-HILL-1 lays
+// knolls, swells, folds and a gully over the ground away from the route; the route keeps its floors.
+test('prologue sheet: from the air the hill has relief, rises, folds and hollows, off the route', () => {
+  const open = gridWith(...ALL), T = w.terrain, N = S + 1, near = distanceTo(S, Uint8Array.from(open, (v) => (v === 0 ? 1 : 0))).d;
+  // Off the route (25 m and more from it) the ground spans well over 15 m.
+  let lo = Infinity, hi = -Infinity;
+  for (let i = 0; i < S * S; i++) if (near[i] >= 25) { const h = T.h[((i / S) | 0) * N + (i % S)]; lo = Math.min(lo, h); hi = Math.max(hi, h); }
+  assert.ok(hi - lo > 20, 'the hill spans ' + (hi - lo).toFixed(1) + ' m off the route');
+  // No 30 m square of it is a plane: each one rises or falls by 2 m or more inside itself.
+  let squares = 0;
+  for (let z0 = 10; z0 + 30 <= S - 10; z0 += 10) for (let x0 = 10; x0 + 30 <= S - 10; x0 += 10) {
+    let a = Infinity, b = -Infinity, off = true;
+    for (let z = z0; z < z0 + 30 && off; z++) for (let x = x0; x < x0 + 30; x++) { if (near[z * S + x] < 25) { off = false; break; } const h = T.h[z * N + x]; a = Math.min(a, h); b = Math.max(b, h); }
+    if (!off) continue;
+    squares++;
+    assert.ok(b - a >= 2, 'a level 30 m square at ' + x0 + ', ' + z0);
+  }
+  assert.ok(squares > 300, squares + ' squares');
+  // The flanks are folded: crests and gullies run down them (east-west), so walking 40 m north or
+  // south across a flank nearly always crosses 3 m of crest and hollow.
+  let folded = 0, runs = 0;
+  for (let x = 14; x < S - 14; x += 8) for (let z0 = 20; z0 + 40 <= S - 20; z0 += 40) {
+    if (x > 95 && x < 205) continue;
+    const hs = [];
+    for (let z = z0; z < z0 + 40; z++) if (near[z * S + x] >= 25) hs.push(T.h[z * N + x]);
+    if (hs.length < 40) continue;
+    runs++;
+    if (Math.max(...hs) - Math.min(...hs) >= 3) folded++;
+  }
+  assert.ok(runs > 50 && folded / runs > 0.8, folded + ' of ' + runs + ' runs across the flanks fold 3 m');
+  // The mist maps can hold the whole of it (render/mist-banks.js MIST.lo, MIST.span).
+  for (const h of T.h) assert.ok(h > MIST.lo && h < MIST.lo + MIST.span, 'ground at ' + h.toFixed(2) + ' m');
 });
 
 test('prologue sheet: a set piece stands at each anchor (PR-F4 replaced the greybox)', () => {

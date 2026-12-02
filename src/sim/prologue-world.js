@@ -35,7 +35,7 @@ import { valueNoise } from '../core/math.js';
 import { boxBlur, cornerHeights, distanceTo } from './terrain.js';
 import { generateWorld } from './world.js';
 import { prologueLook } from './look-profile.js';
-import { plantForest } from './prologue-forest.js';
+import { plantForest, MEADOWS, sightDist } from './prologue-forest.js';
 import { BOULDER_BLAST, dressSetPieces } from './prologue-props.js';
 
 export const PROLOGUE_SEED = 20261201;
@@ -132,6 +132,41 @@ function hillside(x, z, seed) {
   return profile(TREND, z) + (150 - x) * 0.012 - 0.03 * Math.abs(x - 150) + 3.4 * n(1 / 36, 11) + 1.3 * n(1 / 13, 37) + 0.4 * n(1 / 5, 71) + rim;
 }
 
+// Relief away from the route (X-HILL-1; John t408u: from the air the hill read as a smooth sheet).
+// Laid over the bare hill and faded in with distance from the playable edge, so the route, its
+// flats and the ground just beside them keep PR-F3's shape: knolls standing up out of the trees,
+// long swells, crests and gullies running down the flanks (stretched east-west, across the
+// slope), the flanks falling on toward the open ground, and small lumps. Peak to trough off the
+// route it spans well over 10 m. The two knolls east of the route stand clear of the east cabin's
+// long-lens sight line (render/prologue-shots.js CUTS), and none stands between the west cabin and
+// its camera.
+const KNOLLS = [[76, 132, 26, 8], [62, 238, 24, 6.5], [244, 118, 24, 7], [194, 248, 18, 5], [100, 70, 28, 6.5], [206, 62, 22, 5], [112, 286, 18, 4]];
+// The view from W2 (7.3: "a gap in the trees: the viewpoint") looks north-east down a gully that
+// opens toward the city, so only low growth stands in it (prologue-forest.js VIEWS) and from the air
+// it reads as a fold in the hill, not a cleared strip. From, bearing (0 north, + east), depth.
+const GULLY = { x: 157, z: 222, bearing: 0.9, depth: 10, from: 22, full: 75, half: 26 };
+const RELIEF_IN = [3, 25];   // metres from the playable edge over which the relief fades in
+function relief(x, z, seed) {
+  const v = (fx, fz, o) => valueNoise(x * fx + o, z * fz - o, seed + 7);
+  const side = Math.abs(x - 150);
+  const swell = 5.2 * (v(1 / 44, 1 / 44, 13) - 0.5) + 1.8 * (v(1 / 17, 1 / 17, 29) - 0.5);
+  const fold = 3.4 * (0.5 - Math.abs(2 * v(1 / 70, 1 / 19, 53) - 1)) * ease((side - 12) / 50);
+  const lump = 1.1 * (v(1 / 7, 1 / 7, 61) - 0.5);
+  let knoll = 0;
+  for (const [kx, kz, r, h] of KNOLLS) knoll += h * Math.exp(-((x - kx) ** 2 + (z - kz) ** 2) / (r * r));
+  const gx = x - GULLY.x, gz = z - GULLY.z, along = gx * Math.sin(GULLY.bearing) - gz * Math.cos(GULLY.bearing), across = gx * Math.cos(GULLY.bearing) + gz * Math.sin(GULLY.bearing);
+  const gully = GULLY.depth * ease((along - GULLY.from) / (GULLY.full - GULLY.from)) * Math.exp(-((across / GULLY.half) ** 2) * 2);
+  return 1.3 * swell + 1.9 * fold + lump + knoll - gully - 3.5 * ease((side - 30) / 100);
+}
+// The relief stays off the ground round the two cabins and under P-C2's long-lens sight lines to
+// them, so the sections lie as PR-F4 set them and the cameras stand where PR-F5 framed them.
+function reliefKeep(x, z) {
+  const cabin = Math.min(...MEADOWS.map((m) => Math.hypot(x - m.x, z - m.z)));
+  return Math.min(ease((cabin - 12) / 16), ease((sightDist(x, z) - 6) / 14));
+}
+// The mist maps encode ground from -12 to 24 m (render/mist-banks.js MIST.lo, span); keep inside.
+const GROUND_RANGE = [-11.5, 23.5];
+
 // Rock standing out of the hillside: a rounded hump to height h over its rectangle, steepest on
 // the side that faces the route (the cut's walls, the ledges under the trunk's ends).
 function rock(cellH, S, [x0, z0, x1, z1], h) {
@@ -148,13 +183,13 @@ function rock(cellH, S, [x0, z0, x1, z1], h) {
 function layHill(w, walk, seed) {
   const S = w.size, n = S * S;
   const cellH = new Float32Array(n), off = new Float32Array(n), wt = new Float32Array(n);
+  const { d } = distanceTo(S, walk);
   for (let i = 0; i < n; i++) {
     const x = (i % S) + 0.5, z = ((i / S) | 0) + 0.5;
-    cellH[i] = hillside(x, z, seed);
+    cellH[i] = hillside(x, z, seed) + ease((d[i] - RELIEF_IN[0]) / (RELIEF_IN[1] - RELIEF_IN[0])) * reliefKeep(x, z) * relief(x, z, seed);
     if (walk[i]) { off[i] = routeHeight(x, z) - cellH[i]; wt[i] = 1; }
   }
   for (let k = 0; k < 3; k++) { boxBlur(S, off, 4); boxBlur(S, wt, 4); }
-  const { d } = distanceTo(S, walk);
   for (let i = 0; i < n; i++) {
     const x = (i % S) + 0.5, z = ((i / S) | 0) + 0.5;
     if (walk[i]) cellH[i] = routeHeight(x, z);
@@ -162,6 +197,7 @@ function layHill(w, walk, seed) {
   }
   for (const r of OUTCROPS) rock(cellH, S, r, OUTCROP_H);
   for (const r of SHOULDERS) rock(cellH, S, r, SHOULDER_H);
+  for (let i = 0; i < n; i++) if (!walk[i]) cellH[i] = Math.min(GROUND_RANGE[1], Math.max(GROUND_RANGE[0], cellH[i]));
   for (let i = 0; i < n; i++) w.setFloor(i % S, (i / S) | 0, (i % S) + 1, ((i / S) | 0) + 1, cellH[i]);
   w.hasHeight = true;
   w.terrain = { size: S, h: cornerHeights(S, cellH, walk, routeHeight), cover: new Uint8Array(n) };

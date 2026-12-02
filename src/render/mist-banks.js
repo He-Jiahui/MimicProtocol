@@ -23,11 +23,15 @@ import { mistGateFade } from '../sim/prologue-world.js';
 
 export const MIST = {
   start: 7, full: 10.5,   // metres from the playable edge: the banks begin about 4 m behind the first trunks
+  // Far from the route the banks lie lower (X-HILL-1): from 30 m out to 60 m their tops sink to
+  // 0.4 of their height, a ground mist among the trunks, so from the air the forest stands out of
+  // it instead of drowning in it. No camera on the ground sees past the first 6 m of a full bank.
+  low: [30, 60], lowTop: 0.4,
   view: 0.05,             // what is left of a bank across the two kept views (W2, the pad's north side): low ground mist
   sigma: 0.8,             // extinction per metre at full density: opaque (under 1% through) within 6 m
   spread: 2.5,            // how far a gate's bank reaches out over the blocked ground round it
-  lo: -4, span: 24,       // ground height range the maps encode (m)
-  top: 26,                // nothing is marched above this height
+  lo: -12, span: 36,      // ground height range the maps encode (m); X-HILL-1 widened it from -4..20 for the relief
+  top: 30,                // nothing is marched above this height
 };
 export const GATE_IDS = ['G1', 'G2', 'G3', 'G4'];
 const ease = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -46,10 +50,12 @@ export function bakeMist(w) {
     if (inView(x, z)) dens *= MIST.view;
     const ix = i % S, iz = (i / S) | 0;
     const gx = d[iz * S + Math.min(S - 1, ix + 1)] - d[iz * S + Math.max(0, ix - 1)], gz = d[Math.min(S - 1, iz + 1) * S + ix] - d[Math.max(0, iz - 1) * S + ix];
-    const l = Math.hypot(gx, gz) || 1;
+    // The edge's direction; its length carries how far out the cell lies (1 near, 0.25 at MIST.low[1]).
+    const l = Math.hypot(gx, gz), far = 0.75 * ease(MIST.low[0], MIST.low[1], d[i]);
+    const ex = l > 0.3 ? -gz / l : 1, ez = l > 0.3 ? gx / l : 0;
     A[i * 4] = Math.round(dens * 255);
-    A[i * 4 + 1] = Math.round((-gz / l * 0.5 + 0.5) * 255);
-    A[i * 4 + 2] = Math.round((gx / l * 0.5 + 0.5) * 255);
+    A[i * 4 + 1] = Math.round((ex * (1 - far) * 0.5 + 0.5) * 255);
+    A[i * 4 + 2] = Math.round((ez * (1 - far) * 0.5 + 0.5) * 255);
     A[i * 4 + 3] = Math.round(Math.min(1, Math.max(0, (terrainAt(w, x, z) - MIST.lo) / MIST.span)) * 255);
   }
   GATE_IDS.forEach((id, k) => {
@@ -93,11 +99,14 @@ fn mistAt(p: vec3f, time: f32) -> f32 {
   if (up < -0.3) { return 0.0; }
   // Tall soft banks: their tops roll between about 4 and 12 m and their grain drifts along the
   // edge (a.gb), never across it.
-  let q = p.xz + (a.gb * 2.0 - 1.0) * time * 0.35;
+  let edge = a.gb * 2.0 - 1.0;
+  let q = p.xz + edge * time * 0.35;
   let n1 = mNoise(q * 0.045 + vec2f(time * 0.004, 0.0)) * 0.65 + mNoise(q * 0.11) * 0.35;
   let n2 = mNoise(q * 0.21 - vec2f(0.0, time * 0.01));
   // Thin fringes (and the two kept views) lie low: only a full bank stands tall.
-  let top = (4.0 + 8.0 * n1) * (0.15 + 0.85 * smoothstep(0.05, 0.6, a.r));
+  // Far out the banks lie low (MIST.low): the edge direction's length says how far.
+  let low = mix(${MIST.lowTop.toFixed(2)}, 1.0, clamp((length(edge) - 0.25) / 0.75, 0.0, 1.0));
+  let top = (4.0 + 8.0 * n1) * (0.15 + 0.85 * smoothstep(0.05, 0.6, a.r)) * low;
   var dens = a.r * (1.0 - smoothstep(top - 4.0, top, up)) * (0.5 + 1.0 * n2);
   let g = textureSampleLevel(mistB, smp, uv, 0.0);
   if (dot(g, vec4f(1.0)) > 0.002) {

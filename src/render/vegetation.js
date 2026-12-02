@@ -66,7 +66,9 @@ fn treeVertex(id: u32, root: vec4f, form: vec4f, air: vec4f, facing: vec2f, fade
     let flap = sin(G.camPos.w*2.4 + root.w*3. + ab.x*2.3 + ab.y*1.7 + f32(low))*.022*air.x*form.y*r2*(.5+.5*wind.gust);
     v.world = root.xyz + vec3f(turned.x*radius+lean.x, form.y*h - .32*radius*r2 + flap, turned.y*radius+lean.y);
     v.uv = ab*.5+.5;
-    v.normal = vec3f(turned.x*.8,1.-.3*r2,turned.y*.8);
+    // air.zw: the slope of the ground the tree stands on, where a landscape sheet records it (0 in a
+    // district); the canopy turns with the hill so its shape reads from above (X-HILL-1).
+    v.normal = vec3f(turned.x*.8,1.-.3*r2,turned.y*.8) - vec3f(air.z,0.,air.w)*2.5;
     v.ruffle = vec2f(.0048*air.x*(.45+.55*wind.gust), root.w*5.+f32(low)*2.);
     layer = select(${CARD.CROWN}.,${CARD.CROWN + 1}.,broad);
     show = fade;
