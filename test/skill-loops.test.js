@@ -373,7 +373,7 @@ test('Shearwake reaches a dummy 4.5 m away but misses one 7 m away',()=>{
 
 test('Shearwake has ten beats, one income per hit pulse, independent Red Fray ticks, M1 and paid landing pulses',()=>{
   const {r,p,cast,dummy,run,aim}=room('blade'); const a=dummy(102), b=dummy(100,102); cast('r');
-  assert.equal(r.skillBuild.slots.r.params.radius,2.8); assert.equal(p.cd.r,22); assert.equal(p.momentum,8);
+  assert.equal(r.skillBuild.slots.r.params.radius,5.6); assert.equal(p.cd.r,22); assert.equal(p.momentum,8);
   run(300); near(p.momentum,80); near(1000-a.hp,10*12+10*4); near(b.hp,a.hp);
   run(90); near(1000-a.hp,10*12+13*4); assert.equal(a.st.fray,null);
   const s=room('blade'); const e=s.dummy(102); s.p.momentum=32; s.cast('r'); near(s.p.momentum,40);
