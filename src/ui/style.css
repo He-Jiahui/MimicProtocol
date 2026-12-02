@@ -1064,9 +1064,53 @@ html:not(.touchUI) .mission :is(#questPanel, #links, #routeChip) { position: sta
   .histRow { grid-template-areas: "hn ho hc hc" "hn hr hr hr" "hn hv hv hv"; } .histRow .hv { text-align: left; }
 }
 .stationBox[data-station="elevator"] :is(.carrySlot, .kitRow) .cellLabel { display: none; }
-#rangeSetup { color: var(--text); background: #111b24; border: 1px solid #67848e; max-width: min(90vw, 30rem); max-height: 85dvh; overflow: auto; }
-#rangeSetup::backdrop { background: #030811cc; }
-#rangeSetup label { display:flex; justify-content:space-between; gap:1em; margin:.4em 0; }
+#rangeSetup { width: min(48rem, 96vw); max-width: 96vw; padding: 0; max-height: 90dvh; overflow: auto; color: var(--text); background: #0b151c; border: 1px solid var(--edge-hi); border-top: 3px solid var(--acc); }
+body:has(#rangeSetup[open]) #pause { visibility: hidden; }
+#rangeSetup::backdrop { background: #030811ae; }
+#rangeSetup form, .rangeLibrary { padding: clamp(12px, 2.5vw, 26px); }
+#rangeSetup h2 { font-size: clamp(21px, 3vw, 29px); margin: 0; }
+#rangeSetup p { color: var(--dim); font-size: 14px; margin: 5px 0 14px; line-height: 1.45; }
+#rangeSetup h3, #rangeSetup legend, .rangeManifest small, .rangeManifest label, .rangeGuide small { display: block; color: var(--edge-hi); font: 700 12px var(--mono); letter-spacing: .08em; text-transform: uppercase; }
+#rangeSetup fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+#rangeSetup legend { margin-bottom: 6px; }
+#rangeSetup h3 { margin: 16px 0 4px; }
+.rangeNav { display: flex; gap: 6px; margin: 12px 0 16px; border-bottom: 1px solid var(--edge); }
+#rangeSetup button { font-size: 13px; letter-spacing: .02em; padding: 7px 10px; }
+#rangeSetup button[aria-pressed=true] { border-color: var(--acc); background: #183232; color: #e5fff8; }
+#rangeSetup button[aria-pressed=true]::before { content: '✓ '; }
+#rangeSetup .rangeNav button[aria-pressed=true]::before { content: '▸ '; }
+#rangeSetup :focus-visible { outline: 2px solid var(--amber); outline-offset: -3px; }
+.rangeClasses { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
+#rangeSetup .rangeClasses button { padding: 7px 3px; position: relative; overflow-wrap: anywhere; }
+.rangeClasses button > span { display: block; } .rangeClasses .art { width: 30px; height: 30px; }
+#rangeSetup .rangeClasses button[aria-pressed=true]::before { position: absolute; right: 5px; top: 2px; }
+.rangePair, .rangeJournal { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; margin-top: 12px; }
+.rangeChoices { display: flex; flex-wrap: wrap; gap: 3px; }
+#rangeSetup .rangeChoices button { padding: 6px 8px; }
+#rangeSetup [data-field=level], #rangeSetup [data-field=strength] { min-width: 2.2em; }
+.rangeListHead, .rangeManifest, .rangeActions { display: flex; align-items: center; gap: 12px; }
+.rangeListHead { justify-content: space-between; font: 12px var(--mono); color: var(--dim); margin-bottom: 5px; }
+#rangeSetup .rangeListHead h3 { margin: 0; }
+.rangeEntries { display: grid; gap: 4px; max-height: 32dvh; overflow: auto; }
+.rangeEntry { display: flex; gap: 3px; }
+.rangeEntry button { text-align: left; } .rangeEntry button:first-child { flex: 1; }
+.rangeEntry [aria-current=true] { text-decoration: underline; text-underline-offset: 3px; }
+.rangeReading { align-self: start; padding: 16px; border-left: 3px solid var(--amber); background: #202323; }
+.rangeGuide small { color: var(--amber); }
+#rangeSetup .rangeGuide h3 { color: var(--text); font: 700 21px var(--sans); text-transform: none; letter-spacing: 0; margin: 12px 0 6px; }
+#rangeSetup .rangeReading p { margin: 0; color: var(--text); line-height: 1.55; }
+#rangeSetup footer { margin-top: 16px; border-top: 1px solid var(--edge); padding-top: 12px; }
+.rangeManifest { align-items: flex-start; gap: 18px; }
+.rangeManifest label { flex: none; } .rangeManifest output { display: block; margin-top: 6px; font-size: 14px; }
+.rangeManifest input { display: block; width: 5em; margin-top: 5px; padding: 6px; background: var(--ink); color: var(--text); border: 1px solid var(--edge-hi); font: 16px var(--mono); }
+#rangeSetup [data-note] { margin: 6px 0; font-size: 12px; }
+.rangeActions { justify-content: flex-end; margin-top: 10px; }
+@media (max-width: 600px) {
+  .rangeClasses { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .rangePair, .rangeJournal { grid-template-columns: 1fr; }
+  #rangeSetup button { min-height: 38px; }
+}
+
 #pause { z-index: 24; }
 
 #radioReader div { white-space:pre-line; }
