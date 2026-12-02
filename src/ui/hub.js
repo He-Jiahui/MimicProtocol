@@ -126,7 +126,20 @@ export function compareHtml(p, it) {
   return `<div class="tipCmp cmp">${head}${rows || rules ? `${rows}${rules}` : `<div class="tipBody">${t('No stat or rule changes')}</div>`}</div>`;
 }
 
-export function clearScreen() { screen().innerHTML = ''; screen().oncontextmenu = null; }
+// Replacing markup detaches a plate; it does not cancel its Web Animation. Cancel the
+// old sheet and any nested sale offer before a redraw or a handoff to another screen.
+const screenMotion = new Set();
+function enterPlate(plate) {
+  if (!plate) return;
+  screenMotion.add(plate);
+  playUiMotion(plate, 'panel');
+}
+function replaceScreen(html) {
+  for (const plate of screenMotion) cancelUiMotion(plate);
+  screenMotion.clear();
+  screen().innerHTML = html;
+}
+export function clearScreen() { replaceScreen(''); screen().oncontextmenu = null; }
 
 // The title (t390u PR-O5; DESIGN 2.2 Skipping, 2.8 "Where it sits", 2.10 decisions 4 and 12). A
 // fresh profile is offered the prologue: BEGIN, or CONTINUE at its checkpoint (the saved task named
@@ -138,7 +151,7 @@ export function showTitle(game) {
   const p = game.profile, fresh = !prologueFinished(p), saved = fresh && p.tutorial.prologue != null;
   const resumeAt = saved ? prologueResumeLabel(p) : '';
   const opening = !screen().querySelector?.('.title');
-  screen().innerHTML = `
+  replaceScreen(`
   <div class="title">
     <h1>${t('MIMIC PROTOCOL')}</h1>
     <div class="tag">${t('EXTRACTION · SURVIVAL · ROGUELITE')}</div>
@@ -153,8 +166,8 @@ export function showTitle(game) {
     </div>
     ${resumeAt ? `<div class="resumeAt">${resumeAt}</div>` : ''}
     <div class="foot"><span class="touchOnly">${t('Left stick to move · Right stick to aim and fire · Menu for camera, map and bag')}</span><span class="keyDesktop">${t('WASD move · mouse aim · LMB / RMB / Shift / R skills · C scan · E interact · V camera')}</span></div>
-  </div>`;
-  if (opening) playUiMotion(screen().firstElementChild, 'panel');
+  </div>`);
+  if (opening) enterPlate(screen().firstElementChild);
   focusFirst('[data-act="begin"]');
   // SKIP PROLOGUE asks once more (mode-shell, ui/confirm.js): the first press relabels it.
   const skip = screen().querySelector?.('[data-act="skip"]');
@@ -364,7 +377,7 @@ export function showLift(game, note = '') {
   }).join('');
   const go = message('CONFIRM · LIFT {count}', { count: sel.length });
   game.liftDrawing = true;   // a redraw is not the player moving focus away
-  screen().innerHTML = `<div class="debrief"><div class="modalBox" role="dialog" aria-modal="true" aria-labelledby="liftTitle">
+  replaceScreen(`<div class="debrief"><div class="modalBox" role="dialog" aria-modal="true" aria-labelledby="liftTitle">
     <h1 class="lose" id="liftTitle">${t('DRONE RECOVERY')}</h1>
     <div class="sub">${t(D.name)} · ${t('Bay {w}x{h} · returns up to {credits} Credits', { w: D.w, h: D.h, credits: D.credits })}</div>
     <p style="line-height:1.5">${t('Choose whole pieces for the bay. Only what fits comes home, still sealed; the rest is lost with the pack. The drone is spent either way.')}</p>
@@ -372,9 +385,9 @@ export function showLift(game, note = '') {
     ${note ? `<div class="note" style="margin-top:10px">${t(note)}</div>` : ''}
     ${armed ? `<div class="note liftAsk" role="status" style="margin-top:10px">${t(K.liftRoom, { count: room.length })}</div>` : ''}
     <div class="row"><button class="primary${armed ? ' armed' : ''}" data-act="confirm">${armed ? t('Press again to confirm: {action}', { action: go }) : t(go)}</button></div>
-  </div></div>`;
+  </div></div>`);
   game.liftDrawing = false;
-  if (opening) playUiMotion(screen().querySelector?.('.modalBox'), 'panel');
+  if (opening) enterPlate(screen().querySelector?.('.modalBox'));
   const confirm = screen()?.querySelector?.('[data-act="confirm"]');
   // Moving focus away from an armed CONFIRM disarms it (the label returns in place).
   confirm?.addEventListener?.('blur', () => {
@@ -586,7 +599,7 @@ export function showStation(game, id, note = '') {
   // Past the lift's first step, Escape steps back (escape.js liftBack), so BACK carries the Esc hint.
   const liftStepped = id === 'elevator' && !!game.liftTab && game.liftTab !== 'route';
   game.hud.tips = {};
-  screen().innerHTML = `
+  replaceScreen(`
   <div class="station"><div class="modalBox stationBox${next && S.steps.includes(next.id) ? ' guide' : ''}" data-station="${id}">
     <h2><span>${t(S.title)}</span><small>${balances(p)}</small></h2>
     ${note ? `<div class="note">${t(note)}</div>` : ''}
@@ -596,10 +609,10 @@ export function showStation(game, id, note = '') {
     ${id !== 'quartermaster' ? '' : `<dialog class="saleOffer box" aria-labelledby="offerTitle" aria-describedby="offerItem offerPower offerPrice">
       <h3 id="offerTitle"></h3><p id="offerItem"></p><p id="offerPower"></p><p id="offerPrice"></p>
       <div class="acts"><button data-act="cancelOffer">${t('CANCEL')}</button><button class="primary" data-act="acceptOffer">${t('CONFIRM SALE')}</button></div></dialog>`}
-  </div></div>`;
+  </div></div>`);
 
   const panel = find('.stationBox'), offer = find('.saleOffer');
-  if (fresh) playUiMotion(panel, 'panel');
+  if (fresh) enterPlate(panel);
   if (panel) panel.scrollTop = scroll;
   const focus = (selector) => find(selector)?.focus({ preventScroll: true });
   if (fresh && id === 'elevator') focusFirst('.liftNav .primary', '[data-act="deploy"]:not(:disabled)', '[data-act="leave"]');
@@ -668,7 +681,7 @@ export function showStation(game, id, note = '') {
           find('#offerPrice').textContent = t(quote.sealed ? 'Unappraised price: {cash} Cash' : 'Appraised price: {cash} Cash', quote);
           document.getElementById('tooltip').classList.add('hidden');
           offer.showModal();
-          playUiMotion(offer, 'panel');
+          enterPlate(offer);
           return;
         }
         res = sellItem(p, uid);
@@ -856,7 +869,7 @@ export function showBarracks(game, note = '') {
     const card = (id) => nodeCard(cid, draft, id, inputs, B.earned);
     return `<div class="branch box${open ? '' : ' shut'}">${head}${(b.tactics || []).map((n) => card(n.id)).join('')}${b.enh ? card(b.enh.id) : ''}${b.pair ? `<div class="pair">${card(b.pair[0].id)}<div class="or">${t('or')}</div>${card(b.pair[1].id)}</div>` : ''}${b.passive ? card(b.passive.id) : ''}${!b.enh && !b.pair && !b.tactics ? `<p>${t(skill.desc)}</p>` : ''}</div>`;
   }).join('');
-  screen().innerHTML = `
+  replaceScreen(`
   <div class="hub barracks">
     <div class="hubHead">
       <h1>${t('BARRACKS')}</h1>
@@ -877,10 +890,10 @@ export function showBarracks(game, note = '') {
       <button class="small" data-act="pattern" ${B.earned < cost ? 'disabled' : ''}>${t('PREVIEW PATTERN')}</button></div>
     <div class="tree">${branches}</div>
     ${trainingPanel(p, cid)}
-  </div>`;
+  </div>`);
   screen().onchange = null;
   screen().oncontextmenu = null;
-  if (fresh) playUiMotion(screen().firstElementChild, 'panel');
+  if (fresh) enterPlate(screen().firstElementChild);
   if (fresh) focusFirst('.tabs .tab.on', '[data-act="back"]');
   else focusFirst(keep, '[data-act="back"]');
   screen().onclick = (e) => {
@@ -1018,13 +1031,13 @@ export function showDebrief(game, d) {
       <h3>${t('NEXT GOALS')}</h3>
       <ul class="goals">${suggestGoals(p, d).map((g) => `<li>${t(g)}</li>`).join('')}</ul>`;
   }
-  screen().innerHTML = `<div class="debrief"><div class="modalBox">
+  replaceScreen(`<div class="debrief"><div class="modalBox">
     <h1 class="${win ? 'win' : 'lose'}">${t(title)}</h1>
     <div class="sub">${tut ? t('TRAINING ANNEX') : `${t('MERIDIAN SOUTH SECTOR')} · ${t('TIER {tier}', { tier: d.tier })} · ${upper(CLASSES[d.classId].name)}`}</div>
     ${body}
     <div class="row"><button class="primary" data-act="hub">${t('RETURN TO HUB')}</button></div>
-  </div></div>`;
-  if (opening) playUiMotion(screen().querySelector?.('.modalBox'), 'panel');
+  </div></div>`);
+  if (opening) enterPlate(screen().querySelector?.('.modalBox'));
   // Focused, so a keyboard or pad can leave; a held key cannot (main.js ignores repeats).
   focusFirst('[data-act="hub"]');
   screen().onclick = (e) => { if (e.target.closest('[data-act="hub"]')) game.openHub(); };

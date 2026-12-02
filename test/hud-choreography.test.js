@@ -23,14 +23,23 @@ function harness(t) {
   Object.defineProperty(globalThis, 'document', { configurable: true, value: { documentElement: get('html'),
     getElementById: get, createElement: tag => el(tag) } });
   t.after(() => { if (previous) Object.defineProperty(globalThis, 'document', previous); else delete globalThis.document; });
-  const h = Object.assign(Object.create(Hud.prototype), { root: get('hud'), toastLane: [], toastRenderers: new WeakMap() });
+  const h = Object.assign(Object.create(Hud.prototype), { root: get('hud'), skillEls: [], toastLane: [], toastRenderers: new WeakMap() });
   return { h, get, records };
 }
 
 test('a mode switch animates one objective plate; retrying the range and replacing a visible banner do not replay entrances', t => {
   const { h, get, records } = harness(t);
-  h.applyMode('range'); h.applyMode('range'); h.applyMode('mainline'); h.applyMode('explore');
-  assert.deepEqual(records.map(a => a.id), ['rangeCard', 'lessonCard', 'questPanel']);
+  h.applyMode('range'); h.applyMode('range'); h.applyMode('mainline');
+  assert.deepEqual(records.map(a => [a.id, a.canceled]), [['rangeCard', true], ['lessonCard', false]]);
+  // These modes update the same visible lesson plate. A change of copy is not another entrance.
+  h.applyMode('annex'); h.applyMode('prologue'); h.applyMode('explore');
+  assert.deepEqual(records.map(a => [a.id, a.canceled]), [['rangeCard', true], ['lessonCard', true], ['questPanel', false]]);
+  for (const id of ['choice', 'mapModal', 'invModal']) get(id).classList.add('hidden');
+  h.overlay = { width: 100, height: 100 }; h.ctx = { clearRect() {} };
+  h.hide();
+  assert.ok(records.every(a => a.canceled), 'returning to the title leaves no active objective entrance');
+  h.applyMode('explore');
+  assert.deepEqual(records.filter(a => !a.canceled).map(a => a.id), ['questPanel'], 'reopening a hidden objective is a fresh entrance');
   get('banner').classList.add('hidden');
   h.handleEvents([{ t: 'banner', title: 'First', sub: '' }, { t: 'banner', title: 'Second', sub: '' }]);
   assert.equal(get('bannerTitle').textContent, 'Second');
@@ -52,6 +61,37 @@ test('a burst of pickups or primary shots requests no animation; only the newest
   assert.ok(records.every(a => a.timing.delay === 0 && a.timing.iterations === 1 && a.timing.fill === 'none'));
 });
 
+test('range retries replace the live banner and release abandoned HUD feedback on rebind and hide', t => {
+  const { h, get, records } = harness(t);
+  Object.assign(h, { nums: [], arcs: [], relayQ: [], overlay: { width: 100, height: 100 }, ctx: { clearRect() {} },
+    updateTouchLabels() {}, buildSkillTips() {}, updateMedSlot() {} });
+  get('html').style.setProperty = () => {};
+  for (const id of ['choice', 'invModal', 'mapModal', 'banner']) get(id).classList.add('hidden');
+  const raid = () => ({ mode: 'range', player: { classId: 'rifleman' } });
+  const banner = title => ({ t: 'banner', title, sub: '' });
+  function feedback() {
+    h.skillEls = [{ slot: 'm2', el: get('m2') }];
+    h.toast('#f00', () => 'Warning', true);
+    h.handleEvents([{ t: 'skill', slot: 'm2' }, { t: 'cell' }]);
+  }
+  const live = () => records.filter(r => !r.canceled).map(r => r.id);
+  h.setRaid(raid(), {}); h.setRaid(raid(), {}, banner('Retry'));
+  feedback();
+  assert.deepEqual(live(), ['rangeCard', 'banner', 'div', 'm2', 'ultOrb']);
+  h.setRaid(raid(), {}, banner('Respawn'));
+  assert.deepEqual(live(), ['rangeCard', 'banner'], 'only the still-visible plates belong to both runs');
+  assert.equal(get('bannerTitle').textContent, 'Respawn');
+  assert.equal(get('banner').classList.contains('hidden'), false);
+  assert.equal(records.filter(r => r.id === 'banner').length, 1);
+  h.setRaid(raid(), {}); // applying a new range setup has no replacement message
+  assert.equal(get('banner').classList.contains('hidden'), true);
+  assert.equal(h.bannerT, 0);
+  assert.deepEqual(live(), ['rangeCard']);
+  h.handleEvents([banner('Fresh')]); feedback();
+  h.hide();
+  assert.deepEqual(live(), [], 'no retained or detached feedback clock survives returning to the title');
+});
+
 test('steady passive sense, attack bearing and idle help do not move with the scene clock', t => {
   const previous = Object.getOwnPropertyDescriptor(globalThis, 'window');
   Object.defineProperty(globalThis, 'window', { configurable: true, value: { devicePixelRatio: 1 } });
@@ -66,7 +106,7 @@ test('steady passive sense, attack bearing and idle help do not move with the sc
       set: (_, key, v) => { ops.push([key,v === gradient ? 'signal' : v]); return true; } });
     const scene = { time, cam:{}, gy:() => 0, toScreen(x, y, z, w, height, out) {
       if (x !== 20) return false; out[0]=400; out[1]=250; return true; } };
-    h.drawOverlay(raid, scene, 0, {}, false);
+    h.drawOverlay(raid, scene, {}, false);
     return ops;
   }
   const first = paint(1);

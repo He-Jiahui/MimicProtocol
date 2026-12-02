@@ -28,7 +28,10 @@ export class Input {
     addEventListener('keydown', (e) => {
       // The pad's menu steps reach focused controls as synthetic keys; they are not gameplay.
       if (e.isTrusted === false) return;
-      if (document.querySelector?.('dialog[open]')) return;
+      if (e.defaultPrevented || document.querySelector?.('dialog[open]')) return;
+      // All controls on a visible reward, including disclosure summaries, own their
+      // native Tab/Space actions. Pause and Back still belong to the shell.
+      if (document.querySelector?.('#choice:not(.hidden)') && !['Escape', 'KeyP'].includes(e.code)) return;
       const bagOpen = !document.getElementById('invModal').classList.contains('hidden');
       if (bagOpen && !['Escape','KeyR'].includes(e.code)) return;
       // Let Tab, Space, Enter and the arrows operate the native map controls.

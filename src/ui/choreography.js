@@ -52,6 +52,10 @@ export function validateUiScore(s) {
       if (s.frequency === 'frequent' && t.stepMs !== 0) errors.push('Frequent chrome cannot stagger');
     }
   }
+  // Child ink lasts at least 200 ms. It can accompany an entrance, but would leave
+  // paint running beyond the 150 ms close budget on an exiting surface.
+  if (owners.has('accents') && s.tracks.some(t => t?.target === 'surface' && t.channel === 'exit'))
+    errors.push('An exit cannot carry child accents');
   return errors;
 }
 // An editor can validate and preview a draft without installing it in the game library.
@@ -63,9 +67,18 @@ export const uiMotionProfile = Object.freeze({ profile: 'ui', constraints: UI_LI
   } });
 
 const playing = new WeakMap();
+// A replacement offer keeps its plate and removes just the glyphs about to be detached.
+export function cancelUiAccents(root) {
+  const run = playing.get(root);
+  if (run) for (const [animation, target] of run.animations) {
+    if (target !== 'accents') continue;
+    animation.cancel();
+    run.animations.delete(animation);
+  }
+}
 export function cancelUiMotion(root) {
   const run = playing.get(root);
-  if (run) { run.release(); for (const animation of run.animations) animation.cancel(); }
+  if (run) { run.release(); for (const animation of run.animations.keys()) animation.cancel(); }
 }
 export function playUiMotion(root, recipeId, options) {
   if (Object.hasOwn(UI_RECIPES, recipeId)) playScore(root, UI_RECIPES[recipeId], options);
@@ -75,16 +88,17 @@ function playScore(root, recipe, { accents = [] } = {}) {
   cancelUiMotion(root);
   const preference = root.ownerDocument?.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)');
   if (preference?.matches) return;
-  const animations = [];
+  const animations = new Map();
   for (const track of recipe.tracks) {
     const targets = track.target === 'surface' ? [root] : Array.from(accents).slice(0, track.limit);
     for (const [i, el] of targets.entries()) {
       if (!el?.animate || (track.target === 'accents' && (el === root || !root.contains(el)))) continue;
-      animations.push(el.animate(channels[track.channel], { duration: track.ms, delay: i * (track.stepMs || 0),
-        easing: 'ease-out', iterations: 1, fill: 'none' }));
+      const animation = el.animate(channels[track.channel], { duration: track.ms, delay: i * (track.stepMs || 0),
+        easing: 'ease-out', iterations: 1, fill: 'none' });
+      animations.set(animation, track.target);
     }
   }
-  if (!animations.length) return;
+  if (!animations.size) return;
   const reduce = () => { if (preference.matches) cancelUiMotion(root); };
   const run = { animations, release() {
     preference?.removeEventListener?.('change', reduce);
@@ -93,5 +107,5 @@ function playScore(root, recipe, { accents = [] } = {}) {
   playing.set(root, run);
   preference?.addEventListener?.('change', reduce);
   // Cleanup only. Input and closing never await this promise; cancellation is a normal finish.
-  Promise.allSettled(animations.map(a => a.finished)).then(run.release);
+  Promise.allSettled(Array.from(animations.keys(), a => a.finished)).then(run.release);
 }

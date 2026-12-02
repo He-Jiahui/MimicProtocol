@@ -1,0 +1,62 @@
+{
+  "chrome": "Chrome/159.0.8154.33",
+  "settings": {
+    "onOpen": "resumeBtn",
+    "afterRedraw": "language",
+    "detached": true,
+    "oldAnimation": "idle",
+    "replacementStarts": 0,
+    "onReturn": "settings"
+  },
+  "retry": {
+    "bannerStarts": 1,
+    "objectiveStarts": 0,
+    "sameBanner": true,
+    "retired": [
+      "idle",
+      "idle",
+      "idle"
+    ]
+  },
+  "reward": {
+    "controls": 5,
+    "tracks": [
+      [
+        0,
+        160
+      ],
+      [
+        0,
+        200
+      ],
+      [
+        24,
+        200
+      ],
+      [
+        48,
+        200
+      ]
+    ],
+    "afterNeutralClick": "choice",
+    "reverseIndex": "4",
+    "forwardIndex": "0",
+    "claimCount": 1
+  },
+  "reset": {
+    "focus": "keep",
+    "sameButton": true,
+    "samePlate": true,
+    "oldInk": [
+      "idle",
+      "idle",
+      "idle"
+    ],
+    "preserved": 1
+  },
+  "reduced": {
+    "controls": 5,
+    "tracks": [],
+    "claimCount": 2
+  }
+}

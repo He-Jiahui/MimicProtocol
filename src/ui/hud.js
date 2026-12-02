@@ -34,7 +34,7 @@ import { CAR_HP } from '../sim/cars.js';
 import { commTarget, extractLabel, nextOrderSite, routeAhead, routeTargets, selectOrderRoute, updateOrderRoutes, setRoute, dropPin } from '../sim/route.js';
 import { bindChoiceActivation, choiceKey } from './choice-input.js';
 import { showUiPanel } from './panel-motion.js';
-import { playUiMotion, cancelUiMotion } from './choreography.js';
+import { playUiMotion, cancelUiMotion, cancelUiAccents } from './choreography.js';
 import { laneAdd, laneAge, urgentToast } from './toast-lane.js';
 import { K } from './pending-keys.js';
 import { uiScale } from './ui-scale.js';
@@ -57,6 +57,9 @@ function lootHudBounds() {
 const routeDistance = r => !r?.path.length || r.parked ? '' : r.arrived ? t('here') :
   t(r.blocked ? '{m} m to door' : r.driving ? '{m} m along guide' : '{m} m on foot', { m: Math.round(r.length) });
 const routeReason = r => r?.parked ? t('Route paused until back on foot') : t(r?.reason);
+// Cosmetic reticle opening follows confirmed hits; it does not determine weapon accuracy.
+const SPREAD_SETTLE_MS = 220, HIT_MARK_MS = 140;
+const spreadAt = (burst, now) => burst ? burst.peak * Math.max(0, 1 - (now - burst.at) / SPREAD_SETTLE_MS) : 0;
 const SLOT_KEYS = ['LMB', 'RMB', 'SHIFT', 'R'];
 const SLOT_IDS = ['m1', 'm2', 's', 'r'];
 const fmtClock = (h) => {
@@ -96,7 +99,7 @@ export class Hud {
     this.mini = $('minimap').getContext('2d');
     this.big = $('bigMap').getContext('2d');
     this.cache = {};
-    this.nums = []; this.arcs = []; this.hitT = 0; this.hitKill = false; this.hitCrit = false; this.spread = 0;
+    this.nums = []; this.arcs = []; this.hitMark = null; this.burst = null;
     this.toastLane = []; this.relayQ = []; this.relayT = 0; this.bannerT = 0;
     this.toastRenderers = new WeakMap();
     this.scr = [0, 0, 0];
@@ -178,16 +181,26 @@ export class Hud {
   }
   show(id, on) { this.set(id, 'class', (this.baseClass?.[id] || '') + (on ? '' : ' hidden')); }
 
-  setRaid(raid, minimap) {
+  cancelFeedbackMotion(keepBanner = false) {
+    for (const { el } of this.toastLane) cancelUiMotion(el);
+    for (const { el } of this.skillEls) cancelUiMotion(el);
+    cancelUiMotion($('ultOrb'));
+    if (!keepBanner) cancelUiMotion($('banner'));
+  }
+  setRaid(raid, minimap, nextBanner = null) {
+    const keepBanner = nextBanner && !$('banner').classList.contains('hidden');
+    this.cancelFeedbackMotion(keepBanner);
     this.radioNotes = this.raid === raid ? this.radioNotes.filter(e => e.key === 'lesson' || e.speaker) : [];
     if (this.minimap) minimap.hiddenMarkers = this.minimap.hiddenMarkers;
     this.raid = raid; this.minimap = minimap;
     this.cache = {}; this.nums.length = 0; this.arcs.length = 0; this.toastLane.length = 0; this.relayQ.length = 0; this.relayT = 0; this.bannerT = 0;
+    this.hitMark = null; this.burst = null;
     this.currentRelay = null; this.bannerEvent = null; this.relayLine = null; this.radarCue = null; this.stallKey = null;
     clearTimeout(this.captionTimer); this.captions = new Map();
     $('threatCaption').textContent = '';
     $('stall').classList.add('hidden');
-    $('banner').classList.add('hidden'); $('relay').classList.add('hidden');
+    if (!keepBanner) $('banner').classList.add('hidden');
+    $('relay').classList.add('hidden');
     $('touchSkills').open = false;
     $('toasts').innerHTML = ''; $('itemRow').innerHTML = '';
     this.baseClass = {};
@@ -216,6 +229,7 @@ export class Hud {
     this.applyMode(hudModeOf(raid));
     this.root.classList.remove('hidden');
     this.closeModals();
+    if (nextBanner) this.handleEvents([nextBanner]);
   }
   updateTouchLabels() {
     for (const button of $('skillBar').querySelectorAll('button[data-action]')) {
@@ -277,24 +291,35 @@ export class Hud {
     if (this.invOpen) this.renderInv();
     if (this.mapOpen) { $('mapTip').textContent = ''; this.renderRoutes(); }
   }
-  hide() { this.root.classList.add('hidden'); this.closeModals(); clearHudMode(document, this.root); this.mode = null; this.layout = null; this.ctx.clearRect(0, 0, this.overlay.width, this.overlay.height); }
+  hide() {
+    this.cancelFeedbackMotion();
+    this.setObjectivePlate(null);
+    this.root.classList.add('hidden'); this.closeModals(); clearHudMode(document, this.root);
+    this.mode = null; this.layout = null; this.ctx.clearRect(0, 0, this.overlay.width, this.overlay.height);
+  }
+  setObjectivePlate(plate) {
+    if (plate === this.objectivePlate) return;
+    if (this.objectivePlate) cancelUiMotion(this.objectivePlate);
+    this.objectivePlate = plate;
+    if (plate) playUiMotion(plate, 'hudCluster');
+  }
   // Compose the HUD for a mode (ui/hud-modes.js). Called when a raid starts and again on the frame
   // the world state changes mode (a mainline lesson's handoff to free exploration); every cached
   // readout is dropped so the incoming composition shows current values at once.
   applyMode(mode) {
-    const changed = mode !== this.mode;
     this.mode = mode;
     this.layout = applyHudMode(document, this.root, mode);
     this.cache = {};
     if (mode === 'range') $('rangeBar').innerHTML = rangeBarHTML(this.touchMode);
     if (!$('radioReader').hidden) this.renderRadioNotes();
-    // Only the incoming objective plate enters. Ticks, rows and same-mode retries stay still.
-    if (changed && this.layout) {
-      const owner = this.layout.show.find(id => ['hubBar', 'lessonCard', 'rangeCard', 'questPanel'].includes(id));
-      if (owner) playUiMotion($(owner), 'hudCluster');
-    }
+    // Mainline, Annex and prologue reuse the lesson plate; only a new surface enters.
+    const owner = this.layout?.show.find(id => ['hubBar', 'lessonCard', 'rangeCard', 'questPanel'].includes(id));
+    this.setObjectivePlate(owner ? $(owner) : null);
   }
-  closeModals() { for (const id of ['choice', 'mapModal', 'invModal']) showUiPanel($(id), false); this.mapOpen = this.invOpen = false; }
+  closeModals() {
+    for (const id of ['choice', 'mapModal', 'invModal']) showUiPanel($(id), false);
+    this.mapOpen = this.invOpen = false; this.displayedChoice = null;
+  }
 
   // The toast lane (ui/toast-lane.js): warnings above pickups, never pushed off by them, and
   // aged only on screen. Time is the HUD's own, so nothing expires behind the pause sheet.
@@ -344,21 +369,27 @@ export class Hud {
   }
 
   handleEvents(events) {
+    const now = performance.now();
     for (const e of events) {
       switch (e.t) {
         case 'dmg': {
           // Merge rapid damage-over-time ticks on the same spot into one number.
           const last = this.nums.length ? this.nums[this.nums.length - 1] : null;
-          if (e.dot && last && last.dot && Math.abs(last.x - e.x) < 0.5 && Math.abs(last.z - e.z) < 0.5 && last.t < 0.3) { last.amount += e.amount; break; }
-          this.nums.push({ x: e.x + (Math.random() - 0.5) * 0.6, z: e.z, h: e.h, amount: e.amount, crit: e.crit, dot: e.dot, guard: e.guard, t: 0 });
+          if (e.dot && last && last.dot && Math.abs(last.x - e.x) < 0.5 && Math.abs(last.z - e.z) < 0.5 && now - last.at < 300) { last.amount += e.amount; break; }
+          this.nums.push({ x: e.x + (Math.random() - 0.5) * 0.6, z: e.z, h: e.h, amount: e.amount, crit: e.crit, dot: e.dot, guard: e.guard, at: now });
           if (this.nums.length > 60) this.nums.shift();
           break;
         }
-        case 'credits': this.nums.push({ x: e.x, z: e.z, h: 1, amount: e.amount, credit: true, t: 0 }); break;
+        case 'credits': this.nums.push({ x: e.x, z: e.z, h: 1, amount: e.amount, credit: true, at: now }); break;
         // Clean dodge, with the class payout actually received (zero at capacity included).
-        case 'dodged': this.nums.push({ x: e.x, z: e.z, h: 2.2, text: 'CLEAN DODGE', sub: e.gain, t: 0 }); break;
-        case 'hitmark': this.hitT = 0.14; this.hitKill = e.kill; this.hitCrit = e.crit; this.spread = Math.min(1, this.spread + 0.25); break;
-        case 'hurt': this.arcs.push({ angle: e.angle, t: 0 }); break;
+        case 'dodged': this.nums.push({ x: e.x, z: e.z, h: 2.2, text: 'CLEAN DODGE', sub: e.gain, at: now }); break;
+        case 'hitmark': {
+          const rank = e.kill ? 3 : e.crit ? 2 : 1;
+          if (!this.hitMark || now >= this.hitMark.until || rank >= this.hitMark.rank) this.hitMark = { rank, until: now + HIT_MARK_MS };
+          if (!this.reducedMotion?.matches) this.burst = { peak: Math.min(1, spreadAt(this.burst, now) + 0.25), at: now };
+          break;
+        }
+        case 'hurt': this.arcs.push({ angle: e.angle, at: now }); break;
         case 'toast': this.toast(e.col, () => `${icon(e.icon)} ${inputHint(e.text, this.touchMode)}`, urgentToast(e)); break;
         // The sim sends only the public view of a sealed piece; show its bid, not a value.
         // A teaching mode draws pickups quiet, so they never compete with the lesson.
@@ -407,7 +438,12 @@ export class Hud {
     if (!c) return;
     const panel = $('choice'), box = $('choiceCards'), discard = $('choiceDiscard');
     const opening = panel.classList.contains('hidden'), refresh = redraw && !opening;
+    // A nested decision can already be live when its queued simulation event arrives.
+    // Keep the original buttons (and any press in flight) for the same offer.
+    if (!opening && this.displayedChoice === c && !redraw) return;
+    this.displayedChoice = c;
     if (opening) this.onChoicePointer?.(true);
+    else cancelUiAccents(panel.firstElementChild); // The plate stays; only the old glyphs are leaving.
     // The same offer may be repainted in another language. Keep its focused control and
     // expanded discard details; if focus belongs to Settings, leave it there.
     const controls = () => [...panel.querySelectorAll('button, summary')];
@@ -425,7 +461,9 @@ export class Hud {
     discard.innerHTML=c.draft && !c.draft.discarded?discardControls(raid.player,Object.keys(raid.player.items)):'';
     discard.onclick = e => { if (e.target.hasAttribute('data-cancel')) e.target.closest('details').open = false; };
     for (const button of discard.querySelectorAll('[data-part]')) {
-      bindChoiceActivation(button, () => { if (raid.choice === c) discardDraft(raid, button.dataset.part); });
+      bindChoiceActivation(button, () => {
+        if (raid.choice === c && discardDraft(raid, button.dataset.part)) this.openChoice();
+      });
     }
     for (const el of box.children) bindChoiceActivation(el, () => { if (raid.choice === c) this.pickCard(Number(el.dataset.i)); });
     $('choiceHint').textContent = this.touchMode?t(K.choiceTouch):t('Use a number to focus a card, arrows to navigate, and Enter to select.');
@@ -444,10 +482,12 @@ export class Hud {
   pickCard(i) {
     const raid = this.raid;
     if (!raid?.choice || $('choice').classList.contains('hidden') || !Number.isInteger(i) || i < 0 || i >= raid.choice.ids.length) return;
+    raid.pickChoice(i);
+    if (raid.choice) { this.openChoice(); return; } // The next decision owns this same visible plate now.
+    this.displayedChoice = null;
     showUiPanel($('choice'), false);
     document.activeElement?.blur?.();
-    raid.pickChoice(i);
-    if (!raid.choice) this.onChoicePointer?.(false); // A queued follow-up still owns the pointer.
+    this.onChoicePointer?.(false);
   }
 
   toggleMap() {
@@ -828,7 +868,7 @@ export class Hud {
       if (this.mapOpen) this.minimap.drawFull(this.big, 640, raid);
     }
 
-    this.drawOverlay(raid, scene, dt, input, signalFx);
+    this.drawOverlay(raid, scene, input, signalFx);
   }
 
   // ---- the Margin Clerk's counter (sim/clerk.js) ----
@@ -1023,7 +1063,7 @@ export class Hud {
   }
 
   // ---- world-space overlay: bars, awareness arcs, numbers, reticle ----
-  drawOverlay(raid, scene, dt, input, signalFx) {
+  drawOverlay(raid, scene, input, signalFx) {
     const cv = this.overlay, dpr = Math.min(window.devicePixelRatio || 1, 2);
     const W = cv.clientWidth, H = cv.clientHeight;
     if (cv.width !== Math.floor(W * dpr) || cv.height !== Math.floor(H * dpr)) { cv.width = Math.floor(W * dpr); cv.height = Math.floor(H * dpr); }
@@ -1169,16 +1209,15 @@ export class Hud {
     }
 
     // Keep the original reading windows. Travel ends by 200 ms; only the final 120 ms fade.
-    const still = this.reducedMotion?.matches;
-    const readoutAlpha = (age, life) => still ? 1 : clamp((life - age) / 0.12, 0, 1);
+    const now = performance.now(), still = this.reducedMotion?.matches;
+    const readoutAlpha = (age, life) => still ? 1 : clamp((life - age) / 120, 0, 1);
     for (let i = this.nums.length - 1; i >= 0; i--) {
-      const n = this.nums[i];
-      n.t += dt;
-      const life = n.text ? (n.sub ? 1.2 : 0.8) : 0.75;
-      if (n.t > life) { this.nums.splice(i, 1); continue; }
-      const rise = still ? 0 : Math.min(n.t / 0.2, 1) * 0.5;
+      const n = this.nums[i], age = now - n.at;
+      const life = n.text ? (n.sub ? 1200 : 800) : 750;
+      if (age >= life) { this.nums.splice(i, 1); continue; }
+      const rise = still ? 0 : Math.min(age / 200, 1) * 0.5;
       if (!scene.toScreen(n.x, n.h + rise + scene.gy(n.x, n.z), n.z, W, H, s)) continue;
-      g.globalAlpha = readoutAlpha(n.t, life);
+      g.globalAlpha = readoutAlpha(age, life);
       if (n.text) {
         g.font = '700 12px ui-sans-serif, system-ui'; g.fillStyle = '#9fe8ff'; g.fillText(t(n.text), s[0], s[1]);
         if (n.sub) { g.font = '600 10px ui-sans-serif, system-ui'; g.fillText(t(n.sub), s[0], s[1] + 13); }
@@ -1198,6 +1237,8 @@ export class Hud {
     const yaw = cam.shoulder ? cam.yaw : 0, cy = Math.cos(yaw), sy = Math.sin(yaw);
     const toDir = (dx, dz) => [dx * cy + dz * sy, -(dx * sy - dz * cy)];
 
+    // Expire bearings even when the camera cannot project the operator.
+    while (this.arcs.length && now - this.arcs[0].at >= 900) this.arcs.shift();
     // Damage direction ring around the operator.
     if (scene.toScreen(p.x, 1.2 + (p.fy || 0), p.z, W, H, s)) {
       const cx = cam.shoulder ? W / 2 : s[0], cyy = cam.shoulder ? H / 2 : s[1];
@@ -1215,10 +1256,8 @@ export class Hud {
       }
       for (let i = this.arcs.length - 1; i >= 0; i--) {
         const a = this.arcs[i];
-        a.t += dt;
-        if (a.t > 0.9) { this.arcs.splice(i, 1); continue; }
         const d = toDir(Math.cos(a.angle), Math.sin(a.angle)), ang = Math.atan2(d[1], d[0]);
-        g.strokeStyle = `rgba(255,60,70,${(0.85 * readoutAlpha(a.t, 0.9)).toFixed(3)})`;
+        g.strokeStyle = `rgba(255,60,70,${(0.85 * readoutAlpha(now - a.at, 900)).toFixed(3)})`;
         g.lineWidth = 5;
         g.beginPath(); g.arc(cx, cyy, 62, ang - 0.4, ang + 0.4); g.stroke();
       }
@@ -1316,7 +1355,8 @@ export class Hud {
       }
     }
 
-    if (raid.mode !== 'hub' && !p.dead && !p.hidden && !raid.driving && !this.root.classList.contains('controlsBlocked')) {
+    const covered = this.root?.classList.contains('controlsBlocked');
+    if (raid.mode !== 'hub' && !p.dead && !p.hidden && !raid.driving && !covered) {
       for(const q of raid.acc.scans.values())if(q.extended && raid.time>=q.end && raid.time<q.end+3){
         const xy=[];if(scene.toScreen(q.x,q.fy+1.8,q.z,W,H,xy)){
           g.save();g.fillStyle='#bbf6ed';g.textAlign='center';g.font='600 12px sans-serif';
@@ -1325,15 +1365,16 @@ export class Hud {
     }
 
     // Reticle: a spread ring that widens while firing and moving (doc 04, section 2).
-    this.spread = Math.max(0, this.spread - dt * 2.2);
-    if (this.hitT > 0) this.hitT -= dt;
+    if (covered || (this.hitMark && now >= this.hitMark.until)) this.hitMark = null;
+    const spread = covered || still ? 0 : spreadAt(this.burst, now);
+    if (!spread) this.burst = null;
     if (!p.dead && !raid.driving) {
       const rx = (1 + input.ndcX) * W / 2, ry = (1 - input.ndcY) * H / 2;
-      const rr = 9 + this.spread * 9 + (p.moving ? 3 : 0);
+      const rr = 9 + spread * 9 + (p.moving ? 3 : 0);
       const col = CLASSES[p.classId].css;
       if (cam.shoulder) {
         // Crosshair: four ticks that open with spread, a centre dot, and the class resource.
-        const gap = 5 + this.spread * 9 + (p.moving ? 3 : 0), len = 8;
+        const gap = 5 + spread * 9 + (p.moving ? 3 : 0), len = 8;
         for (const pass of [0, 1]) {
           g.strokeStyle = pass ? '#fff' : 'rgba(0,0,0,0.7)'; g.lineWidth = pass ? 2 : 4.5; g.lineCap = 'round';
           g.beginPath();
@@ -1355,12 +1396,18 @@ export class Hud {
         g.fillStyle = '#fff'; g.fillRect(rx - 1, ry - 1, 2, 2);
         this.drawResourceCue(g, raid, rx, ry, rr + 6, col);
       }
-      if (this.hitT > 0) {
-        g.strokeStyle = this.hitKill ? '#ff4d5a' : this.hitCrit ? '#ffd76a' : '#ffffff';
+      if (this.hitMark) {
+        const rank = this.hitMark.rank;
+        g.strokeStyle = rank === 3 ? '#ff4d5a' : rank === 2 ? '#ffd76a' : '#ffffff';
         g.lineWidth = 2;
         const a = 5, b = 11;
         g.beginPath();
-        for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { g.moveTo(rx + sx * a, ry + sz * a); g.lineTo(rx + sx * b, ry + sz * b); }
+        if (rank === 2) {
+          g.moveTo(rx, ry - b); g.lineTo(rx + b, ry); g.lineTo(rx, ry + b); g.lineTo(rx - b, ry); g.closePath();
+        } else {
+          for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { g.moveTo(rx + sx * a, ry + sz * a); g.lineTo(rx + sx * b, ry + sz * b); }
+          if (rank === 3) { g.moveTo(rx - a, ry); g.lineTo(rx + a, ry); }
+        }
         g.stroke();
       }
     }

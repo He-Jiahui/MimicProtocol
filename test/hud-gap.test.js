@@ -12,7 +12,7 @@ import { Input } from '../src/ui/input.js';
 import { bindChoiceActivation, choiceKey } from '../src/ui/choice-input.js';
 import { laneAdd, laneAge, urgentToast, TOAST_CAP, TOAST_SECONDS, URGENT_SECONDS } from '../src/ui/toast-lane.js';
 import { clampUiScale, applyUiScale, UI_SCALE_MIN, UI_SCALE_MAX } from '../src/ui/ui-scale.js';
-import { PAD, PAD_PLAY, PAD_STALL, padFrame, padDirection, focusStep, PAD_REPEAT_DELAY, PAD_REPEAT_RATE } from '../src/ui/pad.js';
+import { PAD, PAD_PLAY, PAD_STALL, padFrame, padDirection, focusStep, containModalTab, PAD_REPEAT_DELAY, PAD_REPEAT_RATE } from '../src/ui/pad.js';
 import { PENDING_KEYS } from '../src/ui/pending-keys.js';
 import { t, setLanguage } from '../src/i18n/index.js';
 import zhCN from '../src/i18n/zh-CN.js';
@@ -179,11 +179,33 @@ test('G2: a fresh card activation works at open; a carried press cannot take the
   assert.equal(picks, 2, 'redrawing the same offer invalidates the detached control');
 });
 
+test('Tab wraps between live reward controls without entering a closed discard or the covered HUD', context => {
+  const oldDoc = globalThis.document, doc = {}; globalThis.document = doc;
+  context.after(() => { globalThis.document = oldDoc; });
+  const make = (visible = true) => ({ checkVisibility: () => visible, getClientRects: () => [{}],
+    closest: () => null, focus() { doc.activeElement = this; } });
+  const first = make(), last = make(), hidden = make(false), disabled = Object.assign(make(), { disabled: true });
+  const host = { querySelectorAll: () => [first, last, hidden, disabled] };
+  function tab(reverse) {
+    const event = { code: 'Tab', currentTarget: host, shiftKey: reverse, preventDefault() { this.defaultPrevented = true; } };
+    containModalTab(event, host);
+    return !!event.defaultPrevented;
+  }
+  doc.activeElement = {}; assert.equal(tab(false), true); assert.equal(doc.activeElement, first, 'recover from a blank click');
+  first.focus(); assert.equal(tab(true), true); assert.equal(doc.activeElement, last);
+  assert.equal(tab(false), true); assert.equal(doc.activeElement, first);
+  assert.equal(tab(false), false, 'the browser owns the ordinary step between the controls');
+});
+
 test('a queued chest keeps the pointer free; intentional unlock does not pause a same-frame claim', context => {
   const oldDoc = globalThis.document, canvas = {}, classes = new Set(['hidden']);
   const host = { classList: { contains: name => classes.has(name),
     toggle(name, on) { if (on) classes.add(name); else classes.delete(name); } } };
-  const box = { children: [], querySelectorAll: () => [] }, blank = { querySelectorAll: () => [] };
+  let renders = 0;
+  const box = { children: [], querySelectorAll: () => [], set innerHTML(html) {
+    renders++;
+    this.children = [{ html, focus() {} }];
+  } }, blank = { querySelectorAll: () => [] };
   let exitRequests = 0, pauses = 0;
   const doc = { pointerLockElement: canvas, exitPointerLock() { exitRequests++; },
     getElementById: id => ({ choice: host, choiceCards: box }[id] || blank) };
@@ -199,10 +221,14 @@ test('a queued chest keeps the pointer free; intentional unlock does not pause a
   } });
   hud.openChoice();
   assert.equal(exitRequests, 1); assert.equal(input.lockWanted, false);
-  hud.pickCard(0); hud.openChoice();
-  assert.deepEqual(edges, [true, true], 'the first claim never re-arms the canvas between chained offers');
   hud.pickCard(0);
-  assert.deepEqual(edges, [true, true, false]); assert.equal(input.lockWanted, true);
+  assert.ok(!classes.has('hidden') && renders === 2, 'the second decision owns visible controls in the same call');
+  const button = box.children[0];
+  hud.openChoice(); // Consume the queued event for the offer already rendered synchronously.
+  assert.equal(box.children[0], button, 'the later event must not replace buttons under a fresh press');
+  assert.deepEqual(edges, [true], 'the first claim never re-arms the canvas between chained offers');
+  hud.pickCard(0);
+  assert.deepEqual(edges, [true, false]); assert.equal(input.lockWanted, true);
   doc.pointerLockElement = null; input.syncPointerLock();
   assert.equal(pauses, 0, 'the release requested by the first offer is not an Escape');
   doc.pointerLockElement = canvas; input.syncPointerLock();

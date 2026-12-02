@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { UI_RECIPES, uiMotionProfile, playUiMotion, cancelUiMotion } from '../src/ui/choreography.js';
+import { UI_RECIPES, uiMotionProfile, playUiMotion, cancelUiAccents, cancelUiMotion } from '../src/ui/choreography.js';
 
 const validate = uiMotionProfile.validate;
 const score = (...tracks) => ({ profile: 'ui', frequency: 'occasional', tracks });
@@ -39,6 +39,8 @@ test('reward clock keeps one readable plate; extra glyphs stay at rest and cance
   assert.equal(calls.filter(c => c.target === plate).length, 1);
   assert.deepEqual(calls.map(c => [c.delay, c.duration]), [[0, 160], [0, 200], [24, 200], [48, 200], [72, 200]]);
   assert.ok(calls.every(c => c.fill === 'none' && c.iterations === 1));
+  cancelUiAccents(plate);
+  assert.deepEqual(calls.map(c => c.cancelled), [false, true, true, true, true], 'changing the choice keeps the original plate only');
   cancelUiMotion(plate);
   assert.ok(calls.every(c => c.cancelled));
 });
@@ -53,6 +55,15 @@ test('changing reduced motion during a reveal drops all tracks; subsequent surfa
   playUiMotion(plate, 'reward', { accents });
   assert.equal(calls.length, n);
   assert.doesNotThrow(() => playUiMotion({}, 'panel'));
+});
+
+test('an exit cannot leave child ink running after the 150 ms close budget, even with zero stagger', () => {
+  const { plate, calls, accents } = rig();
+  for (const draft of [score(root('exit', 150), children(24, 4)), score(children(0, 1), root('exit', 0))])
+    assert.ok(uiMotionProfile.preview(plate, draft, { accents }).length);
+  assert.equal(calls.length, 0);
+  assert.deepEqual(uiMotionProfile.preview(plate, score(root('exit', 150))), []);
+  assert.deepEqual(calls.map(c => [c.delay, c.duration]), [[0, 150]]);
 });
 
 test('editor can preview a valid draft; an invalid edit leaves the last preview intact', () => {

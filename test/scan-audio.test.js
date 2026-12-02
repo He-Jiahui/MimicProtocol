@@ -91,7 +91,7 @@ test('only a real pulse draws an echo and visor static, under the marks, with al
     const mini=ctx(), visor=ctx(); hud.ctx=visor;
     const enabled=hud.scanEffectsOn(raid);
     Minimap.prototype.draw.call(map,mini,200,raid,100,enabled);
-    hud.drawOverlay(raid,{cam:{},toScreen:()=>false},0,{ndcX:.98,ndcY:0},enabled);
+    hud.drawOverlay(raid,{cam:{},toScreen:()=>false},{ndcX:.98,ndcY:0},enabled);
     return { arcs:mini.ops.filter(op=>op[0]==='arc'), tears:visor.ops.filter(op=>op[0]==='fillRect'), mini,visor };
   }
   assert.equal(draw().arcs.length,0,'idle map has no rotating antenna'); assert.equal(draw().tears.length,0);

@@ -64,8 +64,27 @@ export function focusStep(list, current, delta) {
 const FOCUSABLE = 'button, [tabindex="0"], input, select, summary, a[href], textarea';
 // Controls a player can reach in a surface: enabled, rendered and not behind an inert layer.
 export function focusables(root) {
-  return [...(root?.querySelectorAll?.(FOCUSABLE) || [])]
-    .filter((el) => !el.disabled && !el.closest('[inert]') && el.getClientRects().length > 0);
+  return [...(root?.querySelectorAll?.(FOCUSABLE) || [])].filter(el => {
+    if (el.disabled || el.closest('[inert]')) return false;
+    // A closed details can give its hidden buttons nonempty client rects.
+    if (el.checkVisibility) return el.checkVisibility({ visibilityProperty: true });
+    for (let d = el.closest('details:not([open])'); d; d = d.parentElement?.closest('details:not([open])')) {
+      if (!d.querySelector(':scope > summary')?.contains(el)) return false;
+    }
+    return el.getClientRects().length > 0;
+  });
+}
+
+// A custom modal keeps keyboard focus just as a native dialog does. Leave interior
+// Tab steps native; wrap the two boundaries using only the controls on this sheet.
+export function containModalTab(event, sheet) {
+  if (event.code !== 'Tab' || event.defaultPrevented) return;
+  const controls = focusables(sheet), current = document.activeElement;
+  const edge = event.shiftKey ? controls[0] : controls.at(-1);
+  if (current === edge || !controls.includes(current)) {
+    event.preventDefault();
+    (event.shiftKey ? controls.at(-1) : controls[0])?.focus();
+  }
 }
 
 const ARROWS = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' };
