@@ -27,6 +27,7 @@ for(const [actor,kit] of Object.entries(SKILL_KITS)) for(const {name,key,behavio
   const spec={id,name,slot:key,actor,body,ink:pigments[color],sound,radius,max:key==='R',template:'A'};
   // An instant traced shot already owns the contact: keep its live pickup short.
   if(id==='piercingLine') spec.livePickup=4;
+  if(id==='burstRifle') spec.livePickup=1; // the first muzzle already fired
   specs.push(spec);
   if(id==='threeStrike')specs.push({...spec,id:'threeStrike.finisher',name:'Three-Strike Combo · Finisher',sound:'slash3',max:true});
 }

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Raid } from '../src/sim/raid.js';
+import { AudioSys } from '../src/ui/audio.js';
+import { Raid, stepRaid } from '../src/sim/raid.js';
 import { generateWorld } from '../src/sim/world.js';
 import { castSkill } from '../src/sim/skills.js';
 import { startBoss, updateBoss } from '../src/sim/boss.js';
@@ -81,12 +82,12 @@ test('Wither Cloud and a manually primed Offset Break release at the real cloud 
   sv.r.updateAreas(fuses[0].life+.001);assert.deepEqual(ids(sv.live),['offsetBreak']);assert.equal(sv.live.transport.casts[0].anchor.x,marks[0].x);
 });
 
-test('the first accepted burst round replaces only its own shot; a fully denied burst never reaches impact',()=>{
+test('the first accepted burst round submits one visual score; a fully denied burst never reaches impact',()=>{
   for(const denied of [true,false]){
     const {r,p,live,cast}=room();cast('m1');assert.deepEqual(ids(live),[]);p.hidden=denied;
     for(const timer of r.timers)timer.fn();
     const native=r.events.filter(e=>e.name==='shot');assert.equal(native.length,denied?0:3);
-    assert.deepEqual(native.map(e=>live.claimed.has(e)),denied?[]:[true,false,false]);
+    assert.deepEqual(native.map(e=>live.claimed.has(e)),denied?[]:[false,false,false]);
     assert.deepEqual(hear(live),denied?[]:['shot']);
   }
 });
@@ -110,5 +111,26 @@ test('Plague Burst and Pattern Double put their release on the infected host or 
     assert.deepEqual(ids(live),[kind]);const {anchor}=live.transport.casts[0];
     assert.equal(anchor.actor,p);assert.deepEqual([anchor.x,anchor.z],[site.x,site.z]);assert.notDeepEqual([site.x,site.z],[p.x,p.z]);
     assert.ok(live.claimed.has(r.events.find(e=>e.name==='ult')));
+  }
+});
+
+
+test('all three real burst rounds start one voice on their firing ticks even under a competing presentation hold',()=>{
+  for(const overlap of [false,true]){
+    const {r,p,live,cast}=room();const input={mx:0,mz:0,aimX:p.x+6,aimZ:p.z};
+    const audio=new AudioSys(),starts=[],fired=[];let tick=0;
+    audio.ctx={state:'running',currentTime:1,createGain:()=>({gain:{},connect(){}}),
+      createBufferSource:()=>({connect(){},start(){starts.push(tick);}})};
+    audio.samples.set('shot',{});
+    // Other sounds are irrelevant here; preserve the real limiter and source start for shot.
+    const play=audio.play.bind(audio);audio.play=(cue,...args)=>{if(cue==='shot')play(cue,...args);};
+    if(overlap) {r.onPresentation('threeStrike.finisher',p);live.transport.advance(4/60);}
+    cast('m1');
+    for(;tick<15;tick++){
+      audio.ctx.currentTime=1+tick/60;stepRaid(r,dt,input);
+      for(const e of r.events) if(e.name==='shot'){fired.push(tick);if(!live.claimed.has(e))audio.play(e.name);}
+      r.events.length=0;live.draw({build(){}},{render(){}},r,input,dt,1,audio,{hitStop:true});
+    }
+    assert.deepEqual(fired,[0,4,8]);assert.deepEqual(starts,fired);
   }
 });

@@ -39,7 +39,12 @@ export class LiveScores {
       // which owns their sound/beam submits those two render bindings only once.
       for(const e of segments || []) this.claimed.add(e);
       const sound=events?.find(e=>e?.t==='sfx' && e.name===score.sound);
-      if(sound) { this.claimed.add(sound); anchor.soundEvent=sound; }
+      if(sound) {
+        // These three muzzle voices share a 35 ms mixer limiter. Leave every
+        // actual round on its firing tick, even under another score's hold.
+        if(id==='burstRifle') anchor.nativeCue=sound.name;
+        else { this.claimed.add(sound); anchor.soundEvent=sound; }
+      }
       // A marked attack spent its breath on the real warning, including its
       // configured warning-length multiplier. Only a committed release can hit.
       const marked=this.warnings.get(warning)?.id===id;
@@ -71,6 +76,7 @@ export class LiveScores {
     const {dt:visualDt,repeat}=t.advance(dt,(cue,a)=>{
       // Keep spatial cues at their original source, including a relay or a
       // weapon at the caster while the corresponding VFX is at the target.
+      if(a.nativeCue===cue) return;
       const event=a.soundEvent;
       const d=event ? (event.x===undefined ? 0 : distance(event)) : distance(a);
       const pan=event && scene.cam ? threatSound(event,raid.player,scene.cam)?.pan : undefined;
