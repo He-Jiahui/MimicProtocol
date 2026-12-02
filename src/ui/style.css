@@ -72,6 +72,7 @@ select { border-radius: 0; }
   background: repeating-linear-gradient(135deg, #ffcf3a 0 2.5px, #141b20 2.5px 5px); clip-path: polygon(100% 0, 100% 100%, 0 100%); }
 .sig .art { width: 1.25em; height: 1.25em; }
 .drone b .art, .apt .art { width: 1.5em; height: 1.5em; margin-right: 6px; color: var(--amber); }
+.art-bonus { background: var(--art-bonus) var(--pos) / 800% 800% no-repeat; }
 .art-item { background: var(--art-item) var(--pos) / 500% 500% no-repeat; }
 .skill { color: var(--kit); } .skill[data-slot=scan] { color: var(--sense); }
 .skill .g .art { width: 34px; height: 34px; } .skill .g { padding-bottom: 7px; }
@@ -1416,9 +1417,13 @@ html:not(.touchUI) #hud:has(#prompt:not(.hidden) #searchList:not(:empty)) #meter
 .accSlot.vacant { opacity:.45; }
 .accSlot .art { width:18px;height:18px; }
 #itemRow .accGrid { width:340px; pointer-events:auto; }
+/* The raid strip has two equipment rows. Put the desktop radio above both while a line is on screen. */
+html:not(.touchUI) #hud:has(#itemRow .accGrid) #relay { bottom: 244px; }
 #choice .modalBox { max-height:calc(90dvh / var(--ui-scale));overflow:auto; }
 #choiceAccessories { max-width: min(100%,700px);margin:.5em auto; }
 #choiceAccessories p,.discard { font-size:.85em; }
 .discard summary,.accGrid summary { cursor:pointer; }
 .discard button { margin:.2em; }
 @media (max-width:600px){#choiceCards {flex-direction:row;gap:4px;}#choiceCards .card {flex:1 1 115px;min-height:0;} .accGrid {font-size:10px;} }
+
+#promptArt:empty { display: none; }

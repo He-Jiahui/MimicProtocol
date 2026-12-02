@@ -101,12 +101,12 @@ export function searchNoise(c, st) {
 // raid.openContainer carries on with it.
 export function kindContents(raid, c, st) {
   if (c.kind === 'reelBox') {
-    raid.player.reels++; raid.toast('Spindle Reel clipped on: press Interact while falling', '#9fe8ff', 'complete');
+    raid.player.reels++; raid.toast('Spindle Reel clipped on: press Interact while falling', '#9fe8ff', 'spindle_reel');
     return true;
   }
   if (c.kind === 'braceKit') {
     raid.player.braceUntil = raid.time + FALL_KIT.braceSeconds;
-    raid.toast('Wickerbrace active: 35% less landing damage for 30 s', '#9fe8ff', 'complete');
+    raid.toast('Wickerbrace active: 35% less landing damage for 30 s', '#9fe8ff', 'wickerbrace_ampoule');
     return true;
   }
   const L = CONTAINER_KINDS[c.kind]?.loot;
@@ -121,7 +121,7 @@ export function kindContents(raid, c, st) {
     st.items.unshift(piece); st.prize = piece.uid; found++;
   }
   // A clip-on descent line: one drop of up to 12 m that costs nothing (doc 32).
-  if (L.line) { found++; raid.player.descentLines = (raid.player.descentLines || 0) + 1; raid.toast(message('Clip-on descent line: your next drop of up to 12 m costs nothing'), '#9fe8ff', 'complete'); raid.emit({ t: 'line' }); }
+  if (L.line) { found++; raid.player.descentLines = (raid.player.descentLines || 0) + 1; raid.toast(message('Clip-on descent line: your next drop of up to 12 m costs nothing'), '#9fe8ff', 'descent_line'); raid.emit({ t: 'line' }); }
   if (rl.chance(L.credits[0])) { found++; const cr = raid.addCredits(rl.irange(L.credits[1], L.credits[2]) * (1 + 0.3 * c.zone)); raid.toast(message('+{count} Credits', { count: cr }), '#7fe9ff', 'credits'); }
   if (rl.chance(L.medkit)) { found++; const med = raid.medkit(); if (!raid.stowMedkit(med)) st.items.push(med); }
   if (st.host && rl.chance(0.6)) { st.items.push(raid.resource('sample')); }

@@ -1,3 +1,4 @@
+import { artCell, itemArt } from '../ui/icons.js';
 import { inKiln } from '../sim/accessory-combat.js';
 import { drawSkillRange } from './skill-range.js';
 import { CAST } from './cast-shapes.js';
@@ -429,6 +430,12 @@ export class Scene {
     d[o] = x; d[o + 1] = y + this.by; d[o + 2] = z; d[o + 3] = size;
     d[o + 4] = r; d[o + 5] = g; d[o + 6] = b; d[o + 7] = kind;
     d[o + 8] = ax; d[o + 9] = ay; d[o + 10] = az; d[o + 11] = len;
+  }
+  bonusPicture(key, body, y, size) {
+    const cell = artCell(key);
+    if (cell?.sheet !== 'bonus' || !this.r.bonusLoaded || this.ns >= MAX_SPRITES) return false;
+    this.sprite(body.x, y, body.z, size, 1, 1, 1, FX.bonusPickup, cell.x, cell.y);
+    return true;
   }
   sortCoverage() {
     const slots=this.coverage, order=this.coverageOrder, d=this.sprites, n=slots.length;
@@ -2383,12 +2390,16 @@ export class Scene {
       const col = k.col || RARITY[k.rarity || 0].color;
       if (k.kind === 'xp') {
         const y = 0.35 + Math.sin(t * 4 + k.id) * 0.08, s = 0.16 + Math.min(0.2, k.amount * 0.006);
-        this.box(k.x, y + s * 0.5, k.z, s, s, s, t * 3 + k.id, E, col, 3.5, 0, CONE);
-        this.emit(CONE, k.x, y - s * 0.5, k.z, s, s, s, 1, 0, 0, 0, E, col, 3.5);
+        if (!this.bonusPicture('xp', k, y, s * 1.65)) {
+          this.box(k.x, y + s * 0.5, k.z, s, s, s, t * 3 + k.id, E, col, 3.5, 0, CONE);
+          this.emit(CONE, k.x, y - s * 0.5, k.z, s, s, s, 1, 0, 0, 0, E, col, 3.5);
+        }
         continue;
       }
       const y = 0.55 + Math.sin(t * 3 + k.id) * 0.12;
-      this.box(k.x, y, k.z, 0.34, 0.34, 0.34, t * 2 + k.id, E, col, 4, 0, k.kind === 'gear' ? BOX : SPHERE);
+      if (!this.bonusPicture(k.kind === 'case' ? 'accessory_case' : itemArt(k.item), k, y, 0.48)) {
+        this.box(k.x, y, k.z, 0.34, 0.34, 0.34, t * 2 + k.id, E, col, 4, 0, k.kind === 'gear' ? BOX : SPHERE);
+      }
       this.glow(k.x, y, k.z, 1.0, col, 0.4);
       if ((k.rarity || 0) >= 1 || k.kind === 'case') this.streak(k.x, 0.6, k.z, k.x, 5 + (k.rarity || 0) * 1.5, k.z, 0.22, col, 0.6);
     }
@@ -2404,6 +2415,7 @@ export class Scene {
       this.box(f.x - ux * 0.1 + vx * 0.17, 0.045, f.z - uz * 0.1 + vz * 0.17, 0.4, 0.045, 0.2, yaw - 0.55, P, [0.2, 0.21, 0.24], 0, ARM);
       this.box(f.x + ux * 0.28 - vx * 0.2, 0.025, f.z + uz * 0.28 - vz * 0.2, 0.16, 0.04, 0.1, yaw + 1.1, P, [0.26, 0.27, 0.3], 0, ARM);
       this.box(f.x + ux * 0.32 + vx * 0.06, 0.06, f.z + uz * 0.32 + vz * 0.06, 0.07, 0.03, 0.34, yaw + 0.18, E, FRAGMENT_COL, 6 * pulse);
+      this.bonusPicture('blade_fragment', f, 0.48, 0.44);
       // Countdown: an arc that shrinks toward the leading edge over a faint full track.
       this.ring(f.x, f.z, 0.85, FRAGMENT_COL, 0.12, 0.92, 0, 0, 0);
       this.ring(f.x, f.z, 0.85, FRAGMENT_COL, 0.95 * pulse, 0.8, 0, Math.max(0.05, Math.PI * life), f.face);
@@ -2508,6 +2520,7 @@ export class Scene {
         if (!a.fired) this.glow(a.x, 0.14, a.z, 0.36, col, armed ? 1.2 + 0.5 * Math.sin(t * 9) : 0.5);
         for (const b of a.links) if (b.t < b.life) this.streak(a.x, 0.22, a.z, b.x, 0.22 + (b.fy ?? 0) - (a.fy ?? 0), b.z, 0.06, col, 2.6 * Math.min(fade, b.life - b.t));
       } else if (a.kind === 'wreck') {
+        this.bonusPicture('seam_wreckage', a, 0.43, 0.41);
         // Broken trap plates on the floor, waiting to be walked over.
         const col = a.col, fade = Math.max(0, Math.min(1, (a.life - a.t) * 0.5));
         for (let i = 0; i < 3; i++) { const an = i * 2.3 + a.id, x0 = a.x + Math.cos(an) * 0.18, z0 = a.z + Math.sin(an) * 0.18;

@@ -485,6 +485,10 @@ misrepresented as being the original software.
 
 - `ui/meter-sources.webp` — Original operator-meter attack, hazard and recovery pictograms generated for this project with GPT Image 2.6 via Niuma (2026-12-02). Sixteen silhouettes cut from one high-quality sheet, centered and reduced to white alpha masks for runtime tint. Prompt, unmodified PNG and packing script: `art-x-meter-icons/` at the repository root.
 
+## In-raid bonus items
+
+`ui/raid-bonuses.webp` — 52 original flat, full-colour item pictures generated for Mimic Protocol on December 2, 2026, with `gpt-image-2.6` through the authorized Niuma Images workflow. The HUD, item surfaces and world pickups share cells. Black grounds were removed locally and the pictures were centered and packed without repainting. The [used-assets ledger](../art-x-acc-tex/ledger.md) identifies the prompt, unmodified provider PNG and shipped cell for each item, including the rejected first Spindle Reel.
+
 ## Bestiary portraits
 
 `ui/bestiary.webp` contains 19 stills of DarkSignal’s own procedural bodies: the practice dummy and 18 monsters. `tools/bestiary-portraits.mjs` poses `Scene.drawEnemy` and renders the game’s primitive meshes, colours and emissive parts against transparency at a fixed three-quarter angle. The journal uses the same alpha channel for locked silhouettes.

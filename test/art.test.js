@@ -70,11 +70,11 @@ test('statuses are pictures: the chip names itself first, then keeps the picture
   Object.assign(p, { webT: 2, vNumbT: 1, trafficT: 3, sapT: 1, vDrainT: 2, vDrain: 3, vSlowT: 1, vSusT: 1, reels: 1, braceUntil: raid.time + 5, wreckage: 2, descentLines: 1 });
   const chips = Hud.prototype.statusChips.call({}, raid);
   assert.ok(chips.length >= 11);
-  for (const [, col, art] of chips) { assert.ok(artCell(art), `${art} has a cell`); assert.equal(artCell(art).sheet, 'status'); assert.match(col, /^#/); }
+  for (const [, col, art] of chips) { assert.ok(artCell(art), `${art} has a cell`); assert.equal(artCell(art).sheet, ['spindle_reel', 'wickerbrace_ampoule', 'seam_wreckage', 'descent_line'].includes(art) ? 'bonus' : 'status'); assert.match(col, /^#/); }
   assert.equal(new Set(chips.map(([, , art]) => art)).size, chips.length, 'one picture per status');
-  const named = statusChipHtml('SLOWED', '#7ad7ff', 'slowed', '', true), quiet = statusChipHtml('WRECKAGE x2', '#60e8c7', 'wreckage', '×2', false);
+  const named = statusChipHtml('SLOWED', '#7ad7ff', 'slowed', '', true), quiet = statusChipHtml('WRECKAGE x2', '#60e8c7', 'seam_wreckage', '×2', false);
   assert.match(named, /class="chip named"/); assert.match(quiet, /class="chip"/);
-  assert.ok(quiet.includes('<b>×2</b>') && quiet.includes(icon('wreckage')) && quiet.includes('aria-label="WRECKAGE x2"'));
+  assert.ok(quiet.includes('<b>×2</b>') && quiet.includes(icon('seam_wreckage')) && quiet.includes('aria-label="WRECKAGE x2"'));
   // The hostile statuses drawn over a target have pictures too.
   for (const key of ['suppressed', 'exposed', 'marked', 'offset_mark', 'venom', 'plague', 'fray', 'bleed']) assert.equal(artCell(key)?.sheet, 'effect', key);
 });

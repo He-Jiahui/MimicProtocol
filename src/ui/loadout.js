@@ -7,7 +7,7 @@ import { gearStats, issuePack } from '../sim/loot.js';
 import { loadKg, speedMul } from '../sim/pack.js';
 import { medCapacity, medStock, raidLoadout, hubTutorialActive, deployment } from '../sim/profile.js';
 import { ownedCount } from '../sim/items.js';
-import { icon } from './icons.js';
+import { icon, itemArt } from './icons.js';
 import { t, itemName } from '../i18n/index.js';
 import { DISTRICTS, cleanItinerary } from '../sim/districts.js';
 
@@ -51,12 +51,12 @@ export function packWares(p) {
     const price = id === 'issue' ? t('Free issue') : spec.cash ? `${spec.cash}¤` : t('Find in Tier III and extract');
     const open = packAllowed(id, p.tierUnlocked);
     const facts = `${spec.w}×${spec.h} · ${t('Tier {tier}', { tier: tierNumeral(spec.tier) })} · ${price}${id === 'issue' ? '' : ` · ${t('{count} owned', { count: owned })}`}${spec.cash && !open ? ` · ${t('Unlock Tier II to buy')}` : ''}`;
-    return wareRow('pack', t(spec.name), facts, spec.cash ? `<button class="small" data-act="buypack" data-id="${id}" ${!guided && open && p.cash >= spec.cash ? '' : 'disabled'}>${t('Buy one')} · ${spec.cash}¤</button>` : '');
+    return wareRow(itemArt({ kind: 'pack', pack: id }), t(spec.name), facts, spec.cash ? `<button class="small" data-act="buypack" data-id="${id}" ${!guided && open && p.cash >= spec.cash ? '' : 'disabled'}>${t('Buy one')} · ${spec.cash}¤</button>` : '');
   }).join('');
 }
 export function medWares(p) {
   const guided = hubTutorialActive(p), stock = medStock(p);
-  return Object.entries(MEDS).map(([id, spec]) => wareRow('medkit', t(spec.name), t('{count} in stock', { count: stock[id] || 0 }),
+  return Object.entries(MEDS).map(([id, spec]) => wareRow(itemArt({ kind: 'med', quality: id }), t(spec.name), t('{count} in stock', { count: stock[id] || 0 }),
     `<button class="small" data-act="buymed" data-id="${id}" ${guided || p.cash < spec.cash ? 'disabled' : ''}>${t('Buy one')} · ${spec.cash}¤</button>`, RARITY[spec.rarity].css)).join('');
 }
 export function droneWares(p) {
@@ -81,7 +81,7 @@ export function medOrderRows(p) {
   return stocked.map(([id, spec]) => {
     const have = stock[id] || 0, count = p.medOrder.filter((q) => q === id).length, col = RARITY[spec.rarity].css;
     const pips = Array.from({ length: have }, (_, k) => `<i class="${k < count ? 'on' : ''}"></i>`).join('');
-    return `<div class="supplyRow medOrder" style="--rar:${col}"><b style="color:${col}">${icon('medkit')}${t(spec.name)}</b><small>${t('{count} in stock', { count: have })} · ${t('{count} ordered', { count })}</small>
+    return `<div class="supplyRow medOrder" style="--rar:${col}"><b style="color:${col}">${icon(itemArt({ kind: 'med', quality: id }))}${t(spec.name)}</b><small>${t('{count} in stock', { count: have })} · ${t('{count} ordered', { count })}</small>
       <span class="medPips" aria-hidden="true">${pips}</span>
       <div><button class="small" data-act="order" data-id="${id}" data-i="1" ${count < have && summary.ready < summary.cap ? '' : 'disabled'}>${t('Pack +1')}</button>
       <button class="small" data-act="order" data-id="${id}" data-i="-1" ${count ? '' : 'disabled'}>${t('Pack −1')}</button></div></div>`;

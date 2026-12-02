@@ -1,0 +1,10 @@
+Create one original flat vector-style pictogram sprite sheet for a tactical science-fiction game. EXACTLY 3 x 3 regular equal square grid on a completely solid pure BLACK background, no outlines around cells, grid lines, titles, letters, words, numerals, scenery or watermark. Each occupied square has ONE isolated centered emblem fitting inside the central 74% of the square, with broad empty black gutters. Strong chunky shapes and coherent limited screen-print ink palette: pale ivory metal, teal cyan fields, warm amber impacts, green healing, ice blue slowing. Flat solid fills and cutout negative space, no gradients, no perspective render or glow haze. Front/side schematic silhouette, high contrast, highly legible at 24 pixels. Each square depicts a different item and its effect. Do not blend cells or rearrange. Read left to right top to bottom:
+Row 1, column 1: Split Filament. A filament of electric wire hopping in one continuous zigzag through three distinct contact nodes. No return loop.
+Row 1, column 2: Follow Charge. A small charge striking a target dot and bursting out around that single contact in a circular blast.
+Row 1, column 3: Aftershock Lattice. Three lattice-coupled ground sites, each with a small concentric delayed shockwave; stagger the rings like echoes.
+Row 2, column 1: Return Draw. A short attack contact spark connected by a returning curved arrow to a green heart. Health gained from a strike.
+Row 2, column 2: Scoring Bit. A diagonal scoring bit cutting a deep bright groove into a marked bullseye: its weak spot exposed for later hits.
+Row 2, column 3: Stall Pin. A long locking pin physically arresting a toothed wheel, two flat pause bars on its hub.
+Row 3, column 1: Drag Hook. Two curved grappling hooks on taut lines hauling two neighbor dots inward onto one central contact.
+Row 3, column 2: Meridian Pulse. An oscillator at the center sending a bold circular damage wave in all directions, like a bullseye with a pulse trace.
+Row 3, column 3: Thermite Thread. A thin metal filament igniting a wide low orange burning patch on the ground, flame silhouettes.

@@ -1,5 +1,6 @@
 // Texture loading and generated atlases. Surface textures and the sky panorama are
 // credited in assets/CREDITS.md; the sign atlas is drawn here.
+import { BONUS_PATH } from '../ui/raid-bonus-art.js';
 import { MASK_NAMES, RAID_CARD_PATH } from './fx-masks.js';
 import { bitmap as image } from '../asset-source.js';
 
@@ -98,6 +99,17 @@ export async function loadSky(device, url = SKY_PATH) {
   const tex = device.createTexture({ size: [w, h], format: 'rgba8unorm-srgb', mipLevelCount: mipCount(w, h), usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT });
   uploadMips(device, tex, img, w, h);
   return tex;
+}
+
+// Same full-colour plate file as the HUD. Premultiplication keeps cutout edges clean in the sprite pass.
+export async function loadBonusPictures(device) {
+  const img = await image(BONUS_PATH);
+  try {
+    const texture = device.createTexture({ label: 'raid bonus pictures', size: [img.width, img.height], format: 'rgba8unorm',
+      mipLevelCount: mipCount(img.width, img.height), usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT });
+    uploadMips(device, texture, img, img.width, img.height, 0, true);
+    return texture;
+  } finally { img.close(); }
 }
 
 // ---- Sign atlas: shop boards, vertical blade signs and pictograms ----

@@ -1,5 +1,6 @@
 import { focusables } from './pad.js';
-import { accessoryGrid, discardControls } from './accessories.js';
+import { accessoryGrid, discardControls, unionIngredients } from './accessories.js';
+import { raidBonusArt } from './raid-bonus-art.js';
 import { discardDraft } from '../sim/accessory-draft.js';
 // Raid HUD (doc 12). Reads simulation state and events; never writes them, except for
 // answering a pending choice through raid.pickChoice and the bag screen's raid.bag* actions.
@@ -199,7 +200,7 @@ export class Hud {
     const touchTarget = (action, label) => `<button class="slotTrigger touchOnly" data-action="${action}" data-label="${label}"><span></span></button>`;
     const actions = { m2: ['m2', 'Skill'], s: ['dodge', 'Dodge'], r: ['ult', 'Ultimate'], scan: ['scan', 'Scan'] };
     bar.innerHTML = this.skillDefs.map((d) => `<div class="skill" data-slot="${d.slot}" data-tip="skill-${d.slot}"><span class="g">${icon(d.art)}</span><div class="cdm"></div><div class="cdt"></div><span class="k">${d.k}</span>${actions[d.slot] ? touchTarget(...actions[d.slot]) : ''}</div>`).join('')
-      + `<div class="skill potion" data-tip="skill-med"><span class="g">${icon('medkit')}</span><div class="cdm"></div><div class="cdt" id="medCount"></div><span id="medQuality"></span><span class="k">1</span>${touchTarget('quick1', 'Medkit')}</div>`
+      + `<div class="skill potion" data-tip="skill-med"><span class="g" id="medArt"></span><div class="cdm"></div><div class="cdt" id="medCount"></div><span id="medQuality"></span><span class="k">1</span>${touchTarget('quick1', 'Medkit')}</div>`
       + `<button id="navDrive" type="button" aria-pressed="false"><span class="keyDesktop">R · </span><span data-i18n="Nav autodrive">${t('Nav autodrive')}</span><small id="navDriveState"></small></button>`;
     $('navDrive').onclick = e => {
       if (!this.root.classList.contains('controlsBlocked')) toggleAutodrive(this.raid);
@@ -244,6 +245,7 @@ export class Hud {
     const key = `${count}:${kit?.quality}:${quick}:${factor}`;
     if (this.cache.medSlot === key && this.tips['skill-med']) return;
     this.cache.medSlot = key;
+    this.set('medArt', 'html', icon(kit ? itemArt(kit) : 'medkit'));
     this.set('medCount', 'text', count);
     this.set('medQuality', 'text', t(kit ? medSpec(kit).label : 'Empty'));
     // The ready kit's quality tier shows by colour, as in the bag and the stash.
@@ -394,7 +396,8 @@ export class Hud {
     box.innerHTML = c.ids.map((id, i) => {
       // A curse, a face-down card or a way out: described by the offer itself.
       const k = c.cards && c.cards[id];
-      if (k) return `<button type="button" class="card" data-i="${i}" style="--rar:${k.col || '#a9d3dc'}"><span class="num">${i + 1}</span><span class="g">${k.union?icon(k.weapon)+ ' ↔ '+icon(k.armor):k.slug?icon(id):k.glyph || ''}</span><span class="t">${t(k.name)}</span><span class="r">${k.category?t(k.category==='weapon'?'Weapon accessories':'Armor accessories')+' · ':''}${t(k.tag || '')}</span><span class="d">${t(k.desc)}${k.amount?`<br><b>${t(k.amount)}</b>`:''}</span></button>`;
+      const parts = unionIngredients(id);
+      if (k) return `<button type="button" class="card" data-i="${i}" style="--rar:${k.col || '#a9d3dc'}"><span class="num">${i + 1}</span><span class="g">${icon(raidBonusArt(id)) || k.glyph || ''}</span><span class="t">${t(k.name)}</span><span class="r">${k.category?t(k.category==='weapon'?'Weapon accessories':'Armor accessories')+' · ':''}${t(k.tag || '')}${parts ? `<br>${parts}` : ''}</span><span class="d">${t(k.desc)}${k.amount?`<br><b>${t(k.amount)}</b>`:''}</span></button>`;
       const d=ITEMS[id];return `<button class="card" data-i="${i}">${icon(id)} ${t(d.name)}<small>${t(d.desc)}</small></button>`;
     }).join('');
     if(this.activeOffer!==c){this.activeOffer=c;this.choiceAt=performance.now();}
@@ -734,6 +737,9 @@ export class Hud {
     if (pr) {
       const floor = focusedGroundPickup(raid);
       this.set('prompt', '--pickup-colour', floor ? itemColour(floor.item) : 'var(--acc)');
+      const supply = floor && (floor.item.kind === 'med' || floor.item.kind === 'pack') ? itemArt(floor.item)
+        : pr.type === 'deployReel' ? 'spindle_reel' : pr.supply;
+      this.set('promptArt', 'html', supply ? icon(supply) : '');
       this.set('promptText', 'text', t(pr.label));
       this.set('promptFill', 'width', `${(pr.progress * 100).toFixed(0)}%`);
       this.set('searchList', 'html', searchListHtml(pr.results, this.touchMode));
@@ -836,7 +842,7 @@ export class Hud {
           ? `${t(RARITY[view.rarity].name)} · ${t('Item Power {power}', { power: view.ilvl })} · ${view.w}×${view.h} · ${t('{kg} kg', { kg: view.kg })} · ${t('Sealed bid')} ${view.bid}¤`
           : t(row.detail);
         const out = row.left <= 0;
-        return `<button data-stall="${act}" class="sRow${on}${out ? ' out' : ''}"${out ? ' disabled' : ''}><div class="sh"><span>${t(row.name)}</span><span class="sPrice">${out ? t('Sold out') : t('{credits} Credits', { credits: row.price })}${row.left > 1 ? ` · ×${row.left}` : ''}</span></div><div class="sd">${detail}</div></button>`;
+        return `<button data-stall="${act}" class="sRow${on}${out ? ' out' : ''}"${out ? ' disabled' : ''}><div class="sh"><span>${row.art ? icon(row.art) + ' ' : ''}${t(row.name)}</span><span class="sPrice">${out ? t('Sold out') : t('{credits} Credits', { credits: row.price })}${row.left > 1 ? ` · ×${row.left}` : ''}</span></div><div class="sd">${detail}</div></button>`;
       }).join('');
       let confirmHtml = '';
       if (P) {
@@ -946,12 +952,12 @@ export class Hud {
         out.push([p.fy === 24 ? 'Selvedge Loft +24 m' : 'Pleat Exchange +18 m', '#e9c68d', 'elevation', `+${p.fy} m`]);
       }
     }
-    if (p.reels) out.push([{ source: 'SPINDLE REEL x{count}', values: { count: p.reels } }, '#ffc47e', 'reel']);
-    if (p.air?.reeled) out.push(['REEL BRAKING', '#9fe8ff', 'parachute']);
-    if (p.braceUntil > raid.time) out.push([{ source: 'WICKERBRACE {s}s', values: { s: Math.ceil(p.braceUntil - raid.time) } }, '#9fe8c4', 'wickerbrace']);
-    if (p.wreckage > 0) out.push([{ source: 'WRECKAGE x{count}', values: { count: p.wreckage } }, '#60e8c7', 'wreckage']);
+    if (p.reels) out.push([{ source: 'SPINDLE REEL x{count}', values: { count: p.reels } }, '#ffc47e', 'spindle_reel']);
+    if (p.air?.reeled) out.push(['REEL BRAKING', '#9fe8ff', 'spindle_reel']);
+    if (p.braceUntil > raid.time) out.push([{ source: 'WICKERBRACE {s}s', values: { s: Math.ceil(p.braceUntil - raid.time) } }, '#9fe8c4', 'wickerbrace_ampoule']);
+    if (p.wreckage > 0) out.push([{ source: 'WRECKAGE x{count}', values: { count: p.wreckage } }, '#60e8c7', 'seam_wreckage']);
     // A clip-on descent line carried for the next drop (doc 64 Package 8).
-    if (p.descentLines > 0) out.push([{ source: 'DESCENT LINE x{count}', values: { count: p.descentLines } }, '#9fe8ff', 'descent']);
+    if (p.descentLines > 0) out.push([{ source: 'DESCENT LINE x{count}', values: { count: p.descentLines } }, '#9fe8ff', 'descent_line']);
     return out;
   }
   updateStatuses(raid) {

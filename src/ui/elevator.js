@@ -6,7 +6,7 @@
 // the lift and marks what is missing, then DEPLOY. The Threat Console only keeps the record.
 // Everything here uses the item-8 warehouse: stash items, the bag bar and the drone bay.
 
-import { icon } from './icons.js';
+import { icon, itemArt } from './icons.js';
 import { CLASSES, CLASS_IDS, DRONES, SLOTS, SLOT_LABEL, TIERS, packCells, tierNumeral } from '../sim/data.js';
 import { MEDS, ISSUED_MEDS } from '../sim/meds.js';
 import { DISTRICTS, PASSAGE, cleanItinerary } from '../sim/districts.js';
@@ -209,7 +209,7 @@ function summaryTab(game) {
       <span class="manHead">${upper(title)}</span><span class="manArt">${art}</span><span class="manVal">${value}</span></button>`;
   const tier = `<span class="tierBadge">${tierNumeral(p.tier)}</span>`;
   const route = `<span class="manMaps">${districtSvg(it.first, 'first', { small: true })}${districtSvg(it.far, 'far', { small: true })}</span>`;
-  const pk = bag.pack, grid = `<span class="manPack" style="--w:${pk.w};--h:${pk.h}">${icon('pack')}</span>`;
+  const pk = bag.pack, grid = `<span class="manPack" style="--w:${pk.w};--h:${pk.h}">${icon(itemArt(pk))}</span>`;
   const pips = `<span class="manPips">${bag.pockets.map((m) => m ? `<i style="--rar:${itemColour(m)}"></i>` : '<i class="none"></i>').join('')}</span>`;
   const bay = drone ? icon('drone_' + drone) : icon('drone_case');
   const worn = `<span class="manKit">${SLOTS.map((s) => {

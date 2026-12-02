@@ -445,7 +445,7 @@ test('shelf cells: each item is its own picture on its quality plate, and keeps 
   assert.ok(!g.includes(icon('sealed_gear')) && !g.includes(icon('unknown')));
   assert.ok(g.includes(`--rar:${RARITY[sealed.rarity].css}`));
   // A medkit stack: the medkit picture in its tier colour, with its tier and count.
-  assert.ok(m.includes(icon('medkit')) && m.includes(`--rar:${RARITY[2].css}`) && m.includes('<span class="cellLabel">Trauma ×3</span>'));
+  assert.ok(m.includes(icon('med_trauma')) && m.includes(`--rar:${RARITY[2].css}`) && m.includes('<span class="cellLabel">Trauma ×3</span>'));
   // Identification changes the label, while the actual drone picture remains.
   assert.ok(d.includes(icon('drone_hauler')) && d.includes('<span class="cellLabel">Drone case</span>'));
   kase.unid = false;

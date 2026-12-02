@@ -10,7 +10,7 @@ import { plantShader, plantShadowShader, boxShader, shadowShader, groundShader, 
 import { terrainMesh, TERRAIN_STRIDE } from './terrain.js';
 import { bakeMist } from './mist-banks.js';
 import { INST_FLOATS, SHAPE, SHAPE_COUNT, SURF } from '../sim/world.js';
-import { DETAIL_LAYERS, SCENE_LAYERS, FOLIAGE_PATHS, MATERIALS, loadEffectMasks, loadFoliage, loadDetail, loadSceneMaterials, loadMaterials, loadSky, makeSignAtlas, placeholders } from './assets.js';
+import { DETAIL_LAYERS, SCENE_LAYERS, FOLIAGE_PATHS, MATERIALS, loadBonusPictures, loadEffectMasks, loadFoliage, loadDetail, loadSceneMaterials, loadMaterials, loadSky, makeSignAtlas, placeholders } from './assets.js';
 import { requestGraphicsDevice } from './device.js';
 import { PedestrianPass } from './pedestrian-pass.js';
 import { PEOPLE_ASSETS, decodePeople } from './people.js';
@@ -301,16 +301,23 @@ export class Renderer {
     const maskLayout = d.createBindGroupLayout({ entries: [
       { binding: 0, visibility: GPUShaderStage.FRAGMENT, texture: { viewDimension: '2d-array' } },
       { binding: 1, visibility: GPUShaderStage.FRAGMENT, sampler: { type: 'filtering' } },
+      { binding: 2, visibility: GPUShaderStage.FRAGMENT, texture: {} },
     ] });
     const maskSampler = d.createSampler({ minFilter: 'linear', magFilter: 'linear', mipmapFilter: 'linear' });
-    const maskGroup = texture => d.createBindGroup({ layout: maskLayout, entries: [
-      { binding: 0, resource: texture.createView({ dimension: '2d-array' }) }, { binding: 1, resource: maskSampler },
+    let masks = d.createTexture({ label: 'effect mask placeholder', size: [1, 1, 1], textureBindingViewDimension: '2d-array', format: 'rgba8unorm', usage: GPUTextureUsage.TEXTURE_BINDING });
+    let pictures = d.createTexture({ label: 'pickup art placeholder', size: [1, 1], format: 'rgba8unorm', usage: GPUTextureUsage.TEXTURE_BINDING });
+    const maskGroup = () => d.createBindGroup({ layout: maskLayout, entries: [
+      { binding: 0, resource: masks.createView({ dimension: '2d-array' }) }, { binding: 1, resource: maskSampler },
+      { binding: 2, resource: pictures.createView() },
     ] });
-    const placeholder = d.createTexture({ label: 'effect mask placeholder', size: [1, 1, 1], textureBindingViewDimension: '2d-array', format: 'rgba8unorm', usage: GPUTextureUsage.TEXTURE_BINDING });
-    this.maskGroup = maskGroup(placeholder);
+    this.maskGroup = maskGroup();
     this.maskReady = loadEffectMasks(d, this.samples === 1 || matchMedia('(pointer: coarse)').matches).then(texture => {
-      this.maskGroup = maskGroup(texture); placeholder.destroy(); return true;
+      const old = masks; masks = texture; this.maskGroup = maskGroup(); old.destroy(); return true;
     }).catch(error => { console.warn('Effect masks unavailable:', error.message); return false; });
+    this.bonusLoaded = false;
+    this.bonusReady = loadBonusPictures(d).then(texture => {
+      const old = pictures; pictures = texture; this.maskGroup = maskGroup(); old.destroy(); this.bonusLoaded = true; return true;
+    }).catch(error => { console.warn('Raid bonus pictures unavailable:', error.message); return false; });
     this.spritePipe = d.createRenderPipeline({
       label: 'sprite', layout: d.createPipelineLayout({ bindGroupLayouts: [this.sceneBGL, maskLayout] }), multisample: ms,
       vertex: {

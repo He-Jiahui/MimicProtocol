@@ -19,7 +19,7 @@ export function fuse(r, k) {
   if (k === 'residual_grid') r.acc.charges[k] = {};
   syncReady(r.player);
   r.player.accessoryRevision++;
-  r.toast(message('Linked: {name}', { name: message(UNIONS[k].name) }), '#a9ffdb', 'link');
+  r.toast(message('Linked: {name}', { name: message(UNIONS[k].name) }), '#a9ffdb', k);
   return true;
 }
 export function grade(rng, q, floor) {
