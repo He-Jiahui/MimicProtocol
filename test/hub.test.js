@@ -389,6 +389,9 @@ test('warehouse: medkits show their quality colour on the shelf; the Lab opens a
 
 test('Deployment Lift: naming a district is optional, is chosen from map sheets with marks, shows on the prompt, and never repeats a bank', () => {
   const { game, p } = setup(); p.tutorial.done = true;
+  assert.match(liftLabel(p), /^Spindle Ward · Tier I/);
+  p.tutorial.districtBriefed = true;
+  game.liftTab = 'summary'; showStation(game, 'elevator'); click('mode', {id:'explore'});
   game.liftTab = 'route'; showStation(game, 'elevator');
   assert.ok(acts().includes('leg') && acts().includes('tier') && acts().includes('class')); assert.match(text(), /DEPARTURE/);
   for (const name of ['Spindle Ward', 'Lintel Courts', 'Alder Spillbank', 'Sounding Basin', 'Clinker Yards']) assert.ok(text().includes(name.toUpperCase()), name);

@@ -283,6 +283,7 @@ export class Hud {
   applyMode(mode) {
     this.mode = mode;
     this.layout = applyHudMode(document, this.root, mode);
+    if (this.raid?.chapter) this.layout = { ...this.layout, pause: { ...this.layout.pause, quit: 'Return to stronghold', notes: ['Your findings and the cargo you carry return with you.'] } };
     this.cache = {};
     if (mode === 'range') $('rangeBar').innerHTML = rangeBarHTML(this.touchMode);
     if (!$('radioReader').hidden) this.renderRadioNotes();
@@ -446,10 +447,12 @@ export class Hud {
     focusButton.disabled = !cur || !siteVisible(cur, this.minimap.hiddenMarkers, raid) || this.minimap.hiddenMarkers.has('links');
     if (focusButton.disabled) this.minimap.focusLinks = false;
     focusButton.setAttribute?.('aria-pressed', String(!!this.minimap.focusLinks));
-    this.renderMapOrders();
+    $('chapterMapContracts').hidden = !!raid.chapter;
+    focusButton.hidden = !!raid.chapter;
+    if (!raid.chapter) this.renderMapOrders();
     for (const [id, key] of Object.entries({ mapFilterTitle: 'Map info filters', questHeading: 'Quest list', legendTitle: 'Map legend', mapFocusLinks: 'Only followed links' })) this.set(id, 'text', t(key));
     this.set('mapQuests', 'html', mapQuestHTML(raid, this.touchMode, this.routeList));
-    this.set('markerFilters', 'html', filterHTML(this.minimap.hiddenMarkers));
+    this.set('markerFilters', 'html', filterHTML(this.minimap.hiddenMarkers, !!raid.chapter));
     const hidden = this.minimap.hiddenMarkers;
     const linked = cur && !hidden.has('links') ? visibleLinks(raid, knownSites(raid).filter(s => siteVisible(s, hidden, raid)))
       .filter(([a, b]) => a.key === cur.key || b.key === cur.key) : [];
@@ -460,7 +463,7 @@ export class Hud {
     $('mapWalk').textContent = cur ? [t(cur.label), routeDistance(r), routeReason(r)].filter(Boolean).join(' · ') : '';
     // A real boolean: toggle() with undefined flips the class instead of clearing it.
     $('mapWalk').classList.toggle('blocked', !!(r && (!r.ok || r.parked)));
-    $('mapLegend').innerHTML = legendHTML() + `<span><i class="walk"></i>${t('Walking route')}</span><span><i class="pinWalk"></i>${t('Pin routes')}</span><span><i></i>${t('Linked sites')}</span>`
+    $('mapLegend').innerHTML = legendHTML(!!raid.chapter) + `<span><i class="walk"></i>${t('Walking route')}</span><span><i class="pinWalk"></i>${t('Pin routes')}</span>` + (raid.chapter ? '' : `<span><i></i>${t('Linked sites')}</span>`)
       + `<span><i class="stair"></i>${t('Stairs or ramp')}</span><span><i class="drop"></i>${t('Drop')}</span>` + doorLegendHTML();
     // A pin of the operator's own is listed with the rest, and carries its remove button.
     const unpin = (o) => (o.kind === 'pin' ? `<button class="unpin" data-unpin="${o.id}" aria-label="${t('Remove pin {n}', { n: o.id })}" title="${t('Remove pin {n}', { n: o.id })}">×</button>` : '');
@@ -636,6 +639,7 @@ export class Hud {
     this.set('load', 'class', !raid.driving && p.loadMul < 1 ? 'slow' : '');
     this.set('levelText', 'text', String(p.level));
     this.set('xpFill', 'width', `${(clamp(p.xp / raid.xpNeed(p.level), 0, 1) * 100).toFixed(1)}%`);
+    this.root.toggleAttribute('data-chapter', !!raid.chapter);
     // Pressure meter: how hard the horde is leaning on the operator.
     const th = raid.threat;
     if (raid.mode === 'raid') {
@@ -658,7 +662,7 @@ export class Hud {
       this.set('mapZoneDetail', 'text', details);
       this.set('zoneChip', 'color', Z.css);
     } else {
-      const details = t('TRAINING ANNEX: no lethal damage');
+      const details = t(raid.chapter ? 'Spindle Ward' : 'TRAINING ANNEX: no lethal damage');
       this.set('zoneChip', 'text', this.touchMode ? '' : details);
       this.set('mapZoneDetail', 'text', details);
     }
@@ -771,7 +775,7 @@ export class Hud {
     // Boss bar.
     const B = raid.boss;
     const bossOn = !!(B && B.active && !B.e.dead);
-    this.set('bossBar', 'class', bossOn ? '' : 'hidden');
+    this.set('bossBar', 'class', bossOn ? (B.unfinished ? 'unfinished' : '') : 'hidden');
     if (bossOn) {
       this.set('bossName', 'html', `${icon('boss')}<span>${upper(ENEMIES[B.e.kind].name)}  ·  ${t('PHASE {phase}', { phase: B.phase })}</span>`);
       this.set('bossFill', 'width', `${(clamp(B.e.hp / B.e.maxHp, 0, 1) * 100).toFixed(1)}%`);

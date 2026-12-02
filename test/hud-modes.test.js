@@ -217,12 +217,12 @@ test('range target panel: standing count, a plate per target with a cross when d
 test('hub deployment strip: what the lift sends next, the tier, and the lift state by glyph and word', () => {
   const fresh = P.newProfile();
   let h = deployStripHTML(fresh);
-  assert.match(text(h), /NEXT DEPLOYMENT MAINLINE 1\/5 · First deployment TIER I/);
+  assert.match(text(h), /NEXT DEPLOYMENT MAINLINE 1\/9 · Read the ward TIER I/);
   assert.match(h, /data-open="false"><b aria-hidden="true">✕<\/b>Lift locked/);
   const p = P.newProfile();
   p.tutorial.done = true; p.tutorial.districtBriefed = true;
   h = deployStripHTML(p);
-  assert.match(text(h), /MAINLINE 2\/5 · Supply Drop/);
+  assert.match(text(h), /MAINLINE 1\/9 · Read the ward/);
   assert.match(h, /data-open="true"><b aria-hidden="true">▲<\/b>Lift open/);
   p.mainline.mode = 'explore';
   assert.match(text(deployStripHTML(p)), /NEXT DEPLOYMENT FREE EXPLORATION/);

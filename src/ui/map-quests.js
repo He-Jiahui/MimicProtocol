@@ -1,3 +1,4 @@
+import { chapterCard } from './chapter-card.js';
 import { rangeSummary, rangeBonuses } from './practice.js';
 import { t } from '../i18n/index.js';
 import { jobLines } from '../sim/jobs.js';
@@ -10,6 +11,7 @@ import { MAINLINE_TOTAL } from '../sim/mainline-track.js';
 export const inputHint = (hint, touch) => touch && hint?.touch ? t(hint.touch, hint.values) : t(hint);
 
 export function questSummary(raid, touch) {
+  if (raid.chapter) return chapterCard(raid.chapter);
   if (raid.practice) return {title:t('Practice range'), objective:rangeSummary(raid.practice), contracts:`${t('Accessories')}: ${rangeBonuses(raid.practice)}<br>${t('Menu: setup / refresh · Use the chest beside spawn')}`};
   if (raid.approach) return {title:t('First deployment'), objective:t(raid.approach.step === 'contact' ? 'Scan the street contact outside Shelter.' : 'Hack the marked terminal to clear an exit.'), contracts:''};
   // A mainline lesson: the one current event, and that the rest of the district is held.
@@ -33,6 +35,7 @@ export function mapQuestHTML(raid, touch, sites = [...routeTargets(raid), ...[co
       : `<div class="questRow${done ? ' done' : ''}">${body}</div>`;
   };
   const heading = key => `<h4>${t(key)}</h4>`, sections = [];
+  if (raid.chapter) return chapterCard(raid.chapter).html;
   if (raid.approach) {
     const { title, objective } = questSummary(raid, touch);
     const site = sites.find(s => s.kind === (raid.approach.step === 'contact' ? 'training' : 'terminal'));

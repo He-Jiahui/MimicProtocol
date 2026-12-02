@@ -1,0 +1,12 @@
+# Theory → operational rule → concrete operation
+
+A leaf is a file with replayable cases. IDs are stable handles for a later design review. “Transfer” means the recipe applies to a neighboring situation; it is not a claim that new content was shipped there.
+
+| Theoretical node | Decision rule | Operation and cases |
+| --- | --- | --- |
+| [Spine, pearl, beat](domains/narrative-causality/theory/world-remembers.md) | [Bound the segment, turn the player's action into the next situation](domains/narrative-causality/rules/acceptance.md) | [Author a segment](domains/narrative-causality/operations/author-segment/cases/spindle-ward.md): A1 street investigation, A2 civilian corridor, A3 shell and Matron. |
+| [Causal identity across a join](domains/narrative-causality/theory/world-remembers.md) | [Compare at equal progress; restore the read on return](domains/narrative-causality/rules/acceptance.md) | [Carry a fact](domains/narrative-causality/operations/carry-through-return/cases/two-histories.md): B1 carrier choice, B2 interrupted choice, B3 prologue rescue transfer. |
+| [Pacing as time-density](domains/narrative-causality/theory/world-remembers.md) | [Plan the event numerator, the clock and the job of the following valley](domains/narrative-causality/rules/acceptance.md) | [Shape density](domains/narrative-causality/operations/shape-density/cases/pressure-curve.md): C1 reveal into evacuation, C2 supply race into roof approach, C3 shell break into quiet return. |
+| [Perceived cause and measured behavior](domains/narrative-causality/theory/world-remembers.md) | [Separate hard proof, persona hypothesis and independent review](pipeline/diagnose-through-review.md) | [Review a trace](domains/narrative-causality/operations/review-trace/cases/unequal-evidence.md): D1 skip-radio routing, D2 free explorer, D3 practice and growth isolation. |
+
+Four operational leaves; twelve cases. To extend: add a case under the leaf that changes an author's decision, identify its game producer and observable reader, state whether it is an implemented trace or a design target, and index it here. Create a new rule only if the old one would give the wrong answer.

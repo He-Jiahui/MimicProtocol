@@ -7,7 +7,7 @@
 // storey and comes back when the operator does. A body on the flight between two storeys is
 // on both, so a hunter on the stair keeps coming.
 
-import { TOWER, inFoot, onBridge, onFlight, towerAt, setStorey, gridOf, storeyGeometry, residentStoreys } from './towers.js';
+import { TOWER, MALL, inFoot, onBridge, onFlight, towerAt, setStorey, gridOf, storeyGeometry, residentStoreys } from './towers.js';
 import { AUTO_CAP, ZONES, MIMIC_SHARE, ENEMIES, ELITE_KINDS } from './data.js';
 import { message } from '../i18n/index.js';
 
@@ -120,7 +120,7 @@ export function updateStacks(raid) {
     const want = residentStoreys(w, t, p);
     for (const key of [...S.geo.keys()]) if (!want.includes(key)) S.geo.delete(key);
     for (const key of want) if (!S.geo.has(key)) S.geo.set(key, storeyGeometry(w, t, key, R));
-    if (!here || !inFoot(t, p.x, p.z)) continue;
+    if (!here || !inFoot(t, p.x, p.z) || raid.mode === 'chapter') continue;
     // A stock room answers the first step inside it.
     for (const room of t.layers[k].rooms) {
       const [x0, z0, x1, z1] = room.rect;
@@ -180,8 +180,11 @@ function ambush(raid, room) {
 // Street buttons only answer for floors visited in this tower during this raid.
 export function returnLiftAvailable(raid, poi) {
   if (raid.world.stacks[poi.tower].layer !== poi.storey) return false;
-  if (poi.storey === 0) return poi.toStorey > 0 && raid.stacks[poi.tower].climbed.has(poi.toStorey);
   const tower = raid.world.towers[poi.tower];
+  // The recovered Pilot Well handset calls the roof car before this pad has
+  // ever been visited. Either carrier can take the street car down afterwards.
+  if (!poi.storey && raid.chapter?.ctx.step === 6 && tower.name === MALL.b && poi.toStorey === tower.storeys) return raid.chapter.ctx.facts.supply === 'well';
+  if (poi.storey === 0) return poi.toStorey > 0 && raid.stacks[poi.tower].climbed.has(poi.toStorey);
   const sealedRoof = tower.roost && poi.storey === tower.storeys && raid.boss?.roof && raid.bossArena?.sealed;
   return poi.toStorey === 0 && !sealedRoof;
 }

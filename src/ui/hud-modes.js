@@ -106,6 +106,7 @@ export function hudModeOf(raid) {
     case 'range': return 'range';
     case 'tutorial': return 'annex';
     case 'prologue': return 'prologue';
+    case 'chapter': return 'mainline';
     case 'raid': return raid.quiet ? 'mainline' : 'explore';
     default: return null;
   }

@@ -438,10 +438,10 @@ export function commitDeparture(p, storage, departure) {
     if (left > 0) stash.push({ ...it, qty: left });
   }
   const bags = p.bags.map((it) => (it && it === pack ? null : it));
-  const changes = { stash, bags, medOrder: [], packNotice: null, loanNotice: null };
+  const changes = { stash, bags, medOrder: [], packNotice: null, loanNotice: null, wardNotice: null };
   if (departure) {
     const n = Math.max(p.stats.raids, p.history.at(-1)?.n || 0) + 1;
-    changes.history = [...p.history, historyEntry(n, { ...departure, tier: p.tier, packName: pack?.name || 'Issue Field Pack', drone: deployedDrone(p), outcome: 'unreported' })];
+    changes.history = [...p.history, historyEntry(n, { ...departure, tier: departure.tier ?? p.tier, packName: pack?.name || 'Issue Field Pack', drone: deployedDrone(p), outcome: 'unreported' })];
   }
   saveProfile(storage, { ...p, ...changes });
   Object.assign(p, changes);
@@ -731,11 +731,23 @@ function seedHistory(p) {
 // Apply a finished raid (or the tutorial annex) to the profile. After a death with a drone and
 // cargo, `choose` leaves the lift to the player (p.pendingLift, settled by resolveLift);
 // otherwise the headless default lifts at once.
+// Wrong-contact receipts are chapter-wide. Closing the tab and returning alive
+// use the same capped settlement, without creating a payable balance on a later trip.
+function settleWardFine(p) {
+  const f = p.chapter?.facts;
+  const count = new Set(f?.wrong || []).size;
+  const assessed = Math.max(0, count - (f?.settledWrong || 0)) * 30;
+  const collected = Math.min(p.cash, assessed);
+  if (assessed) { p.cash -= collected; f.settledWrong = count; }
+  return { assessed, collected };
+}
+
 export function applyRaidResult(p, res, { choose = false } = {}) {
   // A deployment's ending is applied once: a replayed end callback changes nothing.
   // A prologue result is never a deployment: no stash, stats or history (DESIGN 2.8; PR-O5).
   if (res.mode === 'range' || res.mode === 'prologue' || (res.mode === 'tutorial' && (p.tutorial.annex || p.tutorial.done))) return p.lastDebrief;
   if (res.deployId && p.settled?.includes(res.deployId)) return p.lastDebrief;
+  const chapter = res.mode === 'chapter';
   const before = totalRating(p);
   if (res.mode === 'tutorial') {
     p.tutorial.annex = true;
@@ -754,11 +766,11 @@ export function applyRaidResult(p, res, { choose = false } = {}) {
   p.stats.kills += res.kills;
   p.stats.elites += res.elites;
   // Class experience is banked on every ending: dying keeps it.
-  const classXp = gainClassXp(p.classes, res);
+  const classXp = chapter ? null : gainClassXp(p.classes, res);
   // Unspent raid Credits convert to Cash once, on extraction (the raid computed the share).
   let cashGain = (res.creditCash || 0) + (res.bossCash || 0), droneCredits = 0;
   if (res.outcome === 'extracted') {
-    p.stats.extractions++;
+    if (!chapter) p.stats.extractions++;
     p.tutorial.done = true;
     cashGain += res.bonus + res.contractPay;
     p.samples += res.samples;
@@ -771,7 +783,7 @@ export function applyRaidResult(p, res, { choose = false } = {}) {
     }
     p.stats.bestValue = Math.max(p.stats.bestValue, res.value);
     // T2 opens after one T1 extraction; T3 after a T2 extraction (doc 15).
-    if (res.tier >= p.tierUnlocked && p.tierUnlocked < 3) p.tierUnlocked = res.tier + 1;
+    if (!chapter && res.tier >= p.tierUnlocked && p.tierUnlocked < 3) p.tierUnlocked = res.tier + 1;
   } else {
     p.stats.deaths++;
     // Death or curfew: the worn kit stays, the pack and cargo are lost. An assigned drone flies
@@ -783,10 +795,12 @@ export function applyRaidResult(p, res, { choose = false } = {}) {
       if (res.cargo.length) p.pendingLift = { drone: res.drone, cargo: res.cargo };
     }
   }
+  const { assessed, collected } = chapter ? settleWardFine(p) : { assessed: 0, collected: 0 };
   cashGain -= res.penalty;
   p.cash = Math.max(0, p.cash + cashGain);
+  cashGain -= collected; // The fine already left the wallet; include it in the debrief.
   // Include cash from completed Relay contracts in the debrief on any ending.
-  const cashBefore = p.cash, ops = commitOrders(p, res);
+  const cashBefore = p.cash, ops = chapter ? [] : commitOrders(p, res);
   cashGain += p.cash - cashBefore;
   for (const it of res.inv) p.stash.push(it);
   const packStatus = settlePack(p, res);
@@ -796,7 +810,7 @@ export function applyRaidResult(p, res, { choose = false } = {}) {
   const owedCleared = payOwed(p);
   const loan = res.deployId ? settleLoans(p, res.deployId, res.outcome === 'extracted' ? 'extracted' : 'death') : null;
   markSettled(p, res.deployId);
-  p.lastDebrief = { ...res, operatorXp, packStatus, inv: undefined, cargo: undefined, kept: res.inv.length, lifted: [], droneCredits, cashGain, owedCleared, loan, wear, classXp, ops, ratingBefore: before, ratingAfter: totalRating(p) };
+  p.lastDebrief = { ...res, ...(chapter ? { assessed, collected } : {}), operatorXp, packStatus, inv: undefined, cargo: undefined, kept: res.inv.length, lifted: [], droneCredits, cashGain, owedCleared, loan, wear, classXp, ops, ratingBefore: before, ratingAfter: totalRating(p) };
   const last = p.history.at(-1);
   if (res.deployId && last?.deployId === res.deployId && last.outcome === 'unreported') {
     Object.assign(last, historyEntry(last.n, { ...p.lastDebrief, at: last.at, route: last.route }));
@@ -877,6 +891,11 @@ export function settleAbandoned(p) {
     p.loanNotice = r.outstanding
       ? message('Margin Clerk: an abandoned raid was settled. {paid} Cash paid, {outstanding} outstanding.', r)
       : message('Margin Clerk: an abandoned raid was settled. {paid} Cash paid.', r);
+  }
+  const fine = settleWardFine(p);
+  if (fine.assessed) {
+    p.wardNotice = message('{assessed} Cash assessed · {collected} collected', fine);
+    out.push(fine);
   }
   // Old settled records are trimmed so the profile does not grow without end.
   if (p.loans.length > SETTLED_KEEP) p.loans = p.loans.filter((l) => !l.settled).concat(p.loans.filter((l) => l.settled).slice(-SETTLED_KEEP));

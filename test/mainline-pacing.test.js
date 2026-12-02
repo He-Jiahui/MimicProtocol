@@ -10,6 +10,7 @@ import {
   MAINLINE_BEATS, STAGES, teachStage, advanceMainline, noteRecognized, noteMet, setDeployMode, acknowledgeMainline,
   mainlineDebrief, stageNote, cleanMainline, deployMode,
 } from '../src/sim/mainline-track.js';
+import { chooseChapterMode } from '../src/sim/chapter-track.js';
 import { newProfile, applyRaidResult, loadProfile, saveProfile } from '../src/sim/profile.js';
 import { questSummary } from '../src/ui/map-quests.js';
 import { t } from '../src/i18n/index.js';
@@ -185,25 +186,20 @@ test('field notes cover kinds no lesson has taught, once each, spaced out, never
   const p = briefedProfile(); assert.ok(noteMet(p, 'wager')); assert.equal(noteMet(p, 'wager'), false); assert.deepEqual(p.mainline.met, ['wager']);
 });
 
-test('an older save is told about the mainline once, on the lift, until it chooses or deploys', () => {
+test('an older save keeps exploration access and can start the ward without replaying the old course', () => {
   const saved = new Map(), storage = { getItem: saved.get.bind(saved), setItem: saved.set.bind(saved), removeItem: saved.delete.bind(saved) };
   const old = briefedProfile(); old.stats.raids = 4; delete old.mainline; saveProfile(storage, old);
   const p = loadProfile(storage);
-  assert.equal(p.mainline.intro, true); assert.equal(deployMode(p), 'mainline');
-  assert.match(liftText(p), /NEW · MAINLINE Your save carries over\..*starting with the Supply Drop\. Know the district already\? Pick Free exploration/);
-  assert.match(liftText(p), /Next lesson: Supply Drop .* You earn: Two medkits .* Guided: a gentle first try.* The rest of the district stays quiet/);
-  // Choosing a mode answers it, and so does deploying.
-  assert.ok(setDeployMode(p, 'explore').ok); assert.equal(p.mainline.intro, undefined);
-  assert.ok(!liftText(p).includes('NEW · MAINLINE'));
-  assert.match(liftText(p), /Everything live, no lessons .*no lesson, no markers\. The mainline waits at the Supply Drop/);
-  const q = loadProfile(storage); assert.ok(acknowledgeMainline(q)); assert.equal(acknowledgeMainline(q), false);
-  saveProfile(storage, q); assert.equal(loadProfile(storage).mainline.intro, undefined, 'answered for good');
-  // A new player, and a save that already has the record, never see it; the first deployment is named once.
+  assert.equal(p.mainline.intro, true);
+  assert.match(liftText(p), /Beat 1\/9 · Read the ward/);
+  assert.doesNotMatch(liftText(p), /Supply Drop|You earn:/);
+  assert.ok(chooseChapterMode(p, 'explore').ok);
+  assert.match(liftText(p), /Freely explore the district/);
+  assert.ok(acknowledgeMainline(p)); assert.equal(acknowledgeMainline(p), false);
+  saveProfile(storage, p); assert.equal(loadProfile(storage).mainline.intro, undefined);
   const novice = newProfile(); novice.tutorial.done = true;
-  assert.match(liftText(novice), /Opens after the first deployment First deployment Scan a street contact/);
-  assert.ok(!liftText(novice).includes('First deployment: First deployment'));
-  const fresh = newProfile(); saveProfile(storage, fresh); assert.equal(loadProfile(storage).mainline.intro, undefined);
-  assert.equal(cleanMainline({ beat: 4, intro: true }).intro, undefined, 'nothing to introduce once the mainline is done');
+  assert.match(liftText(novice), /Opens after the ward survey/);
+  assert.equal(cleanMainline({ beat: 4, intro: true }).intro, undefined);
 });
 
 test('the debrief names what was learned and what comes next', () => {
@@ -219,5 +215,5 @@ test('the debrief names what was learned and what comes next', () => {
   assert.deepEqual(mainlineDebrief(p, {}), [], 'a free-exploration debrief adds nothing');
   for (const b of MAINLINE_BEATS.slice(1)) advanceMainline(p, b.id);
   assert.equal(t(mainlineDebrief(p, { mainline: { beat: 'cursed', taught: true } })[1]), 'Mainline complete. Every deployment is free exploration from here.');
-  assert.match(liftText(p), /All lessons done .*You have finished the mainline\. Everything in the district is live/);
+  assert.match(liftText(p), /Beat 1\/9 · Read the ward/, 'finishing the retired course never completes the ward');
 });

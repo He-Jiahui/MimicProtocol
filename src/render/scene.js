@@ -1011,6 +1011,46 @@ export class Scene {
   // ---- field jobs and conditional exits (doc 34) ----
   // A place and a beneficiary the operator can read from the street: the clinic's lit
   // cross, a van with its driver at a ramp, a relay mast inside the ring it must hold.
+  drawChapter(raid, onFloor, t) {
+    for (const prop of raid.chapter.frame.props || []) {
+      const { x, z, kind, active, opened } = prop;
+      if (Math.hypot(x - this.px, z - this.pz) > 85) continue;
+      onFloor(x, z);
+      const steel = [0.17, 0.22, 0.24], lamp = active ? [0.32, 0.92, 0.8] : [0.95, 0.64, 0.22];
+      if (kind === 'crate') {
+        this.box(x, 0.45, z, 1.8, 0.9, 1.1, 0, P, steel, 0, ARM);
+        this.box(x, opened ? 0.15 : 0.95, z + (opened ? 1.2 : 0), 1.9, 0.15, 1.2, 0, P, lamp, 0.6);
+      } else if (kind === 'beacon') {
+        const h = active ? 2 : 0.75;
+        this.box(x, 0.18, z, 0.8, 0.36, 0.8, 0, P, steel, 0, ARM);
+        this.box(x, h / 2, z, 0.12, h, 0.12, 0, P, steel);
+        this.box(x, h, z, 0.6, 0.15, 0.15, 0, E, lamp, active ? 2 : 0.5);
+      } else {
+        this.box(x, 0.68, z, 0.32, 1.36, 0.32, 0, P, steel);
+        this.box(x, 1.38, z, 0.7, 0.42, 0.18, 0, E, lamp, 0.7);
+      }
+    }
+    const facts = raid.chapter.ctx.facts;
+    if (facts.pad) {
+      const tower = raid.world.towers.find(q => q.name === 'Bobbin Court');
+      const { x, z } = tower.layers[tower.storeys].anchor;
+      if (Math.hypot(x - this.px, z - this.pz) < 140) {
+        this.by = tower.h;
+        this.box(x, 5, z, 4, 1.65, 6.5, 0, MAT.GLOSS, [0.12, 0.18, 0.2], 0, ARM, SPHERE);
+        this.box(x, 5.3, z - 4.5, 0.5, 0.6, 4.1, 0, P, [0.16, 0.2, 0.21]);
+        this.box(x, 6.2, z, 10, 0.08, 0.4, t * 16, P, [0.26, 0.3, 0.32]);
+        this.streak(x, 4.3, z + 1.2, x, 0.2, z, 3, [0.6, 0.85, 1], 0.07);
+      }
+    }
+    // The shell sits behind the gate, separate from the spent nest in the street.
+    if (raid.nest && Math.hypot(raid.nest.gate.x - this.px, raid.nest.gate.z - this.pz) < 85) {
+      const { x, z } = raid.nest.gate, broken = !!raid.nest.opened;
+      onFloor(x,z);
+      for (const k of [-1, 1]) this.box(x + k * (broken ? 1.5 : 0.45), broken ? 0.35 : 1.5, z,
+        1.15, broken ? 0.65 : 3, 1.1, k * 0.25, P, [0.38, 0.15, 0.25], broken ? 0 : 0.8, ARM, SPHERE);
+    }
+  }
+
   drawJobs(raid, t, dt, onFloor) {
     const J = raid.jobs;
     if (!J) return;
@@ -2357,11 +2397,23 @@ export class Scene {
         const blk = w.blocks[bz * n + bx];
         for (const k of blk.containers) if (Math.abs(k.x - fx) < 80 && Math.abs(k.z - fz) < 80) { onFloor(k.x, k.z); this.drawContainer(k, raid.cont[k.id], t, this.openK(k.id, raid.cont[k.id].opened)); }
         if (raid.doors) for (const d of blk.doors) if (Math.abs(d.x - fx) < 75 && Math.abs(d.z - fz) < 75) { onFloor(d.x - d.nx * 0.5, d.z - d.nz * 0.5); this.drawDoor(d, raid.doors[d.id], raid, t); }
-        for (const poi of blk.pois) if (poi.type !== 'extract') { onFloor(poi.x, poi.z); this.drawPoi(poi, raid.poi[poi.id], t); }
+        for (const poi of blk.pois) {
+          if (poi.type === 'extract') continue;
+          if (raid.chapter && poi.type !== 'lift' && poi.type !== 'nest') continue;
+          onFloor(poi.x, poi.z);
+          const st = raid.poi[poi.id];
+          if (poi.lobes) {
+            const live = !st.used, height = live ? 1 : 0.15;
+            for (const { x, z, s } of poi.lobes) this.box(x, s * 0.6 * height, z, s * 2, s * 1.6 * height, s * 2, 0, MAT.ORGANIC, [0.55, 0.06, 0.32], live ? 1.4 : 0, 0, SPHERE);
+            if (live) this.extra.push([poi.x, 3, poi.z, 26, 1, 0.1, 0.55, 2.2]);
+          }
+          if (!raid.chapter || poi.type !== 'nest' || st.active) this.drawPoi(poi, st, t);
+        }
       }
     }
+    if (raid.chapter) this.drawChapter(raid, onFloor, t);
     if (w.prologueData) { drawGroundMarks(this, raid, t); drawSetPieces(this, raid, t); }   // PR-F3 (render/prologue-marks.js), PR-F4 (render/prologue-props.js)
-    for (const e of w.extractions) { if (!e) continue; const st = raid.poi[e.id]; if (st.known && Math.hypot(e.x - fx, e.z - fz) < 900) { onFloor(e.x, e.z); this.drawPoi(e, st, t); } }
+    for (const e of w.extractions) { if (!e) continue; const st = raid.poi[e.id]; if (!raid.chapter && st.known && Math.hypot(e.x - fx, e.z - fz) < 900) { onFloor(e.x, e.z); this.drawPoi(e, st, t); } }
     if (!raid.cars) for (const st of raid.cabins || []) {
       const v=st.v, d2=(v.x-fx)**2+(v.z-fz)**2;
       if (d2>115**2) continue;

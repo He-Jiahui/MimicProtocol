@@ -106,6 +106,7 @@ function exitTarget(raid, q) {
 // Everything the operator knows of and could be led to, nearest first.
 export function routeTargets(raid) {
   const w = raid.world, p = raid.player, out = [], seen = raid.surveyed || new Set();
+  if (raid.chapter) return [raid.chapter.target, ...pinTargets(raid)].filter(Boolean);
   if (raid.approach) {
     const a = raid.approach;
     if (a.step === 'contact') return [{kind:'training', id:'contact', key:'training:contact', ...a.at, reach:5, label:'Street contact'}];

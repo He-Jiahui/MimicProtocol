@@ -1422,3 +1422,6 @@ html:not(.touchUI) #hud:has(#prompt:not(.hidden) #searchList:not(:empty)) #meter
 .discard summary,.accGrid summary { cursor:pointer; }
 .discard button { margin:.2em; }
 @media (max-width:600px){#choiceCards {flex-direction:row;gap:4px;}#choiceCards .card {flex:1 1 115px;min-height:0;} .accGrid {font-size:10px;} }
+
+/* The chapter has no curfew, XP award or third Matron phase. */
+#hud[data-chapter] :is(#clockRow, #xpRow, #scanMarkHint), #bossBar.unfinished #bossHp b:last-child { display: none; }
