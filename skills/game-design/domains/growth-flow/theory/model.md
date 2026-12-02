@@ -4,4 +4,4 @@ A growth card spends one scarce pick. Its combat claim is about what the player 
 
 Start with the moment the player commits. Record event, channel, importance, promised difference and two actions from the same starting state. Follow the difference through the system that uses it. Keep later benefits (for instance a stronger Compactor donor) in their own column so they cannot accidentally certify a different promise (more shielding now).
 
-Use [measure the delivered difference](../rules/difference.md). The two operations are [effective growth](../operations/effective-growth/OPERATION.md) and [replay a choice](../operations/replay-choice/OPERATION.md).
+Use [measure the delivered difference](../rules/checks.md). The two operations are [effective growth](../operations/change-the-verb/SKILL.md) and [replay a choice](../operations/replay-choice/SKILL.md).

@@ -1,3 +1,8 @@
+---
+name: replay-choice
+description: Separate a priced decision from a reveal by replaying a controlled pair of choices.
+---
+
 # Replay the same opportunity from two inputs
 
 Trace four things: **terms shown before commitment → what the input changes → where a later system reads that difference → what it costs to decline**. For a random draw, compare the expected distribution before and after paying; fix the roll when comparing buttons. For teaching, freeze the lesson index and vary only the optional discovery. Equal immediate rewards can mask a real later consequence.
@@ -9,3 +14,5 @@ Fail a promised strategic exploration choice if changing the chosen route or opt
 | [Wager: three covers](cases/wager.md) | One paid decision; zero demonstrated strategic distinctions across the reveal buttons. |
 | [Static Shrine: stay or pass](cases/static-shrine.md) | Exposure is charged in the world, not only in a prompt. |
 | [Recognition: a later read](cases/recognition.md) | The next lesson changes its guidance even though the current one is complete either way. |
+
+[Theory](../../theory/model.md) · [operational rules](../../rules/checks.md).

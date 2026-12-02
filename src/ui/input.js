@@ -39,7 +39,7 @@ export class Input {
       const shellKey = e.code === 'Escape' || e.code === 'KeyP';
       if (!shellKey && ((!mapShortcut && e.target.closest?.('input, select, button')) || !document.getElementById('pause').classList.contains('hidden'))) return;
       this.setTouchMode(false);
-      if (['Tab', 'AltLeft', 'AltRight', 'Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
+      if (['Tab', 'AltLeft', 'AltRight', 'Space', 'Home', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
       if (e.repeat) return;
       this.keys.add(e.code);
       this.pressed.add(e.code);
@@ -56,7 +56,10 @@ export class Input {
       this.setTouchMode(false);
       this.stickLook = false;
       this.mouse.x = e.clientX; this.mouse.y = e.clientY;
-      if (this.locked) { this.dyaw += e.movementX; this.dpitch += e.movementY; }
+      // Only motion on the play surface owns look. Its absolute position still serves plan aim.
+      if (!this.lookBlocked && (this.locked || e.target === canvas)) {
+        this.dyaw += e.movementX || 0; this.dpitch += e.movementY || 0;
+      }
     });
     canvas.addEventListener('mousedown', (e) => {
       if (this.touchMode) return;
@@ -74,6 +77,7 @@ export class Input {
     document.addEventListener('pointerlockchange', () => {
       const was = this.locked;
       this.locked = document.pointerLockElement === canvas;
+      this.dyaw = this.dpitch = 0;
       if (was && !this.locked && this.lockWanted && !this.touchMode && this.onLockLost) this.onLockLost();
     });
   }
@@ -93,10 +97,11 @@ export class Input {
     this.lockWanted = true;
     if (this.touchMode) return;
     try { this.canvas.requestPointerLock()?.catch(() => { this.lockUnavailable = true; }); }
-    catch { this.lockUnavailable = true; } // Mouse aim and fire still work at the cursor.
+    catch { this.lockUnavailable = true; } // Relative mouse look and firing remain available on the canvas.
   }
   releaseLock() {
     this.lockWanted = this.lockUnavailable = false;
+    this.dyaw = this.dpitch = 0;
     if (document.pointerLockElement === this.canvas) document.exitPointerLock();
   }
   take(code) { return this.pressed.has(code); }
@@ -141,7 +146,11 @@ export class Input {
   // Build the per-frame simulation input from device state and the camera.
   build(scene, raid, dt) {
     const s = this.sim, k = this.padHeld?.size ? new Set([...this.keys, ...this.padHeld]) : this.keys, c = scene.cam;
-    const shoulder = c.blend > 0.5;
+    this.lookBlocked = !!(this.touch.blocked || raid.stall || c.free);
+    s.aimHeld = !this.lookBlocked && k.has('AltLeft');
+    // Center the sight from the requested handoff, including the first frame drawn as shoulder.
+    const shoulder = !!raid.driving || c.mode === 'shoulder' || s.aimHeld || c.blend > 0.5;
+    this.canvas?.classList?.toggle('shoulderLook', shoulder && !this.lookBlocked);
     // Arrow keys and a standard right stick share the touch stick's look rates; the left stick moves.
     const pad = this.standardPad();
     const axis = (n) => Math.abs(pad?.axes?.[n] || 0) > 0.16 ? pad.axes[n] : 0;
@@ -152,23 +161,28 @@ export class Input {
       const sy = Math.sin(c.yaw), cy = Math.cos(c.yaw);
       s.mx = sy * f + cy * r; s.mz = -cy * f + sy * r;
     } else { s.mx = r; s.mz = -f; }
-    s.aimHeld = k.has('AltLeft');
 
     let ndcX = (this.mouse.x / innerWidth) * 2 - 1, ndcY = 1 - (this.mouse.y / innerHeight) * 2;
     const lx = clamp(this.touch.aim.x + axis(2) + Number(k.has('ArrowRight')) - Number(k.has('ArrowLeft')), -1, 1);
     const ly = clamp(this.touch.aim.y + axis(3) + Number(k.has('ArrowDown')) - Number(k.has('ArrowUp')), -1, 1);
-    if (lx || ly) this.stickLook = true;
+    if (!this.lookBlocked && (lx || ly)) this.stickLook = true;
+    if (this.lookBlocked || !(lx || ly)) this.waitForLookRelease = !!(lx || ly);
+    const tapCenter = this.touch.centerTap; this.touch.centerTap = false;
     if (shoulder) {
       const oldYaw = c.yaw, oldPitch = c.pitch;
-      let turn = lx * 2.8 * dt, tilt = ly * 1.5 * dt;
-      if (this.locked) { turn += this.dyaw * 0.0024; tilt += this.dpitch * 0.002; }
-      if (this.locked || this.touchMode || this.stickLook) ndcX = ndcY = 0;
-      else {
-        // Without pointer lock the cursor aims freely, turning the view at the edge.
-        turn += Math.sign(ndcX) * Math.max(0, Math.abs(ndcX) - 0.35) * 3.2 * dt;
-        tilt -= Math.sign(ndcY) * Math.max(0, Math.abs(ndcY) - 0.5) * 1.6 * dt;
+      // The world ray and HUD share the center even when pointer lock is pending or denied.
+      // Mouse travel turns the view once; parking the cursor at an edge must never keep turning it.
+      ndcX = ndcY = 0;
+      if (!this.lookBlocked) {
+        if (this.pressed?.has('Home') || tapCenter) {
+          c.yaw = raid.driving ? Math.PI - raid.driving.yaw : Math.atan2(Math.cos(raid.player.face), -Math.sin(raid.player.face));
+          c.pitch = 0.18;
+        } else {
+          c.yaw += this.dyaw * 0.0024 + (this.waitForLookRelease ? 0 : lx * 2.8 * dt);
+          const tilt = this.dpitch * 0.002 + (this.waitForLookRelease ? 0 : ly * 1.5 * dt);
+          c.pitch = -clampElevation(-c.pitch - tilt);
+        }
       }
-      c.yaw += turn; c.pitch = -clampElevation(-c.pitch - tilt);
       // Shoot using this frame's look, even when the trigger and stick moved together.
       if (c.yaw !== oldYaw || c.pitch !== oldPitch) scene.updateCamera(raid, s, 0, innerWidth / innerHeight);
     } else if (this.wheel) c.dist = clamp(c.dist + this.wheel * 3, 24, 54);

@@ -21,4 +21,6 @@ JS
 
 Observed `(level, eligible, displayed %, shield on 100 HP, seconds)` at levels 6/7/8/9: `(6,true,9.58,9.58496…,4)`, `(7,true,10,10,4)`, `(8,true,10.32,10,4)`, `(9,true,10.58,10,4)`. All cooldowns 8 s. Level 6→7 is the positive control. No union needs this piece; a high-rank donor can still be useful to a station. This is a combat-value failure, not proof that the item has zero exchange value.
 
-**Owner / close condition:** accessory offer and readout. Retain the 10% ceiling. Choose whether to stop offering capped combat upgrades or explicitly sell a different benefit; compare the offer and actual delivered benefit again. A green test for the raw curve never closes this finding. Economy changes were outside this package.
+**Original handoff (superseded design direction; baseline FAIL retained):** accessory offer and readout. Retain the 10% ceiling. Choose whether to stop offering capped combat upgrades or explicitly sell a different benefit; compare the offer and actual delivered benefit again. A green test for the raw curve never closes this finding. Economy changes were outside this package.
+
+**Branch retest.** The local fix honors the printed rank rather than capping it. Run `node --test --test-name-pattern="Second Skin pays" test/accessories.test.js`: draft the eighth rank, apply the shield at 100 and 137 max HP, and compare consumed shield, duration and lockout. At 100 HP, ranks 6/7/8/9 deliver 9.585/10/10.322/10.585; the four-second life and eight-second cooldown stay constant. Donor value is not the witness.

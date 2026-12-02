@@ -68,7 +68,7 @@ may still revalidate unchanged files.
 
 Aim at a flying body itself; its shadow marks the street below it. The altitude tag is metres above that street. The number beside the shoulder sight is the gun’s elevation.
 
-On touchscreens, drag the left stick to move. The right stick moves the top-down reticle or turns and pitches the shoulder camera. Release it to keep the aim, then tap or hold **Fire**. The skill slots show cooldowns and medkit stock.
+On touchscreens, drag the left stick to move. The right stick moves the top-down reticle or turns and pitches the shoulder camera. Release it to keep the aim, then tap or hold **Fire**. Double-tap the center of the right stick without dragging to recenter the shoulder camera. The skill slots show cooldowns and medkit stock.
 When a search or extraction prompt appears, hold the prompt itself until the bar fills. Open the menu (☰) to change camera, view the map
 or bag, or pause. Menus scroll in either orientation.
 
@@ -82,6 +82,7 @@ blocked, move to a clear spot. Parking lasts only for this raid.
 | WASD | Move |
 | Mouse or arrow keys | Move the plan reticle; look left/right and up/down over the shoulder |
 | Standard gamepad right stick / right trigger | Aim / fire |
+| Home / click the gamepad right stick | Recenter the shoulder view behind the operator (or car) at its normal pitch |
 | Left mouse | M1 normal attack |
 | Right mouse | M2 small skill |
 | Shift | Class dodge skill |

@@ -335,7 +335,7 @@ export class Hud {
     $('bannerSub').textContent = t(event.sub);
   }
 
-  handleEvents(events) {
+  handleEvents(events, now = performance.now()) {
     for (const e of events) {
       switch (e.t) {
         case 'dmg': {
@@ -352,7 +352,8 @@ export class Hud {
         case 'hitmark': {
           const rank = e.kill ? 3 : e.crit ? 2 : 1;
           // A lesser contact still opens the spread, but cannot erase or prolong a finisher.
-          if (!this.hitT || rank >= this.hitRank) { this.hitRank = rank; this.hitT = 0.14; }
+          this.sampleHitMark(now);
+          if (rank >= this.hitRank) { this.hitRank = rank; this.hitUntil = now + 140; }
           this.spread = Math.min(1, this.spread + 0.25);
           break;
         }
@@ -786,7 +787,8 @@ export class Hud {
       this.set('bossHint', 'text', t(B.e.staggerT > 0 ? 'STAGGERED' : B.swing ? 'Cut the Yoke Sac to drop her.' : B.rush ? 'Reel Run: step out of the amber lane.' : B.hint));
     }
     // Each mode names its own keys: the hall's walk and talk, the lesson's route, the range's refresh.
-    this.set('camHint', 'text', t(raid.driving ? '[arrows] look around the car' : this.mode === 'hub' ? L.hint : cam.shoulder ? '[V] top-down view · [arrows] look' : L?.hint || ''));
+    const viewHint = t(raid.driving ? '[arrows] look around the car' : this.mode === 'hub' ? L.hint : cam.shoulder ? '[V] top-down view · [arrows] look' : L?.hint || '');
+    this.set('camHint', 'text', cam.shoulder ? viewHint + ' · [Home/R3] ⊙' : viewHint);
     // Minimap (10 Hz is plenty).
     this.miniT = (this.miniT || 0) - dt;
     const signalFx = this.scanEffectsOn(raid);
@@ -1002,11 +1004,14 @@ export class Hud {
     }
   }
 
-  resetHitMark() { this.hitRank = 0; this.hitT = 0; this.spread = 0; }
-  ageHitMark(dt) {
-    this.spread = Math.max(0, this.spread - dt * 2.2);
-    this.hitT = Math.max(0, this.hitT - dt);
-    if (!this.hitT) this.hitRank = 0;
+  resetHitMark() { this.hitRank = 0; this.hitUntil = 0; this.spread = 0; this.spreadAt = 0; }
+  // Dispatch and drawing share a presentation clock. The last frame's elapsed time
+  // belongs to the old mark, and a long render gap must not resurrect it.
+  sampleHitMark(now) {
+    this.spread = Math.max(0, this.spread - (now - this.spreadAt) * 2.2 / 1000);
+    this.spreadAt = now;
+    if (now >= this.hitUntil) this.hitRank = 0;
+    return this.hitRank;
   }
   drawHitMark(g, x, y) {
     const rank = this.hitRank;
@@ -1328,7 +1333,7 @@ export class Hud {
     }
 
     // Reticle: a spread ring that widens while firing and moving (doc 04, section 2).
-    this.ageHitMark(dt);
+    this.sampleHitMark(performance.now());
     if (!p.dead && !raid.driving) {
       const rx = (1 + input.ndcX) * W / 2, ry = (1 - input.ndcY) * H / 2;
       const rr = 9 + this.spread * 9 + (p.moving ? 3 : 0);
@@ -1357,7 +1362,7 @@ export class Hud {
         g.fillStyle = '#fff'; g.fillRect(rx - 1, ry - 1, 2, 2);
         this.drawResourceCue(g, raid, rx, ry, rr + 6, col);
       }
-      if (this.hitT > 0) this.drawHitMark(g, rx, ry);
+      if (this.hitRank) this.drawHitMark(g, rx, ry);
     }
   }
 }

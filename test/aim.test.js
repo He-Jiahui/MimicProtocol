@@ -8,7 +8,8 @@ import { LOW_TOP } from '../src/sim/data.js';
 import { Input } from '../src/ui/input.js';
 import { MIN_ELEVATION, MAX_ELEVATION } from '../src/sim/gun.js';
 import { SHAPE, MAT, INST_FLOATS } from '../src/sim/emit.js';
-import { Scene } from '../src/render/scene.js';
+import { Scene, shoulderPose } from '../src/render/scene.js';
+import { PAD, PAD_PLAY } from '../src/ui/pad.js';
 
 const DT = 1 / 60;
 const idle = { mx: 0, mz: 0, aimX: 0, aimZ: 0, m1: false, m2: false, dodge: false, ult: false, scan: false, interact: false, quick1: false };
@@ -95,6 +96,82 @@ function controls(shoulder, options) {
   globalThis.innerWidth = 1600; globalThis.innerHeight = 900;
   return { raid, scene, input, look: (dt = DT) => input.build(scene, raid, dt) };
 }
+
+// Use the actual device listeners. The window listener receives the original event target
+// (canvas during free look, a separate surface when the player is operating a panel).
+function mouseControls(t) {
+  const listeners = {}, canvas = new EventTarget(), root = new EventTarget();
+  const doc = Object.assign(new EventTarget(), { getElementById: () => root, documentElement: { classList: { toggle() {} } } });
+  for (const [key, value] of Object.entries({ innerWidth: 1600, innerHeight: 900, document: doc,
+    matchMedia: () => ({ matches: false }), addEventListener: (k, fn) => (listeners[k] ||= []).push(fn) })) {
+    const prev = Object.getOwnPropertyDescriptor(globalThis, key); globalThis[key] = value;
+    t.after(() => { if (prev) Object.defineProperty(globalThis, key, prev); else delete globalThis[key]; });
+  }
+  const raid = sandbox(yard()), scene = view(raid, 'shoulder'), input = new Input(canvas);
+  const move = (dx, dy, target = canvas) => { for (const fn of listeners.pointermove) fn({ target,
+    pointerType: 'mouse', clientX: 1440, clientY: 180, movementX: dx, movementY: dy }); };
+  const frame = () => { const sim = input.build(scene, raid, DT); scene.updateCamera(raid, sim, input.touch.blocked ? 0 : DT, 16 / 9); input.endFrame(); return sim; };
+  return { raid, scene, input, canvas, root, doc, move, frame };
+}
+
+test('aim: the unlocked shoulder mouse turns once and fires through the same frame’s centered world sight', t => {
+  const { raid, scene, input, canvas, move, frame } = mouseControls(t), c = scene.cam, p = raid.player;
+  input.requestLock(); // No Pointer Lock API on this canvas: the real rejection fallback.
+  assert.ok(input.lockUnavailable && !input.locked);
+  const yaw = c.yaw + 48 * 0.0024, pitch = c.pitch - 32 * 0.002;
+  const expected = shoulderPose(raid.world, p.x, 0, p.z, yaw, pitch);
+  const along = (expected.ey - 1.3) / Math.sin(pitch);
+  const target = bag(raid, expected.ex + along * Math.sin(yaw) * Math.cos(pitch), expected.ez - along * Math.cos(yaw) * Math.cos(pitch));
+  const press = new Event('mousedown'); Object.defineProperty(press, 'button', { value: 0 });
+  canvas.dispatchEvent(press); move(48, -32);
+  const sim = frame(); assert.ok(sim.m1); assert.equal(sim.aimPick, target.id, 'the newly sighted body supplies depth');
+  assert.deepEqual([c.yaw, c.pitch], [yaw, pitch]);
+  const px = []; assert.ok(scene.toScreen(sim.aimX, sim.aimY, sim.aimZ, 1600, 900, px));
+  assert.ok(Math.hypot(px[0] - 800, px[1] - 450) < 0.01, `world hit projects to ${px.slice(0, 2)}`);
+  assert.deepEqual([input.ndcX, input.ndcY], [0, 0]);
+  stepRaid(raid, DT, sim); input.mouse.l = false;
+  for (let j = 0; j < 60; j++) stepRaid(raid, DT, frame());
+  assert.ok(hurt(target), 'the trigger hit the body under the center, not the parked cursor');
+  assert.deepEqual([c.yaw,c.pitch], [yaw,pitch], '60 idle frames with the pointer still at (1440,180) do not steer');
+  Object.assign(c, { mode: 'top', blend: 0 }); scene.updateCamera(raid, input.sim, DT, 16/9); frame();
+  assert.deepEqual([input.ndcX,input.ndcY], [0.8,0.6], 'the same absolute position still aims in plan view');
+  input.keys.add('AltLeft'); frame();
+  assert.deepEqual([input.ndcX,input.ndcY], [0,0], 'temporary shoulder transitions center from the request');
+});
+
+test('aim: opening a sheet discards mouse and held-stick look; resume preserves the view until fresh input', t => {
+  const { raid, scene, input, doc, canvas, root, move, frame } = mouseControls(t), c = scene.cam;
+  doc.pointerLockElement = canvas; doc.dispatchEvent(new Event('pointerlockchange'));
+  move(50, 15); frame(); const pose = [c.yaw,c.pitch];
+  input.touch.blocked = true; input.keys.add('ArrowRight'); move(32, 20); frame();
+  doc.pointerLockElement = null; doc.dispatchEvent(new Event('pointerlockchange'));
+  for (let j = 0; j < 60; j++) { move(64,-32,root); frame(); }
+  move(40, 20, root); input.touch.blocked = false; frame();
+  assert.deepEqual([c.yaw,c.pitch],pose,'including the first unlocked resume frame with an arrow still held');
+  assert.deepEqual([input.ndcX,input.ndcY],[0,0]);
+  input.keys.clear(); frame(); move(-20, 0); frame(); assert.ok(Math.abs(c.yaw - (pose[0] - .048)) < 1e-12);
+  Object.assign(c, {yaw: -2, pitch: 1}); raid.player.face = Math.PI / 2;
+  input.pressed.add('Home'); frame(); const restored = [c.yaw,c.pitch];
+  assert.ok(Math.abs(restored[0] - Math.PI) < 1e-9 && restored[1] === .18);
+  Object.assign(c, {yaw: 1, pitch: -1});
+  input.setPadKeys({held:new Set([PAD.R3]),edges:new Set([PAD.R3])}, PAD_PLAY); frame();
+  assert.deepEqual([c.yaw,c.pitch], restored, 'pressing R3 restores the same view in one frame');
+});
+
+test('aim: a double tap recenters the touch view; single taps and drags released at center keep their aim', t => {
+  const { scene, input, root, frame } = mouseControls(t), c = scene.cam;
+  const el = { dataset:{ stick:'aim' }, closest(){return this;}, getBoundingClientRect:()=>({width:100,height:100,left:0,top:0}),
+    classList:{add(){},remove(){}}, style:{setProperty(){},removeProperty(){}}, setPointerCapture(){}, hasPointerCapture(){return false;} };
+  const touch = (type,x) => { const e = new Event(type); Object.defineProperty(e,'target',{value:el});
+    Object.assign(e,{pointerType:'touch',pointerId:1,button:0,clientX:x,clientY:50}); root.dispatchEvent(e); };
+  input.setTouchMode(true);
+  touch('pointerdown',50); touch('pointermove',78); frame(); touch('pointermove',50); touch('pointerup',50);
+  const dragged = c.yaw; assert.notEqual(dragged,0); frame(); assert.equal(c.yaw,dragged);
+  c.pitch = 1; touch('pointerdown',50); touch('pointercancel',50); frame(); assert.equal(c.pitch,1);
+  touch('pointerdown',68); touch('pointerup',68); frame(); assert.equal(c.pitch,1, 'a single tap is not a reset');
+  touch('pointerdown',68); touch('pointerup',68); frame(); assert.equal(c.pitch,.18, 'an intentional double tap 18 px off center is still reachable');
+  assert.deepEqual([input.ndcX,input.ndcY],[0,0]);
+});
 
 test('aim: a mouse press cues a distant Latchcut target in both plan and shoulder views', () => {
   for (const shoulder of [false, true]) {

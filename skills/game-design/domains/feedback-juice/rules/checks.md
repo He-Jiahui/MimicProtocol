@@ -5,3 +5,5 @@
 - **Release:** compare the drawn eye with the steady aim frame. In active play measure both decay and release. At a covered-frame boundary drop camera trauma before sampling. A numerical zero delta alone is not a modal state. For audio record source stop as well as envelope duration.
 
 The [case index](../../../TREE.md) lists controls for all three rules. The motion brief's residual is useful for authored skills: long enough to read, finite enough to end. Its 6 px, ~12-frame template describes a different track and coordinate system; never paste it onto the world-space camera as a default.
+
+Time mark expiry from dispatch to observation on one monotonic presentation clock. Never spend the preceding frame interval on a newly dispatched mark. For an off-center sight, compare the input ray, projected world aim and HUD center with the pointer stationary before changing any artwork. Repeat with a modal owning input, then on the first live frame.

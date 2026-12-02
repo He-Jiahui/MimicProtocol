@@ -6,7 +6,7 @@ import { fillCargo } from './pack-fixture.js';
 import { generateWorld } from '../src/sim/world.js';
 import { Raid, stepRaid } from '../src/sim/raid.js';
 import { ITEMS, RAID_SECONDS } from '../src/sim/data.js';
-import { EVENT, CURSES, CURSE_IDS, eventsOf, activeEvents, eventLines, eventTargets, takeCurse, wagerResult, wagerCost, hasCurse } from '../src/sim/events.js';
+import { EVENT, CURSES, CURSE_IDS, eventsOf, activeEvents, eventLines, eventTargets, termsOf, takeCurse, wagerResult, wagerCost, hasCurse } from '../src/sim/events.js';
 import { routeTargets } from '../src/sim/route.js';
 
 const city = generateWorld(20261125), DT = 1 / 60;
@@ -168,19 +168,38 @@ test('curses: each bites where it says', () => {
   assert.equal(CURSE_IDS.length, 5);
 });
 
-test('wager terminal: the price climbs, three cards a terminal, and the odds are the posted ones', () => {
+test('wager terminal: the price climbs, three paid draws per terminal, and the odds are the posted ones', () => {
   const { raid, e, p } = at('wager');
   assert.equal(raid.prompt.ok, false, 'no Credits, no card');
+  assert.match(termsOf(e), /one blind draw.*two blanks or ambushes/i);
   p.credits = 500;
   const costs = [];
   for (let k = 0; k < 3; k++) {
     costs.push(wagerCost(e));
     const before = p.credits;
     run(raid, 0.2);
+    assert.equal(p.credits, before, 'standing at the terminal leaves the stake in hand');
+    assert.match(raid.prompt.label.source, k < 2 ? /blind draw, possible ambush/ : /guaranteed accessory pick/);
     confirm(raid); run(raid, 0.85);
-    assert.equal(before - p.credits >= 0 || e.last === 'refund', true);
-    assert.ok(raid.choice && raid.choice.ids.length === 3 && raid.choice.cards.card1);
-    raid.pickChoice(k);if(raid.choice?.draft)raid.pickChoice(0);
+    assert.equal(before - p.credits, costs[k], 'single stake before reveal');
+    assert.deepEqual(raid.choice.ids, ['reveal']);
+    assert.match(raid.choice.cards.reveal.desc, k < 2 ? /ambush 15%/ : /Two misses/);
+    raid.pickChoice(1);
+    assert.equal(raid.choice.ids[0], 'reveal', 'no second strategy');
+    const draw = raid.rLoot.float;
+    raid.rLoot.float = () => 0.7;
+    raid.pickChoice(0);
+    raid.rLoot.float = draw;
+    assert.equal(e.last, k < 2 ? 'nothing' : 'enhanced');
+    if (k === 2) {
+      const { draft } = raid.choice;
+      assert.equal(draft.title, 'Wager prize');
+      assert.equal(draft.floor, 1);
+      assert.ok(draft.offers.length && draft.offers.every(o => o.grade >= 1));
+      const { id, grade } = draft.offers[0], level = p.items[id] || 0;
+      raid.pickChoice(raid.choice.ids.indexOf(id));
+      assert.equal(p.items[id], level + (grade === 3 ? 2 : 1), 'guarantee pays a usable pick');
+    }
     clear(raid);
     run(raid, 0.1);
   }

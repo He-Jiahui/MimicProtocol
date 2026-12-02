@@ -256,7 +256,7 @@ export function survived(r, broke) {
     if (has(r, 'cage_current') && r.itemReady('cage_current', 10)) c.cage_current = r.time + 3;
   }
   if (p.items.second_skin && r.itemReady('second_skin', 8)) {
-    const grant = Math.min(0.1, v(r, 'second_skin') / 100) * p.maxHp;
+    const grant = p.maxHp * v(r, 'second_skin') / 100;
     if (p.shield < grant * r.healingFactor()) r.grantShield(grant, 4, grant);
   }
   if (c.banked_pulse && p.hp < p.maxHp * 0.35 && r.itemReady('banked_pulse', 45)) {

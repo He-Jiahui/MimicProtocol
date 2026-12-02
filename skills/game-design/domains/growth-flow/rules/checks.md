@@ -2,8 +2,8 @@
 
 | Failure tag | What to hold fixed | What could falsify the claim? | Operation |
 |---|---|---|---|
-| `empty-growth` | Enemy, starting health, cooldown readiness, equipment, world and position | The offered rank promises a larger gameplay result but its delivered result matches the previous rank. Compare immediately below, at and above the suspected threshold. | [Effective growth](../operations/effective-growth/OPERATION.md) |
-| `exploration-no-tradeoff` | Seed or roll, route, starting purse, lesson and clock | Every advertised strategy spends the same amount and leaves the same later state. Compare **decline and accept**, then compare the accepted options to one another. | [Replay a choice](../operations/replay-choice/OPERATION.md) |
+| `empty-growth` | Enemy, starting health, cooldown readiness, equipment, world and position | The offered rank promises a larger gameplay result but its delivered result matches the previous rank. Compare immediately below, at and above the suspected threshold. | [Effective growth](../operations/change-the-verb/SKILL.md) |
+| `exploration-no-tradeoff` | Seed or roll, route, starting purse, lesson and clock | Every advertised strategy spends the same amount and leaves the same later state. Compare **decline and accept**, then compare the accepted options to one another. | [Replay a choice](../operations/replay-choice/SKILL.md) |
 
 Read the exact decision promise first. A disabled or retrospective card is not a purchasable node. A timer that just starts sooner counts if it changes the next encounter. A random reveal can be legitimate without being a strategic choice. Absence of proof that a choice changes play does not prove it is harmless: keep an unresolved finding open and name its owner.
 
