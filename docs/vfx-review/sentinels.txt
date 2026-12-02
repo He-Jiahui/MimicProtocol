@@ -1,0 +1,12 @@
+✔ hit-stop: holds only for named moments, the strongest wins, 10% speed, 100 ms a second, an Off setting (64 Package 3) (5.387041ms)
+✔ district: seven reachable fixture kinds; one upper-floor transit case and two indoor seams (50.99475ms)
+✔ forcing the transit case is audible before it opens; the search cannot reroll the prize (19.150333ms)
+✔ rail nodes: Broad Aperture widens the live shot once, Long Rail adds range a rank (doc 64 Package 7) (38.651625ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 556.451959

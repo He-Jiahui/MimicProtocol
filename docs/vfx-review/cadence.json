@@ -1,0 +1,2110 @@
+{
+  "scores": 94,
+  "samples": 12486,
+  "commands": 76696,
+  "worstLastFrame": 0.0005830903790087494,
+  "rows": [
+    {
+      "id": "seamThrust",
+      "owner": "seamwright",
+      "windows": [
+        5,
+        2,
+        18
+      ],
+      "channels": 11,
+      "kick": 1.9,
+      "post": "radial",
+      "body": "thrust",
+      "releaseBodies": [
+        [
+          0,
+          "thrust"
+        ]
+      ],
+      "layout": "8fa3e8d465ff196356eba1203b25a3817e464ccd28e57bba0e9d2ab5027bba72",
+      "cadence": "1ecdfae9527d8f30498a42baf82bdf01fafc1ef76cf281e3b06a521390527be0"
+    },
+    {
+      "id": "fuseTack",
+      "owner": "seamwright",
+      "windows": [
+        12,
+        2,
+        26
+      ],
+      "channels": 12,
+      "kick": 1.4,
+      "post": "radial",
+      "body": "seal",
+      "releaseBodies": [
+        [
+          0,
+          "seal"
+        ]
+      ],
+      "layout": "6958a0290de17aff7c9b17220407df4776aa06337746153d7078165b06c33f79",
+      "cadence": "407a780943d083ed5e93010dfc39babf537996b27d28ee1f3492b02bcf452c4b"
+    },
+    {
+      "id": "slipStep",
+      "owner": "seamwright",
+      "windows": [
+        4,
+        2,
+        19
+      ],
+      "channels": 12,
+      "kick": 0.85,
+      "post": "radial",
+      "body": "wake",
+      "releaseBodies": [
+        [
+          0,
+          "wake"
+        ],
+        [
+          5,
+          "thrust"
+        ]
+      ],
+      "layout": "1fe8e259195315ce17e7948a3cb9246b8d1a6d8c47b5442d910f1163e938cde7",
+      "cadence": "f7e47ebe4a08a6c3f33f733806c560e6ce79a541e725bcd85123d361c371ae47"
+    },
+    {
+      "id": "patternDouble",
+      "owner": "seamwright",
+      "windows": [
+        23,
+        3,
+        43
+      ],
+      "channels": 16,
+      "kick": 4.6,
+      "post": "radial",
+      "body": "gate",
+      "releaseBodies": [
+        [
+          0,
+          "gate"
+        ],
+        [
+          11,
+          "gate"
+        ]
+      ],
+      "layout": "a6693c4ea65460cb01403658ca9176c46fa4994969de27c433a9c621c447ada6",
+      "cadence": "5520693fce654b333a1e5f6095d7c2379fcb1b10c89c8ac060e0820071148383"
+    },
+    {
+      "id": "tracerIndex",
+      "owner": "surveyor",
+      "windows": [
+        4,
+        2,
+        16
+      ],
+      "channels": 13,
+      "kick": 0.95,
+      "post": "radial",
+      "body": "bolt",
+      "releaseBodies": [
+        [
+          0,
+          "bolt"
+        ]
+      ],
+      "layout": "42a55e83f79dd5db955210b1c03028acc9f3c26d69b0375ab1ea275e627844f0",
+      "cadence": "c7ea5f251d7b66ea43f2afea61223f8f1bf9cf260984ab1c8e96ae85298615d4"
+    },
+    {
+      "id": "offsetBreak",
+      "owner": "surveyor",
+      "windows": [
+        17,
+        2,
+        30
+      ],
+      "channels": 12,
+      "kick": 3.6,
+      "post": "radial",
+      "body": "rupture",
+      "releaseBodies": [
+        [
+          0,
+          "rupture"
+        ],
+        [
+          6,
+          "sparkNova"
+        ]
+      ],
+      "layout": "090aac9d045a817e96bf7d37f67ad41b187e6ff69d1bc0ba41cf1bffe7335194",
+      "cadence": "65f36237105cafecbd3a5d3914bf14d8865cbbcbf7ab030bf8ad7ce0bcea2e10"
+    },
+    {
+      "id": "chainStep",
+      "owner": "surveyor",
+      "windows": [
+        6,
+        2,
+        23
+      ],
+      "channels": 12,
+      "kick": 1.55,
+      "post": "radial",
+      "body": "chain",
+      "releaseBodies": [
+        [
+          0,
+          "chain"
+        ],
+        [
+          6,
+          "chain"
+        ]
+      ],
+      "layout": "c9a9f3369733c73b3878df73b046637151b50bbc49d5154315ca04c49a41eb26",
+      "cadence": "8d48279a982dcf850f74797cde99cb9890198df7e731b22d6023407857cd6cc7"
+    },
+    {
+      "id": "datumStake",
+      "owner": "surveyor",
+      "windows": [
+        20,
+        3,
+        42
+      ],
+      "channels": 15,
+      "kick": 4.5,
+      "post": "radial",
+      "body": "seal",
+      "releaseBodies": [
+        [
+          0,
+          "seal"
+        ],
+        [
+          14,
+          "chain"
+        ]
+      ],
+      "layout": "c49661e1b4beb94468c9b4beae933e308a36e1e29e8b49b429a37338832ae3a2",
+      "cadence": "e37fb1a21cc6bfccf0b0567fe405a6e1f21ffda77b1a4ee84a17bf4b2bc7a3d7"
+    },
+    {
+      "id": "burstRifle",
+      "owner": "rifleman",
+      "windows": [
+        3,
+        2,
+        16
+      ],
+      "channels": 11,
+      "kick": 1.55,
+      "post": "radial",
+      "body": "salvo",
+      "releaseBodies": [
+        [
+          0,
+          "bolt"
+        ],
+        [
+          2,
+          "bolt"
+        ],
+        [
+          6,
+          "bolt"
+        ]
+      ],
+      "layout": "c82a7c0695fbd2bad95db86baf55a960d2429021cedeaa3c57a4df28f3349851",
+      "cadence": "eee82bae9dc5cacb3838ad8509804a86a1d6cd399fbf03ab6f899bac07cffe06"
+    },
+    {
+      "id": "piercingLine",
+      "owner": "rifleman",
+      "windows": [
+        24,
+        2,
+        37
+      ],
+      "channels": 16,
+      "kick": 4.2,
+      "post": "radial",
+      "body": "laser",
+      "releaseBodies": [
+        [
+          0,
+          "laser"
+        ]
+      ],
+      "layout": "59518936a1b47a8442a3e12371a2448083e7e366dfa6ac093a400ae170aa360b",
+      "cadence": "0c322f3b975ac1b3cfa07340b6625581f9b9fddd357a1bdb6ce33cc694870ae5"
+    },
+    {
+      "id": "tacticalRoll",
+      "owner": "rifleman",
+      "windows": [
+        5,
+        2,
+        20
+      ],
+      "channels": 11,
+      "kick": 0.8,
+      "post": "radial",
+      "body": "wake",
+      "releaseBodies": [
+        [
+          0,
+          "wake"
+        ]
+      ],
+      "layout": "86b5d4d969cf2242bce6d161c1ad30f380b2c6f793190f6df04b13da56158fa3",
+      "cadence": "d9b321e77de649fa2447d9bb1fc8131cd709a6546d380ed171b2a63e6b8c5eac"
+    },
+    {
+      "id": "barrage",
+      "owner": "rifleman",
+      "windows": [
+        16,
+        3,
+        43
+      ],
+      "channels": 16,
+      "kick": 5.3,
+      "post": "radial",
+      "body": "salvo",
+      "releaseBodies": [
+        [
+          0,
+          "salvo"
+        ],
+        [
+          5,
+          "salvo"
+        ],
+        [
+          10,
+          "salvo"
+        ],
+        [
+          15,
+          "salvo"
+        ]
+      ],
+      "layout": "56a74d19ac66004d3983571401acfca81faa5b79068f2cb2730ecc1df0117a28",
+      "cadence": "42e8d6d1accc41f8eb1da04f9494c4bbc8a3f828bee0fd9a5da69a0054e4a2a7"
+    },
+    {
+      "id": "threeStrike",
+      "owner": "blade",
+      "windows": [
+        4,
+        2,
+        15
+      ],
+      "channels": 11,
+      "kick": 1.65,
+      "post": "radial",
+      "body": "shear",
+      "releaseBodies": [
+        [
+          0,
+          "shear"
+        ]
+      ],
+      "layout": "7b757be3df691ccd24cadc4d62fd9ee2458b6a108bbc4d75c3ddd7fed369b3ac",
+      "cadence": "a15fc2470df8fbc5d581acf68babfee6439418f17bd73e632fb363e5a994f941"
+    },
+    {
+      "id": "threeStrike.finisher",
+      "owner": "blade",
+      "windows": [
+        10,
+        3,
+        31
+      ],
+      "channels": 13,
+      "kick": 6,
+      "post": "radial",
+      "body": "shear",
+      "releaseBodies": [
+        [
+          0,
+          "shear"
+        ],
+        [
+          8,
+          "wardBreak"
+        ]
+      ],
+      "layout": "499f2bd7e3fc17c0710c40e74d51080c22e9ed5b73d5f4eaead7ec43c52a7783",
+      "cadence": "7ff11d1f2622ee3d07738116b970d6299e39f487228f10474930fdf0c6bd09b2"
+    },
+    {
+      "id": "latchcut",
+      "owner": "blade",
+      "windows": [
+        8,
+        2,
+        25
+      ],
+      "channels": 11,
+      "kick": 2.65,
+      "post": "radial",
+      "body": "thrust",
+      "releaseBodies": [
+        [
+          0,
+          "thrust"
+        ],
+        [
+          7,
+          "shear"
+        ]
+      ],
+      "layout": "814f24d85e43180aeb15c7620d446863d952c5b56b5463452995dee77f48ca40",
+      "cadence": "b912ee0674e81effbc17c686285026a8e78f3aff47dfa3918ecc94a4583e0097"
+    },
+    {
+      "id": "lunge",
+      "owner": "blade",
+      "windows": [
+        3,
+        2,
+        18
+      ],
+      "channels": 11,
+      "kick": 2.15,
+      "post": "radial",
+      "body": "wake",
+      "releaseBodies": [
+        [
+          0,
+          "thrust"
+        ]
+      ],
+      "layout": "88ec5131b961c0f34b01ab235694bcaf5a4889bf685bde7eec82581b51493885",
+      "cadence": "94de3b2c4f983ed1f8a93ee3edc4cf6722646416298570e1dd25a01236dbfc13"
+    },
+    {
+      "id": "shearwake",
+      "owner": "blade",
+      "windows": [
+        19,
+        3,
+        45
+      ],
+      "channels": 16,
+      "kick": 5.6,
+      "post": "radial",
+      "body": "storm",
+      "releaseBodies": [
+        [
+          0,
+          "storm"
+        ]
+      ],
+      "layout": "9802f556e12605fcb8ed6ee2db42053e1f609acd500483cf62541e66401452f1",
+      "cadence": "a40920ef751c4c6a43a02eded8a423c34b427e62805130bbed35f2da0d1e87a9"
+    },
+    {
+      "id": "markerGrenade",
+      "owner": "summoner",
+      "windows": [
+        8,
+        2,
+        24
+      ],
+      "channels": 12,
+      "kick": 1.8,
+      "post": "radial",
+      "body": "cinder",
+      "releaseBodies": [
+        [
+          0,
+          "cinder"
+        ]
+      ],
+      "layout": "1a11e0a17d1da90b7b235e9aa9133eea385014ee9f88fd8281471ee669f26063",
+      "cadence": "9fd62c7f271031d7198b603d38b402b352557335c22438a92de75e174ae5a44f"
+    },
+    {
+      "id": "deploySentry",
+      "owner": "summoner",
+      "windows": [
+        11,
+        2,
+        29
+      ],
+      "channels": 12,
+      "kick": 1.5,
+      "post": "radial",
+      "body": "seal",
+      "releaseBodies": [
+        [
+          0,
+          "seal"
+        ],
+        [
+          8,
+          "crown"
+        ]
+      ],
+      "layout": "9e104a1afc81f1153acb8cb2d0c590572519e0a16b09867cc1ee5cadb2e67068",
+      "cadence": "31d29337afd9f745e30d4b9416597b39bf9ab0f0badfe8e193c7d5b350824b43"
+    },
+    {
+      "id": "tacticalHop",
+      "owner": "summoner",
+      "windows": [
+        7,
+        2,
+        20
+      ],
+      "channels": 12,
+      "kick": 0.95,
+      "post": "radial",
+      "body": "wardBreak",
+      "releaseBodies": [
+        [
+          0,
+          "wardBreak"
+        ]
+      ],
+      "layout": "ff04c854137ccadaf98e18d47be3d643abea0eb1fe324dda5a50bda3c752c3a4",
+      "cadence": "f993a35cf3b9dfb22a4be9aef32d71560f254fe17e949624e9640a4d4b7fe769"
+    },
+    {
+      "id": "switchyardFlight",
+      "owner": "summoner",
+      "windows": [
+        21,
+        3,
+        48
+      ],
+      "channels": 16,
+      "kick": 5.85,
+      "post": "radial",
+      "body": "airstrike",
+      "releaseBodies": [
+        [
+          0,
+          "airstrike"
+        ],
+        [
+          9,
+          "downburst"
+        ]
+      ],
+      "layout": "bd89f6b2a5dd887de1d52d0fa04435268198acbe99f1f2a18c8fa63b23b749a9",
+      "cadence": "b39d452a2a5d85f0f22fb1e6e44c145430df6c484e88fdc40e477a3b3e4a0538"
+    },
+    {
+      "id": "toxicSpit",
+      "owner": "toxic",
+      "windows": [
+        5,
+        2,
+        19
+      ],
+      "channels": 11,
+      "kick": 1,
+      "post": "radial",
+      "body": "orb",
+      "releaseBodies": [
+        [
+          0,
+          "orb"
+        ],
+        [
+          5,
+          "pool"
+        ]
+      ],
+      "layout": "4a5a210f91c5b39093e31227c2d63c0f02d0a1f5354c3a5d38f16d5d1b89e57f",
+      "cadence": "f79e0acb44e3259347ee946d5fadc2940d0ed47820c034c366e9513f00abe0b7"
+    },
+    {
+      "id": "witherCloud",
+      "owner": "toxic",
+      "windows": [
+        14,
+        2,
+        40
+      ],
+      "channels": 13,
+      "kick": 1.85,
+      "post": "radial",
+      "body": "pool",
+      "releaseBodies": [
+        [
+          0,
+          "pool"
+        ]
+      ],
+      "layout": "980fd18d543bc79285c5129794aacbb2bdc8c94f72f00ceb5adcba9c2715988b",
+      "cadence": "cf35dc7631620f2d944ba4e266ae833ee44b9b3590785ffcf99f293138f51133"
+    },
+    {
+      "id": "acidSlide",
+      "owner": "toxic",
+      "windows": [
+        5,
+        2,
+        29
+      ],
+      "channels": 11,
+      "kick": 1.2,
+      "post": "radial",
+      "body": "wake",
+      "releaseBodies": [
+        [
+          0,
+          "wake"
+        ],
+        [
+          5,
+          "pool"
+        ]
+      ],
+      "layout": "b7154da4cd578bad9c547475f05d7b2c2fcdb97ae8b18d12b9f01541e5fe71a3",
+      "cadence": "e23df33dd58ee5f5c54e047d851b23a2ee78666980a640e8a7044afe9f69b9d2"
+    },
+    {
+      "id": "plagueBurst",
+      "owner": "toxic",
+      "windows": [
+        18,
+        3,
+        46
+      ],
+      "channels": 14,
+      "kick": 4.9,
+      "post": "radial",
+      "body": "infection",
+      "releaseBodies": [
+        [
+          0,
+          "infection"
+        ]
+      ],
+      "layout": "30da9df6e81b408763cd7252fc6cdbf619a855814022e2ee5be3ff188894071f",
+      "cadence": "9dfd557f2dd025640d41cdca1ae5aad8e9464ac8d15afa31246b8d737d621f32"
+    },
+    {
+      "id": "walker.slash",
+      "owner": "walker",
+      "windows": [
+        3,
+        2,
+        14
+      ],
+      "channels": 7,
+      "kick": 1.3,
+      "post": "color",
+      "body": "shear",
+      "releaseBodies": [
+        [
+          0,
+          "shear"
+        ]
+      ],
+      "layout": "25895530a9f24f29198cb8418961675e82adb36e869177177597f2b16d85c5ab",
+      "cadence": "134d711abf8c57605d9d136e008e66aed5b0c26e5235d71506c3d5a37a5503b5"
+    },
+    {
+      "id": "mite.pounce",
+      "owner": "mite",
+      "windows": [
+        2,
+        2,
+        13
+      ],
+      "channels": 8,
+      "kick": 1.2,
+      "post": "radial",
+      "body": "thrust",
+      "releaseBodies": [
+        [
+          0,
+          "thrust"
+        ]
+      ],
+      "layout": "4f23dd9ba2314abf2115bc13a25682491192f8f193b65745cd24b4f271e2b5fc",
+      "cadence": "f048f21ed15cea7653a1dcde63ed928de9de427be97677e47d7da8cd7dc7d3d5"
+    },
+    {
+      "id": "spitter.spit",
+      "owner": "spitter",
+      "windows": [
+        4,
+        2,
+        16
+      ],
+      "channels": 8,
+      "kick": 0.85,
+      "post": "radial",
+      "body": "orb",
+      "releaseBodies": [
+        [
+          0,
+          "orb"
+        ]
+      ],
+      "layout": "18b13cb1f2b0023e363cdf8dc89eefe0c603f1d2c438a49f9590baf5a8b95376",
+      "cadence": "cb8691dc02418e104abf794e3e4cda2b626a1a76dd757c26cd77026bbb9de731"
+    },
+    {
+      "id": "spitter.pool",
+      "owner": "spitter",
+      "windows": [
+        2,
+        2,
+        24
+      ],
+      "channels": 9,
+      "kick": 0.8,
+      "post": "color",
+      "body": "pool",
+      "releaseBodies": [
+        [
+          0,
+          "pool"
+        ]
+      ],
+      "layout": "1aa8a1f4966d10e5a353b7fd8b71a0f28ff4399071f7dbeed07b91ebe0a40191",
+      "cadence": "087319512d36826431833b9571a1366c3bd972270f15321566c780f81b122f99"
+    },
+    {
+      "id": "skitter.leap",
+      "owner": "skitter",
+      "windows": [
+        3,
+        2,
+        18
+      ],
+      "channels": 8,
+      "kick": 1.55,
+      "post": "radial",
+      "body": "wake",
+      "releaseBodies": [
+        [
+          0,
+          "wake"
+        ]
+      ],
+      "layout": "f48ad55bf181213cd8ca6426028a4feaf8acd0de1dd3469084d70139d12f9210",
+      "cadence": "b920d201821c3ede49d574eadda1bfda9eebfb8b4649591a485b30530b408e81"
+    },
+    {
+      "id": "brute.slam",
+      "owner": "brute",
+      "windows": [
+        4,
+        2,
+        25
+      ],
+      "channels": 10,
+      "kick": 4.7,
+      "post": "color",
+      "body": "ruptureFront",
+      "releaseBodies": [
+        [
+          0,
+          "ruptureFront"
+        ]
+      ],
+      "layout": "dbe6fce69471c534444028db6f43bf5ce47b9fa696c9fd3a59ca8fdbf3df4e36",
+      "cadence": "32f659e39862520068fcaefcdd1d22d586437dd42349800300d2247c05d48531"
+    },
+    {
+      "id": "brute.charge",
+      "owner": "brute",
+      "windows": [
+        3,
+        2,
+        23
+      ],
+      "channels": 9,
+      "kick": 3.3,
+      "post": "radial",
+      "body": "wake",
+      "releaseBodies": [
+        [
+          0,
+          "wake"
+        ]
+      ],
+      "layout": "faabd0fdb8e501edd00ba7e11deda707d9bcc684ace69a32f5f6a6b08324cecd",
+      "cadence": "cabc8e99dffe05276646c116e76ab2226a910920f61e579beeebc634628ddc36"
+    },
+    {
+      "id": "brute.wall",
+      "owner": "brute",
+      "windows": [
+        2,
+        2,
+        22
+      ],
+      "channels": 9,
+      "kick": 4.9,
+      "post": "color",
+      "body": "rupture",
+      "releaseBodies": [
+        [
+          0,
+          "rupture"
+        ]
+      ],
+      "layout": "feab59173ee88ebc6687db3cbc01d377585677b6a1308a4298ef4f43de2dc501",
+      "cadence": "a627250a2733b0eb038fd773cb2dd397cb77b5f04e2399af6579c267c768085a"
+    },
+    {
+      "id": "mote.beam",
+      "owner": "mote",
+      "windows": [
+        4,
+        2,
+        20
+      ],
+      "channels": 10,
+      "kick": 2.2,
+      "post": "radial",
+      "body": "laser",
+      "releaseBodies": [
+        [
+          0,
+          "laser"
+        ]
+      ],
+      "layout": "5e05017adc4674f6b2e162d1ad6a8c19f10802223a1212aec3cf9f2dd6ce9287",
+      "cadence": "de15b1cb55eddae97c0a6e5f91e319a697b4f70063da7e39d0dd8b925bf9b842"
+    },
+    {
+      "id": "lobber.shell",
+      "owner": "lobber",
+      "windows": [
+        3,
+        2,
+        16
+      ],
+      "channels": 8,
+      "kick": 1.7,
+      "post": "radial",
+      "body": "cinder",
+      "releaseBodies": [
+        [
+          0,
+          "cinder"
+        ]
+      ],
+      "layout": "997e71f222c856f942d0b5b05090985d566e85a5f0f8eefa05ca7f8793ada09f",
+      "cadence": "0a06389ca9b47e5c9d2320ffa17664e5509c3385a51a0fb4d2ee82ba7cf1d125"
+    },
+    {
+      "id": "lobber.landing",
+      "owner": "lobber",
+      "windows": [
+        2,
+        2,
+        27
+      ],
+      "channels": 11,
+      "kick": 4.6,
+      "post": "color",
+      "body": "rupture",
+      "releaseBodies": [
+        [
+          0,
+          "rupture"
+        ]
+      ],
+      "layout": "24cc7e3fdafc090cdabd5c9e9de2381bc6da589ca4b875616fa30d6cbe70f26d",
+      "cadence": "c8656a6ae0b9a92b5705287ec76e46f38fb3770be44d0790de66442df7aad225"
+    },
+    {
+      "id": "titan.slam",
+      "owner": "titan",
+      "windows": [
+        4,
+        2,
+        34
+      ],
+      "channels": 10,
+      "kick": 6.8,
+      "post": "color",
+      "body": "ruptureFront",
+      "releaseBodies": [
+        [
+          0,
+          "ruptureFront"
+        ]
+      ],
+      "layout": "cd9ced3742e3fa7ef98c4a56847bf387dd9b555375effaea555fed5b2a0566a3",
+      "cadence": "0b7e5f0ace250dc3a4024749ff42a9034e564ea3bf3bf082c59e3d861c1a7907"
+    },
+    {
+      "id": "titan.wave",
+      "owner": "titan",
+      "windows": [
+        4,
+        2,
+        30
+      ],
+      "channels": 9,
+      "kick": 5.6,
+      "post": "radial",
+      "body": "sparkNova",
+      "releaseBodies": [
+        [
+          0,
+          "sparkNova"
+        ]
+      ],
+      "layout": "45cdd26459d544b24365ce0da2a6158afad480ad7879ccd92d1ae0152e4e8eee",
+      "cadence": "3e26d2c64e4f2ff036a2930bdaaeeb3d932c2eaa56c65969390ebb60dd3bc431"
+    },
+    {
+      "id": "titan.call",
+      "owner": "titan",
+      "windows": [
+        3,
+        2,
+        32
+      ],
+      "channels": 10,
+      "kick": 2.6,
+      "post": "color",
+      "body": "gate",
+      "releaseBodies": [
+        [
+          0,
+          "gate"
+        ]
+      ],
+      "layout": "6b0777f2853e842a66679bc09238c0326520808d3f1f58526c785f448c8c3390",
+      "cadence": "d661ef0ed588605e427db04b835de40d032b7890ddc3cbb4bbbe91f4ceac3b40"
+    },
+    {
+      "id": "hollow.burst",
+      "owner": "hollow",
+      "windows": [
+        3,
+        2,
+        23
+      ],
+      "channels": 10,
+      "kick": 4.6,
+      "post": "color",
+      "body": "sparkNova",
+      "releaseBodies": [
+        [
+          0,
+          "sparkNova"
+        ]
+      ],
+      "layout": "3554f0c5aa36fba286d0463c88827558687d10b146b8f309ee3dd7e12d78b4e6",
+      "cadence": "9d58eb6c35356d7c42e8737d049f9b83f746848e3ef6ea0a9738b624a92381d8"
+    },
+    {
+      "id": "shrike.dive",
+      "owner": "shrike",
+      "windows": [
+        3,
+        2,
+        19
+      ],
+      "channels": 8,
+      "kick": 2.1,
+      "post": "radial",
+      "body": "shear",
+      "releaseBodies": [
+        [
+          0,
+          "shear"
+        ]
+      ],
+      "layout": "2a9a16fd1514277830e68ab04b4edf1ae4055972ab6ced19299915dacf16e3a1",
+      "cadence": "8553f35b4c0ce2f575bcb664a051d579bfd7df0e44b28c163d52e4b529babe2d"
+    },
+    {
+      "id": "coilwick.arc",
+      "owner": "coilwick",
+      "windows": [
+        3,
+        2,
+        18
+      ],
+      "channels": 10,
+      "kick": 2.3,
+      "post": "radial",
+      "body": "chain",
+      "releaseBodies": [
+        [
+          0,
+          "chain"
+        ],
+        [
+          5,
+          "chain"
+        ]
+      ],
+      "layout": "9502596fd11429b377fe39aa4b41a130e3b72997cb3ca44eee33bd19c422b48b",
+      "cadence": "4edcdc73e56888c5f8c432e073823470521ec52314593b7b357341f2fb2afebe"
+    },
+    {
+      "id": "slabback.slash",
+      "owner": "slabback",
+      "windows": [
+        4,
+        2,
+        21
+      ],
+      "channels": 8,
+      "kick": 3.1,
+      "post": "color",
+      "body": "shear",
+      "releaseBodies": [
+        [
+          0,
+          "shear"
+        ]
+      ],
+      "layout": "280610afbb8eae3886cd2b65bea805d1cf76480f377def7a1270b3f2c893708a",
+      "cadence": "ecb9db444b136c4305c0f7c1015d2004a3da1029ebb738e47febdb7d4074ed73"
+    },
+    {
+      "id": "buffer.slash",
+      "owner": "buffer",
+      "windows": [
+        3,
+        2,
+        17
+      ],
+      "channels": 8,
+      "kick": 3,
+      "post": "radial",
+      "body": "shear",
+      "releaseBodies": [
+        [
+          0,
+          "shear"
+        ]
+      ],
+      "layout": "d2821754819a64ca60bb45b259b7b3e5ff63f32839f77648402b02cb09604257",
+      "cadence": "f5aef1bf868c352101e260227899952dd3e46fb1ab51d1a9d151ce0ea5a7e54b"
+    },
+    {
+      "id": "rimepump.shot",
+      "owner": "rimepump",
+      "windows": [
+        3,
+        2,
+        21
+      ],
+      "channels": 8,
+      "kick": 1.9,
+      "post": "radial",
+      "body": "frostBolt",
+      "releaseBodies": [
+        [
+          0,
+          "frostBolt"
+        ]
+      ],
+      "layout": "dd63e10a57bf36060a8e9aadcafa121dc314605c869b4e7e178ce2f659d0ddcc",
+      "cadence": "6c8a5b43cabbbded751d2040613af355d7f63ed3cb7dbc25e3d35636b10c051f"
+    },
+    {
+      "id": "bellows.drop",
+      "owner": "bellows",
+      "windows": [
+        3,
+        2,
+        17
+      ],
+      "channels": 8,
+      "kick": 0.85,
+      "post": "color",
+      "body": "orb",
+      "releaseBodies": [
+        [
+          0,
+          "orb"
+        ]
+      ],
+      "layout": "d7da1a86e7a587f07306f51c45ca05c4c80728370b3b55b5acd05ef5c66d0b31",
+      "cadence": "3f55aaa66c829918b0f5c41842d4b6b5b04b3ba49dba56fc197645084a53255a"
+    },
+    {
+      "id": "bellows.landing",
+      "owner": "bellows",
+      "windows": [
+        2,
+        2,
+        25
+      ],
+      "channels": 9,
+      "kick": 3.7,
+      "post": "color",
+      "body": "cinder",
+      "releaseBodies": [
+        [
+          0,
+          "cinder"
+        ]
+      ],
+      "layout": "3ef881fb19f5fc62195102f722bb5b1a299c982a53757e92ddf8f2d516636531",
+      "cadence": "5c708b4ba47971de951bc39996e3ff2d9ae2d62291523cc4dc8e700ed5d9c9c5"
+    },
+    {
+      "id": "bellows.skim",
+      "owner": "bellows",
+      "windows": [
+        4,
+        2,
+        23
+      ],
+      "channels": 8,
+      "kick": 0.48,
+      "post": "radial",
+      "body": "wake",
+      "releaseBodies": [
+        [
+          0,
+          "wake"
+        ]
+      ],
+      "layout": "d837ee30a4218e13a4b29f1db106036c4b4afe097d88ae00db774f9e80a90aef",
+      "cadence": "e0cdaf0a21c1a548eed5fb283f0259ecaa05911efd56d2d31b9eb7f0e0240d23"
+    },
+    {
+      "id": "spindle.field",
+      "owner": "spindle",
+      "windows": [
+        3,
+        2,
+        29
+      ],
+      "channels": 9,
+      "kick": 2.6,
+      "post": "color",
+      "body": "drag",
+      "releaseBodies": [
+        [
+          0,
+          "drag"
+        ]
+      ],
+      "layout": "8953095a18fa00593e6c72f838cf651d2e02b25b5eb58bc84b0965e895c05e63",
+      "cadence": "518d8c16bb2e098f23fccd16b1ef87fed7f4782ed01e19d4d6eeb5260b3cac10"
+    },
+    {
+      "id": "matron.slam",
+      "owner": "matron",
+      "windows": [
+        4,
+        2,
+        33
+      ],
+      "channels": 9,
+      "kick": 6.5,
+      "post": "color",
+      "body": "ruptureFront",
+      "releaseBodies": [
+        [
+          0,
+          "ruptureFront"
+        ]
+      ],
+      "layout": "a89a84e5cbad1f3ad50ef0c0e1c9253f524ca951130310cb4915c31c2b17c68d",
+      "cadence": "49a4dfa50ec1263f8f6f982267c2774e90ac90a038bb0de52bb50d96f5be119d"
+    },
+    {
+      "id": "matron.swipe",
+      "owner": "matron",
+      "windows": [
+        3,
+        2,
+        17
+      ],
+      "channels": 8,
+      "kick": 2.7,
+      "post": "radial",
+      "body": "shear",
+      "releaseBodies": [
+        [
+          0,
+          "shear"
+        ]
+      ],
+      "layout": "19701fce6dcd409be9a8e8aa017575a1ae2e875dda4540223e8ab6fe82e0dee9",
+      "cadence": "c7fa1d544783f6cb699e4ed0647489442b7e54d60422ad6b62c3d20b21be4077"
+    },
+    {
+      "id": "matron.rain",
+      "owner": "matron",
+      "windows": [
+        2,
+        2,
+        22
+      ],
+      "channels": 8,
+      "kick": 1.4,
+      "post": "color",
+      "body": "pool",
+      "releaseBodies": [
+        [
+          0,
+          "pool"
+        ]
+      ],
+      "layout": "8be33d7ab9fd544f7fbb175ef151895eccddf8150dc98033323ed775ec441ef4",
+      "cadence": "f83e4624a0faa57852fcb5e09681647b44c6b14b3642bb4089cf94f6cbc31eec"
+    },
+    {
+      "id": "matron.roar",
+      "owner": "matron",
+      "windows": [
+        3,
+        2,
+        24
+      ],
+      "channels": 10,
+      "kick": 4.9,
+      "post": "radial",
+      "body": "rupture",
+      "releaseBodies": [
+        [
+          0,
+          "rupture"
+        ]
+      ],
+      "layout": "561fa238d1f0d4d15ff51cc5925ad72daba25497c9dd47e1d1de6106f209daee",
+      "cadence": "f36cb53a4f8d3ada521f2a7f2b893c6d6887f13e63207c2233dbfb90936f9cc0"
+    },
+    {
+      "id": "matron.swing",
+      "owner": "matron",
+      "windows": [
+        4,
+        2,
+        36
+      ],
+      "channels": 10,
+      "kick": 6.8,
+      "post": "radial",
+      "body": "shear",
+      "releaseBodies": [
+        [
+          0,
+          "shear"
+        ]
+      ],
+      "layout": "3214f492e48ed94d3e76f9c83591b4edd59e9530fc69da8daecf674b4bd58fe2",
+      "cadence": "c4973ae3e8215095d05f7eb6cacc9f7ae4bd29ba94b1aaebe2f4ffe132354959"
+    },
+    {
+      "id": "matron.portal",
+      "owner": "matron",
+      "windows": [
+        3,
+        2,
+        28
+      ],
+      "channels": 9,
+      "kick": 1.4,
+      "post": "color",
+      "body": "gate",
+      "releaseBodies": [
+        [
+          0,
+          "gate"
+        ]
+      ],
+      "layout": "c8f8ac8f05dccb16aa9163e142ed1f9e86e44993eb7c8ffc414c9430a440a078",
+      "cadence": "5617d1b3c8a7510c2ea46d833c4dae07abd6a99e05947be27437e4fcba8fc0eb"
+    },
+    {
+      "id": "matron.lastBrood",
+      "owner": "matron",
+      "windows": [
+        4,
+        2,
+        38
+      ],
+      "channels": 9,
+      "kick": 4.2,
+      "post": "color",
+      "body": "gate",
+      "releaseBodies": [
+        [
+          0,
+          "gate"
+        ]
+      ],
+      "layout": "88624b2202df0e0ce647c043b431de0d0202de6454d12d77ea29ad4dbc5e95d6",
+      "cadence": "9558772c03fa964bfb0cf991d39a89a544220ef1c2a41a626fa7f180cde765c6"
+    },
+    {
+      "id": "matron.intro",
+      "owner": "matron",
+      "windows": [
+        4,
+        2,
+        40
+      ],
+      "channels": 10,
+      "kick": 3.6,
+      "post": "color",
+      "body": "crown",
+      "releaseBodies": [
+        [
+          0,
+          "crown"
+        ]
+      ],
+      "layout": "c08b787589c4fc8754bc0f830f305372b9b05d6ffa590409748be17728242fc4",
+      "cadence": "af5562b80015c862c7d617ff65d5948e88560bba3ec7e351244a9a6887996481"
+    },
+    {
+      "id": "matron.transition",
+      "owner": "matron",
+      "windows": [
+        4,
+        2,
+        34
+      ],
+      "channels": 10,
+      "kick": 5.4,
+      "post": "color",
+      "body": "crown",
+      "releaseBodies": [
+        [
+          0,
+          "crown"
+        ],
+        [
+          5,
+          "wardBreak"
+        ]
+      ],
+      "layout": "6847fd5bb209fb35bf719b2f1d5c4b7f8aeb20c8277c4b47e0ad6777262aac37",
+      "cadence": "0e840685ef44541b4cb3c00be03e1a29a951c3faacba5e0bc11b014484631440"
+    },
+    {
+      "id": "matron.frenzy",
+      "owner": "matron",
+      "windows": [
+        3,
+        2,
+        32
+      ],
+      "channels": 10,
+      "kick": 5.65,
+      "post": "color",
+      "body": "shear",
+      "releaseBodies": [
+        [
+          0,
+          "shear"
+        ],
+        [
+          4,
+          "shear"
+        ],
+        [
+          11,
+          "wardBreak"
+        ]
+      ],
+      "layout": "be09e42ee950245ef10fe8c17ddab9f538c2ca3bbc5b179a66841698e0254dca",
+      "cadence": "bf8b7be2b17d6a205dbda1b93820fd3b3f083c8a351b6e4da55f3ac2cb8773d5"
+    },
+    {
+      "id": "matron.sac",
+      "owner": "matron",
+      "windows": [
+        3,
+        2,
+        21
+      ],
+      "channels": 9,
+      "kick": 2.4,
+      "post": "color",
+      "body": "rupture",
+      "releaseBodies": [
+        [
+          0,
+          "rupture"
+        ],
+        [
+          3,
+          "pool"
+        ]
+      ],
+      "layout": "9f58187abca472359b7d5d8b7cd37cdec81cfdf57b3172487d055fe408d6320b",
+      "cadence": "7b4004c8bc50729943f1bb3f0973fab690030f52bbc33548178f60fab81da6ef"
+    },
+    {
+      "id": "matron.crush",
+      "owner": "matron",
+      "windows": [
+        2,
+        2,
+        26
+      ],
+      "channels": 9,
+      "kick": 4.5,
+      "post": "color",
+      "body": "wardBreak",
+      "releaseBodies": [
+        [
+          0,
+          "wardBreak"
+        ],
+        [
+          5,
+          "shear"
+        ]
+      ],
+      "layout": "3081e4d95724e50fe1be318cd81ffa3a556d8fec3455d00e3d2fb6d12c1acd8c",
+      "cadence": "cf0b2a789538d1f1366551cf68c97d1e70ace49ef2ef7362c39cc289e0b4f711"
+    },
+    {
+      "id": "matron.fan",
+      "owner": "matron",
+      "windows": [
+        3,
+        2,
+        16
+      ],
+      "channels": 9,
+      "kick": 1.2,
+      "post": "color",
+      "body": "pool",
+      "releaseBodies": [
+        [
+          0,
+          "pool"
+        ]
+      ],
+      "layout": "0748ae3d74f4bfcf73bcca3aadf30f15549b401097dbdf5d003b5671629b7b88",
+      "cadence": "6ccbaf47d8abdb9c3e6f671dd0f8d4f9efacf2cd832d0aad105f9cb3fe7bb8bd"
+    },
+    {
+      "id": "matron.rush",
+      "owner": "matron",
+      "windows": [
+        3,
+        2,
+        25
+      ],
+      "channels": 9,
+      "kick": 4.1,
+      "post": "radial",
+      "body": "wake",
+      "releaseBodies": [
+        [
+          0,
+          "wake"
+        ]
+      ],
+      "layout": "a9513a83d2e808cf2afa855d3d4d4920c5923bae79b471246ba987a4c738660a",
+      "cadence": "4b36bbc701701ea3fd57f29db8db3098e279c852705ee16704208a9619ad5ac1"
+    },
+    {
+      "id": "matron.web",
+      "owner": "matron",
+      "windows": [
+        3,
+        2,
+        18
+      ],
+      "channels": 9,
+      "kick": 0.95,
+      "post": "radial",
+      "body": "orb",
+      "releaseBodies": [
+        [
+          0,
+          "thrust"
+        ]
+      ],
+      "layout": "b0ce3a4167db00912a73918de6b58473c1defb3e8e944390164e8c65504cebbc",
+      "cadence": "554983512a73b262dd0a157cd741d237b78d215d204c4d0538569a6d96d30fed"
+    },
+    {
+      "id": "matron.snare",
+      "owner": "matron",
+      "windows": [
+        2,
+        2,
+        20
+      ],
+      "channels": 9,
+      "kick": 2.2,
+      "post": "color",
+      "body": "seal",
+      "releaseBodies": [
+        [
+          0,
+          "seal"
+        ]
+      ],
+      "layout": "7198e8a0da7a88f36ecd51e58db62e3a1754aa268f066b879cf19cc039f6a1dc",
+      "cadence": "9004290a1605ebc79945ece2570a89df24a6355ad0c3797a11fcd15976b09713"
+    },
+    {
+      "id": "matron.egg",
+      "owner": "matron",
+      "windows": [
+        3,
+        2,
+        26
+      ],
+      "channels": 8,
+      "kick": 0.8,
+      "post": "color",
+      "body": "orb",
+      "releaseBodies": [
+        [
+          0,
+          "orb"
+        ]
+      ],
+      "layout": "938701e0911a894870fdbda7c7b3a61eb0d6621de5c94090bd59d67d68672de0",
+      "cadence": "4bb5ab96aea618b7e2fb7d47520db77ef02281878d85c7b86edbede5644d9433"
+    },
+    {
+      "id": "matron.hatch",
+      "owner": "matron",
+      "windows": [
+        3,
+        2,
+        21
+      ],
+      "channels": 10,
+      "kick": 2.3,
+      "post": "color",
+      "body": "gate",
+      "releaseBodies": [
+        [
+          0,
+          "wardBreak"
+        ]
+      ],
+      "layout": "3b757437af52cd7ddfb161655d0a401b5ccb3cfe3252010819218aa0e13a677c",
+      "cadence": "adb3ae70848f5fbd91b1bd2a71ea4e09c8ea2a5cfabce4ee39fc78458a679b62"
+    },
+    {
+      "id": "matron.cyst",
+      "owner": "matron",
+      "windows": [
+        3,
+        2,
+        34
+      ],
+      "channels": 11,
+      "kick": 5.6,
+      "post": "color",
+      "body": "sparkNova",
+      "releaseBodies": [
+        [
+          0,
+          "sparkNova"
+        ]
+      ],
+      "layout": "d1740578b77946113a151076d99c9c5545d5e10e7f92c56911d0e2ca262c54f0",
+      "cadence": "cd8482e1b6a4734d520986ea23141b05f6777c82aa7d868746383805d1185caa"
+    },
+    {
+      "id": "matron.fall",
+      "owner": "matron",
+      "windows": [
+        2,
+        2,
+        23
+      ],
+      "channels": 8,
+      "kick": 2,
+      "post": "color",
+      "body": "cinder",
+      "releaseBodies": [
+        [
+          0,
+          "cinder"
+        ],
+        [
+          5,
+          "pool"
+        ]
+      ],
+      "layout": "c1fc3f8e16e7daa904ac0f9626e24d8fedfdee11226a38a409012216d74b3d22",
+      "cadence": "42a51c049150ba75dd7e6d71aaa1a30e23d2521b8e2666ee73c7c9007bac479d"
+    },
+    {
+      "id": "matron.surface",
+      "owner": "matron",
+      "windows": [
+        3,
+        2,
+        30
+      ],
+      "channels": 10,
+      "kick": 4.6,
+      "post": "color",
+      "body": "rupture",
+      "releaseBodies": [
+        [
+          0,
+          "rupture"
+        ]
+      ],
+      "layout": "57e4ffa679eaa0397d78747ec2903f073e39008d68f5bb0200a0f0423efda75c",
+      "cadence": "26af58368126f9654cd56478ef64a7eb0d96506fa1d3db8a101ee5f2e4feefba"
+    },
+    {
+      "id": "matron.stagger",
+      "owner": "matron",
+      "windows": [
+        2,
+        2,
+        23
+      ],
+      "channels": 8,
+      "kick": 3.1,
+      "post": "color",
+      "body": "wardBreak",
+      "releaseBodies": [
+        [
+          0,
+          "wardBreak"
+        ]
+      ],
+      "layout": "924c2b7352cef8a79e6fd4ec88945145328e54d9d460bfad75a632451adc4b54",
+      "cadence": "0b140359b788ef3aa3afc7b50b0597ba5affec956b886ab579cd8c8be15a5334"
+    },
+    {
+      "id": "regent.slam",
+      "owner": "regent",
+      "windows": [
+        4,
+        2,
+        32
+      ],
+      "channels": 10,
+      "kick": 6.4,
+      "post": "color",
+      "body": "ruptureFront",
+      "releaseBodies": [
+        [
+          0,
+          "ruptureFront"
+        ]
+      ],
+      "layout": "75fc286e51d178da55f7eb5c5e4d1e947bf1d034fb77eda5a9eaecacf89f03df",
+      "cadence": "9527966e7bde25c9555447c57b3addabf7994618ee0d640cfed701d06c08c753"
+    },
+    {
+      "id": "regent.swipe",
+      "owner": "regent",
+      "windows": [
+        3,
+        2,
+        19
+      ],
+      "channels": 8,
+      "kick": 2.9,
+      "post": "radial",
+      "body": "shear",
+      "releaseBodies": [
+        [
+          0,
+          "shear"
+        ]
+      ],
+      "layout": "a4e9a386fc07efab166077975fdf05042b3abdf59048d62f16961db5f9c59089",
+      "cadence": "c73c1418abef88a3f759e5768997cb943bf170e93d2e2d8999012c64f367ee16"
+    },
+    {
+      "id": "regent.draft",
+      "owner": "regent",
+      "windows": [
+        4,
+        2,
+        25
+      ],
+      "channels": 8,
+      "kick": 2.8,
+      "post": "radial",
+      "body": "downburst",
+      "releaseBodies": [
+        [
+          0,
+          "downburst"
+        ]
+      ],
+      "layout": "690ceaa15847bb27bc9be656161ac38273f15bc96c504edbefc9845c67775e39",
+      "cadence": "5f87bee5d48f00652eedf5f195a3bccabcf426be6f86dca11327550e833c956d"
+    },
+    {
+      "id": "regent.roar",
+      "owner": "regent",
+      "windows": [
+        4,
+        2,
+        23
+      ],
+      "channels": 11,
+      "kick": 4.7,
+      "post": "radial",
+      "body": "ruptureFront",
+      "releaseBodies": [
+        [
+          0,
+          "ruptureFront"
+        ]
+      ],
+      "layout": "aa06327e9158451b2fe8a073e7e87d4a70c0d1b9ba56bc3b511bac3e56f4f86c",
+      "cadence": "0ea252df449e77f28510ed073a7f80e4fee4e50aef6b56a5f3bf369b8962259c"
+    },
+    {
+      "id": "regent.portal",
+      "owner": "regent",
+      "windows": [
+        3,
+        2,
+        27
+      ],
+      "channels": 10,
+      "kick": 1.8,
+      "post": "color",
+      "body": "gate",
+      "releaseBodies": [
+        [
+          0,
+          "gate"
+        ]
+      ],
+      "layout": "6443a80252c8cba2c3c43c7a10114222722ddc12867bd2cace29e4d5e7e49ae2",
+      "cadence": "71fb39131a6e1747a2a0aeb62867a31151c82e8dce5da42c70d2f4c7db7303ab"
+    },
+    {
+      "id": "regent.intro",
+      "owner": "regent",
+      "windows": [
+        4,
+        2,
+        37
+      ],
+      "channels": 9,
+      "kick": 3.9,
+      "post": "color",
+      "body": "crown",
+      "releaseBodies": [
+        [
+          0,
+          "crown"
+        ],
+        [
+          9,
+          "downburst"
+        ]
+      ],
+      "layout": "9a067f0f3d852acf2dde555a27c9a8a5cd2ef8788a411cce1460c0874b3666ea",
+      "cadence": "f3e822811c538423584273ffa304e69f16dcebba72901a994ae2f1114bb46d98"
+    },
+    {
+      "id": "regent.transition",
+      "owner": "regent",
+      "windows": [
+        4,
+        2,
+        39
+      ],
+      "channels": 11,
+      "kick": 5.2,
+      "post": "color",
+      "body": "crown",
+      "releaseBodies": [
+        [
+          0,
+          "crown"
+        ],
+        [
+          17,
+          "downburst"
+        ]
+      ],
+      "layout": "c5dc5468831445eef8b1e5ebbb465103888970ea898b7e13b1e21d1b4410f6fa",
+      "cadence": "afae8074a21fb2c278f0e98f4eefa47022638963d1c3f821b7405929d63a4b4c"
+    },
+    {
+      "id": "regent.gale",
+      "owner": "regent",
+      "windows": [
+        4,
+        2,
+        37
+      ],
+      "channels": 11,
+      "kick": 5.95,
+      "post": "radial",
+      "body": "crown",
+      "releaseBodies": [
+        [
+          0,
+          "crown"
+        ],
+        [
+          6,
+          "fan"
+        ]
+      ],
+      "layout": "fd58ff30bc024de7d53db4d0cf1b4de55960482902d28211ee8a2bd9ea94d942",
+      "cadence": "fb6ed330583f2c8e9bdfabc0f0bf846421f5ac287fb6a19bbaaf03204034ee0a"
+    },
+    {
+      "id": "regent.stagger",
+      "owner": "regent",
+      "windows": [
+        2,
+        2,
+        22
+      ],
+      "channels": 9,
+      "kick": 3.2,
+      "post": "color",
+      "body": "wardBreak",
+      "releaseBodies": [
+        [
+          0,
+          "wardBreak"
+        ]
+      ],
+      "layout": "d6104b2488a2c27ecd6f4f0f5120fe408f9b86bef5bf46b7efb66670735e42ad",
+      "cadence": "c1d6eb9a51994713487f1e761b714eada9d178e59800ded348f1672f4c87754d"
+    },
+    {
+      "id": "elite.orb",
+      "owner": "elite",
+      "windows": [
+        4,
+        2,
+        22
+      ],
+      "channels": 9,
+      "kick": 2.05,
+      "post": "radial",
+      "body": "orb",
+      "releaseBodies": [
+        [
+          0,
+          "fan"
+        ]
+      ],
+      "layout": "09feaa5a61ccf5d63dc6c014caa3d04e417f71b10582120d1860ecf11ed82200",
+      "cadence": "e1dda06818a691e61210b98201b403dd79698f7f8d403787c4bd16053ba795c0"
+    },
+    {
+      "id": "elite.trail",
+      "owner": "elite",
+      "windows": [
+        2,
+        2,
+        20
+      ],
+      "channels": 7,
+      "kick": 0.42,
+      "post": "color",
+      "body": "pool",
+      "releaseBodies": [
+        [
+          0,
+          "pool"
+        ]
+      ],
+      "layout": "7c7b91d6d0fadae701471395a70f1becad241779866fea14c17fcaeaef3842da",
+      "cadence": "6274bb675b895f31c6de550987bdc57030661493578802a7369d9be48e8cf750"
+    },
+    {
+      "id": "elite.death",
+      "owner": "elite",
+      "windows": [
+        4,
+        2,
+        31
+      ],
+      "channels": 11,
+      "kick": 5.75,
+      "post": "color",
+      "body": "cinder",
+      "releaseBodies": [
+        [
+          0,
+          "cinder"
+        ],
+        [
+          6,
+          "sparkNova"
+        ]
+      ],
+      "layout": "abfe38f11868618f4ee375eb53ad19f373c49a685e2e8b80eb5bf80ae12e0e07",
+      "cadence": "0140bb559f83ea32de1438830b0643ef3093425d08bb1a6397eb4ad6d956c127"
+    },
+    {
+      "id": "elite.leech",
+      "owner": "elite",
+      "windows": [
+        3,
+        2,
+        26
+      ],
+      "channels": 10,
+      "kick": 1.05,
+      "post": "radial",
+      "body": "siphon",
+      "releaseBodies": [
+        [
+          0,
+          "siphon"
+        ]
+      ],
+      "layout": "1a01232ae42b5d693b42e9c1f8c87ccb1883130968e3035a8bb12a1c2bf76f62",
+      "cadence": "c00067f3ad8d8c059640ebb8c14691a0f6497fbd362e0cceafaaafa4a7446b89"
+    },
+    {
+      "id": "elite.hive",
+      "owner": "elite",
+      "windows": [
+        4,
+        2,
+        28
+      ],
+      "channels": 9,
+      "kick": 2.4,
+      "post": "color",
+      "body": "gate",
+      "releaseBodies": [
+        [
+          0,
+          "gate"
+        ],
+        [
+          9,
+          "seal"
+        ]
+      ],
+      "layout": "ccd6ebe4185a84af08d601f65aa66315cc30eb5423f506b690c236ce2e7745d9",
+      "cadence": "ee49a570d13c6987eae837cd953ce01476ba089a055e57eab74885e2bb4b215d"
+    },
+    {
+      "id": "elite.plate",
+      "owner": "elite",
+      "windows": [
+        2,
+        2,
+        19
+      ],
+      "channels": 11,
+      "kick": 3.3,
+      "post": "color",
+      "body": "wardBreak",
+      "releaseBodies": [
+        [
+          0,
+          "wardBreak"
+        ]
+      ],
+      "layout": "a54424cb8ab65dcf0c314f715c8a7ceabb2191aeb43f80fa9507479da4d667d9",
+      "cadence": "1f752de03c05d8d66efa19796f3cc7c44b90d609370daf521b6da218fbe81528"
+    },
+    {
+      "id": "elite.blink",
+      "owner": "elite",
+      "windows": [
+        2,
+        2,
+        16
+      ],
+      "channels": 8,
+      "kick": 1.35,
+      "post": "radial",
+      "body": "wardBreak",
+      "releaseBodies": [
+        [
+          0,
+          "wardBreak"
+        ],
+        [
+          5,
+          "seal"
+        ]
+      ],
+      "layout": "5853852ec2a0eb8e4330b703214a9d67fb4283d20c178367ff7d60699eacecc5",
+      "cadence": "c629a73ec405540e71b0a1dcc727f24849b9e977e98ba7427cf3cde520328107"
+    },
+    {
+      "id": "lurker.direct",
+      "owner": "lurker",
+      "windows": [
+        3,
+        2,
+        17
+      ],
+      "channels": 8,
+      "kick": 2.05,
+      "post": "color",
+      "body": "shear",
+      "releaseBodies": [
+        [
+          0,
+          "shear"
+        ],
+        [
+          4,
+          "thrust"
+        ]
+      ],
+      "layout": "43caf800a0fbb6550de95b2dc79c3420a7f36f22caa75519f6b8698b5e751798",
+      "cadence": "b595ed90392cf510832eb2bfb9256994ebb970fba7ff16ab120ba4320f2fc772"
+    },
+    {
+      "id": "lurker.ambush",
+      "owner": "lurker",
+      "windows": [
+        2,
+        2,
+        20
+      ],
+      "channels": 9,
+      "kick": 4.25,
+      "post": "radial",
+      "body": "thrust",
+      "releaseBodies": [
+        [
+          0,
+          "thrust"
+        ]
+      ],
+      "layout": "f457da96d12c1c7e59caa948ff51cc8ad2247902d2f22aa3bb4df8aafe8f9898",
+      "cadence": "ea97de52851b687ae29bb4e8fb867718907ec4e5e0e622b612e2f01fb94017eb"
+    },
+    {
+      "id": "lurker.escape",
+      "owner": "lurker",
+      "windows": [
+        4,
+        2,
+        27
+      ],
+      "channels": 8,
+      "kick": 2.25,
+      "post": "color",
+      "body": "gate",
+      "releaseBodies": [
+        [
+          0,
+          "gate"
+        ],
+        [
+          8,
+          "sparkNova"
+        ]
+      ],
+      "layout": "5c42a4b602060c9d6c3ba604d9d3b7f12853db31ee6e01c9a34258c205de25e1",
+      "cadence": "c807cb1b82c378ad8bd7a627ca8a8d6f4b2f4060838f2e0e6e8b9e5a3bb5b88e"
+    },
+    {
+      "id": "lurker.crowd",
+      "owner": "lurker",
+      "windows": [
+        4,
+        2,
+        26
+      ],
+      "channels": 9,
+      "kick": 1.65,
+      "post": "color",
+      "body": "crown",
+      "releaseBodies": [
+        [
+          0,
+          "crown"
+        ]
+      ],
+      "layout": "4917ba51fea73aa86c4711356484625a2bde680fa534f182f696948aa8301764",
+      "cadence": "dd49bd950c912e012833f6245b928a0d398b7fdd209176f93edb3a117486e490"
+    },
+    {
+      "id": "lurker.rifle",
+      "owner": "lurker",
+      "windows": [
+        2,
+        2,
+        13
+      ],
+      "channels": 8,
+      "kick": 0.8,
+      "post": "radial",
+      "body": "bolt",
+      "releaseBodies": [
+        [
+          0,
+          "bolt"
+        ]
+      ],
+      "layout": "42d00b7bf7c34eb47c3388db0be8400b7e0218fe1fa9db34fab43afe78a6b9c3",
+      "cadence": "827eabe5b40564d15b50771b1f8a803993a7a2e50a710a2feb369acd921eb608"
+    },
+    {
+      "id": "lurker.heelprint",
+      "owner": "lurker",
+      "windows": [
+        3,
+        2,
+        24
+      ],
+      "channels": 8,
+      "kick": 2.95,
+      "post": "color",
+      "body": "seal",
+      "releaseBodies": [
+        [
+          0,
+          "seal"
+        ]
+      ],
+      "layout": "8704226ab630389bf1008560ecd0104df0c1e933604cb76b910b9b00b5531c4d",
+      "cadence": "cafd205592a59ff618aee7785952ebb2b8f666e77ffb3a54d798bd9ccf214698"
+    },
+    {
+      "id": "lurker.assimilate",
+      "owner": "lurker",
+      "windows": [
+        4,
+        2,
+        30
+      ],
+      "channels": 9,
+      "kick": 1.7,
+      "post": "radial",
+      "body": "chain",
+      "releaseBodies": [
+        [
+          0,
+          "chain"
+        ],
+        [
+          8,
+          "crown"
+        ]
+      ],
+      "layout": "c8f1e94050eaafc98c248f27136ff47f7ad6936d185adb939ae94a2a005a3dbd",
+      "cadence": "e2cf6d6741e7e34791fbbe0caef958134b4c1e12f2d8f2f1ad86ff651ae6907c"
+    }
+  ]
+}

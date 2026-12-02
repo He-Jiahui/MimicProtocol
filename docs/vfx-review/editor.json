@@ -1,0 +1,8138 @@
+{
+  "browser": "Chrome/159.0.8154.33",
+  "method": "Headless Chrome WebGPU; submitted Scene.build after real editor input; 30/120 Hz are imposed callback clocks, not display measurements.",
+  "sweep": [
+    {
+      "id": "seamThrust",
+      "pictures": [
+        {
+          "frame": 4,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 2
+        },
+        {
+          "frame": 5,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0.2199999988079071,
+          "body": "thrust",
+          "trail": 0,
+          "dust": 0,
+          "channels": 6
+        },
+        {
+          "frame": 7,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 1.9,
+          "negative": 0,
+          "radial": 0.2199999988079071,
+          "body": "thrust",
+          "trail": 1,
+          "dust": 0,
+          "channels": 5
+        },
+        {
+          "frame": 8,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 1.2059991959865355,
+          "negative": 0,
+          "radial": 0.027499999850988388,
+          "body": "thrust",
+          "trail": 1,
+          "dust": 0,
+          "channels": 5
+        },
+        {
+          "frame": 16,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.03177564367809382,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 1,
+          "channels": 2
+        },
+        {
+          "frame": 25,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "fuseTack",
+      "pictures": [
+        {
+          "frame": 11,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 12,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0.11999999731779099,
+          "body": "seal",
+          "trail": 0,
+          "dust": 0,
+          "channels": 6
+        },
+        {
+          "frame": 14,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 1.4,
+          "negative": 0,
+          "radial": 0.11999999731779099,
+          "body": "seal",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 15,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.8886309865163946,
+          "negative": 0,
+          "radial": 0.014999999664723873,
+          "body": "seal",
+          "trail": 1,
+          "dust": 0,
+          "channels": 5
+        },
+        {
+          "frame": 23,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.0234136321838585,
+          "negative": 0,
+          "radial": 0,
+          "body": "seal",
+          "trail": 1,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 40,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "slipStep",
+      "pictures": [
+        {
+          "frame": 3,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 2
+        },
+        {
+          "frame": 4,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0.09000000357627869,
+          "body": "wake",
+          "trail": 0,
+          "dust": 0,
+          "channels": 6
+        },
+        {
+          "frame": 6,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.85,
+          "negative": 0,
+          "radial": 0.09000000357627869,
+          "body": "wake",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 7,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.5395259560992396,
+          "negative": 0,
+          "radial": 0.011250000447034836,
+          "body": "wake",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 15,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.014215419540199892,
+          "negative": 0,
+          "radial": 0,
+          "body": "thrust",
+          "trail": 1,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 25,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "patternDouble",
+      "pictures": [
+        {
+          "frame": 22,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 23,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 1,
+          "radial": 0.6800000071525574,
+          "body": "gate",
+          "trail": 0,
+          "dust": 0,
+          "channels": 7
+        },
+        {
+          "frame": 26,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 4.6,
+          "negative": 0,
+          "radial": 0.6800000071525574,
+          "body": "gate",
+          "trail": 1,
+          "dust": 0,
+          "channels": 5
+        },
+        {
+          "frame": 27,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 2.9197875271252967,
+          "negative": 0,
+          "radial": 0.3481599986553192,
+          "body": "gate",
+          "trail": 1,
+          "dust": 0,
+          "channels": 5
+        },
+        {
+          "frame": 35,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.07693050574696425,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 1,
+          "dust": 0,
+          "channels": 2
+        },
+        {
+          "frame": 69,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "tracerIndex",
+      "pictures": [
+        {
+          "frame": 3,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 1
+        },
+        {
+          "frame": 4,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0.18000000715255737,
+          "body": "bolt",
+          "trail": 0,
+          "dust": 0,
+          "channels": 6
+        },
+        {
+          "frame": 6,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.95,
+          "negative": 0,
+          "radial": 0.18000000715255737,
+          "body": "bolt",
+          "trail": 1,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 7,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.6029995979932677,
+          "negative": 0,
+          "radial": 0.02250000089406967,
+          "body": "bolt",
+          "trail": 1,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 15,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.01588782183904691,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 1,
+          "channels": 2
+        },
+        {
+          "frame": 22,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "offsetBreak",
+      "pictures": [
+        {
+          "frame": 16,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 17,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0.6100000143051147,
+          "body": "rupture",
+          "trail": 0,
+          "dust": 0,
+          "channels": 6
+        },
+        {
+          "frame": 19,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 3.6,
+          "negative": 0,
+          "radial": 0.6100000143051147,
+          "body": "rupture",
+          "trail": 0,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 20,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 2.285051108185015,
+          "negative": 0,
+          "radial": 0.25734373927116394,
+          "body": "rupture",
+          "trail": 0,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 28,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.06020648275849361,
+          "negative": 0,
+          "radial": 0,
+          "body": "sparkNova",
+          "trail": 1,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 49,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "chainStep",
+      "pictures": [
+        {
+          "frame": 5,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 2
+        },
+        {
+          "frame": 6,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0.1899999976158142,
+          "body": "chain",
+          "trail": 0,
+          "dust": 0,
+          "channels": 6
+        },
+        {
+          "frame": 8,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 1.55,
+          "negative": 0,
+          "radial": 0.1899999976158142,
+          "body": "chain",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 9,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.9838414493574369,
+          "negative": 0,
+          "radial": 0.056296296417713165,
+          "body": "chain",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 17,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.025922235632129143,
+          "negative": 0,
+          "radial": 0,
+          "body": "chain",
+          "trail": 1,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 31,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "datumStake",
+      "pictures": [
+        {
+          "frame": 19,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 20,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 1,
+          "radial": 0.5400000214576721,
+          "body": "seal",
+          "trail": 0,
+          "dust": 0,
+          "channels": 7
+        },
+        {
+          "frame": 23,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 4.5,
+          "negative": 0,
+          "radial": 0.5400000214576721,
+          "body": "seal",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 24,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 2.8563138852312684,
+          "negative": 0,
+          "radial": 0.2278124988079071,
+          "body": "seal",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 32,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.07525810344811656,
+          "negative": 0,
+          "radial": 0,
+          "body": "seal",
+          "trail": 1,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 65,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "burstRifle",
+      "pictures": [
+        {
+          "frame": 2,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 3,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0.1599999964237213,
+          "body": "salvo",
+          "trail": 0,
+          "dust": 0,
+          "channels": 5
+        },
+        {
+          "frame": 5,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 1.55,
+          "negative": 0,
+          "radial": 0.1599999964237213,
+          "body": "bolt",
+          "trail": 1,
+          "dust": 0,
+          "channels": 5
+        },
+        {
+          "frame": 6,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.9838414493574369,
+          "negative": 0,
+          "radial": 0.019999999552965164,
+          "body": "bolt",
+          "trail": 1,
+          "dust": 0,
+          "channels": 5
+        },
+        {
+          "frame": 14,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.025922235632129143,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 1,
+          "channels": 2
+        },
+        {
+          "frame": 21,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "piercingLine",
+      "pictures": [
+        {
+          "frame": 23,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 24,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0.8500000238418579,
+          "body": "laser",
+          "trail": 0,
+          "dust": 0,
+          "channels": 7
+        },
+        {
+          "frame": 26,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 4.2,
+          "negative": 0,
+          "radial": 0.8500000238418579,
+          "body": "laser",
+          "trail": 1,
+          "dust": 0,
+          "channels": 5
+        },
+        {
+          "frame": 27,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 2.665892959549184,
+          "negative": 0,
+          "radial": 0.5352769494056702,
+          "body": "laser",
+          "trail": 1,
+          "dust": 0,
+          "channels": 6
+        },
+        {
+          "frame": 35,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.07024089655157617,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 1,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 63,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "tacticalRoll",
+      "pictures": [
+        {
+          "frame": 4,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 2
+        },
+        {
+          "frame": 5,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0.08500000089406967,
+          "body": "wake",
+          "trail": 0,
+          "dust": 0,
+          "channels": 6
+        },
+        {
+          "frame": 7,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.8,
+          "negative": 0,
+          "radial": 0.08500000089406967,
+          "body": "wake",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 8,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.5077891351522255,
+          "negative": 0,
+          "radial": 0.010625000111758709,
+          "body": "wake",
+          "trail": 1,
+          "dust": 0,
+          "channels": 5
+        },
+        {
+          "frame": 16,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.013379218390776382,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 1,
+          "dust": 1,
+          "channels": 5
+        },
+        {
+          "frame": 27,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "barrage",
+      "pictures": [
+        {
+          "frame": 15,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 16,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 1,
+          "radial": 0.7300000190734863,
+          "body": "salvo",
+          "trail": 0,
+          "dust": 0,
+          "channels": 8
+        },
+        {
+          "frame": 19,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 5.3,
+          "negative": 0,
+          "radial": 0.7300000190734863,
+          "body": "salvo",
+          "trail": 0,
+          "dust": 0,
+          "channels": 6
+        },
+        {
+          "frame": 20,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 3.364103020383494,
+          "negative": 0,
+          "radial": 0.30796873569488525,
+          "body": "salvo",
+          "trail": 0,
+          "dust": 0,
+          "channels": 6
+        },
+        {
+          "frame": 28,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.08863732183889361,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 1,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 62,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "threeStrike",
+      "pictures": [
+        {
+          "frame": 3,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 2
+        },
+        {
+          "frame": 4,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0.18000000715255737,
+          "body": "shear",
+          "trail": 0,
+          "dust": 0,
+          "channels": 6
+        },
+        {
+          "frame": 6,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 1.65,
+          "negative": 0,
+          "radial": 0.18000000715255737,
+          "body": "shear",
+          "trail": 1,
+          "dust": 0,
+          "channels": 5
+        },
+        {
+          "frame": 7,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 1.047315091251465,
+          "negative": 0,
+          "radial": 0.02250000089406967,
+          "body": "shear",
+          "trail": 1,
+          "dust": 0,
+          "channels": 5
+        },
+        {
+          "frame": 15,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.027594637930976162,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 1,
+          "channels": 2
+        },
+        {
+          "frame": 21,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "threeStrike.finisher",
+      "pictures": [
+        {
+          "frame": 9,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 2
+        },
+        {
+          "frame": 10,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 1,
+          "radial": 0.8799999952316284,
+          "body": "shear",
+          "trail": 0,
+          "dust": 0,
+          "channels": 8
+        },
+        {
+          "frame": 13,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 6,
+          "negative": 0,
+          "radial": 0.8799999952316284,
+          "body": "shear",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 14,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 3.8084185136416915,
+          "negative": 0,
+          "radial": 0.4505600035190582,
+          "body": "shear",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 22,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.10034413793082209,
+          "negative": 0,
+          "radial": 0,
+          "body": "wardBreak",
+          "trail": 1,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 44,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "latchcut",
+      "pictures": [
+        {
+          "frame": 7,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 2
+        },
+        {
+          "frame": 8,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0.44999998807907104,
+          "body": "thrust",
+          "trail": 0,
+          "dust": 0,
+          "channels": 6
+        },
+        {
+          "frame": 10,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 2.65,
+          "negative": 0,
+          "radial": 0.44999998807907104,
+          "body": "thrust",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 11,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 1.682051510191747,
+          "negative": 0,
+          "radial": 0.18984374403953552,
+          "body": "thrust",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 19,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.044318660919446806,
+          "negative": 0,
+          "radial": 0,
+          "body": "shear",
+          "trail": 1,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 35,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "lunge",
+      "pictures": [
+        {
+          "frame": 2,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 3,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0.38999998569488525,
+          "body": "wake",
+          "trail": 0,
+          "dust": 0,
+          "channels": 6
+        },
+        {
+          "frame": 5,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 2.15,
+          "negative": 0,
+          "radial": 0.38999998569488525,
+          "body": "thrust",
+          "trail": 1,
+          "dust": 0,
+          "channels": 5
+        },
+        {
+          "frame": 6,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 1.364683300721606,
+          "negative": 0,
+          "radial": 0.11555555462837219,
+          "body": "thrust",
+          "trail": 1,
+          "dust": 0,
+          "channels": 5
+        },
+        {
+          "frame": 14,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.035956649425211484,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 1,
+          "dust": 1,
+          "channels": 3
+        },
+        {
+          "frame": 23,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "shearwake",
+      "pictures": [
+        {
+          "frame": 18,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 19,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 1,
+          "radial": 0.800000011920929,
+          "body": "storm",
+          "trail": 0,
+          "dust": 0,
+          "channels": 8
+        },
+        {
+          "frame": 22,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 5.6,
+          "negative": 0,
+          "radial": 0.800000011920929,
+          "body": "storm",
+          "trail": 1,
+          "dust": 0,
+          "channels": 5
+        },
+        {
+          "frame": 23,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 3.5545239460655784,
+          "negative": 0,
+          "radial": 0.46296295523643494,
+          "body": "storm",
+          "trail": 1,
+          "dust": 0,
+          "channels": 5
+        },
+        {
+          "frame": 31,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.093654528735434,
+          "negative": 0,
+          "radial": 0,
+          "body": "storm",
+          "trail": 1,
+          "dust": 0,
+          "channels": 5
+        },
+        {
+          "frame": 67,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "markerGrenade",
+      "pictures": [
+        {
+          "frame": 7,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 8,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0.23999999463558197,
+          "body": "cinder",
+          "trail": 0,
+          "dust": 0,
+          "channels": 5
+        },
+        {
+          "frame": 10,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 1.8,
+          "negative": 0,
+          "radial": 0.23999999463558197,
+          "body": "cinder",
+          "trail": 0,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 11,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 1.1425255540925074,
+          "negative": 0,
+          "radial": 0.07111111283302307,
+          "body": "cinder",
+          "trail": 1,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 19,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.030103241379246803,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 1,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 34,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "deploySentry",
+      "pictures": [
+        {
+          "frame": 10,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 2
+        },
+        {
+          "frame": 11,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0.11999999731779099,
+          "body": "seal",
+          "trail": 0,
+          "dust": 0,
+          "channels": 5
+        },
+        {
+          "frame": 13,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 1.5,
+          "negative": 0,
+          "radial": 0.11999999731779099,
+          "body": "seal",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 14,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.9521046284104229,
+          "negative": 0,
+          "radial": 0.014999999664723873,
+          "body": "seal",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 22,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.02508603448270552,
+          "negative": 0,
+          "radial": 0,
+          "body": "crown",
+          "trail": 1,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 42,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "tacticalHop",
+      "pictures": [
+        {
+          "frame": 6,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 2
+        },
+        {
+          "frame": 7,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0.10000000149011612,
+          "body": "wardBreak",
+          "trail": 0,
+          "dust": 0,
+          "channels": 6
+        },
+        {
+          "frame": 9,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.95,
+          "negative": 0,
+          "radial": 0.10000000149011612,
+          "body": "wardBreak",
+          "trail": 0,
+          "dust": 0,
+          "channels": 5
+        },
+        {
+          "frame": 10,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.6029995979932677,
+          "negative": 0,
+          "radial": 0.012500000186264515,
+          "body": "wardBreak",
+          "trail": 1,
+          "dust": 0,
+          "channels": 6
+        },
+        {
+          "frame": 18,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.01588782183904691,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 1,
+          "channels": 3
+        },
+        {
+          "frame": 29,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "switchyardFlight",
+      "pictures": [
+        {
+          "frame": 20,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 21,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 1,
+          "radial": 0.949999988079071,
+          "body": "airstrike",
+          "trail": 0,
+          "dust": 0,
+          "channels": 8
+        },
+        {
+          "frame": 24,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 5.85,
+          "negative": 0,
+          "radial": 0.949999988079071,
+          "body": "airstrike",
+          "trail": 0,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 25,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 3.713208050800649,
+          "negative": 0,
+          "radial": 0.6672153472900391,
+          "body": "airstrike",
+          "trail": 0,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 33,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.09783553448255233,
+          "negative": 0,
+          "radial": 0,
+          "body": "downburst",
+          "trail": 1,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 72,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "toxicSpit",
+      "pictures": [
+        {
+          "frame": 4,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 5,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0.10499999672174454,
+          "body": "orb",
+          "trail": 0,
+          "dust": 0,
+          "channels": 5
+        },
+        {
+          "frame": 7,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 1,
+          "negative": 0,
+          "radial": 0.10499999672174454,
+          "body": "orb",
+          "trail": 0,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 8,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.6347364189402819,
+          "negative": 0,
+          "radial": 0.013124999590218067,
+          "body": "orb",
+          "trail": 1,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 16,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.01672402298847042,
+          "negative": 0,
+          "radial": 0,
+          "body": "pool",
+          "trail": 0,
+          "dust": 1,
+          "channels": 3
+        },
+        {
+          "frame": 26,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "witherCloud",
+      "pictures": [
+        {
+          "frame": 13,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 2
+        },
+        {
+          "frame": 14,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0.1599999964237213,
+          "body": "pool",
+          "trail": 0,
+          "dust": 0,
+          "channels": 6
+        },
+        {
+          "frame": 16,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 1.85,
+          "negative": 0,
+          "radial": 0.1599999964237213,
+          "body": "pool",
+          "trail": 1,
+          "dust": 0,
+          "channels": 5
+        },
+        {
+          "frame": 17,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 1.1742623750395216,
+          "negative": 0,
+          "radial": 0.06750000268220901,
+          "body": "pool",
+          "trail": 1,
+          "dust": 0,
+          "channels": 5
+        },
+        {
+          "frame": 25,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.030939442528670202,
+          "negative": 0,
+          "radial": 0,
+          "body": "pool",
+          "trail": 1,
+          "dust": 1,
+          "channels": 6
+        },
+        {
+          "frame": 56,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "acidSlide",
+      "pictures": [
+        {
+          "frame": 4,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 2
+        },
+        {
+          "frame": 5,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0.15000000596046448,
+          "body": "wake",
+          "trail": 0,
+          "dust": 0,
+          "channels": 6
+        },
+        {
+          "frame": 7,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 1.2,
+          "negative": 0,
+          "radial": 0.15000000596046448,
+          "body": "wake",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 8,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.7616837027283383,
+          "negative": 0,
+          "radial": 0.04444444552063942,
+          "body": "wake",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 16,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.02006882758616446,
+          "negative": 0,
+          "radial": 0,
+          "body": "pool",
+          "trail": 1,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 36,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "plagueBurst",
+      "pictures": [
+        {
+          "frame": 17,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 18,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 1,
+          "radial": 0.6700000166893005,
+          "body": "infection",
+          "trail": 0,
+          "dust": 0,
+          "channels": 7
+        },
+        {
+          "frame": 21,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 4.9,
+          "negative": 0,
+          "radial": 0.6700000166893005,
+          "body": "infection",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 22,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 3.1102084528073815,
+          "negative": 0,
+          "radial": 0.38773149251937866,
+          "body": "infection",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 30,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.08194771264350464,
+          "negative": 0,
+          "radial": 0,
+          "body": "infection",
+          "trail": 1,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 67,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "walker.slash",
+      "pictures": [
+        {
+          "frame": 2,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 1
+        },
+        {
+          "frame": 3,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": "shear",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 5,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 1.3,
+          "negative": 0,
+          "radial": 0,
+          "body": "shear",
+          "trail": 0,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 6,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.8714160598463312,
+          "negative": 0,
+          "radial": 0,
+          "body": "shear",
+          "trail": 0,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 14,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.0355208391814803,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 1,
+          "channels": 2
+        },
+        {
+          "frame": 19,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "mite.pounce",
+      "pictures": [
+        {
+          "frame": 1,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 1
+        },
+        {
+          "frame": 2,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0.14000000059604645,
+          "body": "thrust",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 4,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 1.2,
+          "negative": 0,
+          "radial": 0.14000000059604645,
+          "body": "thrust",
+          "trail": 1,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 5,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.8043840552427672,
+          "negative": 0,
+          "radial": 0.017500000074505806,
+          "body": "thrust",
+          "trail": 1,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 13,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.03278846693675108,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 1,
+          "channels": 2
+        },
+        {
+          "frame": 17,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "spitter.spit",
+      "pictures": [
+        {
+          "frame": 3,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 2
+        },
+        {
+          "frame": 4,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0.09000000357627869,
+          "body": "orb",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 6,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.85,
+          "negative": 0,
+          "radial": 0.09000000357627869,
+          "body": "orb",
+          "trail": 0,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 7,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.5697720391302934,
+          "negative": 0,
+          "radial": 0.011250000447034836,
+          "body": "orb",
+          "trail": 0,
+          "dust": 1,
+          "channels": 4
+        },
+        {
+          "frame": 15,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.0232251640801987,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 1,
+          "channels": 2
+        },
+        {
+          "frame": 22,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "spitter.pool",
+      "pictures": [
+        {
+          "frame": 1,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 2
+        },
+        {
+          "frame": 2,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": "pool",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 4,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.8,
+          "negative": 0,
+          "radial": 0,
+          "body": "pool",
+          "trail": 0,
+          "dust": 0,
+          "channels": 2
+        },
+        {
+          "frame": 5,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.5362560368285114,
+          "negative": 0,
+          "radial": 0,
+          "body": "pool",
+          "trail": 0,
+          "dust": 0,
+          "channels": 2
+        },
+        {
+          "frame": 13,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.02185897795783398,
+          "negative": 0,
+          "radial": 0,
+          "body": "pool",
+          "trail": 0,
+          "dust": 1,
+          "channels": 3
+        },
+        {
+          "frame": 28,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "skitter.leap",
+      "pictures": [
+        {
+          "frame": 2,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 1
+        },
+        {
+          "frame": 3,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0.18000000715255737,
+          "body": "wake",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 5,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 1.55,
+          "negative": 0,
+          "radial": 0.18000000715255737,
+          "body": "wake",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 6,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 1.0389960713552409,
+          "negative": 0,
+          "radial": 0.0533333346247673,
+          "body": "wake",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 14,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.04235176979330335,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 1,
+          "dust": 0,
+          "channels": 2
+        },
+        {
+          "frame": 23,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "brute.slam",
+      "pictures": [
+        {
+          "frame": 3,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 4,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": "ruptureFront",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 6,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 4.7,
+          "negative": 0,
+          "radial": 0,
+          "body": "ruptureFront",
+          "trail": 0,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 7,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 3.150504216367505,
+          "negative": 0,
+          "radial": 0,
+          "body": "ruptureFront",
+          "trail": 0,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 15,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.1284214955022751,
+          "negative": 0,
+          "radial": 0,
+          "body": "ruptureFront",
+          "trail": 0,
+          "dust": 1,
+          "channels": 3
+        },
+        {
+          "frame": 31,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "brute.charge",
+      "pictures": [
+        {
+          "frame": 2,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 2
+        },
+        {
+          "frame": 3,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0.30000001192092896,
+          "body": "wake",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 5,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 3.3,
+          "negative": 0,
+          "radial": 0.30000001192092896,
+          "body": "wake",
+          "trail": 1,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 6,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 2.2120561519176096,
+          "negative": 0,
+          "radial": 0.12656250596046448,
+          "body": "wake",
+          "trail": 1,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 14,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.09016828407606514,
+          "negative": 0,
+          "radial": 0,
+          "body": "wake",
+          "trail": 1,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 28,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "brute.wall",
+      "pictures": [
+        {
+          "frame": 1,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 1
+        },
+        {
+          "frame": 2,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": "rupture",
+          "trail": 0,
+          "dust": 0,
+          "channels": 5
+        },
+        {
+          "frame": 4,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 4.9,
+          "negative": 0,
+          "radial": 0,
+          "body": "rupture",
+          "trail": 0,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 5,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 3.284568225574633,
+          "negative": 0,
+          "radial": 0,
+          "body": "rupture",
+          "trail": 0,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 13,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.13388623999173355,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 1,
+          "dust": 1,
+          "channels": 3
+        },
+        {
+          "frame": 26,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "mote.beam",
+      "pictures": [
+        {
+          "frame": 3,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 2
+        },
+        {
+          "frame": 4,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0.3499999940395355,
+          "body": "laser",
+          "trail": 0,
+          "dust": 0,
+          "channels": 5
+        },
+        {
+          "frame": 6,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 2.2,
+          "negative": 0,
+          "radial": 0.3499999940395355,
+          "body": "laser",
+          "trail": 0,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 7,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 1.4747041012784066,
+          "negative": 0,
+          "radial": 0.10370370000600815,
+          "body": "laser",
+          "trail": 1,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 15,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.060112189384043724,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 1,
+          "dust": 0,
+          "channels": 2
+        },
+        {
+          "frame": 26,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "lobber.shell",
+      "pictures": [
+        {
+          "frame": 2,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 1
+        },
+        {
+          "frame": 3,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0.15000000596046448,
+          "body": "cinder",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 5,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 1.7,
+          "negative": 0,
+          "radial": 0.15000000596046448,
+          "body": "cinder",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 6,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 1.1395440782605868,
+          "negative": 0,
+          "radial": 0.04444444552063942,
+          "body": "cinder",
+          "trail": 0,
+          "dust": 1,
+          "channels": 5
+        },
+        {
+          "frame": 14,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.0464503281603974,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 1,
+          "channels": 2
+        },
+        {
+          "frame": 21,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "lobber.landing",
+      "pictures": [
+        {
+          "frame": 1,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 2
+        },
+        {
+          "frame": 2,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": "rupture",
+          "trail": 0,
+          "dust": 0,
+          "channels": 5
+        },
+        {
+          "frame": 4,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 4.6,
+          "negative": 0,
+          "radial": 0,
+          "body": "rupture",
+          "trail": 0,
+          "dust": 0,
+          "channels": 2
+        },
+        {
+          "frame": 5,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 3.0834722117639406,
+          "negative": 0,
+          "radial": 0,
+          "body": "rupture",
+          "trail": 0,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 13,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.1256891232575459,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 1,
+          "dust": 1,
+          "channels": 4
+        },
+        {
+          "frame": 31,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "titan.slam",
+      "pictures": [
+        {
+          "frame": 3,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 4,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": "ruptureFront",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 6,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 6.8,
+          "negative": 0,
+          "radial": 0,
+          "body": "ruptureFront",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 7,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 4.558176313042347,
+          "negative": 0,
+          "radial": 0,
+          "body": "ruptureFront",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 15,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.1858013126415896,
+          "negative": 0,
+          "radial": 0,
+          "body": "ruptureFront",
+          "trail": 0,
+          "dust": 1,
+          "channels": 5
+        },
+        {
+          "frame": 40,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "titan.wave",
+      "pictures": [
+        {
+          "frame": 3,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 2
+        },
+        {
+          "frame": 4,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0.5600000023841858,
+          "body": "sparkNova",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 6,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 5.6,
+          "negative": 0,
+          "radial": 0.5600000023841858,
+          "body": "sparkNova",
+          "trail": 0,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 7,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 3.7537922577995797,
+          "negative": 0,
+          "radial": 0.28672000765800476,
+          "body": "sparkNova",
+          "trail": 1,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 15,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.15301284570483809,
+          "negative": 0,
+          "radial": 0,
+          "body": "sparkNova",
+          "trail": 1,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 36,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "titan.call",
+      "pictures": [
+        {
+          "frame": 2,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 3,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": "gate",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 5,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 2.6,
+          "negative": 0,
+          "radial": 0,
+          "body": "gate",
+          "trail": 0,
+          "dust": 0,
+          "channels": 2
+        },
+        {
+          "frame": 6,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 1.7428321196926624,
+          "negative": 0,
+          "radial": 0,
+          "body": "gate",
+          "trail": 0,
+          "dust": 0,
+          "channels": 2
+        },
+        {
+          "frame": 14,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.0710416783629606,
+          "negative": 0,
+          "radial": 0,
+          "body": "gate",
+          "trail": 0,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 37,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "hollow.burst",
+      "pictures": [
+        {
+          "frame": 2,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 2
+        },
+        {
+          "frame": 3,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": "sparkNova",
+          "trail": 0,
+          "dust": 0,
+          "channels": 5
+        },
+        {
+          "frame": 5,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 4.6,
+          "negative": 0,
+          "radial": 0,
+          "body": "sparkNova",
+          "trail": 1,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 6,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 3.0834722117639406,
+          "negative": 0,
+          "radial": 0,
+          "body": "sparkNova",
+          "trail": 1,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 14,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.1256891232575459,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 1,
+          "dust": 1,
+          "channels": 3
+        },
+        {
+          "frame": 28,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "shrike.dive",
+      "pictures": [
+        {
+          "frame": 2,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 1
+        },
+        {
+          "frame": 3,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0.28999999165534973,
+          "body": "shear",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 5,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 2.1,
+          "negative": 0,
+          "radial": 0.28999999165534973,
+          "body": "shear",
+          "trail": 0,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 6,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 1.4076720966748426,
+          "negative": 0,
+          "radial": 0.08592592924833298,
+          "body": "shear",
+          "trail": 1,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 14,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.057379817139314504,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 1,
+          "dust": 1,
+          "channels": 4
+        },
+        {
+          "frame": 24,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "coilwick.arc",
+      "pictures": [
+        {
+          "frame": 2,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 2
+        },
+        {
+          "frame": 3,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0.33000001311302185,
+          "body": "chain",
+          "trail": 0,
+          "dust": 0,
+          "channels": 5
+        },
+        {
+          "frame": 5,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 2.3,
+          "negative": 0,
+          "radial": 0.33000001311302185,
+          "body": "chain",
+          "trail": 0,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 6,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 1.5417361058819703,
+          "negative": 0,
+          "radial": 0.04125000163912773,
+          "body": "chain",
+          "trail": 0,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 14,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.06284456162877294,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 1,
+          "dust": 1,
+          "channels": 3
+        },
+        {
+          "frame": 23,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "slabback.slash",
+      "pictures": [
+        {
+          "frame": 3,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 2
+        },
+        {
+          "frame": 4,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": "shear",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 6,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 3.1,
+          "negative": 0,
+          "radial": 0,
+          "body": "shear",
+          "trail": 0,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 7,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 2.0779921427104817,
+          "negative": 0,
+          "radial": 0,
+          "body": "shear",
+          "trail": 0,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 15,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.0847035395866067,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 1,
+          "channels": 2
+        },
+        {
+          "frame": 27,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "buffer.slash",
+      "pictures": [
+        {
+          "frame": 2,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 2
+        },
+        {
+          "frame": 3,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0.2800000011920929,
+          "body": "shear",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 5,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 3,
+          "negative": 0,
+          "radial": 0.2800000011920929,
+          "body": "shear",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 6,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 2.0109601381069178,
+          "negative": 0,
+          "radial": 0.08296296000480652,
+          "body": "shear",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 14,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.08197116734187748,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 1,
+          "channels": 3
+        },
+        {
+          "frame": 22,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "rimepump.shot",
+      "pictures": [
+        {
+          "frame": 2,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 1
+        },
+        {
+          "frame": 3,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0.2199999988079071,
+          "body": "frostBolt",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 5,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 1.9,
+          "negative": 0,
+          "radial": 0.2199999988079071,
+          "body": "frostBolt",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 6,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 1.2736080874677147,
+          "negative": 0,
+          "radial": 0.027499999850988388,
+          "body": "frostBolt",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 14,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.05191507264985584,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 1,
+          "dust": 0,
+          "channels": 2
+        },
+        {
+          "frame": 26,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "bellows.drop",
+      "pictures": [
+        {
+          "frame": 2,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 2
+        },
+        {
+          "frame": 3,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": "orb",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 5,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.85,
+          "negative": 0,
+          "radial": 0,
+          "body": "orb",
+          "trail": 0,
+          "dust": 0,
+          "channels": 2
+        },
+        {
+          "frame": 6,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.5697720391302934,
+          "negative": 0,
+          "radial": 0,
+          "body": "orb",
+          "trail": 0,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 14,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.0232251640801987,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 1,
+          "channels": 2
+        },
+        {
+          "frame": 22,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "bellows.landing",
+      "pictures": [
+        {
+          "frame": 1,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 2
+        },
+        {
+          "frame": 2,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": "cinder",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 4,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 3.7,
+          "negative": 0,
+          "radial": 0,
+          "body": "cinder",
+          "trail": 0,
+          "dust": 0,
+          "channels": 2
+        },
+        {
+          "frame": 5,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 2.4801841703318654,
+          "negative": 0,
+          "radial": 0,
+          "body": "cinder",
+          "trail": 0,
+          "dust": 0,
+          "channels": 2
+        },
+        {
+          "frame": 13,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.10109777305498246,
+          "negative": 0,
+          "radial": 0,
+          "body": "cinder",
+          "trail": 0,
+          "dust": 1,
+          "channels": 4
+        },
+        {
+          "frame": 29,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "bellows.skim",
+      "pictures": [
+        {
+          "frame": 3,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 1
+        },
+        {
+          "frame": 4,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0.04500000178813934,
+          "body": "wake",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 6,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.48,
+          "negative": 0,
+          "radial": 0.04500000178813934,
+          "body": "wake",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 7,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.3217536220971069,
+          "negative": 0,
+          "radial": 0.005625000223517418,
+          "body": "wake",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 15,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.013115386774700422,
+          "negative": 0,
+          "radial": 0,
+          "body": "wake",
+          "trail": 1,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 29,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "spindle.field",
+      "pictures": [
+        {
+          "frame": 2,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 2
+        },
+        {
+          "frame": 3,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": "drag",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 5,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 2.6,
+          "negative": 0,
+          "radial": 0,
+          "body": "drag",
+          "trail": 0,
+          "dust": 0,
+          "channels": 2
+        },
+        {
+          "frame": 6,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 1.7428321196926624,
+          "negative": 0,
+          "radial": 0,
+          "body": "drag",
+          "trail": 0,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 14,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.0710416783629606,
+          "negative": 0,
+          "radial": 0,
+          "body": "drag",
+          "trail": 0,
+          "dust": 1,
+          "channels": 5
+        },
+        {
+          "frame": 34,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "matron.slam",
+      "pictures": [
+        {
+          "frame": 3,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 2
+        },
+        {
+          "frame": 4,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": "ruptureFront",
+          "trail": 0,
+          "dust": 0,
+          "channels": 5
+        },
+        {
+          "frame": 6,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 6.5,
+          "negative": 0,
+          "radial": 0,
+          "body": "ruptureFront",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 7,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 4.357080299231656,
+          "negative": 0,
+          "radial": 0,
+          "body": "ruptureFront",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 15,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.17760419590740106,
+          "negative": 0,
+          "radial": 0,
+          "body": "ruptureFront",
+          "trail": 0,
+          "dust": 1,
+          "channels": 4
+        },
+        {
+          "frame": 39,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "matron.swipe",
+      "pictures": [
+        {
+          "frame": 2,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 1
+        },
+        {
+          "frame": 3,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0.3700000047683716,
+          "body": "shear",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 5,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 2.7,
+          "negative": 0,
+          "radial": 0.3700000047683716,
+          "body": "shear",
+          "trail": 1,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 6,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 1.8098641242962263,
+          "negative": 0,
+          "radial": 0.04625000059604645,
+          "body": "shear",
+          "trail": 1,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 14,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.07377405060768982,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 1,
+          "channels": 2
+        },
+        {
+          "frame": 22,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "matron.rain",
+      "pictures": [
+        {
+          "frame": 1,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 2
+        },
+        {
+          "frame": 2,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": "pool",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 4,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 1.4,
+          "negative": 0,
+          "radial": 0,
+          "body": "pool",
+          "trail": 0,
+          "dust": 0,
+          "channels": 2
+        },
+        {
+          "frame": 5,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.9384480644498949,
+          "negative": 0,
+          "radial": 0,
+          "body": "pool",
+          "trail": 0,
+          "dust": 1,
+          "channels": 3
+        },
+        {
+          "frame": 13,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.03825321142620952,
+          "negative": 0,
+          "radial": 0,
+          "body": "pool",
+          "trail": 0,
+          "dust": 1,
+          "channels": 3
+        },
+        {
+          "frame": 26,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "matron.roar",
+      "pictures": [
+        {
+          "frame": 2,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 2
+        },
+        {
+          "frame": 3,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0.6700000166893005,
+          "body": "rupture",
+          "trail": 0,
+          "dust": 0,
+          "channels": 5
+        },
+        {
+          "frame": 5,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 4.9,
+          "negative": 0,
+          "radial": 0.6700000166893005,
+          "body": "rupture",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 6,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 3.284568225574633,
+          "negative": 0,
+          "radial": 0.34303998947143555,
+          "body": "rupture",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 14,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.13388623999173355,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 1,
+          "channels": 3
+        },
+        {
+          "frame": 29,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "matron.swing",
+      "pictures": [
+        {
+          "frame": 3,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 1
+        },
+        {
+          "frame": 4,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0.7900000214576721,
+          "body": "shear",
+          "trail": 0,
+          "dust": 0,
+          "channels": 5
+        },
+        {
+          "frame": 6,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 6.8,
+          "negative": 0,
+          "radial": 0.7900000214576721,
+          "body": "shear",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 7,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 4.558176313042347,
+          "negative": 0,
+          "radial": 0.23407407104969025,
+          "body": "shear",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 15,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.1858013126415896,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 1,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 42,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "matron.portal",
+      "pictures": [
+        {
+          "frame": 2,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 2
+        },
+        {
+          "frame": 3,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": "gate",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 5,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 1.4,
+          "negative": 0,
+          "radial": 0,
+          "body": "gate",
+          "trail": 0,
+          "dust": 0,
+          "channels": 2
+        },
+        {
+          "frame": 6,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.9384480644498949,
+          "negative": 0,
+          "radial": 0,
+          "body": "gate",
+          "trail": 0,
+          "dust": 0,
+          "channels": 2
+        },
+        {
+          "frame": 14,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.03825321142620952,
+          "negative": 0,
+          "radial": 0,
+          "body": "gate",
+          "trail": 0,
+          "dust": 1,
+          "channels": 4
+        },
+        {
+          "frame": 33,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "matron.lastBrood",
+      "pictures": [
+        {
+          "frame": 3,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 4,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": "gate",
+          "trail": 0,
+          "dust": 0,
+          "channels": 5
+        },
+        {
+          "frame": 6,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 4.2,
+          "negative": 0,
+          "radial": 0,
+          "body": "gate",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 7,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 2.815344193349685,
+          "negative": 0,
+          "radial": 0,
+          "body": "gate",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 15,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.11475963427862901,
+          "negative": 0,
+          "radial": 0,
+          "body": "gate",
+          "trail": 0,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 44,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "matron.intro",
+      "pictures": [
+        {
+          "frame": 3,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 4,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": "crown",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 6,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 3.6,
+          "negative": 0,
+          "radial": 0,
+          "body": "crown",
+          "trail": 0,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 7,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 2.4131521657283015,
+          "negative": 0,
+          "radial": 0,
+          "body": "crown",
+          "trail": 0,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 15,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.09836540081025325,
+          "negative": 0,
+          "radial": 0,
+          "body": "crown",
+          "trail": 0,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 46,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "matron.transition",
+      "pictures": [
+        {
+          "frame": 3,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 2
+        },
+        {
+          "frame": 4,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": "crown",
+          "trail": 0,
+          "dust": 0,
+          "channels": 5
+        },
+        {
+          "frame": 6,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 5.4,
+          "negative": 0,
+          "radial": 0,
+          "body": "crown",
+          "trail": 0,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 7,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 3.6197282485924527,
+          "negative": 0,
+          "radial": 0,
+          "body": "crown",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 15,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.14754810121537965,
+          "negative": 0,
+          "radial": 0,
+          "body": "wardBreak",
+          "trail": 0,
+          "dust": 1,
+          "channels": 4
+        },
+        {
+          "frame": 40,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "matron.frenzy",
+      "pictures": [
+        {
+          "frame": 2,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 2
+        },
+        {
+          "frame": 3,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": "shear",
+          "trail": 0,
+          "dust": 0,
+          "channels": 5
+        },
+        {
+          "frame": 5,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 5.65,
+          "negative": 0,
+          "radial": 0,
+          "body": "shear",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 6,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 3.787308260101362,
+          "negative": 0,
+          "radial": 0,
+          "body": "shear",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 14,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.1543790318272027,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 1,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 37,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "matron.sac",
+      "pictures": [
+        {
+          "frame": 2,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 2
+        },
+        {
+          "frame": 3,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": "rupture",
+          "trail": 0,
+          "dust": 0,
+          "channels": 5
+        },
+        {
+          "frame": 5,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 2.4,
+          "negative": 0,
+          "radial": 0,
+          "body": "rupture",
+          "trail": 0,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 6,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 1.6087681104855345,
+          "negative": 0,
+          "radial": 0,
+          "body": "rupture",
+          "trail": 0,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 14,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.06557693387350216,
+          "negative": 0,
+          "radial": 0,
+          "body": "pool",
+          "trail": 0,
+          "dust": 1,
+          "channels": 4
+        },
+        {
+          "frame": 26,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "matron.crush",
+      "pictures": [
+        {
+          "frame": 1,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 1
+        },
+        {
+          "frame": 2,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": "wardBreak",
+          "trail": 0,
+          "dust": 0,
+          "channels": 5
+        },
+        {
+          "frame": 4,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 4.5,
+          "negative": 0,
+          "radial": 0,
+          "body": "wardBreak",
+          "trail": 0,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 5,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 3.016440207160377,
+          "negative": 0,
+          "radial": 0,
+          "body": "wardBreak",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 13,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.12295675101281667,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 1,
+          "channels": 3
+        },
+        {
+          "frame": 30,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "matron.fan",
+      "pictures": [
+        {
+          "frame": 2,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 2
+        },
+        {
+          "frame": 3,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": "pool",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 5,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 1.2,
+          "negative": 0,
+          "radial": 0,
+          "body": "pool",
+          "trail": 1,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 6,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.8043840552427672,
+          "negative": 0,
+          "radial": 0,
+          "body": "pool",
+          "trail": 1,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 14,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.03278846693675108,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 1,
+          "channels": 2
+        },
+        {
+          "frame": 21,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "matron.rush",
+      "pictures": [
+        {
+          "frame": 2,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 2
+        },
+        {
+          "frame": 3,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0.6100000143051147,
+          "body": "wake",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 5,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 4.1,
+          "negative": 0,
+          "radial": 0.6100000143051147,
+          "body": "wake",
+          "trail": 1,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 6,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 2.7483121887461213,
+          "negative": 0,
+          "radial": 0.18074074387550354,
+          "body": "wake",
+          "trail": 1,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 14,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.11202726203389934,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 1,
+          "dust": 0,
+          "channels": 2
+        },
+        {
+          "frame": 30,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "matron.web",
+      "pictures": [
+        {
+          "frame": 2,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 2
+        },
+        {
+          "frame": 3,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0.1599999964237213,
+          "body": "orb",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 5,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.95,
+          "negative": 0,
+          "radial": 0.1599999964237213,
+          "body": "thrust",
+          "trail": 1,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 6,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.6368040437338574,
+          "negative": 0,
+          "radial": 0.019999999552965164,
+          "body": "thrust",
+          "trail": 1,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 14,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.02595753632492792,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 1,
+          "dust": 1,
+          "channels": 3
+        },
+        {
+          "frame": 23,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "matron.snare",
+      "pictures": [
+        {
+          "frame": 1,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 2
+        },
+        {
+          "frame": 2,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": "seal",
+          "trail": 0,
+          "dust": 0,
+          "channels": 5
+        },
+        {
+          "frame": 4,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 2.2,
+          "negative": 0,
+          "radial": 0,
+          "body": "seal",
+          "trail": 0,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 5,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 1.4747041012784066,
+          "negative": 0,
+          "radial": 0,
+          "body": "seal",
+          "trail": 0,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 13,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.060112189384043724,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 1,
+          "channels": 2
+        },
+        {
+          "frame": 24,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "matron.egg",
+      "pictures": [
+        {
+          "frame": 2,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 1
+        },
+        {
+          "frame": 3,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": "orb",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 5,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.8,
+          "negative": 0,
+          "radial": 0,
+          "body": "orb",
+          "trail": 0,
+          "dust": 0,
+          "channels": 2
+        },
+        {
+          "frame": 6,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.5362560368285114,
+          "negative": 0,
+          "radial": 0,
+          "body": "orb",
+          "trail": 0,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 14,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.02185897795783398,
+          "negative": 0,
+          "radial": 0,
+          "body": "orb",
+          "trail": 0,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 31,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "matron.hatch",
+      "pictures": [
+        {
+          "frame": 2,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 2
+        },
+        {
+          "frame": 3,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": "gate",
+          "trail": 0,
+          "dust": 0,
+          "channels": 5
+        },
+        {
+          "frame": 5,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 2.3,
+          "negative": 0,
+          "radial": 0,
+          "body": "wardBreak",
+          "trail": 0,
+          "dust": 0,
+          "channels": 2
+        },
+        {
+          "frame": 6,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 1.5417361058819703,
+          "negative": 0,
+          "radial": 0,
+          "body": "wardBreak",
+          "trail": 0,
+          "dust": 0,
+          "channels": 2
+        },
+        {
+          "frame": 14,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.06284456162877294,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 1,
+          "dust": 1,
+          "channels": 3
+        },
+        {
+          "frame": 26,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "matron.cyst",
+      "pictures": [
+        {
+          "frame": 2,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 3,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": "sparkNova",
+          "trail": 0,
+          "dust": 0,
+          "channels": 5
+        },
+        {
+          "frame": 5,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 5.6,
+          "negative": 0,
+          "radial": 0,
+          "body": "sparkNova",
+          "trail": 0,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 6,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 3.7537922577995797,
+          "negative": 0,
+          "radial": 0,
+          "body": "sparkNova",
+          "trail": 1,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 14,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.15301284570483809,
+          "negative": 0,
+          "radial": 0,
+          "body": "sparkNova",
+          "trail": 1,
+          "dust": 1,
+          "channels": 4
+        },
+        {
+          "frame": 39,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "matron.fall",
+      "pictures": [
+        {
+          "frame": 1,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 2
+        },
+        {
+          "frame": 2,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": "cinder",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 4,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 2,
+          "negative": 0,
+          "radial": 0,
+          "body": "cinder",
+          "trail": 0,
+          "dust": 0,
+          "channels": 2
+        },
+        {
+          "frame": 5,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 1.3406400920712787,
+          "negative": 0,
+          "radial": 0,
+          "body": "cinder",
+          "trail": 0,
+          "dust": 0,
+          "channels": 2
+        },
+        {
+          "frame": 13,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.05464744489458506,
+          "negative": 0,
+          "radial": 0,
+          "body": "pool",
+          "trail": 0,
+          "dust": 1,
+          "channels": 4
+        },
+        {
+          "frame": 27,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "matron.surface",
+      "pictures": [
+        {
+          "frame": 2,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 3,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": "rupture",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 5,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 4.6,
+          "negative": 0,
+          "radial": 0,
+          "body": "rupture",
+          "trail": 0,
+          "dust": 1,
+          "channels": 4
+        },
+        {
+          "frame": 6,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 3.0834722117639406,
+          "negative": 0,
+          "radial": 0,
+          "body": "rupture",
+          "trail": 0,
+          "dust": 1,
+          "channels": 4
+        },
+        {
+          "frame": 14,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.1256891232575459,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 1,
+          "channels": 4
+        },
+        {
+          "frame": 35,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "matron.stagger",
+      "pictures": [
+        {
+          "frame": 1,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 1
+        },
+        {
+          "frame": 2,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": "wardBreak",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 4,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 3.1,
+          "negative": 0,
+          "radial": 0,
+          "body": "wardBreak",
+          "trail": 1,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 5,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 2.0779921427104817,
+          "negative": 0,
+          "radial": 0,
+          "body": "wardBreak",
+          "trail": 1,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 13,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.0847035395866067,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 1,
+          "channels": 3
+        },
+        {
+          "frame": 27,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "regent.slam",
+      "pictures": [
+        {
+          "frame": 3,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 2
+        },
+        {
+          "frame": 4,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": "ruptureFront",
+          "trail": 0,
+          "dust": 0,
+          "channels": 5
+        },
+        {
+          "frame": 6,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 6.4,
+          "negative": 0,
+          "radial": 0,
+          "body": "ruptureFront",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 7,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 4.290048294628091,
+          "negative": 0,
+          "radial": 0,
+          "body": "ruptureFront",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 15,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.17487182366267184,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 1,
+          "dust": 1,
+          "channels": 4
+        },
+        {
+          "frame": 38,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "regent.swipe",
+      "pictures": [
+        {
+          "frame": 2,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 2
+        },
+        {
+          "frame": 3,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0.41999998688697815,
+          "body": "shear",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 5,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 2.9,
+          "negative": 0,
+          "radial": 0.41999998688697815,
+          "body": "shear",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 6,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 1.943928133503354,
+          "negative": 0,
+          "radial": 0.12444444745779037,
+          "body": "shear",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 14,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.07923879509714826,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 1,
+          "channels": 2
+        },
+        {
+          "frame": 24,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "regent.draft",
+      "pictures": [
+        {
+          "frame": 3,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 2
+        },
+        {
+          "frame": 4,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0.5099999904632568,
+          "body": "downburst",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 6,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 2.8,
+          "negative": 0,
+          "radial": 0.5099999904632568,
+          "body": "downburst",
+          "trail": 0,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 7,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 1.8768961288997899,
+          "negative": 0,
+          "radial": 0.21515625715255737,
+          "body": "downburst",
+          "trail": 0,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 15,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.07650642285241904,
+          "negative": 0,
+          "radial": 0,
+          "body": "downburst",
+          "trail": 0,
+          "dust": 1,
+          "channels": 3
+        },
+        {
+          "frame": 31,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "regent.roar",
+      "pictures": [
+        {
+          "frame": 3,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 2
+        },
+        {
+          "frame": 4,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0.6600000262260437,
+          "body": "ruptureFront",
+          "trail": 0,
+          "dust": 0,
+          "channels": 5
+        },
+        {
+          "frame": 6,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 4.7,
+          "negative": 0,
+          "radial": 0.6600000262260437,
+          "body": "ruptureFront",
+          "trail": 1,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 7,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 3.150504216367505,
+          "negative": 0,
+          "radial": 0.2784374952316284,
+          "body": "ruptureFront",
+          "trail": 1,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 15,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.1284214955022751,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 1,
+          "dust": 0,
+          "channels": 2
+        },
+        {
+          "frame": 29,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "regent.portal",
+      "pictures": [
+        {
+          "frame": 2,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 2
+        },
+        {
+          "frame": 3,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": "gate",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 5,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 1.8,
+          "negative": 0,
+          "radial": 0,
+          "body": "gate",
+          "trail": 0,
+          "dust": 0,
+          "channels": 2
+        },
+        {
+          "frame": 6,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 1.2065760828641507,
+          "negative": 0,
+          "radial": 0,
+          "body": "gate",
+          "trail": 0,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 14,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.04918270040512662,
+          "negative": 0,
+          "radial": 0,
+          "body": "gate",
+          "trail": 1,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 32,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "regent.intro",
+      "pictures": [
+        {
+          "frame": 3,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 2
+        },
+        {
+          "frame": 4,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": "crown",
+          "trail": 0,
+          "dust": 0,
+          "channels": 5
+        },
+        {
+          "frame": 6,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 3.9,
+          "negative": 0,
+          "radial": 0,
+          "body": "crown",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 7,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 2.6142481795389934,
+          "negative": 0,
+          "radial": 0,
+          "body": "crown",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 15,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.1065625175444409,
+          "negative": 0,
+          "radial": 0,
+          "body": "downburst",
+          "trail": 0,
+          "dust": 1,
+          "channels": 4
+        },
+        {
+          "frame": 43,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "regent.transition",
+      "pictures": [
+        {
+          "frame": 3,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 4,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": "crown",
+          "trail": 0,
+          "dust": 0,
+          "channels": 5
+        },
+        {
+          "frame": 6,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 5.2,
+          "negative": 0,
+          "radial": 0,
+          "body": "crown",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 7,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 3.4856642393853248,
+          "negative": 0,
+          "radial": 0,
+          "body": "crown",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 15,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.1420833567259212,
+          "negative": 0,
+          "radial": 0,
+          "body": "crown",
+          "trail": 1,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 45,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "regent.gale",
+      "pictures": [
+        {
+          "frame": 3,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 2
+        },
+        {
+          "frame": 4,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0.699999988079071,
+          "body": "crown",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 6,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 5.95,
+          "negative": 0,
+          "radial": 0.699999988079071,
+          "body": "crown",
+          "trail": 0,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 7,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 3.988404273912054,
+          "negative": 0,
+          "radial": 0.35839998722076416,
+          "body": "crown",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 15,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.16257614856139035,
+          "negative": 0,
+          "radial": 0,
+          "body": "fan",
+          "trail": 1,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 43,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "regent.stagger",
+      "pictures": [
+        {
+          "frame": 1,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 2
+        },
+        {
+          "frame": 2,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": "wardBreak",
+          "trail": 0,
+          "dust": 0,
+          "channels": 5
+        },
+        {
+          "frame": 4,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 3.2,
+          "negative": 0,
+          "radial": 0,
+          "body": "wardBreak",
+          "trail": 0,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 5,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 2.1450241473140457,
+          "negative": 0,
+          "radial": 0,
+          "body": "wardBreak",
+          "trail": 0,
+          "dust": 1,
+          "channels": 4
+        },
+        {
+          "frame": 13,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.08743591183133592,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 1,
+          "channels": 3
+        },
+        {
+          "frame": 26,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "elite.orb",
+      "pictures": [
+        {
+          "frame": 3,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 4,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0.25,
+          "body": "orb",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 6,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 2.05,
+          "negative": 0,
+          "radial": 0.25,
+          "body": "fan",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 7,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 1.3741560943730606,
+          "negative": 0,
+          "radial": 0.07407407462596893,
+          "body": "fan",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 15,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.05601363101694967,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 1,
+          "channels": 2
+        },
+        {
+          "frame": 28,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "elite.trail",
+      "pictures": [
+        {
+          "frame": 1,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 1
+        },
+        {
+          "frame": 2,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": "pool",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 4,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.42,
+          "negative": 0,
+          "radial": 0,
+          "body": "pool",
+          "trail": 0,
+          "dust": 0,
+          "channels": 2
+        },
+        {
+          "frame": 5,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.2815344193349685,
+          "negative": 0,
+          "radial": 0,
+          "body": "pool",
+          "trail": 0,
+          "dust": 0,
+          "channels": 2
+        },
+        {
+          "frame": 13,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.01147596342786289,
+          "negative": 0,
+          "radial": 0,
+          "body": "pool",
+          "trail": 0,
+          "dust": 1,
+          "channels": 3
+        },
+        {
+          "frame": 24,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "elite.death",
+      "pictures": [
+        {
+          "frame": 3,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 4,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": "cinder",
+          "trail": 0,
+          "dust": 0,
+          "channels": 5
+        },
+        {
+          "frame": 6,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 5.75,
+          "negative": 0,
+          "radial": 0,
+          "body": "cinder",
+          "trail": 0,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 7,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 3.854340264704926,
+          "negative": 0,
+          "radial": 0,
+          "body": "cinder",
+          "trail": 0,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 15,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.15711140407193191,
+          "negative": 0,
+          "radial": 0,
+          "body": "sparkNova",
+          "trail": 0,
+          "dust": 1,
+          "channels": 4
+        },
+        {
+          "frame": 37,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "elite.leech",
+      "pictures": [
+        {
+          "frame": 2,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 2
+        },
+        {
+          "frame": 3,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0.14000000059604645,
+          "body": "siphon",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 5,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 1.05,
+          "negative": 0,
+          "radial": 0.14000000059604645,
+          "body": "siphon",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 6,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.7038360483374213,
+          "negative": 0,
+          "radial": 0.059062499552965164,
+          "body": "siphon",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 14,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.028689908569657252,
+          "negative": 0,
+          "radial": 0,
+          "body": "siphon",
+          "trail": 0,
+          "dust": 1,
+          "channels": 5
+        },
+        {
+          "frame": 31,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "elite.hive",
+      "pictures": [
+        {
+          "frame": 3,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 2
+        },
+        {
+          "frame": 4,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": "gate",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 6,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 2.4,
+          "negative": 0,
+          "radial": 0,
+          "body": "gate",
+          "trail": 0,
+          "dust": 0,
+          "channels": 2
+        },
+        {
+          "frame": 7,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 1.6087681104855345,
+          "negative": 0,
+          "radial": 0,
+          "body": "gate",
+          "trail": 0,
+          "dust": 0,
+          "channels": 2
+        },
+        {
+          "frame": 15,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.06557693387350216,
+          "negative": 0,
+          "radial": 0,
+          "body": "seal",
+          "trail": 0,
+          "dust": 1,
+          "channels": 4
+        },
+        {
+          "frame": 34,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "elite.plate",
+      "pictures": [
+        {
+          "frame": 1,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 2
+        },
+        {
+          "frame": 2,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": "wardBreak",
+          "trail": 0,
+          "dust": 0,
+          "channels": 5
+        },
+        {
+          "frame": 4,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 3.3,
+          "negative": 0,
+          "radial": 0,
+          "body": "wardBreak",
+          "trail": 0,
+          "dust": 0,
+          "channels": 2
+        },
+        {
+          "frame": 5,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 2.2120561519176096,
+          "negative": 0,
+          "radial": 0,
+          "body": "wardBreak",
+          "trail": 1,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 13,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.09016828407606514,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 1,
+          "dust": 1,
+          "channels": 4
+        },
+        {
+          "frame": 23,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "elite.blink",
+      "pictures": [
+        {
+          "frame": 1,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 2
+        },
+        {
+          "frame": 2,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0.20000000298023224,
+          "body": "wardBreak",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 4,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 1.35,
+          "negative": 0,
+          "radial": 0.20000000298023224,
+          "body": "wardBreak",
+          "trail": 0,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 5,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.9049320621481132,
+          "negative": 0,
+          "radial": 0.02500000037252903,
+          "body": "wardBreak",
+          "trail": 0,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 13,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.03688702530384491,
+          "negative": 0,
+          "radial": 0,
+          "body": "seal",
+          "trail": 0,
+          "dust": 1,
+          "channels": 3
+        },
+        {
+          "frame": 20,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "lurker.direct",
+      "pictures": [
+        {
+          "frame": 2,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 1
+        },
+        {
+          "frame": 3,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": "shear",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 5,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 2.05,
+          "negative": 0,
+          "radial": 0,
+          "body": "shear",
+          "trail": 0,
+          "dust": 0,
+          "channels": 2
+        },
+        {
+          "frame": 6,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 1.3741560943730606,
+          "negative": 0,
+          "radial": 0,
+          "body": "shear",
+          "trail": 0,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 14,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.05601363101694967,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 1,
+          "channels": 3
+        },
+        {
+          "frame": 22,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "lurker.ambush",
+      "pictures": [
+        {
+          "frame": 1,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 1
+        },
+        {
+          "frame": 2,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0.4699999988079071,
+          "body": "thrust",
+          "trail": 0,
+          "dust": 0,
+          "channels": 5
+        },
+        {
+          "frame": 4,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 4.25,
+          "negative": 0,
+          "radial": 0.4699999988079071,
+          "body": "thrust",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 5,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 2.848860195651467,
+          "negative": 0,
+          "radial": 0.13925926387310028,
+          "body": "thrust",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 13,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.11612582040099362,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 1,
+          "dust": 1,
+          "channels": 3
+        },
+        {
+          "frame": 24,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "lurker.escape",
+      "pictures": [
+        {
+          "frame": 3,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 2
+        },
+        {
+          "frame": 4,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": "gate",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 6,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 2.25,
+          "negative": 0,
+          "radial": 0,
+          "body": "gate",
+          "trail": 0,
+          "dust": 0,
+          "channels": 2
+        },
+        {
+          "frame": 7,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 1.5082201035801885,
+          "negative": 0,
+          "radial": 0,
+          "body": "gate",
+          "trail": 0,
+          "dust": 0,
+          "channels": 2
+        },
+        {
+          "frame": 15,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.061478375506408334,
+          "negative": 0,
+          "radial": 0,
+          "body": "sparkNova",
+          "trail": 0,
+          "dust": 1,
+          "channels": 3
+        },
+        {
+          "frame": 33,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "lurker.crowd",
+      "pictures": [
+        {
+          "frame": 3,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 2
+        },
+        {
+          "frame": 4,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": "crown",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 6,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 1.65,
+          "negative": 0,
+          "radial": 0,
+          "body": "crown",
+          "trail": 0,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 7,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 1.1060280759588048,
+          "negative": 0,
+          "radial": 0,
+          "body": "crown",
+          "trail": 0,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 15,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.04508414203803257,
+          "negative": 0,
+          "radial": 0,
+          "body": "crown",
+          "trail": 0,
+          "dust": 1,
+          "channels": 5
+        },
+        {
+          "frame": 32,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "lurker.rifle",
+      "pictures": [
+        {
+          "frame": 1,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 1
+        },
+        {
+          "frame": 2,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0.0949999988079071,
+          "body": "bolt",
+          "trail": 0,
+          "dust": 0,
+          "channels": 5
+        },
+        {
+          "frame": 4,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.8,
+          "negative": 0,
+          "radial": 0.0949999988079071,
+          "body": "bolt",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 5,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.5362560368285114,
+          "negative": 0,
+          "radial": 0.011874999850988388,
+          "body": "bolt",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 13,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.02185897795783398,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 1,
+          "channels": 2
+        },
+        {
+          "frame": 17,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "lurker.heelprint",
+      "pictures": [
+        {
+          "frame": 2,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 2
+        },
+        {
+          "frame": 3,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": "seal",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 5,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 2.95,
+          "negative": 0,
+          "radial": 0,
+          "body": "seal",
+          "trail": 0,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 6,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 1.9774441358051362,
+          "negative": 0,
+          "radial": 0,
+          "body": "seal",
+          "trail": 0,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 14,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.08060498121951287,
+          "negative": 0,
+          "radial": 0,
+          "body": "seal",
+          "trail": 0,
+          "dust": 1,
+          "channels": 3
+        },
+        {
+          "frame": 29,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    },
+    {
+      "id": "lurker.assimilate",
+      "pictures": [
+        {
+          "frame": 3,
+          "phase": "Anticipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 2
+        },
+        {
+          "frame": 4,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0.2199999988079071,
+          "body": "chain",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "frame": 6,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 1.7,
+          "negative": 0,
+          "radial": 0.2199999988079071,
+          "body": "chain",
+          "trail": 0,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 7,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 1.1395440782605868,
+          "negative": 0,
+          "radial": 0.06518518179655075,
+          "body": "chain",
+          "trail": 0,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 15,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0.0464503281603974,
+          "negative": 0,
+          "radial": 0,
+          "body": "crown",
+          "trail": 0,
+          "dust": 0,
+          "channels": 3
+        },
+        {
+          "frame": 36,
+          "phase": "Dissipation",
+          "held": false,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": null,
+          "trail": 0,
+          "dust": 0,
+          "channels": 0
+        }
+      ]
+    }
+  ],
+  "takes": [
+    {
+      "id": "burstRifle",
+      "hz": 30,
+      "contact": [
+        {
+          "tick": 2,
+          "frame": 3,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0.1599999964237213,
+          "body": "salvo",
+          "trail": 0,
+          "dust": 0,
+          "channels": 5
+        }
+      ],
+      "release": {
+        "tick": 3,
+        "frame": 6,
+        "phase": "Dissipation",
+        "held": false,
+        "shake": 0.9838414493574369,
+        "negative": 0,
+        "radial": 0.019999999552965164,
+        "body": "bolt",
+        "trail": 1,
+        "dust": 0,
+        "channels": 5
+      },
+      "rest": {
+        "tick": 11,
+        "frame": 21,
+        "phase": "Dissipation",
+        "held": false,
+        "shake": 0,
+        "negative": 0,
+        "radial": 0,
+        "body": null,
+        "trail": 0,
+        "dust": 0,
+        "channels": 0
+      }
+    },
+    {
+      "id": "burstRifle",
+      "hz": 120,
+      "contact": [
+        {
+          "tick": 6,
+          "frame": 3,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0.1599999964237213,
+          "body": "salvo",
+          "trail": 0,
+          "dust": 0,
+          "channels": 5
+        },
+        {
+          "tick": 7,
+          "frame": 3.5,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0.1599999964237213,
+          "body": "salvo",
+          "trail": 0,
+          "dust": 0,
+          "channels": 5
+        },
+        {
+          "tick": 8,
+          "frame": 4,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0.1599999964237213,
+          "body": "salvo",
+          "trail": 0,
+          "dust": 0,
+          "channels": 5
+        },
+        {
+          "tick": 9,
+          "frame": 4.5,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0.1599999964237213,
+          "body": "salvo",
+          "trail": 0,
+          "dust": 0,
+          "channels": 5
+        }
+      ],
+      "release": {
+        "tick": 10,
+        "frame": 5,
+        "phase": "Dissipation",
+        "held": false,
+        "shake": 1.55,
+        "negative": 0,
+        "radial": 0.1599999964237213,
+        "body": "bolt",
+        "trail": 1,
+        "dust": 0,
+        "channels": 5
+      },
+      "rest": {
+        "tick": 42,
+        "frame": 21,
+        "phase": "Dissipation",
+        "held": false,
+        "shake": 0,
+        "negative": 0,
+        "radial": 0,
+        "body": null,
+        "trail": 0,
+        "dust": 0,
+        "channels": 0
+      }
+    },
+    {
+      "id": "threeStrike.finisher",
+      "hz": 30,
+      "contact": [
+        {
+          "tick": 5,
+          "frame": 10,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 1,
+          "radial": 0.8799999952316284,
+          "body": "shear",
+          "trail": 0,
+          "dust": 0,
+          "channels": 8
+        },
+        {
+          "tick": 6,
+          "frame": 12,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 1,
+          "radial": 0.8799999952316284,
+          "body": "shear",
+          "trail": 0,
+          "dust": 0,
+          "channels": 8
+        }
+      ],
+      "release": {
+        "tick": 7,
+        "frame": 14,
+        "phase": "Dissipation",
+        "held": false,
+        "shake": 3.8084185136416915,
+        "negative": 0,
+        "radial": 0.4505600035190582,
+        "body": "shear",
+        "trail": 0,
+        "dust": 0,
+        "channels": 4
+      },
+      "rest": {
+        "tick": 22,
+        "frame": 44,
+        "phase": "Dissipation",
+        "held": false,
+        "shake": 0,
+        "negative": 0,
+        "radial": 0,
+        "body": null,
+        "trail": 0,
+        "dust": 0,
+        "channels": 0
+      }
+    },
+    {
+      "id": "threeStrike.finisher",
+      "hz": 120,
+      "contact": [
+        {
+          "tick": 20,
+          "frame": 10,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 1,
+          "radial": 0.8799999952316284,
+          "body": "shear",
+          "trail": 0,
+          "dust": 0,
+          "channels": 8
+        },
+        {
+          "tick": 21,
+          "frame": 10.5,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 1,
+          "radial": 0.8799999952316284,
+          "body": "shear",
+          "trail": 0,
+          "dust": 0,
+          "channels": 8
+        },
+        {
+          "tick": 22,
+          "frame": 11,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 1,
+          "radial": 0.8799999952316284,
+          "body": "shear",
+          "trail": 0,
+          "dust": 0,
+          "channels": 8
+        },
+        {
+          "tick": 23,
+          "frame": 11.499999999999998,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 1,
+          "radial": 0.8799999952316284,
+          "body": "shear",
+          "trail": 0,
+          "dust": 0,
+          "channels": 8
+        },
+        {
+          "tick": 24,
+          "frame": 12,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 1,
+          "radial": 0.8799999952316284,
+          "body": "shear",
+          "trail": 0,
+          "dust": 0,
+          "channels": 8
+        },
+        {
+          "tick": 25,
+          "frame": 12.5,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 1,
+          "radial": 0.8799999952316284,
+          "body": "shear",
+          "trail": 0,
+          "dust": 0,
+          "channels": 8
+        }
+      ],
+      "release": {
+        "tick": 26,
+        "frame": 13,
+        "phase": "Dissipation",
+        "held": false,
+        "shake": 6,
+        "negative": 0,
+        "radial": 0.8799999952316284,
+        "body": "shear",
+        "trail": 0,
+        "dust": 0,
+        "channels": 4
+      },
+      "rest": {
+        "tick": 88,
+        "frame": 44,
+        "phase": "Dissipation",
+        "held": false,
+        "shake": 0,
+        "negative": 0,
+        "radial": 0,
+        "body": null,
+        "trail": 0,
+        "dust": 0,
+        "channels": 0
+      }
+    },
+    {
+      "id": "matron.egg",
+      "hz": 30,
+      "contact": [
+        {
+          "tick": 2,
+          "frame": 3,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": "orb",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        }
+      ],
+      "release": {
+        "tick": 3,
+        "frame": 6,
+        "phase": "Dissipation",
+        "held": false,
+        "shake": 0.5362560368285114,
+        "negative": 0,
+        "radial": 0,
+        "body": "orb",
+        "trail": 0,
+        "dust": 0,
+        "channels": 3
+      },
+      "rest": {
+        "tick": 16,
+        "frame": 31,
+        "phase": "Dissipation",
+        "held": false,
+        "shake": 0,
+        "negative": 0,
+        "radial": 0,
+        "body": null,
+        "trail": 0,
+        "dust": 0,
+        "channels": 0
+      }
+    },
+    {
+      "id": "matron.egg",
+      "hz": 120,
+      "contact": [
+        {
+          "tick": 6,
+          "frame": 3,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": "orb",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "tick": 7,
+          "frame": 3.5,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": "orb",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "tick": 8,
+          "frame": 4,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": "orb",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "tick": 9,
+          "frame": 4.5,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": "orb",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        }
+      ],
+      "release": {
+        "tick": 10,
+        "frame": 5,
+        "phase": "Dissipation",
+        "held": false,
+        "shake": 0.8,
+        "negative": 0,
+        "radial": 0,
+        "body": "orb",
+        "trail": 0,
+        "dust": 0,
+        "channels": 2
+      },
+      "rest": {
+        "tick": 62,
+        "frame": 31,
+        "phase": "Dissipation",
+        "held": false,
+        "shake": 0,
+        "negative": 0,
+        "radial": 0,
+        "body": null,
+        "trail": 0,
+        "dust": 0,
+        "channels": 0
+      }
+    },
+    {
+      "id": "regent.draft",
+      "hz": 30,
+      "contact": [
+        {
+          "tick": 2,
+          "frame": 4,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0.5099999904632568,
+          "body": "downburst",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        }
+      ],
+      "release": {
+        "tick": 3,
+        "frame": 6,
+        "phase": "Dissipation",
+        "held": false,
+        "shake": 2.8,
+        "negative": 0,
+        "radial": 0.5099999904632568,
+        "body": "downburst",
+        "trail": 0,
+        "dust": 0,
+        "channels": 3
+      },
+      "rest": {
+        "tick": 16,
+        "frame": 31,
+        "phase": "Dissipation",
+        "held": false,
+        "shake": 0,
+        "negative": 0,
+        "radial": 0,
+        "body": null,
+        "trail": 0,
+        "dust": 0,
+        "channels": 0
+      }
+    },
+    {
+      "id": "regent.draft",
+      "hz": 120,
+      "contact": [
+        {
+          "tick": 8,
+          "frame": 4,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0.5099999904632568,
+          "body": "downburst",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "tick": 9,
+          "frame": 4.5,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0.5099999904632568,
+          "body": "downburst",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "tick": 10,
+          "frame": 5,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0.5099999904632568,
+          "body": "downburst",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "tick": 11,
+          "frame": 5.500000000000001,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0.5099999904632568,
+          "body": "downburst",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        }
+      ],
+      "release": {
+        "tick": 12,
+        "frame": 6,
+        "phase": "Dissipation",
+        "held": false,
+        "shake": 2.8,
+        "negative": 0,
+        "radial": 0.5099999904632568,
+        "body": "downburst",
+        "trail": 0,
+        "dust": 0,
+        "channels": 3
+      },
+      "rest": {
+        "tick": 62,
+        "frame": 31,
+        "phase": "Dissipation",
+        "held": false,
+        "shake": 0,
+        "negative": 0,
+        "radial": 0,
+        "body": null,
+        "trail": 0,
+        "dust": 0,
+        "channels": 0
+      }
+    },
+    {
+      "id": "matron.frenzy",
+      "hz": 30,
+      "contact": [
+        {
+          "tick": 2,
+          "frame": 3,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": "shear",
+          "trail": 0,
+          "dust": 0,
+          "channels": 5
+        }
+      ],
+      "release": {
+        "tick": 3,
+        "frame": 6,
+        "phase": "Dissipation",
+        "held": false,
+        "shake": 3.787308260101362,
+        "negative": 0,
+        "radial": 0,
+        "body": "shear",
+        "trail": 0,
+        "dust": 0,
+        "channels": 4
+      },
+      "rest": {
+        "tick": 19,
+        "frame": 37,
+        "phase": "Dissipation",
+        "held": false,
+        "shake": 0,
+        "negative": 0,
+        "radial": 0,
+        "body": null,
+        "trail": 0,
+        "dust": 0,
+        "channels": 0
+      }
+    },
+    {
+      "id": "matron.frenzy",
+      "hz": 120,
+      "contact": [
+        {
+          "tick": 6,
+          "frame": 3,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": "shear",
+          "trail": 0,
+          "dust": 0,
+          "channels": 5
+        },
+        {
+          "tick": 7,
+          "frame": 3.5,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": "shear",
+          "trail": 0,
+          "dust": 0,
+          "channels": 5
+        },
+        {
+          "tick": 8,
+          "frame": 4,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": "shear",
+          "trail": 0,
+          "dust": 0,
+          "channels": 5
+        },
+        {
+          "tick": 9,
+          "frame": 4.5,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0,
+          "body": "shear",
+          "trail": 0,
+          "dust": 0,
+          "channels": 5
+        }
+      ],
+      "release": {
+        "tick": 10,
+        "frame": 5,
+        "phase": "Dissipation",
+        "held": false,
+        "shake": 5.65,
+        "negative": 0,
+        "radial": 0,
+        "body": "shear",
+        "trail": 0,
+        "dust": 0,
+        "channels": 4
+      },
+      "rest": {
+        "tick": 74,
+        "frame": 37,
+        "phase": "Dissipation",
+        "held": false,
+        "shake": 0,
+        "negative": 0,
+        "radial": 0,
+        "body": null,
+        "trail": 0,
+        "dust": 0,
+        "channels": 0
+      }
+    },
+    {
+      "id": "regent.gale",
+      "hz": 30,
+      "contact": [
+        {
+          "tick": 2,
+          "frame": 4,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0.699999988079071,
+          "body": "crown",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        }
+      ],
+      "release": {
+        "tick": 3,
+        "frame": 6,
+        "phase": "Dissipation",
+        "held": false,
+        "shake": 5.95,
+        "negative": 0,
+        "radial": 0.699999988079071,
+        "body": "crown",
+        "trail": 0,
+        "dust": 0,
+        "channels": 3
+      },
+      "rest": {
+        "tick": 22,
+        "frame": 43,
+        "phase": "Dissipation",
+        "held": false,
+        "shake": 0,
+        "negative": 0,
+        "radial": 0,
+        "body": null,
+        "trail": 0,
+        "dust": 0,
+        "channels": 0
+      }
+    },
+    {
+      "id": "regent.gale",
+      "hz": 120,
+      "contact": [
+        {
+          "tick": 8,
+          "frame": 4,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0.699999988079071,
+          "body": "crown",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "tick": 9,
+          "frame": 4.5,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0.699999988079071,
+          "body": "crown",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "tick": 10,
+          "frame": 5,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0.699999988079071,
+          "body": "crown",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        },
+        {
+          "tick": 11,
+          "frame": 5.500000000000001,
+          "phase": "Impact",
+          "held": true,
+          "shake": 0,
+          "negative": 0,
+          "radial": 0.699999988079071,
+          "body": "crown",
+          "trail": 0,
+          "dust": 0,
+          "channels": 4
+        }
+      ],
+      "release": {
+        "tick": 12,
+        "frame": 6,
+        "phase": "Dissipation",
+        "held": false,
+        "shake": 5.95,
+        "negative": 0,
+        "radial": 0.699999988079071,
+        "body": "crown",
+        "trail": 0,
+        "dust": 0,
+        "channels": 3
+      },
+      "rest": {
+        "tick": 86,
+        "frame": 43,
+        "phase": "Dissipation",
+        "held": false,
+        "shake": 0,
+        "negative": 0,
+        "radial": 0,
+        "body": null,
+        "trail": 0,
+        "dust": 0,
+        "channels": 0
+      }
+    }
+  ],
+  "pixels": [
+    {
+      "f": 10,
+      "sha256": "81e7119e9b8a34a19c0db689a5320971d277a1ebc70c8bae48f1ecf82f40ecc6"
+    },
+    {
+      "f": 11,
+      "sha256": "81e7119e9b8a34a19c0db689a5320971d277a1ebc70c8bae48f1ecf82f40ecc6"
+    },
+    {
+      "f": 12,
+      "sha256": "81e7119e9b8a34a19c0db689a5320971d277a1ebc70c8bae48f1ecf82f40ecc6"
+    },
+    {
+      "f": 13,
+      "sha256": "23d87ec1c3b07eefab5f90e750e66e791fa0a862be43530bdcc3e9af1ef34ffe"
+    }
+  ],
+  "video": {
+    "frames": 29,
+    "width": 1120,
+    "height": 557,
+    "seconds": 0.7355
+  },
+  "roundTrip": {
+    "accepted": "Curve saved",
+    "changed": 0.13,
+    "rejected": "burstRifle: clip outside its phase",
+    "restored": true,
+    "delayed": "burstRifle: radial must decay continuously from the contact peak on release",
+    "coupled": 0.12,
+    "release": 0.11999999731779099
+  },
+  "storm": {
+    "count": 89,
+    "index": 0,
+    "name": "Storm Lance · Blade tempest",
+    "hook": "Shearwake: bent lightning inside the wind wall."
+  },
+  "range": {
+    "timeline": "?timeline",
+    "contact": {
+      "mode": "range",
+      "casts": 1,
+      "score": "threeStrike.finisher",
+      "held": true,
+      "negative": 1,
+      "shake": 0,
+      "raidTime": 0.05
+    },
+    "covered": {
+      "mode": "range",
+      "casts": 0,
+      "score": null,
+      "held": false,
+      "negative": 0,
+      "shake": 0,
+      "raidTime": 0.05
+    },
+    "later": {
+      "mode": "range",
+      "casts": 0,
+      "score": null,
+      "held": false,
+      "negative": 0,
+      "shake": 0,
+      "raidTime": 0.05
+    },
+    "resumed": {
+      "mode": "range",
+      "casts": 0,
+      "score": null,
+      "held": false,
+      "negative": 0,
+      "shake": 0,
+      "raidTime": 0.06666666666666667
+    }
+  },
+  "errors": []
+}

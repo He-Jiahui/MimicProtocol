@@ -1,0 +1,175 @@
+{
+  "framesPerCast": 120,
+  "hz": 60,
+  "matched": 24,
+  "casts": [
+    {
+      "actor": "blade",
+      "slot": "m1",
+      "ok": true,
+      "damage": 0,
+      "sha256": "0c4a9bf583aacd43d7e7cd075eeaf21c842d36948dd8e952c873dd260aadfa2e"
+    },
+    {
+      "actor": "blade",
+      "slot": "m2",
+      "ok": false,
+      "damage": 0,
+      "sha256": "24cb57c20de4978af522e2f02581992d42f5dd20ae3a0a64c7345fbf1226ed56"
+    },
+    {
+      "actor": "blade",
+      "slot": "s",
+      "ok": true,
+      "damage": 30,
+      "sha256": "d852c3d8b475a1339de831661bc262d0bf9d6f182e1b72c745e0e68c9791715e"
+    },
+    {
+      "actor": "blade",
+      "slot": "r",
+      "ok": true,
+      "damage": 76,
+      "sha256": "cae62c178675ed99b763d289afd8fe9328bd38864bbd3bd37284d8bddea79959"
+    },
+    {
+      "actor": "seamwright",
+      "slot": "m1",
+      "ok": true,
+      "damage": 20,
+      "sha256": "093203d0a821006d45a42f207ce103c55ff5281e0146bf00855f10654328d4a4"
+    },
+    {
+      "actor": "seamwright",
+      "slot": "m2",
+      "ok": true,
+      "damage": 40,
+      "sha256": "d854920e9ff8d9e6d3ce9b39be08bfcb8629f4de2e2959e8a6831d038c08cc5b"
+    },
+    {
+      "actor": "seamwright",
+      "slot": "s",
+      "ok": true,
+      "damage": 0,
+      "sha256": "6788d5d282894f43397cb956f6b53702c6701459fb2909181b4702aa895a4d20"
+    },
+    {
+      "actor": "seamwright",
+      "slot": "r",
+      "ok": true,
+      "damage": 100,
+      "sha256": "b93771ae279cbda28c4b6be2284b69ae85ee9cdc896eefa8f6f397a0341ca527"
+    },
+    {
+      "actor": "rifleman",
+      "slot": "m1",
+      "ok": true,
+      "damage": 27,
+      "sha256": "2cab2b7bcb1dba5497fed840f0a17284ffe4a58654e3c05f63173883294e9b09"
+    },
+    {
+      "actor": "rifleman",
+      "slot": "m2",
+      "ok": true,
+      "damage": 46,
+      "sha256": "736dc8a3686c3b439ec0df3ab00de8a2395ee7d97613fec767d121573ca0a5b8"
+    },
+    {
+      "actor": "rifleman",
+      "slot": "s",
+      "ok": true,
+      "damage": 0,
+      "sha256": "04a24816bb01761eed390808f65f36ffbb2da61f409c31a66ef3ca8c062000f6"
+    },
+    {
+      "actor": "rifleman",
+      "slot": "r",
+      "ok": true,
+      "damage": 440.0000000000091,
+      "sha256": "e3e08f0e308686ba12572bbc40c77215375275847a6de30f50e2930d55a58412"
+    },
+    {
+      "actor": "surveyor",
+      "slot": "m1",
+      "ok": true,
+      "damage": 21,
+      "sha256": "d2c39fe940635bdb941e1242ff7d09e02796cb5862e5e697754e3112e60c8a3b"
+    },
+    {
+      "actor": "surveyor",
+      "slot": "m2",
+      "ok": true,
+      "damage": 24,
+      "sha256": "a05b93ca9b1a90fd7287c961df60c9a3d1a9fffd737551261873f9edf0e420ed"
+    },
+    {
+      "actor": "surveyor",
+      "slot": "s",
+      "ok": true,
+      "damage": 0,
+      "sha256": "dab88468c1d55770037ac7bd78698991975af9f0a6a1d617e6a3c37ffaf24a79"
+    },
+    {
+      "actor": "surveyor",
+      "slot": "r",
+      "ok": true,
+      "damage": 16,
+      "sha256": "f2222724e9ce2e39c3f9994e26eefff2d67d9960ba40150985299de0ae641c32"
+    },
+    {
+      "actor": "summoner",
+      "slot": "m1",
+      "ok": true,
+      "damage": 26,
+      "sha256": "ab68801e84b4717e3778bd501b48e01e6c1ed311160f6ddbf735d52d576cefef"
+    },
+    {
+      "actor": "summoner",
+      "slot": "m2",
+      "ok": true,
+      "damage": 0,
+      "sha256": "33574fd08243236a6cb0624326e4b0b044290122ecbc72a0265cdeb802e8ece6"
+    },
+    {
+      "actor": "summoner",
+      "slot": "s",
+      "ok": true,
+      "damage": 0,
+      "sha256": "01b23fa1ed5b10191655bc334a6ab7374cbaa797a13b3cb1eb13fe99d872e7df"
+    },
+    {
+      "actor": "summoner",
+      "slot": "r",
+      "ok": true,
+      "damage": 84,
+      "sha256": "09e743228dd4d8ac0cf65ec25d9925427d5fe67082d535290cd24b9ad25f116f"
+    },
+    {
+      "actor": "toxic",
+      "slot": "m1",
+      "ok": true,
+      "damage": 15.25,
+      "sha256": "a227f478ddadef1b526144963cb51b6b380941aed1a7507a83f4b566ded40b51"
+    },
+    {
+      "actor": "toxic",
+      "slot": "m2",
+      "ok": true,
+      "damage": 21,
+      "sha256": "034f58dd6bf30fd595860f1b28af8f395484aa011e38bd48582ae8fc0673153a"
+    },
+    {
+      "actor": "toxic",
+      "slot": "s",
+      "ok": true,
+      "damage": 6.75,
+      "sha256": "bf654a524451c2cd3cd1a035671911d5cde21d915cc0ad4662856200e83d0b5d"
+    },
+    {
+      "actor": "toxic",
+      "slot": "r",
+      "ok": true,
+      "damage": 36,
+      "sha256": "5953618f5d41e77380d3e6620e4e8ef4742da96ff76801eecde58a8ad5fae8c1"
+    }
+  ]
+}

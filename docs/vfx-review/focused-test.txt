@@ -1,0 +1,43 @@
+✔ all review recipes submit finite render data without firing a skill or moving a body (27.838417ms)
+✔ Downdraft winds stay over the marked area, and Coilwick intake ends with its windup (0.282375ms)
+✔ a finisher holds priority on contact but yields the lens after its optical tail (1.198166ms)
+✔ editor rejects unreachable contact, audio on a warning, and a last-frame cliff (1.243958ms)
+✔ a portal previews on the real lead; a removed or full mouth stays silent and a later successful spawn plays exactly once (25.874042ms)
+✔ Latchcut target loss during the first leap has no hit cue, release, damage or payment; first committed landing owns one slash (6.416458ms)
+✔ Fuse Tack keeps the operator footprint and leaves the Double’s separate deploy sound intact (0.803667ms)
+✔ Wither Cloud and a manually primed Offset Break release at the real cloud or fuse instead of the caster (1.464333ms)
+✔ the first accepted burst round submits one visual score; a fully denied burst never reaches impact (1.492959ms)
+✔ Spitter and Mote contacts own one sound, with only the Mote’s actual beam claimed; a distant strike keeps native playback (2.538625ms)
+✔ Plague Burst and Pattern Double put their release on the infected host or summon while posing the operator (2.55375ms)
+✔ all three real burst rounds start one voice on their firing ticks even under a competing presentation hold (6.336083ms)
+✔ hostile charge, contact and recovery pose keys leave the displayed attack timer at its authoritative value (38.64425ms)
+✔ the last subframe of a native spark release extinguishes its wheel without a light floor (0.481291ms)
+✔ a live warning voices its own intake over quiet old dust, and cancellation cannot fire or sustain it (0.927625ms)
+✔ interrupting a retained finisher clears its submitted post on the first covered build, without replay on uncover (18.267709ms)
+✔ filaments expand twice as far as their heads travel, including on a short blocked and sloping laser trace (0.37125ms)
+✔ a fading portal, crown and orb stop occluding the scene before the body clip disappears (2.311042ms)
+✔ each encounter notch selects its own sheet from the live boss, with different recovery beats (5.592459ms)
+✔ every impact radial falls continuously through release, reaching zero inside nine recovery frames (15.08ms)
+✔ shipped sheets differ in actual clip placement without counting pigment, shape names or curve values (3.137208ms)
+✔ 120 Hz callback timestamps do not lose a half-frame of contact to floating point roundoff (16.798959ms)
+✔ a surviving trail keeps its bearing when the body clip changes underneath it (0.507791ms)
+✔ an offset plume emits its first cohort on its own first frame; closing rings dim before cutoff (0.16425ms)
+✔ editor rejects an overlapping body, a non-settling last note and an invalid material (0.412209ms)
+✔ a hostile editor export cannot place a release in the cancellable warning window (0.473333ms)
+✔ every live kit button and bestiary body has a serializable, validated score (28.672917ms)
+✔ authoring rejects phase leaks, invalid keys, linear residue, a fourth invert frame and stacked monster post (1.610042ms)
+✔ the third strike holds three identical pictures and releases into a decaying shake on frame four (1.103667ms)
+✔ a late render delivers the impact cue once and freezes another cast until release, including across pause (0.53875ms)
+✔ all attack bodies have geometry on their impact frame; a reverse seek reconstructs the same residual (12.444333ms)
+✔ live accepted Piercing Line uses the real traced segments; a rejected Latchcut is silent (3.941792ms)
+✔ cancelled boss warnings never submit a release; a real marked blast uses the target floor (0.453792ms)
+✔ live warnings borrow the last three prep frames; the release uses the marker only after commit (0.362333ms)
+✔ presentation holds retain the submitted raid picture while the caller continues advancing simulation (0.444166ms)
+ℹ tests 35
+ℹ suites 0
+ℹ pass 35
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 365.757625
