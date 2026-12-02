@@ -7,3 +7,5 @@ Use [Evaluation gates](domains/evaluation-gates/SKILL.md) for decisions and [Rev
 [Original practice ledger](practice/x-eval-1/REVIEW.md): its eight JSON receipts and its replay instructions describe X-EVAL-1 at `fd454b60bd8791567d893a750ac36bc51c719b2b`. Keep them frozen. Current tooling also binds sheet identity, raw signal positions, units, the sidestep, and two cross-domain probes. The [approval counterexample](domains/evaluation-gates/operations/review-evidence/cases/05-break-an-approval.md) shows why an archived candidate cannot simply be promoted to a pass on those newer checks.
 
 For earlier DarkSignal entrypoints and upstream rights, see [source decisions](provenance/evaluation-sources.md) and [pacing study](provenance/pacing-study.md).
+
+[Independent X-REV-EVAL-1 review, final frozen receipts and claim limits](practice/x-rev-eval-1/REVIEW.md).
