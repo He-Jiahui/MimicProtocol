@@ -18,7 +18,7 @@ const ground = (p, pickups) => groundLootLabels({ player: p, pickups, bodyY: () 
 
 test('every ready dose keeps its grade in the pocket, world, refillable HUD slot and healing meter', () => {
   const values = new Map(), documentBefore = globalThis.document;
-  globalThis.document = { getElementById: () => ({ parentElement: { querySelector: () => ({ setAttribute() {} }) } }) };
+  globalThis.document = { getElementById: () => ({ parentElement: { setAttribute() {}, querySelector: () => ({ setAttribute() {} }) } }) };
   const p = { pockets: [], medkits: 1 }, raid = { player: p, asp: new Set(), healingFactor: () => 1 };
   const hud = { raid, cache: {}, tips: {}, set(id, prop, value) { values.set(id, value); }, tip: { classList: { contains: () => true } } };
   try {
@@ -33,9 +33,19 @@ test('every ready dose keeps its grade in the pocket, world, refillable HUD slot
       assert.equal(ground({ x: 0, z: 0 }, [{ x: 0, z: 0, kind: 'med', item: kit }])[0].art, key);
       assert.match(departureBagHtml({ pack: { kind: 'pack', pack: 'issue', ...PACKS.issue }, pockets: [kit], kg: 1, loadMul: 1, speed: 6 }), new RegExp(`aria-label="${spec.name}"[^>]*>${icon(key).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`));
     }
+    // A full belt and a healing modifier affect different facts. Preserve the underlying
+    // dose/time and full pocket count in detail; use only the next actual percentage on the rail.
+    const stabilizer = {kind:'med',quality:'stabilizer',name:MEDS.stabilizer.name};
+    p.pockets = Array(16).fill(stabilizer); p.medkits = 16;
+    raid.healingFactor = () => .6; raid.asp.add('quickdraw');
+    Hud.prototype.updateMedSlot.call(hud);
+    assert.equal(values.get('medCount'),'×16'); assert.equal(values.get('medQuality'),'48%');
+    assert.match(hud.tips['skill-med'],/Stabilizer Medkit/);
+    assert.match(hud.tips['skill-med'],/16\/16/); assert.match(hud.tips['skill-med'],/48% of maximum health over 0.54 s/);
     p.pockets = [null]; p.medkits = 0;
     Hud.prototype.updateMedSlot.call(hud);
     assert.equal(values.get('medArt'), icon('medkit'), 'empty slot is not a grade on hand');
+    assert.equal(values.get('medQuality'), ''); assert.equal(values.get('medCount'), '×0');
   } finally { if (documentBefore) globalThis.document = documentBefore; else delete globalThis.document; }
 });
 

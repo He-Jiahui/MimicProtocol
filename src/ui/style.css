@@ -183,8 +183,12 @@ select { border-radius: 0; }
 .skill.ready { border-color: color-mix(in srgb, currentColor 42%, #152329); }
 .skill.flash { animation: skillFlash 0.3s; }
 .skill.potion { margin-left: 4px; }
-#medQuality { position: absolute; inset: 0 0 auto; background: #0a151b; color: #b9f5ca; font: 600 12px/13px var(--sans); }
-.skill.potion .cdt { place-items: end; padding: 0 3px 11px 0; font-size: 12px; }
+/* Dose above, picture and stock side by side, binding below. Each stays readable on a narrow rail. */
+#medQuality { position: absolute; inset: 1px 0 auto; color: #b9f5ca; font: 600 12px/13px var(--sans); white-space: nowrap; }
+#medCount { position: absolute; top: 48%; right: 1px; transform: translateY(-50%); color: #fff; font: 600 12px/13px var(--mono); white-space: nowrap; }
+#medArt { inset: 15px 50% 17px 0; padding: 0; }
+#medArt .art { width: 18px; height: 18px; }
+.skill.potion .k { bottom: 0; }
 @keyframes skillFlash { from { box-shadow: inset 0 0 12px color-mix(in srgb, currentColor 35%, transparent); } }
 #stats { display: flex; flex-direction: column; gap: 2px; font-family: var(--mono); font-size: 12px; min-width: 76px; }
 #touchMenu { background: var(--panel); color: var(--edge-hi); }
@@ -575,7 +579,6 @@ canvas#gpu, canvas#overlay { height: 100dvh; }
   .skill { width: auto; height: var(--slot); margin: 0; }
   .skill .g, .skill .cdt { bottom: 14px; }
   .skill .g { padding: 0; } .skill .g .art { width: 28px; height: 28px; }
-  .skill.potion .cdt { padding: 0 4px 1px 0; }
   /* The 24 px resource strip keeps its pips centred between the label and the number. */
   .orbPips { left: 50%; bottom: 6px; transform: translateX(-50%); gap: 2px; }
   .orbPips .pip { width: 8px; height: 8px; }

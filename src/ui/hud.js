@@ -200,7 +200,7 @@ export class Hud {
     const touchTarget = (action, label) => `<button class="slotTrigger touchOnly" data-action="${action}" data-label="${label}"><span></span></button>`;
     const actions = { m2: ['m2', 'Skill'], s: ['dodge', 'Dodge'], r: ['ult', 'Ultimate'], scan: ['scan', 'Scan'] };
     bar.innerHTML = this.skillDefs.map((d) => `<div class="skill" data-slot="${d.slot}" data-tip="skill-${d.slot}"><span class="g">${icon(d.art)}</span><div class="cdm"></div><div class="cdt"></div><span class="k">${d.k}</span>${actions[d.slot] ? touchTarget(...actions[d.slot]) : ''}</div>`).join('')
-      + `<div class="skill potion" data-tip="skill-med"><span class="g" id="medArt"></span><div class="cdm"></div><div class="cdt" id="medCount"></div><span id="medQuality"></span><span class="k">1</span>${touchTarget('quick1', 'Medkit')}</div>`
+      + `<div class="skill potion" role="group" data-tip="skill-med"><span class="g" id="medArt"></span><div class="cdm"></div><span id="medCount"></span><span id="medQuality"></span><span class="k">1</span>${touchTarget('quick1', 'Medkit')}</div>`
       + `<button id="navDrive" type="button" aria-pressed="false"><span class="keyDesktop">R · </span><span data-i18n="Nav autodrive">${t('Nav autodrive')}</span><small id="navDriveState"></small></button>`;
     $('navDrive').onclick = e => {
       if (!this.root.classList.contains('controlsBlocked')) toggleAutodrive(this.raid);
@@ -242,21 +242,24 @@ export class Hud {
     const raid = this.raid, p = raid.player, kit = nextMedkit(p.pockets);
     const quick = raid.asp.has('quickdraw'), factor = raid.healingFactor();
     const count = `${p.medkits}/${p.pockets.length}`;
-    const key = `${count}:${kit?.quality}:${quick}:${factor}`;
+    const key = `${count}:${kit?.quality}:${kit?.name}:${quick}:${factor}`;
     if (this.cache.medSlot === key && this.tips['skill-med']) return;
     this.cache.medSlot = key;
     this.set('medArt', 'html', icon(kit ? itemArt(kit) : 'medkit'));
-    this.set('medCount', 'text', count);
-    this.set('medQuality', 'text', t(kit ? medSpec(kit).label : 'Empty'));
+    const pct = kit ? Math.round(medSpec(kit).heal * factor * 100) : null;
+    this.set('medCount', 'text', `×${p.medkits}`);
+    this.set('medQuality', 'text', kit ? `${pct}%` : '');
     // The ready kit's quality tier shows by colour, as in the bag and the stash.
     $('medQuality')?.style?.setProperty('color', kit ? itemColour(kit) : '');
     const name = kit ? itemName(kit) : t('Medkit');
     const effect = kit ? t('Restores {pct}% of maximum health over {seconds} s.', {
-      pct: Math.round(medSpec(kit).heal * factor * 100), seconds: Number(medSeconds(kit, quick).toFixed(2)),
+      pct, seconds: Number(medSeconds(kit, quick).toFixed(2)),
     }) : '';
     this.tips['skill-med'] = `<div class="tipName" style="color:${kit ? itemColour(kit) : '#ff5a6a'}">${name}</div><div class="tipType">${t('QUICK POCKETS')} ${count}<span class="keyDesktop"> · 1</span></div><div class="tipBody">${effect} ${t('Packed medkits refill empty pockets automatically.')}</div>`;
     const slot = $('medCount').parentElement;
-    slot.querySelector('button').setAttribute('aria-label', `${name} · ${count}`);
+    const description = [name, count, effect].filter(Boolean).join(' · ');
+    slot.setAttribute('aria-label', description);
+    slot.querySelector('button').setAttribute('aria-label', description);
     if (!this.tip.classList.contains('hidden') && slot.matches(':hover')) this.showTip(slot, this.tips['skill-med']);
     if ($('touchSkills').open) this.renderSkillGuide();
   }
