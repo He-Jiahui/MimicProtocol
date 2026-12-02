@@ -22,7 +22,7 @@ import { PLAY_STATES, isPlayState, leaveLabel, leaveAction } from '../src/ui/pla
 import { ambientLevel } from '../src/ui/ambient-level.js';
 import { escapeAction } from '../src/ui/escape.js';
 import { PAD, PAD_PLAY } from '../src/ui/pad.js';
-import { K, PENDING_KEYS } from '../src/ui/pending-keys.js';
+import { PENDING_KEYS } from '../src/ui/pending-keys.js';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const main = read('../src/main.js'), css = read('../src/ui/style.css'), hudSrc = read('../src/ui/hud.js'), raidSrc = read('../src/sim/raid.js');
@@ -151,8 +151,8 @@ test('prologue HUD: the lesson card and the Relay box; no board, route, map, clo
   assert.ok(L.bag && !L.map, 'the bag opens; M opens nothing');
   assert.equal(L.relay.teach, true);
   assert.deepEqual([L.pause.brief, L.pause.radio, L.pause.range, L.pause.quit], ['prologue', 'open', false, 'Leave prologue']);
-  assert.deepEqual(L.pause.notes, [K.prologueQuit]);
-  assert.ok(PENDING_KEYS.includes(K.prologueQuit));
+  assert.deepEqual(L.pause.notes, ['Leaving returns to the title. The prologue resumes from your last checkpoint.']);
+  assert.ok(!PENDING_KEYS.includes(L.pause.notes[0]));
   assert.ok(!/\[M\]/.test(L.hint), 'the key hint does not advertise a map the prologue does not have');
   assert.ok(L.decision.length > 20);
   // The toasts, banner, prompt and edge arrows are not governed, so every mode keeps them.

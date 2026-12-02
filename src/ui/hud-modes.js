@@ -92,7 +92,7 @@ export const HUD_MODES = {
     objective: 'prologue', show: [...RAID_CORE, 'lessonCard', 'relay'],
     emphasis: ['lessonCard', 'relay'], minimap: 'none',
     relay: { teach: true }, toasts: { quietPickups: true },
-    pause: { brief: 'prologue', radio: 'open', range: false, quit: 'Leave prologue', notes: [K.prologueQuit] },
+    pause: { brief: 'prologue', radio: 'open', range: false, quit: 'Leave prologue', notes: ['Leaving returns to the title. The prologue resumes from your last checkpoint.'] },
     map: false, bag: true, hint: PROLOGUE_HINT, actions: {}, pad: {},
   },
 };
