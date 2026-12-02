@@ -79,7 +79,7 @@ function laySacs(raid, B, n) {
   }
 }
 export function sacBurst(raid, s, crushed = false) {
-  broodCast(raid, s.x, s.z, 2.6, crushed ? 0.05 : raid.warn(0.9), s.dmg, SAC_COL, { shake: 0.15, pool: BROOD.pool, venom: true });
+  broodCast(raid, s.x, s.z, 2.6, crushed ? 0.05 : raid.warn(0.9), s.dmg, SAC_COL, { src: s, source: 'Sac burst', shake: 0.15, pool: BROOD.pool, venom: true });
   raid.sfx(crushed ? 'blast' : 'fuse', s.x, s.z);
 }
 function crushSacs(raid, B, a) {
@@ -116,7 +116,7 @@ export function slam(raid, B) {
   e.windupT = e.windupMax = wind; B.busy = wind + 0.5;
   raid.sfx('charge', e.x, e.z);
   // Brood Slam: heavy 120 degree cone, about 30% of max health. A sac under it bursts and staggers her.
-  broodCast(raid, e.x, e.z, 11, wind, e.dmg * 1.1 * B.rage, [1, 0.15, 0.1], { cast: 'ruptureFront', half: 1.05, angle: a, shake: 0.5, cancel: castToken(raid), after: () => crushSacs(raid, B, a) });
+  broodCast(raid, e.x, e.z, 11, wind, e.dmg * 1.1 * B.rage, [1, 0.15, 0.1], { source: 'Slam', cast: 'ruptureFront', half: 1.05, angle: a, shake: 0.5, cancel: castToken(raid), after: () => crushSacs(raid, B, a) });
 }
 function swipe(raid, B) {
   const e = B.e, p = raid.player;
@@ -124,7 +124,7 @@ function swipe(raid, B) {
   e.face = a;
   const wind = raid.warn(0.7);
   e.windupT = e.windupMax = wind; B.busy = wind + 0.3;
-  broodCast(raid, e.x, e.z, 6.5, wind, e.dmg * 0.45 * B.rage, [1, 0.6, 0.15], { cast: 'ruptureFront', half: 0.85, angle: a, shake: 0.2, cancel: castToken(raid) });
+  broodCast(raid, e.x, e.z, 6.5, wind, e.dmg * 0.45 * B.rage, [1, 0.6, 0.15], { source: 'Swipe', cast: 'ruptureFront', half: 0.85, angle: a, shake: 0.2, cancel: castToken(raid) });
 }
 function sporeRain(raid, B, count, pools, venom = true, col = [0.6, 1, 0.2]) {
   const p = raid.player, A = raid.bossArena;
@@ -133,7 +133,7 @@ function sporeRain(raid, B, count, pools, venom = true, col = [0.6, 1, 0.2]) {
     let x = p.x, z = p.z;
     if (i > 0) { const an = raid.rAi.range(0, 6.283), d = raid.rAi.range(4, 13); x += Math.cos(an) * d; z += Math.sin(an) * d; }
     const q = arenaClamp(A, { x, z }, 3); x = q.x; z = q.z;
-    broodCast(raid, x, z, 4, raid.warn(1.5) + i * 0.08, B.e.dmg * 0.6 * B.rage, col, { cast: venom ? 'sporeFall' : 'downburst', shake: 0.1, pool: pools ? BROOD.pool : 0, venom });
+    broodCast(raid, x, z, 4, raid.warn(1.5) + i * 0.08, B.e.dmg * 0.6 * B.rage, col, { source: venom ? 'Spore rain' : 'Downdraft', cast: venom ? 'sporeFall' : 'downburst', shake: 0.1, pool: pools ? BROOD.pool : 0, venom });
   }
 }
 export function chainRoar(raid, B) {
@@ -147,7 +147,7 @@ export function chainRoar(raid, B) {
   // Three slams in a line, 0.9 s apart: dodge on the rhythm.
   for (let i = 0; i < 3; i++) {
     const d = 6 + i * 7.5;
-    broodCast(raid, e.x + Math.cos(a) * d, e.z + Math.sin(a) * d, 5.6, lead + i * 0.9, e.dmg * 0.9 * B.rage, [1, 0.15, 0.1], { cast: 'ruptureFront', shake: 0.4, cancel: castToken(raid) });
+    broodCast(raid, e.x + Math.cos(a) * d, e.z + Math.sin(a) * d, 5.6, lead + i * 0.9, e.dmg * 0.9 * B.rage, [1, 0.15, 0.1], { source: 'Chain roar', cast: 'ruptureFront', shake: 0.4, cancel: castToken(raid) });
   }
 }
 // The swing (doc 45): a strand draws taut to the crane rail over a landing, she leaves the
@@ -171,7 +171,7 @@ export function swing(raid, B) {
   e.strand = { x: (e.x + L.x) / 2, y: A.railY, z: (e.z + L.z) / 2 };
   raid.emit({ t: 'strand', x: e.x, z: e.z, x1: L.x, z1: L.z, ax: e.strand.x, ay: e.strand.y, az: e.strand.z, lead, hang: SWING.HANG });
   raid.sfx('charge', e.x, e.z);
-  broodCast(raid, L.x, L.z, SWING.REACH, total, e.dmg * 0.8 * B.rage, [1, 0.3, 0.55], { shake: 0.45, cancel });
+  broodCast(raid, L.x, L.z, SWING.REACH, total, e.dmg * 0.8 * B.rage, [1, 0.3, 0.55], { source: 'Swing landing', shake: 0.45, cancel });
   const n = B.phase === 3 ? 2 : 1, ux = L.x - e.x, uz = L.z - e.z, len = Math.hypot(ux, uz) || 1;
   for (let i = 0; i < n; i++) {
     const f = (i + 1) / (n + 1), side = (i % 2 ? -1 : 1) * raid.rAi.range(1.5, 3.5);
@@ -180,7 +180,7 @@ export function swing(raid, B) {
     sac.silk = 'hanger'; sac.noDrop = true; sac.token = B.token; sac.hp = sac.maxHp = 22;
     sac.ay = raid.bodyY(sac) + 3.6;
     (B.swing.loads ||= []).push(sac);
-    broodCast(raid, q.x, q.z, SWING.SAC, total, e.dmg * 0.4 * B.rage, SAC_COL, { shake: 0.1, pool: BROOD.pool, venom: true, cancel: () => cancel() || sac.dead, after: () => { sac.dead = true; } });
+    broodCast(raid, q.x, q.z, SWING.SAC, total, e.dmg * 0.4 * B.rage, SAC_COL, { src: sac, source: 'Falling sac', shake: 0.1, pool: BROOD.pool, venom: true, cancel: () => cancel() || sac.dead, after: () => { sac.dead = true; } });
   }
   return true;
 }

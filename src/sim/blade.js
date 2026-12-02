@@ -61,7 +61,7 @@ function pulse(raid,p,k) {
   raid.emit({t:'ring',cast:'shear',fy:raid.bodyY(p),x:p.x,z:p.z,r:k.radius,col:pink,life:0.22,k:3});
   raid.forRadius(p.x,p.z,k.radius,e => {
     if (!raid.isTarget(e) || !visible(raid,p,e)) return;
-    hit = true; raid.playerHit(e,k.damage,'skill',{melee:true});
+    hit = true; raid.playerHit(e,k.damage,'skill',{source:'Shearwake',melee:true});
     if (e.dead) return;
     if (!e.st.fray) e.st.fray = { next:raid.time + k.frayBeat };
     e.st.fray.end = raid.time + k.frayTime;
@@ -80,7 +80,7 @@ function landCut(raid,p,c,e,site) {
   raid.emit({t:'slash',x:p.x,z:p.z,r:e.r+1.5,half:1.2,angle:p.face,col:pink}); raid.sfx('slash3');
   const crits = c.echo ? new Map() : null;
   raid.castCrits=crits;
-  raid.playerHit(e,base,'skill',{melee:true,m2:true,spend:exposed?'exposed':null});
+  raid.playerHit(e,base,'skill',{source:'Latchcut',melee:true,m2:true,spend:exposed?'exposed':null});
   raid.castCrits=null;
   if (exposed) {
     e.st.exposedT=0; raid.consume(e);
@@ -89,7 +89,7 @@ function landCut(raid,p,c,e,site) {
   if (c.echo) raid.after(0.3,() => {
     if (!raid.isTarget(e) || p.dead) return;
     raid.copyCrits=crits; raid.copying=true;
-    raid.playerHit(e,base*0.4,'skill',{melee:true,m2:true,spend:'exposed'});
+    raid.playerHit(e,base*0.4,'skill',{source:'Latchcut',melee:true,m2:true,spend:'exposed'});
     raid.copying=false; raid.copyCrits=null;
   });
   c.visits.set(e.id,++c.landings); c.left--;
@@ -123,6 +123,6 @@ export function tickBlade(raid,p) {
 }
 export function tickFray(raid,e) {
   const f=e.st.fray, k=raid.skillBuild.slots.r.params, now=raid.time+1e-9;
-  while (!e.dead && f.next <= now && f.next <= f.end+1e-9) { f.next+=k.frayBeat; raid.playerHit(e,k.frayDamage,'dot',{melee:true}); }
+  while (!e.dead && f.next <= now && f.next <= f.end+1e-9) { f.next+=k.frayBeat; raid.playerHit(e,k.frayDamage,'dot',{source:'Red Fray',melee:true}); }
   if (now >= f.end) e.st.fray=null;
 }

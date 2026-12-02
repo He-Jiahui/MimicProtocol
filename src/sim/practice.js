@@ -51,7 +51,7 @@ export class PracticeSession {
       const p = raid.player, source = alive.find(e => Math.hypot(e.x - p.x, e.z - p.z) < 40 && raid.world.hasLos(e.x, e.z, p.x, p.z));
       if (source) {
         raid.sfx('warn', source.x, source.z);
-        raid.enemyBlast(p.x, p.z, 2.4, raid.warn(1), this.setup.strength * 8);
+        raid.enemyBlast(p.x, p.z, 2.4, raid.warn(1), this.setup.strength * 8, undefined, { src: source, source: 'Counterfire' });
       }
     }
   }

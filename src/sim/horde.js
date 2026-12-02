@@ -200,7 +200,7 @@ export function hordeStrike(raid, e) {
     };
     raid.emit({ t: 'beam', cast: 'laser', x: e.x, y: y0, z: e.z, x2: e.x + ax*cut, y2: y0 + (y1-y0)*cut, z2: e.z + az*cut, col: [0.4, 0.9, 1], life: 0.25, w: 0.3, k: 7 });
     raid.sfx('rail', e.x, e.z);
-    if (hit(raid.player)) raid.damagePlayer(e.dmg,e.x,e.z);
+    if (hit(raid.player)) raid.damagePlayer(e.dmg, e.x, e.z, { src: e, source: 'Beam' });
     for (let i = raid.summons.length - 1; i >= 0; i--) {
       const gun = raid.summons[i];
       if (gun.post && hit(gun)) raid.damagePost(gun,e.dmg);
@@ -212,7 +212,7 @@ export function hordeStrike(raid, e) {
     const shell = { id: raid.nextId++, kind: 'lob', cast: 'cinder', owner: 'enemy', x: e.x, z: e.z, y: 2, x0: e.x, z0: e.z, x1: tx, z1: tz, T: 1.6, life: 1.6, h: 7, col: [1, 0.8, 0.2], size: 1.0, onLand: () => {}, vx: 0, vz: 0 };
     if (raid.world.hasHeight) { shell.ya = raid.bodyY(e) + 2; shell.yb = raid.world.floorAt(tx, tz) + 0.1; }
     raid.projectiles.push(shell);
-    raid.enemyBlast(tx, tz, 3.4, 1.6, e.dmg, [1, 0.7, 0.15], { cast: 'cinder', shake: 0.2 }); // the shell's flight: never stretched
+    raid.enemyBlast(tx, tz, 3.4, 1.6, e.dmg, [1, 0.7, 0.15], { src: e, source: 'Cinder shell', cast: 'cinder', shake: 0.2 }); // the shell's flight: never stretched
     raid.sfx('thump', e.x, e.z);
     return true;
   }
@@ -225,7 +225,7 @@ export function titanTick(raid, e, dt, d) {
   if (e.affT > 0 || d > 22) return;
   e.affT = 7.5;
   raid.sfx('charge', e.x, e.z);
-  raid.enemyBlast(e.x, e.z, 9.5, raid.warn(1.5), e.dmg * 0.8, [1, 0.3, 0.1], { cast: 'ruptureFront', shake: 0.6, cancel: () => e.dead });
+  raid.enemyBlast(e.x, e.z, 9.5, raid.warn(1.5), e.dmg * 0.8, [1, 0.3, 0.1], { src: e, source: 'Shockwave', cast: 'ruptureFront', shake: 0.6, cancel: () => e.dead });
   for (let k = 0; k < 4; k++) {
     const s = raid.world.randomFree(raid.rSpawn, e.x, e.z, 2, 5, 0.5);
     if (s) { const m = raid.spawnEnemy('mite', s.x, s.z, { state: 'revealing' }); m.revealT = 0.5; }
@@ -254,7 +254,7 @@ export function updateRunItems(raid, dt) {
         if (!t) break;
         done.add(t.id);
         raid.emit({ t: 'beam', cast: 'chain', x: from.x, y: raid.aimHeightOf(from), z: from.z, x2: t.x, y2: raid.aimHeightOf(t), z2: t.z, col: [0.6, 0.9, 1], life: 0.16, w: 0.14, k: 6 });
-        raid.playerHit(t, 22, 'skill', { noProc: true });
+        raid.playerHit(t, 22, 'skill', { source: 'Arc Emitter', noProc: true });
         from = t;
       }
       if (done.size) raid.sfx('sentry');
@@ -268,7 +268,7 @@ export function updateRunItems(raid, dt) {
       const n = Math.min(6, blades + 1);
       for (let k = 0; k < n; k++) {
         const an = raid.time * 3.2 + k * (6.283 / n), bx = p.x + Math.cos(an) * 2.6, bz = p.z + Math.sin(an) * 2.6;
-        raid.forRadius(bx, bz, 1.0, (e) => { if (raid.isTarget(e)) raid.playerHit(e, 9 + 3 * blades, 'melee', { noProc: true }); }, { up: MELEE_UP });
+        raid.forRadius(bx, bz, 1.0, (e) => { if (raid.isTarget(e)) raid.playerHit(e, 9 + 3 * blades, 'melee', { source: 'Orbit Blades', noProc: true }); }, { up: MELEE_UP });
       }
     }
   }
@@ -279,7 +279,7 @@ export function updateRunItems(raid, dt) {
       p.novaT = Math.max(2.5, 6 * Math.pow(0.9, nova - 1));
       const r = 6 + stackStat(1, nova);
       let any = false;
-      raid.forRadius(p.x, p.z, r, (e) => { if (raid.isTarget(e)) { raid.playerHit(e, 34, 'skill', { noProc: true }); e.st.slowT = 1.2; any = true; } });
+      raid.forRadius(p.x, p.z, r, (e) => { if (raid.isTarget(e)) { raid.playerHit(e, 34, 'skill', { source: 'Nova Core', noProc: true }); e.st.slowT = 1.2; any = true; } });
       raid.emit({ t: 'ring', cast: 'rimeNova', fy: raid.bodyY(p), x: p.x, z: p.z, r, col: [0.5, 0.8, 1], life: 0.4, k: any ? 4 : 1.5 });
       if (any) raid.sfx('pop');
     }

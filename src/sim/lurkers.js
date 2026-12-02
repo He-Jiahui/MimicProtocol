@@ -167,7 +167,7 @@ export function lurkerTick(r, e, dt, d) {
       const direct = e.lurker === 'direct', reach = direct ? 2 : 2.5;
       if (e.tellT > 0) {
         if ((e.tellT -= dt) <= 0) {
-          if (d < reach + 0.6 && sight(r, e, p) && r.damagePlayer(e.dmg * (direct ? 1 : 2.5), e.x, e.z)) r.leech(e, e.dmg);
+          if (d < reach + 0.6 && sight(r, e, p) && r.damagePlayer(e.dmg * (direct ? 1 : 2.5), e.x, e.z, { src: e, source: direct ? 'Lurker slash' : 'Ambush' })) r.leech(e, e.dmg);
           if (!direct) { e.spent = true; breakAway(r, e); }
           e.nextSwing = r.time + 1.8;
         }
@@ -185,7 +185,7 @@ export function lurkerTick(r, e, dt, d) {
     case 'heelprint': {
       if (e.stamp) {
         if (r.time >= e.stamp.until) {
-          if (dist(p.x, p.z, e.stamp.x, e.stamp.z) > LURK.stamp) r.damagePlayer(e.dmg * 1.8, e.x, e.z);
+          if (dist(p.x, p.z, e.stamp.x, e.stamp.z) > LURK.stamp) r.damagePlayer(e.dmg * 1.8, e.x, e.z, { src: e, source: 'Heelprint' });
           e.stamp = null; e.spent = true;
         }
       } else if (!e.spent && d < 14 && sight(r, e, p)) {

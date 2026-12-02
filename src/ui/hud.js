@@ -206,7 +206,6 @@ export class Hud {
     this.updateMedSlot();
     this.skillEls = [...bar.children].slice(0, 5).map((el) => ({ el, slot: el.dataset.slot, cdm: el.querySelector('.cdm'), cdt: el.querySelector('.cdt'), last: -1, ready: null }));
     // The incoming mode composes its own HUD before the first frame shows it (hud-modes.js).
-    this.rangeMeter = { hits: [], total: 0 };
     this.mode = null;
     this.applyMode(hudModeOf(raid));
     this.root.classList.remove('hidden');
@@ -273,12 +272,6 @@ export class Hud {
     if (this.mapOpen) { $('mapTip').textContent = ''; this.renderRoutes(); }
   }
   hide() { this.root.classList.add('hidden'); this.closeModals(); clearHudMode(document, this.root); this.mode = null; this.layout = null; this.ctx.clearRect(0, 0, this.overlay.width, this.overlay.height); }
-  // Damage dealt to the range's current group, and its rate over the last five seconds.
-  rangeRate(raid) {
-    const m = this.rangeMeter, since = raid.time - 5;
-    while (m.hits.length && m.hits[0][0] < since) m.hits.shift();
-    return { total: m.total, rate: m.hits.reduce((s, [, a]) => s + a, 0) / 5 };
-  }
   // Compose the HUD for a mode (ui/hud-modes.js). Called when a raid starts and again on the frame
   // the world state changes mode (a mainline lesson's handoff to free exploration); every cached
   // readout is dropped so the incoming composition shows current values at once.
@@ -344,8 +337,6 @@ export class Hud {
           const last = this.nums.length ? this.nums[this.nums.length - 1] : null;
           if (e.dot && last && last.dot && Math.abs(last.x - e.x) < 0.5 && Math.abs(last.z - e.z) < 0.5 && last.t < 0.3) { last.amount += e.amount; break; }
           this.nums.push({ x: e.x + (Math.random() - 0.5) * 0.6, z: e.z, h: e.h, amount: e.amount, crit: e.crit, dot: e.dot, guard: e.guard, t: 0 });
-          // The range's target panel keeps the damage dealt to this group (practice-range: judge the feel).
-          if (this.mode === 'range') { this.rangeMeter.total += e.amount; this.rangeMeter.hits.push([this.raid.time, e.amount]); }
           if (this.nums.length > 60) this.nums.shift();
           break;
         }
@@ -662,7 +653,7 @@ export class Hud {
     else if (L?.objective === 'prologue') this.set('lessonCard', 'html', prologueCardHTML(raid, this.touchMode));
     else if (L?.objective === 'range') {
       this.set('rangeCard', 'html', rangeCardHTML(raid.practice));
-      this.set('rangeTargets', 'html', rangeTargetsHTML(raid.practice, this.rangeRate(raid)));
+      this.set('rangeTargets', 'html', rangeTargetsHTML(raid.practice));
     }
     if (board) {
       const summary = questSummary(raid, this.touchMode);
