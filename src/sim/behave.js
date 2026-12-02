@@ -1,3 +1,4 @@
+import { soundAtRelease } from './presentation-cues.js';
 // Hunter behaviour. Every enemy runs a small state machine instead of a straight
 // pursuit: approach by role, hold at range, commit with a readable wind-up, then
 // recover and give ground. Attack tokens cap how many commit at once, and a shot
@@ -115,7 +116,8 @@ export function flierTick(raid, e, dt, dx, dz, d) {
   if (w.zoneAt(p.x, p.z) === 0 && raid.mode === 'raid') return;
   raid.divers++;
   e.windupT = e.windupMax = raid.warn(base.windup);
-  e.dive = { x: p.x, z: p.z, y: raid.bodyY(p) };
+  const mark=e.dive = { x: p.x, z: p.z, y: raid.bodyY(p) };
+  raid.onVfxWarning?.('shrike.dive',e,mark,mark,()=>!e.dead && e.dive===mark ? Math.max(0,e.windupT)+FLY.dive-(mark.t||0) : 0);
   raid.addArea({ kind: 'tele', owner: 'enemy', x: p.x, z: p.z, r: FLY.reach, life: e.windupMax + FLY.dive, col: [1, 0.2, 0.55], src: e, fy: e.dive.y });
   raid.sfx('wingbeat', e.x, e.z);
   raid.shrikeSeen();
@@ -296,7 +298,7 @@ export function hunterBrain(raid, e, dt, dx, dz, d, nx, nz) {
         if (e.modeT <= 0 || blocked) {
           // Overextended: blown for 2.0 s after a wall, 1.3 s at the end of an open lane.
           e.mode = 'recover'; e.modeT = blocked ? 2.0 : 1.3; e.winded = true; e.chargeCd = raid.rAi.range(7, 11);
-          if (blocked) { raid.onPresentation?.('brute.wall',e); raid.emit({ t: 'explode', x: e.x, z: e.z, r: 2.5, col: [1, 0.5, 0.2], shake: 0.4 }); raid.sfx('slam', e.x, e.z); }
+          if (blocked) { raid.emit({ t: 'explode', x: e.x, z: e.z, r: 2.5, col: [1, 0.5, 0.2], shake: 0.4 }); soundAtRelease(raid,'brute.wall',e,e,'slam',e.x,e.z); }
         }
         break;
       }

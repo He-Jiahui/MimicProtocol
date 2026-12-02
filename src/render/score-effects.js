@@ -42,8 +42,9 @@ export function drawScore(s, {score, state, anchor}) {
     }
   }
   if (v.body) {
-    const gain=v.body, u=1-gain;
-    if (releases.has(body)) drawRelease(s,{x,y:.12,z,col,radius:r,cast:body,seed:.71,angle:face,half:body==='ruptureFront'?.9:0},Math.min(.99,.09+.90*u));
+    const gain=v.body, u=1-Math.min(1,gain);
+    // The last sliver of a release must reach the material's zero-light endpoint (f=1).
+    if (releases.has(body)) drawRelease(s,{x,y:.12,z,col,radius:r,cast:body,seed:.71,angle:face,half:body==='ruptureFront'?.9:0},.09+.91*u);
     else if(body==='downburst') windSleeve(s,x,.1,z,r*.75,2.2,u,col,gain);
     else if (directed.has(body)) {
       const n=body==='salvo'?4:body==='fan'?3:body==='wake'?2:1;
@@ -62,7 +63,8 @@ export function drawScore(s, {score, state, anchor}) {
         if(body==='laser') drawBeamCast(s,b);
       }
     } else if (body==='gate' || body==='crown') {
-      card(CAST.gate,x,.1,z,r*.69,1.6*gain,1,body==='gate'?0:1,face,.9+u*.6);
+      // The shader takes dark occlusion separately from emitted RGB.
+      card(CAST.gate,x,.1,z,r*.69,1.6*gain,gain,body==='gate'?0:1,face,.9+u*.6);
       card(CAST.seal,x,.09,z,r,1.2*gain,u,face);
     } else if (body==='storm') {
       for(let j=0;j<9;j++) {const a=j*TAU/9+visual*.16;
@@ -70,7 +72,7 @@ export function drawScore(s, {score, state, anchor}) {
     } else if (body==='pool' || body==='seal') {
       card(body==='pool'?FX.slick:CAST.seal,x,.08,z,r,1.7*gain,u,face);
       card(CAST.fumes,x,.3+u*.4,z,r*.41,gain,u,.4);
-    } else if(body==='orb') card(CAST.horizon,x,1.1+u*.35,z,r*.8,1.8*gain,.32);
+    } else if(body==='orb') card(CAST.horizon,x,1.1+u*.35,z,r*.8,1.8*gain,.32*gain);
   }
   if(v.flash) {s.glow(x,.98,z,.67,col,4*v.flash); for(let j=0;j<7;j++) {const a=j*2.4; s.glow(x+.33*Math.cos(a),1+.32*Math.sin(a),z+.3*Math.sin(a*2),.16,col,3*v.flash);}}
   if(v.trail || v.dust) {
@@ -82,14 +84,26 @@ export function drawScore(s, {score, state, anchor}) {
         const birth=j*(tr.length-tr.life)/9, age=(run-birth)/tr.life;
         if(age<0 || age>=1)continue;
         const u=1-(1-age)**3, a=lane ? face+(j%3-1)*.095 : face+j*2.4;
-        const distance=r*(.12+.52*(j/9)+u*.48*tr.moveRate), spread=lane?Math.sin(j*4.1)*.25:0;
-        let tx=x+Math.cos(a)*distance-dz*spread, tz=z+Math.sin(a)*distance+dx*spread, h=.55+(j%3)*.19;
+        const travel=.48*tr.moveRate, growth=.48*tr.scaleRate;
         if(score.body==='laser' && anchor.segments?.length) {
-          const e=anchor.segments[Math.floor(j*anchor.segments.length/10)], f=.12+.75*j/10;
-          tx=e.x+(e.x2-e.x)*f-dz*spread; tz=e.z+(e.z2-e.z)*f+dx*spread; h=e.y-y+(e.y2-e.y)*f;
+          const e=anchor.segments[Math.floor(j*anchor.segments.length/10)];
+          const vx=e.x2-e.x, vy=e.y2-e.y, vz=e.z2-e.z, len=Math.hypot(vx,vy,vz);
+          if(!len) continue;
+          // Grow along the real clipped ray, even when its floor or bearing
+          // differs from the actor. Reserve room for both ends before moving.
+          const birth=len*(.12+.75*j/10), core=Math.min(.08,birth/2);
+          const space=Math.min(1,(birth-core)/(growth-travel),(len-birth)/travel);
+          const head=(birth+u*travel*space)/len, tail=head-(core+u*growth*space)/len;
+          s.streak(e.x+vx*tail,e.y-y+vy*tail,e.z+vz*tail,e.x+vx*head,e.y-y+vy*head,e.z+vz*head,
+            .06+.04*u,col,2.2*(1-age)*v.trail,CAST.flux);
+        } else {
+          // The birth position follows the cast footprint; both subsequent
+          // rates are metres per unit of eased age, independent of its radius.
+          const distance=r*(.12+.52*j/9)+u*travel, spread=lane?Math.sin(j*4.1)*.25:0;
+          const tx=x+Math.cos(a)*distance-dz*spread, tz=z+Math.sin(a)*distance+dx*spread, h=.55+(j%3)*.19;
+          const size=.08+u*growth;
+          s.streak(tx-Math.cos(a)*size,h,tz-Math.sin(a)*size,tx,h,tz,.06+.04*u,col,2.2*(1-age)*v.trail,CAST.flux);
         }
-        const size=.08+u*.48*tr.scaleRate;
-        s.streak(tx-Math.cos(a)*size,h+.07,tz-Math.sin(a)*size,tx,h,tz,.06+.04*u,col,2.2*(1-age)*v.trail,CAST.flux);
       }
     }
     if(v.dust) {

@@ -69,6 +69,13 @@ export const bossSheets = {
     [...contact(s,.67,.97,.81),flash(.69)],
     [shake(5.4),line('body',0,5,.96,0),asShape('wardBreak',line('body',5,6,.63,0)),line('color',0,6,.81,0),bend('decal',1,[0,.24],[7,.81],[18,0]),dust(5,29,.71,15,.15,2.1,'inward')]),
 
+  'matron.frenzy': s => sheet(3,32,'The shell flinches open. Two smaller ribs peel away on unequal beats; loose fragments fall after the second cut.',
+    [bend('animation',0,[0,.16],[1,.64],[3,.71]),line('decal',2,1,.28,.28)],
+    [...contact(s,-.82,1,.62),flash(.53)],
+    [shake(5.65),line('body',0,3,.98,0),line('color',0,4,.62,0),
+      asShape('shear',line('body',4,4,.67,0)),asShape('wardBreak',line('body',11,6,.45,0)),
+      trail(5,13,.57,5,.65),bend('animation',0,[0,-.82],[4,-.22],[8,.32],[14,0]),dust(13,19,.56,11,.17,2.65,'fall')]),
+
   'matron.sac': s => sheet(3,21,'A tight membrane pops; the core disappears at once and the wet residue spreads at ground level.',
     [line('decal',0,3,.19,.5),line('animation',1,2,.05,.43)],
     [...contact(s,.4,.91,.34),flash(.3)],
@@ -92,7 +99,7 @@ export const bossSheets = {
   'matron.web': s => sheet(3,18,'A loose thread gathers into a bead and unspools in the air; there is no catch accent at launch.',
     [line('orbit',0,3,.42,.08),line('animation',0,3,0,.37)],
     contact(s,-.32,.69,.16),
-    [shake(.95),asShape('thrust',line('body',0,3,.67,0)),onBearing(bentTrail(0,5,.28,[0,.76],[5,.39],[12,0])),dust(9,9,.16,6,.19,2.4,'wake')]),
+    [shake(.95),line('radial',0,2,.16,0),asShape('thrust',line('body',0,3,.67,0)),onBearing(bentTrail(0,5,.28,[0,.76],[5,.39],[12,0])),dust(9,9,.16,6,.19,2.4,'wake')]),
 
   'matron.snare': s => sheet(2,20,'On an actual catch the seal cinches; its taut rim waits a beat before relaxing.',
     [line('animation',0,2,.06,.55),line('decal',0,2,.58,.24)],
@@ -137,7 +144,7 @@ export const bossSheets = {
   'regent.swipe': s => sheet(3,19,'A wing rises and rakes across the roof; the bright cut stops while displaced air keeps turning.',
     [line('animation',0,3,.18,-.57),line('orbit',1,2,.14,.46)],
     contact(s,.52,.94,.42),
-    [shake(2.9),line('body',0,5,.9,0),bend('orbit',0,[0,.46],[3,.65],[9,0]),dust(2,17,.34,9,.22,2.9,'wake')]),
+    [shake(2.9),line('radial',0,3,.42,0),line('body',0,5,.9,0),bend('orbit',0,[0,.46],[3,.65],[9,0]),dust(2,17,.34,9,.22,2.9,'wake')]),
 
   'regent.draft': s => sheet(4,25,'Compress the air overhead, drive the sleeve into the marked spot, leave the ground haze behind.',
     [line('orbit',0,4,.75,.17),line('animation',2,2,-.24,.48)],
@@ -147,7 +154,7 @@ export const bossSheets = {
   'regent.roar': s => sheet(4,23,'A clipped cry pushes one front along the roof; its short whistle leaves space before the next real step.',
     [bend('rumble',0,[0,.05],[2,.29],[4,.14]),line('animation',1,3,0,.69)],
     [...contact(s,-.71,.98,.66),flash(.37)],
-    [shake(4.7),line('body',0,6,.95,0),trail(0,13,.64,6,.62),line('tailTone',2,7,.23,0),dust(10,13,.31,7,.14,2.8,'wake')]),
+    [shake(4.7),line('radial',0,4,.66,0),line('body',0,6,.95,0),trail(0,13,.64,6,.62),line('tailTone',2,7,.23,0),dust(10,13,.31,7,.14,2.8,'wake')]),
 
   'regent.portal': s => sheet(3,27,'Wingbeats lift the mouth open; a ring of air outlasts the gate without announcing a spawn.',
     [line('animation',0,3,.13,-.44),line('rumble',1,2,.02,.14)],
@@ -163,6 +170,13 @@ export const bossSheets = {
     [line('rumble',0,4,.05,.31),line('animation',0,4,.48,-.57),line('orbit',2,2,.21,.54)],
     [...contact(s,-.69,1,.73),line('zoom',0,2,.026,.026)],
     [shake(5.2),bend('body',0,[0,.98],[7,.94],[17,0]),asShape('downburst',line('body',17,10,.62,0)),line('zoom',0,10,.026,0),line('color',0,4,.73,0),trail(5,24,.72,10,.44),dust(18,21,.39,11,.24,1.7,'rise')]),
+
+  'regent.gale': s => sheet(4,37,'Hold the raised wing, snap the crown outwards, then let a low comb of wind run off the roof on the bearing.',
+    [line('decal',0,2,.34,.08),bend('animation',0,[0,0],[2,-.74],[4,-.74]),line('rumble',3,1,.17,.17)],
+    contact(s,.89,1,.7),
+    [shake(5.95),line('radial',0,5,.7,0),line('body',0,4,.97,0),
+      asShape('fan',bend('body',6,[0,.51],[4,.71],[9,0])),onBearing(trail(7,20,.73,8,.88)),
+      bend('tailTone',1,[0,.22],[4,.08],[8,.14],[15,0]),dust(15,22,.35,12,.13,2.5,'wake')]),
 
   'regent.stagger': s => sheet(2,22,'A stiff wing loses lift; the broken ward falls silent before the wing finds its resting pose.',
     [line('animation',0,2,-.43,-.58),line('orbit',1,1,.32,.32)],

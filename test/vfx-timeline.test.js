@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { scores } from '../src/vfx/library.js';
+import { scores, pickupFrames } from '../src/vfx/library.js';
 import { sample, validate } from '../src/vfx/score.js';
 import { Transport } from '../src/vfx/transport.js';
 import { drawScore } from '../src/render/score-effects.js';
@@ -92,7 +92,7 @@ test('presentation holds retain the submitted raid picture while the caller cont
   const frames=[],scene={build:()=>r.time}, renderer={render:picture=>frames.push(picture)}, audio={play(){}}, settings={hitStop:true};
   r.onPresentation('barrage',r.player);
   const draw=()=>{r.time+=1/60;live.draw(scene,renderer,r,{},1/60,1,audio,settings);};
-  for(let i=0;i<scores.barrage.wind;i++)draw();
+  for(let i=0;i<pickupFrames(scores.barrage);i++)draw();
   const impact=frames.at(-1),n=frames.length;draw();draw();assert.equal(frames.length,n);assert.ok(r.time>impact);draw();
   assert.equal(frames.length,n+1);assert.equal(live.transport.focus.state.channels.negativeLines,undefined);
 });

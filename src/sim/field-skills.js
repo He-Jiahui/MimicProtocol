@@ -93,13 +93,18 @@ function seamThrust(raid, p, input, m) {
   const angle = target ? Math.atan2(target.z - p.z, target.x - p.x) : p.face;
   const dash = target && thrustApproach(raid, p, target, m);
   const ticket=raid.ticket;
+  let approach;
   const strike = () => {
     p.face = angle; p.swingT = 0.2;
     const struck = thrust(raid, p, angle, m, true,ticket);
     if (struck) addCombo(raid, p, m.combo * (raid.skillBuild.rules.crowdSeam ? Math.min(SEAM.combo, struck) : 1));
-    raid.sfx('slash'); raid.noise(p.x, p.z, m.noise);
+    const sound=raid.sfx('slash'); raid.noise(p.x, p.z, m.noise);
+    raid.onPresentation?.('seamThrust',p,p,null,[sound],approach);
   };
-  if (dash) raid.startDash(dash.vx, dash.vz, dash.distance, dash.t, 0, strike);
+  if (dash) {
+    raid.startDash(dash.vx, dash.vz, dash.distance, dash.t, 0, strike);
+    approach=p.dash; raid.onVfxWarning?.('seamThrust',p,approach,p,()=>p.dash===approach ? approach.t : 0);
+  }
   else strike();
   const s = activeDouble(raid);
   if (!s) return;
@@ -223,7 +228,8 @@ function setTrap(raid, x, z, share = 1, by = 'operator', ticket=null) {
     end: () => { budget.delete(a); if (by === 'operator') dropWreck(raid, x, z); },
   });
   budget.add(a);
-  raid.sfx('deploy', x, z);
+  const sound=raid.sfx('deploy', x, z);
+  if (by==='operator') raid.onPresentation?.('fuseTack',raid.player,a,null,[sound]);
   return a;
 }
 function doubleTrap(raid, s, dx, dz) {
@@ -327,10 +333,11 @@ function markBody(raid, p, e) {
 }
 const gainDeathMark = (p) => { p.deathMarks = Math.min(CLASS_RESOURCE.surveyor.max, p.deathMarks + 1); };
 // Lock the position and height when armed. Moving out before the fuse ends dodges the blast.
-function armBreak(raid, e, { m2 = true, share = 1, age = 0, ticket=null, manual=false } = {}) {
+function armBreak(raid, e, { m2 = true, share = 1, age = 0, ticket=null, manual=false, scored=false } = {}) {
   const m = raid.skillBuild.slots.m2.params, { x, z } = e;
   const radius = m2 ? (manual?m.radius:(m.radiusBase??m.radius)) : raid.skillBuild.slots.r.params.pulseRadius;
   const fy = raid.aloft(e) ? e.ay : raid.bodyY(e);
+  let fuse;
   const detonate = () => {
     const spend=areaContact(raid,ticket,{x,z,fy},radius);
     if (m2) gainDeathMark(raid.player);
@@ -344,9 +351,13 @@ function armBreak(raid, e, { m2 = true, share = 1, age = 0, ticket=null, manual=
     spend?.();
     raid.emit({ t: 'explode', x, z, y: fy + 0.8, r: radius, col: BREAK, shake: 0.05 });
     raid.sfx('pop', x, z); raid.payoff('break');
+    if(scored) raid.onPresentation?.('offsetBreak',raid.player,fuse??{x,z,fy});
   };
   if (age >= m.delay) detonate();
-  else raid.addArea({ kind: 'readerFuse', x, z, fy, r: radius, t: age, life: m.delay, col: BREAK, end: detonate });
+  else {
+    fuse=raid.addArea({ kind: 'readerFuse', x, z, fy, r: radius, t: age, life: m.delay, col: BREAK, end: detonate });
+    if(scored) raid.onVfxWarning?.('offsetBreak',raid.player,fuse);
+  }
 }
 export function offsetDeath(raid, e) {
   const p = raid.player;
@@ -376,7 +387,7 @@ function offsetBreak(raid, p, _input, m) {
   const list = marked(p);
   if (!list.length) return false;
   p.readerMarks = [];
-  for (const e of list) { e.st.offsetMark = false; armBreak(raid, e, { share: raid.powerMul,ticket:raid.ticket,manual:true }); }
+  for (const e of list) { e.st.offsetMark = false; armBreak(raid, e, { share: raid.powerMul,ticket:raid.ticket,manual:true,scored:e===list[0] }); }
   raid.noise(p.x, p.z, 14); raid.setCd('m2', m.cd);
 }
 function chainStep(raid, p, input, m) {

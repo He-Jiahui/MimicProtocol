@@ -56,6 +56,7 @@ export function latchcut(raid,p,input,k) {
   // Keep the cast frame for the first cue as the camera follows the leap.
   c.firstView = input.vp?.slice();
   cue(raid,c,target);
+  raid.onVfxWarning?.('latchcut',p,c,p,()=>p.chain===c && c.target && !c.target.dead ? c.due-raid.time : 0);
 }
 function pulse(raid,p,k,ticket) {
   const spend=areaContact(raid,ticket,p,k.radius);
@@ -82,7 +83,8 @@ function landCut(raid,p,c,e,site) {
   p.momentum -= payment; p.momT=raid.time;
   p.x=site.x; p.z=site.z; raid.world.place(p); p.face=Math.atan2(e.z-p.z,e.x-p.x); p.swingT=0.2;
   raid.emit({t:'beam',x:sx,z:sz,x2:p.x,z2:p.z,col:pink,life:0.18,w:0.22,k:4});
-  raid.emit({t:'slash',x:p.x,z:p.z,r:e.r+1.5,half:1.2,angle:p.face,col:pink}); raid.sfx('slash3');
+  raid.emit({t:'slash',x:p.x,z:p.z,r:e.r+1.5,half:1.2,angle:p.face,col:pink}); const sound=raid.sfx('slash3');
+  if(!c.landings) raid.onPresentation?.('latchcut',p,p,null,[sound],c);
   const crits = c.echo ? new Map() : null;
   raid.castCrits=crits;
   const spend=!c.landings && contact(raid,c.ticket,p,[e]);

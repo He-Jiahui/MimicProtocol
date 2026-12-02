@@ -49,7 +49,7 @@ const enemies={
   matron:[['slam','Brood Slam','ruptureFront','red','slam',4.2],['swipe','Swipe','shear','brass','slash3',3.1,true],
     ['rain','Spore Rain','pool','moss','spit',2.5],['roar','Chain Roar','rupture','red','blast',3.5,true],
     ['swing','Swing landing','shear','rose','slam',3.4,true],['portal','Summon portal','gate','moss','reveal',1.7],
-    ['lastBrood','Last Brood portal','gate','rust','boss',1.8],['intro','Arrival','crown','rose','boss',2.9],['transition','Phase transition','crown','violet','break',3.7],
+    ['lastBrood','Last Brood portal','gate','rust','boss',1.8],['intro','Arrival','crown','rose','boss',2.9],['transition','PHASE 2: NEST','crown','violet','break',3.7],['frenzy','PHASE 3: FRENZY','shear','rose','slash3',3.7],
     ['sac','Sac burst','rupture','moss','blast',2.6],['crush','Crush stagger','wardBreak','milk','break',2.5],
     ['fan','Spit fan','pool','jade','spit',2.25],['rush','Rush','wake','rust','thump',2.6,true],
     ['web','Silk throw','orb','silk','spit',1.2,true],['snare','Web catch','seal','silk','break',1.2],
@@ -58,7 +58,7 @@ const enemies={
   regent:[['slam','Slam','ruptureFront','brass','slam',4],['swipe','Swipe','shear','rust','slash3',3,true],
     ['draft','Downdraft','downburst','ice','dive',3.2,true],['roar','Chain Roar','ruptureFront','rust','blast',3.6,true],
     ['portal','Shrike call','gate','ice','wingbeat',1.9],['intro','Roof arrival','crown','brass','boss',2.9],
-    ['transition','Roof phase transition','crown','ice','reveal',3.7],['stagger','Poise break','wardBreak','milk','break',2.4]],
+    ['transition','PHASE 2: UPDRAFT','crown','ice','reveal',3.7],['gale','PHASE 3: GALE','crown','brass','wingbeat',3.7,true],['stagger','Poise break','wardBreak','milk','break',2.4]],
   elite:[['orb','Voltaic seeking orbs','orb','violet','rail',1.9,true],['trail','Blazing trail','pool','rust','thump',1.3],
     ['death','Blazing death burst','cinder','rust','blast',3.1],['leech','Leech siphon','siphon','moss','hiss',1.7,true],
     ['hive','Hivebound brood','gate','jade','reveal',2.1],['plate','Armored plate break','wardBreak','milk','break',1.9],['blink','Phasing blink','wardBreak','violet','dash',1.6,true]],
@@ -74,10 +74,14 @@ export const scores = Object.fromEntries(specs.map(spec => {
   return [spec.id, compose(spec, shippedSheets[spec.id](spec))];
 }));
 
+// A resolved player action cannot wait out the editor's long breath. Short
+// pickups retain their cadence; longer ones fit in the traced shot's 4f window.
+export const pickupFrames = s => s.livePickup ?? (s.template==='A' ? Math.min(s.wind,4) : s.wind);
+
 export function readEdit(base, edit) {
   // An edit can change choreography, but cannot turn a normal hit into a
   // finisher, replace the caster, or submit a different kind of attack.
-  for(const field of ['id','actor','template','body','max','wind','tail','post','sound']) {
+  for(const field of ['id','actor','template','body','max','wind','tail','post','sound','livePickup','voice']) {
     if(base[field]!==edit[field]) throw new Error(`Score identity mismatch: ${field}`);
   }
   return validate(edit);

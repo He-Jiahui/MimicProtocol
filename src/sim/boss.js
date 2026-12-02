@@ -1,3 +1,4 @@
+import { soundAtRelease } from './presentation-cues.js';
 // B1 Matron of Hollows (doc 22, section 3): three phases, each adding a mechanic.
 // Shared framework: intro, notched health, poise stagger, commit rule, enrage.
 
@@ -50,12 +51,11 @@ export function startBoss(raid, encounterId = 'works', site = null) {
   };
   raid.bossArena = { x: A.x, z: A.z, r: A.r, hx: A.hx, hz: A.hz, y: A.y, landings: A.landings || [], gate: A.gate || null, railY: A.railY || 8, sealed: false };
   raid.boss.sacs = [];
-  raid.onPresentation?.(encounter.roof?'regent.intro':'matron.intro',e);
   if (encounter.roof) {
     // No web, no sacs, no rail to swing from: the roof fight is the shared frame and its own moves.
     raid.banner(encounter.name.toUpperCase(), encounter.title, '#ff9230');
     raid.relay('Relay: Large signature on the roof. You can still take the stair down until it seals the deck.');
-    raid.sfx('boss');
+    soundAtRelease(raid,'regent.intro',e,e,'boss');
     raid.emit({ t: 'shake', amount: 0.5 });
     return;
   }
@@ -63,7 +63,7 @@ export function startBoss(raid, encounterId = 'works', site = null) {
   laySacs(raid, raid.boss, SACS);
   raid.banner('MATRON OF HOLLOWS', 'Brood mother of the Reliquary Quarter', '#ff4d9a');
   raid.relay('Relay: Progenitor signature. You can still walk away until it nests.');
-  raid.sfx('boss');
+  soundAtRelease(raid,'matron.intro',e,e,'boss');
   raid.emit({ t: 'shake', amount: 0.5 });
 }
 
@@ -202,6 +202,8 @@ function swingTick(raid, B, dt) {
   if (k >= 1) { B.swing = null; e.hangY = 0; e.strand = null; raid.emit({ t: 'ring', x: e.x, z: e.z, r: SWING.REACH, col: [1, 0.3, 0.55], k: 3 }); }
 }
 
+const portalScore=B=>B.roof?'regent.portal':B.phase===3?'matron.lastBrood':'matron.portal';
+
 function summon(raid, kinds, around) {
   const B = raid.boss, A = raid.bossArena;
   // One mouth per wave. Its visible centre is also the only place it can release a body.
@@ -212,9 +214,10 @@ function summon(raid, kinds, around) {
     const q = around ? { x: around.x + 3 * Math.cos(a), z: around.z + 3 * Math.sin(a) } : arenaSpot(A, a, .8);
     if (arenaOutside(A, q.x, q.z, -1) || !w.circleFree(q.x, q.z, .9, fy)) continue;
     const lead = raid.warn(.85), beat = .3;
-    raid.onPresentation?.(B.roof?'regent.portal':B.phase===3?'matron.lastBrood':'matron.portal',B.e,{...q,fy});
     B.portal = { ...q, fy, face: Math.atan2(A.z - q.z, A.x - q.x), around, kinds, lead, beat,
       t: 0, next: 0, life: lead + (kinds.length - 1) * beat + .5 };
+    const g=B.portal;
+    raid.onVfxWarning?.(portalScore(B),B.e,g,g,()=>raid.boss===B && B.active && B.portal===g && !g.around?.dead && g.next<g.kinds.length ? g.lead+g.next*g.beat-g.t : 0);
     return;
   }
 }
@@ -229,13 +232,16 @@ function tickPortal(raid, B, dt) {
     if (raid.groups.boss.alive >= (B.roof ? 4 : 8) || raid.hostileCount() >= AUTO_CAP || !raid.world.circleFree(g.x, g.z, .9, g.fy)) continue;
     const m = raid.spawnEnemy(kind, g.x, g.z, { state: 'revealing', group: 'boss' });
     m.revealT = .5; m.xp = 3; m.credits = 2;
+    if (raid.onPresentation && !g.presented) { raid.onPresentation(portalScore(B),B.e,g); g.presented=true; }
   }
   if (g.t >= g.life) B.portal = null;
 }
 
 function toPhase(raid, B, phase) {
   const e = B.e, A = raid.bossArena, p = raid.player;
-  raid.onPresentation?.(B.roof?'regent.transition':'matron.transition',e);
+  raid.onPresentation?.(B.roof
+    ? (phase === 2 ? 'regent.transition' : 'regent.gale')
+    : (phase === 2 ? 'matron.transition' : 'matron.frenzy'), e);
   B.portal = null; B.phase = phase; B.transT = BOSS_TRANSITION; B.token++; B.busy = 0;
   e.invuln = true; e.windupT = 0; e.staggerT = 0;
   // Transition: adds despawn and all player cooldowns drop by 30%.
@@ -298,11 +304,10 @@ export function bossDamaged(raid, e, amount) {
     if (B.poise >= e.maxHp * 0.07) {
       B.poise = 0; B.poiseCd = 14; B.token++; B.busy = 0;
       e.staggerT = 4; e.windupT = 0; e.stagger = 1.5;
-      raid.onPresentation?.(B.roof?'regent.stagger':'matron.stagger',e);
       raid.toast('STAGGERED: +50% damage', '#ffd76a', 'warning');
       raid.emit({ t: 'poise', x: e.x, z: e.z });
       raid.emit({ t: 'ring', x: e.x, z: e.z, r: 6, col: [1, 0.85, 0.3], k: 4 });
-      raid.sfx('break', e.x, e.z);
+      soundAtRelease(raid,B.roof?'regent.stagger':'matron.stagger',e,e,'break',e.x,e.z);
     }
   }
   return amount;

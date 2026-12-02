@@ -28,7 +28,7 @@ import { prologueEnemy, prologueHordeKill, steerProloguePack } from './prologue-
 import { PROLOGUE_MODE, PROLOGUE_ISSUED_MEDS, PROLOGUE_START_HEALTH } from './prologue-mode.js';
 import { lockInput } from './locks.js';
 import { MEDS, ISSUED_MEDS, rollMedQuality, medHealing, medSpec, medSeconds, nextMedkit, pocketCapacity, syncPockets } from './meds.js';
-import { strikeScore, blastScore } from './presentation-cues.js';
+import { strikeScore, blastScore, soundAtRelease } from './presentation-cues.js';
 import { castSkill, tickBarrage, witherCloudArea } from './skills.js';
 import { offsetDeath } from './field-skills.js';
 import { SUMMON_SHOTS, CLASS_RESOURCE, DODGE_REFUND, VENOM_DPS } from './skill-data.js';
@@ -316,7 +316,7 @@ export class Raid {
     return this.mode === 'range' || (this.approach && key !== 'terminal') || (this.mainline?.gating && key !== 'mainline' && key !== 'lesson');
   }
   toast(text, col = '#cfe', icon = '') { this.emit({ t: 'toast', text, col, icon }); }
-  sfx(name, x, z) { this.emit({ t: 'sfx', name, x, z }); }
+  sfx(name, x, z) { const event={ t: 'sfx', name, x, z }; this.emit(event); return event; }
   after(delay, fn) { this.timers.push({ t: delay, fn }); }
   // A telegraph's length, resolved once when the enemy commits: wind-up, floor shape, off-screen
   // cue and hit all use it. Projectile flight, pools, recovery, dodge invulnerability and the
@@ -993,7 +993,7 @@ export class Raid {
     if (e.plate > 0) {
       const ab = Math.min(e.plate, amount * 0.5);
       e.plate -= ab; amount -= ab;
-      if (e.plate <= 0) { this.onPresentation?.('elite.plate',e); e.plate = 0; e.plateT = 8; this.emit({ t: 'ring', x: e.x, z: e.z, r: 2.5, col: AFFIXES.armored.color, k: 3 }); this.sfx('break', e.x, e.z); }
+      if (e.plate <= 0) { e.plate = 0; e.plateT = 8; this.emit({ t: 'ring', x: e.x, z: e.z, r: 2.5, col: AFFIXES.armored.color, k: 3 }); soundAtRelease(this,'elite.plate',e,e,'break',e.x,e.z); }
     }
     const impact = amount;
     amount = floorDamage(e, amount, o.source, o.nonLethal);
@@ -1187,10 +1187,9 @@ export class Raid {
     this.onVfxWarning?.(blastScore(o.source,o.encounter),o.src,a);
     a.end = () => {
       if ((o.encounter && (this.boss !== o.encounter || !o.encounter.active)) || (o.cancel && o.cancel())) return;
-      this.onPresentation?.(blastScore(o.source,o.encounter),o.src,a);
       const p = this.player;
       this.emit({ t: 'explode', cast: o.cast, half: a.half, angle: a.angle, fy: a.fy, x, z, r, col, shake: o.shake ?? 0.2 });
-      this.sfx('blast', x, z);
+      soundAtRelease(this,blastScore(o.source,o.encounter),o.src,a,'blast',x,z);
       let inside = this.targetClearance(x, z) <= r;
       if (inside && o.half) inside = Math.abs(angleDiff(o.angle, Math.atan2(p.z - z, p.x - x))) <= o.half;
       // A blast on one level does not reach a terrace above it or a quay below.
@@ -2240,7 +2239,6 @@ export class Raid {
 
   enemyStrike(e, d) {
     const p = e.postTarget || this.player, base = ENEMIES[e.kind];
-    this.onPresentation?.(strikeScore[e.kind],e);
     e.atkCd = base.cd * this.rAi.range(0.85, 1.2);
     // A blow struck from another level reaches nobody (the leap and the burst still go off).
     if (this.world.hasHeight && MELEE.has(e.kind) && e.kind !== 'mite' && e.kind !== 'skitter' && !this.sameLevel(e, p)) d = Infinity;
@@ -2249,8 +2247,10 @@ export class Raid {
         // Pounce along the line locked at the start of the crouch.
         e.leap = { vx: Math.cos(e.atkAngle) * 15, vz: Math.sin(e.atkAngle) * 15, t: 0.28, hit: false };
         e.face = e.atkAngle;
+        this.onPresentation?.(strikeScore[e.kind],e);
         break;
       case 'buffer': case 'slabback': case 'walker':
+        this.onPresentation?.(strikeScore[e.kind],e);
         this.emit({ t: 'slash', x: e.x, z: e.z, r: 2.2 * e.scale, half: 0.8, angle: e.face, col: [1, 0.2, 0.5] });
         if (d < 2.5 * e.scale + p.r && Math.abs(angleDiff(e.atkAngle ?? e.face, Math.atan2(p.z - e.z, p.x - e.x))) < 0.8) {
           const landed = this.strikeContact(e, p, e.dmg, 'Slash');
@@ -2260,7 +2260,7 @@ export class Raid {
       case 'brute': case 'titan': {
         const r = e.kind === 'titan' ? 8 : 4.8 * e.scale;
         this.emit({ t: 'explode', x: e.x + Math.cos(e.atkAngle) * 2, z: e.z + Math.sin(e.atkAngle) * 2, r: 2.5, col: [1, 0.25, 0.1], shake: 0.3 });
-        this.sfx('slam', e.x, e.z);
+        soundAtRelease(this,strikeScore[e.kind],e,e,'slam',e.x,e.z);
         const front = t => Math.abs(angleDiff(e.atkAngle, Math.atan2(t.z-e.z,t.x-e.x))) < 0.9;
         this.hitPosts(e.x,e.z,r,e.dmg,front);
         const op = this.player;
@@ -2271,19 +2271,20 @@ export class Raid {
         const a = Math.atan2(p.z - e.z, p.x - e.x), y = this.world.hasHeight ? this.bodyY(e) + 1.4 : 1.4;
         this.projectiles.push({ id: this.nextId++, kind: 'spit', owner: 'enemy', x: e.x, z: e.z, y, vy: this.aimVy(y, e.x, e.z, this.bodyY(p) + 1.4, p.x, p.z, 11), vx: Math.cos(a) * 11, vz: Math.sin(a) * 11, life: 1.9, dmg: e.dmg, r: 0.4, col: [0.5, 1, 0.2], size: 1.0, pool: true, src: e, source: 'Spit' });
         e.mode = 'relocate'; e.modeT = this.rAi.range(1.6, 2.6); if (this.rAi.chance(0.5)) e.orbit *= -1;
-        this.sfx('spit', e.x, e.z);
+        soundAtRelease(this,strikeScore[e.kind],e,e,'spit',e.x,e.z);
         break;
       }
       case 'skitter': {
         const a = e.atkAngle ?? Math.atan2(p.z - e.z, p.x - e.x);
         e.leap = { vx: Math.cos(a) * 21, vz: Math.sin(a) * 21, t: 0.38, hit: false };
         e.face = a;
+        this.onPresentation?.(strikeScore[e.kind],e);
         break;
       }
       case 'hollow': {
         // Suicide burst.
         this.emit({ t: 'explode', x: e.x, z: e.z, r: 3.5, col: [1, 0.5, 0.1], shake: 0.35 });
-        this.sfx('blast', e.x, e.z);
+        soundAtRelease(this,strikeScore[e.kind],e,e,'blast',e.x,e.z);
         this.hitPosts(e.x,e.z,3.5,e.dmg);
         if (this.targetClearance(e.x, e.z, 1) < 3.5 && this.sameLevel(e,this.player)) this.damagePlayer(e.dmg, e.x, e.z, { src: e, source: 'Suicide burst' });
         e.noDrop = true;
@@ -2368,6 +2369,7 @@ export class Raid {
     // From the operator's chest down to the floor where it lands.
     if (this.world.hasHeight) { pr.ya = this.bodyY(this.player) + 1.3; pr.yb = this.world.floorAt(x1, z1) + 0.1; pr.y = pr.ya; }
     this.projectiles.push(pr);
+    return pr;
   }
   // Vertical speed that carries a shot from height y0 at (x0, z0) to height y1 at (x1, z1).
   aimVy(y0, x0, z0, y1, x1, z1, speed) {

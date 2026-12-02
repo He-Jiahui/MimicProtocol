@@ -2291,7 +2291,9 @@ export class Scene {
       // A body aloft is drawn at its height; a flier draws its own height over its shadow.
       this.by = e.ay !== undefined && !e.flier ? e.ay : H ? this.sfy(e.x, e.z, e.fy) : 0;
       const squat = this.scoreView?.poses.get(e)?.animation || 0;
-      this.drawEnemy(squat ? { ...e, scale:(e.scale||1)*(1-.10*squat), windupT: .02, windupMax: 1 } : e, t);
+      // Scale the posed model only. Its attack tells read the real windup timer,
+      // including zero after release; a recovery key must not re-arm that tell.
+      this.drawEnemy(squat ? { ...e, scale:(e.scale||1)*(1-.10*squat) } : e, t);
       drawEnemyCast(this,e,t);
       const lane=e.mode==='charge'?e.lane:raid.boss?.e===e && raid.boss.rush?.t>raid.boss.rush?.lead?raid.boss.rush.lane:null;
       if(lane) this.travelWake(e,lane.x,lane.z,[1,.40,.16]);

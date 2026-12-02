@@ -38,7 +38,7 @@ try {
   await run(`(async()=>{
     const {Scene}=await import('/src/render/scene.js'); const build=Scene.prototype.build;
     Scene.prototype.build=function(...args){const result=build.apply(this,args); const c=this.scoreView?.focus;
-      if(c) {const {frame,phase,held,channels,clips}=c.state; window.lastPicture={frame,phase,held,shake:channels.shake||0,negative:this.r.post[38],body:clips.body?.shape|| (channels.body?c.score.body:null),trail:+!!channels.trail,dust:+!!channels.dust,channels:Object.keys(channels).length}; window.deviceQueue=this.r.device.queue;}return result;};
+      if(c) {const {frame,phase,held,channels,clips}=c.state; window.lastPicture={frame,phase,held,shake:channels.shake||0,negative:this.r.post[38],radial:this.r.post[34],body:clips.body?.shape|| (channels.body?c.score.body:null),trail:+!!channels.trail,dust:+!!channels.dust,channels:Object.keys(channels).length}; window.deviceQueue=this.r.device.queue;}return result;};
     window.q=name=>document.querySelector('[data-'+name+']'); window.scores=(await import('/src/vfx/library.js')).scores;
     window.choose=id=>{q('score').value=id;q('score').dispatchEvent(new Event('change'));};
     window.seekTo=f=>{q('seek').value=f;q('seek').dispatchEvent(new Event('input'));};
@@ -48,18 +48,21 @@ try {
   })()`);
   const ids=await run(`Array.from(q('score').options,o=>o.value)`), sweep=[];
   for(const id of ids) {
-    const row=await run(`(async()=>{const id=${JSON.stringify(id)},s=scores[id];choose(id);const pictures=[];for(const f of [s.wind-1,s.wind,s.phases.Dissipation[0],s.end]){seekTo(f);pictures.push(await drawAt(0));}return {id,pictures};})()`);
-    assert.equal(row.pictures[0].phase,'Anticipation',id);assert.equal(row.pictures[1].held,true,id);assert.ok(row.pictures[2].shake>0,id);assert.equal(row.pictures[3].channels,0,id);sweep.push(row);
+    const row=await run(`(async()=>{const id=${JSON.stringify(id)},s=scores[id];choose(id);const pictures=[];for(const f of [s.wind-1,s.wind,s.phases.Dissipation[0],s.phases.Dissipation[0]+1,s.phases.Dissipation[0]+9,s.end]){seekTo(f);pictures.push(await drawAt(0));}return {id,pictures};})()`);
+    assert.equal(row.pictures[0].phase,'Anticipation',id);assert.equal(row.pictures[1].held,true,id);assert.ok(row.pictures[2].shake>0,id);assert.equal(row.pictures.at(-1).channels,0,id);
+    const [,contact,release,next,late]=row.pictures;
+    if(contact.radial>0){assert.equal(release.radial,contact.radial,id);assert.ok(next.radial>0 && next.radial<release.radial,id);assert.equal(late.radial,0,id);}
+    sweep.push(row);
   }
   async function shot(name){await run('paint()');const s=await send('Page.captureScreenshot',{format:'webp',quality:90});await writeFile(join(out,name+'.webp'),Buffer.from(s.data,'base64'));}
   const takes=[];
-  for(const id of ['burstRifle','threeStrike.finisher','matron.egg','regent.draft'])for(const hz of [30,120]){
+  for(const id of ['burstRifle','threeStrike.finisher','matron.egg','regent.draft','matron.frenzy','regent.gale'])for(const hz of [30,120]){
     const take=await run(`(async()=>{const id=${JSON.stringify(id)},hz=${hz},s=scores[id];choose(id);playFrom(0);
       const contact=[];let release,rest;for(let n=1;n<=Math.ceil((s.end+4)*hz/60);n++){const p=await drawAt(n*1000/hz);
         if(p.held)contact.push({tick:n,...p});if(!release && p.phase==='Dissipation')release={tick:n,...p};if(p.frame===s.end){rest={tick:n,...p};break;}}return {id,hz,contact,release,rest};})()`);
     assert.ok(take.contact.length && take.release && take.rest?.channels===0,id);takes.push(take);
   }
-  for(const [id,positions] of Object.entries({'threeStrike.finisher':[12,13,21],burstRifle:[3,7], 'regent.draft':[3,4,6]})){
+  for(const [id,positions] of Object.entries({'threeStrike.finisher':[12,13,21],burstRifle:[3,7], 'regent.draft':[3,4,6],'matron.frenzy':[3,9,16],'regent.gale':[4,7,12]})){
     for(const f of positions){await run(`(async()=>{choose(${JSON.stringify(id)});seekTo(${f});await drawAt(0);})()`);await shot(id+'-f'+f);}
   }
   const pixels=[];
@@ -88,7 +91,24 @@ try {
   await send('Page.navigate',{url:url+'/?vfx'});await until(()=>run('!!document.querySelector(".vfxReview select")'),'catalogue');
   const storm=await run(`(async()=>{const {RECIPES}=await import('/src/render/vfx-inventory.js');const index=RECIPES.findIndex(r=>r.sample==='storm');
     const q=k=>document.querySelector('[data-'+k+']');q('library').value=RECIPES[index].source;q('library').onchange();q('effect').value=index;q('effect').onchange();q('replay').click();await paint();return {count:RECIPES.length,index,name:q('effect').selectedOptions[0].text,hook:q('hook').textContent};})()`);
-  await shot('catalogue-storm');assert.ok(storm.hook.includes('Shearwake'));assert.deepEqual(errors,[]);
-  await writeFile(join(out,'editor.json'),JSON.stringify({browser:(await send('Browser.getVersion')).product,method:'Headless Chrome WebGPU; submitted Scene.build after real editor input; 30/120 Hz are imposed callback clocks, not display measurements.',sweep,takes,pixels,video,roundTrip,storm,errors},null,2)+'\n');
+  await shot('catalogue-storm');assert.ok(storm.hook.includes('Shearwake'));
+  await send('Page.navigate',{url:url+'/?debug'});await until(()=>run('!!window.__game'),'Practice range boot');
+  const range=await run(`(async()=>{
+    const g=window.__game;g.frame=()=>{};g.configureRange();const form=document.querySelector('#rangeSetup form');
+    const timeline=form.querySelector('a[href="?timeline"]').getAttribute('href');
+    form.querySelector('[data-field="classId"][value="blade"]').click();form.requestSubmit();
+    const {castSkill}=await import('/src/sim/skills.js'),r=g.raid,p=r.player;
+    p.combo=2;p.comboT=1;g.settings.hitStop=true;g.scene.opts.steady=false;
+    castSkill(r,'m1',{aimX:p.x+3,aimZ:p.z});
+    const snap=()=>({mode:g.state,casts:g.liveScores.transport.casts.length,score:g.scene.scoreView?.focus?.score.id??null,
+      held:g.liveScores.transport.held,negative:g.renderer.post[38],shake:g.scene.cam.shake,raidTime:r.time});
+    const tick=()=>g.tick(g.last+1000/60);for(let i=0;i<6&&!g.liveScores.transport.held;i++)tick();const contact=snap();
+    g.scene.kick(.22);g.setPaused(true);tick();const covered=snap();for(let i=0;i<5;i++)tick();
+    const later=snap();g.setPaused(false);tick();const resumed=snap();await g.renderer.device.queue.onSubmittedWorkDone();
+    return {timeline,contact,covered,later,resumed};})()`);
+  assert.equal(range.timeline,'?timeline');assert.equal(range.contact.score,'threeStrike.finisher');assert.equal(range.contact.negative,1);
+  for(const frame of [range.covered,range.later,range.resumed]){assert.equal(frame.casts,0);assert.equal(frame.negative,0);assert.equal(frame.shake,0);}
+  assert.deepEqual(errors,[]);
+  await writeFile(join(out,'editor.json'),JSON.stringify({browser:(await send('Browser.getVersion')).product,method:'Headless Chrome WebGPU; submitted Scene.build after real editor input; 30/120 Hz are imposed callback clocks, not display measurements.',sweep,takes,pixels,video,roundTrip,storm,range,errors},null,2)+'\n');
   console.log(`${sweep.length} sheets, ${takes.length} playback traces, native canvas recording, draft/export/reset and ${storm.name}`);
 } finally {ws?.close();chrome.kill();await delay(500);await rm(profile,{recursive:true,force:true,maxRetries:4});}

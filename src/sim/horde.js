@@ -1,3 +1,4 @@
+import { soundAtRelease } from './presentation-cues.js';
 // Horde director and the pressure it applies (sustained, rising, never idle).
 // The longer the operator stays outside the Shelter the more arrives: a steady
 // trickle from every side, a Surge every minute, a hunting elite pack, and a
@@ -198,8 +199,8 @@ export function hordeStrike(raid, e) {
         && (!w.hasHeight || (y >= floor-0.4 && y <= floor+2.4));
     };
     raid.emit({ t: 'beam', cast: 'laser', x: e.x, y: y0, z: e.z, x2: e.x + ax*cut, y2: y0 + (y1-y0)*cut, z2: e.z + az*cut, col: [0.4, 0.9, 1], life: 0.25, w: 0.3, k: 7 });
-    raid.onPresentation?.('mote.beam', e, e, [raid.events.at(-1)]);
-    raid.sfx('rail', e.x, e.z);
+    const beam=raid.events.at(-1), sound=raid.sfx('rail', e.x, e.z);
+    raid.onPresentation?.('mote.beam',e,e,[beam],[sound]);
     if (hit(raid.player)) raid.damagePlayer(e.dmg, e.x, e.z, { src: e, hitKind:'direct', source: 'Beam' });
     for (let i = raid.summons.length - 1; i >= 0; i--) {
       const gun = raid.summons[i];
@@ -213,7 +214,7 @@ export function hordeStrike(raid, e) {
     if (raid.world.hasHeight) { shell.ya = raid.bodyY(e) + 2; shell.yb = raid.world.floorAt(tx, tz) + 0.1; }
     raid.projectiles.push(shell);
     raid.enemyBlast(tx, tz, 3.4, 1.6, e.dmg, [1, 0.7, 0.15], { src: e, source: 'Cinder shell', cast: 'cinder', shake: 0.2 }); // the shell's flight: never stretched
-    raid.sfx('thump', e.x, e.z);
+    soundAtRelease(raid,'lobber.shell',e,e,'thump',e.x,e.z);
     return true;
   }
   return false;

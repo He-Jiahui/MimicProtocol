@@ -5,3 +5,10 @@ export function blastScore(source,encounter){
   const shared={Slam:'slam',Swipe:'swipe','Chain roar':'roar'}[source];
   return shared && encounter ? `${encounter.roof?'regent':'matron'}.${shared}` : blastScores[source];
 }
+
+// Preserve the native event for captions and for listeners outside the score radius.
+// Only its matching impact cue can take over playback of this exact event.
+export function soundAtRelease(raid,id,actor,point,name,x,z) {
+  const sound=raid.sfx(name,x,z);
+  raid.onPresentation?.(id,actor,point,null,[sound]);
+}

@@ -31,6 +31,7 @@ function markBurst(raid, e, stacks, params, share = 1, m2 = false) {
 function burstRifle(raid, p, _input, params) {
   p.cd.m1 = params.interval;
   const ticket=raid.ticket, contacts = new Map();
+  let fired=false;
   for (let i = 0; i < params.shots; i++) {
     raid.after(i * params.spacing, () => {
       if (p.dead || p.hidden || raid.driving) return;
@@ -49,7 +50,8 @@ function burstRifle(raid, p, _input, params) {
           }
         },
       });
-      raid.sfx('shot');
+      const sound=raid.sfx('shot');
+      if(!fired) { raid.onPresentation?.('burstRifle',p,p,null,[sound]); fired=true; }
     });
   }
   raid.noise(p.x, p.z, params.noise);
@@ -333,7 +335,13 @@ function witherCloud(raid, p, input, params) {
   const [ax, az] = clampAim(p, input, params.range);
   const [tx, tz] = landing(raid, p, ax, az);
   const share = raid.powerMul, ticket=raid.ticket;
-  raid.lob(p.x, p.z, tx, tz, params.flight, TOX, (x, z) => { areaContact(raid,ticket,{x,z},params.radius)?.(); witherCloudArea(raid, x, z, params.radius, params.duration, params.dps, params, { share, m2: true }); raid.sfx('hiss', x, z); }, undefined, 'ichor');
+  const lob=raid.lob(p.x, p.z, tx, tz, params.flight, TOX, (x, z) => {
+    areaContact(raid,ticket,{x,z},params.radius)?.();
+    const cloud=witherCloudArea(raid, x, z, params.radius, params.duration, params.dps, params, { share, m2: true });
+    const sound=raid.sfx('hiss', x, z);
+    raid.onPresentation?.('witherCloud',p,cloud,null,[sound],lob);
+  }, undefined, 'ichor');
+  raid.onVfxWarning?.('witherCloud',p,lob,{x:tx,z:tz},()=>raid.projectiles.includes(lob)?lob.life:0);
   raid.sfx('thump');
   raid.setCd('m2', params.cd);
 }
@@ -382,6 +390,8 @@ function plagueBurst(raid, p, input, params) {
   return true;
 }
 
+// These have an authoritative release callback or placement inside the behavior.
+const boundAtRelease = new Set(['latchcut','burstRifle','witherCloud','offsetBreak','seamThrust','fuseTack']);
 const behaviors = {
   ...fieldSkills,
   burstRifle, piercingLine, tacticalRoll, barrage,
@@ -399,11 +409,11 @@ export function castSkill(raid, slot, input) {
     const result=behaviors[behavior](raid,raid.player,input,params);
     if(result!==false) {
       success(raid,ticket);
-      if (raid.onPresentation) {
+      if (raid.onPresentation && !boundAtRelease.has(behavior)) {
         let at=p;
-        if(behavior==='deploySentry') at=raid.summons.at(-1) || p;
+        if(behavior==='deploySentry') at=result;
         if(behavior==='switchyardFlight') at=raid.wing || p;
-        if(behavior==='fuseTack' || behavior==='datumStake') at=raid.areas.at(-1) || p;
+        if(behavior==='datumStake') at=raid.areas.at(-1) || p;
         const events=raid.events.slice(firstEvent);
         const segments=behavior==='piercingLine' ? events.filter(e=>e.t==='beam' && e.cast==='laser') : null;
         raid.onPresentation(finisher?'threeStrike.finisher':behavior,p,at,segments,events);

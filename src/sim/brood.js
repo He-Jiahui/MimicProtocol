@@ -1,3 +1,4 @@
+import { soundAtRelease } from './presentation-cues.js';
 // Playtest starts for the cable works. Floor silk remembers its placement even while hidden.
 import { clamp, dist } from '../core/math.js';
 import { AUTO_CAP, SCAN_RANGE } from './data.js';
@@ -13,9 +14,8 @@ function lob(raid, from, to, time, col, cast) {
 export function throwWeb(raid, B) {
   const p = raid.player, arm = raid.warn(BROOD.arm);
   const w = { x: p.x, z: p.z, age: 0, arm, hide: arm + BROOD.hide, seen: 0 };
-  raid.onPresentation?.('matron.web',B.e);
   B.webs.push(w); lob(raid, B.e, w, arm, SILK, 'silk');
-  raid.sfx('spit', B.e.x, B.e.z);
+  soundAtRelease(raid,'matron.web',B.e,B.e,'spit',B.e.x,B.e.z);
 }
 export const webVisible = (w) => w.age < w.hide || w.seen > 0;
 export function scanWebs(raid) {
@@ -50,8 +50,7 @@ export function brokenBrood(raid, s) {
   } else if (s.silk === 'hanger' && B.swing && B.token === s.token) {
     B.token++; B.busy = 0;
     Object.assign(B.e, { staggerT: 3.2, stagger: 1.5, windupT: 0, hangY: 0, strand: null, untargetable: false });
-    raid.onPresentation?.('matron.crush',B.e);
-    raid.toast('Load sac cut: the shell is open', '#ffd76a', 'warning'); raid.sfx('break', s.x, s.z);
+    raid.toast('Load sac cut: the shell is open', '#ffd76a', 'warning'); soundAtRelease(raid,'matron.crush',B.e,B.e,'break',s.x,s.z);
   } else if (s.kind === 'cyst') {
     broodCast(raid, s.x, s.z, 8, raid.warn(1.6), B.e.dmg * 0.8, AMBER, { src: s, source: 'Cyst burst', onHit: origin => raid.envenom(true, origin) });
   }
@@ -80,6 +79,8 @@ export function castRush(raid, B) {
   if (len < 2) return false;
   const token = B.token, lead = raid.warn(1.2), lane = { x: e.x, z: e.z, ux, uz, len, hw: 1.8 };
   B.rush = { lane, lead, t: 0, token, hit: false }; B.busy = lead + len / 18 + 0.6;
+  const rush=B.rush;
+  raid.onVfxWarning?.('matron.rush',e,rush,e,()=>raid.boss===B && B.active && B.rush===rush && B.token===token ? lead-rush.t : 0);
   e.face = a; e.windupT = e.windupMax = lead;
   raid.addArea({ kind: 'tele', owner: 'enemy', x: e.x, z: e.z, r: len, life: lead, col: AMBER, lane, encounter: B, cancel: () => B.token !== token }); raid.sfx('charge', e.x, e.z);
   return true;
@@ -90,7 +91,7 @@ function rushTick(raid, B, dt) {
   if (R.token !== B.token) { B.rush = null; return; }
   const prev = Math.max(0, (R.t - R.lead) * 18); R.t += dt;
   if (R.t <= R.lead) return;
-  if (prev===0) raid.onPresentation?.('matron.rush',B.e);
+  if (prev===0) raid.onPresentation?.('matron.rush',B.e,B.e,null,null,R);
   const L = R.lane, d = Math.min(L.len, (R.t - R.lead) * 18), e = B.e, p = raid.player;
   e.x = L.x + d * L.ux; e.z = L.z + d * L.uz;
   const x = p.x - L.x, z = p.z - L.z, along = x * L.ux + z * L.uz;
@@ -104,8 +105,7 @@ export function tickBrood(raid, B, dt) {
     const w = B.webs[i]; w.age += dt; w.seen = Math.max(0, w.seen - dt);
     if (w.age >= BROOD.life) B.webs.splice(i, 1);
     else if (w.age >= w.arm && !p.dash && p.iframes <= 0 && dist(p.x, p.z, w.x, w.z) < BROOD.webR && raid.sameLevel(p, w)) {
-      raid.onPresentation?.('matron.snare',B.e,w);
-      p.webT = BROOD.root; B.webs.splice(i, 1); raid.sfx('break', w.x, w.z);
+      p.webT = BROOD.root; B.webs.splice(i, 1); soundAtRelease(raid,'matron.snare',B.e,w,'break',w.x,w.z);
     }
   }
   for (const s of B.eggs) {

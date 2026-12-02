@@ -58,6 +58,7 @@ export function compose(spec, sheet) {
 export const startOf = (s, tr) => s.markers[tr.trigger] + tr.offset;
 const shapes = new Set('shear airstrike ruptureFront cinder rupture rimeNova siphon drag wardBreak chain infection sparkNova downburst laser bolt thrust wake salvo fan frostBolt gate crown storm pool seal orb'.split(' '));
 const drifts = new Set(['rise','fall','wake','inward','ground']);
+const instruments = new Set('GlobalTimeScale animation movement body orbit trail dust flash rumble hit tailTone voice shake zoom radial color vignette distortion blur decal negativeLines'.split(' '));
 export function validate(s) {
   function need(ok, rule) { if (!ok) throw new Error(`${s.id}: ${rule}`); }
   const p = s.phases, h = s.max ? 3 : 2;
@@ -70,6 +71,13 @@ export function validate(s) {
   for (const t of s.tracks) {
     const at = startOf(s,t), w = p[t.phase];
     need(w && Number.isInteger(at) && t.offset >= 0 && Number.isInteger(t.length) && t.length > 0 && at >= w[0] && at+t.length <= w[1], 'clip outside its phase');
+    need(instruments.has(t.channel), 'unknown channel');
+    need(t.trigger===(t.phase===A?'open':'impact'), 'clip must follow its phase marker');
+    // GlobalTimeScale samples only the contact picture until release. A new
+    // attack lane scheduled inside that hold would never be visible or audible in sync.
+    if(t.phase===I) need(at===p[I][0], 'held clip must start on contact');
+    if(t.cue!==undefined) need((t.channel==='hit' && t.cue===s.sound) ||
+      (t.channel==='voice' && t.phase===A && s.voice && t.cue===s.voice && at===s.wind-3), 'cue must match its contact or recorded lead');
     const lane = lanes.get(t.channel) || [];
     need(!lane.some(([a,b]) => at<b && at+t.length>a), 'overlapping clips on '+t.channel);
     lane.push([at,at+t.length]); lanes.set(t.channel,lane);
@@ -78,10 +86,11 @@ export function validate(s) {
     if(s.template==='B' && t.phase===A) need(!['body','flash','shake'].includes(t.channel), 'warning cannot release');
     if(t.axis!==undefined) need(t.channel==='trail' && t.axis==='bearing', 'unknown trail axis');
     if(t.drift!==undefined) need(t.channel==='dust' && drifts.has(t.drift), 'unknown dust drift');
+    if(t.channel==='flash') need(t.phase===I && t.length===1, 'flash is one frame at contact');
     if(t.channel==='negativeLines') need(s.max && t.phase===I && at===p[I][0], 'negative lines only on finisher contact');
     if(t.channel==='trail' || t.channel==='dust') need(t.phase===D && t.trigger==='impact' && Number.isInteger(t.life) && t.life>0 && t.life<=t.length, 'particle lifetime outside emitter');
     if(t.channel==='trail') need(t.moveRate>0 && t.scaleRate===2*t.moveRate, 'trail expansion and travel');
-    if(t.phase===D && at+t.length===s.end) need(t.keys.at(-1)[1]===0, 'final release must return to rest');
+    if(t.phase===D && at+t.length===s.end) need(t.keys.at(-1)[1]===0 && Math.abs(curve(t,t.length-1))<.01, 'final release must return to rest before cutoff');
     need(['easeIn','easeOut','step','exp'].includes(t.easing), 'unknown easing');
     need(t.keys.length >= 2 && t.keys[0][0] === 0 && t.keys.at(-1)[0] === t.length && t.keys.every(([f,v],i) => Number.isInteger(f) && Number.isFinite(v) && (!i || f > t.keys[i-1][0] || (t.channel === 'GlobalTimeScale' && f === 0))), 'invalid curve keys');
     if (['trail','dust','orbit','body','animation'].includes(t.channel)) need(['easeIn','easeOut'].includes(t.easing), 'motion requires easing');
@@ -106,7 +115,7 @@ export function validate(s) {
   need(clocks.length === 1 && clocks[0].marker==='impact' && clocks[0].phase === I && clocks[0].easing === 'step' && JSON.stringify(clocks[0].keys) === JSON.stringify([[0,1],[0,0],[h,1]]), 'global hold');
   const channels = new Set(s.tracks.map(t => t.channel));
   need(channels.has('negativeLines') === !!s.max && channels.size >= (s.template === 'A' ? 10 : 5), 'emphasis or channel count');
-  if (s.template === 'B') need(['radial','color','blur','distortion','negativeLines'].filter(c => channels.has(c)).length === 1 && ['radial','color'].includes(s.post), 'one monster post');
+  if (s.template === 'B') need(['radial','color','blur','distortion','negativeLines','vignette'].filter(c => channels.has(c)).length === 1 && ['radial','color'].includes(s.post), 'one monster post');
   return s;
 }
 export function curve(t, age) {

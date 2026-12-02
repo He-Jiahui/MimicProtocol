@@ -519,6 +519,7 @@ const game = {
       }
       ev.length = 0;
     }
+    if (frozen) scene.cam.shake=0;
     r.render(scene.build(raid, sim, frozen ? 0 : dt, aspect));
     this.hud.update(raid, scene, frozen ? 0 : dt, input);
     this.audio.setAmbient(0);
@@ -670,10 +671,12 @@ const game = {
       // it and never skips (render/cutscene.js, DESIGN 2.2 and 2.6). Control comes back in the
       // shoulder view, whose pointer lock the next click takes.
       if (this.cutscene.update(dt, { frozen, skip: skipHeld(input) || this.cutsceneView.pressed }) === 'control' && scene.cam.mode === 'shoulder') input.lockWanted = true;
-      if (this.cutscene.active) {
+      // Cover may interrupt a retained contact picture; rebuild once without its score.
+      if (this.cutscene.active || frozen) {
+        if (frozen) scene.cam.shake=0;
         this.liveScores.clear(scene,this.audio);
         r.render(scene.build(raid, sim, frozen ? 0 : dt, aspect));
-      } else this.liveScores.draw(scene,r,raid,sim,frozen ? 0 : dt,aspect,this.audio,this.settings);
+      } else this.liveScores.draw(scene,r,raid,sim,dt,aspect,this.audio,this.settings);
       this.hud.update(raid, scene, frozen ? 0 : dt, input);
       this.cutsceneView.update(this.cutscene.view(), this.hud.root, raid);
       this.meterView.draw();
