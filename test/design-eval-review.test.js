@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { auditReview } from '../tools/design-eval/review.mjs';
 import { evaluatePractice, REQUIRED_FINDINGS, EXEMPTIONS } from '../tools/design-eval/review-practice.mjs';
+import { Raid } from '../src/sim/raid.js';
 import { runPractice } from '../tools/design-eval/run.mjs';
 import { sealRangeSheet } from '../tools/design-eval/range-sheet.mjs';
 import { projectPersonas } from '../tools/design-eval/personas.mjs';
@@ -81,6 +82,8 @@ test('fresh review attacks raw observations even if summaries, exemplar hits or 
   rejects('R-RHYTHM', b=>{ b.sheet.trace.cueGapsS[3]=2; });
   rejects('R-SIGNALS', b=>{ b.sheet.trace.signalFrames[2].sounds[0][0] += 1; });
   rejects('R-REST', b=>{ b.oracle.high.signalsAfterDrain=1; });
+  rejects('R-REST', b=>{ b.oracle.high.drainFrames=0; });
+  rejects('R-REST', b=>{ b.oracle.visualTail.final=[0,1]; });
   rejects('R-IMPORTANCE', b=>{ b.oracle.low.hits[4].hold=0.05; });
   rejects('R-CHOICE', b=>{ b.sheet.controls.restoredSightCueTimesS=[8,8.1]; });
   rejects('R-DODGE', b=>{ b.oracle.sidestep.hits=b.oracle.low.hits.slice(0,1); });
@@ -89,4 +92,20 @@ test('fresh review attacks raw observations even if summaries, exemplar hits or 
   rejects('R-MODELS', b=>{ b.personas[0].deviation=42; });
   rejects('T-GROWTH', b=>{ b.transfers.growth.edgeDamage=[0,0]; });
   rejects('T-EXPLORATION', b=>{ b.transfers.exploration.awareDuring=0; });
+});
+
+// Break the consumer only; the declared life at emission still looks correct.
+test('warning settings must change observed ring lifetimes, not just configuration', t => {
+  const update = Raid.prototype.updateAreas;
+  t.mock.method(Raid.prototype, 'updateAreas', function(dt) {
+    for (const a of this.areas) {
+      if (a.kind === 'tele' && a.owner === 'enemy' && a.life > 1 && a.t+dt >= 1) a.t = a.life;
+    }
+    return update.call(this,dt);
+  });
+  const broken = runPractice();
+  assert.deepEqual(broken.sheet.controls.warningDurationsS,[[1],[1.35],[1.8]]);
+  assert.ok(broken.sheet.controls.warningRings.flat().every(r=>r.expiryS-r.onsetS === 1));
+  assert.equal(broken.findings.find(r=>r.id === 'R-SIGNALS').status,'FAIL');
+  assert.equal(broken.decision.status,'FAIL');
 });

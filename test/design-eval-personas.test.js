@@ -14,6 +14,7 @@ test('missing observations and unusable controls cannot enter the persona pass',
     { ...fixture, controls: { ...fixture.controls, offLiveTargets: 0 } }]) assert.throws(() => projectPersonas(incomplete));
 });
 
+import { PracticeSession } from '../src/sim/practice.js';
 import { Raid } from '../src/sim/raid.js';
 import { measurePractice } from '../tools/design-eval/metrics.js';
 import { observeRange } from '../tools/design-eval/review-oracle.mjs';
@@ -50,4 +51,17 @@ test('an empty drill leaves unobserved timing and cue coverage pending, but expo
   for (const row of rows.slice(0,3))
     assert.deepEqual([row.status,row.value,row.deviation,row.inBand,row.grade], ['PENDING',null,null,null,'E0']);
   assert.deepEqual([rows[3].name,rows[3].value,rows[3].deviation,rows[3].inBand], ['Ren',0,-1,false]);
+});
+
+// Count interruptions on both channels on both sides, even when no passive ring appears.
+test('Ren loses the choice benefit when a silent-looking passive target emits nine audio-only warnings', t => {
+  const tick = PracticeSession.prototype.tick;
+  t.mock.method(PracticeSession.prototype,'tick',function(raid,dt) {
+    tick.call(this,raid,dt);
+    if (!this.setup.counter && [2,4,8,10,14,16,20,22,26].includes(raid.time))
+      raid.sfx('warn',this.targets[0].x,this.targets[0].z);
+  });
+  const sheet = measurePractice(), ren = projectPersonas(sheet).find(p=>p.name==='Ren');
+  assert.deepEqual([sheet.dangerEvents,sheet.controls.offCueCount,sheet.controls.offDangerEvents],[9,0,9]);
+  assert.deepEqual([ren.value,ren.deviation,ren.inBand],[0,-1,false]);
 });

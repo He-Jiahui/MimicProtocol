@@ -29,9 +29,15 @@ export function projectPersonas(sheet) {
       postExpiryRestsS.length !== nGaps || !postExpiryRestsS.every(v => v === null || Number.isFinite(v)) ||
       !cueGapsS.every((v,i) => Number.isFinite(v) && v === cueTimesS[i+1] - cueTimesS[i] && v > 0))
     throw new Error('The projection needs complete, chronological recovery and onset observations.');
+  // Both frozen v1 sheets have zero sounds and rings OFF. Do not impute a pairing for a live trial.
+  const offPairs = sheetId.startsWith('range-v1:') ? 0 : controls.offPairedCues;
+  const offUnion = controls.offCueCount + controls.offAudibleCues - offPairs;
+  if (![controls.offAudibleCues,offPairs].every(count) || offPairs > Math.min(controls.offCueCount,controls.offAudibleCues) ||
+      (sheetId.startsWith('range-v2:') && controls.offDangerEvents !== offUnion))
+    throw new Error('Ren needs comparable unions of interruptions in both drills.');
   const values = { longestRestS: nGaps && !postExpiryRestsS.includes(null) ? Math.max(...postExpiryRestsS) : null,
     shortestGapS: nGaps ? Math.min(...cueGapsS) : null,
-    visualCuePct: dangerEvents ? 100 * pairedCues / dangerEvents : null, additionalCues: cueCount - controls.offCueCount };
+    visualCuePct: dangerEvents ? 100 * pairedCues / dangerEvents : null, additionalCues: dangerEvents - offUnion };
   for (const key of ['longestRestS','shortestGapS','visualCuePct'])
     if (values[key] !== sheet[key]) throw new Error(`Layer 1 summary disagrees with observations: ${key}`);
   return models.map(([name, task, metric, unit, lower, upper, unobserved]) => {

@@ -91,8 +91,10 @@ export function measurePractice() {
     effectiveChoices: Number(t.onsets.length > 0 && !off.onsets.length && !off.audible && t.liveTargets === 1 && off.liveTargets === 1),
     targetDamage: firstHit(1), strongDamage: firstHit(5),
     trace: { cueTimesS: t.onsets, expiryTimesS: t.expiries, cueGapsS: gaps, postExpiryRestsS: rests, rings: t.rings, signalFrames: t.signalFrames },
-    controls: { offCueCount: off.onsets.length, offAudibleCues: off.audible, offLiveTargets: off.liveTargets, onLiveTargets: t.liveTargets,
+    controls: { offSignalFrames: off.signalFrames, offPairedCues: off.paired, offDangerEvents: off.onsets.length + off.audible - off.paired,
+      offCueCount: off.onsets.length, offAudibleCues: off.audible, offLiveTargets: off.liveTargets, onLiveTargets: t.liveTargets,
       blockedUntilS: 7, restoredSightCueTimesS: occluded.onsets,
+      warningRings: [t, longer, longest].map(o => o.rings),
       warningDurationsS: [t, longer, longest].map(o => [...new Set(o.durations)]),
       warningMaxConcurrent: [t, longer, longest].map(o => o.maxConcurrent) },
   });

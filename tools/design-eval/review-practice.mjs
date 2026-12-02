@@ -30,17 +30,30 @@ export function evaluatePractice({sheet, personas, oracle, transfers, humanSessi
     cues.length === 9 && expires.length === 9 && expires.every((t,i) => t-cues[i] === 1 && t < 28) &&
     mean === 3 && sheet.firstCueS === cues[0] && sheet.meanGapS === mean && sheet.cueCount === cues.length && sheet.expiryCount === expires.length,
     `First cue ${cues[0]} s, ${low.cues.length} cues in independent 18 s window, ${cues.length}/${expires.length} onsets/expiries before 28 s; mean ${mean} s.`, ['/oracle/tickSeconds','/oracle/low/cues','/sheet/trace']);
-  if (trace.signalFrames && trace.rings) {
+  if (trace.signalFrames && trace.rings && controls.warningRings) {
+    const settings = [1,1.35,1.8];
+    const measuredWidths = controls.warningRings.map(rings => rings.map(r => r.expiryS - r.onsetS));
+    const matchLifetimes = controls.warningRings.length === settings.length && controls.warningRings.every((rings,k) =>
+      rings.length === 9 && new Set(rings.map(r=>r.id)).size === 9 && rings.every((r,i) =>
+        r.onsetS === cues[i] && measuredWidths[k][i] === Math.ceil(settings[k]*32)/32 &&
+        (i === 8 || r.expiryS < rings[i+1].onsetS)));
+
     const pairs = trace.signalFrames.every((f,i) => f.at === cues[i] && f.sounds.length === 1 && same(f.sounds[0],f.source) && f.ringStarts.length === 1 &&
       same([f.ringStarts[0].x,f.ringStarts[0].z],f.target) && f.ringStarts[0].id === trace.rings[i]?.id && trace.rings[i]?.onsetS === cues[i] && trace.rings[i]?.expiryS === expires[i]);
-    check('R-SIGNALS', pairs && trace.signalFrames.length === 9 && trace.rings.length === 9 && new Set(trace.rings.map(r=>r.id)).size === 9 &&
+    check('R-SIGNALS', matchLifetimes && pairs && trace.signalFrames.length === 9 && trace.rings.length === 9 && new Set(trace.rings.map(r=>r.id)).size === 9 &&
       [low,high,off].every(r=>r.badCues === 0) && low.peakRings === 1 && high.peakRings === 1 && off.peakRings === 0 && low.impacts.length === 6 && low.impacts.every((e,i)=>e.at-low.cues[i] === 1) &&
       sheet.maxConcurrent === 1 && sheet.audibleCues === 9 && sheet.visualCuePct === 100 && sheet.pairedCues === 9 && sheet.dangerEvents === 9 && same(controls.warningDurationsS,[[1],[1.35],[1.8]]) && same(controls.warningMaxConcurrent,[1,1,1]),
-      `${sheet.pairedCues}/${sheet.dangerEvents} paired; check sound at emitter and new ring at target on every frame. Warning lifetimes ${controls.warningDurationsS.join('/')} s; peak rings ${controls.warningMaxConcurrent}.`, ['/sheet/trace','/sheet/controls','/oracle/low','/oracle/high','/oracle/off']);
-  } else missing('R-SIGNALS','This archive has no per-event position and identity receipt.','/sheet/trace');
+      `${sheet.pairedCues}/${sheet.dangerEvents} paired; check sound at emitter and new ring at target on every frame. Configured ${settings.join('/')} s; observed onset-to-expiry widths ${measuredWidths.map(xs=>[...new Set(xs)]).join('/')} s; peak rings ${controls.warningMaxConcurrent}.`, ['/sheet/trace','/sheet/controls','/oracle/low','/oracle/high','/oracle/off']);
+  } else missing('R-SIGNALS','No per-event positions, identities and expiry traces across all settings.','/sheet/trace');
   const activeRuns = [low,high,off];
-  check('R-REST', activeRuns.every(r => r.signalsAfterDrain === 0) && low.hits.length === 6 && high.hits.length === 1,
-    `Residual ring, sound, impact or active hold frames in final 0.5 s after 1.5 s drain: ${activeRuns.map(r=>r.signalsAfterDrain)}. Event/hold consumers only.`, ['/oracle/low','/oracle/high','/oracle/off']);
+  const tail = oracle.visualTail;
+  if (tail && activeRuns.every(r => Number.isInteger(r.drainFrames))) {
+    check('R-REST', activeRuns.every(r => r.drainFrames === 16 && r.signalsAfterDrain === 0) && low.hits.length === 6 && high.hits.length === 1 &&
+      tail.impactS === low.impacts[0]?.at && same(tail.initial,[1,1]) && tail.throughS === 10.5 &&
+      Number.isFinite(tail.lastBlastS) && tail.lastBlastS >= 0 && tail.lastBlastS < 2.7+1/32 &&
+      Number.isFinite(tail.lastMarkS) && tail.lastMarkS >= 0 && tail.lastMarkS < 10+1/32 && same(tail.final,[0,0]),
+      `Residual ring, sound event, impact or hold frames: ${activeRuns.map(r=>r.signalsAfterDrain)} of ${activeRuns.map(r=>r.drainFrames)} after 1.5 s. First blast: last live field effect/mark ${tail.lastBlastS}/${tail.lastMarkS} s after impact; final counts ${tail.final} at 10.5 s. Headless consumer, not screen pixels.`, ['/oracle/low','/oracle/high','/oracle/off','/oracle/visualTail']);
+  } else missing('R-REST','No complete sample counts and visual-consumer drain receipt.','/oracle');
   const light = low.hits[0], heavy = high.hits[0];
   check('R-IMPORTANCE', low.hits.length === 6 && low.hits.every((h,i)=>h.damage === 8 && h.heavy === false && h.hold === 0 && h.at === low.impacts[i]?.at) &&
     heavy?.damage === 40 && heavy.heavy === true && heavy.hold === 0.05 && heavy.at === high.impacts[0]?.at && high.impacts.length === 1 && sheet.targetDamage === 8 && sheet.strongDamage === 40,
@@ -52,8 +65,20 @@ export function evaluatePractice({sheet, personas, oracle, transfers, humanSessi
   if (sidestep) check('R-DODGE', same(sidestep.cues,[2]) && sidestep.badCues === 0 && same(sidestep.impacts.map(e=>e.at),[3]) && !sidestep.hits.length && low.hits[0]?.at === 3,
     `First blast at ${sidestep.impacts[0]?.at} s; moving hits ${sidestep.hits.length}, stationary first hit at ${light?.at} s. Scripted movement, no participant.`, ['/oracle/sidestep','/oracle/low/hits']);
   else missing('R-DODGE','Missing sidestep trial.','/oracle');
+  // Rerun the union from the per-step observations, independently of the declared totals.
+  function eventUnion(frames) {
+    let paired = 0, total = 0;
+    for (const f of frames) {
+      const sounds = f.sounds.filter(x => same(x,f.source)).length;
+      const rings = f.ringStarts.filter(r => same([r.x,r.z],f.target)).length;
+      paired += Math.min(sounds,rings); total += f.sounds.length + f.ringStarts.length;
+    }
+    return {paired, count:total-paired};
+  }
+  const on = trace.signalFrames ? eventUnion(trace.signalFrames) : {paired:sheet.pairedCues,count:sheet.dangerEvents};
+  const offCount = controls.offSignalFrames ? eventUnion(controls.offSignalFrames).count : controls.offCueCount;
   const expected = [['Mara',Math.max(...rests),2.8,null,'s','longestRestS'],['Ivo',Math.min(...oracleGaps),1.8,2.4,'s','shortestGapS'],
-    ['Tess',100*sheet.pairedCues/sheet.dangerEvents,100,100,'%','visualCuePct'],['Ren',cues.length-controls.offCueCount,1,null,'cues','additionalCues']];
+    ['Tess',100*on.paired/on.count,100,100,'%','visualCuePct'],['Ren',on.count-offCount,1,null,'cues','additionalCues']];
   const valid = expected.every(([name,value,lo,hi,unit,metric]) => {
     const p = personas.find(r=>r.name === name);
     const deviation = Number((value < lo ? value-lo : hi !== null && value > hi ? value-hi : 0).toFixed(4));
