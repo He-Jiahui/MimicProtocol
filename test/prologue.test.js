@@ -337,13 +337,11 @@ test('district mix stays absent through the raid, including pack and horde traff
   assert.deepEqual(lines, d.s.said.filter(id => id !== 'prologue.t1.static').map(id => t(LINES[id].text)));
 });
 
-// These are executable producer contracts. When integrating the named package, remove its skip
-// and run the assertion. Values below are observations from this stack, not acceptable alternatives.
-const pending = (owner, leftover, observed) => ({ skip: `${owner}, REPORT-PR-O4.md “For integration” ${leftover}: ${observed}` });
-const a1 = observed => pending('PR-A1', 3, observed);
-const a2 = observed => pending('PR-A2', 2, observed);
+// Producer contracts (PR-A1, PR-A2, PR-O2; REPORT-PR-O4.md "For integration" 1-3). PR-A4 wrote them
+// skipped on a tip that still ran the PR-O4 stand-ins; X-INT-1 merged the producers, wired them into
+// prologue-systems.js and removed the skips. Each now asserts the producer's own fact.
 
-test('Husk maximum health is 48 at every beat', a1('37.44 HP (37.4 rounded)'), () => {
+test('Husk maximum health is 48 at every beat', () => {
   const hp = new Map(), encounterHusks = new Map();
   journey(start(0, { observe(r) {
     const beat = r.script.beat;
@@ -356,19 +354,19 @@ test('Husk maximum health is 48 at every beat', a1('37.44 HP (37.4 rounded)'), (
   assert.deepEqual([...encounterHusks.values()], Array(5 + 8 + 4).fill(48), 'pack and both horde waves');
 });
 
-test('ordinary damage cannot cross the P-T4 half-health floor', a1('lethal damage kills the unpinned Husk'), () => {
+test('ordinary damage cannot cross the P-T4 half-health floor', () => {
   const { r, s } = start('P-T4'), e = s.pack[0];
   r.damageEnemy(e, e.maxHp * 2);
   assert.deepEqual([e.hp, e.killed === true], [e.maxHp / 2, false]);
 });
 
-test('first pack cannot hurt the operator before the laser lesson ends', a1('one slash: 123 to 116.52 HP'), () => {
+test('first pack cannot hurt the operator before the laser lesson ends', () => {
   const { r, s, p } = start('P-T4'), e = s.pack[0];
   Object.assign(e, { x: p.x, z: p.z - 1, face: Math.PI / 2, atkAngle: Math.PI / 2 }); r.world.place(e);
   const before = p.hp; r.enemyStrike(e, 1); assert.equal(p.hp, before);
 });
 
-test('one marked Piercing Line clears the pinned wedge', a1('the marked target dies with one stack, before the laser'), () => {
+test('one marked Piercing Line clears the pinned wedge', () => {
   const { r, s, frame } = start('P-T4');
   for (let i = 0; i < 12 / dt; i++) frame(); // let the bodies settle without moving them
   for (const e of s.pack) r.damageEnemy(e, e.hp - e.hpFloor);
@@ -380,7 +378,7 @@ test('one marked Piercing Line clears the pinned wedge', a1('the marked target d
   assert.ok(r.lastM2.bursts >= 1 && s.pack.every(e => e.killed)); hasFact(s, 'packDead');
 });
 
-test('named kill text uses Unidentified', a1('named kill text uses Husk'), () => {
+test('named kill text uses Unidentified', () => {
   const { r, s } = start('P-T4'), e = s.pack[0];
   // Normal pack kills intentionally have no toast. Exercise the named-text consumer itself.
   e.noDrop = false; e.elite = ['armored']; r.killEnemy(e);
@@ -388,33 +386,32 @@ test('named kill text uses Unidentified', a1('named kill text uses Husk'), () =>
   assert.equal(t(notice.text.values.enemy), 'Unidentified');
 });
 
-test('the fourth wave-A kill spawns wave B before the next tick', a1('0 at the kill, 6 after the script polls'), () => {
+test('the fourth wave-A kill spawns wave B before the next tick', () => {
   const { r } = start('P-T7'), h = r.prologueHorde;
   for (const e of h.a.slice(0, 4)) r.killEnemy(e);
   assert.deepEqual(h.b.map(e => e.kind).sort(), ['skitter','skitter','walker','walker','walker','walker']);
 });
 
-test('case treatment restores the cold-open wound to full in two seconds', a2('35%: 61.46/123 HP after treatment'), () => {
+test('case treatment restores the cold-open wound to full in two seconds', () => {
   const { p, frame } = start('P-T3'), spec = medSpec(p.pockets[0]);
   frame({ quick1: true }); for (let i = 0; i < 2 / dt; i++) frame();
   assert.deepEqual([spec.heal, spec.time, p.medT, p.hp], [0.85, 2, 0, p.maxHp]);
 });
 
-test('first contact delivers the silent static, Operator and Relay speaker events',
-  pending('PR-O2', 1, 'static absent; two relay events without speaker or kind'), () => {
+test('first contact delivers the silent static, Operator and Relay speaker events', () => {
     const d = start('P-T1'); takeCase(d);
     assert.deepEqual(d.r.events.filter(e => e.t === 'relay').map(e => [e.speaker, e.kind]),
       [['effect', 'moment'], ['operator', 'lesson'], ['relay', 'lesson']]);
   });
 
-test('fixed wave-B drops exist at the kill before the script polls', a1('no pickups until the following tick'), () => {
+test('fixed wave-B drops exist at the kill before the script polls', () => {
   const { r, frame } = start('P-T7'), h = r.prologueHorde;
   for (const e of h.a) r.killEnemy(e);
   frame(); for (const e of h.b) r.killEnemy(e);
   assert.deepEqual(h.drops.map(k => k.item.uid), drops);
 });
 
-test('the walk-over horde medkit is ready in an empty pocket', a1('walk-over packs it as spare inventory'), () => {
+test('the walk-over horde medkit is ready in an empty pocket', () => {
   const d = start('P-T7'); collectHorde(d);
   assert.equal(d.r.findCargo(drops[0])?.where, 'pocket');
 });
