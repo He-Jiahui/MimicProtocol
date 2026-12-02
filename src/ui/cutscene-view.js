@@ -39,6 +39,8 @@ export class CutsceneView {
     const el = this.plate = this.doc.createElement('div');
     el.id = 'skipPlate'; el.className = 'hidden';
     el.setAttribute('role', 'status');
+    el.setAttribute('data-ui-mode', 'Experience');
+    el.setAttribute('data-field-ia', 'contextual');
     el.innerHTML = `<span class="k"><span class="keyDesktop">SPACE</span><span class="keyPad">A</span></span><span class="label">${t('Hold to skip')}</span><i><b></b></i>`;
     this.doc.body.append(el);
     this.fill = el.querySelector('b');

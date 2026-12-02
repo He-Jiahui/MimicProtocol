@@ -152,12 +152,12 @@ export function showTitle(game) {
   const resumeAt = saved ? prologueResumeLabel(p) : '';
   const opening = !screen().querySelector?.('.title');
   replaceScreen(`
-  <div class="title">
+  <div class="title" data-ui-mode="Persuade">
     <h1>${t('MIMIC PROTOCOL')}</h1>
     <div class="tag">${t('EXTRACTION · SURVIVAL · ROGUELITE')}</div>
     <div class="rule"></div>
-    <p>${t('An alien vessel hangs in high orbit. Mimics walk among the crowd and only your sense rig can see them. The link works both ways: when you see them, they see you. Search the city, outlast the horde, and extract alive.')}</p>
-    <div>
+    <details class="titleBrief" data-ui-mode="Read"><summary>${t('Field notes')}</summary><p>${t('An alien vessel hangs in high orbit. Mimics walk among the crowd and only your sense rig can see them. The link works both ways: when you see them, they see you. Search the city, outlast the horde, and extract alive.')}</p></details>
+    <div class="titleActions">
       <button class="primary" data-act="begin">${fresh ? saved ? t('CONTINUE PROLOGUE') : t('BEGIN PROLOGUE') : t('CONTINUE')}</button>
       ${fresh ? `<button data-act="skip">${t('SKIP PROLOGUE')}</button>` : `<button data-act="replay">${t('REPLAY PROLOGUE')}</button>`}
       ${saved ? `<button data-act="restart">${t('RESTART PROLOGUE')}</button>` : ''}
@@ -377,7 +377,7 @@ export function showLift(game, note = '') {
   }).join('');
   const go = message('CONFIRM · LIFT {count}', { count: sel.length });
   game.liftDrawing = true;   // a redraw is not the player moving focus away
-  replaceScreen(`<div class="debrief"><div class="modalBox" role="dialog" aria-modal="true" aria-labelledby="liftTitle">
+  replaceScreen(`<div class="debrief" data-ui-mode="Operate"><div class="modalBox" role="dialog" aria-modal="true" aria-labelledby="liftTitle">
     <h1 class="lose" id="liftTitle">${t('DRONE RECOVERY')}</h1>
     <div class="sub">${t(D.name)} · ${t('Bay {w}x{h} · returns up to {credits} Credits', { w: D.w, h: D.h, credits: D.credits })}</div>
     <p style="line-height:1.5">${t('Choose whole pieces for the bay. Only what fits comes home, still sealed; the rest is lost with the pack. The drone is spent either way.')}</p>
@@ -600,13 +600,13 @@ export function showStation(game, id, note = '') {
   const liftStepped = id === 'elevator' && !!game.liftTab && game.liftTab !== 'route';
   game.hud.tips = {};
   replaceScreen(`
-  <div class="station"><div class="modalBox stationBox${next && S.steps.includes(next.id) ? ' guide' : ''}" data-station="${id}">
+  <div class="station" data-ui-mode="${id === 'dispatch' ? 'Read' : 'Operate'}"><div class="modalBox stationBox${next && S.steps.includes(next.id) ? ' guide' : ''}" data-station="${id}">
     <h2><span>${t(S.title)}</span><small>${balances(p)}</small></h2>
     ${note ? `<div class="note">${t(note)}</div>` : ''}
     ${next && S.steps.includes(next.id) ? `<div class="check next">▶ ${t(next.label)}</div>` : ''}
     <div class="stCols">${stationBody(game, id)}</div>
     <div class="row"><button data-act="leave">${t('LEAVE')}${liftStepped ? '' : ' <span class="keyDesktop">· Esc</span>'}</button></div>
-    ${id !== 'quartermaster' ? '' : `<dialog class="saleOffer box" aria-labelledby="offerTitle" aria-describedby="offerItem offerPower offerPrice">
+    ${id !== 'quartermaster' ? '' : `<dialog class="saleOffer box" data-ui-mode="Operate" aria-labelledby="offerTitle" aria-describedby="offerItem offerPower offerPrice">
       <h3 id="offerTitle"></h3><p id="offerItem"></p><p id="offerPower"></p><p id="offerPrice"></p>
       <div class="acts"><button data-act="cancelOffer">${t('CANCEL')}</button><button class="primary" data-act="acceptOffer">${t('CONFIRM SALE')}</button></div></dialog>`}
   </div></div>`);
@@ -618,7 +618,7 @@ export function showStation(game, id, note = '') {
   if (fresh && id === 'elevator') focusFirst('.liftNav .primary', '[data-act="deploy"]:not(:disabled)', '[data-act="leave"]');
   else if (fresh && S.lists) focus('[data-act="page"]:enabled, [data-filter], [data-act="leave"]');
   else if (fresh) focus(`${FIRST_CONTROL}, [data-act="leave"]`);
-  else if (keep) focusFirst(keep);
+  else focusFirst(keep, FIRST_CONTROL, '[data-act="leave"]');
   let quote = null;
   if (offer) {
     // Escape dismisses the quote without also leaving the station through the game's input handler.
@@ -729,7 +729,7 @@ export function showStation(game, id, note = '') {
     if (S.lists) focus('[data-act="page"]:enabled, [data-filter], [data-act="leave"]');
   };
   if (S.lists && panel) panel.onkeydown = (e) => {
-    if (e.altKey || e.ctrlKey || e.metaKey || !['PageUp', 'PageDown'].includes(e.key)) return;
+    if (offer?.open || e.altKey || e.ctrlKey || e.metaKey || !['PageUp', 'PageDown'].includes(e.key)) return;
     const delta = e.key === 'PageDown' ? '1' : '-1';
     if (!find(`[data-act="page"][data-id="${delta}"]:enabled`)) return;
     e.preventDefault(); e.stopPropagation();
@@ -863,14 +863,18 @@ export function showBarracks(game, note = '') {
   let earlier = 0;
   const branches = CLASS_TREES[cid].map((b, i) => {
     const gate = branchGate(cid, i), open = earlier >= gate, skill = CLASSES[cid].skills[i];
-    const head = `<div class="bh"><span class="slot">${icon(skill.behavior)} ${skill.key} · ${t(skill.name)}</span><b>${upper(b.name)}</b>
+    const title = `<span class="slot">${icon(skill.behavior)} ${skill.key} · ${t(skill.name)}</span><b>${upper(b.name)}</b>`;
+    if (!b.enh && !b.passive && !b.pair?.length && !b.tactics?.length) {
+      return `<div class="branch box"><div class="bh">${title}<small>${t('Base kit')}</small></div><p>${t(skill.desc)}</p></div>`;
+    }
+    const head = `<div class="bh">${title}
       <small>${gate ? t(open ? 'Open: {have} of {need} points spent in earlier branches' : 'Opens at {need} points in earlier branches ({have} spent)', { need: gate, have: earlier }) : t('Open from the start')} · ${t('{count} spent here', { count: bs[i] })}</small></div>`;
     earlier += bs[i];
     const card = (id) => nodeCard(cid, draft, id, inputs, B.earned);
-    return `<div class="branch box${open ? '' : ' shut'}">${head}${(b.tactics || []).map((n) => card(n.id)).join('')}${b.enh ? card(b.enh.id) : ''}${b.pair ? `<div class="pair">${card(b.pair[0].id)}<div class="or">${t('or')}</div>${card(b.pair[1].id)}</div>` : ''}${b.passive ? card(b.passive.id) : ''}${!b.enh && !b.pair && !b.tactics ? `<p>${t(skill.desc)}</p>` : ''}</div>`;
+    return `<div class="branch box${open ? '' : ' shut'}">${head}${(b.tactics || []).map((n) => card(n.id)).join('')}${b.enh ? card(b.enh.id) : ''}${b.pair ? `<div class="pair">${card(b.pair[0].id)}<div class="or">${t('or')}</div>${card(b.pair[1].id)}</div>` : ''}${b.passive ? card(b.passive.id) : ''}</div>`;
   }).join('');
   replaceScreen(`
-  <div class="hub barracks">
+  <div class="hub barracks" data-ui-mode="Operate">
     <div class="hubHead">
       <h1>${t('BARRACKS')}</h1>
       <span class="res" style="color:${CLASSES[cid].css}">${upper(CLASSES[cid].name)}</span><span class="res">${levelText(L)}</span><span class="sp"></span>
@@ -1031,11 +1035,12 @@ export function showDebrief(game, d) {
       <h3>${t('NEXT GOALS')}</h3>
       <ul class="goals">${suggestGoals(p, d).map((g) => `<li>${t(g)}</li>`).join('')}</ul>`;
   }
-  replaceScreen(`<div class="debrief"><div class="modalBox">
+  replaceScreen(`<div class="debrief" data-ui-mode="Persuade"><div class="modalBox">
     <h1 class="${win ? 'win' : 'lose'}">${t(title)}</h1>
     <div class="sub">${tut ? t('TRAINING ANNEX') : `${t('MERIDIAN SOUTH SECTOR')} · ${t('TIER {tier}', { tier: d.tier })} · ${upper(CLASSES[d.classId].name)}`}</div>
-    ${body}
-    <div class="row"><button class="primary" data-act="hub">${t('RETURN TO HUB')}</button></div>
+    <div class="resultActions"><button class="primary" data-act="hub">${t('RETURN TO HUB')}</button>
+      ${tut ? '' : `<span>${t('Carried value')} <b>${d.value}</b></span><span>${t('Cash change')} <b>${netCash(d) >= 0 ? '+' : ''}${netCash(d)}¤</b></span>`}</div>
+    <details class="resultBrief" data-ui-mode="Read"><summary>${t('Field notes')}</summary>${body}</details>
   </div></div>`);
   if (opening) enterPlate(screen().querySelector?.('.modalBox'));
   // Focused, so a keyboard or pad can leave; a held key cannot (main.js ignores repeats).

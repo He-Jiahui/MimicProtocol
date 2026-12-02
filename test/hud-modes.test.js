@@ -114,7 +114,7 @@ test('Annex training: the step card and the lesson radio, without the raid clock
 });
 
 test('hub: the hall plate and the deployment strip, nothing from a raid', () => {
-  assert.deepEqual([...shown('hub')].sort(), ['camHint', 'deployStrip', 'hubBar']);
+  assert.deepEqual([...shown('hub')].sort(), ['camHint', 'deployStrip', 'hubBar', 'touchMenu']);
   const L = HUD_MODES.hub;
   assert.ok(!L.map && !L.bag && L.pause.quit === null && L.pause.radio === 'none');
   assert.match(L.hint, /\[E\] talk/);
@@ -153,7 +153,7 @@ test('the game wires the composition through the HUD, not through scattered mode
 });
 
 // ---------- the objective widgets ----------
-test('mainline lesson card: one event, its step, what to do and what it pays, with shape-coded progress', () => {
+test('paused mainline lesson card: one event, its step, what to do and what it pays, with shape-coded progress', () => {
   const first = new Raid({ world: district, firstDeployment: true });
   let h = lessonCardHTML(first);
   assert.match(text(h), /MAINLINE 1\/5 .* First deployment .*Scan the contact .*Hack the terminal/);
@@ -231,7 +231,7 @@ test('hub deployment strip: what the lift sends next, the tier, and the lift sta
 test('each pause sheet opens with its own brief and says what leaving costs', () => {
   const ml = new Raid({ world: district, mainline: 'drop' }), ex = new Raid({ world: district });
   const rg = new PracticeSession().build(annex), an = new Raid({ world: annex, mode: 'tutorial', script: makeTutorial({ stage: 0 }) });
-  assert.match(text(pauseBriefHTML(HUD_MODES.mainline, ml)), /^MAINLINE 2\/5 · Supply Drop/);
+  assert.match(text(pauseBriefHTML(HUD_MODES.mainline, ml)), /^MAINLINE 2\/5 ▶ Supply Drop ▶ Try it · Traffic returns Step out of the Shelter/);
   assert.match(text(pauseBriefHTML(HUD_MODES.explore, ex)), /^FREE EXPLORATION Carrying 0 value\. Extract to keep it\./);
   assert.match(text(pauseBriefHTML(HUD_MODES.range, rg)), /^Practice range Rifleman · 3 × Lv 1 · Stationary · Passive · Mortal/);
   assert.match(text(pauseBriefHTML(HUD_MODES.annex, an)), /^TRAINING 1\/\d+ · /);

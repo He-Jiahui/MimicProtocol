@@ -22,7 +22,7 @@
 </style>
 </head>
 <body class="booting">
-<div id="boot-loader" aria-labelledby="boot-title">
+<div id="boot-loader" aria-labelledby="boot-title" data-ui-mode="Read">
   <div class="boot-panel">
     <h1 id="boot-title" data-i18n="MIMIC PROTOCOL">MIMIC PROTOCOL</h1>
     <div class="boot-line"><span id="boot-stage" role="status" data-i18n="Opening page">Opening page</span><span class="boot-count" id="boot-count"></span></div>
@@ -33,7 +33,7 @@
 <canvas id="gpu"></canvas>
 <canvas id="overlay"></canvas>
 
-<div id="hud" class="hidden">
+<div id="hud" class="hidden" data-ui-mode="Experience">
   <div class="raidHeader">
     <section id="meterLive" class="frame" aria-label="Operator damage meter" hidden>
       <button id="meterCycle" type="button" title="Switch category"><span id="meterLabel">Damage dealt</span><span aria-hidden="true"> ↻</span></button>
@@ -76,9 +76,9 @@
       <div id="toasts"></div>
     </div>
   </div>
-  <div id="stall" class="frame hidden" role="dialog" aria-live="polite"></div>
+  <div id="stall" class="frame hidden" role="dialog" aria-live="polite" data-ui-mode="Operate"></div>
   <div id="scanMarkHint"></div>
-  <div id="prompt" class="hidden"><span class="key"><span class="keyDesktop">E</span><span id="holdUse" class="touchOnly" data-i18n="Use">Use</span></span><span id="promptArt"></span><span id="promptText"></span><span id="promptClocks"></span><div id="searchList"></div><div id="promptBar"><i id="promptFill"></i></div><button class="slotTrigger touchOnly" data-action="interact" aria-labelledby="holdUse promptText"></button></div>
+  <div id="prompt" class="hidden"><span class="key"><span class="keyDesktop">E</span><span id="holdUse" class="touchOnly" data-i18n="Use">Use</span></span><span id="promptArt"></span><span id="fieldPrice" hidden><span id="fieldCurrency"></span><b id="fieldCost"></b></span><span id="promptText"></span><span id="promptClocks"></span><div id="searchList"></div><div id="promptBar"><i id="promptFill"></i></div><button class="slotTrigger touchOnly" data-action="interact" aria-labelledby="holdUse promptText"></button></div>
 
   <div id="actionBar">
     <div id="statusRow"></div>
@@ -103,15 +103,17 @@
 <div id="tooltip" class="tooltip hidden"></div>
 <div id="fps" class="hidden"></div>
 
-<div id="choice" class="modal hidden" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="choiceTitle"><div class="modalBox"><h2 id="choiceTitle"></h2><div id="choiceAccessories"></div><div id="choiceCards"></div><div id="choiceDiscard"></div><div class="hint" id="choiceHint"></div></div></div>
-<dialog id="rangeSetup" aria-labelledby="rangeTitle"></dialog>
-<div id="pause" class="modal hidden" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="pauseTitle"><div class="modalBox">
-  <h2 id="pauseTitle">PAUSED</h2><div class="row pauseResume"><button id="resumeBtn" class="primary">Resume</button></div><div id="modeBrief"></div><div id="rangeControls" class="row" hidden><button id="rangeAgain"></button><button id="rangeConfig"></button></div><details id="radioReader" hidden><summary data-i18n="Relay">Relay</summary><div></div></details>
+<div id="choice" class="modal hidden" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="choiceTitle" data-ui-mode="Persuade"><div class="modalBox"><h2 id="choiceTitle"></h2><div id="choiceAccessories"></div><div id="choiceCards"></div><div id="choiceDiscard"></div><div class="hint" id="choiceHint"></div></div></div>
+<dialog id="rangeSetup" aria-labelledby="rangeTitle" data-ui-mode="Operate"></dialog>
+<div id="pause" data-ui-mode="Operate" class="modal hidden" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="pauseTitle"><div class="modalBox">
+  <h2 id="pauseTitle">PAUSED</h2><div class="row pauseResume"><button id="resumeBtn" class="primary">Resume</button></div><div id="modeBrief"></div><div id="rangeControls" class="row" hidden><button id="rangeAgain"></button><button id="rangeConfig"></button></div><details id="radioReader" class="readPanel" data-ui-mode="Read" hidden><summary id="radioTitle" data-i18n="Relay">Relay</summary><div class="readScroll" tabindex="0" role="region" aria-labelledby="radioTitle"></div></details>
   <div id="touchNav" class="touchOnly">
     <button id="touchView" data-i18n="Toggle camera">Toggle camera</button>
     <button id="touchMap" data-i18n="Map">Map</button><button id="touchInv" data-i18n="Bag">Bag</button>
-    <details id="touchSkills"><summary data-i18n="Skill details">Skill details</summary><div id="touchSkillGuide"></div></details>
   </div>
+  <div class="pauseRack">
+  <details name="pause-options" class="inputReference" data-ui-mode="Read"><summary><span aria-hidden="true">⌨ </span><span data-i18n="Guide">Guide</span></summary><div class="optionPane">
+  <p class="padLegend"><kbd>LB / RB</kbd> ‹ / › · <kbd>A</kbd> ✓ · <kbd>B</kbd> ↩</p>
   <table class="keys">
     <tr><td>WASD</td><td data-i18n="Move">Move</td><td data-i18n="Mouse">Mouse</td><td data-i18n="Aim">Aim</td></tr>
     <tr><td data-i18n="Left mouse">Left mouse</td><td data-i18n="Normal attack">Normal attack</td><td data-i18n="Right mouse">Right mouse</td><td data-i18n="Small skill">Small skill</td></tr>
@@ -121,12 +123,17 @@
     <tr><td>1</td><td data-i18n="Medkit">Medkit</td><td>M / Tab</td><td data-i18n="Map / Inventory">Map / Inventory</td></tr>
     <tr><td>G</td><td data-i18n="Follow the next route">Follow the next route</td><td>X</td><td data-i18n="Clear the route">Clear the route</td></tr>
   </table>
+  <details id="touchSkills" data-ui-mode="Read"><summary id="skillsTitle" data-i18n="Skill details">Skill details</summary><div id="touchSkillGuide" class="readScroll" role="region" aria-labelledby="skillsTitle" tabindex="0"></div></details>
+  </div></details>
+  <details name="pause-options"><summary data-i18n="SETTINGS">SETTINGS</summary><div class="optionPane">
   <label class="language"><span data-i18n="Language">Language</span><select id="language"></select></label>
   <label class="slider"><span data-i18n="Volume">Volume</span><input id="volume" type="range" min="0" max="100" value="60"></label>
   <div id="uiOpts"></div>
-  <h3 class="sub" data-i18n="GRAPHICS">GRAPHICS</h3>
+  </div></details>
+  <details name="pause-options"><summary data-i18n="GRAPHICS">GRAPHICS</summary><div class="optionPane">
   <div id="gfx"></div>
-  <h3 class="sub" data-i18n="COMBAT">COMBAT</h3>
+  </div></details>
+  <details name="pause-options"><summary data-i18n="COMBAT">COMBAT</summary><div class="optionPane">
   <div id="combatOpts"></div>
   <section id="meterSheet" aria-label="Operator damage meter" hidden>
     <div class="meterSheetHead"><label for="meterCategory">Operator meter</label>
@@ -136,14 +143,15 @@
     <ol id="meterRows" class="meterRows"></ol>
     <small>A new segment starts after 8 seconds without damage or healing.</small>
   </section>
+  </div></details></div>
   <div class="row pauseQuit"><small id="quitNote"></small><button id="abandonBtn" class="danger">Abandon raid</button></div>
 </div></div>
-<div id="mapModal" class="modal hidden" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="mapDistrict"><div class="modalBox wide">
+<div id="mapModal" class="modal hidden" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="mapDistrict" data-ui-mode="Operate"><div class="modalBox wide">
   <h2><span id="mapDistrict" data-i18n="MERIDIAN SOUTH SECTOR">MERIDIAN SOUTH SECTOR</span><button id="closeMap" data-i18n="Close">Close</button></h2>
   <fieldset class="mapFilterBar"><legend id="mapFilterTitle">Map info filters</legend><div id="markerFilters"></div></fieldset>
   <div class="mapSheet">
-    <div class="mapPlot"><div class="mapViewport" id="mapViewport"><canvas id="bigMap" width="640" height="640"></canvas></div><button id="mapZoom" aria-pressed="false">Zoom map</button><button id="mapFocusLinks" aria-pressed="false" disabled>Only followed links</button><div id="mapTip"></div><div id="mapWalk" role="status"></div><div id="mapZoneDetail" class="touchOnly"></div>
-      <details><summary id="legendTitle">Map legend</summary><div id="mapLegend"></div></details>
+    <div class="mapPlot"><div class="mapViewport" id="mapViewport"><canvas id="bigMap" width="640" height="640"></canvas></div><button id="mapZoom" aria-pressed="false">Zoom map</button><button id="mapFocusLinks" aria-pressed="false" disabled>Only followed links</button><div id="mapTip"></div><div id="mapWalk" role="status"></div><div id="mapZoneDetail"></div>
+      <details data-ui-mode="Read"><summary id="legendTitle">Map legend</summary><div id="mapLegend" class="readScroll" tabindex="0" role="region" aria-labelledby="legendTitle"></div></details>
     </div>
     <aside class="mapSidebar" aria-labelledby="questHeading"><h3 id="questHeading">Quest list</h3>
       <section id="mapQuests"></section><section id="mapConnections"></section>
@@ -152,10 +160,10 @@
     </aside>
   </div>
 </div></div>
-<div id="invModal" class="modal hidden" tabindex="-1"><div class="modalBox wide"><h2><span data-i18n="CARRIED">CARRIED</span> <small data-i18n="Esc · Back">Esc · Back</small></h2><div id="invBody"></div><button class="modalClose" id="closeInv" data-i18n="Close">Close</button></div></div>
+<div id="invModal" data-ui-mode="Operate" class="modal hidden" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="bagTitle"><div class="modalBox wide"><h2><span id="bagTitle" data-i18n="CARRIED">CARRIED</span><button class="modalClose" id="closeInv" data-i18n="Close">Close</button></h2><div id="invBody"></div></div></div>
 
 <div id="screen"></div>
-<div id="fatal" class="hidden"></div>
+<div id="fatal" class="hidden" data-ui-mode="Read"></div>
 <template id="boot-style"><link rel="stylesheet" href="src/ui/style.css"></template>
 <!-- boot asset manifest -->
 <script type="text/plain" id="boot-entry">

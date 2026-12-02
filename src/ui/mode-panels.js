@@ -2,9 +2,10 @@
 // the mainline lesson card, the Annex step card, the practice range's setup card and target
 // panel, the hub's deployment strip, and the brief each mode's pause sheet opens with. Pure HTML
 // from simulation and profile state, so tests can read them without a page.
-import { CLASSES, tierNumeral } from '../sim/data.js';
+import { CLASSES, ENEMIES, tierNumeral } from '../sim/data.js';
 import { MAINLINE_TOTAL, deployMode, currentBeat } from '../sim/mainline-track.js';
 import { mainlineObjective } from '../sim/mainline.js';
+import { EVENT } from '../sim/events.js';
 import { liftOpen } from '../sim/profile.js';
 import { rangeBonuses, rangeSummary, hasDrills, targetNames } from './practice.js';
 import { inputHint } from './map-quests.js';
@@ -22,9 +23,31 @@ export function stepsHTML(labels, at) {
   return `<ol class="beatSteps">${labels.map((l, i) => `<li class="${i < at ? 'done' : i === at ? 'now' : ''}"><b aria-hidden="true">${i < at ? '✓' : i === at ? '▶' : '·'}</b>${t(l)}</li>`).join('')}</ol>`;
 }
 
-// Mainline: the one current event, its step, what to do and what it pays (event-onboarding,
-// quest-consequences); the rest of the district is one dim line, not a list of invitations.
-export function lessonCardHTML(raid, touch = false) {
+// Experience gets a single cue from the live step. A smaller viewport must not change
+// lesson disclosure (in particular, the full teaching stage never advertises the second device).
+const canSuggestSecond = m => m.S.mention && !!m.rec;
+export function fieldLessonHTML(raid) {
+  const m = raid.mainline;
+  let cue;
+  if (raid.approach) cue = t(raid.approach.step === 'contact' ? K.stepScan : K.stepHack);
+  else if (!m?.gating) return '';
+  else {
+    const name = t(m.beat.name);
+    if (m.step === 'recognize') {
+      if (m.recognized) cue = `✓ ${name}`;
+      else if (canSuggestSecond(m)) cue = `${t(K.stepSpot)}? · ${name}`;
+      else cue = t(K.stepTraffic);
+    } else if (!m.lesson) cue = raid.zone > 0 ? `${t('Wait')} · ${name}` : `${t('LEAVE')} · ${t('Shelter')}`;
+    else if (m.lesson.state === 'falling') cue = `${t('Landing')} · ${name}`;
+    else if (m.lesson.state === 'landed') cue = `${t('Hold')} · ${name}`;
+    else if (m.beat.kind === 'siren' && m.lesson.state === 'active') cue = `${t('Hold')} · ${EVENT.SIREN_LEASH} m`;
+    else cue = `${t('Use')} · ${name}`;
+  }
+  return `<b class="beat" data-field-task><span aria-hidden="true">▶</span> ${cue}</b>`;
+}
+
+// Pause owns the complete lesson, its known steps and its payoff.
+export function lessonCardHTML(raid) {
   const held = `<div class="held">${t('Other events, field jobs and burst calls wait until this lesson is done.')}</div>`;
   if (raid.approach) {
     const title = t('MAINLINE {n}/{total}', { n: 1, total: MAINLINE_TOTAL });
@@ -35,8 +58,9 @@ export function lessonCardHTML(raid, touch = false) {
   const m = raid.mainline, o = mainlineObjective(raid);
   if (!m?.gating || !o) return '';
   const n = m.index + 2, title = t('MAINLINE {n}/{total}', { n, total: MAINLINE_TOTAL });
-  const at = m.step === 'lesson' ? 0 : m.recognized ? 2 : 1;
-  return `<div class="frameTitle">${title}</div>${trackHTML(n - 1, MAINLINE_TOTAL, title)}<b class="beat">${t(o.name)}</b>${stepsHTML([K.stepTry, K.stepSpot, K.stepTraffic], at)}<div class="prog">${t(o.line)}</div>${held}`;
+  const steps = canSuggestSecond(m) ? [K.stepTry, K.stepSpot, K.stepTraffic] : [K.stepTry, K.stepTraffic];
+  const at = m.step === 'lesson' ? 0 : m.recognized ? steps.length - 1 : 1;
+  return `<div class="frameTitle">${title}</div>${trackHTML(n - 1, MAINLINE_TOTAL, title)}<b class="beat">${t(o.name)}</b>${stepsHTML(steps, at)}<div class="prog">${t(o.line)}</div>${held}`;
 }
 
 // The prologue (DESIGN 2.7): "PROLOGUE n/8 · title" and the progress line, from the script's
@@ -106,18 +130,35 @@ export function deployStripHTML(p) {
   return `<span class="dsLabel">${t(K.nextDeployment)}</span><b class="dsWhat">${what}</b><span class="dsTier">${t('TIER {tier}', { tier: tierNumeral(p.tier) })}</span>${lift}`;
 }
 
+// Keep the live phase/counterplay cue compact. Pause owns the complete instruction.
+export function bossCue(boss) {
+  if (!boss?.active || boss.e.dead) return null;
+  const name = t(ENEMIES[boss.e.kind].name), phase = t('PHASE {phase}', { phase: boss.phase });
+  const [short, detail] = boss.e.staggerT > 0 ? ['STAGGERED', 'STAGGERED']
+    : boss.swing ? ['Yoke Sac', 'Cut the Yoke Sac to drop her.']
+    : boss.rush ? ['Dodge', 'Reel Run: step out of the amber lane.'] : ['', boss.hint];
+  return { name, phase, short: t(short), detail: t(detail) };
+}
+
 // What each mode's pause sheet says first, under Resume: the lesson, the run, the range setup or
 // the training step or the prologue's task, so the choice to stay or leave is made with the stakes in view.
 export function pauseBriefHTML(layout, raid, touch = false) {
+  const brief = modeBrief(layout, raid, touch);
+  if (!brief || layout.id === 'prologue') return brief;
+  const p = raid.player;
+  const ledger = layout.show.includes('xpRow')
+    ? `<p>${t('Level {level} · {xp}/{need} XP', { level: p.level, xp: p.xp, need: raid.xpNeed(p.level) })}${layout.show.includes('credits') ? ` · ${t('{credits} Credits', { credits: p.credits })}` : ''}</p>` : '';
+  const links = layout.show.includes('links') && raid.links > 0
+    ? `<p>${t('{count} RESONANCE LINK{plural} OPEN', { count: raid.links, plural: raid.links > 1 ? 'S' : '' })}</p>` : '';
+  const boss = bossCue(raid.boss);
+  return `${brief}${boss ? `<p><b>${boss.name} · ${boss.phase}</b> ${boss.detail}</p>` : ''}${ledger}${links}${touch ? '' : `<small>${t(layout.hint)}</small>`}`;
+}
+function modeBrief(layout, raid, touch) {
   if (!layout || !raid) return '';
   switch (layout.pause.brief) {
-    case 'lesson': {
-      if (raid.approach) return `<b>${t('First deployment')}</b><p>${t(raid.approach.step === 'contact' ? 'Scan the street contact outside Shelter.' : 'Hack the marked terminal to clear an exit.')}</p>`;
-      const o = mainlineObjective(raid);
-      return o ? `<b>${t('MAINLINE {n}/{total}', { n: raid.mainline.index + 2, total: MAINLINE_TOTAL })} · ${t(o.name)}</b><p>${t(o.line)}</p>` : '';
-    }
+    case 'lesson': return lessonCardHTML(raid);
     case 'run': return `<b>${t('FREE EXPLORATION')}</b><p>${t(K.exploreBrief, { value: raid.carryValue() })}</p>`;
-    case 'range': return raid.practice ? `<b>${t('Practice range')}</b><p>${raid.practice.setup ? rangeSummary(raid.practice) : ''}</p>` : '';
+    case 'range': return raid.practice ? `<b>${t('Practice range')}</b><p>${raid.practice.setup ? rangeSummary(raid.practice) : ''}</p><details><summary>${t('Range settings')}</summary>${rangeCardHTML(raid.practice)}</details>` : '';
     case 'steps': {
       const o = raid.script?.objective?.();
       return o ? `<b>${t('TRAINING {step}/{total}', { step: o.index + 1, total: o.total })} · ${t(o.title)}</b><p>${inputHint(o.progress, touch)}</p>` : '';

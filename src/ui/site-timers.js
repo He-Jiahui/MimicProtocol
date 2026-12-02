@@ -9,6 +9,10 @@ export function countdown(label, left, total, deadline = false) {
   return { label, seconds: Math.ceil(Math.max(0, left)), fraction, color: deadline ? '#ffb363' : '#a2f6fc' };
 }
 
+// Progress can pause or reverse when the operator leaves. It is useful at the
+// interaction or on its route, but must not compete with independent deadlines.
+const work = (label, left, total) => ({ ...countdown(label, left, total), localWork: true });
+
 export function siteTimers(raid, kind, id) {
   const clocks = [];
   let interaction;
@@ -22,7 +26,7 @@ export function siteTimers(raid, kind, id) {
       clocks.push(countdown(drop ? 'Landing' : 'Impact', total - e.t, total, !drop));
     } else if (e.state === 'landed') {
       const total = e.kind === 'drop' ? EVENT.DROP_HOLD : EVENT.DEBRIS_HOLD;
-      clocks.push(countdown('Hold', (1 - e.progress) * total, total));
+      clocks.push(work('Hold', (1 - e.progress) * total, total));
       if (e.kind === 'drop') clocks.push(countdown('Recall', EVENT.DROP_LIFE - e.life, EVENT.DROP_LIFE, true));
     } else if (e.kind === 'siren' && e.state === 'active') {
       if (e.wave < EVENT.SIREN_WAVES.length) clocks.push(countdown('Wave within', e.nextT, EVENT.SIREN_GAP));
@@ -34,7 +38,7 @@ export function siteTimers(raid, kind, id) {
     if (j.kind === 'van' && j.ready && !j.gone) clocks.push(countdown('Board', j.waitT, j.boardWindow, true));
     else if (j.state === 'active') {
       if (j.kind === 'escort') clocks.push(countdown('Escort', JOB.ESCORT_TIME - j.t, JOB.ESCORT_TIME, true));
-      if (j.kind === 'relay') clocks.push(countdown('Hold', (1 - j.meter) * JOB.RELAY_HOLD, JOB.RELAY_HOLD));
+      if (j.kind === 'relay') clocks.push(work('Hold', (1 - j.meter) * JOB.RELAY_HOLD, JOB.RELAY_HOLD));
       if (j.kind === 'van' && j.t <= JOB.VAN_FAST) clocks.push(countdown('Fast clear', JOB.VAN_FAST - j.t, JOB.VAN_FAST, true));
     }
   } else if (kind === 'extract') {
@@ -50,7 +54,7 @@ export function siteTimers(raid, kind, id) {
   // A wait started with one press of E (interact.js); it counts back up while the operator is out of reach.
   const total = raid.interactNeed || raid.prompt?.need;
   if (interaction && interaction === raid.interactRef && raid.interactT > 0 && total > 0) {
-    clocks.unshift(countdown('Wait', total - raid.interactT, total));
+    clocks.unshift(work('Wait', total - raid.interactT, total));
   }
   return clocks;
 }

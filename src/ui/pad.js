@@ -1,3 +1,5 @@
+import { neighbor, visibleControls } from './layout-focus.js';
+
 // Controller reach (hud-layout: every screen gamepad-navigable, one control focused on open,
 // focus trapped in the sheet on top). Before this, a standard pad could only aim (right stick)
 // and fire (RT). Now it also moves, pauses, opens the map and the bag, and walks the focus
@@ -61,22 +63,8 @@ export function focusStep(list, current, delta) {
   return list[Math.min(list.length - 1, Math.max(0, i + delta))];
 }
 
-const FOCUSABLE = 'button, [tabindex="0"], input, select, summary, a[href], textarea';
-// Controls a player can reach in a surface: enabled, rendered and not behind an inert layer.
-export function focusables(root) {
-  return [...(root?.querySelectorAll?.(FOCUSABLE) || [])].filter(el => {
-    if (el.disabled || el.closest('[inert]')) return false;
-    // A closed details can give its hidden buttons nonempty client rects.
-    if (el.checkVisibility) return el.checkVisibility({ visibilityProperty: true });
-    for (let d = el.closest('details:not([open])'); d; d = d.parentElement?.closest('details:not([open])')) {
-      if (!d.querySelector(':scope > summary')?.contains(el)) return false;
-    }
-    return el.getClientRects().length > 0;
-  });
-}
+export const focusables = visibleControls;
 
-// A custom modal keeps keyboard focus just as a native dialog does. Leave interior
-// Tab steps native; wrap the two boundaries using only the controls on this sheet.
 export function containModalTab(event, sheet) {
   if (event.code !== 'Tab' || event.defaultPrevented) return;
   const controls = focusables(sheet), current = document.activeElement;
@@ -113,7 +101,7 @@ export function padNavigate(surface, dir) {
     if (offer(el, ARROWS[dir])) return;
     if ((dir === 'left' || dir === 'right') && nudge(el, dir === 'left' ? -1 : 1)) return;
   }
-  const next = focusStep(focusables(surface), inside ? el : null, dir === 'up' || dir === 'left' ? -1 : 1);
+  const next = neighbor(focusables(surface), inside ? el : null, dir);
   next?.focus();
   next?.scrollIntoView?.({ block: 'nearest' });
 }

@@ -1,0 +1,1283 @@
+{
+  "baseline": "4f65b159d1df86e654f9389a9ab57c7a059a929e for first group only; subsequent red checkpoints explicitly noted",
+  "samples": [
+    {
+      "at": "start tip; populated route, two nonzero operator statuses, meter and two clocks",
+      "rows": [
+        {
+          "mode": "explore",
+          "w": 1280,
+          "h": 720,
+          "input": "desktop",
+          "scale": "1.5",
+          "coverage": 31.4,
+          "centerPx2": 0,
+          "collisions": [],
+          "rects": [
+            {
+              "id": "meterLive",
+              "left": 10,
+              "right": 370,
+              "top": 233.15625,
+              "bottom": 486.84375
+            },
+            {
+              "id": "questPanel",
+              "left": 10,
+              "right": 803.890625,
+              "top": 10,
+              "bottom": 55.625
+            },
+            {
+              "id": "links",
+              "left": 10,
+              "right": 67.875,
+              "top": 62.8125,
+              "bottom": 88
+            },
+            {
+              "id": "routeChip",
+              "left": 10,
+              "right": 803.890625,
+              "top": 95.1875,
+              "bottom": 143.1875
+            },
+            {
+              "id": "mapWrap",
+              "left": 1104.40625,
+              "right": 1270,
+              "top": 10,
+              "bottom": 238.4375
+            },
+            {
+              "id": "statusRow",
+              "left": 176.8046875,
+              "right": 634.9140625,
+              "top": 594.25,
+              "bottom": 626.25
+            },
+            {
+              "id": "hpOrb",
+              "left": 176.8046875,
+              "right": 394.3046875,
+              "top": 633.4375,
+              "bottom": 710
+            },
+            {
+              "id": "barMid",
+              "left": 401.4921875,
+              "right": 878.5078125,
+              "top": 633.4375,
+              "bottom": 710
+            },
+            {
+              "id": "skillBar",
+              "left": 406.7734375,
+              "right": 873.2265625,
+              "top": 638.71875,
+              "bottom": 704.71875
+            },
+            {
+              "id": "ultOrb",
+              "left": 885.6953125,
+              "right": 1103.1953125,
+              "top": 633.4375,
+              "bottom": 710
+            }
+          ]
+        },
+        {
+          "mode": "explore",
+          "w": 1024,
+          "h": 576,
+          "input": "desktop",
+          "scale": "1.5",
+          "coverage": 33.71,
+          "centerPx2": 0,
+          "collisions": [],
+          "rects": [
+            {
+              "id": "meterLive",
+              "left": 10,
+              "right": 221.609375,
+              "top": 263.15625,
+              "bottom": 312.84375
+            },
+            {
+              "id": "questPanel",
+              "left": 10,
+              "right": 803.890625,
+              "top": 10,
+              "bottom": 55.625
+            },
+            {
+              "id": "links",
+              "left": 10,
+              "right": 67.875,
+              "top": 61.625,
+              "bottom": 86.8125
+            },
+            {
+              "id": "routeChip",
+              "left": 10,
+              "right": 803.890625,
+              "top": 92.8125,
+              "bottom": 140.8125
+            },
+            {
+              "id": "mapWrap",
+              "left": 881.53125,
+              "right": 1014,
+              "top": 10,
+              "bottom": 236.40625
+            },
+            {
+              "id": "statusRow",
+              "left": 62.6953125,
+              "right": 520.8046875,
+              "top": 451.4375,
+              "bottom": 483.4375
+            },
+            {
+              "id": "hpOrb",
+              "left": 62.6953125,
+              "right": 267.4921875,
+              "top": 489.4375,
+              "bottom": 566
+            },
+            {
+              "id": "barMid",
+              "left": 273.4921875,
+              "right": 750.5078125,
+              "top": 489.4375,
+              "bottom": 566
+            },
+            {
+              "id": "skillBar",
+              "left": 278.7734375,
+              "right": 745.2265625,
+              "top": 494.71875,
+              "bottom": 560.71875
+            },
+            {
+              "id": "ultOrb",
+              "left": 756.5078125,
+              "right": 961.3046875,
+              "top": 489.4375,
+              "bottom": 566
+            }
+          ]
+        },
+        {
+          "mode": "explore",
+          "w": 844,
+          "h": 390,
+          "input": "touch",
+          "scale": "1.5",
+          "coverage": 25.85,
+          "centerPx2": 0,
+          "collisions": [],
+          "rects": [
+            {
+              "id": "meterLive",
+              "left": 10,
+              "right": 156.296875,
+              "top": 168.109375,
+              "bottom": 221.890625
+            },
+            {
+              "id": "questPanel",
+              "left": 10,
+              "right": 273.671875,
+              "top": 10,
+              "bottom": 75.09375
+            },
+            {
+              "id": "links",
+              "left": 16,
+              "right": 74.5625,
+              "top": 81.09375,
+              "bottom": 106.28125
+            },
+            {
+              "id": "routeChip",
+              "left": 10,
+              "right": 115.0625,
+              "top": 112.28125,
+              "bottom": 152.46875
+            },
+            {
+              "id": "touchMenu",
+              "left": 716.859375,
+              "right": 761.703125,
+              "top": 10,
+              "bottom": 54.84375
+            },
+            {
+              "id": "mapWrap",
+              "left": 767.703125,
+              "right": 834,
+              "top": 10,
+              "bottom": 258.5
+            },
+            {
+              "id": "statusRow",
+              "left": 82.296875,
+              "right": 176.296875,
+              "top": 276,
+              "bottom": 308
+            },
+            {
+              "id": "hpOrb",
+              "left": 207.890625,
+              "right": 381.890625,
+              "top": 317,
+              "bottom": 347
+            },
+            {
+              "id": "skillBar",
+              "left": 387.890625,
+              "right": 636.109375,
+              "top": 333.203125,
+              "bottom": 380
+            },
+            {
+              "id": "ultOrb",
+              "left": 207.890625,
+              "right": 381.890625,
+              "top": 350,
+              "bottom": 380
+            },
+            {
+              "id": "move",
+              "left": 10,
+              "right": 76.296875,
+              "top": 313.703125,
+              "bottom": 380
+            },
+            {
+              "id": "touchFire",
+              "left": 789.15625,
+              "right": 834,
+              "top": 262.859375,
+              "bottom": 307.703125
+            },
+            {
+              "id": "aim",
+              "left": 767.703125,
+              "right": 834,
+              "top": 313.703125,
+              "bottom": 380
+            }
+          ]
+        },
+        {
+          "mode": "explore",
+          "w": 390,
+          "h": 844,
+          "input": "touch",
+          "scale": "1.5",
+          "coverage": 25.01,
+          "centerPx2": 0,
+          "collisions": [],
+          "rects": [
+            {
+              "id": "meterLive",
+              "left": 10,
+              "right": 118.6875,
+              "top": 393.109375,
+              "bottom": 450.890625
+            },
+            {
+              "id": "questPanel",
+              "left": 10,
+              "right": 256.859375,
+              "top": 10,
+              "bottom": 75.09375
+            },
+            {
+              "id": "links",
+              "left": 16,
+              "right": 74.5625,
+              "top": 81.09375,
+              "bottom": 106.28125
+            },
+            {
+              "id": "routeChip",
+              "left": 10,
+              "right": 115.0625,
+              "top": 112.28125,
+              "bottom": 152.46875
+            },
+            {
+              "id": "touchMenu",
+              "left": 262.859375,
+              "right": 307.703125,
+              "top": 10,
+              "bottom": 54.84375
+            },
+            {
+              "id": "mapWrap",
+              "left": 313.703125,
+              "right": 380,
+              "top": 10,
+              "bottom": 258.5
+            },
+            {
+              "id": "statusRow",
+              "left": 10,
+              "right": 104,
+              "top": 646.90625,
+              "bottom": 678.90625
+            },
+            {
+              "id": "hpOrb",
+              "left": 10,
+              "right": 192,
+              "top": 751.203125,
+              "bottom": 781.203125
+            },
+            {
+              "id": "skillBar",
+              "left": 76.890625,
+              "right": 313.109375,
+              "top": 787.203125,
+              "bottom": 834
+            },
+            {
+              "id": "ultOrb",
+              "left": 198,
+              "right": 380,
+              "top": 751.203125,
+              "bottom": 781.203125
+            },
+            {
+              "id": "move",
+              "left": 10,
+              "right": 76.296875,
+              "top": 678.90625,
+              "bottom": 745.203125
+            },
+            {
+              "id": "touchFire",
+              "left": 262.859375,
+              "right": 307.703125,
+              "top": 700.359375,
+              "bottom": 745.203125
+            },
+            {
+              "id": "aim",
+              "left": 313.703125,
+              "right": 380,
+              "top": 678.90625,
+              "bottom": 745.203125
+            }
+          ]
+        },
+        {
+          "mode": "explore",
+          "w": 568,
+          "h": 320,
+          "input": "touch",
+          "scale": "1.5",
+          "coverage": 24.26,
+          "centerPx2": 0,
+          "collisions": [],
+          "rects": [
+            {
+              "id": "meterLive",
+              "left": 10,
+              "right": 133.578125,
+              "top": 138,
+              "bottom": 182
+            },
+            {
+              "id": "questPanel",
+              "left": 10,
+              "right": 164.140625,
+              "top": 10,
+              "bottom": 44.375
+            },
+            {
+              "id": "routeChip",
+              "left": 10,
+              "right": 115.0625,
+              "top": 50.375,
+              "bottom": 90.5625
+            },
+            {
+              "id": "touchMenu",
+              "left": 464,
+              "right": 508,
+              "top": 10,
+              "bottom": 54
+            },
+            {
+              "id": "mapWrap",
+              "left": 514,
+              "right": 558,
+              "top": 10,
+              "bottom": 134.671875
+            },
+            {
+              "id": "statusRow",
+              "left": 70.390625,
+              "right": 164.390625,
+              "top": 206,
+              "bottom": 238
+            },
+            {
+              "id": "hpOrb",
+              "left": 158,
+              "right": 160,
+              "top": 247,
+              "bottom": 277
+            },
+            {
+              "id": "skillBar",
+              "left": 166,
+              "right": 410,
+              "top": 266,
+              "bottom": 310
+            },
+            {
+              "id": "ultOrb",
+              "left": 158,
+              "right": 160,
+              "top": 280,
+              "bottom": 310
+            },
+            {
+              "id": "move",
+              "left": 10,
+              "right": 64.390625,
+              "top": 255.609375,
+              "bottom": 310
+            },
+            {
+              "id": "touchFire",
+              "left": 514,
+              "right": 558,
+              "top": 205.609375,
+              "bottom": 249.609375
+            },
+            {
+              "id": "aim",
+              "left": 503.609375,
+              "right": 558,
+              "top": 255.609375,
+              "bottom": 310
+            }
+          ]
+        },
+        {
+          "mode": "explore",
+          "w": 320,
+          "h": 568,
+          "input": "touch",
+          "scale": "1.5",
+          "coverage": 27.32,
+          "centerPx2": 0,
+          "collisions": [],
+          "rects": [
+            {
+              "id": "meterLive",
+              "left": 10,
+              "right": 97,
+              "top": 259,
+              "bottom": 309
+            },
+            {
+              "id": "questPanel",
+              "left": 10,
+              "right": 164.140625,
+              "top": 10,
+              "bottom": 44.375
+            },
+            {
+              "id": "routeChip",
+              "left": 10,
+              "right": 115.0625,
+              "top": 50.375,
+              "bottom": 90.5625
+            },
+            {
+              "id": "touchMenu",
+              "left": 216,
+              "right": 260,
+              "top": 10,
+              "bottom": 54
+            },
+            {
+              "id": "mapWrap",
+              "left": 266,
+              "right": 310,
+              "top": 10,
+              "bottom": 134.671875
+            },
+            {
+              "id": "statusRow",
+              "left": 10,
+              "right": 104,
+              "top": 385.609375,
+              "bottom": 417.609375
+            },
+            {
+              "id": "hpOrb",
+              "left": 35.5,
+              "right": 157,
+              "top": 478,
+              "bottom": 508
+            },
+            {
+              "id": "skillBar",
+              "left": 44,
+              "right": 276,
+              "top": 514,
+              "bottom": 558
+            },
+            {
+              "id": "ultOrb",
+              "left": 163,
+              "right": 284.5,
+              "top": 478,
+              "bottom": 508
+            },
+            {
+              "id": "move",
+              "left": 10,
+              "right": 64.390625,
+              "top": 417.609375,
+              "bottom": 472
+            },
+            {
+              "id": "touchFire",
+              "left": 205.609375,
+              "right": 249.609375,
+              "top": 428,
+              "bottom": 472
+            },
+            {
+              "id": "aim",
+              "left": 255.609375,
+              "right": 310,
+              "top": 417.609375,
+              "bottom": 472
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "at": "intermediate after route-only CSS; probe newly counts indefinite interaction (representative text: Hack the terminal)",
+      "rows": [
+        {
+          "mode": "explore",
+          "w": 1024,
+          "h": 576,
+          "input": "desktop",
+          "scale": "1.5",
+          "coverage": 26.07,
+          "centerPx2": 0,
+          "collisions": [
+            [
+              "prompt",
+              "statusRow",
+              2719.72
+            ]
+          ],
+          "rects": [
+            {
+              "id": "meterLive",
+              "left": 10,
+              "right": 221.609375,
+              "top": 263.15625,
+              "bottom": 312.84375
+            },
+            {
+              "id": "questPanel",
+              "left": 10,
+              "right": 174.921875,
+              "top": 10,
+              "bottom": 52.625
+            },
+            {
+              "id": "links",
+              "left": 10,
+              "right": 67.875,
+              "top": 58.625,
+              "bottom": 83.8125
+            },
+            {
+              "id": "routeChip",
+              "left": 10,
+              "right": 311.1875,
+              "top": 89.8125,
+              "bottom": 137.8125
+            },
+            {
+              "id": "mapWrap",
+              "left": 881.53125,
+              "right": 1014,
+              "top": 10,
+              "bottom": 195.90625
+            },
+            {
+              "id": "prompt",
+              "left": 385.2421875,
+              "right": 638.7578125,
+              "top": 409,
+              "bottom": 471.5
+            },
+            {
+              "id": "statusRow",
+              "left": 62.6953125,
+              "right": 520.8046875,
+              "top": 451.4375,
+              "bottom": 483.4375
+            },
+            {
+              "id": "hpOrb",
+              "left": 62.6953125,
+              "right": 267.4921875,
+              "top": 489.4375,
+              "bottom": 566
+            },
+            {
+              "id": "barMid",
+              "left": 273.4921875,
+              "right": 750.5078125,
+              "top": 489.4375,
+              "bottom": 566
+            },
+            {
+              "id": "skillBar",
+              "left": 278.7734375,
+              "right": 745.2265625,
+              "top": 494.71875,
+              "bottom": 560.71875
+            },
+            {
+              "id": "ultOrb",
+              "left": 756.5078125,
+              "right": 961.3046875,
+              "top": 489.4375,
+              "bottom": 566
+            }
+          ]
+        },
+        {
+          "mode": "explore",
+          "w": 844,
+          "h": 390,
+          "input": "touch",
+          "scale": "1.5",
+          "coverage": 23.96,
+          "centerPx2": 7496.83,
+          "collisions": [],
+          "rects": [
+            {
+              "id": "questPanel",
+              "left": 10,
+              "right": 173.140625,
+              "top": 10,
+              "bottom": 51.59375
+            },
+            {
+              "id": "links",
+              "left": 16,
+              "right": 74.5625,
+              "top": 57.59375,
+              "bottom": 82.78125
+            },
+            {
+              "id": "routeChip",
+              "left": 10,
+              "right": 115.0625,
+              "top": 88.78125,
+              "bottom": 128.96875
+            },
+            {
+              "id": "touchMenu",
+              "left": 716.859375,
+              "right": 761.703125,
+              "top": 10,
+              "bottom": 54.84375
+            },
+            {
+              "id": "mapWrap",
+              "left": 767.703125,
+              "right": 834,
+              "top": 10,
+              "bottom": 168.78125
+            },
+            {
+              "id": "prompt",
+              "left": 284.6796875,
+              "right": 559.3203125,
+              "top": 232.703125,
+              "bottom": 301.703125
+            },
+            {
+              "id": "statusRow",
+              "left": 82.296875,
+              "right": 152.296875,
+              "top": 279,
+              "bottom": 308
+            },
+            {
+              "id": "hpOrb",
+              "left": 207.890625,
+              "right": 381.890625,
+              "top": 317,
+              "bottom": 347
+            },
+            {
+              "id": "skillBar",
+              "left": 387.890625,
+              "right": 636.109375,
+              "top": 333.203125,
+              "bottom": 380
+            },
+            {
+              "id": "ultOrb",
+              "left": 207.890625,
+              "right": 381.890625,
+              "top": 350,
+              "bottom": 380
+            },
+            {
+              "id": "move",
+              "left": 10,
+              "right": 76.296875,
+              "top": 313.703125,
+              "bottom": 380
+            },
+            {
+              "id": "touchFire",
+              "left": 789.15625,
+              "right": 834,
+              "top": 262.859375,
+              "bottom": 307.703125
+            },
+            {
+              "id": "aim",
+              "left": 767.703125,
+              "right": 834,
+              "top": 313.703125,
+              "bottom": 380
+            }
+          ]
+        },
+        {
+          "mode": "explore",
+          "w": 568,
+          "h": 320,
+          "input": "touch",
+          "scale": "1.5",
+          "coverage": 28.48,
+          "centerPx2": 7331.74,
+          "collisions": [],
+          "rects": [
+            {
+              "id": "questPanel",
+              "left": 10,
+              "right": 122.140625,
+              "top": 10,
+              "bottom": 40.765625
+            },
+            {
+              "id": "routeChip",
+              "left": 10,
+              "right": 97.0625,
+              "top": 46.765625,
+              "bottom": 66.765625
+            },
+            {
+              "id": "touchMenu",
+              "left": 464,
+              "right": 508,
+              "top": 10,
+              "bottom": 54
+            },
+            {
+              "id": "mapWrap",
+              "left": 514,
+              "right": 558,
+              "top": 10,
+              "bottom": 122.671875
+            },
+            {
+              "id": "prompt",
+              "left": 146.6796875,
+              "right": 421.3203125,
+              "top": 174.609375,
+              "bottom": 243.609375
+            },
+            {
+              "id": "statusRow",
+              "left": 70.390625,
+              "right": 140.390625,
+              "top": 209,
+              "bottom": 238
+            },
+            {
+              "id": "hpOrb",
+              "left": 158,
+              "right": 160,
+              "top": 247,
+              "bottom": 277
+            },
+            {
+              "id": "skillBar",
+              "left": 166,
+              "right": 410,
+              "top": 266,
+              "bottom": 310
+            },
+            {
+              "id": "ultOrb",
+              "left": 158,
+              "right": 160,
+              "top": 280,
+              "bottom": 310
+            },
+            {
+              "id": "move",
+              "left": 10,
+              "right": 64.390625,
+              "top": 255.609375,
+              "bottom": 310
+            },
+            {
+              "id": "touchFire",
+              "left": 514,
+              "right": 558,
+              "top": 205.609375,
+              "bottom": 249.609375
+            },
+            {
+              "id": "aim",
+              "left": 503.609375,
+              "right": 558,
+              "top": 255.609375,
+              "bottom": 310
+            }
+          ]
+        },
+        {
+          "mode": "explore",
+          "w": 320,
+          "h": 568,
+          "input": "touch",
+          "scale": "1.5",
+          "coverage": 32.14,
+          "centerPx2": 7324.44,
+          "collisions": [],
+          "rects": [
+            {
+              "id": "questPanel",
+              "left": 10,
+              "right": 122.140625,
+              "top": 10,
+              "bottom": 40.765625
+            },
+            {
+              "id": "routeChip",
+              "left": 10,
+              "right": 97.0625,
+              "top": 46.765625,
+              "bottom": 66.765625
+            },
+            {
+              "id": "touchMenu",
+              "left": 216,
+              "right": 260,
+              "top": 10,
+              "bottom": 54
+            },
+            {
+              "id": "mapWrap",
+              "left": 266,
+              "right": 310,
+              "top": 10,
+              "bottom": 122.671875
+            },
+            {
+              "id": "prompt",
+              "left": 22.6796875,
+              "right": 297.3203125,
+              "top": 310,
+              "bottom": 379
+            },
+            {
+              "id": "statusRow",
+              "left": 10,
+              "right": 80,
+              "top": 388.609375,
+              "bottom": 417.609375
+            },
+            {
+              "id": "hpOrb",
+              "left": 35.5,
+              "right": 157,
+              "top": 478,
+              "bottom": 508
+            },
+            {
+              "id": "skillBar",
+              "left": 44,
+              "right": 276,
+              "top": 514,
+              "bottom": 558
+            },
+            {
+              "id": "ultOrb",
+              "left": 163,
+              "right": 284.5,
+              "top": 478,
+              "bottom": 508
+            },
+            {
+              "id": "move",
+              "left": 10,
+              "right": 64.390625,
+              "top": 417.609375,
+              "bottom": 472
+            },
+            {
+              "id": "touchFire",
+              "left": 205.609375,
+              "right": 249.609375,
+              "top": 428,
+              "bottom": 472
+            },
+            {
+              "id": "aim",
+              "left": 255.609375,
+              "right": 310,
+              "top": 417.609375,
+              "bottom": 472
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "at": "intermediate live field before boss and frame counter fixes; synthetic phase 2/swing and 60 FPS",
+      "rows": [
+        {
+          "mode": "explore",
+          "w": 1024,
+          "h": 576,
+          "input": "desktop",
+          "scale": "1.5",
+          "coverage": 30.86,
+          "centerPx2": 0,
+          "collisions": [
+            [
+              "bossBar",
+              "fps",
+              4611.09
+            ]
+          ],
+          "rects": [
+            {
+              "id": "meterLive",
+              "left": 10,
+              "right": 221.609375,
+              "top": 263.15625,
+              "bottom": 312.84375
+            },
+            {
+              "id": "questPanel",
+              "left": 10,
+              "right": 174.921875,
+              "top": 10,
+              "bottom": 52.625
+            },
+            {
+              "id": "links",
+              "left": 10,
+              "right": 67.875,
+              "top": 58.625,
+              "bottom": 83.8125
+            },
+            {
+              "id": "routeChip",
+              "left": 10,
+              "right": 311.1875,
+              "top": 89.8125,
+              "bottom": 137.8125
+            },
+            {
+              "id": "mapWrap",
+              "left": 881.53125,
+              "right": 1014,
+              "top": 10,
+              "bottom": 171.90625
+            },
+            {
+              "id": "bossBar",
+              "left": 326.265625,
+              "right": 697.734375,
+              "top": 10,
+              "bottom": 130
+            },
+            {
+              "id": "statusRow",
+              "left": 62.6953125,
+              "right": 520.8046875,
+              "top": 451.4375,
+              "bottom": 483.4375
+            },
+            {
+              "id": "hpOrb",
+              "left": 62.6953125,
+              "right": 267.4921875,
+              "top": 489.4375,
+              "bottom": 566
+            },
+            {
+              "id": "barMid",
+              "left": 273.4921875,
+              "right": 750.5078125,
+              "top": 489.4375,
+              "bottom": 566
+            },
+            {
+              "id": "skillBar",
+              "left": 278.7734375,
+              "right": 745.2265625,
+              "top": 494.71875,
+              "bottom": 560.71875
+            },
+            {
+              "id": "ultOrb",
+              "left": 756.5078125,
+              "right": 961.3046875,
+              "top": 489.4375,
+              "bottom": 566
+            },
+            {
+              "id": "fps",
+              "left": 358.296875,
+              "right": 665.703125,
+              "top": 10,
+              "bottom": 25
+            }
+          ]
+        },
+        {
+          "mode": "explore",
+          "w": 568,
+          "h": 320,
+          "input": "touch",
+          "scale": "1.5",
+          "coverage": 42.65,
+          "centerPx2": 13361.25,
+          "collisions": [
+            [
+              "bossBar",
+              "fps",
+              6569.94
+            ]
+          ],
+          "rects": [
+            {
+              "id": "meterLive",
+              "left": 10,
+              "right": 133.578125,
+              "top": 138,
+              "bottom": 182
+            },
+            {
+              "id": "touchMenu",
+              "left": 464,
+              "right": 508,
+              "top": 10,
+              "bottom": 54
+            },
+            {
+              "id": "mapWrap",
+              "left": 514,
+              "right": 558,
+              "top": 10,
+              "bottom": 83.25
+            },
+            {
+              "id": "bossBar",
+              "left": 191.359375,
+              "right": 458,
+              "top": 10,
+              "bottom": 178
+            },
+            {
+              "id": "statusRow",
+              "left": 70.390625,
+              "right": 140.390625,
+              "top": 209,
+              "bottom": 238
+            },
+            {
+              "id": "hpOrb",
+              "left": 158,
+              "right": 160,
+              "top": 247,
+              "bottom": 277
+            },
+            {
+              "id": "skillBar",
+              "left": 166,
+              "right": 410,
+              "top": 266,
+              "bottom": 310
+            },
+            {
+              "id": "ultOrb",
+              "left": 158,
+              "right": 160,
+              "top": 280,
+              "bottom": 310
+            },
+            {
+              "id": "move",
+              "left": 10,
+              "right": 64.390625,
+              "top": 255.609375,
+              "bottom": 310
+            },
+            {
+              "id": "touchFire",
+              "left": 514,
+              "right": 558,
+              "top": 205.609375,
+              "bottom": 249.609375
+            },
+            {
+              "id": "aim",
+              "left": 503.609375,
+              "right": 558,
+              "top": 255.609375,
+              "bottom": 310
+            },
+            {
+              "id": "fps",
+              "left": 142,
+              "right": 426,
+              "top": 10,
+              "bottom": 38
+            }
+          ]
+        },
+        {
+          "mode": "explore",
+          "w": 320,
+          "h": 568,
+          "input": "touch",
+          "scale": "1.5",
+          "coverage": 38.72,
+          "centerPx2": 0,
+          "collisions": [
+            [
+              "touchMenu",
+              "fps",
+              984
+            ],
+            [
+              "bossBar",
+              "fps",
+              5330
+            ]
+          ],
+          "rects": [
+            {
+              "id": "meterLive",
+              "left": 10,
+              "right": 97,
+              "top": 259,
+              "bottom": 309
+            },
+            {
+              "id": "touchMenu",
+              "left": 216,
+              "right": 260,
+              "top": 10,
+              "bottom": 54
+            },
+            {
+              "id": "mapWrap",
+              "left": 266,
+              "right": 310,
+              "top": 10,
+              "bottom": 83.25
+            },
+            {
+              "id": "bossBar",
+              "left": 10,
+              "right": 210,
+              "top": 10,
+              "bottom": 178
+            },
+            {
+              "id": "statusRow",
+              "left": 10,
+              "right": 74,
+              "top": 385.609375,
+              "bottom": 411.609375
+            },
+            {
+              "id": "hpOrb",
+              "left": 35.5,
+              "right": 157,
+              "top": 478,
+              "bottom": 508
+            },
+            {
+              "id": "skillBar",
+              "left": 44,
+              "right": 276,
+              "top": 514,
+              "bottom": 558
+            },
+            {
+              "id": "ultOrb",
+              "left": 163,
+              "right": 284.5,
+              "top": 478,
+              "bottom": 508
+            },
+            {
+              "id": "move",
+              "left": 10,
+              "right": 64.390625,
+              "top": 417.609375,
+              "bottom": 472
+            },
+            {
+              "id": "touchFire",
+              "left": 205.609375,
+              "right": 249.609375,
+              "top": 428,
+              "bottom": 472
+            },
+            {
+              "id": "aim",
+              "left": 255.609375,
+              "right": 310,
+              "top": 417.609375,
+              "bottom": 472
+            },
+            {
+              "id": "fps",
+              "left": 80,
+              "right": 240,
+              "top": 10,
+              "bottom": 51
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

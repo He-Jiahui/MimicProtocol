@@ -56,7 +56,7 @@ function journalHTML(known, setup) {
   return `<p>${t('Encounter a monster in the field to add its guide and practice target.')}</p>
     <div class="rangeJournal"><div><div class="rangeListHead"><h3>${t('Encountered')}</h3><b>${known.length} / ${monsterKinds.length}</b></div>
     <div class="rangeEntries" tabindex="0" role="region" aria-label="${t('Monster bestiary')}">${(setup ? ['dummy', ...known] : known).map(row).join('')}${locked}</div></div>
-    <div class="rangeReading" aria-live="polite">${entryHTML(known, known[0]) || `<p>${t('No monsters encountered yet.')}</p>`}</div></div>`;
+    <div class="rangeReading" data-ui-mode="Read" aria-live="polite">${entryHTML(known, known[0]) || `<p>${t('No monsters encountered yet.')}</p>`}</div></div>`;
 }
 
 export function rangeSetupHTML(session) {
@@ -77,15 +77,19 @@ function readGuide(dialog, known, button) {
 }
 function open(dialog) {
   dialog.querySelector('[data-back]').onclick = () => dialog.close();
+  // A close event is queued. Its dialog can already host the next visit by the time
+  // it arrives (start a group, pause, configure again). Never erase a live visit.
   dialog.onclose = () => {
     if (dialog.open) return; // A new session may already own this native dialog.
     cancelUiMotion(dialog); dialog.onclick = null; dialog.replaceChildren();
   };
   dialog.showModal();
   playUiMotion(dialog, 'panel');
+  (dialog.querySelector('[data-field="page"][value="settings"]') || dialog.querySelector('.rangeEntries'))?.focus();
 }
 export function showBestiary(ids) {
   const dialog = document.getElementById('rangeSetup'), known = knownMonsters(ids);
+  dialog.dataset.uiMode = 'Read';
   dialog.innerHTML = `<div class="rangeLibrary"><h2 id="rangeTitle">${t('Monster bestiary')}</h2>${journalHTML(known)}<div class="rangeActions"><button type="button" data-back>${t('BACK')}</button></div></div>`;
   dialog.onclick = e => { const b = e.target.closest('[data-guide]'); if (b) readGuide(dialog, known, b); };
   open(dialog);
@@ -94,6 +98,7 @@ export function showBestiary(ids) {
 export function showPracticeSetup(session, apply) {
   const dialog = document.getElementById('rangeSetup');
   const draft = { ...session.setup, kinds: [...session.setup.kinds] };
+  dialog.dataset.uiMode = 'Operate';
   dialog.innerHTML = rangeSetupHTML(session);
   const form = dialog.firstElementChild, count = form.elements.count;
   const sync = () => {

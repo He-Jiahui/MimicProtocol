@@ -1,0 +1,43 @@
+{
+  "startAndA": {
+    "owner": "field",
+    "focus": "BODY",
+    "paused": false,
+    "settings": false
+  },
+  "startOverDialog": {
+    "owner": "rangeSetup",
+    "focus": "BUTTON",
+    "paused": false,
+    "settings": false
+  },
+  "mapLegendBack": {
+    "owner": "field",
+    "focus": "BODY",
+    "paused": false,
+    "settings": false,
+    "legendOpen": true,
+    "map": false
+  },
+  "pauseOverMapP": {
+    "owner": "pause",
+    "focus": "resumeBtn",
+    "paused": true,
+    "settings": false
+  },
+  "bagFromMapPause": {
+    "owner": "mapModal",
+    "focus": "DIV",
+    "paused": false,
+    "settings": false,
+    "bag": true,
+    "map": true
+  },
+  "titleBack": {
+    "owner": "title",
+    "focus": "SUMMARY",
+    "paused": false,
+    "settings": false,
+    "readOpen": true
+  }
+}

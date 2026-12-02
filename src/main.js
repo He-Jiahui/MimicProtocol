@@ -36,6 +36,7 @@ import { escapeAction } from './ui/escape.js';
 import { isPlayState, leaveLabel, leaveAction } from './ui/play-states.js';
 import { ambientLevel } from './ui/ambient-level.js';
 import { askOnce } from './ui/confirm.js';
+import { closeLayoutDetail, installLayoutKeys, stepSurface } from './ui/layout-focus.js';
 import { PAD, PAD_PLAY, PAD_STALL, padNavigate, padActivate, focusables, containModalTab } from './ui/pad.js';
 import { padMapFor } from './ui/hud-modes.js';
 import { pauseBriefHTML, deployStripHTML } from './ui/mode-panels.js';
@@ -76,7 +77,9 @@ function initLanguage() {
   select.onchange = () => {
     updateLanguage(select.value);
     try { localStorage.setItem(LANGUAGE_KEY, select.value); } catch {}
+    const keepFocus = document.activeElement === select;
     game.refreshLanguage();
+    if (keepFocus) select.focus({ preventScroll: true });
   };
 }
 
@@ -136,7 +139,7 @@ const game = {
     el.innerHTML = `<div class="presets">${Object.keys(this.PRESETS).map((p) => `<button data-preset="${p}" class="${s.preset === p ? 'on' : ''}">${t(p.toUpperCase())}</button>`).join('')}</div>`
       + slider('scale', 'Render scale', 40, 100) + slider('reach', 'Draw distance', 50, 150) + slider('bloom', 'Bloom', 0, 150) + slider('rain', 'Rain density', 0, 150) + slider('shake', 'Camera shake', 0, 150)
       + check('shadows', 'Shadows') + check('ao', 'Ambient occlusion') + check('ssr', 'Wet reflections') + check('haze', 'Lamp haze') + check('textures', 'Surface textures') + check('dof', 'Depth of field') + check('distort', 'Shock distortion') + check('fps', 'FPS counter');
-    el.onclick = (e) => { const p = e.target.dataset.preset; if (!p) return; Object.assign(s, this.PRESETS[p], { preset: p }); this.applySettings(); this.buildSettingsUI(); };
+    el.onclick = (e) => { const p = e.target.dataset.preset; if (!p) return; Object.assign(s, this.PRESETS[p], { preset: p }); this.applySettings(); this.buildSettingsUI(); el.querySelector(`[data-preset="${p}"]`)?.focus({ preventScroll: true }); };
     el.oninput = (e) => {
       const k = e.target.dataset.k;
       if (!k) return;
@@ -189,7 +192,7 @@ const game = {
     if (this.settingsRestoreAim) this.input.lockWanted = true;
     this.settingsRestoreAim = false;
     if (back?.isConnected && back !== document.body) back.focus({ preventScroll: true });
-    else focusables($('screen'))[0]?.focus({ preventScroll: true });
+    else ($('screen').querySelector('[data-act="settings"]') || focusables($('screen'))[0])?.focus({ preventScroll: true });
   },
   // Pause contents run Resume first (focused), options, then the way out (mode-shell). The way
   // out asks once more: the first press relabels it, a second press commits, focus moving away
@@ -211,9 +214,16 @@ const game = {
   updatePauseLabels() {
     const P = !this.settingsOnly && this.hud?.layout?.pause;
     $('rangeControls').hidden = !P?.range;
+    $('touchSkills').hidden = !P || this.state === 'hub';
+    for (const id of ['touchMap','touchInv']) $(id).disabled = !!this.raid?.choice;
     $('rangeAgain').textContent = t(K.rangeAgain);
     $('rangeConfig').textContent = t(K.rangeSetup);
     $('modeBrief').innerHTML = P ? pauseBriefHTML(this.hud.layout, this.raid, this.input?.touchMode) : '';
+    if (P && this.raid?.prompt) {
+      const terms = document.createElement('p');
+      terms.textContent = t(this.raid.prompt.label);
+      $('modeBrief').append(terms);
+    }
     $('quitNote').textContent = P ? P.notes.map((n) => t(n)).join(' ') : '';
     if (this.settingsOnly) $('radioReader').hidden = true;
     $('pauseTitle').textContent = t(this.settingsOnly ? 'SETTINGS' : 'PAUSED');
@@ -327,9 +337,7 @@ const game = {
   configureRange() {
     const session = this.range || new PracticeSession(this.profile.bestiary);
     if (!this.range) { this.rangeFrom = this.state; session.setup.classId = this.profile.classId; }
-    // Back out of the setup returns the focus to the control that opened it (the pause sheet).
-    const back = document.activeElement;
-    $('rangeSetup').addEventListener('close', () => { if (back?.isConnected && back !== document.body) back.focus({ preventScroll: true }); }, { once: true });
+    // Native dialog.close() returns to its invoker synchronously, including the Pause control.
     showPracticeSetup(session, settings => {
       this.range = session; this.state = 'range';
       this.begin(session.build(this.annex, settings, this.settings.warning), this.annex);
@@ -435,7 +443,7 @@ const game = {
     this.paused = on;
     this.settingsOnly = false;
     this.abandonAsk?.reset();
-    if (on) { this.input.touch.reset(); this.hitStop.reset(); this.buildSettingsUI(); this.meterView.draw(true); }
+    if (on) { this.pauseFrom = document.activeElement; this.input.touch.reset(); this.hitStop.reset(); this.buildSettingsUI(); this.meterView.draw(true); }
     $('touchNav').classList.remove('hidden');
     this.updatePauseLabels();
     showUiPanel($('pause'), on);
@@ -445,7 +453,10 @@ const game = {
       this.hud.readRadio();
     } else {
       $('resumeBtn').blur();
-      if (this.hud.invOpen) this.hud.bag.restoreFocus();
+      const owner = this.topSurface(), back = this.pauseFrom;
+      this.pauseFrom = null;
+      if (owner?.contains(back) && back.isConnected && !back.disabled && back.getClientRects().length) back.focus();
+      else if (this.hud.invOpen) this.hud.bag.restoreFocus();
       else if (this.hud.mapOpen) $('closeMap').focus();
       else if (this.raid.choice) this.hud.focusChoice(0);
       else if (!this.raid.choice && this.scene.cam.mode === 'shoulder') this.input.requestLock();
@@ -464,13 +475,17 @@ const game = {
   },
   toggleMap(byEscape = false) {
     if (!this.raid || !this.hud.layout?.map) return;
+    if (this.raid.choice) return;
     closeStall(this.raid, 'paused');
+    if (this.hud.invOpen) this.hud.toggleInv();
     this.hud.toggleMap();
-    if (!this.hud.invOpen) this.overlayLock(this.hud.mapOpen, byEscape);
+    this.overlayLock(this.hud.mapOpen, byEscape);
   },
   toggleBag(byEscape = false) {
     if (!this.raid || !this.hud.layout?.bag) return;
+    if (this.raid.choice) return;
     closeStall(this.raid, 'paused');
+    if (this.hud.mapOpen) this.hud.toggleMap();
     this.hud.toggleInv();
     this.overlayLock(this.hud.invOpen, byEscape);
   },
@@ -555,7 +570,7 @@ const game = {
   topSurface() {
     const open = (id) => { const el = $(id); return el && !el.classList.contains('hidden') ? el : null; };
     return document.querySelector('dialog[open]') || open('pause') || open('choice') || open('mapModal') || open('invModal')
-      || ($('screen').firstElementChild ? $('screen') : null);
+      || $('screen').firstElementChild;
   },
   // A standard pad (ui/pad.js): Start pauses, B backs out one layer, and on any sheet the d-pad
   // or left stick moves the focus and A activates it. In play its buttons stand for keys.
@@ -566,23 +581,30 @@ const game = {
     if (this.endCard) { input.blockPad(f); if (f.edges.size) this.endCard.press(); return; }
     if (f.edges.size || f.nav) document.documentElement.classList.add('padNav');
     const playing = isPlayState(this.state);
+    const dialog = document.querySelector('dialog[open]');
+    // A native dialog owns Start, too. Do not resume the raid or open another sheet behind it.
+    if (dialog && f.edges.has(PAD.START)) { input.blockPad(f); return; }
     if (f.edges.has(PAD.START)) {
       if (playing && this.raid && !this.raid.over) this.setPaused(!this.paused);
       else if (this.state === 'hub' || this.state === 'title') {
         if (!$('pause').classList.contains('hidden')) this.closeSettings();
         else if (this.state === 'title' || !this.hubPanel) this.openSettings();
       }
+      input.blockPad(f); return;  // No A/B or direction from this frame can act on the next owner.
     }
     const surface = this.topSurface();
     if (!surface) { input.setPadKeys(f, this.raid?.stall ? PAD_STALL : padMapFor(this.hud.layout, PAD_PLAY)); return; }
     input.blockPad(f);
-    if (f.nav) padNavigate(surface, f.nav);
-    if (f.edges.has(PAD.A)) padActivate(surface);
     if (f.edges.has(PAD.B)) {
-      const dialog = document.querySelector('dialog[open]');
       if (dialog) dialog.close();
-      else if (playing || this.state === 'hub' || this.settingsOnly) input.pressed.add('Escape');
+      else if (closeLayoutDetail(surface)) return;
+      else if (this.settingsOnly) this.closeSettings();
+      else if (playing || this.state === 'hub') input.pressed.add('Escape');
+      return;
     }
+    if (f.edges.has(PAD.RB) || f.edges.has(PAD.LB)) stepSurface(surface, f.edges.has(PAD.RB) ? 1 : -1);
+    else if (f.nav) padNavigate(surface, f.nav);
+    if (f.edges.has(PAD.A)) padActivate(surface);
   },
   frame(now) {
     this.tick(now);
@@ -712,6 +734,9 @@ const game = {
         if (this.overT > 2.2) this.endRaid();
       }
     } else if (this.idle) {
+      if (this.state === 'title' && input.take('Escape')) switch (escapeAction({ state: 'title', settings: this.settingsOnly })) {
+        case 'closeSettings': this.closeSettings(); break;
+      }
       // Menu backdrop.
       const c = scene.cam;
       c.yaw += dt * 0.045;
@@ -723,6 +748,7 @@ const game = {
     this.fpsT = (this.fpsT || 0) + dt;
     if (this.settings && this.settings.fps && this.fpsT > 0.5) {
       this.fpsT = 0;
+      $('fps').dataset.fieldRate = `${this.fps.toFixed(0)} FPS`;
       $('fps').textContent = t('{fps} FPS · {ms} ms · {instances} instances · {width}x{height}', {
         fps: this.fps.toFixed(0), ms: (1000 / Math.max(1, this.fps)).toFixed(1), instances: r.stats.inst, width: r.width, height: r.height,
       });
@@ -759,9 +785,10 @@ async function start(progress) {
   game.scene = new Scene(game.renderer);
   game.cutscene = new Cutscene(game.scene); game.cutsceneView = new CutsceneView();
   game.hud = new Hud();
-  game.input = new Input(canvas);
+  game.input = new Input(canvas, () => game.topSurface());
   // A reward releases shoulder aim immediately; only the next scene click may reacquire it.
   game.hud.onChoicePointer = open => game.overlayLock(open, true);
+  installLayoutKeys(document, () => game.topSurface(), () => game.hud);
   game.input.onInterrupt = game.input.onLockLost = () => game.setPaused(true);
 
   // Only yield between worlds if generation used a frame's worth of time.
@@ -799,7 +826,7 @@ async function start(progress) {
     if (b.dataset.range === 'again') game.refreshRange();
     else { game.setPaused(true); game.configureRange(); }
   };
-  $('touchMenu').onclick = () => game.setPaused(true);
+  $('touchMenu').onclick = () => game.state === 'hub' ? game.openSettings() : game.setPaused(true);
   $('touchView').onclick = () => { game.setPaused(false); game.toggleCamera(); };
   $('touchMap').onclick = () => { game.setPaused(false); game.toggleMap(); };
   $('touchInv').onclick = () => { game.setPaused(false); game.toggleBag(); };
@@ -832,7 +859,7 @@ async function start(progress) {
   addEventListener('resize', () => game.renderer.resize());
   if (params.has('debug')) {
     game.debugEl = document.createElement('div');
-    game.debugEl.style.cssText = 'position:fixed;left:12px;bottom:70px;z-index:30;font:11px ui-monospace,Menlo;color:#8f8;pointer-events:none';
+    game.debugEl.id = 'frameDiagnostics';
     document.body.append(game.debugEl);
   }
   window.__game = game; // handy for debugging from the console

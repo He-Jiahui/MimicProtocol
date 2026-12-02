@@ -182,3 +182,13 @@ test('Auto-sort compacts scattered pieces without changing cargo, pockets, weigh
   assert.equal(p.inv[0], bar); assert.equal(p.inv[1], cell);
   const sorted = structuredClone(p.inv); r.bagSort(); assert.deepEqual(p.inv, sorted);
 });
+
+test('only a carried medkit exposes empty pocket destinations to the keyboard and pad', () => {
+  const r = raid(), kit = r.player.pockets.find(Boolean), slot = r.player.pockets.indexOf(null);
+  assert.ok(slot >= 0 && kit);
+  const carried = { uid: kit.uid, src: 'pocket' };
+  assert.doesNotMatch(bagHtml(r), /<button[^>]*data-target/);
+  assert.match(bagHtml(r, carried), new RegExp(`<button[^>]+data-pocket="${slot}"[^>]+aria-label="Med pocket ${slot + 1}"`));
+  assert.ok(r.bagPocket(kit.uid,slot));
+  assert.equal(r.player.pockets[slot].uid,kit.uid);
+});

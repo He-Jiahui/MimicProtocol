@@ -1,0 +1,129 @@
+{
+  "browser": "Chrome/159.0.8154.33",
+  "hadActualShoulderLock": true,
+  "heldPointer": {
+    "picks": [],
+    "offered": [
+      "impact_reserve",
+      "plate_reserve",
+      "rime_plate"
+    ],
+    "focused": "0",
+    "paused": false,
+    "locked": false,
+    "want": false,
+    "ms": 0
+  },
+  "freshPointer": {
+    "picks": [
+      "rime_plate"
+    ],
+    "offered": null,
+    "paused": false,
+    "locked": false,
+    "want": true,
+    "ms": 0
+  },
+  "nextClickReacquiredLock": true,
+  "heldSpace": {
+    "picks": [
+      "rime_plate"
+    ],
+    "offered": [
+      "drag_hook",
+      "rime_plate",
+      "aftershock_lattice"
+    ],
+    "focused": "0",
+    "paused": false,
+    "locked": false,
+    "want": false,
+    "ms": 0
+  },
+  "digit": {
+    "picks": [
+      "rime_plate"
+    ],
+    "offered": [
+      "drag_hook",
+      "rime_plate",
+      "aftershock_lattice"
+    ],
+    "focused": "1",
+    "paused": false,
+    "locked": false,
+    "want": false,
+    "ms": 0
+  },
+  "freshEnter": {
+    "picks": [
+      "rime_plate",
+      "rime_plate"
+    ],
+    "offered": null,
+    "paused": false,
+    "locked": false,
+    "want": false,
+    "ms": 0
+  },
+  "heldPad": {
+    "picks": [
+      "rime_plate",
+      "rime_plate"
+    ],
+    "offered": [
+      "impact_reserve",
+      "rime_plate",
+      "meridian_pulse"
+    ],
+    "focused": "0",
+    "paused": false,
+    "locked": false,
+    "want": false,
+    "ms": 0
+  },
+  "freshPad": {
+    "picks": [
+      "rime_plate",
+      "rime_plate",
+      "impact_reserve"
+    ],
+    "offered": null,
+    "paused": false,
+    "locked": false,
+    "want": false,
+    "ms": 0
+  },
+  "baseKit": [
+    {
+      "cid": "blade",
+      "branches": 4,
+      "display": [
+        {
+          "title": "SHEARWAKE",
+          "description": "Carry a cutting ring for 5 s. Every half second and at each paid landing, a pulse that hits builds 8 momentum and refreshes Red Fray. Keep cutting between leaps.",
+          "actions": 0
+        }
+      ],
+      "liveNodes": 12
+    },
+    {
+      "cid": "summoner",
+      "branches": 4,
+      "display": [
+        {
+          "title": "SWITCHYARD FLIGHT",
+          "description": "Aim at occupied ground to spend 30 Radio: hit for 84 within 7 m and call five bombers for 9 s. The wing then bombs random ground within 40 m every 0.75 s at no Radio cost. Every 1.2 s, a grenade can designate a 56-damage bomb for 20 Radio. Each designated pass returns 12 Reserve Power.",
+          "actions": 0
+        }
+      ],
+      "liveNodes": 5
+    },
+    {
+      "cid": "rifleman",
+      "branches": 4,
+      "display": [],
+      "liveNodes": 18
+    }
+  ]
+}
