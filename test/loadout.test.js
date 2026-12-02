@@ -71,7 +71,7 @@ test('general containers suppress the pack roll in I, use Patrol in II and the o
     assert.deepEqual(found, tier === 1 || !hit ? [] : [tier === 3 && ranger ? 'ranger' : 'patrol']); assert.equal(r.player.pack.pack, 'issue');
     const kitbox = world.containers.find((c) => c.kind === 'clinic'); const before = rolls;
     r.rLoot.chance = (rate) => { if (rate === 0.035) rolls++; return rate === 1; };
-    r.openContainer(kitbox, {}); assert.equal(rolls, before); assert.ok(r.player.inv.some(it => it.kind === 'med' && it.at));
+    r.openContainer(kitbox, {}); assert.equal(rolls, before); assert.equal(r.player.pockets[2]?.kind, 'med');
   }
 });
 
@@ -141,7 +141,7 @@ test('medical stock charges singles once; leaving the console, a failed save and
   assert.equal(back.cash, cash); assert.deepEqual(P.medStock(back), { field: 1, stabilizer: 1 });
   assert.deepEqual(P.loadProfile(store).medOrder, []); assert.equal(launch(P.loadProfile(store)).player.medkits, 2);
   const found = r.dropPickup('med', r.player.x, r.player.z, { item: r.medkit('stabilizer') }); r.updatePickups(0.4);
-  assert.ok(r.player.inv.includes(found.item) && found.item.at); r.finish('extracted'); P.applyRaidResult(back, r.result);
+  assert.ok(r.player.pockets[5] === found.item && !found.item.at); r.finish('extracted'); P.applyRaidResult(back, r.result);
   assert.equal(back.cash, cash); assert.equal(r.result.value, 0); assert.deepEqual(P.medStock(back), { field: 1, stabilizer: 1 }); assert.deepEqual(back.stash.filter((it) => it.kind !== 'med'), []);
 });
 
@@ -172,7 +172,7 @@ test('old v2 selections fall back to Issue with a reason; repeated loads preserv
 test('Patrol fits the belt overflow; swapping back to Issue needs a fresh press to confirm the named spill', () => {
   const p = veteran(2); p.equipped.waist.rarity = 4;
   const r = launch(p), op = r.player;
-  for (let i = 2; i < 16; i++) { const m = r.medkit('trauma'); assert.ok(r.stowMedkit(m) && r.bagPocket(m.uid, i)); }
+  for (let i = 2; i < 16; i++) assert.ok(r.stowMedkit(r.medkit('trauma')));
   fillCargo(r, i => cargo('cell-' + i));
   const uids = [...op.pockets, ...op.inv].map((it) => it.uid).sort(); r.setGear(gearStats({}));
   const k = drop(r, 'patrol'), meds = op.pockets.slice();

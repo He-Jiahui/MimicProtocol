@@ -69,7 +69,7 @@ export function bagHtml(raid, sel = null, note = '', tips = {}) {
     } else {
       const P = raid.takePlan([n.item]);
       ok = P.fit.length > 0;
-      preview = ok ? t('{place} · {speed} m/s', { place: t('Backpack'), speed: P.speed.toFixed(1) }) : t(n.container ? 'No fit · stays in container' : 'No fit · stays on floor');
+      preview = ok ? t('{place} · {speed} m/s', { place: t(P.fit[0].pocket ? 'Med pocket' : 'Backpack'), speed: P.speed.toFixed(1) }) : t(n.container ? 'No fit · stays in container' : 'No fit · stays on floor');
       btn = t('TAKE');
     }
     const prize = n.container && raid.cont[n.container.id].prize === n.item.uid;

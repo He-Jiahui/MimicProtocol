@@ -301,14 +301,19 @@ test('pack: weight slows walking: 10 kg free, 2.5% a kilogram, never below 75% (
   assert.ok(heavy.raid.loadedSpeed() > ENEMIES.walker.speed, 'a full load still outpaces a Husk');
 });
 
-test('pack: searched medkits require grid space even with free pockets', () => {
+test('pack: searched medkits use free pockets even with a full grid', () => {
   const raid = sandbox(), p = raid.player;
   const filler = fillCargo(raid, () => sell('Ration Pack'));
-  const a = raid.medkit('field'), b = raid.medkit('trauma'), st = near(raid, [a, b]);
-  assert.equal(raid.take(st.items), 0); assert.deepEqual(st.items, [a, b]);
+  const a = raid.medkit('field'), b = raid.medkit('trauma'), c = raid.medkit('standard'), st = near(raid, [a, b, c]);
+  const offer = raid.findInteract();
+  assert.match(bagHtml(raid), /Med pocket ·/);
+  assert.deepEqual(offer.results.rows.map(row => row.fits), [true, true, false]);
+  assert.match(t(offer.label), /Take 2 of 3/);
+  raid.completeInteract(offer);
+  assert.deepEqual(p.pockets.slice(2), [a, b]); assert.ok(!a.at && !b.at);
+  assert.deepEqual(p.inv, filler); assert.deepEqual(st.items, [c]);
   assert.ok(raid.bagDrop(filler[0].uid)); assert.equal(raid.take(st.items), 1);
-  assert.ok(p.inv.includes(a) && a.at); assert.deepEqual(st.items, [b]);
-  assert.ok(raid.bagPocket(a.uid, 3)); assert.equal(p.pockets[3], a);
+  assert.ok(p.inv.includes(c) && c.at); assert.deepEqual(st.items, []);
   assert.equal(raid.bagPocket(p.inv[0].uid, 0), false, 'cargo cannot go in a medical pocket');
 });
 

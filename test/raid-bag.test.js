@@ -111,6 +111,7 @@ test('pack downsizing leaves only unplaced backpack cargo on the ground; med poc
 
 test('a full kitbox leaves its medkit inside; freeing a bag cell accepts the same kit', () => {
   const r = raid(), p = r.player, c = world.containers.find((c) => c.kind === 'clinic'); stand(r, c);
+  while (p.medkits < p.pockets.length) assert.ok(r.stowMedkit());
   fillCargo(r, i => small('cell' + i));
   const st = r.cont[c.id]; r.openContainer(c, st); const med = st.items.find((i) => i.kind === 'med');
   assert.ok(med); const ref = 'c' + c.id; assert.ok(!r.bagTake(ref, med.uid));
@@ -163,7 +164,8 @@ test('container preview and take agree when an earlier incoming piece and scatte
   const kg = p.kg; r.take(st.items);
   assert.deepEqual(st.items, [extra]); assert.equal(p.kg, Math.round((kg + P.kg) * 100) / 100);
   for (const { item, at } of [...P.moves, ...P.fit]) assert.deepEqual(item.at, at);
-  assert.equal(new Set(p.inv).size, before.length + 3);
+  assert.equal(p.pockets[2], spare);
+  assert.equal(new Set(p.inv).size, before.length + 2);
   const full = structuredClone(p.inv); assert.equal(r.bagTake('c' + c.id, extra.uid), false);
   assert.deepEqual(p.inv, full); assert.deepEqual(st.items, [extra]); assert.match(bagHtml(r), /No fit · stays in container/);
 });
