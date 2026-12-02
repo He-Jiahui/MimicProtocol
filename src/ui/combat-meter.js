@@ -33,10 +33,22 @@ export class MeterView {
     this.live.hidden = this.sheet.hidden = !raid?.meter;
     this.draw(true);
   }
-  rows(parent, rows) {
+  rows(parent, rows, total) {
+    parent.setAttribute('data-category', this.category);
     parent.replaceChildren(...rows.map(([source, amount]) => {
-      const row = this.doc.createElement('li'), label = this.doc.createElement('span'), value = this.doc.createElement('b');
-      label.textContent = source; value.textContent = number(amount); row.append(label, value); return row;
+      // The preview uses the full category total, including sources only shown in Pause.
+      const percent = amount / total * 100;
+      const make = tag => this.doc.createElement(tag);
+      const row = make('li'), label = make('span'), value = make('b'), share = make('span');
+      label.className = 'meterSource'; label.textContent = source;
+      value.textContent = number(amount);
+      share.className = 'meterShare'; share.textContent = `${number(percent)}%`;
+      const track = make('span'), fill = make('i');
+      track.className = 'meterTrack'; track.setAttribute('aria-hidden', 'true');
+      fill.style.width = `${percent}%`;
+      track.append(fill);
+      row.append(label, value, track, share);
+      return row;
     }));
   }
   draw(force = false) {
@@ -53,11 +65,11 @@ export class MeterView {
     find('meterCycle').setAttribute('aria-label', `${label}. Switch category`);
     find('meterTotal').textContent = `${number(v.total)} total`;
     find('meterRate').textContent = `${number(v.rate)} ${unit}`;
-    this.rows(find('meterTop'), v.rows.slice(0, 3));
+    this.rows(find('meterTop'), v.rows.slice(0, 3), v.total);
     find('meterHint').textContent = v.rows.length > 3 ? `+${v.rows.length - 3} more in Pause` : period;
     if (!force && !this.sheet.offsetParent) return;
     find('meterPeriod').textContent = period;
     find('meterSummary').textContent = `${number(v.total)} total · ${number(v.rate)} ${unit}`;
-    this.rows(find('meterRows'), v.rows);
+    this.rows(find('meterRows'), v.rows, v.total);
   }
 }

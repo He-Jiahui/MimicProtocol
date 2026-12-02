@@ -58,11 +58,19 @@ test('zero changes and allied hits do not refresh a segment; overkill cannot cou
   assert.deepEqual(r.meter.read(r.time, 'taken').rows, [['Fall', r.player.maxHp - r.player.hp]]);
 });
 
-test('meter HUD and settings ledger are opt-in and clear on disable, hub and title transitions', () => {
+function meterHUD() {
   const nodes = new Map();
-  const node = () => ({ setAttribute() {}, replaceChildren() {} });
-  const doc = { getElementById(id) { if (!nodes.has(id)) nodes.set(id, node()); return nodes.get(id); } };
-  const view = new MeterView(doc), raid = { mode: 'range', time: 0 };
+  const node = () => ({
+    children: [], style: {}, setAttribute() {},
+    append(...children) { this.children.push(...children); },
+    replaceChildren(...children) { this.children = children; },
+  });
+  const doc = { createElement: node, getElementById(id) { if (!nodes.has(id)) nodes.set(id, node()); return nodes.get(id); } };
+  return { view: new MeterView(doc), nodes, raid: { mode: 'range', time: 0 } };
+}
+
+test('meter HUD and settings ledger are opt-in and clear on disable, hub and title transitions', () => {
+  const { view, nodes, raid } = meterHUD();
   for (const mode of ['raid', 'range', 'tutorial', 'hub']) {
     view.bind({ mode }); assert.ok(view.live.hidden && view.sheet.hidden);
   }
@@ -73,6 +81,34 @@ test('meter HUD and settings ledger are opt-in and clear on disable, hub and tit
   assert.equal(raid.meter.read(0, 'dealt').total, 0);
   view.bind({ mode: 'hub' }, true); assert.ok(view.live.hidden && view.sheet.hidden);
   view.bind(null, true); assert.ok(view.live.hidden && view.sheet.hidden);
+});
+
+test('live and full charts rank sources against the entire selected category', () => {
+  const { view, nodes, raid } = meterHUD();
+  view.bind(raid, true);
+  const chart = id => nodes.get(id).children.map(({ children: [name, amount, track, share] }) =>
+    [name.textContent, amount.textContent, track.children[0].style.width, share.textContent]);
+  for (const [category, unit, multiplier] of [['dealt', 'DPS', 1], ['healing', 'HPS', 2], ['taken', 'DTPS', 3]]) {
+    for (const [name, n] of [['C', 2], ['D', 1], ['A', 9], ['B', 4]]) raid.meter.record(0, category, name, n * multiplier);
+    raid.time = 2;
+    view.choose(category);
+    const expected = [['A', 9, 56.25, '56.3%'], ['B', 4, 25, '25%'], ['C', 2, 12.5, '12.5%'], ['D', 1, 6.25, '6.3%']]
+      .map(([name, n, width, share]) => [name, String(n * multiplier), `${width}%`, share]);
+    assert.deepEqual(chart('meterRows'), expected);
+    assert.deepEqual(chart('meterTop'), expected.slice(0, 3));
+    assert.equal(nodes.get('meterSummary').textContent, `${16 * multiplier} total · ${8 * multiplier} ${unit}`);
+  }
+});
+
+test('empty and zero-only categories clear old chart bars in both views', () => {
+  const { view, nodes, raid } = meterHUD();
+  view.bind(raid, true);
+  raid.meter.record(0, 'dealt', 'Hit', 1); view.choose('dealt');
+  assert.equal(nodes.get('meterTop').children.length, 1);
+  raid.meter.record(0, 'healing', 'Overheal', 0); view.choose('healing');
+  assert.equal(nodes.get('meterTotal').textContent, '0 total');
+  assert.equal(nodes.get('meterRate').textContent, '0 HPS');
+  for (const id of ['meterRows', 'meterTop']) assert.deepEqual(nodes.get(id).children, []);
 });
 
 test('a sac burst, its lingering pool and its venom drain retain their origin after the sac dies', async () => {
