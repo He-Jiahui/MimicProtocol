@@ -1,6 +1,7 @@
 import { focusables } from './pad.js';
 import { accessoryGrid, discardControls, unionIngredients } from './accessories.js';
 import { raidBonusArt } from './raid-bonus-art.js';
+import { bossTactic } from './boss-readout.js';
 import { discardDraft } from '../sim/accessory-draft.js';
 // Raid HUD (doc 12). Reads simulation state and events; never writes them, except for
 // answering a pending choice through raid.pickChoice and the bag screen's raid.bag* actions.
@@ -43,7 +44,7 @@ import { uiScale } from './ui-scale.js';
 import { doorLegendHTML } from './minimap.js';
 import { hudModeOf, applyHudMode, clearHudMode } from './hud-modes.js';
 import { OPERATOR_GLYPH, queueLine, advanceLine, lineHold, paintRelayBox, readerLines, readerRow } from './speakers.js';
-import { bossCue, fieldLessonHTML, trainingCardHTML, prologueCardHTML, rangeTargetsHTML } from './mode-panels.js';
+import { fieldLessonHTML, lessonCardHTML, trainingCardHTML, prologueCardHTML, rangeTargetsHTML } from './mode-panels.js';
 import { stallView, stallPick, stallAmount, stallBorrow, stallConfirm, stallBack, closeStall, loanText, clerkClock, CLERK } from '../sim/clerk.js';
 
 function canvasPoint(canvas, clientX, clientY) {
@@ -102,7 +103,7 @@ export class Hud {
     this.mini = $('minimap').getContext('2d');
     this.big = $('bigMap').getContext('2d');
     this.cache = {};
-    this.nums = []; this.arcs = []; this.hitMark = null; this.burst = null;
+    this.nums = []; this.arcs = []; this.resetHitMark();
     this.toastLane = []; this.relayQ = []; this.relayT = 0; this.bannerT = 0;
     this.toastRenderers = new WeakMap();
     this.scr = [0, 0, 0];
@@ -196,6 +197,7 @@ export class Hud {
     this.radioNotes = this.raid === raid ? this.radioNotes.filter(e => e.key === 'lesson' || e.speaker) : [];
     if (this.minimap) minimap.hiddenMarkers = this.minimap.hiddenMarkers;
     this.raid = raid; this.minimap = minimap;
+    this.resetHitMark();
     this.cache = {}; this.nums.length = 0; this.arcs.length = 0; this.toastLane.length = 0; this.relayQ.length = 0; this.relayT = 0; this.bannerT = 0;
     this.hitMark = null; this.burst = null;
     this.currentRelay = null; this.bannerEvent = null; this.relayLine = null; this.radarCue = null; this.stallKey = null;
@@ -314,13 +316,14 @@ export class Hud {
   // the world state changes mode (a mainline lesson's handoff to free exploration); every cached
   // readout is dropped so the incoming composition shows current values at once.
   applyMode(mode) {
+    const changed = mode !== this.mode;
     this.mode = mode;
     this.layout = applyHudMode(document, this.root, mode);
+    if (this.raid?.chapter) this.layout = { ...this.layout, pause: { ...this.layout.pause, quit: 'Return to stronghold', notes: ['Your findings and the cargo you carry return with you.'] } };
     applyFieldSlots(document, this.layout);
     this.cache = {};
     if (!$('radioReader').hidden) this.renderRadioNotes();
-    // Mainline, Annex and prologue reuse the lesson plate; only a new surface enters.
-    const owner = this.layout?.show.find(id => ['hubBar', 'lessonCard', 'rangeCard', 'questPanel'].includes(id));
+    const owner = this.layout?.show.find(id => ['hubBar', 'lessonCard', 'rangeCard', 'rangeTargets', 'questPanel'].includes(id));
     this.setObjectivePlate(owner ? $(owner) : null);
   }
   closeModals() {
@@ -386,21 +389,22 @@ export class Hud {
         case 'dmg': {
           // Merge rapid damage-over-time ticks on the same spot into one number.
           const last = this.nums.length ? this.nums[this.nums.length - 1] : null;
-          if (e.dot && last && last.dot && Math.abs(last.x - e.x) < 0.5 && Math.abs(last.z - e.z) < 0.5 && now - last.at < 300) { last.amount += e.amount; break; }
-          this.nums.push({ x: e.x + (Math.random() - 0.5) * 0.6, z: e.z, h: e.h, amount: e.amount, crit: e.crit, dot: e.dot, guard: e.guard, at: now });
+          if (e.dot && last && last.dot && Math.abs(last.x - e.x) < 0.5 && Math.abs(last.z - e.z) < 0.5 && last.t < 0.3) { last.amount += e.amount; break; }
+          this.nums.push({ x: e.x + (Math.random() - 0.5) * 0.6, z: e.z, h: e.h, amount: e.amount, crit: e.crit, dot: e.dot, guard: e.guard, t: 0 });
           if (this.nums.length > 60) this.nums.shift();
           break;
         }
-        case 'credits': this.nums.push({ x: e.x, z: e.z, h: 1, amount: e.amount, credit: true, at: now }); break;
+        case 'credits': this.nums.push({ x: e.x, z: e.z, h: 1, amount: e.amount, credit: true, t: 0 }); break;
         // Clean dodge, with the class payout actually received (zero at capacity included).
-        case 'dodged': this.nums.push({ x: e.x, z: e.z, h: 2.2, text: 'CLEAN DODGE', sub: e.gain, at: now }); break;
+        case 'dodged': this.nums.push({ x: e.x, z: e.z, h: 2.2, text: 'CLEAN DODGE', sub: e.gain, t: 0 }); break;
         case 'hitmark': {
           const rank = e.kill ? 3 : e.crit ? 2 : 1;
-          if (!this.hitMark || now >= this.hitMark.until || rank >= this.hitMark.rank) this.hitMark = { rank, until: now + HIT_MARK_MS };
-          if (!this.reducedMotion?.matches) this.burst = { peak: Math.min(1, spreadAt(this.burst, now) + 0.25), at: now };
+          // A lesser contact still opens the spread, but cannot erase or prolong a finisher.
+          if (!this.hitT || rank >= this.hitRank) { this.hitRank = rank; this.hitT = 0.14; }
+          this.spread = Math.min(1, this.spread + 0.25);
           break;
         }
-        case 'hurt': this.arcs.push({ angle: e.angle, at: now }); break;
+        case 'hurt': this.arcs.push({ angle: e.angle, t: 0 }); break;
         case 'toast': this.toast(e.col, () => `${icon(e.icon)} ${inputHint(e.text, this.touchMode)}`, urgentToast(e)); break;
         // The sim sends only the public view of a sealed piece; show its bid, not a value.
         // A teaching mode draws pickups quiet, so they never compete with the lesson.
@@ -527,10 +531,12 @@ export class Hud {
     focusButton.disabled = !cur || !siteVisible(cur, this.minimap.hiddenMarkers, raid) || this.minimap.hiddenMarkers.has('links');
     if (focusButton.disabled) this.minimap.focusLinks = false;
     focusButton.setAttribute?.('aria-pressed', String(!!this.minimap.focusLinks));
-    this.renderMapOrders();
+    $('chapterMapContracts').hidden = !!raid.chapter;
+    focusButton.hidden = !!raid.chapter;
+    if (!raid.chapter) this.renderMapOrders();
     for (const [id, key] of Object.entries({ mapFilterTitle: 'Map info filters', questHeading: 'Quest list', legendTitle: 'Map legend', mapFocusLinks: 'Only followed links' })) this.set(id, 'text', t(key));
     this.set('mapQuests', 'html', mapQuestHTML(raid, this.touchMode, this.routeList));
-    this.set('markerFilters', 'html', filterHTML(this.minimap.hiddenMarkers));
+    this.set('markerFilters', 'html', filterHTML(this.minimap.hiddenMarkers, !!raid.chapter));
     const hidden = this.minimap.hiddenMarkers;
     const linked = cur && !hidden.has('links') ? visibleLinks(raid, knownSites(raid).filter(s => siteVisible(s, hidden, raid)))
       .filter(([a, b]) => a.key === cur.key || b.key === cur.key) : [];
@@ -541,7 +547,7 @@ export class Hud {
     $('mapWalk').textContent = cur ? [t(cur.label), routeDistance(r), routeReason(r)].filter(Boolean).join(' · ') : '';
     // A real boolean: toggle() with undefined flips the class instead of clearing it.
     $('mapWalk').classList.toggle('blocked', !!(r && (!r.ok || r.parked)));
-    $('mapLegend').innerHTML = legendHTML() + `<span><i class="walk"></i>${t('Walking route')}</span><span><i class="pinWalk"></i>${t('Pin routes')}</span><span><i></i>${t('Linked sites')}</span>`
+    $('mapLegend').innerHTML = legendHTML(!!raid.chapter) + `<span><i class="walk"></i>${t('Walking route')}</span><span><i class="pinWalk"></i>${t('Pin routes')}</span>` + (raid.chapter ? '' : `<span><i></i>${t('Linked sites')}</span>`)
       + `<span><i class="stair"></i>${t('Stairs or ramp')}</span><span><i class="drop"></i>${t('Drop')}</span>` + doorLegendHTML();
     // A pin of the operator's own is listed with the rest, and carries its remove button.
     const unpin = (o) => (o.kind === 'pin' ? `<button class="unpin" data-unpin="${o.id}" aria-label="${t('Remove pin {n}', { n: o.id })}" title="${t('Remove pin {n}', { n: o.id })}">×</button>` : '');
@@ -714,6 +720,7 @@ export class Hud {
     this.updateResource(raid);
     this.updateMedSlot();
     this.set('hpText', 'text', car ? String(Math.ceil(car.hp)) : `${Math.ceil(p.hp)}${barrier > 0 ? ` +${Math.ceil(barrier)}` : ''}`);
+    this.root.toggleAttribute('data-chapter', !!raid.chapter);
     // Pressure meter: how hard the horde is leaning on the operator.
     const th = raid.threat;
     let pressureDetail = '';
@@ -741,7 +748,7 @@ export class Hud {
       this.set('mapZoneDetail', 'text', `${fmtClock(raid.clock)} · ${upper(BANDS[raid.band].name)} · ${details} · ${pressureDetail}`);
       this.set('zoneChip', 'color', Z.css);
     } else {
-      const details = t('TRAINING ANNEX: no lethal damage');
+      const details = t(raid.chapter ? 'Spindle Ward' : 'TRAINING ANNEX: no lethal damage');
       this.set('zoneChip', 'text', '');
       this.set('mapZoneDetail', 'text', details);
     }
@@ -774,6 +781,7 @@ export class Hud {
     this.set('routeChip', 'class', R && R.target ? (rr && (!rr.ok || rr.parked) ? 'blocked' : '') : 'hidden');
     if (R && R.target) {
       const target = R.target;
+      $('routeChip').toggleAttribute('data-chapter-route', !!raid.chapter && target.key?.startsWith('chapter:'));
       this.set('routeSymbol', 'html', symbolHTML(markerStyle(raid, target)));
       const name = t(target.kind === 'extract' ? extractLabel(raid, raid.world.pois[target.id]) : target.label);
       this.set('routeName', 'text', name);
@@ -860,13 +868,14 @@ export class Hud {
     if (this.relayT > 0) this.set('relayText', 'text', inputHint(this.relayLine, this.touchMode));
     // Boss bar.
     const B = raid.boss;
-    const bossOn = bossCue(B);
-    this.set('bossBar', 'class', bossOn ? '' : 'hidden');
+    const bossOn = !!(B && B.active && !B.e.dead);
+    this.set('bossBar', 'class', bossOn ? (B.unfinished ? 'unfinished' : '') : 'hidden');
     if (bossOn) {
-      this.set('bossName', 'html', `${icon('boss')}<span class="bossIdentity">${bossOn.name}</span> <span>${bossOn.phase}</span>`);
+      this.set('bossName', 'html', `${icon('boss')}<span class="bossIdentity">${upper(ENEMIES[B.e.kind].name)} · </span><span>${t('PHASE {phase}', { phase: B.phase })}</span>`);
       this.set('bossFill', 'width', `${(clamp(B.e.hp / B.e.maxHp, 0, 1) * 100).toFixed(1)}%`);
       this.set('bossPoiseFill', 'width', `${B.e.staggerT > 0 ? 100 : (clamp(B.poise / (B.e.maxHp * 0.07), 0, 1) * 100).toFixed(0)}%`);
-      this.set('bossHint', 'text', bossOn.short);
+      const tactic = bossTactic(B);
+      this.set('bossHint', 'html', `<span class="bossAdvice">${tactic.full}</span><span class="bossAction">${tactic.short}</span>`);
     }
     // Minimap (10 Hz is plenty).
     this.miniT = (this.miniT || 0) - dt;
@@ -1081,6 +1090,30 @@ export class Hud {
     }
   }
 
+  resetHitMark() { this.hitRank = 0; this.hitT = 0; this.spread = 0; }
+  ageHitMark(dt) {
+    this.spread = Math.max(0, this.spread - dt * 2.2);
+    this.hitT = Math.max(0, this.hitT - dt);
+    if (!this.hitT) this.hitRank = 0;
+  }
+  drawHitMark(g, x, y) {
+    const rank = this.hitRank;
+    g.strokeStyle = rank === 3 ? '#ff4d5a' : rank === 2 ? '#ffd76a' : '#ffffff';
+    g.lineWidth = rank === 3 ? 3 : 2;
+    g.beginPath();
+    if (rank === 2) {
+      // A diamond for a crit. The open center leaves the target visible.
+      g.moveTo(x, y - 10); g.lineTo(x + 10, y); g.lineTo(x, y + 10); g.lineTo(x - 10, y); g.closePath();
+    } else {
+      // Four slashes for a hit; crossbars join each pair into an hourglass on a kill.
+      for (const dy of [-1, 1]) {
+        for (const dx of [-1, 1]) { g.moveTo(x + dx * 5, y + dy * 5); g.lineTo(x + dx * 11, y + dy * 11); }
+        if (rank === 3) g.lineTo(x - 11, y + dy * 11);
+      }
+    }
+    g.stroke();
+  }
+
   // ---- world-space overlay: bars, awareness arcs, numbers, reticle ----
   drawOverlay(raid, scene, input, signalFx) {
     const cv = this.overlay, dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -1091,10 +1124,11 @@ export class Hud {
     g.clearRect(0, 0, W, H);
     g.textAlign = 'center'; g.textBaseline = 'middle';
 
+    // Drawing may cross the blend midpoint after the simulation sampled the plan cursor.
+    const rx = cam.shoulder ? W / 2 : (1 + input.ndcX) * W / 2, ry = cam.shoulder ? H / 2 : (1 - input.ndcY) * H / 2;
     if (signalFx && scanPaintProgress(raid) < 1) {
       // The tactical reticle can follow the pointer right to either edge. Reserve its
       // ticks, resource pips and aim label before drawing the visor under the HUD.
-      const rx = (1 + input.ndcX) * W / 2, ry = (1 - input.ndcY) * H / 2;
       const margin = Math.min(W * .12, 112) + 60;
       const nearEdge = rx < margin || rx > W - margin;
       if (nearEdge) {
@@ -1228,15 +1262,16 @@ export class Hud {
     }
 
     // Keep the original reading windows. Travel ends by 200 ms; only the final 120 ms fade.
-    const now = performance.now(), still = this.reducedMotion?.matches;
-    const readoutAlpha = (age, life) => still ? 1 : clamp((life - age) / 120, 0, 1);
+    const still = this.reducedMotion?.matches;
+    const readoutAlpha = (age, life) => still ? 1 : clamp((life - age) / 0.12, 0, 1);
     for (let i = this.nums.length - 1; i >= 0; i--) {
-      const n = this.nums[i], age = now - n.at;
-      const life = n.text ? (n.sub ? 1200 : 800) : 750;
-      if (age >= life) { this.nums.splice(i, 1); continue; }
-      const rise = still ? 0 : Math.min(age / 200, 1) * 0.5;
+      const n = this.nums[i];
+      n.t += dt;
+      const life = n.text ? (n.sub ? 1.2 : 0.8) : 0.75;
+      if (n.t > life) { this.nums.splice(i, 1); continue; }
+      const rise = still ? 0 : Math.min(n.t / 0.2, 1) * 0.5;
       if (!scene.toScreen(n.x, n.h + rise + scene.gy(n.x, n.z), n.z, W, H, s)) continue;
-      g.globalAlpha = readoutAlpha(age, life);
+      g.globalAlpha = readoutAlpha(n.t, life);
       if (n.text) {
         g.font = '700 12px ui-sans-serif, system-ui'; g.fillStyle = '#9fe8ff'; g.fillText(t(n.text), s[0], s[1]);
         if (n.sub) { g.font = '600 10px ui-sans-serif, system-ui'; g.fillText(t(n.sub), s[0], s[1] + 13); }
@@ -1276,7 +1311,7 @@ export class Hud {
       for (let i = this.arcs.length - 1; i >= 0; i--) {
         const a = this.arcs[i];
         const d = toDir(Math.cos(a.angle), Math.sin(a.angle)), ang = Math.atan2(d[1], d[0]);
-        g.strokeStyle = `rgba(255,60,70,${(0.85 * readoutAlpha(now - a.at, 900)).toFixed(3)})`;
+        g.strokeStyle = `rgba(255,60,70,${(0.85 * readoutAlpha(a.t, 0.9)).toFixed(3)})`;
         g.lineWidth = 5;
         g.beginPath(); g.arc(cx, cyy, 62, ang - 0.4, ang + 0.4); g.stroke();
       }
@@ -1384,12 +1419,9 @@ export class Hud {
     }
 
     // Reticle: a spread ring that widens while firing and moving (doc 04, section 2).
-    if (covered || (this.hitMark && now >= this.hitMark.until)) this.hitMark = null;
-    const spread = covered || still ? 0 : spreadAt(this.burst, now);
-    if (!spread) this.burst = null;
+    this.ageHitMark(dt);
     if (!p.dead && !raid.driving) {
-      const rx = (1 + input.ndcX) * W / 2, ry = (1 - input.ndcY) * H / 2;
-      const rr = 9 + spread * 9 + (p.moving ? 3 : 0);
+      const rr = 9 + this.spread * 9 + (p.moving ? 3 : 0);
       const col = CLASSES[p.classId].css;
       if (cam.shoulder) {
         // Crosshair: four ticks that open with spread, a centre dot, and the class resource.
@@ -1415,20 +1447,7 @@ export class Hud {
         g.fillStyle = '#fff'; g.fillRect(rx - 1, ry - 1, 2, 2);
         this.drawResourceCue(g, raid, rx, ry, rr + 6, col);
       }
-      if (this.hitMark) {
-        const rank = this.hitMark.rank;
-        g.strokeStyle = rank === 3 ? '#ff4d5a' : rank === 2 ? '#ffd76a' : '#ffffff';
-        g.lineWidth = 2;
-        const a = 5, b = 11;
-        g.beginPath();
-        if (rank === 2) {
-          g.moveTo(rx, ry - b); g.lineTo(rx + b, ry); g.lineTo(rx, ry + b); g.lineTo(rx - b, ry); g.closePath();
-        } else {
-          for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { g.moveTo(rx + sx * a, ry + sz * a); g.lineTo(rx + sx * b, ry + sz * b); }
-          if (rank === 3) { g.moveTo(rx - a, ry); g.lineTo(rx + a, ry); }
-        }
-        g.stroke();
-      }
+      if (this.hitT > 0) this.drawHitMark(g, rx, ry);
     }
   }
 }

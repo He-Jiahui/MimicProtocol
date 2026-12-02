@@ -63,7 +63,7 @@ export function planMainline(raid, id, stage = 0) {
     if (rec) Object.assign(rec, { kind, name: EVENT_NAMES[kind], recognize: true, state: 'hidden' });
   } else E.dropped = true;   // the lesson's two crates are this raid's drops
   for (const e of E.list) if (e !== lesson && e !== rec) { e.heldState = e.state; e.state = 'held'; }
-  return { beat, index, stage: st, S, step: 'lesson', gating: true, lesson, rec, t: 0, out: 0, taught: false, recognized: false, hinted: false };
+  return { beat, index, stage: st, S, step: 'lesson', gating: true, lesson, rec, t: 0, out: 0, taught: false, recognized: false, hinted: false, secondUse: null };
 }
 
 function markLesson(raid, e) {
@@ -132,7 +132,7 @@ export function handoff(raid) {
   updateOrderRoutes(raid);
   if (raid.intel > 0) revealJobs(raid, null, true);
   raid.banner('NORMAL TRAFFIC', 'Lesson over. Events, field jobs and burst calls are back.', '#8fffb0');
-  const missed = m.rec && !m.recognized && m.S.mention;
+  const missed = m.rec && !m.secondUse && m.S.mention;
   const lead = missed ? message('No matter: you will meet the {name} again out there.', { name: message(m.beat.name) }) : message('That is the lesson.');
   raid.relay(message('Relay: {lead} Normal traffic is back: events, jobs and calls are live. Extract once you are cleared, or keep exploring.', { lead }), 'handoff');
   raid.relay(NEST_BRIEF);
@@ -146,17 +146,21 @@ function recognizeStep(raid) {
   // Nothing to find: no anchor was left for a second device. Hand the district back at once.
   if (!r && m.beat.kind !== 'drop') { if (m.t >= MAINLINE.SETTLE && !raid.choice) handoff(raid); return; }
   const busy = !!r && (r.state === 'active' || (r.state === 'landed' && r.progress > 0));
-  if (!m.recognized && (busy || r?.state === 'done')) {
-    m.recognized = true;
-    raid.relay('Relay: You spotted that one yourself. Lesson learned.', 'mainline');
-    raid.emit({ t: 'mainlineRecognized', beat: m.beat.id });
+  if (!m.secondUse && (busy || r?.state === 'done')) {
+    m.secondUse = m.hinted ? 'located' : m.S.mention ? 'invited' : 'unannounced';
+    // The location pointer helped find this device; using it still completes the visit.
+    if (!m.hinted) {
+      m.recognized = true;
+      raid.relay('Relay: You spotted that one yourself. Lesson learned.', 'mainline');
+      raid.emit({ t: 'mainlineRecognized', beat: m.beat.id });
+    }
   }
   // A late pointer for a guided or linked lesson: the grid square, never a marker or a route.
   const waiting = !!r && (r.state === 'hidden' || r.state === 'known' || r.state === 'falling' || r.state === 'landed');
-  if (m.S.hint !== null && !m.hinted && !m.recognized && waiting && m.t >= m.S.hint) {
+  if (m.S.hint !== null && !m.hinted && !m.secondUse && waiting && m.t >= m.S.hint) {
     m.hinted = true;
     raid.relay(message('Relay: Still looking? The other {name} is around {ref}.', { name: message(m.beat.name), ref: raid.world.refAt(r.x, r.z) }), 'mainline',
-      () => raid.mainline?.step === 'recognize' && !raid.mainline.recognized);
+      () => raid.mainline?.step === 'recognize' && !raid.mainline.secondUse);
   }
   const settled = !!r && (r.state === 'done' || r.state === 'failed');
   if (settled || (m.t >= MAINLINE.RECOGNIZE && !busy && !raid.choice)) handoff(raid);
@@ -196,7 +200,7 @@ export function mainlineObjective(raid) {
   if (!m?.gating) return null;
   if (m.step === 'recognize') {
     const s = Math.max(0, Math.ceil(MAINLINE.RECOGNIZE - m.t));
-    if (m.recognized) return { name: m.beat.name, line: message('Second {name} found. Normal traffic returns once it settles.', { name: message(m.beat.name) }) };
+    if (m.secondUse) return { name: m.beat.name, line: message('Second {name} found. Normal traffic returns once it settles.', { name: message(m.beat.name) }) };
     if (m.S.mention && m.rec) return { name: m.beat.name, line: message('Optional: find another {name} on your own. Normal traffic returns in {s} s.', { name: message(m.beat.name), s }) };
     return { name: m.beat.name, line: message('Lesson done. Normal traffic returns in {s} s.', { s }) };
   }

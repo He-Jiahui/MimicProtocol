@@ -1,0 +1,1637 @@
+{
+  "info": {
+    "gpu": null,
+    "texturesReady": true
+  },
+  "samples": [
+    {
+      "hz": 60,
+      "count": 0,
+      "hp": [
+        [
+          1,
+          1000
+        ],
+        [
+          2,
+          1000
+        ]
+      ],
+      "beam": [
+        [
+          101,
+          1.3,
+          100,
+          142,
+          1.3,
+          100
+        ]
+      ],
+      "cues": [
+        "rail"
+      ],
+      "cd": 5,
+      "rows": [
+        {
+          "i": 0,
+          "submitted": 1,
+          "time": 0.016667,
+          "beamLife": 0.20333,
+          "postPx": 0
+        },
+        {
+          "i": 1,
+          "submitted": 2,
+          "time": 0.033333,
+          "beamLife": 0.18667,
+          "postPx": 0
+        },
+        {
+          "i": 2,
+          "submitted": 3,
+          "time": 0.05,
+          "beamLife": 0.17,
+          "postPx": 0
+        },
+        {
+          "i": 3,
+          "submitted": 4,
+          "time": 0.066667,
+          "beamLife": 0.15333,
+          "postPx": 0
+        },
+        {
+          "i": 4,
+          "submitted": 5,
+          "time": 0.083333,
+          "beamLife": 0.13667,
+          "postPx": 0
+        },
+        {
+          "i": 5,
+          "submitted": 6,
+          "time": 0.1,
+          "beamLife": 0.12,
+          "postPx": 0
+        },
+        {
+          "i": 6,
+          "submitted": 7,
+          "time": 0.116667,
+          "beamLife": 0.10333,
+          "postPx": 0
+        },
+        {
+          "i": 7,
+          "submitted": 8,
+          "time": 0.133333,
+          "beamLife": 0.08667,
+          "postPx": 0
+        },
+        {
+          "i": 8,
+          "submitted": 9,
+          "time": 0.15,
+          "beamLife": 0.07,
+          "postPx": 0
+        },
+        {
+          "i": 9,
+          "submitted": 10,
+          "time": 0.166667,
+          "beamLife": 0.05333,
+          "postPx": 0
+        },
+        {
+          "i": 10,
+          "submitted": 11,
+          "time": 0.183333,
+          "beamLife": 0.03667,
+          "postPx": 0
+        },
+        {
+          "i": 11,
+          "submitted": 12,
+          "time": 0.2,
+          "beamLife": 0.02,
+          "postPx": 0
+        },
+        {
+          "i": 12,
+          "submitted": 13,
+          "time": 0.216667,
+          "beamLife": 0.00333,
+          "postPx": 0
+        },
+        {
+          "i": 13,
+          "submitted": 14,
+          "time": 0.233333,
+          "beamLife": -0.01333,
+          "postPx": 0
+        },
+        {
+          "i": 14,
+          "submitted": 15,
+          "time": 0.25,
+          "beamLife": 0,
+          "postPx": 0
+        },
+        {
+          "i": 15,
+          "submitted": 16,
+          "time": 0.266667,
+          "beamLife": 0,
+          "postPx": 0
+        },
+        {
+          "i": 16,
+          "submitted": 17,
+          "time": 0.283333,
+          "beamLife": 0,
+          "postPx": 0
+        },
+        {
+          "i": 17,
+          "submitted": 18,
+          "time": 0.3,
+          "beamLife": 0,
+          "postPx": 0
+        },
+        {
+          "i": 18,
+          "submitted": 19,
+          "time": 0.316667,
+          "beamLife": 0,
+          "postPx": 0
+        }
+      ]
+    },
+    {
+      "hz": 60,
+      "count": 1,
+      "hp": [
+        [
+          1,
+          954
+        ],
+        [
+          2,
+          1000
+        ]
+      ],
+      "beam": [
+        [
+          101,
+          1.3,
+          100,
+          142,
+          1.3,
+          100
+        ]
+      ],
+      "cues": [
+        "contact",
+        "rail"
+      ],
+      "cd": 5,
+      "rows": [
+        {
+          "i": 0,
+          "submitted": 1,
+          "time": 0,
+          "beamLife": 0.22,
+          "postPx": 0
+        },
+        {
+          "i": 1,
+          "submitted": 1,
+          "time": 0,
+          "beamLife": 0.22,
+          "postPx": 0
+        },
+        {
+          "i": 2,
+          "submitted": 2,
+          "time": 0,
+          "beamLife": 0.22,
+          "postPx": 6
+        },
+        {
+          "i": 3,
+          "submitted": 3,
+          "time": 0.016667,
+          "beamLife": 0.20333,
+          "postPx": 0.2694
+        },
+        {
+          "i": 4,
+          "submitted": 4,
+          "time": 0.033333,
+          "beamLife": 0.18667,
+          "postPx": -2.3932
+        },
+        {
+          "i": 5,
+          "submitted": 5,
+          "time": 0.05,
+          "beamLife": 0.17,
+          "postPx": -0.3234
+        },
+        {
+          "i": 6,
+          "submitted": 6,
+          "time": 0.066667,
+          "beamLife": 0.15333,
+          "postPx": 0.9351
+        },
+        {
+          "i": 7,
+          "submitted": 7,
+          "time": 0.083333,
+          "beamLife": 0.13667,
+          "postPx": 0.2143
+        },
+        {
+          "i": 8,
+          "submitted": 8,
+          "time": 0.1,
+          "beamLife": 0.12,
+          "postPx": -0.3575
+        },
+        {
+          "i": 9,
+          "submitted": 9,
+          "time": 0.116667,
+          "beamLife": 0.10333,
+          "postPx": -0.1184
+        },
+        {
+          "i": 10,
+          "submitted": 10,
+          "time": 0.133333,
+          "beamLife": 0.08667,
+          "postPx": 0.1334
+        },
+        {
+          "i": 11,
+          "submitted": 11,
+          "time": 0.15,
+          "beamLife": 0.07,
+          "postPx": 0.0597
+        },
+        {
+          "i": 12,
+          "submitted": 12,
+          "time": 0.166667,
+          "beamLife": 0.05333,
+          "postPx": -0.0484
+        },
+        {
+          "i": 13,
+          "submitted": 13,
+          "time": 0.183333,
+          "beamLife": 0.03667,
+          "postPx": -0.0284
+        },
+        {
+          "i": 14,
+          "submitted": 14,
+          "time": 0.2,
+          "beamLife": 0.02,
+          "postPx": 0
+        },
+        {
+          "i": 15,
+          "submitted": 15,
+          "time": 0.216667,
+          "beamLife": 0.00333,
+          "postPx": 0
+        },
+        {
+          "i": 16,
+          "submitted": 16,
+          "time": 0.233333,
+          "beamLife": -0.01333,
+          "postPx": 0
+        },
+        {
+          "i": 17,
+          "submitted": 17,
+          "time": 0.25,
+          "beamLife": 0,
+          "postPx": 0
+        },
+        {
+          "i": 18,
+          "submitted": 18,
+          "time": 0.266667,
+          "beamLife": 0,
+          "postPx": 0
+        }
+      ]
+    },
+    {
+      "hz": 60,
+      "count": 2,
+      "hp": [
+        [
+          1,
+          954
+        ],
+        [
+          2,
+          954
+        ]
+      ],
+      "beam": [
+        [
+          101,
+          1.3,
+          100,
+          142,
+          1.3,
+          100
+        ]
+      ],
+      "cues": [
+        "contact",
+        "contact",
+        "rail"
+      ],
+      "cd": 5,
+      "rows": [
+        {
+          "i": 0,
+          "submitted": 1,
+          "time": 0,
+          "beamLife": 0.22,
+          "postPx": 0
+        },
+        {
+          "i": 1,
+          "submitted": 1,
+          "time": 0,
+          "beamLife": 0.22,
+          "postPx": 0
+        },
+        {
+          "i": 2,
+          "submitted": 2,
+          "time": 0,
+          "beamLife": 0.22,
+          "postPx": 6
+        },
+        {
+          "i": 3,
+          "submitted": 3,
+          "time": 0.016667,
+          "beamLife": 0.20333,
+          "postPx": 0.2694
+        },
+        {
+          "i": 4,
+          "submitted": 4,
+          "time": 0.033333,
+          "beamLife": 0.18667,
+          "postPx": -2.3932
+        },
+        {
+          "i": 5,
+          "submitted": 5,
+          "time": 0.05,
+          "beamLife": 0.17,
+          "postPx": -0.3234
+        },
+        {
+          "i": 6,
+          "submitted": 6,
+          "time": 0.066667,
+          "beamLife": 0.15333,
+          "postPx": 0.9351
+        },
+        {
+          "i": 7,
+          "submitted": 7,
+          "time": 0.083333,
+          "beamLife": 0.13667,
+          "postPx": 0.2143
+        },
+        {
+          "i": 8,
+          "submitted": 8,
+          "time": 0.1,
+          "beamLife": 0.12,
+          "postPx": -0.3575
+        },
+        {
+          "i": 9,
+          "submitted": 9,
+          "time": 0.116667,
+          "beamLife": 0.10333,
+          "postPx": -0.1184
+        },
+        {
+          "i": 10,
+          "submitted": 10,
+          "time": 0.133333,
+          "beamLife": 0.08667,
+          "postPx": 0.1334
+        },
+        {
+          "i": 11,
+          "submitted": 11,
+          "time": 0.15,
+          "beamLife": 0.07,
+          "postPx": 0.0597
+        },
+        {
+          "i": 12,
+          "submitted": 12,
+          "time": 0.166667,
+          "beamLife": 0.05333,
+          "postPx": -0.0484
+        },
+        {
+          "i": 13,
+          "submitted": 13,
+          "time": 0.183333,
+          "beamLife": 0.03667,
+          "postPx": -0.0284
+        },
+        {
+          "i": 14,
+          "submitted": 14,
+          "time": 0.2,
+          "beamLife": 0.02,
+          "postPx": 0
+        },
+        {
+          "i": 15,
+          "submitted": 15,
+          "time": 0.216667,
+          "beamLife": 0.00333,
+          "postPx": 0
+        },
+        {
+          "i": 16,
+          "submitted": 16,
+          "time": 0.233333,
+          "beamLife": -0.01333,
+          "postPx": 0
+        },
+        {
+          "i": 17,
+          "submitted": 17,
+          "time": 0.25,
+          "beamLife": 0,
+          "postPx": 0
+        },
+        {
+          "i": 18,
+          "submitted": 18,
+          "time": 0.266667,
+          "beamLife": 0,
+          "postPx": 0
+        }
+      ]
+    },
+    {
+      "hz": 120,
+      "count": 0,
+      "hp": [
+        [
+          1,
+          1000
+        ],
+        [
+          2,
+          1000
+        ]
+      ],
+      "beam": [
+        [
+          101,
+          1.3,
+          100,
+          142,
+          1.3,
+          100
+        ]
+      ],
+      "cues": [
+        "rail"
+      ],
+      "cd": 5,
+      "rows": [
+        {
+          "i": 0,
+          "submitted": 1,
+          "time": 0.008333,
+          "beamLife": 0.21167,
+          "postPx": 0
+        },
+        {
+          "i": 1,
+          "submitted": 2,
+          "time": 0.016667,
+          "beamLife": 0.20333,
+          "postPx": 0
+        },
+        {
+          "i": 2,
+          "submitted": 3,
+          "time": 0.025,
+          "beamLife": 0.195,
+          "postPx": 0
+        },
+        {
+          "i": 3,
+          "submitted": 4,
+          "time": 0.033333,
+          "beamLife": 0.18667,
+          "postPx": 0
+        },
+        {
+          "i": 4,
+          "submitted": 5,
+          "time": 0.041667,
+          "beamLife": 0.17833,
+          "postPx": 0
+        },
+        {
+          "i": 5,
+          "submitted": 6,
+          "time": 0.05,
+          "beamLife": 0.17,
+          "postPx": 0
+        },
+        {
+          "i": 6,
+          "submitted": 7,
+          "time": 0.058333,
+          "beamLife": 0.16167,
+          "postPx": 0
+        },
+        {
+          "i": 7,
+          "submitted": 8,
+          "time": 0.066667,
+          "beamLife": 0.15333,
+          "postPx": 0
+        },
+        {
+          "i": 8,
+          "submitted": 9,
+          "time": 0.075,
+          "beamLife": 0.145,
+          "postPx": 0
+        },
+        {
+          "i": 9,
+          "submitted": 10,
+          "time": 0.083333,
+          "beamLife": 0.13667,
+          "postPx": 0
+        },
+        {
+          "i": 10,
+          "submitted": 11,
+          "time": 0.091667,
+          "beamLife": 0.12833,
+          "postPx": 0
+        },
+        {
+          "i": 11,
+          "submitted": 12,
+          "time": 0.1,
+          "beamLife": 0.12,
+          "postPx": 0
+        },
+        {
+          "i": 12,
+          "submitted": 13,
+          "time": 0.108333,
+          "beamLife": 0.11167,
+          "postPx": 0
+        },
+        {
+          "i": 13,
+          "submitted": 14,
+          "time": 0.116667,
+          "beamLife": 0.10333,
+          "postPx": 0
+        },
+        {
+          "i": 14,
+          "submitted": 15,
+          "time": 0.125,
+          "beamLife": 0.095,
+          "postPx": 0
+        },
+        {
+          "i": 15,
+          "submitted": 16,
+          "time": 0.133333,
+          "beamLife": 0.08667,
+          "postPx": 0
+        },
+        {
+          "i": 16,
+          "submitted": 17,
+          "time": 0.141667,
+          "beamLife": 0.07833,
+          "postPx": 0
+        },
+        {
+          "i": 17,
+          "submitted": 18,
+          "time": 0.15,
+          "beamLife": 0.07,
+          "postPx": 0
+        },
+        {
+          "i": 18,
+          "submitted": 19,
+          "time": 0.158333,
+          "beamLife": 0.06167,
+          "postPx": 0
+        },
+        {
+          "i": 19,
+          "submitted": 20,
+          "time": 0.166667,
+          "beamLife": 0.05333,
+          "postPx": 0
+        },
+        {
+          "i": 20,
+          "submitted": 21,
+          "time": 0.175,
+          "beamLife": 0.045,
+          "postPx": 0
+        },
+        {
+          "i": 21,
+          "submitted": 22,
+          "time": 0.183333,
+          "beamLife": 0.03667,
+          "postPx": 0
+        },
+        {
+          "i": 22,
+          "submitted": 23,
+          "time": 0.191667,
+          "beamLife": 0.02833,
+          "postPx": 0
+        },
+        {
+          "i": 23,
+          "submitted": 24,
+          "time": 0.2,
+          "beamLife": 0.02,
+          "postPx": 0
+        },
+        {
+          "i": 24,
+          "submitted": 25,
+          "time": 0.208333,
+          "beamLife": 0.01167,
+          "postPx": 0
+        },
+        {
+          "i": 25,
+          "submitted": 26,
+          "time": 0.216667,
+          "beamLife": 0.00333,
+          "postPx": 0
+        },
+        {
+          "i": 26,
+          "submitted": 27,
+          "time": 0.225,
+          "beamLife": -0.005,
+          "postPx": 0
+        },
+        {
+          "i": 27,
+          "submitted": 28,
+          "time": 0.233333,
+          "beamLife": 0,
+          "postPx": 0
+        },
+        {
+          "i": 28,
+          "submitted": 29,
+          "time": 0.241667,
+          "beamLife": 0,
+          "postPx": 0
+        },
+        {
+          "i": 29,
+          "submitted": 30,
+          "time": 0.25,
+          "beamLife": 0,
+          "postPx": 0
+        },
+        {
+          "i": 30,
+          "submitted": 31,
+          "time": 0.258333,
+          "beamLife": 0,
+          "postPx": 0
+        },
+        {
+          "i": 31,
+          "submitted": 32,
+          "time": 0.266667,
+          "beamLife": 0,
+          "postPx": 0
+        },
+        {
+          "i": 32,
+          "submitted": 33,
+          "time": 0.275,
+          "beamLife": 0,
+          "postPx": 0
+        },
+        {
+          "i": 33,
+          "submitted": 34,
+          "time": 0.283333,
+          "beamLife": 0,
+          "postPx": 0
+        },
+        {
+          "i": 34,
+          "submitted": 35,
+          "time": 0.291667,
+          "beamLife": 0,
+          "postPx": 0
+        },
+        {
+          "i": 35,
+          "submitted": 36,
+          "time": 0.3,
+          "beamLife": 0,
+          "postPx": 0
+        },
+        {
+          "i": 36,
+          "submitted": 37,
+          "time": 0.308333,
+          "beamLife": 0,
+          "postPx": 0
+        }
+      ]
+    },
+    {
+      "hz": 120,
+      "count": 1,
+      "hp": [
+        [
+          1,
+          954
+        ],
+        [
+          2,
+          1000
+        ]
+      ],
+      "beam": [
+        [
+          101,
+          1.3,
+          100,
+          142,
+          1.3,
+          100
+        ]
+      ],
+      "cues": [
+        "contact",
+        "rail"
+      ],
+      "cd": 5,
+      "rows": [
+        {
+          "i": 0,
+          "submitted": 1,
+          "time": 0,
+          "beamLife": 0.22,
+          "postPx": 0
+        },
+        {
+          "i": 1,
+          "submitted": 1,
+          "time": 0,
+          "beamLife": 0.22,
+          "postPx": 0
+        },
+        {
+          "i": 2,
+          "submitted": 1,
+          "time": 0,
+          "beamLife": 0.22,
+          "postPx": 0
+        },
+        {
+          "i": 3,
+          "submitted": 1,
+          "time": 0,
+          "beamLife": 0.22,
+          "postPx": 0
+        },
+        {
+          "i": 4,
+          "submitted": 2,
+          "time": 0,
+          "beamLife": 0.22,
+          "postPx": 6
+        },
+        {
+          "i": 5,
+          "submitted": 3,
+          "time": 0.008333,
+          "beamLife": 0.21167,
+          "postPx": 3.4976
+        },
+        {
+          "i": 6,
+          "submitted": 4,
+          "time": 0.016667,
+          "beamLife": 0.20333,
+          "postPx": 0.2694
+        },
+        {
+          "i": 7,
+          "submitted": 5,
+          "time": 0.025,
+          "beamLife": 0.195,
+          "postPx": -1.906
+        },
+        {
+          "i": 8,
+          "submitted": 6,
+          "time": 0.033333,
+          "beamLife": 0.18667,
+          "postPx": -2.3932
+        },
+        {
+          "i": 9,
+          "submitted": 7,
+          "time": 0.041667,
+          "beamLife": 0.17833,
+          "postPx": -1.5803
+        },
+        {
+          "i": 10,
+          "submitted": 8,
+          "time": 0.05,
+          "beamLife": 0.17,
+          "postPx": -0.3234
+        },
+        {
+          "i": 11,
+          "submitted": 9,
+          "time": 0.058333,
+          "beamLife": 0.16167,
+          "postPx": 0.626
+        },
+        {
+          "i": 12,
+          "submitted": 10,
+          "time": 0.066667,
+          "beamLife": 0.15333,
+          "postPx": 0.9351
+        },
+        {
+          "i": 13,
+          "submitted": 11,
+          "time": 0.075,
+          "beamLife": 0.145,
+          "postPx": 0.6929
+        },
+        {
+          "i": 14,
+          "submitted": 12,
+          "time": 0.083333,
+          "beamLife": 0.13667,
+          "postPx": 0.2143
+        },
+        {
+          "i": 15,
+          "submitted": 13,
+          "time": 0.091667,
+          "beamLife": 0.12833,
+          "postPx": -0.19
+        },
+        {
+          "i": 16,
+          "submitted": 14,
+          "time": 0.1,
+          "beamLife": 0.12,
+          "postPx": -0.3575
+        },
+        {
+          "i": 17,
+          "submitted": 15,
+          "time": 0.108333,
+          "beamLife": 0.11167,
+          "postPx": -0.2962
+        },
+        {
+          "i": 18,
+          "submitted": 16,
+          "time": 0.116667,
+          "beamLife": 0.10333,
+          "postPx": -0.1184
+        },
+        {
+          "i": 19,
+          "submitted": 17,
+          "time": 0.125,
+          "beamLife": 0.095,
+          "postPx": 0.0499
+        },
+        {
+          "i": 20,
+          "submitted": 18,
+          "time": 0.133333,
+          "beamLife": 0.08667,
+          "postPx": 0.1334
+        },
+        {
+          "i": 21,
+          "submitted": 19,
+          "time": 0.141667,
+          "beamLife": 0.07833,
+          "postPx": 0.1238
+        },
+        {
+          "i": 22,
+          "submitted": 20,
+          "time": 0.15,
+          "beamLife": 0.07,
+          "postPx": 0.0597
+        },
+        {
+          "i": 23,
+          "submitted": 21,
+          "time": 0.158333,
+          "beamLife": 0.06167,
+          "postPx": -0.009
+        },
+        {
+          "i": 24,
+          "submitted": 22,
+          "time": 0.166667,
+          "beamLife": 0.05333,
+          "postPx": -0.0484
+        },
+        {
+          "i": 25,
+          "submitted": 23,
+          "time": 0.175,
+          "beamLife": 0.045,
+          "postPx": -0.0507
+        },
+        {
+          "i": 26,
+          "submitted": 24,
+          "time": 0.183333,
+          "beamLife": 0.03667,
+          "postPx": -0.0284
+        },
+        {
+          "i": 27,
+          "submitted": 25,
+          "time": 0.191667,
+          "beamLife": 0.02833,
+          "postPx": -0.0009
+        },
+        {
+          "i": 28,
+          "submitted": 26,
+          "time": 0.2,
+          "beamLife": 0.02,
+          "postPx": 0
+        },
+        {
+          "i": 29,
+          "submitted": 27,
+          "time": 0.208333,
+          "beamLife": 0.01167,
+          "postPx": 0
+        },
+        {
+          "i": 30,
+          "submitted": 28,
+          "time": 0.216667,
+          "beamLife": 0.00333,
+          "postPx": 0
+        },
+        {
+          "i": 31,
+          "submitted": 29,
+          "time": 0.225,
+          "beamLife": -0.005,
+          "postPx": 0
+        },
+        {
+          "i": 32,
+          "submitted": 30,
+          "time": 0.233333,
+          "beamLife": 0,
+          "postPx": 0
+        },
+        {
+          "i": 33,
+          "submitted": 31,
+          "time": 0.241667,
+          "beamLife": 0,
+          "postPx": 0
+        },
+        {
+          "i": 34,
+          "submitted": 32,
+          "time": 0.25,
+          "beamLife": 0,
+          "postPx": 0
+        },
+        {
+          "i": 35,
+          "submitted": 33,
+          "time": 0.258333,
+          "beamLife": 0,
+          "postPx": 0
+        },
+        {
+          "i": 36,
+          "submitted": 34,
+          "time": 0.266667,
+          "beamLife": 0,
+          "postPx": 0
+        }
+      ]
+    },
+    {
+      "hz": 120,
+      "count": 2,
+      "hp": [
+        [
+          1,
+          954
+        ],
+        [
+          2,
+          954
+        ]
+      ],
+      "beam": [
+        [
+          101,
+          1.3,
+          100,
+          142,
+          1.3,
+          100
+        ]
+      ],
+      "cues": [
+        "contact",
+        "contact",
+        "rail"
+      ],
+      "cd": 5,
+      "rows": [
+        {
+          "i": 0,
+          "submitted": 1,
+          "time": 0,
+          "beamLife": 0.22,
+          "postPx": 0
+        },
+        {
+          "i": 1,
+          "submitted": 1,
+          "time": 0,
+          "beamLife": 0.22,
+          "postPx": 0
+        },
+        {
+          "i": 2,
+          "submitted": 1,
+          "time": 0,
+          "beamLife": 0.22,
+          "postPx": 0
+        },
+        {
+          "i": 3,
+          "submitted": 1,
+          "time": 0,
+          "beamLife": 0.22,
+          "postPx": 0
+        },
+        {
+          "i": 4,
+          "submitted": 2,
+          "time": 0,
+          "beamLife": 0.22,
+          "postPx": 6
+        },
+        {
+          "i": 5,
+          "submitted": 3,
+          "time": 0.008333,
+          "beamLife": 0.21167,
+          "postPx": 3.4976
+        },
+        {
+          "i": 6,
+          "submitted": 4,
+          "time": 0.016667,
+          "beamLife": 0.20333,
+          "postPx": 0.2694
+        },
+        {
+          "i": 7,
+          "submitted": 5,
+          "time": 0.025,
+          "beamLife": 0.195,
+          "postPx": -1.906
+        },
+        {
+          "i": 8,
+          "submitted": 6,
+          "time": 0.033333,
+          "beamLife": 0.18667,
+          "postPx": -2.3932
+        },
+        {
+          "i": 9,
+          "submitted": 7,
+          "time": 0.041667,
+          "beamLife": 0.17833,
+          "postPx": -1.5803
+        },
+        {
+          "i": 10,
+          "submitted": 8,
+          "time": 0.05,
+          "beamLife": 0.17,
+          "postPx": -0.3234
+        },
+        {
+          "i": 11,
+          "submitted": 9,
+          "time": 0.058333,
+          "beamLife": 0.16167,
+          "postPx": 0.626
+        },
+        {
+          "i": 12,
+          "submitted": 10,
+          "time": 0.066667,
+          "beamLife": 0.15333,
+          "postPx": 0.9351
+        },
+        {
+          "i": 13,
+          "submitted": 11,
+          "time": 0.075,
+          "beamLife": 0.145,
+          "postPx": 0.6929
+        },
+        {
+          "i": 14,
+          "submitted": 12,
+          "time": 0.083333,
+          "beamLife": 0.13667,
+          "postPx": 0.2143
+        },
+        {
+          "i": 15,
+          "submitted": 13,
+          "time": 0.091667,
+          "beamLife": 0.12833,
+          "postPx": -0.19
+        },
+        {
+          "i": 16,
+          "submitted": 14,
+          "time": 0.1,
+          "beamLife": 0.12,
+          "postPx": -0.3575
+        },
+        {
+          "i": 17,
+          "submitted": 15,
+          "time": 0.108333,
+          "beamLife": 0.11167,
+          "postPx": -0.2962
+        },
+        {
+          "i": 18,
+          "submitted": 16,
+          "time": 0.116667,
+          "beamLife": 0.10333,
+          "postPx": -0.1184
+        },
+        {
+          "i": 19,
+          "submitted": 17,
+          "time": 0.125,
+          "beamLife": 0.095,
+          "postPx": 0.0499
+        },
+        {
+          "i": 20,
+          "submitted": 18,
+          "time": 0.133333,
+          "beamLife": 0.08667,
+          "postPx": 0.1334
+        },
+        {
+          "i": 21,
+          "submitted": 19,
+          "time": 0.141667,
+          "beamLife": 0.07833,
+          "postPx": 0.1238
+        },
+        {
+          "i": 22,
+          "submitted": 20,
+          "time": 0.15,
+          "beamLife": 0.07,
+          "postPx": 0.0597
+        },
+        {
+          "i": 23,
+          "submitted": 21,
+          "time": 0.158333,
+          "beamLife": 0.06167,
+          "postPx": -0.009
+        },
+        {
+          "i": 24,
+          "submitted": 22,
+          "time": 0.166667,
+          "beamLife": 0.05333,
+          "postPx": -0.0484
+        },
+        {
+          "i": 25,
+          "submitted": 23,
+          "time": 0.175,
+          "beamLife": 0.045,
+          "postPx": -0.0507
+        },
+        {
+          "i": 26,
+          "submitted": 24,
+          "time": 0.183333,
+          "beamLife": 0.03667,
+          "postPx": -0.0284
+        },
+        {
+          "i": 27,
+          "submitted": 25,
+          "time": 0.191667,
+          "beamLife": 0.02833,
+          "postPx": -0.0009
+        },
+        {
+          "i": 28,
+          "submitted": 26,
+          "time": 0.2,
+          "beamLife": 0.02,
+          "postPx": 0
+        },
+        {
+          "i": 29,
+          "submitted": 27,
+          "time": 0.208333,
+          "beamLife": 0.01167,
+          "postPx": 0
+        },
+        {
+          "i": 30,
+          "submitted": 28,
+          "time": 0.216667,
+          "beamLife": 0.00333,
+          "postPx": 0
+        },
+        {
+          "i": 31,
+          "submitted": 29,
+          "time": 0.225,
+          "beamLife": -0.005,
+          "postPx": 0
+        },
+        {
+          "i": 32,
+          "submitted": 30,
+          "time": 0.233333,
+          "beamLife": 0,
+          "postPx": 0
+        },
+        {
+          "i": 33,
+          "submitted": 31,
+          "time": 0.241667,
+          "beamLife": 0,
+          "postPx": 0
+        },
+        {
+          "i": 34,
+          "submitted": 32,
+          "time": 0.25,
+          "beamLife": 0,
+          "postPx": 0
+        },
+        {
+          "i": 35,
+          "submitted": 33,
+          "time": 0.258333,
+          "beamLife": 0,
+          "postPx": 0
+        },
+        {
+          "i": 36,
+          "submitted": 34,
+          "time": 0.266667,
+          "beamLife": 0,
+          "postPx": 0
+        }
+      ]
+    }
+  ],
+  "audio": {
+    "rate": 48000,
+    "railFrames": 32478,
+    "rainFrames": 516000,
+    "takes": [
+      {
+        "wet": false,
+        "pair": 0,
+        "hit": [
+          "contact",
+          "rail"
+        ],
+        "miss": [
+          "rail"
+        ],
+        "onsetSample": 289,
+        "peakDelta": 0.009272
+      },
+      {
+        "wet": false,
+        "pair": 1,
+        "hit": [
+          "contact",
+          "rail"
+        ],
+        "miss": [
+          "rail"
+        ],
+        "onsetSample": 289,
+        "peakDelta": 0.009272
+      },
+      {
+        "wet": false,
+        "pair": 2,
+        "hit": [
+          "contact",
+          "rail"
+        ],
+        "miss": [
+          "rail"
+        ],
+        "onsetSample": 289,
+        "peakDelta": 0.009272
+      },
+      {
+        "wet": false,
+        "pair": 3,
+        "hit": [
+          "contact",
+          "rail"
+        ],
+        "miss": [
+          "rail"
+        ],
+        "onsetSample": 289,
+        "peakDelta": 0.009272
+      },
+      {
+        "wet": false,
+        "pair": 4,
+        "hit": [
+          "contact",
+          "rail"
+        ],
+        "miss": [
+          "rail"
+        ],
+        "onsetSample": 289,
+        "peakDelta": 0.009272
+      },
+      {
+        "wet": false,
+        "pair": 5,
+        "hit": [
+          "contact",
+          "rail"
+        ],
+        "miss": [
+          "rail"
+        ],
+        "onsetSample": 289,
+        "peakDelta": 0.009272
+      },
+      {
+        "wet": false,
+        "pair": 6,
+        "hit": [
+          "contact",
+          "rail"
+        ],
+        "miss": [
+          "rail"
+        ],
+        "onsetSample": 289,
+        "peakDelta": 0.009272
+      },
+      {
+        "wet": false,
+        "pair": 7,
+        "hit": [
+          "contact",
+          "rail"
+        ],
+        "miss": [
+          "rail"
+        ],
+        "onsetSample": 289,
+        "peakDelta": 0.009272
+      },
+      {
+        "wet": false,
+        "pair": 8,
+        "hit": [
+          "contact",
+          "rail"
+        ],
+        "miss": [
+          "rail"
+        ],
+        "onsetSample": 289,
+        "peakDelta": 0.009272
+      },
+      {
+        "wet": false,
+        "pair": 9,
+        "hit": [
+          "contact",
+          "rail"
+        ],
+        "miss": [
+          "rail"
+        ],
+        "onsetSample": 289,
+        "peakDelta": 0.009272
+      },
+      {
+        "wet": true,
+        "pair": 0,
+        "hit": [
+          "contact",
+          "rail"
+        ],
+        "miss": [
+          "rail"
+        ],
+        "onsetSample": 289,
+        "peakDelta": 0.009272
+      },
+      {
+        "wet": true,
+        "pair": 1,
+        "hit": [
+          "contact",
+          "rail"
+        ],
+        "miss": [
+          "rail"
+        ],
+        "onsetSample": 289,
+        "peakDelta": 0.009271
+      },
+      {
+        "wet": true,
+        "pair": 2,
+        "hit": [
+          "contact",
+          "rail"
+        ],
+        "miss": [
+          "rail"
+        ],
+        "onsetSample": 289,
+        "peakDelta": 0.009271
+      },
+      {
+        "wet": true,
+        "pair": 3,
+        "hit": [
+          "contact",
+          "rail"
+        ],
+        "miss": [
+          "rail"
+        ],
+        "onsetSample": 289,
+        "peakDelta": 0.009272
+      },
+      {
+        "wet": true,
+        "pair": 4,
+        "hit": [
+          "contact",
+          "rail"
+        ],
+        "miss": [
+          "rail"
+        ],
+        "onsetSample": 289,
+        "peakDelta": 0.00927
+      },
+      {
+        "wet": true,
+        "pair": 5,
+        "hit": [
+          "contact",
+          "rail"
+        ],
+        "miss": [
+          "rail"
+        ],
+        "onsetSample": 289,
+        "peakDelta": 0.009272
+      },
+      {
+        "wet": true,
+        "pair": 6,
+        "hit": [
+          "contact",
+          "rail"
+        ],
+        "miss": [
+          "rail"
+        ],
+        "onsetSample": 289,
+        "peakDelta": 0.009271
+      },
+      {
+        "wet": true,
+        "pair": 7,
+        "hit": [
+          "contact",
+          "rail"
+        ],
+        "miss": [
+          "rail"
+        ],
+        "onsetSample": 289,
+        "peakDelta": 0.009272
+      },
+      {
+        "wet": true,
+        "pair": 8,
+        "hit": [
+          "contact",
+          "rail"
+        ],
+        "miss": [
+          "rail"
+        ],
+        "onsetSample": 289,
+        "peakDelta": 0.009272
+      },
+      {
+        "wet": true,
+        "pair": 9,
+        "hit": [
+          "contact",
+          "rail"
+        ],
+        "miss": [
+          "rail"
+        ],
+        "onsetSample": 289,
+        "peakDelta": 0.009272
+      }
+    ]
+  }
+}

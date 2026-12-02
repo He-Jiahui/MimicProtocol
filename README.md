@@ -1,7 +1,7 @@
 # MIMIC PROTOCOL: WebGPU web demo
 
 Working title. A playable slice of the design in [docs/designs](docs/designs/README.md): a guided
-Training Annex, a Command Hub you walk through, and one raid on a dense 500 m procedural night district. Search, fight, extract.
+Training Annex, a Command Hub you walk through, and a Deployment Lift into Spindle Ward. Follow the nine-task Chapter 1 investigation, or choose free exploration after the ward survey. The carrier you choose changes the supply run and roof access. Chapter progress is saved as you go; it awards no numeric growth.
 
 The development server runs ES modules and WebGPU. It bundles the Recast navigation adapter and its district bake worker from local dependencies at startup.
 
@@ -68,7 +68,7 @@ may still revalidate unchanged files.
 
 Aim at a flying body itself; its shadow marks the street below it. The altitude tag is metres above that street. The number beside the shoulder sight is the gun’s elevation.
 
-On touchscreens, drag the left stick to move. The right stick moves the top-down reticle or turns and pitches the shoulder camera. Release it to keep the aim, then tap or hold **Fire**. The skill slots show cooldowns and medkit stock.
+On touchscreens, drag the left stick to move. The right stick moves the top-down reticle or turns and pitches the shoulder camera. Release it to keep the aim, then tap or hold **Fire**. Tap the center of the right stick without dragging to recenter the shoulder view. The skill slots show cooldowns and medkit stock.
 When a search or extraction prompt appears, hold the prompt itself until the bar fills. Open the menu (☰) to change camera, view the map
 or bag, or pause. Menus scroll in either orientation.
 
@@ -81,6 +81,8 @@ blocked, move to a clear spot. Parking lasts only for this raid.
 | --- | --- |
 | WASD | Move |
 | Mouse or arrow keys | Move the plan reticle; look left/right and up/down over the shoulder |
+| Home / press the gamepad right stick | Recenter the shoulder camera behind the operator (or vehicle) |
+| Middle mouse (hold, when pointer lock is unavailable) | Reposition the mouse for another shoulder turn |
 | Standard gamepad right stick / right trigger | Aim / fire |
 | Left mouse | M1 normal attack |
 | Right mouse | M2 small skill |

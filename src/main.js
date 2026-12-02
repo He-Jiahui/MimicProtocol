@@ -28,12 +28,14 @@ import { gearStats, starterItem } from './sim/loot.js';
 import { SLOTS, CLASS_IDS } from './sim/data.js';
 import { opsForRaid } from './sim/contracts.js';
 import { newProfile, loadProfile, saveProfile, applyRaidResult, syncHubTutorial, hubReady, liftOpen, activePack, deployedDrone, deployment, PROFILE_KEY, raidLoadout, commitDeparture, lenderFor, settleAbandoned } from './sim/profile.js';
-import { mainlineFor, advanceMainline, teachStage, noteRecognized, noteMet, acknowledgeMainline } from './sim/mainline-track.js';
+import { CHAPTER_WARD, CHAPTER_SEED, chapterMode, recordChapter } from './sim/chapter-track.js';
+import { makeChapter } from './sim/chapter.js';
+import { advanceMainline, teachStage, noteRecognized, noteMet, acknowledgeMainline } from './sim/mainline-track.js';
 import { clampElevation } from './sim/gun.js';
 import { closeStall } from './sim/clerk.js';
 import { liftLabel } from './ui/loadout.js';
 import { escapeAction } from './ui/escape.js';
-import { isPlayState, leaveLabel, leaveAction } from './ui/play-states.js';
+import { isPlayState, leaveLabel, leaveAction, settleCoveredFeedback } from './ui/play-states.js';
 import { ambientLevel } from './ui/ambient-level.js';
 import { askOnce } from './ui/confirm.js';
 import { closeLayoutDetail, installLayoutKeys, stepSurface } from './ui/layout-focus.js';
@@ -205,7 +207,7 @@ const game = {
     if (how === 'leaveRange') { this.leaveRange(); return; }
     // The Annex and the prologue go back to the title; the prologue's checkpoint stays saved (DESIGN 2.6).
     if (how === 'toTitle') { this.toTitle(); return; }
-    this.raid.finish('dead');
+    this.raid.finish(this.raid.chapter ? 'extracted' : 'dead');
     this.paused = false;
   },
   // The pause sheet is composed per mode (ui/hud-modes.js pause): Resume first, then the mode's
@@ -390,7 +392,9 @@ const game = {
     const seed = (params.has('seed') ? Number(params.get('seed')) : Date.now() ^ (serial * 7919)) >>> 0;
     // The districts named on the Deployment Lift; ?map= and ?far= name them for a test raid.
     const itinerary = cleanItinerary({ first: params.get('map') ?? p.itinerary.first, far: params.get('far') ?? p.itinerary.far });
-    const world = generateDistrict(seed, 0, { heightTest: params.has('heighttest'), itinerary });
+    const chapter = !params.has('mainline') && chapterMode(p) === 'mainline';
+    const world = chapter ? generateDistrict(CHAPTER_SEED, 0, CHAPTER_WARD)
+      : generateDistrict(seed, 0, { heightTest: params.has('heighttest'), itinerary });
     const deployId = `d${seed.toString(36)}-${p.seq}`;
     const classId = CLASS_IDS.includes(params.get('class')) ? params.get('class') : p.classId;
     // The class tree leaves as a snapshot of the validated allocation (doc 64, Package 7).
@@ -398,12 +402,13 @@ const game = {
     // Deploying answers an older save's one-time mainline notice (commitDeparture saves it).
     acknowledgeMainline(p);
     const raid = new Raid({
-      world, seed, classId, tier: p.tier, gear: gearStats(p.equipped), tree: dep.tree, training: dep.training, mode: 'raid', ...raidLoadout(p),
+      world, seed, classId, tier: chapter ? 1 : p.tier, gear: gearStats(p.equipped), tree: dep.tree, training: dep.training, mode: chapter ? 'chapter' : 'raid', ...raidLoadout(p),
+      script: chapter ? makeChapter(p, (step, facts) => { recordChapter(p, step, facts); this.save(); }) : null,
       clockScale: Number(params.get('clock')) || 1, firstBossKill: p.stats.bossKills === 0, signature: dep.signature, warning: this.settings.warning,
       // Sector Intel, the lair's gate and the contracts held, as committed at the hub (doc 21). ?lair supplies Command power for testing.
-      firstDeployment: !(p.tutorial.districtBriefed ?? p.stats.raids > 0), ...opsForRaid(p),
-      // Mainline teaches the next beat; free exploration sends none. ?mainline=<beat> names one for a test raid.
-      mainline: params.get('mainline') || mainlineFor(p), ...(params.has('lair') ? { lair: true } : {}),
+      firstDeployment: false, ...opsForRaid(p),
+      // The retired event lessons remain individually accessible as test raids.
+      mainline: params.get('mainline'), ...(params.has('lair') ? { lair: true } : {}),
       // How far the lesson's teaching has thickened (?stage=0-2 for a test raid), and the event kinds Relay has noted.
       mainlineStage: params.has('stage') ? Number(params.get('stage')) : teachStage(p), met: p.mainline.met,
       deployId, lender: lenderFor(p, localStorage, deployId), ...(params.has('clerk') ? { clerk: true } : {}),
@@ -413,8 +418,8 @@ const game = {
     if (params.has('storey')) jumpStorey(raid, Number(params.get('storey')));
     if (params.has('god')) raid.noLethal = true;
     // Both legs as drawn, for the Threat Console's record.
-    raid.itineraryRecord = districtPlan(seed, itinerary).map((leg) => leg.preset);
-    try { commitDeparture(p, localStorage, { deployId, classId, route: raid.itineraryRecord, at: Date.now() }); } catch {
+    raid.itineraryRecord = chapter ? ['city'] : districtPlan(seed, itinerary).map((leg) => leg.preset);
+    try { commitDeparture(p, localStorage, { deployId, classId, tier: raid.tier, route: raid.itineraryRecord, at: Date.now() }); } catch {
       this.openHub();
       this.liftTab = 'summary';
       showStation(this, 'elevator', 'Could not save departure. Your loadout is still at the hub.');
@@ -550,6 +555,7 @@ const game = {
       ev.length = 0;
     }
     if (frozen) scene.cam.shake=0;
+    settleCoveredFeedback(frozen, scene, this.hud);
     r.render(scene.build(raid, sim, frozen ? 0 : dt, aspect));
     this.hud.update(raid, scene, frozen ? 0 : dt, input);
     this.audio.setAmbient(0);
@@ -713,6 +719,7 @@ const game = {
         if (scene.cam.mode === 'shoulder') input.lockWanted = true;
       }
       // Cover may interrupt a retained contact picture; rebuild once without its score.
+      settleCoveredFeedback(frozen || !!raid.choice, scene, this.hud);
       if (this.cutscene.active || frozen) {
         if (frozen) scene.cam.shake=0;
         this.liveScores.clear(scene,this.audio);

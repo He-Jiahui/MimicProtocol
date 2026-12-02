@@ -1252,7 +1252,7 @@ html:not(.touchUI) #hud[data-mode="range"] .mission { width: 300px; }
 #rangeCard .temp small { display: block; margin-top: 2px; font-size: 12px; color: var(--dim); }
 #rangeTargets { position: absolute; top: 12px; right: 14px; width: 240px; padding: 9px 12px 10px; }
 #rangeTargets .frameTitle { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; }
-#rangeTargets .frameTitle span { font-family: var(--mono); letter-spacing: 0; color: var(--text); }
+#rangeTargets .frameTitle :is(.rosterLabel, .rosterCount) { font-family: var(--mono); letter-spacing: 0; color: var(--text); }
 #rangeTargets .plates { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin: 6px 0; }
 #rangeTargets .plates i { height: 16px; border: 1px solid var(--edge-hi); background: linear-gradient(90deg, var(--red) var(--hp), transparent var(--hp)); font: 700 12px/14px var(--mono); font-style: normal; text-align: center; color: var(--faint); }
 #rangeTargets .plates i.down { background: none; border-style: dashed; }
@@ -1432,6 +1432,9 @@ html:not(.touchUI) #hud:has(#itemRow .accGrid) #relay { bottom: 244px; }
 @media (max-width:600px){#choiceCards {flex-direction:row;gap:4px;}#choiceCards .card {flex:1 1 115px;min-height:0;} .accGrid {font-size:10px;} }
 
 #promptArt:empty { display: none; }
+/* The chapter has no curfew, XP award or third Matron phase. */
+#hud[data-chapter] :is(#clockRow, #xpRow, #scanMarkHint), #bossBar.unfinished #bossHp b:last-child { display: none; }
+
 /* A deployment offer: the commands share one rail. The brief and the itemized result each
    open deliberately; reading either never gates Begin or Return to Hub. */
 .title[data-ui-mode] { min-height: 100%; height: auto; align-items: start; justify-content: center; text-align: start;
@@ -1842,5 +1845,26 @@ body:has(#hud:not(.hidden)):not(:has(.modal:not(.hidden), dialog[open])) #fps[da
 @media (orientation: landscape) and (min-width: 550px) and (max-height: 350px) {
   .touchUI #hud[data-mode] #prompt:has(#fieldPrice:not([hidden])) {
     inset: 0 auto auto 0; transform: none; max-width: 65%; font-size: 12px; line-height: 1.1;
+  }
+}
+
+.bossAction, .rosterCount { display: none; }
+#hud[data-chapter]:has(#bossBar:not(.hidden)) .mission { display: none; }
+.touchUI #hud[data-mode] #rangeTargets .rosterLabel,
+.touchUI #hud[data-mode] #rangeTargets .rosterTitle { display: none; }
+.touchUI #hud[data-mode] #rangeTargets .rosterCount { display: inline; letter-spacing: 0; }
+.touchUI #hud[data-mode] #rangeTargets .plates { gap: 2px; }
+.touchUI #hud[data-mode] #bossName .bossIdentity,
+.touchUI #hud[data-mode] .bossAdvice { display: none; }
+.touchUI #hud[data-mode] .bossAction { display: inline; }
+.touchUI #hud[data-mode] #bossHint:not(:has(.bossAction:not(:empty))) { display: none; }
+@media (max-width: 360px), (max-height: 350px) {
+  .touchUI #hud[data-chapter] #routeChip[data-chapter-route]:not(.blocked):has(#routeClocks:empty) { display: none; } /* Same destination is traced on the minimap; full distance and details remain in Map. */
+  .touchUI #hud[data-mode] #lessonCard:has([data-field-task]) { padding: .12em .28em; }
+  .touchUI #hud[data-mode] #lessonCard [data-field-task] { font: 600 12px/1.15 var(--sans); letter-spacing: 0; margin: 0; }
+}
+@media (orientation: landscape) and (min-width: 550px) and (max-height: 350px) {
+  .touchUI #hud[data-chapter] .raidHeader:not(:has(#bossBar:not(.hidden))) {
+    grid-template-columns: minmax(0, 40%) minmax(0, 1fr) var(--field-target) var(--radar-span);
   }
 }

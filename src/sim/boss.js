@@ -6,7 +6,7 @@ import { BROOD, broodCast, castRush, spitFan, clearLoom, tickBrood } from './bro
 import { atShelter, shelterPursuit } from './shelter.js';
 import { ENCOUNTERS } from './encounters.js';
 import { dist, angleDiff, clamp, lerp } from '../core/math.js';
-import { SIGNATURE, AUTO_CAP } from './data.js';
+import { SIGNATURE, AUTO_CAP, ENEMIES } from './data.js';
 import { rollGear, rollSignature, rollSellable, floorGrade } from './loot.js';
 import { message } from '../i18n/index.js';
 
@@ -51,6 +51,10 @@ export function startBoss(raid, encounterId = 'works', site = null) {
   };
   raid.bossArena = { x: A.x, z: A.z, r: A.r, hx: A.hx, hz: A.hz, y: A.y, landings: A.landings || [], gate: A.gate || null, railY: A.railY || 8, sealed: false };
   raid.boss.sacs = [];
+  if (raid.mode === 'chapter' && encounterId === 'works') {
+    raid.boss.unfinished = true;
+    e.hp = e.maxHp = Math.round(ENEMIES.matron.hp * 0.6);
+  }
   if (encounter.roof) {
     // No web, no sacs, no rail to swing from: the roof fight is the shared frame and its own moves.
     raid.banner(encounter.name.toUpperCase(), encounter.title, '#ff9230');
@@ -61,7 +65,7 @@ export function startBoss(raid, encounterId = 'works', site = null) {
   }
   if (!raid.bossArena.landings.length) raid.bossArena.landings = Array.from({ length: 8 }, (_, k) => arenaSpot(A, k * Math.PI / 4, 0.66)).filter((q) => raid.world.circleFree(q.x, q.z, 1.2));
   laySacs(raid, raid.boss, SACS);
-  raid.banner('MATRON OF HOLLOWS', 'Brood mother of the Reliquary Quarter', '#ff4d9a');
+  raid.banner('MATRON OF HOLLOWS', raid.boss.unfinished ? 'Unfinished' : 'Brood mother of the Reliquary Quarter', '#ff4d9a');
   raid.relay('Relay: Progenitor signature. You can still walk away until it nests.');
   soundAtRelease(raid,'matron.intro',e,e,'boss');
   raid.emit({ t: 'shake', amount: 0.5 });
@@ -335,7 +339,7 @@ export function updateBoss(raid, dt) {
   B.poise = Math.max(0, B.poise - e.maxHp * 0.004 * dt);
   const f = e.hp / e.maxHp;
   if (B.phase === 1 && f <= BOSS_NOTCHES[0]) { toPhase(raid, B, 2); return; }
-  if (B.phase === 2 && f <= BOSS_NOTCHES[1]) { toPhase(raid, B, 3); return; }
+  if (B.phase === 2 && !B.unfinished && f <= BOSS_NOTCHES[1]) { toPhase(raid, B, 3); return; }
 
   tickPortal(raid, B, dt);
   if (B.roof) { roofTick(raid, B, dt); return; }

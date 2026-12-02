@@ -1,0 +1,58 @@
+{
+  "viewport": [
+    390,
+    844
+  ],
+  "evidence": "E2: headless Chrome, emulated touch, production panels in isolation",
+  "wager": {
+    "credits": 60,
+    "ids": [
+      "reveal"
+    ],
+    "x": 195,
+    "y": 444,
+    "fits": true,
+    "hit": true,
+    "focus": true,
+    "text": "1\n?\nFace down\nWager\nPrototype 8% · Enhanced 32% · double back 20% · nothing 25% · ambush 15%",
+    "timings": [
+      {
+        "delay": 0,
+        "duration": 160
+      },
+      {
+        "delay": 0,
+        "duration": 200
+      }
+    ]
+  },
+  "afterTap": {
+    "credits": 60,
+    "outcome": "nothing",
+    "misses": 1,
+    "resolved": 1,
+    "hidden": true
+  },
+  "barracks": [
+    {
+      "id": "blade",
+      "label": "Base kit",
+      "retiredButtons": 0,
+      "firstBranchButtons": 5,
+      "labelFits": true,
+      "enter": [
+        160
+      ]
+    },
+    {
+      "id": "summoner",
+      "label": "Base kit",
+      "retiredButtons": 0,
+      "firstBranchButtons": 2,
+      "labelFits": true,
+      "enter": [
+        160
+      ]
+    }
+  ]
+}

@@ -4,6 +4,9 @@
 // from simulation and profile state, so tests can read them without a page.
 import { CLASSES, ENEMIES, tierNumeral } from '../sim/data.js';
 import { MAINLINE_TOTAL, deployMode, currentBeat } from '../sim/mainline-track.js';
+import { BEATS, chapterMode, chapterStep } from '../sim/chapter-track.js';
+import { bossTactic } from './boss-readout.js';
+import { chapterCard, chapterField } from './chapter-card.js';
 import { mainlineObjective } from '../sim/mainline.js';
 import { EVENT } from '../sim/events.js';
 import { liftOpen } from '../sim/profile.js';
@@ -27,6 +30,7 @@ export function stepsHTML(labels, at) {
 // lesson disclosure (in particular, the full teaching stage never advertises the second device).
 const canSuggestSecond = m => m.S.mention && !!m.rec;
 export function fieldLessonHTML(raid) {
+  if (raid.chapter) return chapterField(raid.chapter);
   const m = raid.mainline;
   let cue;
   if (raid.approach) cue = t(raid.approach.step === 'contact' ? K.stepScan : K.stepHack);
@@ -47,7 +51,8 @@ export function fieldLessonHTML(raid) {
 }
 
 // Pause owns the complete lesson, its known steps and its payoff.
-export function lessonCardHTML(raid) {
+export function lessonCardHTML(raid, touch = false) {
+  if (raid.chapter) return chapterField(raid.chapter);
   const held = `<div class="held">${t('Other events, field jobs and burst calls wait until this lesson is done.')}</div>`;
   if (raid.approach) {
     const title = t('MAINLINE {n}/{total}', { n: 1, total: MAINLINE_TOTAL });
@@ -111,7 +116,7 @@ export function rangeTargetsHTML(session) {
   const alive = list.filter((e) => !e.dead).length;
   const plates = list.map((e) => e.dead ? '<i class="down" aria-hidden="true">✕</i>'
     : `<i style="--hp:${Math.round(100 * Math.max(0, e.hp) / Math.max(1, e.maxHp))}%" aria-hidden="true"></i>`).join('');
-  return `<div class="frameTitle">${upper('Targets')}<span>${t(K.rangeStanding, { alive, total: list.length })}</span></div><div class="plates">${plates}</div>
+  return `<div class="frameTitle"><span class="rosterTitle">${upper('Targets')}</span><span class="rosterLabel">${t(K.rangeStanding, { alive, total: list.length })}</span><span class="rosterCount" role="img" aria-label="${t('Targets')}: ${t(K.rangeStanding, {alive,total:list.length})}">${alive}/${list.length}</span></div><div class="plates">${plates}</div>
     <div class="rt">${t(session?.setup.refresh === 'auto' ? 'Refresh on clear' : 'Manual refresh')}</div>`;
 }
 // The bar of range controls: retry the same setup, or change it. Leaving lives on the pause sheet.
@@ -121,13 +126,13 @@ export function rangeBarHTML(touch = false) {
 
 // The hall's deployment strip: what the lift sends next, at which tier, and whether it is open.
 export function deployStripHTML(p) {
-  const mode = deployMode(p), cur = currentBeat(p);
+  const mode = chapterMode(p), n = chapterStep(p);
   const what = mode === 'explore' ? t('FREE EXPLORATION')
-    : `${t('MAINLINE {n}/{total}', { n: cur.n, total: MAINLINE_TOTAL })} · ${t(mode === 'first' ? 'First deployment' : cur.beat.name)}`;
+    : `${t('MAINLINE {n}/{total}', { n, total: BEATS.length })} · ${t(BEATS[n - 1].title)}`;
   const open = liftOpen(p);
   // The plate beside it says where to go next; the strip only states the lift, with a glyph.
   const lift = `<span class="lift" data-open="${open}"><b aria-hidden="true">${open ? '▲' : '✕'}</b>${t(open ? K.liftOpen : K.liftShut)}</span>`;
-  return `<span class="dsLabel">${t(K.nextDeployment)}</span><b class="dsWhat">${what}</b><span class="dsTier">${t('TIER {tier}', { tier: tierNumeral(p.tier) })}</span>${lift}`;
+  return `<span class="dsLabel">${t(K.nextDeployment)}</span><b class="dsWhat">${what}</b><span class="dsTier">${t('TIER {tier}', { tier: tierNumeral(mode === 'explore' ? p.tier : 1) })}</span>${lift}`;
 }
 
 // Keep the live phase/counterplay cue compact. Pause owns the complete instruction.
@@ -143,18 +148,20 @@ export function bossCue(boss) {
 // What each mode's pause sheet says first, under Resume: the lesson, the run, the range setup or
 // the training step or the prologue's task, so the choice to stay or leave is made with the stakes in view.
 export function pauseBriefHTML(layout, raid, touch = false) {
-  const brief = modeBrief(layout, raid, touch);
-  if (!brief || layout.id === 'prologue') return brief;
+  let brief = modeBrief(layout, raid, touch);
+  const boss = raid?.boss;
+  if (boss?.active && !boss.e.dead) brief += `<p><b>${t(ENEMIES[boss.e.kind].name)} · ${t('PHASE {phase}', {phase: boss.phase})}</b><br>${bossTactic(boss).full}</p>`;
+  if (!brief || raid.chapter || layout.id === 'prologue') return brief;
   const p = raid.player;
   const ledger = layout.show.includes('xpRow')
     ? `<p>${t('Level {level} · {xp}/{need} XP', { level: p.level, xp: p.xp, need: raid.xpNeed(p.level) })}${layout.show.includes('credits') ? ` · ${t('{credits} Credits', { credits: p.credits })}` : ''}</p>` : '';
   const links = layout.show.includes('links') && raid.links > 0
     ? `<p>${t('{count} RESONANCE LINK{plural} OPEN', { count: raid.links, plural: raid.links > 1 ? 'S' : '' })}</p>` : '';
-  const boss = bossCue(raid.boss);
-  return `${brief}${boss ? `<p><b>${boss.name} · ${boss.phase}</b> ${boss.detail}</p>` : ''}${ledger}${links}${touch ? '' : `<small>${t(layout.hint)}</small>`}`;
+  return `${brief}${ledger}${links}${touch ? '' : `<small>${t(layout.hint)}</small>`}`;
 }
 function modeBrief(layout, raid, touch) {
   if (!layout || !raid) return '';
+  if (raid.chapter) return chapterCard(raid.chapter).html;
   switch (layout.pause.brief) {
     case 'lesson': return lessonCardHTML(raid);
     case 'run': return `<b>${t('FREE EXPLORATION')}</b><p>${t(K.exploreBrief, { value: raid.carryValue() })}</p>`;

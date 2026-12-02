@@ -1,0 +1,17 @@
+
+> mimic-protocol-demo@0.1.0 build
+> node tools/build-pages.mjs
+
+▲ [WARNING] Duplicate key "Titan" in object literal [duplicate-object-key]
+
+    src/i18n/zh-CN.js:1172:2:
+      1172 │   'Titan': '泰坦',
+           ╵   ~~~~~~~
+
+  The original key "Titan" is here:
+
+    src/i18n/zh-CN.js:784:2:
+      784 │   'Titan': '泰坦',
+          ╵   ~~~~~~~
+
+Built dist/index.html (30480 bytes), JS, CSS and 151 assets.

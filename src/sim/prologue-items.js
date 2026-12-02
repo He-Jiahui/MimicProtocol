@@ -11,7 +11,16 @@ const contents = [
   { uid: 'prologue-medkit', label: message('Medkit'), kind: 'med' },
   { uid: 'prologue-blackbox', label: message('Black Box (quest item)'), kind: 'loot' },
 ];
+const prologueMedkit = () => ({ uid: 'prologue-medkit', kind: 'med', name: 'Medkit', quality: 'prologue', noDrop: true });
 const questLoot = (uid, key, name) => ({ uid, kind: 'loot', key, name, value: 0, noDrop: true });
+
+// Ready an existing spare before issuing a replacement. A free pocket works
+// even when the pack grid is full.
+export function ensureFirstAidKit(raid) {
+  if (raid.player.medkits) return;
+  raid.reweigh();
+  if (!raid.player.medkits) raid.stowMedkit(prologueMedkit());
+}
 
 export function prologueHordeDrop(index) {
   return index === 0 ? { uid: 'prologue-horde-medkit', kind: 'med', quality: 'standard', name: 'Medkit' }
@@ -29,7 +38,7 @@ export function grantPrologueCase(raid, { silent = false } = {}) {
   for (const { uid, kind, label } of missing) {
     if (raid.findCargo(uid)) continue;
     if (kind === 'loot') cargo.push(questLoot(uid, uid, label.source));
-    if (kind === 'med') kit = { uid, kind, name: label.source, quality: 'prologue', noDrop: true };
+    if (kind === 'med') kit = prologueMedkit();
   }
   const { plan, moves } = planFit(p.pack, p.inv, cargo);
   if ((kit && pocket < 0) || plan.some(entry => !entry.at)) return false;

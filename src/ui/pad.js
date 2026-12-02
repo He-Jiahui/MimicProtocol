@@ -7,7 +7,7 @@ import { neighbor, visibleControls } from './layout-focus.js';
 // drone lift, the hall's station panels and the Deployment Lift up to DEPLOY, the debrief and
 // the title. Nothing here invents a second UI: the pad moves the same DOM focus the keyboard
 // does and activates the focused control the way Enter or a click would.
-export const PAD = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, BACK: 8, START: 9, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 };
+export const PAD = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, BACK: 8, START: 9, R3: 11, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 };
 
 // In play, held buttons stand for the keys they replace. The right stick (aim), RT (fire) and
 // LT (small skill) are read directly by Input.build; the left stick moves.
@@ -20,6 +20,7 @@ export const PAD_PLAY = new Map([
   [PAD.BACK, 'KeyM'],     // sector map
   [PAD.DOWN, 'Tab'],      // bag
   [PAD.UP, 'KeyV'],       // camera
+  [PAD.R3, 'Home'],       // restore the shoulder view behind the operator
   [PAD.B, 'Escape'],      // back one layer; with nothing open it pauses
 ]);
 // At the Margin Clerk's live counter the pad uses the counter's own keys.
@@ -64,7 +65,6 @@ export function focusStep(list, current, delta) {
 }
 
 export const focusables = visibleControls;
-
 export function containModalTab(event, sheet) {
   if (event.code !== 'Tab' || event.defaultPrevented) return;
   const controls = focusables(sheet), current = document.activeElement;

@@ -83,14 +83,15 @@ export class PracticeSession {
     const p=raid.player, pool=ITEM_IDS.filter(id=>legal(p,id)), start=this.chestPage++*3;
     const cards=Object.fromEntries([0,1,2].map(i=>{const id=pool[(start+i)%pool.length];return [id,ITEMS[id]];}));
     for(const k of p.ready) cards[k]={...UNIONS[k],tag:'Link'};
-    cards.pair={name:'Prepare a pair',desc:'Raise both halves to at least level 4. Leaves them unlinked.'};
+    const pairs = Object.fromEntries(Object.entries(UNIONS).filter(([k, u]) => !ready(p, k)
+      && [u.weapon, u.armor].every(h => legal(p, h) && !linked(p, h))));
+    if (Object.keys(pairs).length) cards.pair={name:'Prepare a pair',desc:'Raise both halves to at least level 4. Leaves them unlinked.'};
     cards.reset={name:'Reset practice accessories',desc:'Clear session accessories and links.'};
     const show=(options,pick)=>raid.offerChoice('Practice chest · session only',Object.keys(options),id=>{pick(id);this.save(raid);},options);
     show(cards,id=>{
       // The first card receives focus: an immediate second activation must preserve the loadout.
       if(id==='reset')return show({keep:{name:'Keep everything'},confirm:{name:'Confirm reset'}},key=>{if(key==='confirm')for(const slug of Object.keys(p.items))raid.removeItem(slug);});
       if(id==='pair'){
-        const pairs=Object.fromEntries(Object.entries(UNIONS).filter(([,u])=>[u.weapon,u.armor].every(h=>legal(p,h)&&!linked(p,h))));
         pairs.keep={name:'Keep everything',desc:'Reset practice accessories in the chest to make room.'};
         return show(pairs,k=>{if(k==='keep')return;for(const h of [UNIONS[k].weapon,UNIONS[k].armor])if(!(p.items[h]>=4))raid.giveItem(h,true,4-(p.items[h]||0));});
       }

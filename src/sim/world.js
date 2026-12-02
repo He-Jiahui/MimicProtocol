@@ -654,7 +654,7 @@ function pickLot(w, net, used, filter, cost) {
   return best;
 }
 
-function placeLandmarks(w, net, rng) {
+function placeLandmarks(w, net, rng, chapter = false) {
   const used = new Set();
   const d2 = (x, z, tx, tz) => (x - tx) ** 2 + (z - tz) ** 2;
   // Insertion: a Shelter plaza right on the forced avenue crossing.
@@ -750,13 +750,16 @@ function placeLandmarks(w, net, rng) {
     if (!lot) break;
     nests.push(lot);
     reserve(w, lot.x, lot.z, 19);
-    addPoi(w, 'nest', lot.x, lot.z, { r: 14 });
+    const nest = addPoi(w, 'nest', lot.x, lot.z, { r: 14 });
+    if (chapter) nest.lobes = []; // Its silhouette and light must change when the brood is destroyed.
     for (let q = 0; q < 10; q++) {
       const a = rng.float() * 6.283, d = rng.range(0, 5), s = rng.range(0.9, 2.0);
-      ball(w, lot.x + Math.cos(a) * d, s * 0.6, lot.z + Math.sin(a) * d, s, MAT.ORGANIC, [0.55, 0.06, 0.32], 1.4, rng.float(), 0.8);
+      const x = lot.x + Math.cos(a) * d, z = lot.z + Math.sin(a) * d, phase = rng.float();
+      if (chapter) nest.lobes.push({ x, z, s });
+      else ball(w, x, s * 0.6, z, s, MAT.ORGANIC, [0.55, 0.06, 0.32], 1.4, phase, 0.8);
     }
     w.fillRect(lot.x - 2, lot.z - 2, lot.x + 2, lot.z + 2, 1);
-    light(w, lot.x, 3, lot.z, [1.0, 0.1, 0.55], 26, 2.2);
+    if (!chapter) light(w, lot.x, 3, lot.z, [1.0, 0.1, 0.55], 26, 2.2);
   }
 }
 
@@ -1748,7 +1751,7 @@ export function generateWorld(seed, opts = {}) {
   for (let i = 0; i < w.n * w.n; i++) w.style[i] = styleFor((i % w.n) * 100 + 50, ((i / w.n) | 0) * 100 + 50, net.canalX);
   // The sector map stays as surveyed; what a deployed district looks like follows its preset.
   if (w.pocket) w.look = Uint8Array.from(w.style, (st) => parcelStyle(w.preset, st));
-  placeLandmarks(w, net, rng.fork('landmarks'));
+  placeLandmarks(w, net, rng.fork('landmarks'), opts.chapter);
   // Debug switch (?heighttest): a yard of terraces, stairs, drops and a pit beside the Shelter.
   if (opts.heightTest) { reserve(w, w.shelterX + 42, INSERT_Z + 22, 19); w.heightTest = heightTestYard(w, w.shelterX + 28, INSERT_Z + 10); }
   // Authored interiors choose unused lots after the exits and lair have reserved theirs.

@@ -1,6 +1,7 @@
 // The Quartermaster's COUNTER sells into the stash; the Armory fits bags and drones; the
 // Deployment Lift holds every deployment step (route, loadout, missions, summary) and reads the
 // same departure preview as its walk-on prompt.
+import { chapterMode } from '../sim/chapter-track.js';
 import { CLASSES, CARRY_FREE_KG, DRONES, PACKS, RARITY, packAllowed, packCells, tierNumeral } from '../sim/data.js';
 import { MEDS, ISSUED_MEDS } from '../sim/meds.js';
 import { gearStats, issuePack } from '../sim/loot.js';
@@ -34,8 +35,9 @@ export function itineraryLabel(p) {
 }
 export function liftLabel(p) {
   const { pack, ready, cap, drone } = loadoutSummary(p);
+  const story = chapterMode(p) === 'mainline';
   const label = t('{sector} · Tier {tier} · {pack} · Medkits {ready}/{cap} · Drone: {drone}', {
-    sector: itineraryLabel(p), tier: tierNumeral(p.tier), pack, ready, cap, drone,
+    sector: story ? t('Spindle Ward') : itineraryLabel(p), tier: tierNumeral(story ? 1 : p.tier), pack, ready, cap, drone,
   });
   return p.packNotice ? `${label} · ${t(p.packNotice)}` : label;
 }

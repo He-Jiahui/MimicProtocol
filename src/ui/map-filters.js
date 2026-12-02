@@ -16,10 +16,12 @@ export const markerVisible = (kind, hidden) => Object.hasOwn(types, group[kind] 
 
 // Following a site or marking a lesson never reveals the rest of its category.
 export function siteVisible(site, hidden, raid) {
+  if (raid.chapter && !['training', 'pin', 'tower', 'lift', 'scene', 'underground'].includes(site.kind)) return false;
   const objective = (site.key && site.key === raid.route?.target?.key) ||
     (site.kind === 'event' && raid.mainline?.step === 'lesson' && site.id === raid.mainline.lesson?.id) ||
     (site.kind === 'terminal' && (site.id === raid.approach?.terminal?.id || (!raid.extractUnlocked && site.id === raid.world.dispatch?.id)));
   return markerVisible(site.kind, hidden) || (objective && markerVisible('objective', hidden));
 }
-export const filterHTML = hidden => Object.entries(types).map(([key, label]) =>
+const wardFilters = new Set(['objective', 'pin', 'tower', 'lift', 'scene', 'underground', 'terrain', 'contacts', 'pickups']);
+export const filterHTML = (hidden, chapter = false) => Object.entries(types).filter(([key]) => !chapter || wardFilters.has(key)).map(([key, label]) =>
   `<label><input type="checkbox" value="${key}"${hidden.has(key) ? '' : ' checked'}>${t(label)}</label>`).join('');

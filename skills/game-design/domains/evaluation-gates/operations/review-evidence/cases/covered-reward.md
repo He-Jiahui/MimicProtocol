@@ -1,0 +1,8 @@
+# Test a newly covered picture and a completed assisted action
+
+X-CONTENT-FIX-1. The frozen tree passed 115 focused checks, including tests that a paused camera settles and a located siren earns no independent-discovery credit. Neither observation proves all readers use the right state. [Reviewer, raw observations, hashes, counterfactuals and grades](../../../../../practice/x-content-fix-1/review.md).
+
+* **Reward at contact.** Reproduce a fresh kill mark plus .22 trauma. Open a real reward and sample the first paint 8⅓ ms later; compare against play and Pause. Originally reward and play both gave rank 3, .13167 s, .20667 shake. Corrected: reward and Pause both returned 0/0/0; play still had all three values. The reward stayed actionable. A check restricted to the new rail clock would have missed the older camera and HUD channels.
+* **Assisted action.** Find a second siren after its grid hint. At the first valid activation, compare the progress strip, the objective, the next teaching-depth receipt and debrief. The strip formerly asked the operator to find the device again even while the objective acknowledged their use. It now advances to Traffic returns; the debrief never claims they located it unaided. Do not use the independence flag to decide whether an action has happened.
+
+**Rule to reuse:** inspect the final rendered decision after the event queue has run. For every newly distinct evidence state, cross it with each live reader; add a losing positive control (still playing or independently found) that must remain distinguishable. E2 covers these readers, not comfort or mastery.

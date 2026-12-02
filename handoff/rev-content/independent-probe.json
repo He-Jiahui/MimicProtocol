@@ -1,0 +1,277 @@
+{
+  "rank": [
+    {
+      "rank": 7,
+      "text": 10,
+      "grant": 25,
+      "life": 4,
+      "savedLoss": 0.5,
+      "early": 0,
+      "ready": 25
+    },
+    {
+      "rank": 8,
+      "text": 10.32,
+      "grant": 25.804820237218404,
+      "life": 4,
+      "savedLoss": 0,
+      "early": 0,
+      "ready": 25.804820237218404
+    }
+  ],
+  "wager": {
+    "decline": 400,
+    "records": [
+      {
+        "roll": 0.84,
+        "price": 40,
+        "ids": [
+          "reveal"
+        ],
+        "bad": true,
+        "last": "nothing",
+        "miss": 1
+      },
+      {
+        "roll": 0.91,
+        "price": 50,
+        "ids": [
+          "reveal"
+        ],
+        "bad": true,
+        "last": "ambush",
+        "miss": 2
+      },
+      {
+        "roll": 0.91,
+        "price": 63,
+        "ids": [
+          "reveal"
+        ],
+        "bad": true,
+        "last": "enhanced",
+        "miss": 0
+      }
+    ]
+  },
+  "med": [
+    {
+      "kind": "injured-spare",
+      "onRow": {
+        "hp": 64.24583333333524,
+        "kits": 1,
+        "hint": null
+      },
+      "next": "P-T4",
+      "kits": 1,
+      "healedAt": 19.999999999999954,
+      "boulderBeats": 1
+    },
+    {
+      "kind": "full-spare",
+      "onRow": {
+        "hp": 123,
+        "kits": 1,
+        "hint": null
+      },
+      "next": "P-T4",
+      "kits": 1,
+      "healedAt": 50.95833333333476,
+      "boulderBeats": 1
+    },
+    {
+      "kind": "no-kit",
+      "onRow": {
+        "hp": 18,
+        "kits": 1,
+        "hint": "Press 1 to use the medkit"
+      },
+      "next": "P-T4",
+      "kits": 0,
+      "healedAt": 15.979166666666847,
+      "boulderBeats": 1
+    }
+  ],
+  "roof": [
+    {
+      "supply": "well",
+      "carrier": "arcade",
+      "at": [
+        131.9,
+        152.75
+      ],
+      "offered": true,
+      "rode": true
+    },
+    {
+      "supply": "arcade",
+      "carrier": "well",
+      "at": [
+        131.9,
+        152.75
+      ],
+      "offered": false,
+      "rode": false
+    }
+  ],
+  "goldMark": {
+    "initial": 0.14,
+    "late": 0.010000000000000024,
+    "end": 0
+  },
+  "range": {
+    "low": [
+      [
+        8,
+        0
+      ],
+      [
+        8,
+        0
+      ],
+      [
+        8,
+        0
+      ],
+      [
+        8,
+        0
+      ],
+      [
+        8,
+        0
+      ],
+      [
+        8,
+        0
+      ]
+    ],
+    "high": [
+      [
+        40,
+        0.05
+      ]
+    ],
+    "passive": [
+      0,
+      0
+    ],
+    "drain": [
+      0,
+      0,
+      0
+    ],
+    "status": [
+      [
+        "R-RHYTHM",
+        "PASS"
+      ],
+      [
+        "R-RATE",
+        "PASS"
+      ],
+      [
+        "R-SIGNALS",
+        "PASS"
+      ],
+      [
+        "R-REST",
+        "PASS"
+      ],
+      [
+        "R-IMPORTANCE",
+        "PASS"
+      ],
+      [
+        "R-CHOICE",
+        "PASS"
+      ],
+      [
+        "R-MODELS",
+        "PASS"
+      ],
+      [
+        "R-HUMAN",
+        "WAIVED"
+      ]
+    ],
+    "shifted6": [
+      "R-RHYTHM"
+    ],
+    "shifted7": [
+      "R-RHYTHM"
+    ],
+    "shifted8": [
+      "R-RHYTHM"
+    ]
+  },
+  "layout": {
+    "settled": {
+      "rows": 36,
+      "min": 3.09,
+      "max": 19.68,
+      "overTarget": 0,
+      "overBand": 0,
+      "pairs": [],
+      "hits": [],
+      "outside": [],
+      "wide": [],
+      "bad": []
+    },
+    "stress": {
+      "rows": 21,
+      "min": 5.39,
+      "max": 24.48,
+      "overTarget": 6,
+      "overBand": 6,
+      "pairs": [],
+      "hits": [],
+      "outside": [],
+      "wide": [],
+      "bad": []
+    },
+    "extra": {
+      "rows": 18,
+      "min": 7.62,
+      "max": 19.51,
+      "overTarget": 0,
+      "overBand": 0,
+      "pairs": [],
+      "hits": [],
+      "outside": [],
+      "wide": [],
+      "bad": []
+    },
+    "expanded": {
+      "rows": 40,
+      "min": 7.6,
+      "max": 24.43,
+      "overTarget": 8,
+      "overBand": 7,
+      "pairs": [],
+      "hits": [],
+      "outside": [],
+      "wide": [],
+      "bad": []
+    },
+    "early": {
+      "rows": 30,
+      "min": 7.6,
+      "max": 41.5,
+      "overTarget": 12,
+      "overBand": 10,
+      "pairs": [
+        "boss:1280:720:1.5"
+      ],
+      "hits": [],
+      "outside": [],
+      "wide": [
+        "boss:844:390:1.5",
+        "boss:568:320:1",
+        "boss:568:320:1.5",
+        "boss:320:568:1.5"
+      ],
+      "bad": []
+    }
+  }
+}

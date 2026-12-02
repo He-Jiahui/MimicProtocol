@@ -15,6 +15,7 @@ export class TouchControls {
       el.setPointerCapture(e.pointerId);
       this.owners.set(el, e.pointerId);
       el.classList.add('held');
+      if (el.dataset.stick === 'aim') this.aimTap = true;
       if (el.dataset.stick) this.updateStick(el, e);
       if (el.dataset.action) {
         this.held.add(el.dataset.action);
@@ -42,11 +43,15 @@ export class TouchControls {
     v.y = len < 0.12 ? 0 : dy / Math.max(1, len);
     el.style.setProperty('--dx', `${v.x * radius}px`);
     el.style.setProperty('--dy', `${v.y * radius}px`);
-    if (el.dataset.stick === 'aim' && len >= 0.12) this.direction = { x: dx / len, y: dy / len, reach: Math.min(1, len) };
+    if (el.dataset.stick === 'aim' && len >= 0.12) {
+      this.aimTap = false;
+      this.direction = { x: dx / len, y: dy / len, reach: Math.min(1, len) };
+    }
   }
   release(el, cancelled) {
     const id = this.owners.get(el);
     this.owners.delete(el);
+    if (el.dataset.stick === 'aim' && this.aimTap && !cancelled) this.taps.add('recenter');
     if (el.hasPointerCapture(id)) el.releasePointerCapture(id);
     el.classList.remove('held');
     if (el.dataset.stick) {

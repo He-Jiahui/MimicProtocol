@@ -51,7 +51,7 @@ export function makeTutorial({ stage = 0, checkpoint = () => {} } = {}) {
     if (i !== S.stage) checkpoint(i);
     S.stage = i; S.t = 0; S.idle = 0; S.n = 0; S.sub = 0;
     const st = STAGES[i], A = raid.world.annexData;
-    raid.relay(st.line, 'annex', () => S.stage === i);
+    raid.relay(st.line, 'annex', () => S.stage === i && (i !== 4 || S.sub < 2));
     raid.sfx('contract');
     raid.markers = null;
     if (i === 0) raid.markers = A.waypoints.map((w) => ({ ...w, r: 2.2 }));
@@ -99,7 +99,7 @@ export function makeTutorial({ stage = 0, checkpoint = () => {} } = {}) {
       if (S.stage === 2) prog = S.sub === 0 ? message('{count}/5 dummies hit', { count: S.n }) : controlHint('Use right mouse (M2)', 'Tap Skill');
       if (S.stage === 3) prog = message('{count}/2 strikes avoided', { count: S.strikes });
       if (S.stage === 4) prog = S.sub === 0 ? message('{count}/24 rounds to a cell', { count: Math.floor(S.prog) })
-        : S.sub === 1 ? controlHint('Right mouse while Piercing Line cools', 'Tap Skill while it cools') : S.sub === 2 ? 'Repeat one cell shot' : controlHint('Press R', 'Tap Ultimate');
+        : S.sub === 1 ? controlHint('Right mouse while Piercing Line cools', 'Tap Skill while it cools') : S.sub === 2 ? message('Load and use another cell.') : S.barrageSeen ? 'Suppressive Barrage' : controlHint('Press R', 'Tap Ultimate');
       if (S.stage === 5) prog = S.scanContact ? 'Scan the remaining civilian in the east bay' : S.sub === 0 ? controlHint('Enter the east bay and press C to scan', 'Enter the east bay and tap Scan') : message('{count}/3 Mimics killed', { count: S.n });
       if (S.stage === 6) prog = 'Kill the elite';
       if (S.stage === 7) prog = controlHint('Press E in the green ring, then stay inside', 'Tap Use in the green ring, then stay inside');
@@ -109,7 +109,10 @@ export function makeTutorial({ stage = 0, checkpoint = () => {} } = {}) {
       const p = raid.player, A = raid.world.annexData;
       S.t += dt; S.idle += dt;
       // After 20 s idle on a step Relay repeats the hint (doc 16, section 2).
-      if (S.idle > 20) { S.idle = 0; raid.relay(STAGES[S.stage].line); }
+      if (S.idle > 20 && !(S.stage === 4 && S.sub >= 2)) {
+        S.idle = 0; const i = S.stage;
+        raid.relay(STAGES[i].line, 'annex', () => S.stage === i && (i !== 4 || S.sub < 2));
+      }
       switch (S.stage) {
         case 0: {
           if (raid.markers && raid.markers.length) {
@@ -153,9 +156,23 @@ export function makeTutorial({ stage = 0, checkpoint = () => {} } = {}) {
         case 4: {
           // A cooldown or an early Barrage is not evidence of a cell shot.
           S.prog = p.cellProg;
-          if (S.sub === 0 && p.cells > 0) { S.sub = 1; S.idle = 0; S.shots = p.cellShots; raid.relay(controlHint('Relay: Cell loaded. Fire Piercing Line, then right mouse again while it cools.', 'Relay: Cell loaded. Tap Skill, then tap it again while it cools.')); }
-          else if (S.sub === 1 && p.cellShots > S.shots) { S.sub = 2; S.idle = 0; S.shots = p.cellShots; }
-          else if (S.sub === 2 && p.cellShots > S.shots) { S.sub = 3; S.idle = 0; raid.relay(controlHint('Relay: That shot cost a cell, not a cooldown. Now press R.', 'Relay: That shot cost a cell, not a cooldown. Now tap Ultimate.')); }
+          if (S.sub === 0 && p.cells > 0) { S.sub = 1; S.idle = 0; S.shots = p.cellShots; raid.relay(controlHint('Relay: Cell loaded. Fire Piercing Line, then right mouse again while it cools.', 'Relay: Cell loaded. Tap Skill, then tap it again while it cools.'), 'annex', () => S.stage === 4 && S.sub === 1); }
+          else if (S.sub === 1 && p.cellShots > S.shots) {
+            S.sub = 2; S.idle = 0; S.shots = p.cellShots;
+            // This receipt is local to this Annex attempt, never account progression.
+            S.cellTrial = { available: p.cells > 0, hinted: false, action: null };
+          } else if (S.sub === 2) {
+            const trial = S.cellTrial;
+            const chargedBarrage = p.channel?.kind === 'barrage' && p.channel.cells > 0;
+            if (p.cells > 0 || chargedBarrage || p.cellShots > S.shots) trial.available = true;
+            if (p.cellShots > S.shots || chargedBarrage) {
+              trial.action = chargedBarrage ? 'barrage' : 'line'; S.sub = 3; S.idle = 0;
+              if (!chargedBarrage) raid.relay(controlHint('Relay: That shot cost a cell, not a cooldown. Now press R.', 'Relay: That shot cost a cell, not a cooldown. Now tap Ultimate.'), 'annex', () => S.stage === 4 && !S.barrageSeen);
+            } else if (S.idle > 20) {
+              trial.hinted = true; S.idle = 0;
+              raid.relay(STAGES[4].line, 'annex', () => S.stage === 4 && S.sub === 2);
+            }
+          }
           if (S.sub === 3 && p.channel?.kind === 'barrage') S.barrageSeen = true;
           if (S.sub === 3 && S.barrageSeen && !p.channel) begin(raid, 5);
           break;

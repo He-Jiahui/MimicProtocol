@@ -2437,7 +2437,7 @@ struct Post {
   a: vec4f,   // bloom, vignette, damage, time
   b: vec4f,   // exposure, aberration, heal, scan tint
   c: vec4f,   // focus distance (m), depth of field strength, sharpen, hit pulse
-  d: vec4f,   // ripple count, aspect, unused, unused
+  d: vec4f,   // ripple count, aspect, bloom threshold, horizontal recovery offset
   rip: array<vec4f, 4>,   // screen x, screen y, radius (screen heights), strength
   focusFx: vec4f, // impact UV, radial blur, distortion
   grade: vec4f, // blur, color, negative/lines, zoom
@@ -2450,7 +2450,7 @@ fn aces(x: vec3f) -> vec3f {
   return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), vec3f(0.0), vec3f(1.0));
 }
 @fragment fn fs(in: VOut) -> @location(0) vec4f {
-  var uv = (in.uv - P.focusFx.xy) / (1.0 + P.grade.w) + P.focusFx.xy + P.lens.xy;
+  var uv = (in.uv - P.focusFx.xy) / (1.0 + P.grade.w) + P.focusFx.xy + P.lens.xy + vec2f(P.d.w, 0.0);
   let ray = uv - P.focusFx.xy;
   uv += ray * sin(length(ray)*36.0) * exp(-length(ray)*5.0) * P.focusFx.w*.025;
   // Shock ripples: a ring of refraction spreading from an impact.

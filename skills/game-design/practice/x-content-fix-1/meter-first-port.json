@@ -1,0 +1,30 @@
+[
+  {
+    "w": 390,
+    "h": 844,
+    "mode": "explore",
+    "scale": "1.5",
+    "coverage": 22.81,
+    "meter": {
+      "id": "meterLive",
+      "left": 10,
+      "right": 118.6875,
+      "top": 393.109375,
+      "bottom": 450.890625
+    }
+  },
+  {
+    "w": 320,
+    "h": 568,
+    "mode": "explore",
+    "scale": "1.5",
+    "coverage": 23.34,
+    "meter": {
+      "id": "meterLive",
+      "left": 10,
+      "right": 97,
+      "top": 259,
+      "bottom": 309
+    }
+  }
+]
