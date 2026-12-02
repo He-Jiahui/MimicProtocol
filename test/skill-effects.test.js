@@ -310,13 +310,17 @@ test('field kits retain their measured footprints and casts and shields expire i
   q.input.aimZ = 107;
   q.cast('m2');
   const next = q.r.areas.at(-1);
+  q.r.rSpark.float = () => 0; // due east, across the old trap-to-trap line
   q.r.updateAreas(0.6); q.r.updateAreas(0.03);
   assert.deepEqual([trap.links, next.links], [[], []]);
-  const frame = q.frame(), wires = frame(2).filter(c => Math.abs(c[3] - 0.06) < 1e-4 && Math.abs(c[11] - Math.hypot(next.x - trap.x, next.z - trap.z)) < 1e-3);
-  assert.equal(wires.length, 0, 'no persistent wire between the poles');
-  const [spark] = next.sparks;
-  assert.ok(spark.z < next.z && spark.z > trap.z);
-  assert.ok(frame(0).some(c => Math.abs(c[0] - spark.x) < 1e-4 && Math.abs(c[2] - spark.z) < 1e-4 && Math.abs(c[3] - next.sparkWidth) < 1e-4), 'visible spark at its collision position');
+  const frame = q.frame(), heads = frame(0), streaks = frame(2);
+  const fromTo = (c, a, b) => Math.hypot(c[0] - a.x, c[2] - a.z) < 0.05 &&
+    Math.hypot(c[0] + c[8] * c[11] - b.x, c[2] + c[10] * c[11] - b.z) < 0.05;
+  assert.ok(!streaks.some(c => fromTo(c, trap, next) || fromTo(c, next, trap)), 'no visible chord between the poles');
+  const spark = q.r.areas.find(a => a.kind === 'seamSpark' && a.emitterId === next.id);
+  assert.ok(spark.x > next.x + 0.2 && spark.z < next.z, 'eastward launch already bends toward the other trap');
+  assert.ok(heads.some(c => Math.abs(c[0] - spark.x) < 1e-4 && Math.abs(c[1] - (spark.fy + 0.22)) < 1e-4 &&
+    Math.abs(c[2] - spark.z) < 1e-4 && Math.abs(c[3] - spark.r) < 1e-4), 'visible spark at its collision position');
   q.cast('r');
   q.frame();
   q.p.shield = 12;

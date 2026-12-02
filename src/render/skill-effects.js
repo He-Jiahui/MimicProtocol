@@ -178,9 +178,6 @@ export function drawCastArea(s, a, t) {
     }
   } else if (a.kind === 'trap') {
     if (a.t >= a.delay && !a.fired) card(s, CAST.seal, x, 0.1, z, r * 0.76, col, 0.82 * end, f, a.id);
-    for (const spark of a.sparks) {
-      s.glow(spark.x, spark.fy - (a.fy ?? 0) + 0.22, spark.z, a.sparkWidth, col, 4);
-    }
   } else if (a.kind === 'stake') {
     card(s, CAST.seal, x, 0.1, z, r, col, 1.15 * end, f, a.id + t * 0.45);
     s.ring(x, z, r * 0.42, col, 1.2 * end, 0.86, 0, 0, 0, 0.94 + 0.18 * Math.sin(t * 2));

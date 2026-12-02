@@ -5,6 +5,7 @@
 | When the task says… | Load the decision owner |
 |---|---|
 | Turn a complaint into a filed comparison | [diagnose-and-file](pipeline/operations/diagnose-and-file/SKILL.md) |
+| Integrate a randomized launch under several live magnetic sources | [integrate-field](domains/physical-motion/operations/integrate-field/SKILL.md) |
 | Score a player or monster impact against contact | [score-impact](domains/vfx-rhythm/operations/score-impact/SKILL.md) |
 | Reveal a reward without withholding the choice | [reveal-choice](domains/ui-choreography/operations/reveal-choice/SKILL.md) |
 | Transfer input and return focus across modes | [mode-shell](domains/ui-choreography/operations/mode-shell/SKILL.md) |

@@ -95,6 +95,7 @@ export class Raid {
     this.seed = seed;
     const root = new Rng(seed).fork('raid');
     this.rSpawn = root.fork('spawn'); this.rLoot = root.fork('loot'); this.rAi = root.fork('ai'); this.rCombat = root.fork('combat');
+    this.rSpark = root.fork('seamwright spray');
     this.rEvent = root.fork('events'); this.rMeds = root.fork('medkits');
     // The Margin Clerk's own stream (clerk.js): forks never advance the streams above.
     this.rClerk = root.fork('clerk');
@@ -2512,6 +2513,7 @@ export class Raid {
     const p = this.player, list = this.areas;
     for (let i = list.length - 1; i >= 0 && list === this.areas; i--) {
       const a = list[i];
+      if (a.kind === 'seamSpark') continue; // Integrated after trap placement and retirement below.
       if (a.cancel && a.cancel()) { list.splice(i, 1); continue; }
       a.t += dt;
       if (a.follow && !a.follow.dead) { a.x = a.follow.x; a.z = a.follow.z; if (a.fy !== undefined) a.fy = this.bodyY(a.follow); }

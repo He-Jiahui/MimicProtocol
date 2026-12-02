@@ -1,0 +1,20 @@
+# Seamwright: does placing a trap change the launch or the flight?
+
+**Baseline:** first 0.6 s pulse at `756d4bc1`: no neighbor → zero sparks. One 6 m east neighbor → one particle that follows the east chord to the pole in 0.18 s. Both cases use a single deployed charge. The failing channel is routine damaging motion, distinct from the high-priority trigger blast. See [charge and release](../../domains/physical-motion/operations/integrate-field/cases/charge-and-release.md) for attribution and [source ledger](../../provenance/physical-motion.md) for transfer limits.
+
+**Replay this package:** `node skills/game-design/practice/x-seamwright-sparks-1/measure.mjs` from the repository root. The [probe](measure.mjs) places real Fuse Tacks in a flat sandbox (world seed 20261125). The path comparison fixes the spark PRNG sample to 0.25 (+z launch). Positions below are relative to the emitting trap. All rows are measured at 150 ms of flight; the width is 0.2 m. The local tolerance for position difference between schedules was 0.05 m. A stationary field and this time horizon are essential to that comparison.
+
+| Sources besides emitter / outer frames | Sparks at first pulse from that emitter | Position x, z (m) | Velocity x, z (m/s) | Turn from launch |
+|---|---:|---:|---:|---:|
+| None / 18 × 1/120 s | 1 | 0, 1.350000 | 0, 9 | 0° |
+| One 6 m east / 18 × 1/120 s | 1 | 0.282322, 1.329759 | 3.572086, 8.613634 | 22.52385° |
+| Same source / 4 × 1/30 s + 1/60 s | 1 | 0.282322, 1.329759 | 3.572086, 8.613634 | 22.52385° |
+| Same source / 53 + 26 + 71 ms | 1 | 0.280865, 1.329714 | 3.571412, 8.611625 | 22.52475° |
+
+The irregular schedule missed the reference position by 1.46 mm. This matters for future cases: checking only 30 vs 120 Hz made the path appear identical because both sliced evenly. The source-free control also prevents an unconditional decorative bend from passing. At 9 m/s, 1.2 s of unobstructed field-free flight covers 10.8 m; the model does not promise the spark will reach every trap that exerts force on it.
+
+**Charge and retirement inverse:** the same probe sets a device to 0, 1 and 3 charges in separate runs with another eligible trap, counts new bodies on its first pulse, then expires both traps. Observed `(new, still flying at 1.19 s, remaining at 1.20 s)` = `(0,0,0)`, `(1,1,0)`, `(3,3,0)`. No subsequent pulses could replace a lost particle. A separate [renderer fixture](../../../../test/skill-effects.test.js) checks the particle head against its simulation position and searches the scene's actual streaks for the old endpoint chord. The head's local wake is limited to 0.45 m and fades over the last 0.12 s. These are evidence about geometry and lifetime, not observed recognition.
+
+**Randomness inverse:** with no other devices and the launch stream unmodified, raid seed 20261202 gave first headings 326.26°, 5.28°, 256.21° and 138.34° (0° is +x). Sixteen pulses occupied the four successive 90° quadrants 3, 4, 3 and 6 times at the same 9 m/s. Replaying the seed reproduced the series; changing the seed to 20261203 changed it. Sixteen observations establish variation, not statistical uniformity.
+
+**Named task projections — hypotheses only:** Mara, a first-time trap user, needs ≥1 release to observe before placing a second trap (1 instead of 0); Ivo, a layout experimenter, needs ≥15° of tangent change in the orthogonal six-metre case (22.52°, 7.52° over); Tess, tracking a fight with sound muted, needs zero stale bodies once emission stops and the last lifetime elapses (0 of 3 remain; her ability to distinguish them during a fight is unmeasured). Ren, testing whether an additional placement changes behavior, gets a lateral velocity of +3.572 m/s at 150 ms instead of 0 with no extra launch from the same device. E2 applies to the simulated quantities only. No E3 participant, device readability or balance verdict follows. For a human trial, compare the same two placements at normal zoom and ask the player to predict the next crossing before revealing it.

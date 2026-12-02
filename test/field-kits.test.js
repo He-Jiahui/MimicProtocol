@@ -105,26 +105,34 @@ function fieldRoom(tree) {
   return kit;
 }
 
-test('mixed-owner magnetic sparks travel in both directions and hit only hostiles they reach', () => {
+const sparks = (r, emitter) => r.areas.filter(a => a.kind === 'seamSpark' && a.emitterId === emitter.id);
+
+test('mixed-owner sparks hit bodies on their spray, with the original share and per-body cooldown', () => {
   const { r, p, target, cast } = fieldRoom();
   cast('r'); const [s] = r.summons; s.x = p.x + 20; s.z = p.z; r.fillResource();
   r.powerMul = 0.5; castSkill(r, 'm2', { aimX: p.x, aimZ: p.z });
-  const [a, b] = traps(r), e = hostile(target, 7), other = hostile(target, 13);
-  const human = target(8, 0, 'disguised'), civ = target(12, 0, 'civ'), hp = civ.hp;
-  const off = hostile(target, 10, 1);
+  const [a, b] = traps(r);
+  // Both traps spray across their old connecting line. Co-located sparks deliberately overlap.
+  r.rSpark.float = () => 0.25;
+  a.fieldCharges = 2;
+  const e = hostile(target, 0, 1.3), other = hostile(target, 20, 1.3), off = hostile(target, 10);
+  const human = target(0, 1.3, 'disguised'), civ = target(20, 1.3, 'civ'), hp = civ.hp;
+  const above = hostile(target, 0, 1.3); above.ay = 8;
   fieldStep(r, 0.6);
   assert.deepEqual([a.by, b.by, a.links, b.links], ['operator', 'double', [], []]);
-  assert.equal(a.sparks[0].pole, b); assert.equal(b.sparks[0].pole, a);
-  fieldStep(r, 0.15); assert.deepEqual([e.hp, other.hp], [1000, 1000], 'no instant segment cut');
-  fieldStep(r, 0.09); assert.deepEqual([e.hp, other.hp], [993, 986], 'each emitter supplies its damage share');
-  fieldStep(r, 0.36); fieldStep(r, 0.24);
-  assert.deepEqual([e.hp, other.hp], [986, 972], 'the next wave hits after another period');
-  assert.deepEqual([human.cover, civ.hp, off.hp], [40, hp, 1000]);
+  assert.deepEqual([sparks(r, a).length, sparks(r, b).length], [2, 1]);
+  fieldStep(r, 0.01); assert.deepEqual([e.hp, other.hp], [1000, 1000], 'no instant hit at launch');
+  fieldStep(r, 0.18);
+  assert.deepEqual([e.hp, other.hp], [993, 986], 'overlapping contacts pay the emitter share only once');
   assert.ok(!a.fired && !b.fired);
-  // A second mirrored placement gives the original clone trap a clone-owned receiver too.
-  castSkill(r, 'm2', { aimX: p.x - 3, aimZ: p.z });
-  const secondCopy = traps(r).at(-1); fieldStep(r, 0.36);
-  assert.equal(secondCopy.by, 'double'); assert.ok(b.sparks.some(spark => spark.pole === secondCopy));
+  fieldStep(r, 0.02); // The independent blast arms and fires; measure the next field wave separately.
+  assert.ok(a.fired && b.fired);
+  const before = [e.hp, other.hp];
+  fieldStep(r, 0.39); fieldStep(r, 0.01);
+  assert.deepEqual([e.hp, other.hp], before);
+  fieldStep(r, 0.18);
+  assert.deepEqual([e.hp, other.hp], [before[0] - 7, before[1] - 14], 'the next wave can damage after the cooldown');
+  assert.deepEqual([human.cover, civ.hp, off.hp, above.hp], [40, hp, 1000, 1000]);
 });
 
 test('Seamwright double draws lethal attacks, auto-casts when idle, and expires on its extended timer', () => {
@@ -169,15 +177,25 @@ test('Seamwright double mirrors successful thrust, tack and directional dodge on
   r.updateSummons(0.1); assert.deepEqual([s.x, s.z, s.dash], [x - 4, z, null]);
 });
 
-test('every trap emits toward each other live pole within 20 m, and a lost pole cancels its incoming spark', () => {
-  const { r, p } = fieldRoom();
-  r.fillResource();
+test('a flying spark gains, moves and loses a distant field source without changing its identity', () => {
+  const { r, p } = fieldRoom(); r.fillResource();
   const place = x => { p.x = x; r.world.place(p); assert.ok(r.castM2({ aimX: x, aimZ: p.z })); return traps(r).at(-1); };
-  const a = place(75), far = place(115), b = place(85), c = place(95);
-  fieldStep(r, 0.6);
-  const poles = a => a.sparks.map(s => s.pole);
-  assert.deepEqual(poles(a), [b, c]); assert.deepEqual(poles(far), [c]); assert.deepEqual(poles(c), [a, far, b]);
-  a.life = a.t; fieldStep(r, 0.01); assert.deepEqual(poles(c), [far, b]);
+  r.rSpark.float = () => 0.25;
+  const emitter = place(90); fieldStep(r, 0.6);
+  const [spark] = sparks(r, emitter); assert.ok(spark);
+  const launch = spark.vx, far = place(115);
+  fieldStep(r, 0.01); assert.ok(spark.vx > launch, 'new pole pulls from beyond the old 20 m cutoff');
+  const vx = spark.vx; far.x = 65;
+  fieldStep(r, 0.01); assert.ok(spark.vx < vx, 'the same source now pulls in the opposite direction');
+  far.life = far.t;
+  const coast = [spark.vx, spark.vz]; fieldStep(r, 0.01);
+  assert.deepEqual([spark.vx, spark.vz], coast, 'only the emitter remains');
+  assert.equal(sparks(r, emitter)[0], spark, 'no cancellation on loss of a pole');
+  emitter.life = emitter.t; fieldStep(r, 0.01);
+  assert.equal(sparks(r, emitter)[0], spark, 'the last spark outlives its emitter');
+  assert.deepEqual([spark.vx, spark.vz], coast);
+  fieldStep(r, spark.life - spark.t);
+  assert.equal(sparks(r, emitter).length, 0, 'no residual damage source when its lifetime ends');
 });
 
 test('Seamwright cap covers both owners; a late operator remnant extends the active double and clone traps leave none', () => {
@@ -214,12 +232,23 @@ test('Seamwright modifications: crowded thrusts pay per body, short fuses fire e
   cast('r'); const dbl = r.summons.find(s => s.kind === 'double');
   assert.equal(dbl.t, 21.5, 'the banked wreckage paid for time');
   const copy = traps(r).at(-1); assert.equal(copy.by, 'double'); assert.ok(copy.id > newest.id);
-  // The walker is beyond both blast circles, on the path to the moving double.
-  dbl.x = copy.x + 16; dbl.z = copy.z; dbl.cd = 99;
-  const walker = hostile(target, copy.x + 8 - p.x, copy.z - p.z);
-  fieldStep(r, 0.6); assert.ok(copy.sparks.some(s => s.pole === dbl)); assert.ok(!newest.sparks.some(s => s.pole === dbl)); assert.ok(!dbl.link); assert.equal(walker.hp, 1000);
-  fieldStep(r, 0.24); assert.equal(walker.hp, 986);
-  dbl.x = walker.x - 1; dbl.z = walker.z; p.x = dbl.x; p.z = dbl.z;
+  // At release both traps have exactly one ordinary source. Place the double sideways to that
+  // axis so only the newest spark acquires a perpendicular velocity change on its first step.
+  const dx = newest.x - copy.x, dz = newest.z - copy.z, distance = Math.hypot(dx, dz);
+  assert.ok(distance > 0);
+  const nx = -dz / distance, nz = dx / distance;
+  dbl.x = copy.x + nx * 8; dbl.z = copy.z + nz * 8; dbl.cd = 99;
+  const walker = hostile(target, dbl.x - p.x, dbl.z - p.z);
+  fieldStep(r, 0.6);
+  const [oldSpark] = sparks(r, newest), [newSpark] = sparks(r, copy);
+  assert.deepEqual([sparks(r, newest).length, sparks(r, copy).length], [1, 1], 'the double adds force, not another shot');
+  const sideways = spark => spark.vx * nx + spark.vz * nz;
+  const oldSide = sideways(oldSpark), newSide = sideways(newSpark);
+  fieldStep(r, 1 / 600);
+  assert.ok(Math.abs(sideways(oldSpark) - oldSide) < 1e-8, 'older trap feels only the other trap');
+  assert.ok(sideways(newSpark) - newSide > 0.01, 'newest trap also feels the double');
+  assert.ok(!dbl.link); assert.equal(walker.hp, 1000);
+  p.x = dbl.x; p.z = dbl.z;
   r.updateSummons(0.6); assert.equal(traps(r).filter(a => a.by === 'double').length, 1, 'no idle trap even in range');
   r.castM2(aim); assert.equal(traps(r).at(-1).by, 'double', 'Wire Walker still mirrors Fuse Tack');
 });
