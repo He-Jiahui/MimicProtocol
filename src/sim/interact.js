@@ -16,6 +16,8 @@ import { searchNoise } from './containers.js';
 // INSTANT_MAX: an offer of an unlisted type this short fires on the press (a tuning guess).
 export const INTERACT = { CONFIRM_WINDOW: 3, INSTANT_MAX: 0.5 };
 
+const CONTAINER_SUPPLY = { reelBox: 'spindle_reel', braceKit: 'wickerbrace_ampoule', evac: 'descent_line' };
+
 const TYPE_MODE = {
   take: 'instant', swap: 'instant', door: 'instant', car: 'instant', cabin: 'instant', strike: 'instant',
   deployReel: 'instant', station: 'instant', lift: 'instant', deploy: 'instant', clerk: 'instant',
@@ -119,6 +121,7 @@ function promptFor(raid, it, live, away = false) {
     : armed ? message('Press again to confirm: {action}', { action: asMessage(it.label) })
     : it.subject ? message('{name}: {action}', { name: it.subject, action: asMessage(it.label) }) : it.label;
   return {
+    supply: it.type === 'container' ? CONTAINER_SUPPLY[it.c?.kind] : null,
     key: it.key, results: it.results, label, need: it.need, progress, ok: it.ok !== false, type: it.type, want: it.want || 0,
     uids: it.items ? it.items.map((i) => i.uid) : null, ref: it.st,
     confirmSpill: it.type === 'swap' && it.action === 'confirm',

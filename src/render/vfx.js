@@ -1,3 +1,4 @@
+import { BONUS_GRID } from '../ui/raid-bonus-art.js';
 import { rangeVertex, rangeFragment } from './skill-range.js';
 import { castVertex, castFragment } from './cast-shapes.js';
 import { MASK_LAYER, RAID_CARD_LAYER, ART } from './fx-masks.js';
@@ -42,6 +43,7 @@ export const vfxVertex = /* wgsl */ `
 export const vfxFragment = /* wgsl */ `
 @group(1) @binding(0) var fxMasks: texture_2d_array<f32>;
 @group(1) @binding(1) var fxSampler: sampler;
+@group(1) @binding(2) var bonusPictures: texture_2d<f32>;
 // R = additive light, G = coverage, B = ramp. Opaque packing preserves all three at upload.
 fn maskCell(uv:vec2f, cell:f32, layer:i32, footprint:f32) -> vec3f {
   let grid = vec2f(cell % 4., floor(cell / 4.));
@@ -61,6 +63,14 @@ fn turnUV(uv:vec2f, angle:f32) -> vec2f {
 fn fieldColor(kind:f32, uv:vec2f, c:vec4f, ink:vec3f, edgeAA:f32, size:f32, footprint:f32) -> vec4f {
   let r=length(uv); let age=c.x; let seed=c.y;
   let hasArt = textureNumLayers(fxMasks) > ${RAID_CARD_LAYER}u;
+  if (kind == ${FX.bonusPickup}.) {
+    let side = f32(textureDimensions(bonusPictures).x) / ${BONUS_GRID}.;
+    let lod = clamp(log2(max(1., footprint * side * .5)), 0., max(0., log2(side) - 2.));
+    let pad = min(.5, exp2(ceil(lod)) * .5 / side);
+    let st = clamp(uv * vec2f(.5, -.5) + .5, vec2f(pad), vec2f(1. - pad));
+    let rgba = textureSampleLevel(bonusPictures, fxSampler, (c.xy + st) / ${BONUS_GRID}., lod);
+    return vec4f(rgba.rgb * rgba.rgb / max(.001, rgba.a), rgba.a);
+  }
   ${rangeFragment}
   ${castFragment}
   let hasMasks = textureDimensions(fxMasks).x > 1u;

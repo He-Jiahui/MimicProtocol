@@ -821,7 +821,7 @@ export class Raid {
     if ((p.descentLines || 0) > 0 && m <= DESCENT_REACH) {
       p.descentLines--;
       this.emit({ t: 'fall', m, line: true, x: p.x, z: p.z });
-      this.toast(message('Descent line: a clean {m} m drop', { m: Math.round(m) }), '#9fe8ff', 'complete');
+      this.toast(message('Descent line: a clean {m} m drop', { m: Math.round(m) }), '#9fe8ff', 'descent_line');
       return;
     }
     const base = m <= FALL_HURT ? FALL_SHARE[0] : m <= FALL_SERIOUS ? FALL_SHARE[1] : 1;
@@ -2816,7 +2816,7 @@ export class Raid {
   stowMedkit(med = this.medkit(), _ready = false) {
     if (!this.addInv(med)) return false;
     const kit = message(med.name);
-    this.toast(this.player.pockets.includes(med) ? message('{kit} pocketed', { kit }) : message('{kit} packed as a spare', { kit }), '#7dffa0', 'medkit');
+    this.toast(this.player.pockets.includes(med) ? message('{kit} pocketed', { kit }) : message('{kit} packed as a spare', { kit }), '#7dffa0', `med_${med.quality}`);
     return true;
   }
   useMedkit() {
@@ -2929,7 +2929,7 @@ export class Raid {
     this.dropPickup('pack', p.x, p.z, { item: old });
     this.reweigh();
     this.sfx('pickup');
-    this.toast(message('Now carrying the {w}x{h} pack', { w: p.pack.w, h: p.pack.h }), '#ffd76a', 'carry');
+    this.toast(message('Now carrying the {w}x{h} pack', { w: p.pack.w, h: p.pack.h }), '#ffd76a', `pack_${p.pack.pack}`);
     return true;
   }
 
@@ -3060,7 +3060,7 @@ export class Raid {
         this.sfx('thump', p.x, p.z); break;
       case 'container': this.openContainer(it.c, it.st); break;
       case 'deployReel':
-        p.reels--; p.air.reeled = true; this.sfx('deploy'); this.toast('Spindle Reel braking', '#9fe8ff', 'complete'); break;
+        p.reels--; p.air.reeled = true; this.sfx('deploy'); this.toast('Spindle Reel braking', '#9fe8ff', 'spindle_reel'); break;
       case 'take': this.take(it.items, it.pickup); break;
       case 'swap': this.swapPack(it.pickup, it.action); break;
       case 'cache': {

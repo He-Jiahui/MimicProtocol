@@ -1,0 +1,236 @@
+{
+  "seed": 456,
+  "desktop": [
+    1440,
+    900
+  ],
+  "browser": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+  "hud": [
+    {
+      "label": "Split Filament · M1 chains to distinct nearby hostiles in sight. Never returns to the first target. · 20 damage · 2 secondary targets · 7 m · Ready: Cage Current",
+      "width": 18,
+      "height": 18,
+      "sheet": true,
+      "containsPicture": true,
+      "textFitsHorizontally": true
+    },
+    {
+      "label": "Thermite Thread · M1 lays a burning patch. Three patches can cover separate sites; overlapping burns do not stack. · 12 damage/s · 3 s patch · three sites · ",
+      "width": 18,
+      "height": 18,
+      "sheet": true,
+      "containsPicture": true,
+      "textFitsHorizontally": true
+    },
+    {
+      "label": "Return Draw · M1 restores a fraction of maximum health every two seconds. · 0.6% maximum health · 2 s recovery · ",
+      "width": 18,
+      "height": 18,
+      "sheet": true,
+      "containsPicture": true,
+      "textFitsHorizontally": true
+    },
+    {
+      "label": "Cadence Spring · Increases operator M1 attack rate. · +5% M1 rate · ",
+      "width": 18,
+      "height": 18,
+      "sheet": true,
+      "containsPicture": true,
+      "textFitsHorizontally": true
+    },
+    {
+      "label": "Thorn Mesh · A surviving direct hostile hit releases a short retaliation ring. · 32 damage · 3 m · 2 s recovery · Ready: Cage Current",
+      "width": 18,
+      "height": 18,
+      "sheet": true,
+      "containsPicture": true,
+      "textFitsHorizontally": true
+    },
+    {
+      "label": "Hardlight Weave · Regrowing barrier. Recovery begins after eight quiet seconds. · 5% maximum health as barrier · ",
+      "width": 18,
+      "height": 18,
+      "sheet": true,
+      "containsPicture": true,
+      "textFitsHorizontally": true
+    },
+    {
+      "label": "Salvage Hem · Increases pickup range and Credits earned. Cases and cargo stay on the ground. · +40% pickup range · +4% Credits · ",
+      "width": 18,
+      "height": 18,
+      "sheet": true,
+      "containsPicture": true,
+      "textFitsHorizontally": true
+    }
+  ],
+  "radioGap": 22,
+  "pockets": [
+    {
+      "label": "Standard Medkit",
+      "width": 38,
+      "height": 38,
+      "sheet": true,
+      "containsPicture": true,
+      "textFitsHorizontally": true
+    },
+    {
+      "label": "Standard Medkit",
+      "width": 38,
+      "height": 38,
+      "sheet": true,
+      "containsPicture": true,
+      "textFitsHorizontally": true
+    },
+    {
+      "label": "Field Medkit",
+      "width": 38,
+      "height": 38,
+      "sheet": true,
+      "containsPicture": true,
+      "textFitsHorizontally": true
+    },
+    {
+      "label": "Trauma Medkit",
+      "width": 38,
+      "height": 38,
+      "sheet": true,
+      "containsPicture": true,
+      "textFitsHorizontally": true
+    }
+  ],
+  "recipes": [
+    {
+      "label": "Cage Current ·  Split Filament (4) +  Thorn Mesh (4) Retaliation redirects the next wires from you for three seconds, reaching one extra neighbor. A linked wire reaches at most three secondary targets.",
+      "width": 14.39,
+      "height": 14.39,
+      "sheet": true,
+      "containsPicture": true,
+      "textFitsHorizontally": true
+    },
+    {
+      "label": "Cold Bus ·  Meridian Pulse (0) +  Rime Plate (0) Both rings center on the last visible contact within 15 m. Each keeps its own timer.",
+      "width": 14.39,
+      "height": 14.39,
+      "sheet": true,
+      "containsPicture": true,
+      "textFitsHorizontally": true
+    },
+    {
+      "label": "Shatter Veil ·  Follow Charge (0) +  Hardlight Weave (1) A direct Hardlight break stores one wider M2 burst with a shove.",
+      "width": 14.39,
+      "height": 14.39,
+      "sheet": true,
+      "containsPicture": true,
+      "textFitsHorizontally": true
+    },
+    {
+      "label": "Tow Line ·  Drag Hook (0) +  Stride Capacitor (0) Dodge with a stored stride to trade its protection for a pull along your path.",
+      "width": 14.39,
+      "height": 14.39,
+      "sheet": true,
+      "containsPicture": true,
+      "textFitsHorizontally": true
+    },
+    {
+      "label": "Residual Grid ·  Aftershock Lattice (0) +  Rime Plate (0) Aftershocks leave slowing fields for four seconds.",
+      "width": 14.39,
+      "height": 14.39,
+      "sheet": true,
+      "containsPicture": true,
+      "textFitsHorizontally": true
+    },
+    {
+      "label": "Banked Pulse ·  Return Draw (2) +  Plate Reserve (0) Store unused M1 healing. A surviving direct hit under 35% health can release it.",
+      "width": 14.39,
+      "height": 14.39,
+      "sheet": true,
+      "containsPicture": true,
+      "textFitsHorizontally": true
+    },
+    {
+      "label": "Open Interval ·  Scoring Bit (0) +  Echo Step (0) Dodge shoves and scores nearby hostiles. Move that damage pulse to one of them with M1 within four seconds.",
+      "width": 14.39,
+      "height": 14.39,
+      "sheet": true,
+      "containsPicture": true,
+      "textFitsHorizontally": true
+    },
+    {
+      "label": "Second Cycle ·  Coolant Spine (0) +  Slip Ward (0) Delay dodge protection until your next successful M2 within five seconds.",
+      "width": 14.39,
+      "height": 14.39,
+      "sheet": true,
+      "containsPicture": true,
+      "textFitsHorizontally": true
+    },
+    {
+      "label": "Kiln Shell ·  Thermite Thread (2) +  Ablative Film (0) Stand in your patch to widen its footprint and reduce damage from burning attackers.",
+      "width": 14.39,
+      "height": 14.39,
+      "sheet": true,
+      "containsPicture": true,
+      "textFitsHorizontally": true
+    },
+    {
+      "label": "Clear Band ·  Reach Collar (0) +  Ghost Veil (0) An M2 or R contact near a completed scan retains its last scanned position for three additional seconds.",
+      "width": 14.39,
+      "height": 14.39,
+      "sheet": true,
+      "containsPicture": true,
+      "textFitsHorizontally": true
+    }
+  ],
+  "offer": [
+    {
+      "label": "1 Split Filament",
+      "width": 100,
+      "height": 100,
+      "sheet": true,
+      "containsPicture": true,
+      "textFitsHorizontally": true
+    },
+    {
+      "label": "2 Thorn Mesh",
+      "width": 100,
+      "height": 100,
+      "sheet": true,
+      "containsPicture": true,
+      "textFitsHorizontally": true
+    },
+    {
+      "label": "3 Cage Current",
+      "width": 100,
+      "height": 100,
+      "sheet": true,
+      "containsPicture": true,
+      "textFitsHorizontally": true
+    }
+  ],
+  "narrowOffer": [
+    {
+      "label": "1 Split Filament",
+      "width": 75.95,
+      "height": 75.95,
+      "sheet": true,
+      "containsPicture": true,
+      "textFitsHorizontally": true
+    },
+    {
+      "label": "2 Thorn Mesh",
+      "width": 75.95,
+      "height": 75.95,
+      "sheet": true,
+      "containsPicture": true,
+      "textFitsHorizontally": true
+    },
+    {
+      "label": "3 Cage Current",
+      "width": 75.95,
+      "height": 75.95,
+      "sheet": true,
+      "containsPicture": true,
+      "textFitsHorizontally": true
+    }
+  ],
+  "narrowUnionFullyVisible": true
+}

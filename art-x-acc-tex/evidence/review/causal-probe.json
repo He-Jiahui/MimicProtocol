@@ -1,0 +1,53 @@
+{
+  "worldSeed": 192,
+  "raidSeed": 7,
+  "hem": [
+    {
+      "level": 0,
+      "credits": 100,
+      "pickupX": {
+        "xp": 107,
+        "med": 107,
+        "sample": 107,
+        "case": 107
+      }
+    },
+    {
+      "level": 1,
+      "credits": 102,
+      "pickupX": {
+        "xp": 100.6,
+        "med": 107,
+        "sample": 107,
+        "case": 107
+      }
+    },
+    {
+      "level": 4,
+      "credits": 108,
+      "pickupX": {
+        "xp": 100.6,
+        "med": 107,
+        "sample": 107,
+        "case": 107
+      }
+    }
+  ],
+  "cycle": [
+    {
+      "afterDodge": 0,
+      "enemies": 0,
+      "wardSeconds": 2
+    },
+    {
+      "afterDodge": 4.99,
+      "enemies": 0,
+      "wardSeconds": 2
+    },
+    {
+      "afterDodge": 5,
+      "enemies": 0,
+      "wardSeconds": 0
+    }
+  ]
+}

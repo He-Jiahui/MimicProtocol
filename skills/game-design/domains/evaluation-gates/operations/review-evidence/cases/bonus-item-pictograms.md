@@ -1,0 +1,11 @@
+# Reject a plausible item picture with a counterexample
+
+X-REV-ACC-TEX-1, December 2, 2026. This case belongs on the existing `review-evidence` shelf of X-SKILLS-RECONCILE-1 (`d2685cd0`). This branch carries the new case alone. Related catalog cases: `review-evidence/cases/03-growth-and-exploration.md` (test what is delivered), `cue-matrix/cases/confirm-contact.md` (cast vs contact), and `paint-hud-event/cases/worked.md` F2/F4 (rank events and inspect idle frames).
+
+**Rule.** For any arrow or impact mark in a picture, name the actor, recipient, and trigger. Switch only that recipient or remove the alleged trigger. Reject a symbol that predicts a different result, even when the item itself is recognizable. Check the nearest competing item family on the same sheet at its actual display size. A missing number may be carried by the adjacent readout; a pictured false trigger cannot.
+
+**Pickup × item picture × repeatable income.** In the training fixture put XP, Standard Medkit, sample and case on the same floor at `(107,100)`, operator at `(100,100)`. Give 100 base Credits, then advance pickup collection by 0.4 s. At Hem ranks 0/1/4, Credit gains are 100/102/108 with no new ground entity. XP ends at X 107/100.6/100.6. All three other objects remain at 107. FAIL an arrow pulling a coin. R2 preserved the XP direction but the medical cross on a wrap contradicted the treatment family at 24 px. R3 depicts a shard moving into a folded hem and a *stationary* stack of coins; compare it with the Field Medkit in the same atlas.
+
+**Successful M2 × item picture × conditional defense.** In an empty Toxic raid, fuse Coolant Spine and Slip Ward; run a clean dodge at t=1. There is no immediate guard. Cast M2 at 0, 4.99, or 5 seconds after the dodge. Ward time left is 2, 2, or 0 s, with zero enemies throughout. FAIL an intervening hit spark. The revised boot, clock, ability button and guard predict the no-target result as well as the normal one. The 5 s deadline belongs in the item text.
+
+Reproduce from the project root: `node art-x-acc-tex/evidence/review/causal-probe.mjs`; compare stdout to `art-x-acc-tex/evidence/review/causal-probe.json`. Pixel evidence, frozen hash and each of the 52 decisions: `art-x-acc-tex/review-t457u.md`. These are E2 mechanics and local visual inspection, not a claim that players can recognize a 24 px asset without a name.

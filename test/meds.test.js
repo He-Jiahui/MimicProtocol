@@ -88,8 +88,8 @@ test('ground kits fill pockets before the grid; use, drop and inventory moves re
   assert.ok(!a.item.at && !b.item.at && c.item.at);
   assert.deepEqual(p.inv, [c.item]);
   assert.equal(p.medkits, 4);
-  assert.deepEqual(raid.events.filter(e => e.t === 'toast' && e.icon === 'medkit').map(e => t(e.text)),
-    ['Field Medkit pocketed', 'Trauma Medkit pocketed', 'Stabilizer Medkit packed as a spare']);
+  assert.deepEqual(raid.events.filter(e => e.t === 'toast' && e.icon?.startsWith('med_')).map(e => [e.icon, t(e.text)]),
+    [['med_field', 'Field Medkit pocketed'], ['med_trauma', 'Trauma Medkit pocketed'], ['med_stabilizer', 'Stabilizer Medkit packed as a spare']]);
   assert.ok(raid.bagPocket(b.item.uid, 0), 'choose the next quality in a full row');
   assert.equal(p.pockets[0], b.item);
   const filler = fillCargo(raid, i => cargo('r' + i));

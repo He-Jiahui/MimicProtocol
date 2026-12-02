@@ -302,8 +302,8 @@ export function stallView(raid) {
   const rows = [
     { id: 'parcel', name: message('Sealed parcel'), view: sealedView(st.parcel.item), price: st.parcel.price, left: st.parcel.left },
     ...(K ? [{ id: 'key', name: message('Cut door key'), detail: message('Fits {door}. Kept for this raid only.', { door: place }), price: K.price, left: keyLive(raid, K) ? K.left : 0 }] : []),
-    { id: 'med', name: message(MEDS[MED_GRADE].name), detail: message('Quick pocket first, then the pack.'), price: st.med.price, left: st.med.left },
-    { id: 'line', name: message('Clip-on descent line'), detail: message('Your next drop of up to 12 m costs nothing.'), price: st.line.price, left: st.line.left },
+    { id: 'med', art: `med_${MED_GRADE}`, name: message(MEDS[MED_GRADE].name), detail: message('Quick pocket first, then the pack.'), price: st.med.price, left: st.med.left },
+    { id: 'line', art: 'descent_line', name: message('Clip-on descent line'), detail: message('Your next drop of up to 12 m costs nothing.'), price: st.line.price, left: st.line.left },
   ];
   const threats = raid.enemies.filter((m) => raid.isHostile(m) && dist(m.x, m.z, p.x, p.z) < 20).length;
   return { id: e.id, ref: e.ref, leaves: e.leaveAt - raid.time, credits: p.credits, hp: p.hp, maxHp: p.maxHp, threats, rows, pending: S.pending, note: S.note, armed: S.armed, loan: loanTerms(raid, e), amount: S.amount, busy: S.busy };
@@ -391,7 +391,7 @@ function buy(raid, e, id, quoted) {
     }
     case 'line': {
       p.descentLines = (p.descentLines || 0) + 1;
-      raid.toast(message('Clip-on descent line: your next drop of up to 12 m costs nothing'), '#9fe8ff', 'complete');
+      raid.toast(message('Clip-on descent line: your next drop of up to 12 m costs nothing'), '#9fe8ff', 'descent_line');
       raid.emit({ t: 'line' });
       break;
     }

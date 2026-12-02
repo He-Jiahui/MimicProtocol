@@ -1,0 +1,74 @@
+{
+  "contact": {
+    "split_filament": "A filament of electric wire hopping in one continuous zigzag through three distinct contact nodes. No return loop.",
+    "follow_charge": "A small charge striking a target dot and bursting out around that single contact in a circular blast.",
+    "aftershock_lattice": "Three lattice-coupled ground sites, each with a small concentric delayed shockwave; stagger the rings like echoes.",
+    "return_draw": "A short attack contact spark connected by a returning curved arrow to a green heart. Health gained from a strike.",
+    "scoring_bit": "A diagonal scoring bit cutting a deep bright groove into a marked bullseye: its weak spot exposed for later hits.",
+    "stall_pin": "A long locking pin physically arresting a toothed wheel, two flat pause bars on its hub.",
+    "drag_hook": "Two curved grappling hooks on taut lines hauling two neighbor dots inward onto one central contact.",
+    "meridian_pulse": "An oscillator at the center sending a bold circular damage wave in all directions, like a bullseye with a pulse trace.",
+    "thermite_thread": "A thin metal filament igniting a wide low orange burning patch on the ground, flame silhouettes."
+  },
+  "hardware": {
+    "cadence_spring": "A compressed orange metal recoil spring with two quick forward strokes to denote faster basic attacks.",
+    "coolant_spine": "A blue finned cooling spine with a snowflake and a clockwise recharge arrow; faster ability recovery.",
+    "reach_collar": "An expanding mechanical collar with opposed outward arrows measuring its widened reach.",
+    "crit_lattice": "An aiming lattice aligned with one brilliant critical-hit star in its crosshairs.",
+    "impact_reserve": "A heavy kinetic piston slamming into a plate, bold impact flash; increased outgoing damage.",
+    "hardlight_weave": "A translucent-looking cyan shield made of interlocking hexagonal mesh, its missing corner rebuilding from tiles.",
+    "thorn_mesh": "A dense thorn-spiked armor mesh struck centrally, throwing an outward retaliation ring of thorns.",
+    "slip_ward": "A boot dodging sideways through two motion strokes behind a temporary cyan guard shield.",
+    "stride_capacitor": "A walking boot wired into a partially charged shield-shaped capacitor, stored defense from movement."
+  },
+  "fieldwear": {
+    "plate_reserve": "Layered chest armor plates frame a large heart, reserve segments expand that heart's capacity. Max health armor, not a healing bottle.",
+    "stride_oils": "An oil drop above a boot sliding forward with two fast motion strokes. Walking speed lubricant.",
+    "ablative_film": "Thin layers of protective film shedding one outer flake as an incoming impact is absorbed.",
+    "rime_plate": "A frosted armor plate radiating an icy circular slowing wave, chunky ice crystals. No projectiles.",
+    "second_skin": "A hit spark on an outer curved skin, a second small cyan shield appears just inside it.",
+    "quiet_suture": "A curved suturing needle closing a stitched heart with calm flat rhythm marks; gradual healing in quiet.",
+    "echo_step": "A fast dodging boot with a second ghost footprint and a shock ring pushing dots outwards.",
+    "salvage_hem": "A U-shaped magnetic fabric hem sweeping two gold coin disks inward along curved tracks. Credit pickup, not an attack.",
+    "ghost_veil": "A draped disguise veil covering a face as a cyan radar sweep passes, with a small clock notch for delayed detection."
+  },
+  "links-a": {
+    "cage_current": "Thorn cage around a center, hit flash on cage, electric filament redirected from center through secondary contact dots.",
+    "cold_bus": "A frost ring and a golden pulse ring together centered on a remote target reticle, small offset transmitter.",
+    "shatter_veil": "A fractured blue shield releases a wide gold circular blast with outward shove arrows.",
+    "tow_line": "A fast moving boot with a taut towing line dragging small dots in its wake; dash pulls nearby targets."
+  },
+  "links-b": {
+    "residual_grid": "A ground lattice of aftershock rings leaves a patch of lingering blue frost: slowing ground field.",
+    "banked_pulse": "A health reservoir linked by a release arrow to a depleted heart. Stored healing, not resurrection.",
+    "open_interval": "A dodging footprint, shock ring and marked target connected by a short arrow: the pulse relocates to the mark.",
+    "second_cycle": "A dodging boot with curved delay arrow leading through a contact spark to a guard shield; delayed defense."
+  },
+  "links-field": {
+    "kiln_shell": "A rugged armor shell standing firmly on its own orange fire patch, the patch spreading outward along the ground and the shell guarding from flames.",
+    "clear_band": "A clean radar sweep band crossing a fixed contact locator pin, with a small clock sweep around the pinned position. Scan position lingers.",
+    "blade_fragment": "A broken plate shard with a jagged break alongside a temporary cyan shield it grants on pickup. Protective remnant, not a blade attack.",
+    "seam_wreckage": "A broken magnetic trap spool with a loose wire, transforming into a new armed trap beside a faint operator double. Salvaged trap remnant."
+  },
+  "medical": {
+    "med_standard": "Basic small rectangular first-aid pouch with a single broad fastening band and mint healing cross. Plainest issue kit.",
+    "med_field": "Portable roll-up olive field dressing with visible rolled bandage and green cross; compact quick treatment.",
+    "med_trauma": "Rugged angular trauma clamshell, strong ivory clamps and blue-green cross, with a bandaged dressing visible. Advanced rapid aid.",
+    "med_stabilizer": "A violet-trimmed twin-cartridge emergency injector dock carrying a mint medical cross. Strong, fastest healing kit."
+  },
+  "descent": {
+    "med_prologue": "A rescue case opened to reveal a large bright medical cross dressing strapped inside, orange case clasps, for a severe wound.",
+    "spindle_reel": "A brake spool with a large central spindle and a short descending cable under tension; a clamp slows descent.",
+    "wickerbrace_ampoule": "A capped medicine ampoule held inside a woven ankle brace with a small cushioned landing ripple below. Protection from landing impacts.",
+    "descent_line": "A clip-on climbing carabiner with a clearly visible looped length of descent rope. Single-use safe short descent. No spool."
+  },
+  "carry": {
+    "pack_issue": "Small basic square field backpack, one front flap and simple straps. Smallest carrying grid.",
+    "pack_patrol": "Medium patrol backpack with a main flap and two projecting side pockets. Moderate cargo capacity.",
+    "pack_ranger": "Tall extended expedition rucksack with lid, side pouches and horizontal bedroll lashed to the top. Largest carrying capacity.",
+    "xp": "A bright cyan faceted experience shard with ascending progress chevrons. Progress toward a level; no coin or weapon."
+  },
+  "case": {
+    "accessory_case": "Closed case, three choice tabs, no contents visible."
+  }
+}

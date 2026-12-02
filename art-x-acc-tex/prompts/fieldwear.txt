@@ -1,0 +1,10 @@
+Create one original flat vector-style pictogram sprite sheet for a tactical science-fiction game. EXACTLY 3 x 3 regular equal square grid on a completely solid pure BLACK background, no outlines around cells, grid lines, titles, letters, words, numerals, scenery or watermark. Each occupied square has ONE isolated centered emblem fitting inside the central 74% of the square, with broad empty black gutters. Strong chunky shapes and coherent limited screen-print ink palette: pale ivory metal, teal cyan fields, warm amber impacts, green healing, ice blue slowing. Flat solid fills and cutout negative space, no gradients, no perspective render or glow haze. Front/side schematic silhouette, high contrast, highly legible at 24 pixels. Each square depicts a different item and its effect. Do not blend cells or rearrange. Read left to right top to bottom:
+Row 1, column 1: Plate Reserve. Layered chest armor plates frame a large heart, reserve segments expand that heart's capacity. Max health armor, not a healing bottle.
+Row 1, column 2: Stride Oils. An oil drop above a boot sliding forward with two fast motion strokes. Walking speed lubricant.
+Row 1, column 3: Ablative Film. Thin layers of protective film shedding one outer flake as an incoming impact is absorbed.
+Row 2, column 1: Rime Plate. A frosted armor plate radiating an icy circular slowing wave, chunky ice crystals. No projectiles.
+Row 2, column 2: Second Skin. A hit spark on an outer curved skin, a second small cyan shield appears just inside it.
+Row 2, column 3: Quiet Suture. A curved suturing needle closing a stitched heart with calm flat rhythm marks; gradual healing in quiet.
+Row 3, column 1: Echo Step. A fast dodging boot with a second ghost footprint and a shock ring pushing dots outwards.
+Row 3, column 2: Salvage Hem. A U-shaped magnetic fabric hem sweeping two gold coin disks inward along curved tracks. Credit pickup, not an attack.
+Row 3, column 3: Ghost Veil. A draped disguise veil covering a face as a cyan radar sweep passes, with a small clock notch for delayed detection.

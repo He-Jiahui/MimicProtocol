@@ -1,4 +1,5 @@
 import { message } from '../i18n/index.js';
+import { RARITY } from './data.js';
 import { ITEMS, ITEM_IDS, UNIONS, REACH, readout } from './accessory-data.js';
 
 export const ROW_SIZE = 6;
@@ -19,7 +20,7 @@ export function fuse(r, k) {
   if (k === 'residual_grid') r.acc.charges[k] = {};
   syncReady(r.player);
   r.player.accessoryRevision++;
-  r.toast(message('Linked: {name}', { name: message(UNIONS[k].name) }), '#a9ffdb', 'link');
+  r.toast(message('Linked: {name}', { name: message(UNIONS[k].name) }), '#a9ffdb', k);
   return true;
 }
 export function grade(rng, q, floor) {
@@ -97,12 +98,12 @@ function showDraft(r, d) {
       category: ITEMS[id].category,
       amount: readout(id, (p.items[id] || 0) + gain),
       tag: message('{grade} · Lv {from} → {to}', {
-        grade: message(g === 3 ? 'Prototype' : 'Standard'),
+        grade: message(g === 0 ? 'Standard' : RARITY[g].name),
         from: p.items[id] || 0,
         to: (p.items[id] || 0) + gain,
       }),
       desc: mate ? message('{effect} · Links with {name}', { effect, name: message(ITEMS[mate].name) }) : effect,
-      col: g === 3 ? '#ffd76a' : '#9ad9eb',
+      col: RARITY[g].css,
     };
   }
   d.links = d.links.filter((k) => ready(p, k));
@@ -180,8 +181,8 @@ export function station(r, e) {
       r.emit({ t: 'event', id: e.id, state: 'done' });
     }
   };
-  const confirm = (desc, commit) =>
-    page('Confirm station transaction', [['confirm', { name: 'Confirm', desc }]], () => {
+  const confirm = (art, desc, commit) =>
+    page('Confirm station transaction', [['confirm', { name: 'Confirm', art, desc }]], () => {
       if (e.state === 'known' && commit()) charge();
     });
   const donors = stationDonors(p, reprint);
@@ -190,14 +191,14 @@ export function station(r, e) {
   if (!reprint) for (const k of p.ready) entries.push([k, { name: UNIONS[k].name, tag: 'Fuse', desc: UNIONS[k].desc }]);
   page(reprint ? 'Reprinter: select donor' : 'Compactor: select a link or Press donor', entries, (id) => {
     if (UNIONS[id])
-      return confirm(message('Link {name}; both halves stay in place.', { name: message(UNIONS[id].name) }), () => fuse(r, id));
+      return confirm(id, message('Link {name}; both halves stay in place.', { name: message(UNIONS[id].name) }), () => fuse(r, id));
     const cat = ITEMS[id].category,
       level = p.items[id];
     if (reprint) {
       const pool = ITEM_IDS.filter((k) => ITEMS[k].category === cat && !p.items[k]);
       if (!pool.length) return;
       confirm(
-        message('{loss} Receive a different unowned accessory at Lv {level}.', { loss: loss(p, id), level: Math.max(1, level - 1) }),
+        id, message('{loss} Receive a different unowned accessory at Lv {level}.', { loss: loss(p, id), level: Math.max(1, level - 1) }),
         () => {
           if (p.items[id] !== level) return false;
           const candidates = pool.filter((k) => !p.items[k]);
@@ -213,7 +214,7 @@ export function station(r, e) {
           .filter((k) => k !== id)
           .map((k) => [k, { name: ITEMS[k].name, desc: message('Lv {from} → {to}', { from: p.items[k], to: p.items[k] + level - 1 }) }]),
         (k) =>
-          confirm(message('{loss} Add {n} levels to {name}.', { loss: loss(p, id), n: level - 1, name: message(ITEMS[k].name) }), () => {
+          confirm(k, message('{loss} Add {n} levels to {name}.', { loss: loss(p, id), n: level - 1, name: message(ITEMS[k].name) }), () => {
             if (p.items[id] !== level || level < 2 || !p.items[k]) return false;
             r.removeItem(id, true);
             return r.giveItem(k, false, level - 1);

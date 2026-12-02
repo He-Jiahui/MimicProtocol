@@ -1,0 +1,36 @@
+{
+  "native": {
+    "samples": 4,
+    "bonusLoaded": true,
+    "atlasReady": true,
+    "shaderMessages": [],
+    "cells": [
+      {
+        "key": "med_trauma",
+        "drawn": true
+      },
+      {
+        "key": "pack_patrol",
+        "drawn": true
+      },
+      {
+        "key": "accessory_case",
+        "drawn": true
+      }
+    ]
+  },
+  "compatibility": {
+    "status": "FAIL",
+    "diagnostic": "This demo needs WebGPU.\n\ntargets[1].writeMask (ColorWriteMask::None) does not match targets[0].writeMask (ColorWriteMask::(Red|Green|Blue|Alpha)).\n - While validating targets in compatibility mode.\n - While validating fragment state.\n - While calling [Device].CreateRenderPipeline([RenderPipelineDescriptor \"\"xray\"\"]).\n\n\nThe WebGPU renderer could not start on this device.",
+    "isolated": {
+      "shaderMessages": [],
+      "validation": null,
+      "atlasPixels": [
+        768,
+        768
+      ],
+      "viewBinding": "2d"
+    }
+  },
+  "diagnostics": []
+}

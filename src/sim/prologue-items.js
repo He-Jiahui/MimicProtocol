@@ -38,9 +38,9 @@ export function grantPrologueCase(raid, { silent = false } = {}) {
   for (const { item, at } of plan) { item.at = at; p.inv.push(item); }
   if (kit) p.pockets[pocket] = kit;
   raid.reweigh();
-  for (const { uid, label } of missing) {
+  for (const { uid, label, kind } of missing) {
     receipts[uid] = true;
-    if (!silent) raid.toast(label);
+    if (!silent) raid.toast(label, undefined, kind === 'med' ? 'med_prologue' : '');
   }
   return true;
 }

@@ -1,0 +1,730 @@
+[
+  {
+    "id": "split_filament",
+    "original": "contact",
+    "crop": [
+      0,
+      0,
+      418,
+      418
+    ],
+    "atlas_xy": [
+      0,
+      0
+    ]
+  },
+  {
+    "id": "follow_charge",
+    "original": "contact",
+    "crop": [
+      418,
+      0,
+      836,
+      418
+    ],
+    "atlas_xy": [
+      1,
+      0
+    ]
+  },
+  {
+    "id": "aftershock_lattice",
+    "original": "contact",
+    "crop": [
+      836,
+      0,
+      1254,
+      418
+    ],
+    "atlas_xy": [
+      2,
+      0
+    ]
+  },
+  {
+    "id": "return_draw",
+    "original": "contact",
+    "crop": [
+      0,
+      418,
+      418,
+      836
+    ],
+    "atlas_xy": [
+      3,
+      0
+    ]
+  },
+  {
+    "id": "scoring_bit",
+    "original": "contact",
+    "crop": [
+      418,
+      418,
+      836,
+      836
+    ],
+    "atlas_xy": [
+      4,
+      0
+    ]
+  },
+  {
+    "id": "stall_pin",
+    "original": "contact",
+    "crop": [
+      836,
+      418,
+      1254,
+      836
+    ],
+    "atlas_xy": [
+      5,
+      0
+    ]
+  },
+  {
+    "id": "drag_hook",
+    "original": "contact",
+    "crop": [
+      0,
+      836,
+      418,
+      1254
+    ],
+    "atlas_xy": [
+      6,
+      0
+    ]
+  },
+  {
+    "id": "meridian_pulse",
+    "original": "contact",
+    "crop": [
+      418,
+      836,
+      836,
+      1254
+    ],
+    "atlas_xy": [
+      7,
+      0
+    ]
+  },
+  {
+    "id": "thermite_thread",
+    "original": "contact",
+    "crop": [
+      836,
+      836,
+      1254,
+      1254
+    ],
+    "atlas_xy": [
+      0,
+      1
+    ]
+  },
+  {
+    "id": "cadence_spring",
+    "original": "hardware",
+    "crop": [
+      0,
+      0,
+      420,
+      416
+    ],
+    "atlas_xy": [
+      1,
+      1
+    ]
+  },
+  {
+    "id": "coolant_spine",
+    "original": "hardware",
+    "crop": [
+      420,
+      0,
+      831,
+      416
+    ],
+    "atlas_xy": [
+      2,
+      1
+    ]
+  },
+  {
+    "id": "reach_collar",
+    "original": "hardware",
+    "crop": [
+      831,
+      0,
+      1261,
+      416
+    ],
+    "atlas_xy": [
+      3,
+      1
+    ]
+  },
+  {
+    "id": "crit_lattice",
+    "original": "hardware",
+    "crop": [
+      0,
+      416,
+      420,
+      815
+    ],
+    "atlas_xy": [
+      4,
+      1
+    ]
+  },
+  {
+    "id": "impact_reserve",
+    "original": "hardware",
+    "crop": [
+      420,
+      416,
+      841,
+      815
+    ],
+    "atlas_xy": [
+      5,
+      1
+    ]
+  },
+  {
+    "id": "hardlight_weave",
+    "original": "hardware",
+    "crop": [
+      841,
+      416,
+      1261,
+      815
+    ],
+    "atlas_xy": [
+      6,
+      1
+    ]
+  },
+  {
+    "id": "thorn_mesh",
+    "original": "hardware",
+    "crop": [
+      0,
+      815,
+      420,
+      1247
+    ],
+    "atlas_xy": [
+      7,
+      1
+    ]
+  },
+  {
+    "id": "slip_ward",
+    "original": "hardware",
+    "crop": [
+      420,
+      815,
+      823,
+      1247
+    ],
+    "atlas_xy": [
+      0,
+      2
+    ]
+  },
+  {
+    "id": "stride_capacitor",
+    "original": "hardware",
+    "crop": [
+      823,
+      815,
+      1261,
+      1247
+    ],
+    "atlas_xy": [
+      1,
+      2
+    ]
+  },
+  {
+    "id": "plate_reserve",
+    "original": "fieldwear",
+    "crop": [
+      0,
+      0,
+      418,
+      418
+    ],
+    "atlas_xy": [
+      2,
+      2
+    ]
+  },
+  {
+    "id": "stride_oils",
+    "original": "fieldwear",
+    "crop": [
+      418,
+      0,
+      836,
+      418
+    ],
+    "atlas_xy": [
+      3,
+      2
+    ]
+  },
+  {
+    "id": "ablative_film",
+    "original": "fieldwear",
+    "crop": [
+      836,
+      0,
+      1254,
+      418
+    ],
+    "atlas_xy": [
+      4,
+      2
+    ]
+  },
+  {
+    "id": "rime_plate",
+    "original": "fieldwear",
+    "crop": [
+      0,
+      418,
+      418,
+      833
+    ],
+    "atlas_xy": [
+      5,
+      2
+    ]
+  },
+  {
+    "id": "second_skin",
+    "original": "fieldwear",
+    "crop": [
+      418,
+      418,
+      836,
+      833
+    ],
+    "atlas_xy": [
+      6,
+      2
+    ]
+  },
+  {
+    "id": "quiet_suture",
+    "original": "fieldwear",
+    "crop": [
+      836,
+      418,
+      1254,
+      833
+    ],
+    "atlas_xy": [
+      7,
+      2
+    ]
+  },
+  {
+    "id": "echo_step",
+    "original": "fieldwear",
+    "crop": [
+      0,
+      833,
+      418,
+      1254
+    ],
+    "atlas_xy": [
+      0,
+      3
+    ]
+  },
+  {
+    "id": "salvage_hem",
+    "original": "salvage-hem-r3",
+    "crop": [
+      0,
+      0,
+      1254,
+      1254
+    ],
+    "atlas_xy": [
+      1,
+      3
+    ]
+  },
+  {
+    "id": "ghost_veil",
+    "original": "fieldwear",
+    "crop": [
+      836,
+      833,
+      1254,
+      1254
+    ],
+    "atlas_xy": [
+      2,
+      3
+    ]
+  },
+  {
+    "id": "cage_current",
+    "original": "links-a",
+    "crop": [
+      0,
+      0,
+      634,
+      620
+    ],
+    "atlas_xy": [
+      3,
+      3
+    ]
+  },
+  {
+    "id": "cold_bus",
+    "original": "links-a",
+    "crop": [
+      634,
+      0,
+      1269,
+      620
+    ],
+    "atlas_xy": [
+      4,
+      3
+    ]
+  },
+  {
+    "id": "shatter_veil",
+    "original": "links-a",
+    "crop": [
+      0,
+      620,
+      634,
+      1239
+    ],
+    "atlas_xy": [
+      5,
+      3
+    ]
+  },
+  {
+    "id": "tow_line",
+    "original": "links-a",
+    "crop": [
+      634,
+      620,
+      1269,
+      1239
+    ],
+    "atlas_xy": [
+      6,
+      3
+    ]
+  },
+  {
+    "id": "residual_grid",
+    "original": "links-b",
+    "crop": [
+      0,
+      0,
+      627,
+      627
+    ],
+    "atlas_xy": [
+      7,
+      3
+    ]
+  },
+  {
+    "id": "banked_pulse",
+    "original": "links-b",
+    "crop": [
+      627,
+      0,
+      1254,
+      627
+    ],
+    "atlas_xy": [
+      0,
+      4
+    ]
+  },
+  {
+    "id": "open_interval",
+    "original": "links-b",
+    "crop": [
+      0,
+      627,
+      627,
+      1254
+    ],
+    "atlas_xy": [
+      1,
+      4
+    ]
+  },
+  {
+    "id": "second_cycle",
+    "original": "second-cycle-r2",
+    "crop": [
+      0,
+      0,
+      1254,
+      1254
+    ],
+    "atlas_xy": [
+      2,
+      4
+    ]
+  },
+  {
+    "id": "kiln_shell",
+    "original": "links-field",
+    "crop": [
+      0,
+      0,
+      627,
+      627
+    ],
+    "atlas_xy": [
+      3,
+      4
+    ]
+  },
+  {
+    "id": "clear_band",
+    "original": "links-field",
+    "crop": [
+      627,
+      0,
+      1254,
+      627
+    ],
+    "atlas_xy": [
+      4,
+      4
+    ]
+  },
+  {
+    "id": "blade_fragment",
+    "original": "links-field",
+    "crop": [
+      0,
+      627,
+      627,
+      1254
+    ],
+    "atlas_xy": [
+      5,
+      4
+    ]
+  },
+  {
+    "id": "seam_wreckage",
+    "original": "links-field",
+    "crop": [
+      627,
+      627,
+      1254,
+      1254
+    ],
+    "atlas_xy": [
+      6,
+      4
+    ]
+  },
+  {
+    "id": "med_standard",
+    "original": "medical",
+    "crop": [
+      0,
+      0,
+      627,
+      627
+    ],
+    "atlas_xy": [
+      7,
+      4
+    ]
+  },
+  {
+    "id": "med_field",
+    "original": "medical",
+    "crop": [
+      627,
+      0,
+      1254,
+      627
+    ],
+    "atlas_xy": [
+      0,
+      5
+    ]
+  },
+  {
+    "id": "med_trauma",
+    "original": "medical",
+    "crop": [
+      0,
+      627,
+      627,
+      1254
+    ],
+    "atlas_xy": [
+      1,
+      5
+    ]
+  },
+  {
+    "id": "med_stabilizer",
+    "original": "medical",
+    "crop": [
+      627,
+      627,
+      1254,
+      1254
+    ],
+    "atlas_xy": [
+      2,
+      5
+    ]
+  },
+  {
+    "id": "med_prologue",
+    "original": "descent",
+    "crop": [
+      0,
+      0,
+      627,
+      627
+    ],
+    "atlas_xy": [
+      3,
+      5
+    ]
+  },
+  {
+    "id": "spindle_reel",
+    "original": "spindle-reel-r2",
+    "crop": [
+      0,
+      0,
+      1254,
+      1254
+    ],
+    "atlas_xy": [
+      4,
+      5
+    ]
+  },
+  {
+    "id": "wickerbrace_ampoule",
+    "original": "descent",
+    "crop": [
+      0,
+      627,
+      627,
+      1254
+    ],
+    "atlas_xy": [
+      5,
+      5
+    ]
+  },
+  {
+    "id": "descent_line",
+    "original": "descent",
+    "crop": [
+      627,
+      627,
+      1254,
+      1254
+    ],
+    "atlas_xy": [
+      6,
+      5
+    ]
+  },
+  {
+    "id": "pack_issue",
+    "original": "carry",
+    "crop": [
+      0,
+      0,
+      627,
+      627
+    ],
+    "atlas_xy": [
+      7,
+      5
+    ]
+  },
+  {
+    "id": "pack_patrol",
+    "original": "carry",
+    "crop": [
+      627,
+      0,
+      1254,
+      627
+    ],
+    "atlas_xy": [
+      0,
+      6
+    ]
+  },
+  {
+    "id": "pack_ranger",
+    "original": "carry",
+    "crop": [
+      0,
+      627,
+      627,
+      1254
+    ],
+    "atlas_xy": [
+      1,
+      6
+    ]
+  },
+  {
+    "id": "xp",
+    "original": "carry",
+    "crop": [
+      627,
+      627,
+      1254,
+      1254
+    ],
+    "atlas_xy": [
+      2,
+      6
+    ]
+  },
+  {
+    "id": "accessory_case",
+    "original": "case",
+    "crop": [
+      0,
+      0,
+      1254,
+      1254
+    ],
+    "atlas_xy": [
+      3,
+      6
+    ]
+  }
+]

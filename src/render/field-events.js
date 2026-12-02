@@ -2,7 +2,7 @@ import { drawRelease } from './skill-effects.js';
 // Render-only events in world metres. Timing and gains here are presentation tuning.
 export const FX = Object.freeze({ vapor: 5, jet: 6, flash: 7, sweep: 8, stitch: 9, scan: 10, tell: 11, scar: 12,
   scorch: 13, fire: 14, smoke: 15, hit: 16, shimmer: 17, bloom: 18, slick: 19, frost: 20,
-  rail: 21, arc: 22, tether: 23, tracer: 24, collect: 25, splash: 26, reach: 27, wake: 28, frostWall: 29, muzzleFace: 30, fleck: 39 });
+  rail: 21, arc: 22, tether: 23, tracer: 24, collect: 25, splash: 26, reach: 27, wake: 28, frostWall: 29, muzzleFace: 30, fleck: 39, bonusPickup: 44 });
 const duration = { muzzle: .68, blast: 2.7, slash: .23, heal: .84, strike: .18, collect: .4, release: .42 };
 const smoke = [.28,.30,.33];
 export const muzzleVariant = seed => Math.floor(seed * 8 / (Math.PI * 2));

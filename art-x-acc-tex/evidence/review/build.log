@@ -1,0 +1,19 @@
+
+> mimic-protocol-demo@0.1.0 build
+> node tools/build-pages.mjs
+
+▲ [WARNING] Duplicate key "Titan" in object literal [duplicate-object-key]
+
+    src/i18n/zh-CN.js:1172:2:
+      1172 │   'Titan': '泰坦',
+           ╵   ~~~~~~~
+
+  The original key "Titan" is here:
+
+    src/i18n/zh-CN.js:784:2:
+      784 │   'Titan': '泰坦',
+          ╵   ~~~~~~~
+
+Built dist/index.html (29507 bytes), JS, CSS and 152 assets.
+38192e69c700e4af1aff3be4a5c7c6fa0abc87d5d707a95342f5c83f712ecb77  assets/ui/raid-bonuses.webp
+38192e69c700e4af1aff3be4a5c7c6fa0abc87d5d707a95342f5c83f712ecb77  dist/assets/ui/raid-bonuses.38192e69c700e4af.webp

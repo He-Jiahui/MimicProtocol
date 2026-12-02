@@ -1,8 +1,11 @@
+import { BONUS_IDS, BONUS_GRID, BONUS_PATH, raidBonusArt } from './raid-bonus-art.js';
+
 // Atlas slots are explicit so reordering a kit or inventory table cannot change its art.
 // Two kinds of sheet: picture sheets (items, gear, stores) are full-colour and keep their own
 // colours, with quality shown by the plate around them; mask sheets are white silhouettes on
 // transparency, tinted with currentColor in the DOM and with drawArt on canvas.
 export const HUD_ATLASES = {
+  bonus: BONUS_PATH,
   bestiary: 'assets/ui/bestiary.webp', kit: 'assets/ui/kits.webp', signal: 'assets/ui/signals.webp', item: 'assets/ui/items.webp', gear: 'assets/ui/gear.webp', stores: 'assets/ui/stores.webp',
   status: 'assets/ui/status.webp', effect: 'assets/ui/effects.webp', mark: 'assets/ui/marks.webp', field: 'assets/ui/field-skills.webp', meter: 'assets/ui/meter-sources.webp',
 };
@@ -18,8 +21,7 @@ const sheets = {
   kit: [4, 'burstRifle piercingLine tacticalRoll barrage threeStrike latchcut lunge shearwake markerGrenade deploySentry tacticalHop switchyardFlight toxicSpit witherCloud acidSlide plagueBurst'],
   signal: [4, 'scan menu credits carry level penalty elite sample core complete host gear unknown loot warning link'],
   // The six worn slots, pack, drones, aptitudes and hub tools, drawn as the objects themselves.
-  gear: [4, 'slot_weapon slot_head slot_body slot_hands slot_waist slot_shoes pack drone_courier drone_hauler handling conditioning systems key descent_line repair sealed'],
-  item: [5, 'cadence_spring thorn_mesh plate_reserve coolant_spine salvage_hem split_filament quiet_suture reach_collar hardlight_weave aftershock_lattice return_draw ghost_veil scoring_bit drag_hook follow_charge echo_step meridian_pulse rime_plate stride_capacitor ablative_film stall_pin crit_lattice thermite_thread second_skin medkit'],
+  gear: [4, 'slot_weapon slot_head slot_body slot_hands slot_waist slot_shoes pack drone_courier drone_hauler handling conditioning systems key archived_descent_line repair sealed'],
   // Statuses on the operator, one picture each (hud.statusChips).
   status: [4, 'web numb traffic heelprint sapped venom_drain slowed susceptible curse elevation reel parachute wickerbrace wreckage descent hourglass'],
   // Statuses on hostiles, the people a scan reads, and base-map places.
@@ -27,12 +29,14 @@ const sheets = {
   // Map and world pins: a boss gate is a demon, a broker an offered coin, and so on.
   mark: [4, 'boss broker nest shrine terminal passage cache spindle comm event job extract door pin underground lift'],
   meter: [4, 'clawCut groundImpact returnFire spitSplash secondWind hollowPulse ramImpact blastFragments swoop beamEmitter sporePod pressureWave arcJump fireTrail iceShard medicalDrone'],
+  bonus: [BONUS_GRID, BONUS_IDS.join(' ')],
   // Seamwright and Offset Reader instruments.
   field: [3, 'seamThrust fuseTack slipStep patternDouble tracerIndex offsetBreak chainStep datumStake survey'],
 };
 const cells = Object.fromEntries(Object.entries(sheets).flatMap(([sheet, [size, keys]]) => keys.split(' ').map((key, i) =>
   [key, { sheet, size, x: i % size, y: Math.floor(i / size) }])));
-Object.assign(cells,{impact_reserve:cells.power_cell,stride_oils:cells.slot_shoes,slip_ward:cells.conditioning});
+// Category-only icon for an empty pocket or mixed loadout; named doses use their own picture.
+cells.medkit = { sheet: 'item', size: 5, x: 4, y: 4 };
 export const artCell = (key) => cells[key] || null;
 
 export function icon(key, color = '') {
@@ -53,17 +57,17 @@ const salvageArt = {
 export function itemArt(it, slot = it?.slot) {
   if (!it) return 'salvage';
   if (it.kind === 'gear') return slot && cells['slot_' + slot] ? 'slot_' + slot : 'sealed';
-  if (it.kind === 'pack') return 'pack';
+  if (it.kind === 'pack') return raidBonusArt(`pack_${it.pack}`) || 'pack';
   if (it.kind === 'drone') return cells['drone_' + it.drone] ? 'drone_' + it.drone : 'drone_case';
-  if (it.kind === 'med') return 'medkit';
+  if (it.kind === 'med') return raidBonusArt(`med_${it.quality}`) || 'medkit';
   if (it.kind === 'resource') return it.resource === 'core' ? 'boss_core' : 'sample_vial';
   return salvageArt[it.name] || 'salvage';
 }
 
-// Canvas use: the HUD loads one image per mask sheet and draws tinted cells from it.
+// The HUD draws tinted mask sheets and the original full-colour pickup pictures.
 export const artImages = {};
 export function loadArtImages(resolve) {
-  for (const sheet of MASK_SHEETS) {
+  for (const sheet of [...MASK_SHEETS, 'bonus']) {
     if (artImages[sheet]) continue;
     const img = new Image(); img.src = resolve(HUD_ATLASES[sheet]); artImages[sheet] = img;
   }
@@ -84,14 +88,17 @@ function tint(key, color) {
   tinted.set(id, c);
   return c;
 }
-// Draw a silhouette cell, tinted, centred on (cx, cy). A dark halo keeps it apart from busy
+// Draw a cell centred on (cx, cy). Only silhouettes take a tint. A halo separates it from busy
 // streets. Returns false while the sheet is still loading (or outside a browser).
 export function drawArt(ctx, key, cx, cy, size, color, halo = '#081219') {
   const cell = cells[key], img = cell && artImages[cell.sheet];
   if (!img || !img.complete || !img.naturalWidth) return false;
   ctx.save();
   if (halo) { ctx.shadowColor = halo; ctx.shadowBlur = Math.max(2, size * 0.14); }
-  ctx.drawImage(tint(key, color), cx - size / 2, cy - size / 2, size, size);
+  if (cell.sheet === 'bonus') {
+    const side = img.naturalWidth / cell.size;
+    ctx.drawImage(img, cell.x * side, cell.y * side, side, side, cx - size / 2, cy - size / 2, size, size);
+  } else ctx.drawImage(tint(key, color), cx - size / 2, cy - size / 2, size, size);
   ctx.restore();
   return true;
 }

@@ -1,0 +1,20 @@
+{
+  "base": "a47afef09e3dc6366ed2c29a6ac0249a80bbe7f5df865320fd30473bc3c15d1f",
+  "shipping": "38192e69c700e4af1aff3be4a5c7c6fa0abc87d5d707a95342f5c83f712ecb77",
+  "dimensions": [
+    768,
+    768
+  ],
+  "uniqueNonemptyCells": 52,
+  "emptyCells": 12,
+  "changed": [
+    {
+      "index": 25,
+      "id": "salvage_hem"
+    },
+    {
+      "index": 34,
+      "id": "second_cycle"
+    }
+  ]
+}
