@@ -225,7 +225,7 @@ test('the DEPLOYMENT preview is the bag the raid builds at insertion, and previe
   const html = departureBagHtml(bag).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   assert.equal(JSON.stringify(p), before, 'a preview moves no stock');
   assert.match(html, /RAID BACKPACK 0\/144 cells/); assert.match(html, /MEDKIT POCKETS 4\/8/); assert.match(html, /Patrol Pack · [\d.]+ kg · [\d.]+ m\/s \(\d+% of base\)/);
-  assert.doesNotMatch(html, /CARGO QUICK BAR/); assert.match(html, /No run items yet\. Buy from Supply Caches\./);
+  assert.doesNotMatch(html, /CARGO QUICK BAR/); assert.match(html, /Earn accessories during the raid\./);
   assert.equal((departureBagHtml(bag).match(/class="slot"/g) || []).length, 144);
   // The raid that leaves agrees: same pack, same pockets, same weight and pace, empty cargo.
   const r = new Raid({ world, tier: p.tier, classId: p.classId, gear: gearStats(p.equipped), training: P.deployment(p).training, ...P.raidLoadout(p) });

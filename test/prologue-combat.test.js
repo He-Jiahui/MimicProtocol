@@ -73,7 +73,7 @@ test('H6: even at its floor a harmless Husk staggers, but cannot hurt the operat
   assert.equal(r.damageEnemy(e, 999), 0); assert.equal(e.hp, 18);
 });
 
-test('H6: Barrage, bleed, summons, ordinary skill bursts and a roll refund never bypass the floor', () => {
+test('H6: Barrage, Venom, summons, ordinary skill bursts and a roll refund never bypass the floor', () => {
   const r = raid(), p = r.player;
   place(r, p, 150, 188);
   const target = r.spawnEnemy('walker', 150, 181, { state: 'static' });
@@ -81,10 +81,10 @@ test('H6: Barrage, bleed, summons, ordinary skill bursts and a roll refund never
   step(r, 1.2, aim(target, { ult: true }));
   assert.equal(p.channel.kind, 'barrage'); assert.equal(target.hp, 24);
   step(r, 3.5, aim(target));
-  for (const kind of ['bleed', 'summon', 'skill', 'direct']) {
+  for (const kind of ['venom', 'summon', 'skill', 'direct']) {
     target.hp = 35;
-    if (kind === 'bleed') { target.st.bleedT = 1; target.st.bleedDps = 100; r.updateDots(1); }
-    else if (kind === 'summon') { target.st.bleedT = 0; r.addSummon('drone', p.x, p.z, 2); step(r, 2.5, aim(target)); }
+    if (kind === 'venom') { target.st.venom = 40; target.st.venomT = 1; r.updateDots(1); }
+    else if (kind === 'summon') { target.st.venom = 0; p.face=-Math.PI/2;r.addSummon('sentry', p.x, p.z, 2); step(r, 2.5, aim(target)); }
     else if (kind === 'direct') r.damageEnemy(target, 99, { carBlast: true });
     else r.playerHit(target, 99, kind, { noProc: true, m2: true });
     assert.equal(target.hp, 24, kind);
@@ -141,7 +141,7 @@ test('P-T7: the fourth A kill starts B immediately; B kills 4, 5, 6 pay only the
   }
   r.step(dt); assert.ok(!r.areas.some(a => a.kind === 'lootRing'));
   assert.deepEqual(r.pickups, []); assert.equal(r.sellableValue(), 0);
-  assert.deepEqual([p.xp, p.level, p.credits, r.samples, r.cores, r.pendingLevels, r.choice], [0, 1, 0, 0, 0, 0, null]);
+  assert.deepEqual([p.xp, p.level, p.credits, r.samples, r.cores, r.rewards.length, r.choice], [0, 1, 0, 0, 0, 0, null]);
 });
 
 test('prologue spawns stay at base health across the clock and conceal kind without changing identity', () => {

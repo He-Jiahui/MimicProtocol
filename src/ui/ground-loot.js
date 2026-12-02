@@ -16,9 +16,7 @@ function caption(k) {
       : v.kind === 'pack' ? t('{pack} · {cells} cells', { pack: name, cells: packCells(v) }) : name;
     return { text, colour: itemColour(v) };
   }
-  // Temporary run items predate the stash; their catalogue owns the name and rarity.
-  const buff = ITEMS[k.id];
-  return { text: t(buff.name), colour: RARITY[buff.rarity].css };
+  return { text:t('{grade} Accessory Case',{grade:t(RARITY[k.rarity].name)}), colour:RARITY[k.rarity].css };
 }
 
 const RANGE = 12, MAX_LABELS = 8, HEIGHT = 22, GAP = 3;
@@ -28,7 +26,7 @@ export function groundLootLabels(raid, scene, W, H, touch, measure, hudBounds) {
   if (W < 32 || H < HEIGHT + 4) return [];
   const focus = focusedGroundPickup(raid), p = raid.player, candidates = [], point = [];
   for (const k of raid.pickups) {
-    if (!k.item && (k.kind !== 'item' || !ITEMS[k.id])) continue;
+    if (!k.item && k.kind !== 'case') continue;
     const d2 = (k.x - p.x) ** 2 + (k.z - p.z) ** 2;
     if (d2 > RANGE * RANGE || !scene.toScreen(k.x, raid.bodyY(k) + 0.9, k.z, W, H, point)) continue;
     const [x, y] = point;

@@ -1,3 +1,6 @@
+import { value } from './accessory-data.js';
+import { legal, linked, syncReady, openDraft, optionsLeft, cacheTerms } from './accessory-draft.js';
+import * as accessories from './accessory-combat.js';
 import { itemColour } from './items.js';
 import { startApproach, updateApproach, finishApproach } from './first-deployment.js';
 import { planMainline, beginMainline, updateMainline, updateFieldNotes, MAINLINE } from './mainline.js';
@@ -8,12 +11,12 @@ import { initCabins, cabinOffer, setCabinPose, updateCabinPose } from './parked-
 import { Rng } from '../core/rng.js';
 import { clamp, angleDiff, dist } from '../core/math.js';
 import {
-  ZONES, TIERS, BANDS, ENEMIES, ELITE_KINDS, SCAN_ELITE_CHANCE, AUTO_CAP, HOSTILE_CAP, AFFIXES, AFFIX_IDS, CLASSES, ITEMS, RARITY, MIMIC_SHARE, stackStat, stackChance,
+  ZONES, TIERS, BANDS, ENEMIES, ELITE_KINDS, SCAN_ELITE_CHANCE, AUTO_CAP, HOSTILE_CAP, AFFIXES, AFFIX_IDS, CLASSES, ITEMS, RARITY, MIMIC_SHARE,
   CLOCK_START, CLOCK_HOURS, RAID_SECONDS, SCAN_RANGE, SCAN_TIME, SCAN_COOLDOWN, PASSIVE_RANGE, EXTRACT_TIME, SUMMON_CAP,
   ENEMY_HP, ENEMY_DMG, ELITE_HP, ELITE_DMG, PACK_CHANCE, BROKER_SHARE, CREDIT_CASH, CARRY_FREE_KG, CHEST, LOW_TOP,
   LATENTS, DRONE_FIND, packAllowed, packCells,
 } from './data.js';
-import { gearStats, rollGear, floorGrade, rollRunItem, rollSellable, worth, publicView, issuePack, packItem, droneCase } from './loot.js';
+import { gearStats, rollGear, floorGrade, rollSellable, worth, publicView, issuePack, packItem, droneCase } from './loot.js';
 import { footprint, weight, occupancy, mark, fitsAt, findSpot, denseLayout, planFit, loadKg, speedMul } from './pack.js';
 import { tickBlade, tickFray } from './blade.js';
 import { tickDouble, updateTrapFields } from './field-skills.js';
@@ -33,7 +36,7 @@ import { brokenBrood, scanWebs } from './brood.js';
 import { initNest, nestInteract, takeFitting, startSweep, updateSpindles, gateOffer, gatePoint, openNest, NEST_BRIEF } from './nest.js';
 import { recordTrace, lateStreet } from './pressure.js';
 import { startBoss, updateBoss, bossDamaged, bossKilled, sacBurst, arenaClamp } from './boss.js';
-import { updateHorde, hordeStrike, titanTick, updateRunItems, levelChoices } from './horde.js';
+import { updateHorde, hordeStrike, titanTick } from './horde.js';
 import { bodyEntry, clampElevation } from './gun.js';
 import { gunRaycast } from './gun-cover.js';
 import { crossesShelter, shelterPursuit, shelterField } from './shelter.js';
@@ -136,7 +139,7 @@ export class Raid {
       cd: { m1: 0, m2: 0, s: 0, r: 0, scan: 0, med: 0 }, cdMax: { scan: SCAN_COOLDOWN },
       iframes: 0, hurtT: 0, dodgeT: 0, swingT: 0, slowT: 0, animT: 0, moving: false, dead: false, hidden: false, invuln: false,
       dash: null, channel: null, combo: 0, comboT: 0,
-      level: 1, xp: 0, credits: 0, items: {}, itemCount: 0, heart: 0, medkits: 0, medT: 0, medRate: 0,
+      level: 1, xp: 0, credits: 0, items: {}, itemCount: 0, accessoryRows:{weapon:Array(6).fill(null),armor:Array(6).fill(null)}, links: [], ready: [], accessoryRevision: 0, medkits: 0, medT: 0, medRate: 0,
       // Class resources (doc 64, Package 2): Rifleman cells, Blade momentum, Summoner hardware and radio.
       cells: 0, cellProg: 0, cellShots: 0, momentum: 0, momT: 0,
       ...(classId === 'summoner' ? { reserve: CLASS_RESOURCE.summoner.reserveStart, radio: 0 } : {}),
@@ -166,9 +169,9 @@ export class Raid {
       { id: 'search', label: 'Search 8 containers', need: 8, have: 0 },
     ] : [];
     // Horde director state.
-    this.traces = new Set(); this.pressT = 0; this.spawnAcc = 0; this.surgeT = 60; this.eliteT = 150; this.titanT = 300; this.aliveHostile = 0; this.aliveAmbient = 0;
+    this.collectedCases=new Set();this.traces = new Set(); this.pressT = 0; this.spawnAcc = 0; this.surgeT = 60; this.eliteT = 150; this.titanT = 300; this.aliveHostile = 0; this.aliveAmbient = 0;
     this.waveT = 8; this.waveN = 0; this.holding = false; this.pouncers = 0; this.enemyShots = 0; this.chargingMotes = 0;
-    this.attackers = 0; this.divers = 0; this.pendingLevels = 0; this.autoPick = false; this.threat = { heat: 0, alive: 0, target: 0, surgeIn: 60, zone: 0 };
+    this.attackers = 0; this.divers = 0; this.rewards = []; this.acc = accessories.combatState(); this.autoPick = false; this.threat = { heat: 0, alive: 0, target: 0, surgeIn: 60, zone: 0 };
     this.budget = 12; this.dirT = 0; this.fieldT = 0; this.dotT = 0; this.links = 0; this.passive = 0;
     this.field = new Uint16Array(FIELD * FIELD);
     this.fieldQ = new Int32Array(FIELD * FIELD);
@@ -180,7 +183,7 @@ export class Raid {
     this.over = false; this.result = null;
     this.noLethal = mode === 'tutorial' || mode === 'hub' || mode === PROLOGUE_MODE;
     this.signature = signature; this.signatureDropped = false; this.payoffs = {};
-    this.powerMul = 1; this.copying = false; this.cleanT = 0; this.m2Down = false; this.itemT = {}; this.aimedBlow = false;
+    this.powerMul = 1; this.copying = false; this.cleanT = 0; this.m2Down = false; this.itemT = {};
     this.setGear(this.gear);
     // The prologue opens on barely any health (sim/prologue-mode.js); every other mode starts full.
     this.player.hp = startHealth < 1 ? Math.max(1, Math.floor(this.player.maxHp * startHealth)) : this.player.maxHp;
@@ -248,6 +251,7 @@ export class Raid {
     const prevJobs = this.jobs, prevEvents = this.evts, prevOrders = this.ops;
     for (const j of prevJobs.list) if (['active', 'done', 'failed'].includes(j.state)) this.priorJobs.push({ name: j.name, stars: j.stars, failed: j.state !== 'done' });
     const ver = this.doorVer;
+    this.acc.scans.clear();this.acc.patches=[];this.acc.fields=[];this.acc.last=null;this.acc.deferred={};this.acc.epoch++;
     this.world = next.overlay(); this.districtStep++;
     // World-local entities and delayed attacks cannot follow the operator. Packed gear,
     // health, cooldowns, kills, clock, currencies and clearance stay on the same raid.
@@ -324,60 +328,70 @@ export class Raid {
     this.latent = new Set(gear.latents || []);
     this.recalc();
   }
-  recalc() {
+  recalc(refit = false) {
     const p = this.player, g = this.gear, cls = CLASSES[p.classId], it = p.items, T = this.training;
-    const n = (id) => it[id] || 0;
+    const pct = (id,extra) => value(it,id,extra)/100;
     const lvl = Math.min(p.level, 10) - 1; // the flat bonus stops at level 10 (doc 18, Q-23)
     // Pool lines as fractions, summed per hit in playerHit. Gear is kept apart for its cap;
-    // item stacks resolve through stackStat before they enter.
+    // Each accessory enters its corresponding pool once.
     p.lvlDmg = 0.02 * lvl;
     p.gearDmg = { all: g.dmg / 100, skill: g.skill / 100, m2: (g.spend || 0) / 100, dot: g.dot / 100, summon: g.summon / 100 };
-    p.itemDmg = { melee: stackStat(0.1, n('spike_gloves')), dot: stackStat(0.15, n('venom_sac')), summon: stackStat(0.1, n('overwatch')) };
+    p.accessoryDmg = pct('impact_reserve');
     const oldMax = p.maxHp;
     // Conditioning's health is flat on the class base, before every percentage (doc 64, Package 7).
-    p.maxHp = Math.round((cls.hp + T.hp) * (1 + g.hp / 100) * (1 + 0.03 * lvl) * (1 + stackStat(0.12, n('plating'))) * (hasCurse(this, 'frail') ? 0.75 : 1));
-    if (oldMax > 1 && p.maxHp > oldMax) p.hp += p.maxHp - oldMax;
+    p.maxHp = Math.round((cls.hp + T.hp) * (1 + g.hp / 100) * (1 + 0.03 * lvl) * (1 + pct('plate_reserve')) * (hasCurse(this, 'frail') ? 0.75 : 1));
+    if (refit && oldMax > 1 && oldMax !== p.maxHp) {
+      // Carry the unrounded fraction through consecutive refits. Any intervening wound or heal
+      // invalidates the snapshot; repeatedly removing the same plate cannot round a wound away.
+      const last=p.refitHp, fraction=last?.hp===p.hp && last.max===oldMax?last.fraction:p.hp/oldMax;
+      p.hp=Math.max(p.hp>0?1:0,Math.round(fraction*p.maxHp));p.refitHp={hp:p.hp,max:p.maxHp,fraction};
+    }
+    else if (oldMax > 1 && p.maxHp > oldMax) p.hp += p.maxHp - oldMax;
     p.hp = Math.min(p.hp, p.maxHp);
     this.skillBuild = compileSkills(p.classId, { gear: g, items: it, tree: this.tree, direct: T }); // Handling's M1 rate joins the rate sum there
     p.aspd = this.skillBuild.attackSpeed;
     p.searchRate = 1 + T.searchRate; // search times divide by this
     p.hackRate = 1 + T.terminalRate;  // and terminal hacks by this
-    p.summonDur = 1 + stackStat(0.15, n('overwatch')) + T.summonDur;
-    p.credMul = 1 + g.credits / 100 + stackStat(0.08, n('salvage_eye'));
-    p.crit = Math.min(1, 0.05 + g.crit / 100);
-    p.dr = Math.min(0.75, cls.dr + g.dr / 100);
-    p.speed = cls.speed * (1 + g.move / 100);
+    p.summonDur = 1 + T.summonDur;
+    p.credMul = 1 + g.credits / 100 + pct('salvage_hem',true);
+    p.crit = Math.min(1, 0.05 + g.crit / 100 + pct('crit_lattice'));
+    p.dr = Math.min(0.75, cls.dr + g.dr / 100 + pct('ablative_film'));
+    p.speed = cls.speed * (1 + g.move / 100 + pct('stride_oils'));
     p.regen = g.regen;
-    p.barrierMax = Math.round(p.maxHp * stackStat(0.1, n('hardlight')) * (hasCurse(this, 'brittle') ? 0.6 : 1));
-    p.flipMul = Math.pow(1.25, n('ghost_signal'));
-    p.magnet = 4.5 * (1 + 0.4 * n('magnet'));
+    p.barrierMax = Math.round(p.maxHp * pct('hardlight_weave') * (hasCurse(this, 'brittle') ? 0.6 : 1));
+    p.flipMul = 1 + pct('ghost_veil');
+    p.magnet = 4.5 * (1 + pct('salvage_hem'));
     // Class resource gain: more cell progress or momentum, Reserve Power, longer Venom.
     p.cgain = 1 + (g.cgain || 0) / 100;
     p.venomDur = p.cgain + T.venomDur; // Systems lengthens Venom in the same pool
-    p.pierce = n('piercer');
+    p.barrier = Math.min(p.barrier,p.barrierMax);
     // Conditioning's free carry; a pack already packed is weighed again against it.
     p.freeKg = CARRY_FREE_KG + T.freeKg + (this.asp && this.asp.has('loadbearer') ? 4 : 0);
     if (p.pockets) this.reweigh();
   }
 
-  giveItem(id, silent = false) {
-    const p = this.player;
-    p.items[id] = (p.items[id] || 0) + 1;
-    p.itemCount++;
-    this.recalc();
-    const d = ITEMS[id];
-    if (!silent) this.emit({ t: 'item', id, name: d.name, desc: d.desc, col: RARITY[d.rarity].css, count: p.items[id] });
-    this.sfx('item');
-  }
-  // A device that eats a run item (the Reprinter, the Compactor).
-  removeItem(id) {
-    const p = this.player;
-    if (!(p.items[id] > 0)) return false;
-    p.items[id]--; p.itemCount--;
-    if (!p.items[id]) delete p.items[id];
-    this.recalc();
+  giveItem(id, silent = false, levels = 1) {
+    const p=this.player;
+    if (!legal(p,id) || !Number.isInteger(levels) || levels<1) return false;
+    if(!p.items[id]){const row=p.accessoryRows[ITEMS[id].category];row[row.indexOf(null)]=id;}
+    p.items[id]=(p.items[id]||0)+levels; p.itemCount=Object.keys(p.items).length; p.accessoryRevision++;
+    syncReady(p); this.recalc(true);
+    if (!silent) {this.emit({t:'item',id,...ITEMS[id],col:'#9ad9eb',count:p.items[id]});this.sfx('item');}
     return true;
   }
+  removeItem(id, deferStats=false) {
+    const p=this.player;if(!p.items[id])return false;
+    const k=linked(p,id); accessories.part(this,id,k); p.links=p.links.filter(link=>link!==k);
+    const row=p.accessoryRows[ITEMS[id].category];row[row.indexOf(id)]=null;
+    delete p.items[id];p.itemCount--;p.accessoryRevision++;syncReady(p);
+    if(!deferStats)this.recalc(true);return true;
+  }
+  draft(title,width=3,floor=0,q=this.quality(),terms={}) {
+    if(this.over)return;
+    const d={title,width,floor,q,...terms};this.rewards.push(()=>openDraft(this,d));this.nextReward();
+  }
+  nextReward() {while(!this.over && !this.choice && this.rewards.length)this.rewards.shift()();}
+  dropCase(e,floor,q,key,titan=false){return this.dropPickup('case',e.x,e.z,{floor,q,prize:key,titan});}
   // The sector a point lies in (doc 21; the district's five quarters) and its Intel level.
   sectorAt(x, z) { return this.world.styleAt(x, z); }
   sectorLevel(x, z) { return this.sectors[this.sectorAt(x, z)] || 0; }
@@ -511,6 +525,7 @@ export class Raid {
   grantShield(amount, time, cap = amount) {
     if (hasCurse(this, 'brittle')) amount *= 0.6;
     const p = this.player;
+    if (p.shield > cap || (p.shield >= amount && time < p.shieldT && cap <= p.shield)) return;
     p.shield = Math.max(p.shield, Math.min(cap, p.shield + amount));
     p.shieldT = Math.max(p.shieldT, time);
   }
@@ -617,8 +632,8 @@ export class Raid {
       this.heal(p.maxHp * 0.12, 'Level up');
       this.sfx('level');
       this.emit({ t: 'levelup', x: p.x, z: p.z, level: p.level });
-      // In a raid each level offers a choice of three run items.
-      if (this.mode === 'raid') this.pendingLevels++;
+      // Snapshot each actual level reward before another source can enqueue.
+      if (this.mode === 'raid') this.draft(message('LEVEL {level}: choose an upgrade',{level:p.level}),3,0,this.quality(),{level:p.level});
       else this.toast(message('Raid level {level}', { level: p.level }), '#9fe', 'level');
     }
   }
@@ -694,7 +709,7 @@ export class Raid {
     return best;
   }
   // The height a summon's gun fires from: a sentry's head, or a drone in its orbit.
-  summonGunY(s) { return (s.fy ?? this.world.floorAt(s.x, s.z)) + (s.kind === 'drone' ? 2.3 : 1.05); }
+  summonGunY(s) { return (s.fy ?? this.world.floorAt(s.x, s.z)) + 1.05; }
   // Everything alive within a radius, including disguised Mimics and civilians. With height
   // only bodies within 2.5 m of the floor at the centre: a blast does not reach a terrace above.
   // A body aloft is caught only where it comes down within `up` of that floor (a blade reaches
@@ -844,7 +859,7 @@ export class Raid {
     const p = this.player, dot = type === 'dot';
     // A deliberate aimed hit: never a tick, a copy, a sentry, an arc or any other follow-up.
     const aimed = !!o.aimed && !dot && type !== 'summon' && !o.area && !this.copying && !o.noProc;
-    // Raid items answer only such a hit on a revealed hostile (judged before this hit can reveal it).
+    // Snapshot Hands eligibility before an aimed hit can reveal the body.
     const procs = aimed && this.isTarget(e);
     // Hands Aspects (doc 63) are pool lines that a deliberate weapon hit earns: never M2, never a skill.
     const weapon = aimed && !o.m2 && type !== 'skill';
@@ -864,15 +879,14 @@ export class Raid {
       }
       if (crit) d *= CRIT_MUL;
     }
-    // A kill by this hit counts as a deliberate kill for the on-kill items (see killEnemy).
-    this.aimedBlow = procs;
-    const dealt = this.damageEnemy(e, d, { crit, dot, source: o.source, playerSource: o.playerSource || o.source || type, nonLethal: o.nonLethal, spend: o.spend, fx: o.fx, fz: o.fz, aimed, knock: o.knock, impactMul: o.impactMul });
-    this.aimedBlow = false;
+    // Recipient vulnerability is independent of the aimed Hands-Aspect gate.
+    const direct = !!o.direct && !this.copying && !this.copyCrits && !dot && type!=='summon';
+    const dealt = this.damageEnemy(e, d, { crit, dot, accessory:o.accessory, score:direct && (e.scoreUntil>this.time || (this.acc.dodgeScores?.get(e.id)>this.time)) ? value(p.items,'scoring_bit')/100 : 0, source: o.source, playerSource: o.playerSource || o.source || type, nonLethal: o.nonLethal, spend: o.spend, fx: o.fx, fz: o.fz, aimed, knock: o.knock, impactMul: o.impactMul });
     // Hollow Heart (doc 23): a deliberate weapon kill may burst the body. Its own kills never do.
     if (e.dead && weapon && procs && this.latent.has('hollow_heart') && this.rCombat.chance(LATENTS.hollow_heart.chance)) this.hollowBurst(e);
     if (dealt > 0 && type !== 'dot') {
       this.emit({ t: 'hitmark', kill: e.dead, crit });
-      if (procs) this.itemsOnHit(e);
+
     }
     return dealt;
   }
@@ -883,57 +897,18 @@ export class Raid {
     this.forRadius(e.x, e.z, L.radius, (o) => { if (o !== e && this.isTarget(o)) this.playerHit(o, L.damage, 'skill', { source: 'Hollow Heart', noProc: true }); }, this.around(e));
     this.noise(e.x, e.z, L.noise);   // the drawback: it is heard a long way off
   }
-  // Raid items that answer a deliberate hit (doc 64, Package 4; doc 59). Each judges the aimed
-  // attack, not each body or round: at most once per item in its own interval, so a burst landing
-  // three rounds or a grenade catching a pack starts one sequence. Their own hits, ticks and
-  // patches never start another. Every number is a start value.
+  // Per-accessory cooldowns survive discarding or feeding a piece.
   itemReady(id, interval) {
     if (this.time < (this.itemT[id] ?? -1)) return false;
     this.itemT[id] = this.time + interval;
     return true;
   }
-  // A chain from `from` to the nearest other revealed hostile with a clear line; `hops` links.
-  arc(from, range, damage, hops, col, source) {
-    const done = new Set([from.id]);
-    let at = from;
-    for (let h = 0; h < hops; h++) {
-      const next = this.nearestTarget(at.x, at.z, range, (t) => !done.has(t.id) && this.world.hasLos(at.x, at.z, t.x, t.z));
-      if (!next) break;
-      done.add(next.id);
-      this.emit({ t: 'beam', cast: 'chain', x: at.x, y: this.aimHeightOf(at), z: at.z, x2: next.x, y2: this.aimHeightOf(next), z2: next.z, col, life: 0.18, w: 0.14, k: 6 });
-      this.playerHit(next, damage, 'skill', { source, noProc: true, fx: at.x, fz: at.z });
-      at = next;
-    }
-    if (at !== from) this.sfx('sentry', from.x, from.z);
-  }
-  itemsOnHit(e) {
-    const p = this.player, n = (id) => p.items[id] || 0;
-    p.aimedT = this.time; // primes the tools that work for a while after a deliberate hit
-    // Static Coil: 8% (more with stacks) to arc to one other revealed hostile within 9 m, for 20.
-    if (n('static_coil') && this.itemReady('static_coil', 0.25) && this.rCombat.chance(stackChance(0.08, n('static_coil')))) this.arc(e, 9, 20, 1, [0.6, 0.9, 1], 'Static Coil');
-    // Arc Lead: every attack arcs on within 6 m for 12; each find adds a hop, up to three.
-    if (n('arc_lead') && this.itemReady('arc_lead', 0.6)) this.arc(e, 6, 12, Math.min(3, n('arc_lead')), [0.75, 0.8, 1], 'Arc Lead');
-    // Anticoagulant: the wound bleeds 8 a second for 4 s; more finds lengthen it with less each time.
-    // Striking again renews the one wound; it never opens a second or repays elapsed ticks.
-    if (n('anticoagulant') && this.itemReady('anticoagulant', 0.25)) {
-      e.st.bleedT = Math.max(e.st.bleedT, 4 * (1 + stackStat(0.5, n('anticoagulant') - 1)));
-      e.st.bleedDps = 8;
-    }
-    // Thermite Tips: a burning patch under the target, every 1.5 s at most.
-    if (n('thermite') && this.itemReady('thermite', 1.5)) {
-      this.addArea({
-        kind: 'fire', x: e.x, z: e.z, r: 1.6, life: 2.5 * (1 + stackStat(0.3, n('thermite') - 1)), col: [1, 0.55, 0.15],
-        onTick: (o) => this.playerHit(o, 12 * 0.25, 'dot', { source: 'Thermite Tips' }),
-      });
-    }
-  }
-
   // 1 + the pool sum for a hit of this kind. Like lines enter once; gear's part is capped.
   damagePool(type, o = {}) {
-    const p = this.player, G = p.gearDmg, I = p.itemDmg, dot = type === 'dot', summon = type === 'summon';
-    const skill = type === 'skill' || o.skill, melee = type === 'melee' || o.melee;
+    const p = this.player, G = p.gearDmg, dot = type === 'dot', summon = type === 'summon';
+    const skill = type === 'skill' || o.skill;
     const gear = G.all + (skill ? G.skill : 0) + (o.m2 ? G.m2 : 0) + (dot ? G.dot : 0) + (summon ? G.summon : 0);
-    return 1 + Math.min(GEAR_CAP, gear) + p.lvlDmg + p.heart + (melee ? I.melee : 0) + (dot ? I.dot : 0) + (summon ? I.summon : 0) + (o.bonus || 0);
+    return 1 + Math.min(GEAR_CAP, gear) + p.lvlDmg + p.accessoryDmg + (o.bonus || 0);
   }
   // What a Wither Cloud would rupture from this host now, before crit and the recipient (HUD preview).
   rupturePreview(e) {
@@ -1007,7 +982,7 @@ export class Raid {
     // Recipient: stagger is its own factor; "takes more" lines (Catalyst, the Matron's torn
     // carapace) share one vulnerability sum. A Brand being spent is not also a vulnerability.
     const bonus = this.skillBuild.stats.brandBonus;
-    amount *= (e.stagger || 1) * (1 + (e.vuln || 0) + (bonus && this.branded(e, o.spend) ? bonus : 0));
+    amount *= (e.stagger || 1) * (1 + (e.vuln || 0) + (o.score || 0) + (bonus && this.branded(e, o.spend) ? bonus : 0));
     // Mitigation: a facing plate takes most of a hit (the remainder is never zero).
     const guard = o.dot ? 0 : this.frontGuard(e, amount, o);
     amount *= (1 - guard) * (e.broodLink && !e.broodLink.dead ? 0.75 : 1);
@@ -1028,7 +1003,7 @@ export class Raid {
       // Impact: light bodies are shoved back and lose their wind-up; heavy ones barely move.
       const pl = this.player, mass = e.kind === 'slabback' || e.kind === 'brute' ? 6 : e.kind === 'buffer' ? 3 : e.kind === 'titan' || ENEMIES[e.kind].boss ? 30 : e.kind === 'lobber' ? 3 : e.kind === 'mite' ? 0.6 : e.elite ? 2.2 : e.flier ? 1.6 : 1;
       // A bumper resolves its own travel direction, wall slide and Shelter boundary.
-      if (!o.ram && !o.carBlast && e.packSlot === undefined) {
+      if ((!o.accessory || accessories.movable(e)) && !o.ram && !o.carBlast && e.packSlot === undefined) {
         const kx = e.x - (o.fx ?? pl.x), kz = e.z - (o.fz ?? pl.z), kl = Math.hypot(kx, kz) || 1;
         // o.knock: a shove the attack itself adds (the Seamwright's thrust), on the same path.
         const impact = Math.min(9, 2 + (amount / e.maxHp) * 16) * (o.impactMul ?? 1);
@@ -1090,12 +1065,10 @@ export class Raid {
     if (e.practiceImmortal) { e.hp = e.maxHp; return; }
     e.killed = true;
     e.dead = true;
-    // On-kill items answer only a kill by a deliberate aimed hit (doc 59): never a tick, sentry or copy.
     if (e === this.gateGuard) { this.gateCleared = true; this.toast('Passage clear.', '#8fffb0', 'complete'); }
     // Offset Reader resolves marked deaths, releases tethers and applies break-window cooldown cuts.
     if (e.st.offsetMark || e.readerTether || e.st.breakUntil) offsetDeath(this, e);
     if (e.stairGuard) clearStairGate(this, e);
-    const aimedKill = this.aimedBlow;
     const p = this.player, big = !!e.elite || e.kind === 'brute' || !!ENEMIES[e.kind].boss || e.kind === 'titan';
     this.emit({ t: 'kill', x: e.x, z: e.z, y: e.ay, big, elite: !!e.elite || !!ENEMIES[e.kind].boss, col: e.kind === 'spitter' ? [0.4, 1, 0.2] : e.kind === 'hollow' ? [1, 0.5, 0.1] : e.flier ? [0.75, 0.25, 1] : [1, 0.15, 0.55], body: { id: e.id, kind: e.kind, face: e.face, scale: e.scale, look: e.look, animT: e.animT, r: e.r, ay: e.ay, mode: e.mode, fy: e.fy, unmasked: e.wasDisguised, affixes: e.elite } });
     this.sfx(big ? 'killbig' : 'kill', e.x, e.z);
@@ -1106,11 +1079,6 @@ export class Raid {
     this.kills++;
     // Kills drop XP shards to collect (in a raid); elsewhere XP is granted at once.
     if (e.xp) { if (this.mode === 'raid') this.dropXp(e.x, e.z, e.xp); else this.addXp(e.xp); }
-    const frag = aimedKill ? p.items.frag_rounds || 0 : 0;
-    if (frag && this.rCombat.chance(stackChance(0.2, frag))) {
-      this.emit({ t: 'explode', x: e.x, z: e.z, r: 3, col: [1, 0.7, 0.3], shake: 0.05 });
-      this.forRadius(e.x, e.z, 3, (o) => { if (o !== e && this.isTarget(o)) this.playerHit(o, 40, 'skill', { source: 'Frag Rounds', noProc: true }); }, this.around(e));
-    }
     if (e.credits) { const c = this.addCredits(e.credits); this.emit({ t: 'credits', x: e.x, z: e.z, amount: c }); }
     const zone = this.world.zoneAt(e.x, e.z);
     if (e.elite) {
@@ -1121,7 +1089,7 @@ export class Raid {
       this.toast(message('Elite down: {affixes} {enemy}', { affixes, enemy: e.displayName ?? message(ENEMIES[e.kind].name) }), '#ffd76a', 'elite');
       // A hunted alpha or an unmasked lurker always pays: an Enhanced-or-better item and gear.
       const sure = e.wanted || e.wasDisguised;
-      if (this.rLoot.chance(0.35) || sure) this.dropPickup('item', e.x, e.z, { id: rollRunItem(this.rLoot, this.quality(zone), sure ? 1 : 0) });
+      if (sure) this.dropCase(e,1,this.quality(zone),'elite:'+e.id);
       if (this.rLoot.chance(0.6) || sure) this.dropPickup('gear', e.x + 0.8, e.z, { item: this.fieldGear(e, { source: 'elite' }) });
       if (e.radio) { this.stow({ uid: `radio${e.id}`, kind: 'loot', name: 'Dispatch Radio', value: Math.round(140 * (1 + 0.1 * zone)) }, e.x, e.z); this.toast('Dispatch Radio recovered', '#ffd76a', 'loot'); }
       if (this.rLoot.chance(0.5)) this.dropPickup('sample', e.x - 0.8, e.z);
@@ -1129,7 +1097,7 @@ export class Raid {
       if (e.elite.includes('blazing')) this.enemyBlast(e.x, e.z, 4.2, this.warn(0.7), e.dmg * 1.2, AFFIXES.blazing.color, { src: e, source: 'Blazing death burst' });
     } else if (e.kind === 'titan') {
       this.toast('Titan salvage: three stars. Collecting it adds 75s of Backtrace.', '#ffd76a', 'elite');
-      this.dropPickup('item', e.x, e.z, { id: rollRunItem(this.rLoot, this.quality(zone), 3), prize: 'titan:' + e.id });
+      this.dropCase(e,3,this.quality(zone),'titan:'+e.id,true);
       this.dropPickup('gear', e.x + 1, e.z, { item: this.fieldGear(e, { source: 'elite' }) });
       this.dropPickup('med', e.x - 1, e.z);
     } else if (!ENEMIES[e.kind].structure && !ENEMIES[e.kind].boss) {
@@ -1143,14 +1111,6 @@ export class Raid {
     if (e.st.plagueT > 0) {
       const params = e.st.plagueParams;
       witherCloudArea(this, e.x, e.z, params.cloudRadius, params.cloudTime, params.cloudDps, params);
-    }
-    // On-kill items.
-    const hc = aimedKill ? p.items.hive_core || 0 : 0;
-    if (hc && this.rCombat.chance(stackChance(0.06, hc))) this.addSummon('drone', p.x, p.z, 10);
-    const mh = aimedKill ? p.items.mimic_heart || 0 : 0;
-    if (mh) {
-      this.heal(p.maxHp * 0.01 * mh, 'Mimic Heart');
-      if (p.heart < 0.1) { p.heart = Math.min(0.1, p.heart + 0.005 * mh); this.recalc(); }
     }
     this.fireSkillEvent('kill', e);
     if (ENEMIES[e.kind].boss) bossKilled(this, e);
@@ -1170,7 +1130,7 @@ export class Raid {
 
   damagePlayer(amount, sx, sz, o = {}) {
     const p = this.player;
-    if (p.dead || this.over) return false;
+    if (p.dead || this.over || !(amount>0)) return false;
     if (this.driving) { damageCar(this, this.driving, amount, { trigger: this.hitSource(o) }); return false; } // no operator on-hit effects
     if (p.invuln) return false;
     if (p.iframes > 0 && !o.unavoidable) {
@@ -1180,7 +1140,7 @@ export class Raid {
         this.cleanT = this.time;
         p.cd.s *= 1 - DODGE_REFUND;
         const gain = this.dodgePayout();
-        this.fireSkillEvent('cleanDodge');
+        this.fireSkillEvent('cleanDodge'); accessories.cleanDodge(this);
         this.emit({ t: 'dodged', x: p.x, z: p.z, gain });
         this.sfx('clean');
       }
@@ -1189,10 +1149,12 @@ export class Raid {
     this.hits++;
     // Venom susceptibility: a fresh hit (not a pool or the drain) lands 25% harder (start).
     if (p.vSusT > 0 && !o.area) amount *= 1.25;
-    amount *= 1 - p.dr;
+    const direct=o.hitKind==='direct' && !!o.src && !o.area;
+    const hardlight=p.barrier; if(o.src || o.hitKind==='blast')this.acc.lastHurt=this.time;
+    amount *= 1-accessories.mitigation(this,direct,o.src);
     if (p.medT > 0 && this.asp.has('steadfast')) amount *= 0.7;   // Field Dressing: covered while treating a wound
     p.barrierT = 8;
-    // Granted barrier soaks first, then Hardlight.
+    // Granted shield soaks first, then Hardlight.
     if (p.shield > 0) {
       const ab = Math.min(p.shield, amount); p.shield -= ab; amount -= ab;
       if (p.shield === 0) this.emit({ t: 'wardBreak', x: p.x, z: p.z, fy: this.bodyY(p), col: CLASSES[p.classId].color });
@@ -1206,6 +1168,7 @@ export class Raid {
     this.emit({ t: 'hurt', amount, angle: Math.atan2(sz - p.z, sx - p.x), heavy: amount >= p.maxHp * 0.15 });
     this.sfx('hurt');
     if (p.hp <= 0) { p.hp = 0; this.finish('dead'); }
+    else if(direct)accessories.survived(this,hardlight>0 && p.barrier===0);
     return true;
   }
 
@@ -1222,7 +1185,7 @@ export class Raid {
       // A blast on one level does not reach a terrace above it or a quay below.
       if (inside && this.world.hasHeight) inside = Math.abs(this.world.floorAt(x, z) - this.bodyY(p)) <= 2;
       this.hitPosts(x,z,r,dmg,gun => !o.half || Math.abs(angleDiff(o.angle,Math.atan2(gun.z-z,gun.x-x))) <= o.half);
-      if (inside) { const hit = this.damagePlayer(dmg, x, z, o); if (hit && o.onHit) o.onHit(o); }
+      if (inside) { const hit = this.damagePlayer(dmg, x, z, {...o,hitKind:'blast'}); if (hit && o.onHit) o.onHit(o); }
       if (o.pool) this.addArea({ kind: 'pool', x, z, r: r * 0.8, life: o.pool, encounter: o.encounter, col: [0.5, 1, 0.2], owner: 'enemy', src: o.src, source: o.source ? `${o.source} pool` : 'Pool', dps: dmg * 0.25, venom: !!o.venom });
       if (o.after) o.after();
     };
@@ -1257,7 +1220,7 @@ export class Raid {
       animT: ai.range(0, 6), moving: false, look: ai.int(64), scale: 1,
       atkCd: ai.range(0.6, 1.6), windupT: 0, windupMax: 0, hitFlash: 0, losT: ai.range(0, 0.2), los: false,
       elite: null, plate: 0, plateT: 0, phaseHits: 0, affT: 0, hiveKids: 0, trailT: 0, cover: 40, // a disguise's apparent body
-      st: { supp: 0, suppT: 0, exposedT: 0, markT: 0, orderT: 0, venom: 0, venomT: 0, slowT: 0, plagueT: 0, plagueDps: 0, bleedT: 0, bleedDps: 0 },
+      st: { supp: 0, suppT: 0, exposedT: 0, markT: 0, orderT: 0, venom: 0, venomT: 0, slowT: 0, plagueT: 0, plagueDps: 0 },
       node: null, tx: x, tz: z, waitT: 0, fleeT: 0, strafe: ai.chance(0.5) ? 1 : -1, leap: null,
       xp: base.xp, credits: base.credits, group: o.group || null, dead: false, age: 0, farT: 0,
     };
@@ -1408,7 +1371,7 @@ export class Raid {
 
   dropPickup(kind, x, z, data = {}) {
     const spot = this.world.isFree(x, z) ? { x, z } : (this.world.randomFree(this.rLoot, x, z, 0.5, 2.5, 0.3) || { x, z });
-    const rarity = kind === 'gear' ? data.item.rarity : kind === 'item' ? ITEMS[data.id].rarity : 0;
+    const rarity = kind === 'gear' ? data.item.rarity : kind === 'case' ? data.floor : 0;
     const col = kind === 'med' ? [0.3, 1, 0.5] : kind === 'sample' ? [0.7, 0.4, 1] : kind === 'core' ? [1, 0.5, 0.2] : kind === 'loot' ? [0.75, 0.7, 0.6] : kind === 'pack' ? [1, 0.75, 0.35] : null;
     const k = { id: this.nextId++, kind, x: spot.x, z: spot.z, rarity, col, t: 0, ...data };
     if (kind === 'sample' || kind === 'core') k.item ??= this.resource(kind);
@@ -1438,16 +1401,17 @@ export class Raid {
     this.areas.push(area);
     return area;
   }
-  addSummon(kind, x, z, life, shot = SUMMON_SHOTS[kind] || SUMMON_SHOTS.drone, o = {}) {
+  addSummon(kind, x, z, life, shot = SUMMON_SHOTS[kind], o = {}) {
     const p = this.player;
+    if(kind!=='sentry')return null;
     const s = { id: this.nextId++, kind, x, z, face: o.lane ?? p.face, t: o.post ? life : life * p.summonDur,
-      cd: 0.3, buffT: 0, shot, orbit: this.rCombat.range(0, 6.28), pow: o.pow ?? 1, post: !!o.post,
+      cd: 0.3, buffT: 0, shot, pow: o.pow ?? 1, post: !!o.post,
       lane: o.lane ?? (kind === 'sentry' ? p.face : null) };
     if (o.post) {
       const k = CLASSES.summoner.skills[1].params;
       Object.assign(s, { hp: k.hp, maxHp: k.hp, t: Math.min(s.t, k.duration), r: 0.5, fired: -Infinity });
     }
-    if (this.world.hasHeight) s.fy = kind === 'drone' ? this.bodyY(p) : this.world.floorAt(x, z);
+    if (this.world.hasHeight) s.fy = this.world.floorAt(x, z);
     this.summons.push(s);
     // Summon cap of 6: the oldest retires (doc 18, 18-A-03). Paid posts keep their own two slots.
     while (this.summons.length > SUMMON_CAP) {
@@ -1582,12 +1546,7 @@ export class Raid {
   step(dt, input = NO_INPUT) {
     if (this.over) return;
     if (this.choice) { if (this.autoPick) this.pickChoice(0); else return; }
-    if (this.pendingLevels > 0) {
-      this.pendingLevels--;
-      this.offerChoice(message('LEVEL {level}: choose an upgrade', { level: this.player.level - this.pendingLevels }), levelChoices(this), (id) => this.giveItem(id));
-      if (!this.autoPick) return;
-      this.pickChoice(0);
-    }
+    if(this.choice)return;
     this.time += dt;
     this.updateClock(dt);
     if (this.over) return;
@@ -1609,7 +1568,7 @@ export class Raid {
     this.updatePickups(dt);
     this.updateFragments(dt);
     this.updateDots(dt);
-    if (!this.driving) updateRunItems(this, dt);
+    accessories.updateAccessories(this,dt);
     for (let i = this.timers.length - 1; i >= 0; i--) {
       const tm = this.timers[i];
       tm.t -= dt;
@@ -1689,7 +1648,7 @@ export class Raid {
     let speed = (p.webT > 0 ? 0 : p.speed) * p.loadMul * Math.min(p.slowT > 0 ? 0.6 : 1, p.sapT > 0 ? 0.8 : 1, p.vSlowT > 0 ? 0.7 : 1) * (p.channel ? p.channel.moveMul : 1);
     const x0 = p.x, z0 = p.z;
     let walking = false, onLand = null;
-    const wasDash = !!p.dash;
+    const wasDash = p.dash, shoved=p.shove;
     if (this.driving) drive(this, dt, this.driving.autodrive ? guideControls(this) : input);
     else if (p.air) {
       const a = p.air;
@@ -1700,6 +1659,7 @@ export class Raid {
     } else {
       this.movePlayer(dt, input, speed);
       walking = !wasDash && p.moving;
+      if(!shoved && !p.air && (walking || wasDash))accessories.walked(this,{x:x0,z:z0},wasDash);
     }
     // Sealed boss arena.
     const A = this.bossArena;
@@ -1818,7 +1778,7 @@ export class Raid {
     if ((input.dodge || p.breakChain) && !(p.webT > 0) && p.cd.s <= 0 && !p.dash && !p.chain?.target) {
       // The slash faces its target. A buffered escape still follows the operator's current aim.
       if (p.breakChain) p.face = Math.atan2(input.aimZ - p.z, input.aimX - p.x);
-      p.breakChain = false; castSkill(this, 's', input);
+      p.breakChain = false; castSkill(this, 's', input); accessories.dashStart(this,p.dash);
       if (this.world.prologueData && p.dash && this.skillBuild.slots.s.behavior === 'tacticalRoll') p.dash.trunkView = rollCollision(this, p.dash);
       this.emit({ t: 'skill', slot: 's' });
     }
@@ -1908,6 +1868,7 @@ export class Raid {
       e.humanT = SCAN_TIME; n.humans++;
       if (e.state === 'civ' && dist(e.x, e.z, p.x, p.z) <= LURK.approach) frighten(this, e, false);
     }
+    this.acc.scans.set(e.id,{x:e.x,z:e.z,fy:this.bodyY(e),mimic:e.isMimic,end:this.time+(e.isMimic?e.outlineT:e.humanT),extended:false});
     return n;
   }
 
@@ -2036,7 +1997,6 @@ export class Raid {
       if (st.fray) { tickFray(this,e); if (e.dead) continue; }
       if (st.slowT > 0) st.slowT -= dt;
       if (st.plagueT > 0) st.plagueT -= dt;
-      if (st.bleedT > 0) st.bleedT -= dt;
       if (e.decoyT !== undefined && (e.decoyT -= dt) <= 0) { e.dead = true; this.emit({ t: 'blink', x: e.x, z: e.z }); continue; }
       const dx = p.x - e.x, dz = p.z - e.z, d = Math.hypot(dx, dz);
 
@@ -2257,7 +2217,7 @@ export class Raid {
     if (e.harmless) return false;
     if (target.post) { this.damagePost(target, amount); return false; }
     if (target.soldier) { if (!target.isMimic) this.hurtSoldier(target, amount); return false; }
-    if (this.damagePlayer(amount, e.x, e.z, { src: e, source })) { this.leech(e, amount); return true; }
+    if (this.damagePlayer(amount, e.x, e.z, { src: e, hitKind:'direct', source })) { this.leech(e, amount); return true; }
     return false;
   }
 
@@ -2374,7 +2334,7 @@ export class Raid {
     }
     const pr = {
       id: this.nextId++, kind: o.kind || 'bullet', owner: 'player', x, z, y, vx: dx * h, vz: dz * h, vy: f.k * h, k: f.k, life: (o.range || 45) / sp,
-      source: o.source, dmg: o.dmg, type: o.type || 'ballistic', r: o.r || 0.25, col: o.col || [1, 0.85, 0.55], size: o.size || 0.5, pierce: (o.pierce || 0) + (o.kind ? 0 : this.player.pierce + 1), onHit: o.onHit || null, hitIds: null,
+      ticket:o.ticket, source: o.source, dmg: o.dmg, type: o.type || 'ballistic', r: o.r || 0.25, col: o.col || [1, 0.85, 0.55], size: o.size || 0.5, pierce: (o.pierce || 0) + (o.kind ? 0 : 1), onHit: o.onHit || null, hitIds: null,
       m2: !!o.m2, aimed: o.aimed ?? true, // a deliberate aimed round unless the caller fires automatically
     };
     if (f.hold !== undefined) pr.hold = f.hold;
@@ -2460,14 +2420,16 @@ export class Raid {
             if (Number.isFinite(t) && (tWall === 1 || t < tWall)) (hits || (hits = [])).push([t, e]);
           }
           if (hits) {
-            hits.sort((a, b) => a[0] - b[0]);
+            hits.sort((a, b) => a[0] - b[0] || a[1].id-b[1].id);
             for (const [, e] of hits) {
               // Automatic fire passes anyone who looks human; an aimed round stops in the first one.
               const human = this.humanLooking(e);
               if (human && !pr.aimed) continue;
               // onHit learns whether the body was a valid target before this hit could reveal it.
               const valid = this.isTarget(e);
-              this.playerHit(e, pr.dmg, pr.type, { source: pr.source, fx: pr.x - pr.vx * 0.05, fz: pr.z - pr.vz * 0.05, aimed: pr.aimed, m2: pr.m2 });
+              const spend=accessories.contact(this,pr.ticket,pr,[e]);
+              this.playerHit(e, pr.dmg, pr.type, { source: pr.source, fx: pr.x - pr.vx * 0.05, fz: pr.z - pr.vz * 0.05, direct:!!pr.ticket, aimed: pr.aimed, m2: pr.m2 });
+              spend?.();
               if (pr.onHit) pr.onHit(e, valid);
               if (pr.pierce > 0 && !human) { pr.pierce--; (pr.hitIds || (pr.hitIds = new Set())).add(e.id); } else { dead = true; break; }
             }
@@ -2483,7 +2445,7 @@ export class Raid {
           if (!this.driving) check(p);
           for (const gun of this.summons) if (gun.post) check(gun);
           if (target?.post) { this.damagePost(target,pr.dmg); dead=true; }
-          else if (target && this.damagePlayer(pr.dmg, pr.x, pr.z, pr)) {
+          else if (target && this.damagePlayer(pr.dmg, pr.x, pr.z, {...pr,hitKind:'direct'})) {
             dead = true;
             if (pr.slow) { p.slowT = Math.max(p.slowT, pr.slow); this.leech(pr.src, pr.dmg); }
           }
@@ -2607,55 +2569,7 @@ export class Raid {
       if (s.kind === 'double') { tickDouble(this, s, dt); continue; }
       if (s.buffT > 0) s.buffT -= dt;
       s.cd -= dt * (s.buffT > 0 ? s.buffSpeed : 1);
-      const range = s.shot.shotRange;
-      if (s.kind === 'drone') {
-        s.orbit += dt * 1.6;
-        const home = p, tx = home.x + Math.cos(s.orbit) * 2.2, tz = home.z + Math.sin(s.orbit) * 2.2;
-        s.x += (tx - s.x) * Math.min(1, dt * 6); s.z += (tz - s.z) * Math.min(1, dt * 6);
-        if (s.fy !== undefined) s.fy += (this.bodyY(p) - s.fy) * Math.min(1, dt * 6);
-      }
-      if (s.cd > 0) continue;
-      if (s.kind === 'healer') {
-        s.cd = 0.5; this.heal(p.maxHp * 0.01, 'Healing drone');
-        continue;
-      }
-      if (s.kind === 'sentry') { this.sentrySweep(s); continue; }
-      // A drone has no lane, and answers an Order only when no sentry covers it.
-      const inLane = (e) => this.summonCovers(s, e);
-      const answers = (e) => this.answersOrder(s, e);
-      // Priority: an Order it answers, then a Mark, then the nearest (doc 18, Summoner kit).
-      let tgt = this.nearestTarget(s.x, s.z, range, (e) => answers(e) && inLane(e))
-        || this.nearestTarget(s.x, s.z, range, (e) => e.st.markT > 0 && inLane(e)) || this.nearestTarget(s.x, s.z, range, inLane);
-      if (!tgt) { s.cd = 0.15; continue; }
-      const { y, vx, vy, vz, end } = this.summonLine(s, tgt);
-      s.face = Math.atan2(vz, vx); s.elevation = Math.atan2(vy, Math.hypot(vx, vz));
-      s.cd = s.shot.shotInterval;
-      // The selected lane does not bend around another body. As with other automatic
-      // fire, figures that still look human never take the shot.
-      let contact = end;
-      for (const e of this.enemies) {
-        if (e === tgt || !this.isTarget(e)) continue;
-        const [bottom, top] = this.bodySpan(e);
-        const t = bodyEntry(s.x, y, s.z, vx, vy, vz, e, e.r, bottom, top, 0, contact);
-        if (t < contact) { contact = t; tgt = e; }
-      }
-      s.fired = this.time;
-      const priority = tgt.st.markT > 0 ? 1 : 0;
-      const col = CLASSES[p.classId].color;
-      this.emit({ t: 'tracer', x: s.x, y, z: s.z, x2: s.x + vx * contact, y2: y + vy * contact, z2: s.z + vz * contact, target: tgt.id, col, life: 0.06, w: 0.05, k: 4 });
-      this.sfx('sentry', s.x, s.z);
-      const marked = priority === 1, base = s.shot.damage * (marked ? s.shot.markMul : 1) * s.pow;
-      const hit = { source: 'Hive Core drone', m2: s.kind === 'sentry', spend: marked ? 'mark' : null, fx:s.x, fz:s.z };
-      const echo = s.echoShot ? new Map() : null;
-      this.castCrits = echo;
-      this.playerHit(tgt, base, 'summon', hit);
-      this.castCrits = null;
-      if (marked) { tgt.st.markT = 0; this.consume(tgt); this.payoff('mark'); }
-      if (echo) {
-        s.echoShot = false; this.copyCrits = echo;
-        if (!tgt.dead) this.playerHit(tgt, base * 0.4, 'summon', hit);
-        this.copyCrits = null;
-      }
+      if(s.cd<=0 && s.kind==='sentry')this.sentrySweep(s);
     }
   }
 
@@ -2672,9 +2586,9 @@ export class Raid {
       // Nothing is drawn up or down a terrace edge: only what lies on the operator's level.
       if (k.fy !== undefined && !this.sameLevel(k, p)) continue;
       // Walking over a floor kit collects it if a pocket or grid cell is free; the magnet does not.
-      if (!k.item && d < p.magnet * (k.kind === 'xp' ? 1.3 : 1) && k.t > 0.3) {
+      if (!k.item && k.kind!=='case' && d < p.magnet * (k.kind === 'xp' ? 1.3 : 1) && k.t > 0.3) {
         const pull = Math.min(d, dt * (k.kind === 'xp' ? 16 : 9));
-        if (pull > 0 && p.items.magnet) p.magnetPull = true;
+        if (pull > 0 && p.items.salvage_hem) p.magnetPull = true;
         k.x += (p.x - k.x) / (d || 1) * pull; k.z += (p.z - k.z) / (d || 1) * pull;
         if (k.fy !== undefined) k.fy = this.world.floorAt(k.x, k.z);
       }
@@ -2684,7 +2598,7 @@ export class Raid {
       if (k.kind === 'xp') { this.fireSkillEvent('shard'); this.addXp(k.amount); this.emit({ t: 'pickup', x: k.x, z: k.z, col: k.col, small: true }); this.sfx('xp'); continue; }
       this.emit({ t: 'pickup', x: k.x, z: k.z, col: k.col || RARITY[k.rarity].color });
       this.sfx('pickup');
-      if (k.kind === 'item') { this.giveItem(k.id); if (k.prize) recordTrace(this, k.prize, message('Titan salvage')); }
+      if (k.kind === 'case') { if(this.collectedCases.has(k.prize))continue;this.collectedCases.add(k.prize); if(k.titan) recordTrace(this,k.prize,message('Titan salvage')); this.draft('Accessory Case',3,k.floor,k.q,{prize:k.prize}); }
       else if (k.kind === 'sample') { this.samples++; this.toast('Lab Sample +1', '#c79bff', 'sample'); }
       else if (k.kind === 'core') { this.cores++; this.toast('Boss Core +1', '#ff9a4a', 'core'); }
     }
@@ -2698,10 +2612,9 @@ export class Raid {
     for (const e of this.enemies) {
       if (e.dead) continue;
       const st = e.st;
-      // Venom is non-lethal; plague (Wither) and an item's bleed can kill. Ticks start nothing.
+      // Venom is non-lethal; plague can kill. Ticks start nothing.
       if (st.venom > 0) this.playerHit(e, st.venom * VENOM_DPS * 0.25, 'dot', { source: 'Venom', nonLethal: true });
       if (st.plagueT > 0 && !e.dead) this.playerHit(e, st.plagueDps * 0.25, 'dot', { source: 'Plague Burst', skill: true });
-      if (st.bleedT > 0 && !e.dead) this.playerHit(e, st.bleedDps * 0.25, 'dot', { source: 'Anticoagulant bleed' });
     }
   }
 
@@ -2789,11 +2702,11 @@ export class Raid {
       let label = '', need = 1, ok = true;
       switch (poi.type) {
         case 'cache': {
-          need = 0.6; ok = p.credits >= this.cachePrice;
-          label = message(ok ? 'Supply Cache: {cost} Credits' : 'Supply Cache: {cost} Credits (not enough)', { cost: this.cachePrice });
+          need = 0.6;const terms=cacheTerms(p.credits,this.cachePrice,optionsLeft(p));ok=terms.canBuy;
+          label=terms.label;
           break;
         }
-        case 'shrine': label = 'Signal Shrine: pay 25% health for an item'; need = 0.8; ok = p.hp > p.maxHp * 0.1; break;
+        case 'shrine': label = 'Signal Shrine: pay 25% current health for an Enhanced draft and a wave'; need = 0.8; ok = p.hp > p.maxHp * 0.1 && optionsLeft(p)>0; break;
         case 'terminal': label = 'Hack Intel Terminal (loud)'; need = 8 / p.hackRate; break;
         case 'broker': {
           const value = this.sellableValue();
@@ -3129,22 +3042,24 @@ export class Raid {
       case 'take': this.take(it.items, it.pickup); break;
       case 'swap': this.swapPack(it.pickup, it.action); break;
       case 'cache': {
-        p.credits -= this.cachePrice;
+        if(it.st.used || !cacheTerms(p.credits,this.cachePrice,optionsLeft(p)).canBuy)break;
+        const price=this.cachePrice; p.credits -= price;
         this.cachePrice = Math.round(this.cachePrice * 1.35);
         it.st.used = true;
         // Early supply-cache stock is slightly plainer; quantity and guaranteed reward tiers stay intact.
-        this.giveItem(rollRunItem(rl, this.quality(it.poi.zone) * (this.pressT < 180 ? 0.85 : 1)));
+        this.draft('Supply Cache',2,0,this.quality(it.poi.zone)*(this.pressT<180?.85:1),{price});
         this.emit({ t: 'pickup', x: it.poi.x, z: it.poi.z, col: [0.2, 0.9, 1] });
         break;
       }
       case 'shrine': {
+        if(it.st.used || !optionsLeft(p) || p.hp<=p.maxHp*.1)break;
         // Blood Shrine: 25% of current health for an Enhanced-or-better item, plus a small burst.
         it.st.used = true;
         const before = p.hp;
         p.hp = Math.max(1, p.hp * 0.75);
         this.meter?.record(this.time, 'taken', 'Blood Shrine', before - p.hp);
         this.emit({ t: 'hurt', amount: 5, angle: 0 });
-        this.giveItem(rollRunItem(rl, this.quality(it.poi.zone), 1));
+        this.draft('Signal Shrine',3,1,this.quality(it.poi.zone));
         this.spawnWave(3, { near: it.poi, rmin: 10, rmax: 18 });
         break;
       }
@@ -3288,7 +3203,7 @@ export class Raid {
         this.dropPickup('gear', poi.x + 3, poi.z + 3, { item: rollGear(this.rLoot, { tier: this.tier, zone: poi.zone, nl: this.nl, source: 'elite' }) });
         this.dropPickup('sample', poi.x + 4, poi.z + 2);
         this.dropPickup('sample', poi.x + 2, poi.z + 4);
-        this.dropPickup('item', poi.x + 4, poi.z + 4, { id: rollRunItem(this.rLoot, this.quality(poi.zone), 1) });
+        this.dropCase({x:poi.x+4,z:poi.z+4},1,this.quality(poi.zone),'nest:'+this.districtStep+':'+poi.id);
       }
     }
   }
@@ -3297,7 +3212,8 @@ export class Raid {
   // `cards` describes any option that is not a run item (a curse, a face-down card): id to
   // { name, desc, tag, col, glyph }.
   offerChoice(title, ids, onPick, cards = null) {
-    if (!ids.length) return;
+    if (!ids.length || this.over) return;
+    if(this.choice){this.rewards.push(()=>this.offerChoice(title,ids,onPick,cards));return;}
     // A card choice holds the simulation still: it dismisses the Clerk's counter first.
     closeStall(this, 'paused');
     this.choice = { title, ids, onPick, cards };
@@ -3305,14 +3221,15 @@ export class Raid {
   }
   pickChoice(i) {
     const c = this.choice;
-    if (!c) return;
+    if (!c || !Number.isInteger(i) || i<0 || i>=c.ids.length) return;
     this.choice = null;
-    c.onPick(c.ids[i]);
+    c.onPick(c.ids[i]);this.nextReward();
   }
 
   // ---- end of raid ----
   finish(outcome) {
     if (this.over) return;
+    this.choice=null;this.rewards.length=0;this.acc.deferred={};
     if (this.mode === 'range') { this.over = true; this.player.dead = true; return; }
     const p = this.player;
     closeStall(this, 'over');
@@ -3338,7 +3255,7 @@ export class Raid {
       pack: extracted ? { ...p.pack } : null, packOut: this.packOut, packName: p.pack.name,
       abandonedPack: this.packOut && this.packOut !== p.pack.uid ? this.startPack.name : null,
       samples: extracted ? this.samples : 0, cores: extracted ? this.cores : 0, bossKilled: extracted && this.bossKilled,
-      kills: this.kills, elites: this.elites, civKills: this.civKills, items: p.itemCount, level: p.level,
+      kills: this.kills, elites: this.elites, civKills: this.civKills, accessories: p.itemCount, unions:p.links.length, level: p.level,
       // Class experience is earned on any ending, a boss killed before dying included (doc 64, Package 7).
       classXp: raidXp({ level: p.level, kills: this.kills, elites: this.elites, boss: this.bossKilled, extracted, jobs: this.jobs.xp }),
       signature: this.signatureDropped, payoffs: { ...this.payoffs }, exit: extracted ? this.jobs.exit : null, jobs: this.priorJobs.concat(this.jobs.list.filter((j) => j.state === 'done' || j.state === 'failed').map((j) => ({ name: j.name, stars: j.stars, failed: j.state === 'failed' }))),

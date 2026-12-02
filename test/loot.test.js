@@ -482,7 +482,7 @@ test('bag screen: a sealed piece shows only its public facts in the raid grid (6
   assert.ok(raid.addInv(it, { x: 0, y: 0, r: 0 }));
   near(raid, [loud({ uid: 'other', name: 'Anomalous Sidearm' })]);
   const tips = {}, html = bagHtml(raid, { uid: it.uid, src: 'inv', r: 0 }, '', tips) + Object.values(tips).join('');
-  for (const word of [SLOT_LABEL.weapon, 'Launcher', 'Sidearm', 'Prime', ASPECTS.twinned.name, GEAR_AFFIXES.crit.label, '4321']) assert.ok(!html.includes(word), `bag leaks ${word}`);
+  for (const word of [SLOT_LABEL.weapon, 'Launcher', 'Sidearm', 'Prime', ASPECTS.twinned.name, GEAR_AFFIXES.crit.label, '4321']) assert.ok(!html.replaceAll('Weapon accessories','').includes(word), `bag leaks ${word}`);
   assert.ok(html.includes('Sealed Prototype equipment') && html.includes(`${sealedBid(it)}`));
   assert.ok(html.includes('data-cell="7,7"') && html.includes('data-pocket="3"'), 'an 8 by 8 grid and four pockets');
   assert.ok(html.includes('--pw:2;--ph:2'), 'the parcel covers 2 by 2 cells');

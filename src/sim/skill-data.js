@@ -26,7 +26,6 @@ export const SUMMON_SHOTS = {
   // guesses (t273u): hp 180 (was 120), shotInterval 0.18 (was 0.26), pellets 31, pelletWidth 0.2.
   // 31 rounds 0.2 m wide leave no gap a 0.32 m body could stand in at the 16 m range.
   sentry: { shotRange: 16, shotInterval: 0.18, damage: 14, hp: 180, markMul: 1.4, halfArc: 0.9, pellets: 31, pelletWidth: 0.2 },
-  drone: { shotRange: 14, shotInterval: 0.26, damage: 7 }, // Hive Core item
 };
 export const VENOM_DPS = 3; // per stack; Venom ticks at 4 Hz
 const venom = { venomStacks: 5, venomTime: 6 };

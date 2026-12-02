@@ -43,6 +43,16 @@ test('range target mortality, movement, response and automatic refresh are indep
 
 test('a lethal practice hit runs live on-kill bonuses without dropping cargo',()=>{
   const session=new PracticeSession(), r=session.build(yard), e=session.targets[0];
-  r.giveItem('mimic_heart'); r.aimedBlow=true; r.killEnemy(e);
-  assert.ok(r.player.heart>0); assert.ok(e.dead); assert.deepEqual(r.pickups,[]); assert.deepEqual(r.player.inv,[]);
+  r.giveItem('scoring_bit'); e.st.plagueT=1;e.st.plagueParams=r.skillBuild.slots.r.params; r.killEnemy(e);
+  assert.ok(r.areas.some(a=>a.kind==='cloud')); assert.ok(e.dead); assert.deepEqual(r.pickups,[]); assert.deepEqual(r.player.inv,[]);
+});
+
+test('practice prepares a legal pair without reducing high levels, and refuses to displace a full row',()=>{
+  const s=new PracticeSession(),r=s.build(yard),p=r.player;
+  const pick=id=>r.pickChoice(r.choice.ids.indexOf(id));
+  r.giveItem('meridian_pulse',true,9);s.openChest(r);pick('pair');pick('cold_bus');
+  assert.equal(p.items.meridian_pulse,9);assert.equal(p.items.rime_plate,4);assert.deepEqual(p.links,[]);assert.ok(p.ready.includes('cold_bus'));
+  for(const id of ['split_filament','drag_hook','reach_collar','follow_charge','return_draw'])r.giveItem(id);
+  s.openChest(r);pick('pair');assert.ok(!r.choice.ids.includes('residual_grid'));pick('keep');assert.equal(p.itemCount,7);
+  s.openChest(r);pick('reset');pick('keep');assert.equal(p.itemCount,7);s.openChest(r);pick('reset');pick('confirm');assert.deepEqual(p.items,{});
 });

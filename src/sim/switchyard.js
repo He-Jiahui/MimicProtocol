@@ -1,3 +1,4 @@
+import { contact } from './accessory-combat.js';
 import { angleDiff, dist, TAU } from '../core/math.js';
 import { CHEST, LOW_TOP } from './data.js';
 import { CLASS_RESOURCE } from './skill-data.js';
@@ -103,8 +104,8 @@ function bombTargets(raid, x, z, radius) {
   });
   return found;
 }
-function explode(raid, x, z, radius, damage, targets = bombTargets(raid,x,z,radius), shake = 0.2) {
-  for (const e of targets) raid.playerHit(e, damage, 'skill', { source: 'Switchyard Flight', spend: 'mark', fx: x, fz: z });
+function explode(raid, x, z, radius, damage, targets = bombTargets(raid,x,z,radius), shake = 0.2, direct=false) {
+  for (const e of targets) raid.playerHit(e, damage, 'skill', { source: 'Switchyard Flight', direct, spend: 'mark', fx: x, fz: z });
   raid.emit({ t: 'explode', cast: 'airstrike', x, z, r: radius, col: gold, shake }); raid.sfx('blast',x,z);
 }
 function buyPass(raid, price) {
@@ -119,7 +120,8 @@ export function switchyardFlight(raid, p, input, k) {
   buyPass(raid, k.launch);
   raid.wing = { x, z, k, start: raid.time, end: raid.time + k.duration, last: raid.time, passes: 1, cueUntil: -Infinity,
     nextFree: raid.time + k.freeBeat, drops: 0, freeK: { ...k, damage: k.freeDamage, radius: k.freeRadius } };
-  explode(raid,x,z,k.openingRadius,k.opening,targets); raid.sfx('ult'); raid.setCd('r',k.cd);
+  const spend=contact(raid,raid.ticket,{x,z},targets);
+  explode(raid,x,z,k.openingRadius,k.opening,targets,.2,true);spend?.(); raid.sfx('ult'); raid.setCd('r',k.cd);
 }
 export function dropReady(raid, x, z, wing, at = raid.time) {
   return !!wing && activeWing(raid, at) === wing && wing.passes < 8 && at + 1e-9 >= wing.last + wing.k.beat && raid.player.radio + signalIncome(raid, Math.max(0, at - raid.time)) + 1e-9 >= wing.k.bomb && distance(wing,{x,z}) <= wing.k.area && raid.world.cell(x,z) === 0;
@@ -148,20 +150,23 @@ export function grenadePreview(raid, input) {
   return { x, z, paid, radius: paid ? wing.k.radius : k.radius };
 }
 export function markerGrenade(raid, p, input, k) {
-  p.cd.m1 = k.interval;
+  const ticket=raid.ticket; p.cd.m1 = k.interval;
   const [tx,tz] = grenadeSite(raid,input), wing = activeWing(raid), a = Math.atan2(tz-p.z,tx-p.x), ink = raid.skillBuild.rules.ink;
   raid.lob(p.x,p.z,tx,tz,k.flight,gold,(x,z,y) => {
     const air = y === undefined ? null : { y: y - 0.5 }, near = [];
     raid.emit({ t:'explode', x,z,y,r:k.radius,col:gold,shake:0.08 }); raid.sfx('pop',x,z); raid.noise(x,z,k.noise);
     let struck = null, sd = Infinity;
     raid.forRadius(x,z,0.2,e => { const d = dist(e.x,e.z,x,z); if (d < sd) { sd = d; struck = e; } },air);
+    const candidates=[];raid.forRadius(x,z,k.radius,e=>candidates.push(e),air);
+    const spend=contact(raid,ticket,{x,z},candidates);
     if (ink === 'pin' && raid.inkHost) raid.inkHost.st.markT = 0;
     raid.forRadius(x,z,k.radius,e => {
       const valid = raid.isTarget(e);
-      raid.playerHit(e,k.damage,'ballistic',{ source: 'Marker Grenade', aimed: false, area: true, fx:x, fz:z });
+      raid.playerHit(e,k.damage,'ballistic',{ source: 'Marker Grenade', direct:true, aimed: false, area: true, fx:x, fz:z });
       const side = Math.abs((e.z-z)*Math.cos(a) - (e.x-x)*Math.sin(a));
       if (valid && raid.isTarget(e) && (ink !== 'fork' || (side >= k.radius / 3 && side <= k.radius * 2 / 3))) near.push(e);
     },air);
+    spend?.();
     near.sort((a,b) => distance(a,{x,z}) - distance(b,{x,z}));
     for (const e of near.slice(0,ink === 'pin' ? 1 : k.targets)) {
       e.st.markT = ink === 'pin' ? Infinity : k.brandTime;

@@ -1,3 +1,5 @@
+import { accessoryGrid, discardControls } from './accessories.js';
+import { bagDiscard, owned } from '../sim/accessory-draft.js';
 // Raid bag screen (docs 38, 61): the field pack as a real grid. Mouse and touch share one
 // model: select a piece, then a cell (dragging is the same move, and a right-click or the
 // Rotate button turns it). Every change goes through the raid's bag actions; the screen
@@ -75,7 +77,7 @@ export function bagHtml(raid, sel = null, note = '', tips = {}) {
     const prize = n.container && raid.cont[n.container.id].prize === n.item.uid;
     return `${heading}<div tabindex="0" class="near${sel?.uid === n.item.uid ? ' sel' : ''}" data-uid="${n.item.uid}" data-src="${n.ref}" style="--rar:${F.col}"><span>${prize ? `<b class="findFlag">${t('High-value find')}</b>` : ''}${glyph(n.item)} ${F.name}<small>${F.facts}${F.value ? ' · ' + F.value : ''}</small><small class="${ok ? 'up' : 'down'}">${preview}</small></span><button class="small" data-bag="${action}" data-ref="${n.ref}" data-uid="${n.item.uid}" ${ok ? '' : 'disabled'}>${btn}</button></div>`;
   }).join('') || `<div class="empty">${t('Nothing within reach. Search a container or stand by cargo on the floor.')}</div>`;
-  const items = Object.entries(p.items).map(([id, n]) => `<div class="rowItem" style="border-color:${RARITY[ITEMS[id].rarity].css}"><span>${icon(id)} ${t(ITEMS[id].name)} x${n}<small>${t(ITEMS[id].desc)}</small></span></div>`).join('') || `<div class="empty">${t('No run items yet. Buy from Supply Caches.')}</div>`;
+  const items=accessoryGrid(p,'bag')+(p.bagDiscarded?'':discardControls(p,Object.keys(p.items).filter(id=>owned(p,ITEMS[id].category).length===6)));
   return `<div class="bagMain">
       <h3>${t('RAID BACKPACK')} <small>${t('{used}/{total} cells', { used: filled, total: pk.w * pk.h })}</small></h3>
       <div class="bagLoad">${itemName(pk)} · ${load}</div>
@@ -85,7 +87,7 @@ export function bagHtml(raid, sel = null, note = '', tips = {}) {
       <div class="bagInfo">${info}</div>
       <div class="bagNote" role="status">${note}</div>
     </div>
-    <div class="bagSide"><h3>${t('WITHIN REACH')}</h3>${near}<h3>${t('RUN ITEMS')}</h3>${items}</div>`;
+    <div class="bagSide"><h3>${t('WITHIN REACH')}</h3>${near}${items}</div>`;
 }
 
 // The bag as it leaves the lift (loadout.js departureBag), drawn with the raid screen's own
@@ -104,7 +106,7 @@ export function departureBagHtml(bag, tips = {}) {
       <div class="bagLoad">${itemName(pk)} · ${load}</div>
       <div class="packGrid" style="--w:${pk.w};--h:${pk.h}">${cells}</div>
       <div class="pockets"><span>${t('MEDKIT POCKETS')} ${kits}/${bag.pockets.length}</span>${bag.pockets.map((m) => `<div class="pocket">${m ? kit(m) : ''}</div>`).join('')}</div>
-      <h3>${t('RUN ITEMS')}</h3><div class="empty">${t('No run items yet. Buy from Supply Caches.')}</div>
+      <h3>${t('THIS RAID')}</h3><div class="empty">${t('Earn accessories during the raid.')}</div>
     </div>`;
 }
 
@@ -188,6 +190,8 @@ export class BagScreen {
   click(e) {
     if (this.dragged) { this.dragged = false; return; }
     if (!this.raid) return;
+    if(e.target.hasAttribute('data-cancel')){e.target.closest('details').open=false;return;}
+    if(e.target.dataset.part){bagDiscard(this.raid,e.target.dataset.part);this.render();return;}
     // A focused button would swallow Tab (input.js ignores keys aimed at buttons).
     document.activeElement?.blur?.();
     const btn = e.target.closest('[data-bag]');

@@ -984,7 +984,7 @@ export function showDebrief(game, d) {
       ${line('Survived', t('{minutes}m {seconds}s · exit {time}', { minutes: Math.floor(d.seconds / 60), seconds: Math.floor(d.seconds % 60), time: fmtClock(d.clock) }))}
       ${line('Deepest zone', t(ZONES[d.zmax].label), ZONES[d.zmax].css)}
       ${line('Kills / elites', `${d.kills} / ${d.elites}`)}
-      ${line('Level / run items', `${d.level} / ${d.items}`)}
+      ${d.accessories===undefined?line('Level / run items', `${d.level} / ${d.items??0}`):line('Level / accessories / links',`${d.level} / ${d.accessories} / ${d.unions}`)}
       ${line('Carried value', `${d.value}`, '#ffc23d')}
       ${win ? line(`${t('Extraction Bonus')}  V x (0.05 x ${d.zmax} + 0.25 x ${d.nl.toFixed(2)})`, `+${d.bonus}¤`, '#6fe08a') : ending(d, line)}
       ${d.packName ? line(d.packStatus, itemName({ kind: 'pack', name: d.packName })) : ''}

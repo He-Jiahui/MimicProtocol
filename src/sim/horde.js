@@ -4,8 +4,7 @@
 // Titan every five minutes. Also home to the horde monsters and auto-firing items.
 
 import { dist, angleDiff, clamp } from '../core/math.js';
-import { ZONES, ENEMIES, ELITE_KINDS, AUTO_CAP, MIMIC_SHARE, ITEMS, ITEM_IDS, stackStat, MELEE_UP } from './data.js';
-import { rollRunItem } from './loot.js';
+import { ZONES, ENEMIES, ELITE_KINDS, AUTO_CAP, MIMIC_SHARE } from './data.js';
 import { stackSpot } from './stacks.js';
 import { LURK } from './lurkers.js';
 
@@ -200,7 +199,7 @@ export function hordeStrike(raid, e) {
     };
     raid.emit({ t: 'beam', cast: 'laser', x: e.x, y: y0, z: e.z, x2: e.x + ax*cut, y2: y0 + (y1-y0)*cut, z2: e.z + az*cut, col: [0.4, 0.9, 1], life: 0.25, w: 0.3, k: 7 });
     raid.sfx('rail', e.x, e.z);
-    if (hit(raid.player)) raid.damagePlayer(e.dmg, e.x, e.z, { src: e, source: 'Beam' });
+    if (hit(raid.player)) raid.damagePlayer(e.dmg, e.x, e.z, { src: e, hitKind:'direct', source: 'Beam' });
     for (let i = raid.summons.length - 1; i >= 0; i--) {
       const gun = raid.summons[i];
       if (gun.post && hit(gun)) raid.damagePost(gun,e.dmg);
@@ -230,70 +229,4 @@ export function titanTick(raid, e, dt, d) {
     const s = raid.world.randomFree(raid.rSpawn, e.x, e.z, 2, 5, 0.5);
     if (s) { const m = raid.spawnEnemy('mite', s.x, s.z, { state: 'revealing' }); m.revealT = 0.5; }
   }
-}
-
-// Run items that keep working for a while, the way a horde needs. Under doc 59's limits they run
-// only for 3 s (start) after a deliberate aimed hit on a revealed hostile (Raid.itemsOnHit sets
-// aimedT); with no such hit the blades fold away and the emitter and core stay quiet. They skip
-// anyone who looks human and their own hits start nothing.
-export const TOOL_PRIME = 3;
-export function updateRunItems(raid, dt) {
-  const p = raid.player, it = p.items;
-  if (p.dead) return;
-  p.toolsLive = raid.time - (p.aimedT ?? -1e9) <= TOOL_PRIME;
-  const arc = it.arc_emitter || 0;
-  if (arc) {
-    p.arcT = Math.max(0, (p.arcT || 0) - dt);
-    if (p.arcT <= 0 && p.toolsLive) {
-      p.arcT = Math.max(0.7, 2.4 * Math.pow(0.92, arc - 1));
-      // Chain lightning: jumps between the nearest enemies.
-      let from = p, hits = 2 + arc;
-      const done = new Set();
-      while (hits-- > 0) {
-        const t = raid.nearestTarget(from.x, from.z, from === p ? 14 : 8, (e) => !done.has(e.id));
-        if (!t) break;
-        done.add(t.id);
-        raid.emit({ t: 'beam', cast: 'chain', x: from.x, y: raid.aimHeightOf(from), z: from.z, x2: t.x, y2: raid.aimHeightOf(t), z2: t.z, col: [0.6, 0.9, 1], life: 0.16, w: 0.14, k: 6 });
-        raid.playerHit(t, 22, 'skill', { source: 'Arc Emitter', noProc: true });
-        from = t;
-      }
-      if (done.size) raid.sfx('sentry');
-    }
-  }
-  const blades = p.toolsLive ? it.orbit_blades || 0 : 0;
-  if (blades) {
-    p.bladeT = (p.bladeT || 0) - dt;
-    if (p.bladeT <= 0) {
-      p.bladeT = 0.25;
-      const n = Math.min(6, blades + 1);
-      for (let k = 0; k < n; k++) {
-        const an = raid.time * 3.2 + k * (6.283 / n), bx = p.x + Math.cos(an) * 2.6, bz = p.z + Math.sin(an) * 2.6;
-        raid.forRadius(bx, bz, 1.0, (e) => { if (raid.isTarget(e)) raid.playerHit(e, 9 + 3 * blades, 'melee', { source: 'Orbit Blades', noProc: true }); }, { up: MELEE_UP });
-      }
-    }
-  }
-  const nova = it.nova_core || 0;
-  if (nova) {
-    p.novaT = Math.max(0, (p.novaT ?? 5) - dt);
-    if (p.novaT <= 0 && p.toolsLive) {
-      p.novaT = Math.max(2.5, 6 * Math.pow(0.9, nova - 1));
-      const r = 6 + stackStat(1, nova);
-      let any = false;
-      raid.forRadius(p.x, p.z, r, (e) => { if (raid.isTarget(e)) { raid.playerHit(e, 34, 'skill', { source: 'Nova Core', noProc: true }); e.st.slowT = 1.2; any = true; } });
-      raid.emit({ t: 'ring', cast: 'rimeNova', fy: raid.bodyY(p), x: p.x, z: p.z, r, col: [0.5, 0.8, 1], life: 0.4, k: any ? 4 : 1.5 });
-      if (any) raid.sfx('pop');
-    }
-  }
-}
-
-// Three distinct run items offered on a level-up.
-export function levelChoices(raid) {
-  const out = [], Q = raid.quality();
-  for (let guard = 0; guard < 40 && out.length < 3; guard++) {
-    const id = rollRunItem(raid.rLoot, Q);
-    if (!out.includes(id)) out.push(id);
-  }
-  while (out.length < 3) { const id = raid.rLoot.pick(ITEM_IDS); if (!out.includes(id)) out.push(id); }
-  void ITEMS; void ENEMIES; void angleDiff;
-  return out;
 }

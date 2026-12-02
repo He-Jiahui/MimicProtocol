@@ -146,7 +146,7 @@ test('Seamwright double draws lethal attacks, auto-casts when idle, and expires 
   assert.equal(r.summons[0].t, 20);
   r.updateSummons(19.99); assert.equal(r.summons.length, 1);
   r.updateSummons(0.01); assert.equal(r.summons.length, 0);
-  assert.ok(compileSkills('seamwright', { gear: { cdr: 100 }, items: { coolant: 100 } }).slots.r.params.cd >= 10);
+  assert.ok(compileSkills('seamwright', { gear: { cdr: 100 }, items: { coolant_spine: 100 } }).slots.r.params.cd >= 10);
 });
 
 test('Seamwright double mirrors successful thrust, tack and directional dodge on cast, independently of its AI', () => {

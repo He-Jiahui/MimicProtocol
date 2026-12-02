@@ -395,7 +395,7 @@ test('Toxic: rupturing or losing the initial host forfeits doses, not infection;
 
 test('modified ultimate clocks preserve ten seconds for every kit and eight seconds without a wing',()=>{
   for (const id of ['rifleman','blade','toxic','summoner','seamwright','surveyor']) {
-    const k=compileSkills(id,{gear:{cdr:100,aspects:['overclocked']},items:{coolant:999}}).slots.r.params;
+    const k=compileSkills(id,{gear:{cdr:100,aspects:['overclocked']},items:{coolant_spine:1e12}}).slots.r.params;
     near(k.cd,id==='summoner'?17:10);
   }
 });

@@ -167,7 +167,7 @@ export function lurkerTick(r, e, dt, d) {
       const direct = e.lurker === 'direct', reach = direct ? 2 : 2.5;
       if (e.tellT > 0) {
         if ((e.tellT -= dt) <= 0) {
-          if (d < reach + 0.6 && sight(r, e, p) && r.damagePlayer(e.dmg * (direct ? 1 : 2.5), e.x, e.z, { src: e, source: direct ? 'Lurker slash' : 'Ambush' })) r.leech(e, e.dmg);
+          if (d < reach + 0.6 && sight(r, e, p) && r.damagePlayer(e.dmg * (direct ? 1 : 2.5), e.x, e.z, { src: e, hitKind:'direct', source: direct ? 'Lurker slash' : 'Ambush' })) r.leech(e, e.dmg);
           if (!direct) { e.spent = true; breakAway(r, e); }
           e.nextSwing = r.time + 1.8;
         }

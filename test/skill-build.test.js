@@ -23,12 +23,12 @@ test('default kit timing and the M2 cooldowns of the class resources (doc 64 Pac
     assert.equal(m2.params.cost, ({blade:20,summoner:40})[id]);
   }
   // Rates divide: gear's cooldown rate stops at +100%, Coolant resolves through stackStat.
-  const inputs = { gear: { cdr: 120, aspd: 20 }, items: { coolant: 2, hair_trigger: 1 } };
+  const inputs = { gear: { cdr: 120, aspd: 20 }, items: { coolant_spine: 2, cadence_spring: 1 } };
   const blade = compileSkills('blade', inputs);
-  near(blade.slots.m1.params.finisherInterval, 0.5 / 1.28);
-  near(blade.slots.s.params.cd, 4 / (1 + 1 + stackStat(0.06, 2)));
+  near(blade.slots.m1.params.finisherInterval, 0.5 / 1.25);
+  near(blade.slots.s.params.cd, 4 / (1 + 1 + 0.07));
   blade.slots.s.params.cd = 0;
-  near(compileSkills('blade', inputs).slots.s.params.cd, 4 / (1 + 1 + stackStat(0.06, 2)));
+  near(compileSkills('blade', inputs).slots.s.params.cd, 4 / (1 + 1 + 0.07));
 });
 
 test('rail nodes: Broad Aperture widens the live shot once, Long Rail adds range a rank (doc 64 Package 7)', () => {
@@ -70,7 +70,7 @@ test('stacked items, distinct Aspects and event conditions pay the restated rule
   assert.equal(p.cells, 6, 'Primed starts the raid with every cell');
   near(p.cdMax.r, 24 * 0.85); // Overclocked: -15% R cooldown
   p.cells = 1;
-  raid.giveItem('hair_trigger', true);
+  raid.giveItem('cadence_spring', true);
   assert.equal(p.cells, 1, 'Primed does not refill on rebuild');
   raid.killEnemy(raid.spawnEnemy('dummy', p.x + 3, p.z));
   assert.equal(p.cellProg, 4, 'Siphoning: a kill pays one small tick');
@@ -85,11 +85,11 @@ test('stacked items, distinct Aspects and event conditions pay the restated rule
 test('raid skill tooltip uses the same cooldown as the next cast and names no Charge cost', () => {
   const raid = sandbox();
   const hud = { raid, skillDefs: [{ k: 'LMB', slot: 'm1' }, { k: 'RMB', slot: 'm2' }], tips: {} };
-  raid.giveItem('coolant', true);
+  raid.giveItem('coolant_spine', true);
   Hud.prototype.buildSkillTips.call(hud);
   raid.castM2({});
-  near(raid.player.cd.m2, 5 / 1.06);
-  assert.ok(hud.tips['skill-m2'].includes('4.72s cooldown'));
+  near(raid.player.cd.m2, 5 / 1.04);
+  assert.ok(hud.tips['skill-m2'].includes('4.81s cooldown'));
   assert.ok(!hud.tips['skill-m2'].includes('Charge'));
 });
 

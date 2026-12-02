@@ -1,3 +1,4 @@
+import { contact, areaContact } from './accessory-combat.js';
 import { angleDiff, dist, dist2, project } from '../core/math.js';
 import { MELEE_UP, LOW_TOP } from './data.js';
 import { clearRoute } from './skill-movement.js';
@@ -34,7 +35,7 @@ function firstTarget(raid,p,input,k) {
   const cursor = e => dist2(e.x,e.z,input.aimX,input.aimZ);
   const perp = e => Math.abs((e.x-p.x)*dz-(e.z-p.z)*dx)/l;
   hits.sort((a,b) => cursor(a)-cursor(b) || perp(a)-perp(b) || distance(p,a)-distance(p,b));
-  return hits.find(e => reachable(raid,p,e,k,input.vp) && foothold(raid,p,e));
+  return hits.find(e => reachable(raid,p,e,{...k,range:k.rangeBase??k.range},input.vp) && foothold(raid,p,e));
 }
 function nextTarget(raid,p,c) {
   const heading = e => Math.abs(angleDiff(p.face, Math.atan2(e.z-p.z,e.x-p.x)));
@@ -51,26 +52,28 @@ export function latchcut(raid,p,input,k) {
   if (p.chain || p.momentum < k.cost) return false;
   const target = firstTarget(raid,p,input,k);
   if (!target) return false;
-  const c = p.chain = { k, left: Math.floor(p.momentum/k.cost) + k.freeLandings, visits:new Map(), landings:0, echo:raid.asp.has('twinned') && p.momentum >= 100 };
+  const c = p.chain = { k,ticket:raid.ticket, left: Math.floor(p.momentum/k.cost) + k.freeLandings, visits:new Map(), landings:0, echo:raid.asp.has('twinned') && p.momentum >= 100 };
   // Keep the cast frame for the first cue as the camera follows the leap.
   c.firstView = input.vp?.slice();
   cue(raid,c,target);
 }
-function pulse(raid,p,k) {
+function pulse(raid,p,k,ticket) {
+  const spend=areaContact(raid,ticket,p,k.radius);
   let hit = false;
   raid.emit({t:'ring',cast:'shear',fy:raid.bodyY(p),x:p.x,z:p.z,r:k.radius,col:pink,life:0.22,k:3});
   raid.forRadius(p.x,p.z,k.radius,e => {
     if (!raid.isTarget(e) || !visible(raid,p,e)) return;
-    hit = true; raid.playerHit(e,k.damage,'skill',{source:'Shearwake',melee:true});
+    hit = true; raid.playerHit(e,k.damage,'skill',{source:'Shearwake',direct:!!ticket,melee:true});
     if (e.dead) return;
     if (!e.st.fray) e.st.fray = { next:raid.time + k.frayBeat };
     e.st.fray.end = raid.time + k.frayTime;
   },{up:MELEE_UP});
+  spend?.();
   if (hit) raid.addMomentum(k.gain);
 }
 export function shearwake(raid,p,_input,k) {
   p.storm = { k, next:raid.time + k.beat, end:raid.time + k.duration };
-  raid.setCd('r',k.cd); raid.sfx('ult'); pulse(raid,p,k);
+  raid.setCd('r',k.cd); raid.sfx('ult'); pulse(raid,p,k,raid.ticket);
 }
 function landCut(raid,p,c,e,site) {
   const sx=c.from.x, sz=c.from.z, base=c.k.damage + c.k.perPoint*p.momentum, exposed=e.st.exposedT>0;
@@ -82,8 +85,9 @@ function landCut(raid,p,c,e,site) {
   raid.emit({t:'slash',x:p.x,z:p.z,r:e.r+1.5,half:1.2,angle:p.face,col:pink}); raid.sfx('slash3');
   const crits = c.echo ? new Map() : null;
   raid.castCrits=crits;
-  raid.playerHit(e,base,'skill',{source:'Latchcut',melee:true,m2:true,spend:exposed?'exposed':null});
-  raid.castCrits=null;
+  const spend=!c.landings && contact(raid,c.ticket,p,[e]);
+  raid.playerHit(e,base,'skill',{source:'Latchcut',direct:true,melee:true,m2:true,spend:exposed?'exposed':null});
+  if(spend)spend();raid.castCrits=null;
   if (exposed) {
     e.st.exposedT=0; raid.consume(e);
     if (!c.fragment && raid.skillBuild.rules.fragment === 'ahead') { c.fragment=true; raid.dropFragment(e,e.x-p.x,e.z-p.z); }
@@ -103,7 +107,7 @@ export function tickBlade(raid,p) {
     const next = nextTarget(raid,p,c);
     if (next) cue(raid,c,next); else p.chain = null;
   } else if (c?.target) {
-    const e = c.target, site = reachable(raid,c.from,e,c.k,c.landings ? null : c.firstView) && foothold(raid,c.from,e);
+    const e = c.target, site = reachable(raid,c.from,e,c.landings?c.k:{...c.k,range:c.k.rangeBase??c.k.range},c.landings ? null : c.firstView) && foothold(raid,c.from,e);
     if (!site) {
       // An invalid cue returns to its starting footprint without spending momentum or a leap.
       if (raid.world.circleFree(c.from.x,c.from.z,p.r)) { p.x=c.from.x; p.z=c.from.z; raid.world.place(p); }

@@ -86,7 +86,7 @@ test('siren: three waves inside its leash, then a cache of one item of three', (
   assert.ok(most >= EVENT.SIREN_WAVES[0], `a wave of ${most}`);
   assert.equal(e.state, 'done');
   assert.ok(raid.choice && raid.choice.ids.length === 3 && new Set(raid.choice.ids).size === 3);
-  for (const id of raid.choice.ids) assert.ok(ITEMS[id].rarity >= 1, 'Enhanced or better');
+  assert.ok(raid.choice.draft.offers.every(o=>o.grade>=1),'Enhanced or better');
   const had = p.itemCount;
   raid.pickChoice(1);
   assert.equal(p.itemCount, had + 1);
@@ -135,7 +135,7 @@ test('cursed cache: a curse of three until the raid ends, two sealed pieces and 
   const got = p.inv.length - inv0 + raid.pickups.filter((k) => k.kind === 'gear' && Math.hypot(k.x - e.x, k.z - e.z) <= 3).length;
   assert.equal(got, 2, 'two sealed pieces, in the pack or on the floor beside it');
   run(raid, 0.7);
-  assert.ok(raid.choice && raid.choice.ids.length === 2 && raid.choice.ids.every((id) => ITEMS[id].rarity === 3));
+  assert.ok(raid.choice && raid.choice.ids.length === 2 && raid.choice.draft.offers.every(o=>o.grade===3));
   raid.pickChoice(0);
   run(raid, 30);
   assert.ok(hasCurse(raid, 'frail'), 'it does not wear off');
@@ -180,7 +180,7 @@ test('wager terminal: the price climbs, three cards a terminal, and the odds are
     confirm(raid); run(raid, 0.85);
     assert.equal(before - p.credits >= 0 || e.last === 'refund', true);
     assert.ok(raid.choice && raid.choice.ids.length === 3 && raid.choice.cards.card1);
-    raid.pickChoice(k);
+    raid.pickChoice(k);if(raid.choice?.draft)raid.pickChoice(0);
     clear(raid);
     run(raid, 0.1);
   }
@@ -198,41 +198,33 @@ test('wager terminal: the price climbs, three cards a terminal, and the odds are
   assert.equal(t.miss, 0);
 });
 
-test('reprinter: one item for a different one of its grade, twice', () => {
+test('reprinter: two confirmed replacements preserve category and cost one level', () => {
   const { raid, e, p } = at('reprinter');
   assert.equal(raid.prompt.ok, false, 'nothing to trade');
-  raid.giveItem('plating'); raid.giveItem('static_coil');
+  raid.giveItem('plate_reserve',true,8);raid.giveItem('split_filament');
   const hp = p.maxHp;
   run(raid, 0.9, hold);
-  assert.deepEqual([...raid.choice.ids].sort(), ['plating', 'static_coil']);
-  raid.pickChoice(raid.choice.ids.indexOf('plating'));
-  assert.ok(!p.items.plating && p.itemCount === 2);
-  const got = Object.keys(p.items).find((id) => id !== 'static_coil');
-  assert.ok(got !== 'plating' && ITEMS[got].rarity === 0);
-  assert.ok(p.maxHp < hp || got === 'plating', 'the old item stops working');
+  assert.deepEqual([...raid.choice.ids].sort(), ['keep','plate_reserve','split_filament']);
+  raid.pickChoice(raid.choice.ids.indexOf('plate_reserve'));assert.equal(p.items.plate_reserve,8);raid.pickChoice(0);
+  assert.ok(!p.items.plate_reserve && p.itemCount === 2);
+  const got = Object.keys(p.items).find((id) => id !== 'split_filament');
+  assert.ok(got !== 'plate_reserve' && ITEMS[got].category === 'armor' && p.items[got]===7);
+  assert.ok(p.maxHp<hp, 'the old item stops working');
   assert.equal(e.state, 'known');
   run(raid, 0.2); run(raid, 0.9, hold);
-  raid.pickChoice(0);
+  raid.pickChoice(0);raid.pickChoice(0);
   assert.equal(e.state, 'done');
   assert.equal(p.itemCount, 2);
 });
 
-test('compactor: three of one grade become one of the next, and it can be declined', () => {
-  const { raid, e, p } = at('compactor');
-  assert.equal(raid.prompt.ok, false);
-  for (const id of ['static_coil', 'venom_sac', 'venom_sac', 'plating']) raid.giveItem(id);
-  run(raid, 0.9, hold);
-  assert.ok(raid.choice.ids.includes('keep') && !raid.choice.ids.includes('plating'), 'only a grade with three to give');
-  raid.pickChoice(raid.choice.ids.indexOf('keep'));
-  assert.equal(e.state, 'known'); assert.equal(p.itemCount, 4);
-  run(raid, 0.2); run(raid, 0.9, hold);
-  raid.pickChoice(raid.choice.ids.indexOf('venom_sac'));
-  assert.ok(!raid.choice.ids.includes('keep'), 'once fed, it finishes');
-  raid.pickChoice(raid.choice.ids.indexOf('venom_sac'));
-  raid.pickChoice(raid.choice.ids.indexOf('static_coil'));
-  assert.equal(e.state, 'done');
-  assert.equal(p.itemCount, 2);
-  assert.ok(Object.keys(p.items).some((id) => ITEMS[id].rarity === 3), 'three Enhanced made a Prototype');
+test('compactor: cancel keeps both pieces; Press adds all donor levels minus one above level four',()=>{
+  const {raid,e,p}=at('compactor');assert.equal(raid.prompt.ok,false);
+  raid.giveItem('split_filament',true,6);raid.giveItem('follow_charge',true,5);
+  const pick=id=>raid.pickChoice(raid.choice.ids.indexOf(id));
+  run(raid,.9,hold);pick('split_filament');pick('follow_charge');pick('keep');
+  assert.equal(e.state,'known');assert.equal(p.itemCount,2);assert.equal(p.items.split_filament,6);
+  run(raid,.2);run(raid,.9,hold);pick('split_filament');pick('follow_charge');pick('confirm');
+  assert.equal(e.state,'done');assert.deepEqual(p.items,{follow_charge:10});
 });
 
 test('static shrine: the horde moves up 20 s, four answer, one item of three', () => {
@@ -257,7 +249,7 @@ test('greed shrine: a Wanted pack with a two-affix leader; the Prototype comes w
   for (const m of pack) raid.killEnemy(m);
   run(raid, 0.1);
   assert.equal(e.state, 'done');
-  assert.ok(Object.keys(p.items).some((id) => ITEMS[id].rarity === 3));
+  assert.ok(raid.choice.draft.offers.every(o=>o.grade===3));raid.pickChoice(0);assert.ok(Object.values(p.items).includes(2));
 });
 
 test('supply drop: with a full grid the first kit fills the last pocket and the second waits at the crate', () => {

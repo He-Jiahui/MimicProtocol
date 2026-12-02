@@ -1,3 +1,4 @@
+import { inKiln } from '../sim/accessory-combat.js';
 import { drawSkillRange } from './skill-range.js';
 import { CAST } from './cast-shapes.js';
 import { drawShearwake, shearwakePose } from './shearwake.js';
@@ -908,13 +909,7 @@ export class Scene {
     this.glow(p.x, 1.3, p.z, 1.6, cc, 0.07);
     const barrier = p.barrier + p.shield;
     if (barrier > 0) this.ring(p.x, p.z, 0.95, [0.3, 0.8, 1], 0.9 * Math.min(1, barrier / 20), 0.8, 0.05, 0, 0, 0.1);
-    // Orbit Blades: run-item satellites.
-    const ob = p.toolsLive ? p.items.orbit_blades || 0 : 0; // drawn only while a deliberate hit keeps them spinning
-    for (let k = 0; k < Math.min(6, ob ? ob + 1 : 0); k++) {
-      const an = raid.time * 3.2 + k * (6.283 / Math.min(6, ob + 1)), bx = p.x + Math.cos(an) * 2.6, bzz = p.z + Math.sin(an) * 2.6;
-      this.wseg(bx - Math.sin(an) * 0.55, 1.1, bzz + Math.cos(an) * 0.55, bx + Math.sin(an) * 0.55, 1.1, bzz - Math.cos(an) * 0.55, 0.05, E, [0.6, 0.9, 1], 6, 0, CAPSULE, 0.01);
-      this.glow(bx, 1.1, bzz, 0.7, [0.6, 0.9, 1], 0.5);
-    }
+
   }
 
   // ---- civilians and disguised Mimics ----
@@ -2336,6 +2331,9 @@ export class Scene {
         this.ring(b.x,b.z,b.k.radius,cc,2,0.95);
       }
     }
+    for (const [sites,col,radius] of [[raid.acc?.patches,[1,.48,.12],raid.acc && inKiln(raid)?2.6:1.6],[raid.acc?.fields,[.5,.8,1],1.6]]) {
+      for(const site of sites||[]){this.by=site.fy;this.ring(site.x,site.z,radius,col,.8,.8,.055);}
+    }
     for (const s of raid.summons) {
       this.by = H ? s.fy ?? this.gy(s.x, s.z) : 0;
       if (s.kind === 'double') {
@@ -2351,12 +2349,6 @@ export class Scene {
         this.blob(0, 1.2, 0, 0.1, 0.06, 0.1, E, cc, 6 + (s.buffT > 0 ? 6 : 0));
         this.ring(s.x, s.z, 0.9, cc, 0.9, 0.8, 0.04);
 
-      } else {
-        const y = 2.3 + Math.sin(t * 4 + s.id) * 0.15;
-        this.box(s.x, y, s.z, 0.34, 0.16, 0.34, 0, P, [0.14, 0.15, 0.18], 0, ARM, SPHERE);
-        for (let k = 0; k < 4; k++) { const an = k * 1.57 + 0.78; this.box(s.x + Math.cos(an) * 0.3, y + 0.06, s.z + Math.sin(an) * 0.3, 0.26, 0.02, 0.26, t * 30, P, [0.3, 0.32, 0.36], 0, 0, CYL); }
-        this.box(s.x, y - 0.1, s.z, 0.12, 0.1, 0.12, 0, E, cc, 6, 0, SPHERE);
-        this.glow(s.x, y, s.z, 0.9, cc, 0.35);
       }
     }
     const n = w.n, bx0 = clamp(Math.floor(fx / 100), 0, n - 1), bz0 = clamp(Math.floor(fz / 100), 0, n - 1);
@@ -2398,7 +2390,7 @@ export class Scene {
       const y = 0.55 + Math.sin(t * 3 + k.id) * 0.12;
       this.box(k.x, y, k.z, 0.34, 0.34, 0.34, t * 2 + k.id, E, col, 4, 0, k.kind === 'gear' ? BOX : SPHERE);
       this.glow(k.x, y, k.z, 1.0, col, 0.4);
-      if ((k.rarity || 0) >= 1 || k.kind === 'item') this.streak(k.x, 0.6, k.z, k.x, 5 + (k.rarity || 0) * 1.5, k.z, 0.22, col, 0.6);
+      if ((k.rarity || 0) >= 1 || k.kind === 'case') this.streak(k.x, 0.6, k.z, k.x, 5 + (k.rarity || 0) * 1.5, k.z, 0.22, col, 0.6);
     }
     // Plate fragments: flat steel shards lying on the floor with a hot pink edge and a ring that
     // shrinks as they time out. Loot floats, spins and casts a beam; a fragment never does.

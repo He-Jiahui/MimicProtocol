@@ -374,7 +374,7 @@ test('a voltaic wake follows observed turns and vanishes with the shot; a rime b
 });
 test('the gravity lens needs a real pull from an equipped magnet; ineligible cargo and other levels stay dark', () => {
   const { r, p, frame } = room();
-  p.items.magnet = 1;
+  p.items.salvage_hem = 1;
   r.pickups.push({ id: 701, x: 103, z: p.z, fy: 30, t: 1, amount: 1, kind: 'xp' });
   r.updatePickups(0.01);
   assert.equal(frame()(CAST.horizon).length, 0);
@@ -387,7 +387,7 @@ test('the gravity lens needs a real pull from an equipped magnet; ineligible car
   r.updatePickups(0.01);
   assert.equal(frame()(CAST.horizon).length, 0);
   delete k.item;
-  delete p.items.magnet;
+  delete p.items.salvage_hem;
   r.updatePickups(0.01);
   assert.equal(frame()(CAST.horizon).length, 0);
 });

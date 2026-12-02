@@ -1344,3 +1344,17 @@ html.cinematicIn canvas#overlay { transition: opacity 1.2s; }
 .touchUI #hud:has(#prompt:not(.hidden), #stall:not(.hidden)) #meterLive { display: none; }
 /* Loot search uses the desktop meter's corner; the interaction takes priority until it closes. */
 html:not(.touchUI) #hud:has(#prompt:not(.hidden) #searchList:not(:empty)) #meterLive { visibility: hidden; }
+.accGrid { display:grid; gap:4px; font-size:12px; text-align:left; width:100%; }
+.accRow { display:grid; gap:2px; grid-template-columns:minmax(5em,1fr) repeat(6,minmax(0,1fr)); align-items:stretch; }
+.accRow strong { align-self:center; font-size:.85em; }
+.accSlot { min-width:0; background:#132328; border:1px solid #49656d; padding:2px; text-align:center; overflow-wrap:anywhere; }
+.accSlot small { display:block; }
+.accSlot.vacant { opacity:.45; }
+.accSlot .art { width:18px;height:18px; }
+#itemRow .accGrid { width:340px; pointer-events:auto; }
+#choice .modalBox { max-height:calc(90dvh / var(--ui-scale));overflow:auto; }
+#choiceAccessories { max-width: min(100%,700px);margin:.5em auto; }
+#choiceAccessories p,.discard { font-size:.85em; }
+.discard summary,.accGrid summary { cursor:pointer; }
+.discard button { margin:.2em; }
+@media (max-width:600px){#choiceCards {flex-direction:row;gap:4px;}#choiceCards .card {flex:1 1 115px;min-height:0;} .accGrid {font-size:10px;} }

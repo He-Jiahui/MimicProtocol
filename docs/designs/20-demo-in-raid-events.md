@@ -1,5 +1,7 @@
 # Demo In-Raid Events
 
+**Raid accessory update (X-ACC-1).** The local implementation in [59](59-what-a-raid-item-can-do.md) supersedes this page’s stack catalogue, run-item payouts and draft assumptions. Worn gear, sealed rewards and class progression keep their own rules.
+
 Status: Draft v0.1. Updated: 2026-11-25. Requirements: D-09, D-10, D-16.
 
 [Back to index](README.md) | Previous: [19 Demo Core Loop and Progression Spiral](19-demo-core-loop-and-progression.md) | Next: [21 Demo Contracts and Sector States](21-demo-contracts-and-sector-states.md)

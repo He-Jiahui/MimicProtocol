@@ -74,8 +74,8 @@ test('training enters each pool once: flat health before percentages, M1 rate an
   assert.equal(r.maxHp, Math.round((110 + D.hp) * (1 + g.hp / 100)), 'Conditioning is flat on the base, then gear\'s percentage');
   near(raid.skillBuild.attackSpeed, 1 + g.aspd / 100 + D.m1Rate, 'one rate sum with gear');
   near(raid.skillBuild.slots.m1.params.interval, 0.42 / (1 + g.aspd / 100 + D.m1Rate));
-  raid.giveItem('hair_trigger', true);
-  near(raid.skillBuild.attackSpeed, 1 + g.aspd / 100 + D.m1Rate + 0.08, 'a run item joins the same sum, training still once');
+  raid.giveItem('cadence_spring', true);
+  near(raid.skillBuild.attackSpeed, 1 + g.aspd / 100 + D.m1Rate + 0.05, 'a run item joins the same sum, training still once');
   near(r.searchRate, 1 + D.searchRate); near(r.hackRate, 1 + D.terminalRate);
   near(r.venomDur, 1 + g.cgain / 100 + D.venomDur, 'Venom duration shares the class resource gain pool');
   near(r.freeKg, 10 + D.freeKg);
@@ -92,8 +92,8 @@ test('training enters each pool once: flat health before percentages, M1 rate an
   assert.deepEqual([ti.type, tb.type], ['terminal', 'terminal']);
   near(tb.need / ti.need, 1 + D.terminalRate, 'terminal hack');
   const sm = deploy(p, 'summoner');
-  sm.addSummon('drone',sm.player.x,sm.player.z,15); // Item summons still use Systems.
-  near(sm.summons[0].t, 15 * (1 + trainingStats('summoner', {}).direct.summonDur), 'drones stay longer on Systems 6');
+  sm.addSummon('sentry',sm.player.x,sm.player.z,15); // Non-post summon duration still uses Systems.
+  near(sm.summons[0].t, 15 * (1 + trainingStats('summoner', {}).direct.summonDur), 'summons stay longer on Systems 6');
   const tx = deploy(p, 'toxic'), host = tx.spawnEnemy('dummy', tx.player.x + 4, tx.player.z);
   tx.addVenom(host, 1, tx.skillBuild.slots.m1.params);
   near(host.st.venomT, 6 * (1 + g.cgain / 100 + trainingStats('toxic', {}).direct.venomDur));
@@ -110,8 +110,8 @@ test('training: the same profile always produces the same starting sheet, and a 
   const a = deploy(p, 'summoner'), b = deploy(p, 'summoner');
   assert.deepEqual(sheet(a), sheet(b));
   // An exceptional raid: run items, levels, Mimic Heart stacks, a boss. None of it is training.
-  for (const id of ['plating', 'plating', 'hair_trigger', 'overwatch', 'mimic_heart']) a.giveItem(id, true);
-  a.addXp(5000); a.player.heart = 0.1; a.recalc();
+  for (const id of ['plate_reserve', 'plate_reserve', 'cadence_spring', 'impact_reserve', 'return_draw']) a.giveItem(id, true);
+  a.addXp(5000); a.recalc();
   a.kills = 300; a.elites = 9; a.bossKilled = true;
   a.finish('extracted');
   P.applyRaidResult(p, a.result);
