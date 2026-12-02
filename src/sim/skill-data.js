@@ -93,7 +93,7 @@ export const SKILL_KITS = {
       { cd: 4, distance: 6, duration: 0.18, iframes: 0.28, radius: 1.4, damage: 30, comboTime: 1.6, exposeTime: 0, missMul: 1 }),
     slot('R', 'shearwake', 'Shearwake',
       'Carry a cutting ring for 5 s. Every half second and at each paid landing, a pulse that hits builds 8 momentum and refreshes Red Fray. Keep cutting between leaps.',
-      { cd: 22, duration: 5, beat: 0.5, radius: 2.8, damage: 12, gain: 8, frayTime: 2, frayBeat: 0.5, frayDamage: 4 }),
+      { cd: 22, duration: 5, beat: 0.5, radius: 5.6, damage: 12, gain: 8, frayTime: 2, frayBeat: 0.5, frayDamage: 4 }),
   ],
   summoner: [
     slot('M1', 'markerGrenade', 'Marker Grenade',
