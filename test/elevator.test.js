@@ -12,7 +12,7 @@ import { Rng } from '../src/core/rng.js';
 
 const el = { innerHTML: '', classList: { add() {}, remove() {}, toggle() {} } };
 globalThis.document ??= { getElementById: () => el, querySelectorAll: () => [] };
-const { showStation } = await import('../src/ui/hub.js');
+const { showStation, showDebrief } = await import('../src/ui/hub.js');
 const { liftGaps, LIFT_TABS } = await import('../src/ui/elevator.js');
 const { districtLayout, districtSvg } = await import('../src/ui/district-map.js');
 const text = () => el.innerHTML.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
@@ -248,4 +248,30 @@ test('the lift reads the committed ward carrier on return and stops advertising 
   assert.match(text(), /Chapter 1 complete/); assert.match(text(), /Spindle Ward is secure/);
   assert.doesNotMatch(text(), /investigation waits/);
   assert.match(el.innerHTML, /data-act="mode" data-id="mainline"[^>]*disabled/);
+});
+
+test('the lift and debrief distinguish a missed crate from a replacement ready to claim', async () => {
+  const { makeChapter } = await import('../src/sim/chapter.js');
+  const { recordChapter, CHAPTER_WARD, CHAPTER_SEED } = await import('../src/sim/chapter-track.js');
+  const { generateDistrict } = await import('../src/sim/world.js');
+  const { p, game } = setup();
+  recordChapter(p, 5, { carrier: 'arcade' });
+  const world = generateDistrict(CHAPTER_SEED, 0, CHAPTER_WARD);
+  const deploy = () => new Raid({ world, mode: 'chapter', script: makeChapter(p, (s, facts) => recordChapter(p, s, facts)) });
+  const surfaces = () => {
+    const out = ['route', 'missions', 'summary'].map(tab => { game.liftTab = tab; showStation(game, 'elevator'); return text(); });
+    showDebrief(game, { mode: 'chapter', outcome: 'extracted', classId: p.classId, kept: 0, tier: 1 });
+    return [...out, text()];
+  };
+  const r = deploy();
+  r.script.update(r, r.chapter.ctx.facts.dropWindow.remaining + 0.1); r.script.update(r, 5);
+  assert.equal(p.chapter.facts.dropWindow.retry, 15); assert.equal(r.chapter.frame.offers.length, 0);
+  for (const s of surfaces()) {
+    assert.match(s, /Vane Arcade/); assert.match(s, /intercepted.*replacement/i); assert.match(s, /return.*ward/i);
+    assert.doesNotMatch(s, /Claim the handset|in 15 s/);
+  }
+  assert.equal(p.chapter.facts.dropWindow.retry, 15);
+  const resumed = deploy(); resumed.script.update(resumed, 15); resumed.script.update(resumed, 0);
+  assert.equal(resumed.chapter.frame.offers.length, 1); assert.equal(p.chapter.facts.dropWindow.retry, 0);
+  for (const s of surfaces()) { assert.match(s, /Vane Arcade/); assert.match(s, /Claim the handset/); assert.doesNotMatch(s, /crate was intercepted/i); }
 });

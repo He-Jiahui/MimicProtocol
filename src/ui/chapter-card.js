@@ -16,7 +16,11 @@ export function wardBrief(profile) {
   if (!beat) return t('Spindle Ward is secure.');
   const lane = ['well', 'arcade'].includes(facts.carrier) ? t(STREET_COPY[facts.carrier]) : '';
   if (step === 2 && lane) return t(STREET_COPY.online, { n: facts.beacons?.length ?? 1, lane });
-  if (step === 5 && lane) return `${lane} · ${t(beat.order)}`;
+  if (step === 5) {
+    const order = facts.dropWindow?.retry > 0
+      ? 'The crate was intercepted. Return to the ward to resume the wait for its replacement.' : beat.order;
+    return lane ? `${lane} · ${t(order)}` : t(order);
+  }
   if (step === 6 && facts.supply) return t(chapterRoofOrder(facts.supply));
   if (step === 8 && facts.bearings?.length === 3) return t('Three bearings cross below the winding hall. Confirm the focus at the gate to break the shell.');
   return t(beat.order);
