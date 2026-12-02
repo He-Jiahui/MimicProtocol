@@ -292,6 +292,78 @@ test('a headless run drives every beat in order to prologueComplete, observing e
   assert.equal(r.events.length, n);
 });
 
+// t458u: First aid reads a treatment, not the identity of a missing item.
+for (const supply of ['case kit', 'different pocket kit']) {
+  test(`First aid credits the ${supply} used before the signal; no second dose is needed`, () => {
+    const d = drive({ stage: 'P-T2', say: true });
+    if (supply === 'different pocket kit') {
+      const other = d.r.medkit('standard');
+      assert.ok(d.r.stowMedkit(other)); assert.ok(d.r.bagPocket(other.uid, 0));
+    }
+    d.press({ quick1: true }); assert.ok(d.p.medT > 0);
+    d.until(() => d.p.medT === 0, 3, 'the early treatment finishes');
+    const kitsLeft = supply === 'case kit' ? 0 : 1;
+    assert.equal(d.p.medkits, kitsLeft);
+    d.press({ scan: true }); d.until(() => d.s.beat === 'P-T3', 20, 'the medical task opens');
+    assert.equal(d.s.objective().hint, null, 'no desktop or touch order to use an already applied kit');
+    assert.match(text(prologueCardHTML(d.r)), /First aid done/);
+    const selfAid = d.ev(e => e.t === 'relay' && src(e.text) === src(LINES['prologue.t2.self_aid'].text));
+    assert.ok(selfAid.every(e => e.valid?.() === false), 'no stale order waiting in the dialogue queue');
+    d.until(() => d.s.beat === 'P-T4', 15, 'the boulder opens and combat starts without another press');
+    assert.equal(d.p.medkits, kitsLeft, 'no second grant or consumption');
+    assert.equal(H5(d, 'boulder').length, 1);
+  });
+}
+
+test('First aid can resume at its checkpoint during early treatment with one usable kit', () => {
+  const d = drive({ stage: 'P-T2' });
+  d.press({ scan: true });
+  d.until(() => d.r.time >= d.s.lineTimes('prologue.t2.self_aid').start - 0.1, 20, 'just before the medical task');
+  d.press({ quick1: true }); d.until(() => d.s.beat === 'P-T3', 1, 'P-T3 starts during treatment');
+  assert.ok(d.p.medT > 0); assert.equal(d.p.medkits, 0);
+  assert.equal(d.s.objective().hint, null); assert.equal(d.s.facts.healed, undefined);
+  // Prologue checkpoints restore task starts, not partial application clocks or spent inventory.
+  assert.equal(d.saves.at(-1), 'P-T3');
+  const back = drive({ stage: JSON.parse(JSON.stringify(d.saves.at(-1))) });
+  assert.ok(back.p.hp < back.p.maxHp); assert.equal(back.p.medkits, 1); assert.equal(back.p.medT, 0);
+  back.press({ quick1: true }); assert.ok(back.p.medT > 0);
+  for (const run of [d, back]) {
+    run.until(() => run.p.medT === 0, 3, 'treatment completes');
+    run.until(() => run.s.beat === 'P-T4', 15, 'the following combat task starts');
+    assert.equal(run.p.hp, run.p.maxHp); assert.equal(run.p.medkits, 0);
+    assert.equal(H5(run, 'boulder').length, 1);
+  }
+});
+
+test('First aid readies an existing packed kit without issuing a duplicate', () => {
+  const d = drive({ stage: 'P-T2' });
+  const kit = d.p.pockets[0];
+  d.press({ scan: true });
+  assert.ok(d.r.bagMove(kit.uid, 0, 0));
+  assert.equal(d.p.pockets[0], kit, 'bag moves normally refill the empty pocket immediately');
+  // Exercise the entry guard itself with an unsynced packed spare and zero ready kits.
+  d.p.pockets[0] = null; kit.at = { x: 0, y: 0, r: 0 }; d.p.inv.push(kit); d.p.medkits = 0;
+  d.until(() => d.s.beat === 'P-T3', 20, 'the medical task opens');
+  assert.deepEqual(d.p.pockets.filter(Boolean), [kit]); assert.equal(d.p.pockets[0], kit);
+  assert.equal(d.p.inv.filter(it => it.kind === 'med').length, 0);
+  d.press({ quick1: true }); d.until(() => d.s.beat === 'P-T4', 10, 'the original dose clears the medical task');
+  assert.equal(d.p.medkits, 0);
+});
+
+test('First aid supplies exactly one ready treatment if the pocket is empty without a treatment receipt', () => {
+  const d = drive({ stage: 'P-T2' });
+  // Inject missing inventory, not a fake use: inventory loss must not satisfy the lesson.
+  d.p.pockets[0] = null; d.r.reweigh();
+  d.press({ scan: true }); d.until(() => d.s.beat === 'P-T3', 20, 'the medical task opens');
+  d.run(8);
+  assert.equal(d.s.beat, 'P-T3'); assert.equal(d.s.facts.healed, undefined);
+  assert.equal(d.p.medkits, 1); assert.equal(src(d.s.objective().hint), src(HINTS.med));
+  d.press({ quick1: true }); assert.ok(d.p.medT > 0);
+  d.until(() => d.s.beat === 'P-T4', 10, 'the replacement treatment admits the pack');
+  assert.equal(d.p.hp, d.p.maxHp); assert.equal(d.p.medkits, 0);
+  assert.equal(H5(d, 'boulder').length, 1);
+});
+
 // ---------- the dialogue speakers (H3) ----------
 test('every line goes through raid.say with its speaker and kind; the static comes before the Mayday', () => {
   const d = drive({ stage: 'P-T1', say: true });

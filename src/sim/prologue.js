@@ -26,7 +26,7 @@ import { blowWreck } from './prologue-props.js';
 import { initSquad, followSquad, reviveOffers, landingOffer } from './prologue-squad.js';
 import {
   sayLine, spawnProloguePack, unlockPrologueLine, startPrologueHorde, pollPrologueHorde,
-  prologueCaseInteractables, grantPrologueCase, placePrologueSignal, scanPrologueSignal, prologueHordeDrop, CASE_UIDS,
+  prologueCaseMedkit, prologueCaseInteractables, grantPrologueCase, placePrologueSignal, scanPrologueSignal, prologueHordeDrop, CASE_UIDS,
 } from './prologue-systems.js';
 
 export const PROLOGUE_BEATS = ['P-C1', 'P-C2', 'P-T1', 'P-T2', 'P-T3', 'P-S1', 'P-T4', 'P-T5', 'P-C3', 'P-T6', 'P-T7', 'P-T8', 'P-END'];
@@ -267,7 +267,9 @@ export function makePrologue({ stage = 0, checkpoint = () => {}, play = null, sh
       case 'P-T1': return S.sub === 'a' ? { hint: HINTS.move, progress: message('{count}/3 markers', { count: S.n }) }
         : S.sub === 'b' ? { hint: HINTS.roll } : S.sub === 'c' ? { hint: HINTS.take } : {};
       case 'P-T2': return has('signalActive') ? {} : { hint: HINTS.signal };
-      case 'P-T3': return has('healed') ? {} : { hint: HINTS.med };
+      case 'P-T3':
+        if (!has('kitUsed')) return { hint: HINTS.med };
+        return raid.player.medT > 0 ? {} : { progress: message('done') };
       case 'P-T4': return has('packPinned') ? {} : { hint: HINTS.fire, progress: message('{count}/5 pinned at half health', { count: S.n }) };
       case 'P-T5': return has('packDead') ? {} : { hint: S.lineFired && S.n < 5 ? HINTS.finish : HINTS.line };
       case 'P-T6': return has('threeRevived') ? {} : { hint: HINTS.revive, progress: message('{count}/3 teammates', { count: S.revived.filter(Boolean).length }) };
@@ -341,8 +343,12 @@ export function makePrologue({ stage = 0, checkpoint = () => {}, play = null, sh
         break;
       case 'P-T3':
         save(raid, beat);
-        // A kit already used: the task is done on entry, but the prompt still gets its reading time.
-        if (S.facts.kitUsed !== undefined) S.readUntil = raid.time + lineHold({ kind: 'moment', text: HINTS.med });
+        // Read back early treatment. Only an untreated operator without a ready kit needs a supply.
+        if (has('kitUsed')) S.readUntil = raid.time + lineHold({ kind: 'moment', text: HINTS.med });
+        else {
+          raid.reweigh();   // feed a packed spare to the quick pocket before checking for a shortage
+          if (raid.player.medkits === 0) raid.stowMedkit(prologueCaseMedkit());
+        }
         break;
       case 'P-S1':
         breakBoulder(raid);             // 'boulder' event, the cells, the explosion and its 0.35 shake
@@ -457,7 +463,7 @@ export function makePrologue({ stage = 0, checkpoint = () => {}, play = null, sh
       const beat = S.beat, sub = S.sub, line = { speaker: 'narration', kind: 'moment', text: q.hint || q.progress };
       const start = Math.max(raid.time, S.lineEnd);
       S.lineEnd = start + lineHold(line);
-      sayLine(raid, line.text, { speaker: 'narration', kind: 'moment', valid: () => S.beat === beat && S.sub === sub });
+      sayLine(raid, line.text, { speaker: 'narration', kind: 'moment', valid: () => S.beat === beat && S.sub === sub && (q.hint !== HINTS.med || !has('kitUsed')) });
       // P-T6: the nearest teammate still down gets a marker (2.5).
       if (S.beat === 'P-T6') {
         const D = raid.world.prologueData, p = raid.player;
@@ -498,7 +504,7 @@ export function makePrologue({ stage = 0, checkpoint = () => {}, play = null, sh
           fact(raid, 'signalActive');
           say(raid, 'prologue.t2.hq_located');
           say(raid, 'prologue.t2.copy');
-          say(raid, 'prologue.t2.self_aid');
+          say(raid, 'prologue.t2.self_aid', () => !has('kitUsed'));
         }
         if (shown(raid, 'prologue.t2.self_aid')) enter(raid, 'P-T3');
         break;
@@ -566,7 +572,6 @@ export function makePrologue({ stage = 0, checkpoint = () => {}, play = null, sh
       if (beat !== 'P-C1') rebuild(raid, beat);
       initSquad(raid, S.revived);
       if (order(beat) < order('P-T4')) S.holdHp = raid.player.hp;
-      if (beat === 'P-T3' && !raid.findCargo('prologue-medkit')) S.facts.kitUsed = raid.time;
       applyLocks(raid);
       enter(raid, beat);
     },
@@ -579,7 +584,8 @@ export function makePrologue({ stage = 0, checkpoint = () => {}, play = null, sh
       S.scanDown = !!input.scan;
       driveOffers(raid, dt, input);
       followSquad(raid, S.revived, dt);
-      if (S.facts.kitUsed === undefined && raid.prologueGrants?.['prologue-medkit'] && !raid.findCargo('prologue-medkit')) fact(raid, 'kitUsed');
+      // The application clock starts on successful use of any pocket kit; loss of cargo is not treatment.
+      if (raid.player.medT > 0 && !has('kitUsed')) fact(raid, 'kitUsed');
       if (S.pendingShot) { const id = S.pendingShot; S.pendingShot = null; playShot(raid, id); }
       if (raid.cutscene || S.beat === 'P-END') { raid.markers = null; return; }
       step(raid, dt);

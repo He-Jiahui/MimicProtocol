@@ -5,6 +5,7 @@ import { dist } from '../core/math.js';
 import { planFit } from './pack.js';
 
 const communicator = 'prologue-communicator', signal = 'prologue-signal';
+export const prologueCaseMedkit = () => ({ uid: 'prologue-medkit', kind: 'med', name: 'Medkit', quality: 'prologue', noDrop: true });
 const contents = [
   { uid: communicator, label: message('Communicator') },
   { uid: signal, label: message('Temporary Signal Point'), kind: 'loot' },
@@ -29,7 +30,7 @@ export function grantPrologueCase(raid, { silent = false } = {}) {
   for (const { uid, kind, label } of missing) {
     if (raid.findCargo(uid)) continue;
     if (kind === 'loot') cargo.push(questLoot(uid, uid, label.source));
-    if (kind === 'med') kit = { uid, kind, name: label.source, quality: 'prologue', noDrop: true };
+    if (kind === 'med') kit = prologueCaseMedkit();
   }
   const { plan, moves } = planFit(p.pack, p.inv, cargo);
   if ((kit && pocket < 0) || plan.some(entry => !entry.at)) return false;
