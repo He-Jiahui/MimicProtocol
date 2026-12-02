@@ -33,8 +33,7 @@ export class MeterView {
     this.live.hidden = this.sheet.hidden = !raid?.meter;
     this.draw(true);
   }
-  rows(parent, rows, total) {
-    parent.setAttribute('data-category', this.category);
+  rows(parent, rows, total, elapsed) {
     parent.replaceChildren(...rows.map(([source, amount]) => {
       // The preview uses the full category total, including sources only shown in Pause.
       const percent = amount / total * 100;
@@ -47,7 +46,13 @@ export class MeterView {
       track.className = 'meterTrack'; track.setAttribute('aria-hidden', 'true');
       fill.style.width = `${percent}%`;
       track.append(fill);
-      row.append(label, value, track, share);
+      row.append(track, label, share, value);
+      if (elapsed !== undefined) {
+        const rate = make('span');
+        rate.className = 'meterSourceRate'; rate.textContent = number(amount / Math.max(1, elapsed));
+        row.append(rate);
+        row.setAttribute('aria-label', `${source}: ${value.textContent} total, ${share.textContent}, ${rate.textContent} ${categories[this.category][1]}`);
+      }
       return row;
     }));
   }
@@ -61,6 +66,8 @@ export class MeterView {
     const v = r.meter.read(r.time, this.category), [label, unit] = categories[this.category];
     const period = r.meter.start === null ? 'Waiting for activity' : `${v.ended ? 'Last segment' : 'Current segment'} · ${number(v.elapsed)} s`;
     const find = id => this.doc.getElementById(id);
+    this.live.setAttribute('data-category', this.category);
+    this.sheet.setAttribute('data-category', this.category);
     find('meterLabel').textContent = label;
     find('meterCycle').setAttribute('aria-label', `${label}. Switch category`);
     find('meterTotal').textContent = `${number(v.total)} total`;
@@ -70,6 +77,8 @@ export class MeterView {
     if (!force && !this.sheet.offsetParent) return;
     find('meterPeriod').textContent = period;
     find('meterSummary').textContent = `${number(v.total)} total · ${number(v.rate)} ${unit}`;
-    this.rows(find('meterRows'), v.rows, v.total);
+    find('meterRateUnit').textContent = unit;
+    find('meterColumns').hidden = !v.rows.length;
+    this.rows(find('meterRows'), v.rows, v.total, v.elapsed);
   }
 }

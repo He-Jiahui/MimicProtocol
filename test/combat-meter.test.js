@@ -86,7 +86,7 @@ test('meter HUD and settings ledger are opt-in and clear on disable, hub and tit
 test('live and full charts rank sources against the entire selected category', () => {
   const { view, nodes, raid } = meterHUD();
   view.bind(raid, true);
-  const chart = id => nodes.get(id).children.map(({ children: [name, amount, track, share] }) =>
+  const chart = id => nodes.get(id).children.map(({ children: [track, name, share, amount] }) =>
     [name.textContent, amount.textContent, track.children[0].style.width, share.textContent]);
   for (const [category, unit, multiplier] of [['dealt', 'DPS', 1], ['healing', 'HPS', 2], ['taken', 'DTPS', 3]]) {
     for (const [name, n] of [['C', 2], ['D', 1], ['A', 9], ['B', 4]]) raid.meter.record(0, category, name, n * multiplier);
@@ -96,8 +96,27 @@ test('live and full charts rank sources against the entire selected category', (
       .map(([name, n, width, share]) => [name, String(n * multiplier), `${width}%`, share]);
     assert.deepEqual(chart('meterRows'), expected);
     assert.deepEqual(chart('meterTop'), expected.slice(0, 3));
+    assert.equal(nodes.get('meterColumns').hidden, false);
+    assert.equal(nodes.get('meterRateUnit').textContent, unit);
+    assert.deepEqual(nodes.get('meterRows').children.map(row => row.children[4].textContent),
+      [4.5, 2, 1, 0.5].map(rate => String(rate * multiplier)));
+    assert.ok(nodes.get('meterTop').children.every(row => row.children.length === 4));
     assert.equal(nodes.get('meterSummary').textContent, `${16 * multiplier} total · ${8 * multiplier} ${unit}`);
   }
+});
+
+test('breakdown source rates use the segment clock, including its floor and frozen quiet tail', () => {
+  const { view, nodes, raid } = meterHUD();
+  view.bind(raid, true);
+  raid.meter.record(3, 'dealt', 'First', 18);
+  const ratesAt = time => {
+    raid.time = time; view.draw(true);
+    return nodes.get('meterRows').children.map(row => row.children[4].textContent);
+  };
+  assert.deepEqual(ratesAt(3), ['18']);
+  raid.meter.record(5, 'dealt', 'Second', 12);
+  assert.deepEqual(ratesAt(5), ['9', '6']);
+  assert.deepEqual(ratesAt(60), ['1.8', '1.2']);
 });
 
 test('empty and zero-only categories clear old chart bars in both views', () => {
@@ -108,6 +127,7 @@ test('empty and zero-only categories clear old chart bars in both views', () => 
   raid.meter.record(0, 'healing', 'Overheal', 0); view.choose('healing');
   assert.equal(nodes.get('meterTotal').textContent, '0 total');
   assert.equal(nodes.get('meterRate').textContent, '0 HPS');
+  assert.equal(nodes.get('meterColumns').hidden, true);
   for (const id of ['meterRows', 'meterTop']) assert.deepEqual(nodes.get(id).children, []);
 });
 
