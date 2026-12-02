@@ -7,6 +7,7 @@
 // combat power. A marked exit is a destination, not permission to leave: each one states
 // its boarding condition after Command clears extraction, and dispatch still needs one finished assignment.
 
+import { floorDamage } from './enemy-rules.js';
 import { recordTrace } from './pressure.js';
 import { Rng } from '../core/rng.js';
 import { ZONES, EXTRACT_TIME, AUTO_CAP, SCAN_RANGE } from './data.js';
@@ -264,8 +265,8 @@ export function patientTick(raid, e, dt, d) {
   if (e.biteT > 0) return;
   e.biteT = 0.8;
   for (const h of raid.enemies) {
-    if (h === e || !raid.isHostile(h) || h.airborne || dist(h.x, h.z, e.x, e.z) > 1.3 + h.r) continue;
-    e.panic = 1.1; e.hp -= JOB.MAUL; e.hitFlash = 0.15;
+    if (h === e || h.harmless || !raid.isHostile(h) || h.airborne || dist(h.x, h.z, e.x, e.z) > 1.3 + h.r) continue;
+    e.panic = 1.1; e.hp -= floorDamage(e, JOB.MAUL); e.hitFlash = 0.15;
     raid.emit({ t: 'hit', x: e.x, z: e.z, col: [1, 0.3, 0.3], big: false });
     if (e.hp <= 0) {
       e.dead = true;
@@ -323,7 +324,7 @@ function relayTick(raid, j, dt) {
   j.biteT -= dt;
   if (j.biteT <= 0) {
     j.biteT = 0.8;
-    for (const h of raid.enemies) if (raid.isHostile(h) && !h.airborne && dist(h.x, h.z, j.x, j.z) < 1.6 + h.r) { j.hp -= JOB.RELAY_BITE; raid.emit({ t: 'hit', x: j.x, z: j.z, col: [1, 0.7, 0.2], big: false }); }
+    for (const h of raid.enemies) if (raid.isHostile(h) && !h.harmless && !h.airborne && dist(h.x, h.z, j.x, j.z) < 1.6 + h.r) { j.hp -= JOB.RELAY_BITE; raid.emit({ t: 'hit', x: j.x, z: j.z, col: [1, 0.7, 0.2], big: false }); }
   }
   if (j.hp <= 0) { j.hp = 0; failJob(raid, j, 'The relay was destroyed'); raid.emit({ t: 'explode', x: j.x, z: j.z, r: 3, col: [1, 0.6, 0.2], shake: 0.3 }); return; }
   if (j.meter >= 1) {

@@ -19,6 +19,8 @@ import { tickBlade, tickFray } from './blade.js';
 import { tickDouble, updateTrapLinks } from './field-skills.js';
 import { fieldIncome, tickFlight, gainReserve, sentryFacing } from './switchyard.js';
 import { clearRoute, lobHeight } from './skill-movement.js';
+import { floorDamage } from './enemy-rules.js';
+import { prologueEnemy, prologueHordeKill, steerProloguePack } from './prologue-combat.js';
 import { PROLOGUE_MODE, PROLOGUE_ISSUED_MEDS, PROLOGUE_START_HEALTH } from './prologue-mode.js';
 import { lockInput } from './locks.js';
 import { MEDS, ISSUED_MEDS, rollMedQuality, medSpec, medSeconds, nextMedkit, pocketCapacity, syncPockets } from './meds.js';
@@ -851,7 +853,7 @@ export class Raid {
     }
     // A kill by this hit counts as a deliberate kill for the on-kill items (see killEnemy).
     this.aimedBlow = procs;
-    const dealt = this.damageEnemy(e, d, { crit, dot, nonLethal: o.nonLethal, spend: o.spend, fx: o.fx, fz: o.fz, aimed, knock: o.knock });
+    const dealt = this.damageEnemy(e, d, { crit, dot, source: o.source, nonLethal: o.nonLethal, spend: o.spend, fx: o.fx, fz: o.fz, aimed, knock: o.knock });
     this.aimedBlow = false;
     // Hollow Heart (doc 23): a deliberate weapon kill may burst the body. Its own kills never do.
     if (e.dead && weapon && procs && this.latent.has('hollow_heart') && this.rCombat.chance(LATENTS.hollow_heart.chance)) this.hollowBurst(e);
@@ -939,6 +941,7 @@ export class Raid {
       const absorbed = Math.min(e.plate, amount * 0.5);
       e.plate -= absorbed; amount -= absorbed;
       if (absorbed && !e.plate) e.plateT = 8;
+      amount = floorDamage(e, amount, o.source);
       e.hp = Math.max(0, e.hp - amount);
       if (e.hp > 0) return amount;
       e.state = 'unmasked'; e.wasDisguised = true; e.scale = 1.25; e.r = ENEMIES[e.kind].r * 1.2;
@@ -962,6 +965,7 @@ export class Raid {
       this.reveal(e, true);
       return amount;
     }
+    amount = floorDamage(e, amount, o.source);
     e.hp -= amount;
     if (e.soldier) { e.escortUntil = 0; e.escortDone = true; e.target = null; }
     if (!e.patient) { e.state = 'flee'; e.fleeT = 6; }   // a patient stays with the escort
@@ -997,22 +1001,23 @@ export class Raid {
       e.plate -= ab; amount -= ab;
       if (e.plate <= 0) { e.plate = 0; e.plateT = 8; this.emit({ t: 'ring', x: e.x, z: e.z, r: 2.5, col: AFFIXES.armored.color, k: 3 }); this.sfx('break', e.x, e.z); }
     }
-    if (o.nonLethal) amount = Math.min(amount, Math.max(0, e.hp - 1));
-    if (amount <= 0) return 0;
+    const impact = amount;
+    amount = floorDamage(e, amount, o.source, o.nonLethal);
+    if (amount <= 0 && (!e.hpFloor || o.dot)) return 0;
     e.hp -= amount;
     e.hitFlash = 0.12;
-    this.emit({ t: 'dmg', x: e.x, z: e.z, h: ENEMIES[e.kind].boss ? 4.5 : e.ay !== undefined ? e.ay - this.world.floorAt(e.x, e.z) + 1.2 * (e.scale || 1) : 2 * (e.scale || 1), amount, crit: !!o.crit, dot: !!o.dot, guard: guard > 0 });
+    if (amount > 0) this.emit({ t: 'dmg', x: e.x, z: e.z, h: ENEMIES[e.kind].boss ? 4.5 : e.ay !== undefined ? e.ay - this.world.floorAt(e.x, e.z) + 1.2 * (e.scale || 1) : 2 * (e.scale || 1), amount, crit: !!o.crit, dot: !!o.dot, guard: guard > 0 });
     if (!o.dot && e.speed > 0) {
       // Impact: light bodies are shoved back and lose their wind-up; heavy ones barely move.
       const pl = this.player, mass = e.kind === 'slabback' || e.kind === 'brute' ? 6 : e.kind === 'buffer' ? 3 : e.kind === 'titan' || ENEMIES[e.kind].boss ? 30 : e.kind === 'lobber' ? 3 : e.kind === 'mite' ? 0.6 : e.elite ? 2.2 : e.flier ? 1.6 : 1;
       // A bumper resolves its own travel direction, wall slide and Shelter boundary.
-      if (!o.ram && !o.carBlast) {
+      if (!o.ram && !o.carBlast && e.packSlot === undefined) {
         const kx = e.x - (o.fx ?? pl.x), kz = e.z - (o.fz ?? pl.z), kl = Math.hypot(kx, kz) || 1;
         // o.knock: a shove the attack itself adds (the Seamwright's thrust), on the same path.
         const push = (Math.min(9, 2 + (amount / e.maxHp) * 16) + (o.knock || 0)) / mass * (o.crit ? 1.4 : 1);
         e.kx = (e.kx || 0) + kx / kl * push; e.kz = (e.kz || 0) + kz / kl * push;
       }
-      if (mass <= 1 && e.state === 'hunt' && !e.leap && amount > e.maxHp * 0.18) { e.stunT = 0.22; if (e.windupT > 0 && e.kind !== 'hollow') { e.windupT = 0; e.atkCd = Math.max(e.atkCd, 0.6); this.cancelTele(e); } }
+      if (mass <= 1 && e.state === 'hunt' && !e.leap && impact > e.maxHp * 0.18) { e.stunT = 0.22; if (e.windupT > 0 && e.kind !== 'hollow') { e.windupT = 0; e.atkCd = Math.max(e.atkCd, 0.6); this.cancelTele(e); } }
     }
     if (!o.dot) {
       this.emit({ t: 'hit', x: e.x, z: e.z, col: [1, 0.3, 0.6], big: !!o.crit });
@@ -1078,6 +1083,7 @@ export class Raid {
     this.sfx(big ? 'killbig' : 'kill', e.x, e.z);
     if (e.group && this.groups[e.group]) this.groups[e.group].alive--;
     if (e.silk || e.kind === 'cyst') brokenBrood(this, e);
+    if (e.hordeWave) prologueHordeKill(this, e);
     if (e.noDrop) return;
     this.kills++;
     // Kills drop XP shards to collect (in a raid); elsewhere XP is granted at once.
@@ -1094,7 +1100,7 @@ export class Raid {
       ordersOnKill(this, e);
       this.progress('elites');
       const affixes = e.elite.map((a) => message(AFFIXES[a].name));
-      this.toast(message('Elite down: {affixes} {enemy}', { affixes, enemy: message(ENEMIES[e.kind].name) }), '#ffd76a', 'elite');
+      this.toast(message('Elite down: {affixes} {enemy}', { affixes, enemy: e.displayName ?? message(ENEMIES[e.kind].name) }), '#ffd76a', 'elite');
       // A hunted alpha or an unmasked lurker always pays: an Enhanced-or-better item and gear.
       const sure = e.wanted || e.wasDisguised;
       if (this.rLoot.chance(0.35) || sure) this.dropPickup('item', e.x, e.z, { id: rollRunItem(this.rLoot, this.quality(zone), sure ? 1 : 0) });
@@ -1206,7 +1212,7 @@ export class Raid {
     const base = ENEMIES[kind], zone = ZONES[this.world.zoneAt(x, z)];
     let hpMul = 1, dmgMul = 1;
     if (base.boss) { hpMul = this.T.hp * (1 + 0.3 * this.nl); dmgMul = this.T.dmg * (1 + 0.2 * this.nl); }
-    else if (!base.structure && !o.flat) {
+    else if (!base.structure && !o.flat && this.mode !== PROLOGUE_MODE) {
       // Total health multiplier = zone x night x tier, capped at 8 (doc 17).
       hpMul = Math.min(8, zone.hp * (1 + 0.6 * this.nl) * this.T.hp) * ENEMY_HP;
       dmgMul = zone.dmg * (1 + 0.4 * this.nl) * this.T.dmg * ENEMY_DMG;
@@ -1243,6 +1249,7 @@ export class Raid {
     if (o.soldier) makeSoldier(e);
     if (base.flier) this.launch(e, o);
     if (o.elite) this.makeElite(e, o.elite);
+    if (this.mode === PROLOGUE_MODE) prologueEnemy(e);
     if (e.group && this.groups[e.group]) this.groups[e.group].alive++;
     this.enemies.push(e);
     return e;
@@ -1482,7 +1489,7 @@ export class Raid {
   // A blow from a monster on a real soldier. It is no civilian kill: nobody pays a fine for it.
   hurtSoldier(s, amount) {
     if (s.dead || !s.soldier || s.isMimic) return false;
-    s.hp -= amount; s.hitFlash = 0.15;
+    s.hp -= floorDamage(s, amount); s.hitFlash = 0.15;
     if (s.hp > 0) return true;
     s.dead = true; s.fallen = true;
     this.emit({ t: 'kill', x: s.x, z: s.z, col: [0.7, 0.1, 0.1], body: { id: s.id, kind: 'civ', face: s.face, scale: 1, look: s.look, animT: s.animT, r: s.r } });
@@ -1965,6 +1972,7 @@ export class Raid {
     return false;
   }
   moveEnemy(e, dx, dz, speed, dt, faceMove = true) {
+    if (e.hordeWave === 'a' && e.age < 4) speed *= 0.4 + 0.15 * e.age;
     if (e.st.slowT > 0) speed *= 0.6;
     if (!this.stepEnemy(e, dx * speed * dt, dz * speed * dt)) return;
     e.moving = true;
@@ -2101,6 +2109,7 @@ export class Raid {
       for (let j = i + 1; j < list.length; j++) {
         const b = list[j];
         if (b.dead || b.state !== 'hunt' || this.aloft(b)) continue;
+        if (a.packSlot !== undefined && b.packSlot !== undefined) continue; // the wedge has its own spacing
         const dx = b.x - a.x, dz = b.z - a.z, rr = a.r + b.r;
         const d2 = dx * dx + dz * dz;
         if (d2 < rr * rr && d2 > 1e-6) {
@@ -2132,8 +2141,8 @@ export class Raid {
     if (shelterPursuit(this, e, dt, d)) return;
     // Despawn hunters that fall far behind.
     // The horde recycles: anything left far behind is removed and re-enters closer.
-    if (d > 62 && !e.shelterReturn && !e.group && !e.elite && e.kind !== 'titan') { e.farT += dt; if (e.farT > 2.5) { e.dead = true; } return; }
-    if (d > 130 && !e.shelterReturn) { e.farT += dt; if (e.farT > 6) { e.dead = true; if (e.group && this.groups[e.group]) this.groups[e.group].alive--; } return; }
+    if (d > 62 && this.mode !== PROLOGUE_MODE && !e.shelterReturn && !e.group && !e.elite && e.kind !== 'titan') { e.farT += dt; if (e.farT > 2.5) { e.dead = true; } return; }
+    if (d > 130 && this.mode !== PROLOGUE_MODE && !e.shelterReturn) { e.farT += dt; if (e.farT > 6) { e.dead = true; if (e.group && this.groups[e.group]) this.groups[e.group].alive--; } return; }
     if (e.kind === 'titan') titanTick(this, e, dt, d);
     e.farT = 0;
     if (e.elite) this.updateAffixes(e, dt, d);
@@ -2177,6 +2186,7 @@ export class Raid {
       }
       return;
     }
+    if (e.packSlot !== undefined && (!e.packHeld || d > base.range)) { steerProloguePack(this, e, dt); return; }
     if (e.leap) {
       const L = e.leap;
       if (!this.stepEnemy(e, L.vx * dt, L.vz * dt)) { e.leap = null; return; }
@@ -2220,6 +2230,7 @@ export class Raid {
   }
 
   strikeContact(e, target, amount) {
+    if (e.harmless) return false;
     if (target.post) { this.damagePost(target, amount); return false; }
     if (target.soldier) { if (!target.isMimic) this.hurtSoldier(target, amount); return false; }
     if (this.damagePlayer(amount, e.x, e.z)) { this.leech(e, amount); return true; }
@@ -2644,7 +2655,7 @@ export class Raid {
         if (k.fy !== undefined) k.fy = this.world.floorAt(k.x, k.z);
       }
       if (d > 1.1 || k.t < 0.3) continue;
-      if (k.kind === 'med' && !this.stowMedkit(k.item)) continue;
+      if (k.kind === 'med' && !this.stowMedkit(k.item, k.readyMed)) continue;
       list.splice(i, 1);
       if (k.kind === 'xp') { this.fireSkillEvent('shard'); this.addXp(k.amount); this.emit({ t: 'pickup', x: k.x, z: k.z, col: k.col, small: true }); this.sfx('xp'); continue; }
       this.emit({ t: 'pickup', x: k.x, z: k.z, col: k.col || RARITY[k.rarity].color });
@@ -2843,7 +2854,9 @@ export class Raid {
   // Walking speed with this much extra weight: what a take or a swap would leave.
   loadedSpeed(extraKg = 0) { const p = this.player; return p.speed * speedMul(p.kg + extraKg, p.freeKg); }
   medRoom() { const p = this.player; return !!findSpot(p.pack, occupancy(p.pack, p.inv), { kind: 'med' }); }
-  stowMedkit(med = this.medkit()) {
+  stowMedkit(med = this.medkit(), ready = false) {
+    const pocket = ready ? this.player.pockets.indexOf(null) : -1;
+    if (pocket >= 0) { this.player.pockets[pocket] = med; this.reweigh(); return true; }
     if (!this.addInv(med)) return false;
     this.toast(message('{kit} packed as a spare', { kit: message(med.name) }), '#7dffa0', 'medkit');
     return true;

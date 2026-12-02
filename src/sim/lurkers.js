@@ -363,7 +363,7 @@ export function overhead(r, e) {
   if (e.traceT > 0) return { tag: 'trace', s: Math.ceil(e.traceT), share: 1 - e.traceT / LURK.trace, hurt };
   if (e.isMimic && e.scanned && (e.outlineT > 0 || e.linkT > 0)) {
     const named = e.outlineT > 0;
-    return { tag: 'traced', aware: e.aware, kind: named ? ENEMIES[e.kind].name : null, pct: named ? Math.round(e.aware * 100) : null,
+    return { tag: 'traced', aware: e.aware, kind: named ? (e.displayName ?? ENEMIES[e.kind].name) : null, pct: named ? Math.round(e.aware * 100) : null,
       play: named && PLAYS[e.lurker] ? PLAYS[e.lurker] : null, elite: named && !!e.elite, hurt };
   }
   if (e.humanT > 0) return { tag: 'human', hurt };
