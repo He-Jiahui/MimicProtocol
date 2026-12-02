@@ -1,0 +1,12 @@
+✖ literal messages have Chinese translations (16.878292ms)
+ℹ tests 1045
+ℹ suites 0
+ℹ pass 1044
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 133696.796167
+test at test/i18n.test.js:120:1
+✖ literal messages have Chinese translations (16.878292ms)
+  AssertionError [ERR_ASSERTION]: Missing translation: VFX catalogue

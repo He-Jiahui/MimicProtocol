@@ -31,6 +31,10 @@ export class Transport {
       }
       for(const c of this.casts) if(!holding || c.state.held) {
         c.frame=c.frame<c.score.wind ? Math.min(c.score.wind,c.frame+step*c.windRate) : c.frame+step;
+        // Timestamp subtraction can leave 9.999999999999998 at a frame-10
+        // contact. Snap roundoff only; keep genuine subframes and unspent debt.
+        const nearest=Math.round(c.frame);
+        if(Math.abs(c.frame-nearest)<1e-9) c.frame=nearest;
         c.state=sample(c.score,c.frame);
         cuesBetween(c.score,c.last,c.frame,cue=>play?.(cue,c.anchor)); c.last=c.frame;
       }

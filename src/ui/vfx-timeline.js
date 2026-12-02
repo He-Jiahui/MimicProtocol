@@ -22,7 +22,8 @@ export function openTimeline(renderer, scene, raid, audio) {
   const drafts=new Map(), voice=new ScoreAudio(), p=raid.player;
   Object.assign(p,{x:100,z:103,face:.12}); raid.world.place(p); renderer.setWorld(raid.world); scene.bindRaid(raid);
   scene.opts.dof=false; scene.opts.rain=0; scene.opts.steady=matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const storage=id=>'vfx-score:1:'+id;
+  // Keep the original template drafts intact; they predate the authored sheets.
+  const storage=id=>'vfx-score:2:'+id;
   function pause() { playing=false; voice.update(audio,null); el('play').textContent=t('Play'); }
   function go(n) { pause(); frame=Math.max(0,Math.min(score.end,n)); dirty=true; }
   function inspect(i) {

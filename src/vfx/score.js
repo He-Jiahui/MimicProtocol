@@ -2,9 +2,10 @@
 export const PHASES = ['Anticipation', 'Impact', 'Dissipation'];
 const [A, I, D] = PHASES;
 // Rows: channel, phase-relative offset, length, first value, last value, options.
-// The only procedural part of a recipe is resolving its parameters into frames.
+// A/B remain starting recipes. Shipped sheets provide their own phase rows.
+const clock = hold => ['GlobalTimeScale',0,hold,1,1,{marker:'impact',easing:'step',keys:[[0,1],[0,0],[hold,1]]}];
 const attack = ({hold, sound, post}) => [
-  ['GlobalTimeScale',0,hold,1,1,{marker:'impact',easing:'step',keys:[[0,1],[0,0],[hold,1]]}],
+  clock(hold),
   ['animation',0,hold,-.45,-.45], ['body',0,hold,1,1], ['hit',0,1,1,1,{cue:sound}], [post,0,hold,.88,.88],
 ];
 const decay = ({tail,post},player) => [
@@ -29,7 +30,8 @@ export const TEMPLATES={
     [D]: spec=>decay(spec,false),
   },
 };
-export function compose(spec) {
+export function compose(spec, sheet) {
+  if (sheet) spec = {...spec, wind:sheet.wind, tail:sheet.tail, phrases:sheet.phrases};
   const player = spec.template === 'A', hit = spec.wind, hold = spec.max ? 3 : 2;
   const release = hit + hold, end = release + spec.tail;
   const phases = { [A]: [0, hit], [I]: [hit, release], [D]: [release, end] };
@@ -41,7 +43,11 @@ export function compose(spec) {
       easing: phase === A ? 'easeIn' : 'easeOut', keys: [[0, from], [length, to]], ...extra });
   }
   const args={...spec,hold,post:player?'radial':spec.post};
-  for(const phase of PHASES) for(const row of TEMPLATES[spec.template][phase](args)) clip(phase,...row);
+  for(const phase of PHASES) {
+    if(sheet && phase===I) clip(I,...clock(hold));
+    for(const row of sheet ? sheet.tracks[phase] : TEMPLATES[spec.template][phase](args)) clip(phase,...row);
+    if(sheet && phase===I && spec.max) clip(I,'negativeLines',0,hold,1,1);
+  }
   // A recorded line, if a kit has one, is cued three frames before contact.
   // Unvoiced kits do not allocate a silent lane or count it toward coverage.
   if(player && spec.voice) clip(A,'voice',hit-3,1,1,1,{cue:spec.voice});
@@ -50,6 +56,8 @@ export function compose(spec) {
   return score;
 }
 export const startOf = (s, tr) => s.markers[tr.trigger] + tr.offset;
+const shapes = new Set('shear airstrike ruptureFront cinder rupture rimeNova siphon drag wardBreak chain infection sparkNova downburst laser bolt thrust wake salvo fan frostBolt gate crown storm pool seal orb'.split(' '));
+const drifts = new Set(['rise','fall','wake','inward','ground']);
 export function validate(s) {
   function need(ok, rule) { if (!ok) throw new Error(`${s.id}: ${rule}`); }
   const p = s.phases, h = s.max ? 3 : 2;
@@ -57,9 +65,23 @@ export function validate(s) {
   need(Object.keys(p).length === 3 && PHASES.every(k => Array.isArray(p[k]) && p[k].every(Number.isInteger)), 'three phase windows required');
   need(p[A][0] === 0 && p[A][1] > 0 && p[A][1] === p[I][0] && p[I][1] === p[D][0] && p[D][1] === s.end && p[D][1]-p[D][0] >= h*3, 'phase boundaries');
   need(s.markers.open === 0 && s.markers.impact === p[I][0] && p[I][1]-p[I][0] === h, 'impact anchor');
+  need(s.wind === p[I][0] && s.tail === s.end-p[D][0], 'transport and phase lengths disagree');
+  const lanes = new Map();
   for (const t of s.tracks) {
     const at = startOf(s,t), w = p[t.phase];
     need(w && Number.isInteger(at) && t.offset >= 0 && Number.isInteger(t.length) && t.length > 0 && at >= w[0] && at+t.length <= w[1], 'clip outside its phase');
+    const lane = lanes.get(t.channel) || [];
+    need(!lane.some(([a,b]) => at<b && at+t.length>a), 'overlapping clips on '+t.channel);
+    lane.push([at,at+t.length]); lanes.set(t.channel,lane);
+    if(t.shape!==undefined) need(t.channel==='body' && t.phase===D && shapes.has(t.shape), 'unknown release body shape');
+    if(t.channel==='hit') need(t.phase===I && t.trigger==='impact' && at===p[I][0], 'hit requires committed contact');
+    if(s.template==='B' && t.phase===A) need(!['body','flash','shake'].includes(t.channel), 'warning cannot release');
+    if(t.axis!==undefined) need(t.channel==='trail' && t.axis==='bearing', 'unknown trail axis');
+    if(t.drift!==undefined) need(t.channel==='dust' && drifts.has(t.drift), 'unknown dust drift');
+    if(t.channel==='negativeLines') need(s.max && t.phase===I && at===p[I][0], 'negative lines only on finisher contact');
+    if(t.channel==='trail' || t.channel==='dust') need(t.phase===D && t.trigger==='impact' && Number.isInteger(t.life) && t.life>0 && t.life<=t.length, 'particle lifetime outside emitter');
+    if(t.channel==='trail') need(t.moveRate>0 && t.scaleRate===2*t.moveRate, 'trail expansion and travel');
+    if(t.phase===D && at+t.length===s.end) need(t.keys.at(-1)[1]===0, 'final release must return to rest');
     need(['easeIn','easeOut','step','exp'].includes(t.easing), 'unknown easing');
     need(t.keys.length >= 2 && t.keys[0][0] === 0 && t.keys.at(-1)[0] === t.length && t.keys.every(([f,v],i) => Number.isInteger(f) && Number.isFinite(v) && (!i || f > t.keys[i-1][0] || (t.channel === 'GlobalTimeScale' && f === 0))), 'invalid curve keys');
     if (['trail','dust','orbit','body','animation'].includes(t.channel)) need(['easeIn','easeOut'].includes(t.easing), 'motion requires easing');
@@ -71,7 +93,7 @@ export function validate(s) {
   }
   const track=(channel,phase)=>s.tracks.find(t=>t.channel===channel && t.phase===phase);
   const shake=track('shake',D), dust=track('dust',D), impulse=track('hit',I);
-  need(shake && shake.keys.length===2 && shake.keys[1][1]===0 && shake.trigger==='impact' && startOf(s,shake)===p[D][0] && shake.keys[0][1]===(s.template==='A'?6:7) && shake.tau===(s.template==='A'?2.2:2.5), 'recovery shake starts on release');
+  need(shake && shake.keys.length===2 && shake.keys[1][1]===0 && shake.trigger==='impact' && startOf(s,shake)===p[D][0] && shake.keys[0][1]>0 && shake.keys[0][1]<=(s.template==='A'?6:7) && shake.tau===(s.template==='A'?2.2:2.5), 'recovery shake starts on release');
   need(dust?.trigger==='impact' && dust.life>0 && impulse?.cue && startOf(s,impulse)===p[I][0], 'impact marker and residual');
   for(const channel of ['animation','body',s.template==='A'?'radial':s.post]) need(startOf(s,track(channel,I))===p[I][0], 'active frame must align with impact');
   const accent=track('negativeLines',I);

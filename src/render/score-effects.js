@@ -1,6 +1,7 @@
 import { CAST } from './cast-shapes.js';
 import { FX } from './field-events.js';
 import { drawBeamCast, drawRelease } from './skill-effects.js';
+import { startOf } from '../vfx/score.js';
 import { project } from '../core/math.js';
 
 // Local downburst sleeve. The storm package's WIND_PANEL shader is excluded from
@@ -16,29 +17,35 @@ function windSleeve(s, x, y, z, radius, height, age, col, gain) {
 }
 
 const TAU = 2*Math.PI;
+const directed = new Set(['laser','bolt','thrust','wake','salvo','fan','frostBolt']);
 const releases = new Set(['shear','airstrike','ruptureFront','cinder','rupture','rimeNova','siphon','drag','wardBreak','chain','infection','sparkNova']);
 // A cast stores a world anchor and bearing. Geometry is analytic so a seek never
 // needs yesterday's particle buffer. Only the existing raid effects own hit footprints.
 export function drawScore(s, {score, state, anchor}) {
-  const {body,ink:col} = score, {channels:v,clips,visual} = state;
+  const {ink:col} = score, {channels:v,clips,visual} = state;
+  const body = clips.body?.shape ?? score.body;
   const {x,z,face=0} = anchor, y = anchor.fy ?? s.gy(x,z), r = anchor.radius ?? score.radius;
   const dx = Math.cos(face), dz = Math.sin(face), old = s.by;
   s.by = y;
   const card = (kind,x1,h,z1,size,gain,...params) => s.sprite(x1,h,z1,size,...col.map(c=>c*gain),kind,...params);
   if (v.decal) s.ring(x,z,r*(.64+v.decal*.16),col,v.decal*.85,.96,0,0,0,.055);
   if (v.orbit) {
+    // Radius is a position, not opacity. Let a closing rim lose its light as
+    // well as its diameter before the half-open recovery clip drops out.
+    const orbit=clips.orbit, left=startOf(score,orbit)+orbit.length-state.frame;
+    const fade=orbit.phase==='Dissipation' ? Math.min(1,left/Math.min(3,orbit.length))**2 : 1;
     const radius = .22+Math.min(r,3)*v.orbit*.53;
     for (let j=0;j<8;j++) {
       const a = j*TAU/8+visual*.06+(1-v.orbit)**2*3;
       const side = Math.cos(a)*radius, h = 1+Math.sin(a)*radius*.6;
-      s.streak(x+dx*.42-dz*side,h,z+dz*.42+dx*side,x+dx*.42-dz*Math.cos(a+.42)*radius,1+Math.sin(a+.42)*radius*.6,z+dz*.42+dx*Math.cos(a+.42)*radius,.055,col,1.7,CAST.flux);
+      s.streak(x+dx*.42-dz*side,h,z+dz*.42+dx*side,x+dx*.42-dz*Math.cos(a+.42)*radius,1+Math.sin(a+.42)*radius*.6,z+dz*.42+dx*Math.cos(a+.42)*radius,.055*fade,col,1.7*fade,CAST.flux);
     }
   }
   if (v.body) {
     const gain=v.body, u=1-gain;
     if (releases.has(body)) drawRelease(s,{x,y:.12,z,col,radius:r,cast:body,seed:.71,angle:face,half:body==='ruptureFront'?.9:0},Math.min(.99,.09+.90*u));
     else if(body==='downburst') windSleeve(s,x,.1,z,r*.75,2.2,u,col,gain);
-    else if (['laser','bolt','thrust','wake','salvo','fan','frostBolt'].includes(body)) {
+    else if (directed.has(body)) {
       const n=body==='salvo'?4:body==='fan'?3:body==='wake'?2:1;
       for(let j=0;j<n;j++) {
         const a=face+(j-(n-1)/2)*.16, h=body==='wake'?.22:1.05;
@@ -67,18 +74,17 @@ export function drawScore(s, {score, state, anchor}) {
   }
   if(v.flash) {s.glow(x,.98,z,.67,col,4*v.flash); for(let j=0;j<7;j++) {const a=j*2.4; s.glow(x+.33*Math.cos(a),1+.32*Math.sin(a),z+.3*Math.sin(a*2),.16,col,3*v.flash);}}
   if(v.trail || v.dust) {
-    const d=1-(v.trail || v.dust), run=state.frame-score.phases.Dissipation[0];
     if(v.trail) {
       // Each filament has its own birth and lifetime. The front expands twice
       // as fast as its centre travels; late cohorts keep the whole tail legible.
-      const tr=clips.trail, lane=['laser','bolt','thrust','wake','salvo','fan','frostBolt'].includes(body);
+      const tr=clips.trail, run=state.frame-startOf(score,tr), lane=tr.axis==='bearing' || directed.has(score.body);
       for(let j=0;j<10;j++) {
         const birth=j*(tr.length-tr.life)/9, age=(run-birth)/tr.life;
         if(age<0 || age>=1)continue;
         const u=1-(1-age)**3, a=lane ? face+(j%3-1)*.095 : face+j*2.4;
         const distance=r*(.12+.52*(j/9)+u*.48*tr.moveRate), spread=lane?Math.sin(j*4.1)*.25:0;
         let tx=x+Math.cos(a)*distance-dz*spread, tz=z+Math.sin(a)*distance+dx*spread, h=.55+(j%3)*.19;
-        if(body==='laser' && anchor.segments?.length) {
+        if(score.body==='laser' && anchor.segments?.length) {
           const e=anchor.segments[Math.floor(j*anchor.segments.length/10)], f=.12+.75*j/10;
           tx=e.x+(e.x2-e.x)*f-dz*spread; tz=e.z+(e.z2-e.z)*f+dx*spread; h=e.y-y+(e.y2-e.y)*f;
         }
@@ -87,14 +93,22 @@ export function drawScore(s, {score, state, anchor}) {
       }
     }
     if(v.dust) {
-      const tr=clips.dust,n=score.template==='A'?8:4;
+      const tr=clips.dust, run=state.frame-startOf(score,tr), n=score.template==='A'?8:4;
       for(let j=0;j<n;j++) {
-        const birth=j*(tr.length-tr.life)/(n-1), age=(run-2-birth)/tr.life;
+        const birth=j*(tr.length-tr.life)/(n-1), age=(run-birth)/tr.life;
         if(age<0 || age>=1)continue;
         const a=j*2.4,u=1-(1-age)**3,wobble=tr.noise.amp*Math.sin(a+TAU*visual/60*tr.noise.hz);
-        const reach=r*(.18+.38*u), grey=.3*col[0]+.55*col[1]+.15*col[2];
+        const reach=r*(tr.drift==='inward' ? .64-.51*u : .18+.38*u);
+        let px=Math.cos(a)*reach, pz=Math.sin(a)*reach, h=.32+.5*u;
+        if(tr.drift==='wake') {
+          const lateral=Math.sin(a)*r*.12;
+          px=-dx*reach-dz*lateral; pz=-dz*reach+dx*lateral; h=.21+.16*u;
+        } else if(tr.drift==='ground') h=.12+.05*u;
+        else if(tr.drift==='rise') h=.25+1.35*u;
+        else if(tr.drift==='fall') h=1.55-1.35*u;
+        const grey=.3*col[0]+.55*col[1]+.15*col[2];
         const ink=col.map(c=>(c+(grey-c)*u*.8)*v.dust*.88*(1-age));
-        s.sprite(x+Math.cos(a)*reach+wobble,.32+.5*d+wobble,z+Math.sin(a)*reach,.3+.48*u,...ink,CAST.fumes,age*.85,a);
+        s.sprite(x+px+wobble,h+wobble,z+pz,.3+.48*u,...ink,CAST.fumes,age*.85,a);
       }
     }
   }
