@@ -2,6 +2,7 @@
 // boulder/gates, unlocking input and deciding when to call these entry points.
 import { angleDiff } from '../core/math.js';
 import { message } from '../i18n/index.js';
+import { prologueHordeDrop } from './prologue-items.js';
 import { PIERCING_LINE, LINE_BURST } from './enemy-rules.js';
 
 export function prologueEnemy(e) {
@@ -101,13 +102,6 @@ function clearingDrop(world, e) {
   return best;
 }
 
-// PR-A2 owns final item definitions. Until then, keep the kit usable with
-// existing Standard treatment and use keyed cargo, never a lab resource.
-function fixedDropItem(index) {
-  if (!index) return { uid: 'prologue-horde-medkit', kind: 'med', quality: 'standard', name: 'Medkit' };
-  return { uid: `prologue-sample-${index}`, kind: 'loot', key: 'organism-sample', name: 'Organism Sample', value: 0 };
-}
-
 export function prologueHordeKill(raid, e) {
   const h = raid.prologueHorde, wave = e.hordeWave;
   const left = h[wave].filter(body => !body.killed).length;
@@ -115,7 +109,7 @@ export function prologueHordeKill(raid, e) {
     if (left === 4 && !h.b.length) h.b = spawnWave(raid, 'b');
   } else if (left < 3) {
     const { x, z } = clearingDrop(raid.world, e);
-    const item = fixedDropItem(2 - left), med = item.kind === 'med';
+    const item = prologueHordeDrop(2 - left), med = item.kind === 'med';
     const pickup = raid.dropPickup(med ? 'med' : 'loot', x, z, { item, readyMed: med });
     h.drops.push(pickup);
     // A neutral ground ring shares the pickup's lifetime, including hand-takes from the bag.

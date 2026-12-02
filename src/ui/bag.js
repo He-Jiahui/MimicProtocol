@@ -81,7 +81,7 @@ export function bagHtml(raid, sel = null, note = '', tips = {}) {
       <div class="bagLoad">${itemName(pk)} · ${load}</div>
       <div class="packScroll"><div class="packGrid" style="--w:${pk.w};--h:${pk.h}">${cells.join('')}${placed}</div></div>
       <div class="pockets"><span>${t('MEDKIT POCKETS')} ${p.medkits}/${p.pockets.length}</span>${pockets}</div>${overflow}
-      <div class="bagTools"><button class="small" data-bag="sort" ${placed ? '' : 'disabled'}>${t('Auto-sort')}</button><button class="small" data-bag="rotate" ${sel && sel.src !== 'pocket' ? '' : 'disabled'}>${t('ROTATE')}</button><button class="small" data-bag="drop" ${carried && !(raid.mode === 'tutorial' && chosen?.tutorial) ? '' : 'disabled'}>${t('DROP')}</button>${sale}<span class="bagValue">${t('Carried value {value}', { value: raid.carryValue() })}</span></div>
+      <div class="bagTools"><button class="small" data-bag="sort" ${placed ? '' : 'disabled'}>${t('Auto-sort')}</button><button class="small" data-bag="rotate" ${sel && sel.src !== 'pocket' ? '' : 'disabled'}>${t('ROTATE')}</button><button class="small" data-bag="drop" ${carried && !carried.item.noDrop && !(raid.mode === 'tutorial' && chosen?.tutorial) ? '' : 'disabled'}>${t('DROP')}</button>${sale}<span class="bagValue">${t('Carried value {value}', { value: raid.carryValue() })}</span></div>
       <div class="bagInfo">${info}</div>
       <div class="bagNote" role="status">${note}</div>
     </div>

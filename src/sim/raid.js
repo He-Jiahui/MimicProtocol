@@ -23,7 +23,7 @@ import { floorDamage } from './enemy-rules.js';
 import { prologueEnemy, prologueHordeKill, steerProloguePack } from './prologue-combat.js';
 import { PROLOGUE_MODE, PROLOGUE_ISSUED_MEDS, PROLOGUE_START_HEALTH } from './prologue-mode.js';
 import { lockInput } from './locks.js';
-import { MEDS, ISSUED_MEDS, rollMedQuality, medSpec, medSeconds, nextMedkit, pocketCapacity, syncPockets } from './meds.js';
+import { MEDS, ISSUED_MEDS, rollMedQuality, medHealing, medSeconds, nextMedkit, pocketCapacity, syncPockets } from './meds.js';
 import { castSkill, tickBarrage, witherCloudArea } from './skills.js';
 import { offsetDeath } from './field-skills.js';
 import { SUMMON_SHOTS, CLASS_RESOURCE, DODGE_REFUND, VENOM_DPS } from './skill-data.js';
@@ -1819,6 +1819,7 @@ export class Raid {
   doScan() {
     if (this.driving) return false;
     const p = this.player;
+    if (this.script?.onScan?.(this)) return true;
     if (p.cd.scan > 0) {
       // A spindle bearing is its own use of Scan and does not wait on the pulse.
       startSweep(this);
@@ -2867,7 +2868,7 @@ export class Raid {
     const kit = nextMedkit(p.pockets);
     if (!kit) return false;
     p.medT = medSeconds(kit, this.asp.has('quickdraw'));
-    p.medRate = p.maxHp * medSpec(kit).heal / p.medT;
+    p.medRate = medHealing(kit, p) / p.medT;
     p.pockets[p.pockets.indexOf(kit)] = null;
     this.reweigh(true);
     p.cd.med = 2;
@@ -2927,10 +2928,11 @@ export class Raid {
   }
   swapOffer(k) {
     const old = this.player.pack, next = k.item, plan = this.swapPlan(next);
-    const ok = packAllowed(next.pack, this.tier), upgrade = packCells(next) > packCells(old);
+    const allowed = packAllowed(next.pack, this.tier), upgrade = packCells(next) > packCells(old);
     // Bind confirmation to the physical pickup, displaced UID and exact spill. A changed
     // fit must be previewed again; holding interact cannot answer the second prompt.
     const spill = plan.left.map((e) => e.item);
+    const ok = allowed && !spill.some(item => item.noDrop);
     const signature = spill.length ? JSON.stringify([k.id, old.uid, ...spill.map((it) => it.uid)]) : null;
     const confirm = signature && signature === this.pendingPackSwap;
     const action = confirm ? 'confirm' : upgrade ? 'take' : 'change';
@@ -2938,8 +2940,8 @@ export class Raid {
     const preview = message('{action}: {pack} · {from} → {to} cells · {speed} m/s · drop {old} · {terms}', {
       action: message(verb), pack: this.cargoName(next), from: packCells(old), to: packCells(next), speed: plan.speed.toFixed(1), old: this.cargoName(old), terms: message(this.packTerms(next)),
     });
-    const label = !ok ? message('{pack}: not allowed at this tier', { pack: this.cargoName(next) })
-      : spill.length ? message('{preview} · Leave here: {pieces}', { preview, pieces: spill.map((it) => this.cargoName(it)) }) : preview;
+    const label = !allowed ? message('{pack}: not allowed at this tier', { pack: this.cargoName(next) })
+      : !ok ? message('No room in the pack') : spill.length ? message('{preview} · Leave here: {pieces}', { preview, pieces: spill.map((it) => this.cargoName(it)) }) : preview;
     return { key: 'swap' + k.id, type: 'swap', st: k, need: 1.0, ok, label, pickup: k, verb, action, plan, signature };
   }
   removePickup(k) { const i = this.pickups.indexOf(k); if (i >= 0) this.pickups.splice(i, 1); }
@@ -3033,7 +3035,7 @@ export class Raid {
   }
   bagDrop(uid) {
     const p = this.player, f = this.findCargo(uid);
-    if (!f || (this.mode === 'tutorial' && f.item.tutorial)) return false;
+    if (!f || f.item.noDrop || (this.mode === 'tutorial' && f.item.tutorial)) return false;
     if (f.where === 'inv') p.inv.splice(f.i, 1); else p.pockets[f.i] = null;
     delete f.item.at;
     this.dropPickup(this.floorKind(f.item), p.x, p.z, { item: f.item });
