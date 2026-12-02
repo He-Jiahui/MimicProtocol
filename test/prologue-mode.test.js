@@ -222,8 +222,9 @@ test('H9: the way out says "Leave prologue", asks once more and returns to the t
   assert.ok(!/tutorial|prologue'/.test(quit.replace(/\/\/.*$/gm, '')), 'no mode check is left in quit()');
   assert.ok(!/checkpoint|tutorial\.prologue\s*=/.test(quit.replace(/\/\/.*$/gm, '')), 'leaving does not touch the checkpoint');
   assert.match(main, /askOnce\(\$\('abandonBtn'\)/, 'the way out asks once more');
-  // A prologue raid that ends writes no raid result: back to the title (PR-O5 owns completion).
-  assert.match(method('endRaid'), /if \(this\.state === 'prologue'\) \{ this\.toTitle\(\); return; \}/);
+  // A prologue raid that ends writes no raid result. PR-O5: a finished one hands off through the
+  // end card; any other end goes back to the title, keeping the checkpoint.
+  assert.match(method('endRaid'), /if \(this\.state === 'prologue'\) \{ if \(this\.raid\.script\?\.ended\) this\.completePrologue\(\); else this\.toTitle\(\); return; \}/);
 });
 
 // ---------- startPrologue, lazy generation, camera, switches ----------

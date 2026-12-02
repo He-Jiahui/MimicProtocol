@@ -19,12 +19,13 @@ import { historyBody } from './history.js';
 import { affixRange, slotBaseValue, gearStats, sealedBid, sealedView, issuePack, worth, condition, wearMul, repairCost } from '../sim/loot.js';
 import { compareGear } from '../sim/compare.js';
 import { itemName, message, t, upper } from '../i18n/index.js';
-import { confirmPress, disarmConfirm } from './confirm.js';
+import { askOnce, confirmPress, disarmConfirm } from './confirm.js';
+import { prologueResumeLabel } from './prologue-flow.js';
 import { K } from './pending-keys.js';
 import {
   totalRating, saveLoadout, useLoadout, sellItem, processItem, equipItem, unequipItem, removeWaist, enhanceItem, eligibleAffixes, rerollAffix, setClass, setTier, setItinerary, buyItem, orderMed,
   resolveLift, salePrice, repairItem,
-  hubChecklist, hubReady, hubTutorialActive, syncHubTutorial, setTree, trainingState, trainPoint, resetTraining, deployment,
+  hubChecklist, hubReady, hubTutorialActive, syncHubTutorial, setTree, trainingState, trainPoint, resetTraining, deployment, prologueFinished,
 } from '../sim/profile.js';
 import { setDeployMode, mainlineDebrief } from '../sim/mainline-track.js';
 import {
@@ -126,8 +127,15 @@ export function compareHtml(p, it) {
 
 export function clearScreen() { screen().innerHTML = ''; screen().oncontextmenu = null; }
 
+// The title (t390u PR-O5; DESIGN 2.2 Skipping, 2.8 "Where it sits", 2.10 decisions 4 and 12). A
+// fresh profile is offered the prologue: BEGIN, or CONTINUE at its checkpoint (the saved task named
+// under the buttons), SKIP (asks once more by relabelling itself), RESTART with a checkpoint. A
+// finished profile, or a save that finished the Annex before the prologue, continues to the hub and
+// may replay the prologue, which writes nothing. The Annex script is reachable only through
+// ?tutorial; the practice range is unchanged.
 export function showTitle(game) {
-  const p = game.profile, fresh = !p.tutorial.annex;
+  const p = game.profile, fresh = !prologueFinished(p), saved = fresh && p.tutorial.prologue != null;
+  const resumeAt = saved ? prologueResumeLabel(p) : '';
   screen().innerHTML = `
   <div class="title">
     <h1>${t('MIMIC PROTOCOL')}</h1>
@@ -135,23 +143,30 @@ export function showTitle(game) {
     <div class="rule"></div>
     <p>${t('An alien vessel hangs in high orbit. Mimics walk among the crowd and only your sense rig can see them. The link works both ways: when you see them, they see you. Search the city, outlast the horde, and extract alive.')}</p>
     <div>
-      <button class="primary" data-act="begin">${t(fresh ? p.tutorial.stage ? 'CONTINUE TRAINING' : 'BEGIN TRAINING' : 'CONTINUE')}</button>
-      <button data-act="${fresh ? 'skip' : 'training'}">${t(fresh ? 'SKIP TRAINING' : 'REPLAY TRAINING')}</button>
-      ${fresh && p.tutorial.stage ? `<button data-act="restart">${t('RESTART TRAINING')}</button>` : ''}
+      <button class="primary" data-act="begin">${fresh ? saved ? t('CONTINUE PROLOGUE') : t('BEGIN PROLOGUE') : t('CONTINUE')}</button>
+      ${fresh ? `<button data-act="skip">${t('SKIP PROLOGUE')}</button>` : `<button data-act="replay">${t('REPLAY PROLOGUE')}</button>`}
+      ${saved ? `<button data-act="restart">${t('RESTART PROLOGUE')}</button>` : ''}
       <button data-act="range">${t('Practice range')}</button>
       <button data-act="settings">${t('SETTINGS')}</button>
     </div>
+    ${resumeAt ? `<div class="resumeAt">${resumeAt}</div>` : ''}
     <div class="foot"><span class="touchOnly">${t('Left stick to move · Right stick to aim and fire · Menu for camera, map and bag')}</span><span class="keyDesktop">${t('WASD move · mouse aim · LMB / RMB / Shift / R skills · C scan · E interact · V camera')}</span></div>
   </div>`;
   focusFirst('[data-act="begin"]');
+  // SKIP PROLOGUE asks once more (mode-shell, ui/confirm.js): the first press relabels it.
+  const skip = screen().querySelector?.('[data-act="skip"]');
+  if (skip) askOnce(skip, {
+    label: () => t('SKIP PROLOGUE'),
+    armed: () => t('Press again to confirm: {action}', { action: message('SKIP PROLOGUE') }),
+    fire: () => { game.audio.start(); game.skipPrologue(); },
+  });
   screen().onclick = (e) => {
     const act = e.target.closest('[data-act]')?.dataset.act;
-    if (!act) return;
+    if (!act || act === 'skip') return;
     game.audio.start();
-    if (act === 'begin') { if (fresh) game.startTutorial(); else game.openHub(); }
-    if (act === 'skip') game.skipTutorial();
-    if (act === 'restart') game.startTutorial(true);
-    if (act === 'training') game.startTutorial();
+    if (act === 'begin') { if (fresh) game.startPrologue(); else game.openHub(); }
+    if (act === 'restart') game.restartPrologue();
+    if (act === 'replay') game.startPrologue({ replay: true });
     if (act === 'range') game.configureRange();
     if (act === 'settings') game.openSettings();
   };
@@ -525,7 +540,7 @@ function stationBody(game, id) {
       const c = CLASSES[p.classId];
       return col('CLASS', classes) + col('SELECTED', `<div class="tipName" style="color:${c.css}">${upper(c.name)}</div><div class="tipType">${t(c.role)} · ${t('{hp} health', { hp: c.hp })}</div><div class="tipBody">${t(c.blurb)}</div>
         ${c.skills.map((s) => `<div class="statline"><span><b>${s.key}</b> ${t(s.name)}</span><span>${s.params.cd ? t('{seconds}s', { seconds: s.params.cd }) : ''}</span></div>`).join('')}
-        ${barracksSummary(p)}<div class="acts"><button data-act="range">${t('Practice range')}</button><button data-act="training">${t('REPLAY TRAINING')}</button></div>`) + col('SERVICE RECORD', servicePanel(p), 'narrow');
+        ${barracksSummary(p)}<div class="acts"><button data-act="range">${t('Practice range')}</button><button data-act="replay">${t('REPLAY PROLOGUE')}</button></div>`) + col('SERVICE RECORD', servicePanel(p), 'narrow');
     }
     // The Threat Console is the deployment record only; the lift holds every deployment step.
     case 'dispatch': return historyBody(game);
@@ -677,7 +692,7 @@ export function showStation(game, id, note = '') {
       case 'deploy': closeStation(game); game.startRaid(); return;
       case 'barracks': game.barracksClass = p.classId; game.treeDrafts = {}; showBarracks(game); return;
       case 'range': game.configureRange(); return;
-      case 'training': closeStation(game); game.startTutorial(); return;
+      case 'replay': closeStation(game); game.startPrologue({ replay: true }); return;   // writes nothing (DESIGN 2.2)
       case 'settings': game.openSettings(); return;
       case 'reset': if (confirm(t('Erase this profile and start over?'))) { closeStation(game); game.resetProfile(); } return;
       case 'leave': closeStation(game); return;

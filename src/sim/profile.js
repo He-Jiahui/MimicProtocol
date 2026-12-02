@@ -45,7 +45,7 @@ export function newProfile() {
     // lists recent deployments whose result has been applied, so none is applied twice.
     loans: [], cashOwed: 0, settled: [],
     stats: { raids: 0, extractions: 0, deaths: 0, kills: 0, elites: 0, bossKills: 0, bestValue: 0 },
-    tutorial: { annex: false, districtBriefed: false, sold: 0, processed: false, equipped: false, enhanced: false, rerolled: false, classPicked: false, tierPicked: false, done: false },
+    tutorial: { annex: false, districtBriefed: false, sold: 0, processed: false, equipped: false, enhanced: false, rerolled: false, classPicked: false, tierPicked: false, done: false, prologueDone: false },
     // Mainline or free exploration for the next deployment, and the next mainline beat (mainline-track.js).
     mainline: cleanMainline(null),
     lastDebrief: null,
@@ -649,6 +649,23 @@ export const hubReady = (p) => p.tutorial.done || hubChecklist(p).every((s) => s
 export const liftOpen = (p) => hubReady(p) || hubChecklist(p).every((s) => s.done || s.id === 'tier');
 export const hubTutorialActive = (p) => !p.tutorial.done;
 
+// ---- the prologue's record (t390u PR-O5; contract H8; DESIGN 2.2 Skipping, 2.6, 2.10 decisions 4, 9, 11) ----
+// p.tutorial.prologue is the checkpoint (a beat id, or P-T8's { beat, x, z, hp, kit } record),
+// written by the run's checkpoint callback unless it is a replay. A save that finished the Annex
+// before the prologue existed (annex already true) counts as finished.
+export const prologueFinished = (p) => !!(p.tutorial.prologueDone || p.tutorial.annex);
+// Completion and the title's skip write this one end state. annex as well, so every reader of it as
+// "onboarding finished" keeps working; never done, so the hub checklist runs as today (risk R10).
+// The checkpoint goes with it: a finished prologue has nothing to resume, and the two paths leave
+// the same record. Nothing from the prologue is kept as an item or as power (decision 9).
+export function finishPrologue(p) {
+  const t = p.tutorial;
+  t.prologueDone = true;
+  t.annex = true;
+  delete t.prologue;
+  return p;
+}
+
 export function syncHubTutorial(p) {
   if (!hubTutorialActive(p)) return false;
   if (hubReady(p)) {
@@ -714,7 +731,8 @@ function seedHistory(p) {
 // otherwise the headless default lifts at once.
 export function applyRaidResult(p, res, { choose = false } = {}) {
   // A deployment's ending is applied once: a replayed end callback changes nothing.
-  if (res.mode === 'range' || (res.mode === 'tutorial' && (p.tutorial.annex || p.tutorial.done))) return p.lastDebrief;
+  // A prologue result is never a deployment: no stash, stats or history (DESIGN 2.8; PR-O5).
+  if (res.mode === 'range' || res.mode === 'prologue' || (res.mode === 'tutorial' && (p.tutorial.annex || p.tutorial.done))) return p.lastDebrief;
   if (res.deployId && p.settled?.includes(res.deployId)) return p.lastDebrief;
   const before = totalRating(p);
   if (res.mode === 'tutorial') {

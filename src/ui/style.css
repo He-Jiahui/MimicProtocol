@@ -1241,3 +1241,9 @@ html.cinematicIn canvas#overlay { transition: opacity 1.2s; }
 #lessonCard .prog.hint.hi { color: #58d8ff; outline: 1px solid #58d8ff; outline-offset: 2px; }
 /* PR-F5: a camera's cut to black, its one white frame and its fade, under the HUD (ui/cutscene-view.js). */
 #cineFade { position: fixed; inset: 0; pointer-events: none; background: #000; opacity: 0; }
+/* The title names the prologue's saved task under its buttons (PR-O5). */
+.title .resumeAt { margin-top: 10px; font-family: var(--mono); font-size: 11px; letter-spacing: 0.08em; color: var(--faint); }
+/* The prologue's end card (PR-O5, DESIGN 7.9): black, one flat plate, mono type; a receipt. */
+#screen .endCard { height: 100%; display: flex; align-items: center; justify-content: center; background: #000; }
+.endCard .plate { font-family: var(--mono); font-size: 14px; letter-spacing: 0.06em; color: var(--text); background: #0a1114; border: 1px solid var(--edge); padding: 18px 26px; text-align: left; }
+.endCard .plate div + div { margin-top: 10px; }

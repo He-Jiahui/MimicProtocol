@@ -18,6 +18,7 @@ import { makeTutorial } from './sim/tutorial.js';
 import { PROLOGUE_SEED } from './sim/prologue-world.js';
 import { prologueRaidOptions } from './sim/prologue-mode.js';
 import { makePrologue } from './sim/prologue.js';
+import { prologueReplay, prologueCheckpoint, skipPrologue, restartPrologue, completePrologue } from './ui/prologue-flow.js';
 import { toggleAutodrive } from './sim/vehicle-guide.js';
 import { cycleRoute, setRoute } from './sim/route.js';
 import { gearStats, starterItem } from './sim/loot.js';
@@ -277,11 +278,12 @@ const game = {
     $('deployStrip').innerHTML = deployStripHTML(p);
   },
   onHubChange() { this.refreshHub(); },
-  skipTutorial() {
-    this.profile.tutorial.annex = true; this.profile.tutorial.done = true;
-    this.save();
-    this.openHub();
-  },
+  // The title's SKIP PROLOGUE and RESTART PROLOGUE, and the end card after a completed prologue
+  // (ui/prologue-flow.js, PR-O5). A skip writes the completion's end state and never
+  // p.tutorial.done, so the hub checklist runs as today (risk R10).
+  skipPrologue() { skipPrologue(this); },
+  restartPrologue() { restartPrologue(this); },
+  completePrologue() { completePrologue(this); },
 
   begin(raid, world, keepView = false) {
     clearScreen();
@@ -344,10 +346,11 @@ const game = {
   // The script is makePrologue (PR-O4); its cameras play on the cutscene runner (PR-O3).
   startPrologue({ stage = null, replay = false } = {}) {
     const t = this.profile.tutorial;
-    this.replaying = !!replay;
-    const checkpoint = (at) => { if (!this.replaying && t.prologue !== at) { t.prologue = at; this.save(); } };
+    // A replay, or any run on a finished profile, writes nothing (DESIGN 2.2; PR-O5).
+    this.replaying = prologueReplay(this.profile, replay);
+    const checkpoint = prologueCheckpoint(this);
     this.prologueWorld ||= generateWorld(PROLOGUE_SEED, { prologue: true });
-    const script = makePrologue({ stage: stage ?? (this.replaying ? 0 : t.prologue ?? 0), checkpoint, play: (r, shot) => this.cutscene.play(r, shot), shots: PROLOGUE_SHOTS });
+    const script = makePrologue({ stage: stage ?? (this.replaying ? 0 : t.prologue ?? 0), checkpoint, onComplete: () => this.modeActs.push('completePrologue'), play: (r, shot) => this.cutscene.play(r, shot), shots: PROLOGUE_SHOTS });
     const raid = new Raid(prologueRaidOptions({ world: this.prologueWorld, script, warning: this.settings.warning }));
     this.state = 'prologue';
     this.begin(raid, this.prologueWorld);
@@ -394,8 +397,9 @@ const game = {
   },
   endRaid() {
     if (this.state === 'tutorial' && this.replaying) { this.toTitle(); return; }
-    // The prologue writes no raid result (DESIGN 2.8); its completion is PR-O5's.
-    if (this.state === 'prologue') { this.toTitle(); return; }
+    // The prologue writes no raid result (DESIGN 2.8). A finished one hands off through the end card
+    // (PR-O5); any other end goes back to the title and keeps the checkpoint.
+    if (this.state === 'prologue') { if (this.raid.script?.ended) this.completePrologue(); else this.toTitle(); return; }
     // The loss is saved at once; the drone lift, if any, is chosen next and saved on confirm.
     const d = applyRaidResult(this.profile, { ...this.raid.result, route: this.raid.itineraryRecord || null, at: Date.now() }, { choose: true });
     this.save();
@@ -532,6 +536,8 @@ const game = {
   padInput(f) {
     const input = this.input;
     if (!f) { input.setPadKeys(null); return; }
+    // The prologue's end card: any fresh pad press leaves it; the held button waits for release.
+    if (this.endCard) { input.blockPad(f); if (f.edges.size) this.endCard.press(); return; }
     if (f.edges.size || f.nav) document.documentElement.classList.add('padNav');
     const playing = isPlayState(this.state);
     if (f.edges.has(PAD.START)) {
