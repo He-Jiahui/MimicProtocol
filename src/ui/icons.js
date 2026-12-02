@@ -4,9 +4,9 @@
 // transparency, tinted with currentColor in the DOM and with drawArt on canvas.
 export const HUD_ATLASES = {
   kit: 'assets/ui/kits.webp', signal: 'assets/ui/signals.webp', item: 'assets/ui/items.webp', gear: 'assets/ui/gear.webp', stores: 'assets/ui/stores.webp',
-  status: 'assets/ui/status.webp', effect: 'assets/ui/effects.webp', mark: 'assets/ui/marks.webp', field: 'assets/ui/field-skills.webp',
+  status: 'assets/ui/status.webp', effect: 'assets/ui/effects.webp', mark: 'assets/ui/marks.webp', field: 'assets/ui/field-skills.webp', meter: 'assets/ui/meter-sources.webp',
 };
-export const MASK_SHEETS = ['kit', 'signal', 'status', 'effect', 'mark', 'field'];
+export const MASK_SHEETS = ['kit', 'signal', 'status', 'effect', 'mark', 'field', 'meter'];
 export const RELAY_AVATAR = 'assets/ui/relay-avatar.webp';
 // Preserved artwork; inventory continues to use the stores and gear sheets.
 export const FIELD_CARGO = 'assets/ui/field-cargo.webp';
@@ -25,6 +25,7 @@ const sheets = {
   effect: [4, 'suppressed exposed marked offset_mark venom plague fray bleed stunned tethered human mimic task scene tower map_key'],
   // Map and world pins: a boss gate is a demon, a broker an offered coin, and so on.
   mark: [4, 'boss broker nest shrine terminal passage cache spindle comm event job extract door pin underground lift'],
+  meter: [4, 'clawCut groundImpact returnFire spitSplash secondWind hollowPulse ramImpact blastFragments swoop beamEmitter sporePod pressureWave arcJump fireTrail iceShard medicalDrone'],
   // Seamwright and Offset Reader instruments.
   field: [3, 'seamThrust fuseTack slipStep patternDouble tracerIndex offsetBreak chainStep datumStake survey'],
 };
