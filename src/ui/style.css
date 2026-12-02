@@ -59,8 +59,9 @@ select { border-radius: 0; }
 
 .art { display: inline-block; width: 1.2em; height: 1.2em; vertical-align: middle; flex: none; pointer-events: none; }
 /* Silhouette sheets are masks tinted by currentColor; picture sheets keep their own colours. */
-.art-kit, .art-signal, .art-status, .art-effect, .art-mark, .art-field { mask: var(--art-kit) var(--pos) / 400% 400% no-repeat; background: currentColor; }
+.art-kit, .art-signal, .art-status, .art-effect, .art-mark, .art-field, .art-meter { mask: var(--art-kit) var(--pos) / 400% 400% no-repeat; background: currentColor; }
 .art-signal { mask-image: var(--art-signal); } .art-status { mask-image: var(--art-status); } .art-effect { mask-image: var(--art-effect); }
+.art-meter { mask-image: var(--art-meter); }
 .art-mark { mask-image: var(--art-mark); } .art-field { mask-image: var(--art-field); mask-size: 300% 300%; }
 .art-gear { background: var(--art-gear) var(--pos) / 400% 400% no-repeat; }
 .art-stores { background: var(--art-stores) var(--pos) / 400% 400% no-repeat; }
@@ -1290,14 +1291,19 @@ html.cinematicIn canvas#overlay { transition: opacity 1.2s; }
 .meterNumbers, .meterSheetStats, .meterSheetHead { display: flex; justify-content: space-between; align-items: baseline; gap: 4px 8px; flex-wrap: wrap; }
 .meterNumbers, .meterSheetStats { font: 12px var(--mono); }
 .meterNumbers b, #meterSummary { color: white; font: 700 18px var(--mono); }
-.meterRows { list-style: none; padding: 0; margin: 5px 0; display: grid; gap: 3px; }
+.meterRows { --badge: 24px; list-style: none; padding: 0; margin: 5px 0; display: grid; gap: 3px; }
 .meterRows li, #meterColumns { display: grid; grid-template-columns: minmax(0, 1fr) max-content 6ch; align-items: center; font: 12px var(--mono); }
+#meterRows { --badge: 28px; }
 .meterRows li { position: relative; min-height: 28px; background: var(--plate); color: white; }
-.meterTrack { grid-area: 1 / 1 / 2 / 3; align-self: stretch; background: #1b303a; position: relative; }
+.meterTrack { grid-area: 1 / 1 / 2 / 3; align-self: stretch; margin-left: calc(var(--badge) + 4px); background: #1b303a; position: relative; }
 .meterTrack::after { content: ''; position: absolute; left: 50%; bottom: 0; height: 5px; border-left: 1px solid #b5d3dd80; }
 .meterTrack i { display: block; height: 100%; background: color-mix(in srgb, var(--signal) 41%, #11232c); box-shadow: inset -1px 0 var(--signal); }
-.meterSource { grid-area: 1 / 1; position: relative; padding: 3px 6px; overflow-wrap: anywhere; font: 600 13px/1.18 var(--sans); }
-#meterTop .meterSource { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.meterSource { grid-area: 1 / 1; position: relative; display: flex; align-items: center; min-width: 0; gap: 5px; padding: 2px 5px 2px 2px; overflow-wrap: anywhere; font: 600 13px/1.18 var(--sans); }
+.meterBadge { display: grid; place-items: center; width: var(--badge); height: var(--badge); flex: none; background: #0b1921; color: var(--signal); }
+.meterBadge .art { width: 22px; height: 22px; }
+.meterBadge :is(.art-kit, .art-field) { color: var(--kit); }
+#meterRows .meterBadge .art { width: 25px; height: 25px; }
+#meterTop .meterName { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .meterShare { grid-area: 1 / 2; position: relative; padding-right: 6px; }
 .meterRows b, .meterSourceRate { justify-self: end; padding-right: 5px; white-space: nowrap; }
 .meterRows b { grid-area: 1 / 3; }
@@ -1319,7 +1325,7 @@ html.cinematicIn canvas#overlay { transition: opacity 1.2s; }
 .touchUI #meterCycle { padding: 0; }
 .touchUI #meterTop li { grid-template-columns: minmax(0, 1fr) 6ch; grid-template-rows: 1fr 1fr; min-height: 32px; }
 .touchUI #meterTop :is(.meterTrack,.meterSource) { grid-area: 1 / 1 / 3 / 2; }
-.touchUI #meterTop .meterSource { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; padding: 0 4px; }
+.touchUI #meterTop .meterSource { gap: 3px; padding-right: 1px; font-size: 12px; }
 .touchUI #meterTop b { grid-area: 1 / 2; align-self: end; }
 .touchUI #meterTop .meterShare { grid-area: 2 / 2; align-self: start; text-align: right; padding-right: 5px; color: var(--signal); }
 .touchUI #meterCycle::after { content: ''; position: absolute; inset: 0; }

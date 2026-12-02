@@ -5,6 +5,8 @@ import { generateAnnex } from '../src/sim/world.js';
 import { PracticeSession } from '../src/sim/practice.js';
 import { castSkill } from '../src/sim/skills.js';
 import { enableCombatMeter } from '../src/sim/combat-meter.js';
+import { artCell, icon } from '../src/ui/icons.js';
+import { meterArt } from '../src/ui/meter-art.js';
 import { MeterView } from '../src/ui/combat-meter.js';
 
 const annex = generateAnnex(19);
@@ -88,7 +90,7 @@ test('live and full charts rank sources against the entire selected category', (
   const { view, nodes, raid } = meterHUD();
   view.bind(raid, true);
   const chart = id => nodes.get(id).children.map(({ children: [track, name, share, amount] }) =>
-    [name.textContent, amount.textContent, track.children[0].style.width, share.textContent]);
+    [name.children[1].textContent, amount.textContent, track.children[0].style.width, share.textContent]);
   for (const [category, unit, multiplier] of [['dealt', 'DPS', 1], ['healing', 'HPS', 2], ['taken', 'DTPS', 3]]) {
     for (const [name, n] of [['C', 2], ['D', 1], ['A', 9], ['B', 4]]) raid.meter.record(0, category, name, n * multiplier);
     raid.time = 2;
@@ -165,5 +167,40 @@ test('only operator-triggered vehicle chains contribute outgoing damage; enemy-t
     const taken = r.meter.read(r.time, 'taken');
     assert.deepEqual(taken.rows.map(([s]) => s), [mine ? 'Vehicle explosion' : 'Vehicle explosion (Bloat · Spit)']);
     near(taken.total, p.maxHp - p.hp);
+  }
+});
+
+test('both views paint project art beside skill, bleed, healing, hazard and unknown sources', () => {
+  const { view, nodes, raid } = meterHUD();
+  view.bind(raid, true);
+  for (const [category, examples] of Object.entries({
+    dealt: [['Shearwake', 'shearwake'], ['Anticoagulant bleed', 'anticoagulant'], ['Red Fray', 'fray'], ['Three-Strike Combo', 'threeStrike']],
+    healing: [['Standard Medkit', 'medkit'], ['Healing drone', 'medicalDrone'], ['Second Wind', 'secondWind']],
+    taken: [['Target Dummy · Counterfire', 'returnFire'], ['Husk · Slash', 'clawCut'], ['Unclassified hazard', 'unknown']],
+  })) {
+    examples.forEach(([source], i) => raid.meter.record(0, category, source, 10 - i));
+    view.choose(category);
+    for (const id of ['meterRows', 'meterTop']) {
+      const visible = id === 'meterTop' ? examples.slice(0, 3) : examples;
+      const labels = nodes.get(id).children.map(row => row.children[1].children);
+      assert.equal(labels.length, visible.length);
+      visible.forEach(([source, key], i) => {
+        const [badge, name] = labels[i];
+        assert.equal(name.textContent, source);
+        assert.ok(artCell(key));
+        assert.equal(badge.innerHTML, icon(key, key === 'fray' ? '#ff859b' : ''));
+      });
+    }
+  }
+});
+
+test('derived and composed labels keep their parent or effect picture without changing attribution', () => {
+  for (const [category, source, key] of [
+    ['dealt', 'Line Discharge', 'piercingLine'], ['dealt', 'Fuse Tack link', 'fuseTack'],
+    ['dealt', 'Pattern Double trap', 'patternDouble'], ['dealt', 'Datum Stake burn', 'datumStake'],
+    ['taken', 'Brood Sac · Sac burst pool', 'sporePod'], ['taken', 'Brood Sac · Sac burst pool + Bloat · Spit · Venom drain', 'venom_drain'],
+    ['taken', 'Vehicle explosion (Bloat · Spit)', 'blastFragments'], ['healing', 'Unknown', 'unknown'],
+  ]) {
+    assert.equal(meterArt(source, category), key); assert.ok(artCell(key));
   }
 });

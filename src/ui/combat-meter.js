@@ -1,8 +1,11 @@
 import { enableCombatMeter, METER_IDLE } from '../sim/combat-meter.js';
+import { meterArt } from './meter-art.js';
+import { icon } from './icons.js';
 
 const categories = {
   dealt: ['Damage dealt', 'DPS'], healing: ['Healing done', 'HPS'], taken: ['Damage taken', 'DTPS'],
 };
+const statusInk = { fray: '#ff859b', venom: '#8dff5a', venom_drain: '#8dff5a' };
 const fmt = new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 });
 const number = n => n > 0 && n < 0.05 ? '<0.1' : fmt.format(n);
 
@@ -39,7 +42,11 @@ export class MeterView {
       const percent = amount / total * 100;
       const make = tag => this.doc.createElement(tag);
       const row = make('li'), label = make('span'), value = make('b'), share = make('span');
-      label.className = 'meterSource'; label.textContent = source;
+      const badge = make('span'), name = make('span');
+      const key = meterArt(source, this.category);
+      badge.className = 'meterBadge'; badge.innerHTML = icon(key, statusInk[key]);
+      name.className = 'meterName'; name.textContent = source;
+      label.className = 'meterSource'; label.append(badge, name);
       value.textContent = number(amount);
       share.className = 'meterShare'; share.textContent = `${number(percent)}%`;
       const track = make('span'), fill = make('i');
