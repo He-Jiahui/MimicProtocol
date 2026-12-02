@@ -155,7 +155,7 @@ export const READOUT = {
   stride_oils: '+{n}% walk speed',
   ablative_film: '{n} permanent reduction points',
   rime_plate: 'Every {n} combat seconds · 1.2 s slow · 4.5 m',
-  second_skin: '{n}% maximum health · 4 s shield · 10% shield limit',
+  second_skin: '{n}% maximum health · 4 s shield · 8 s recovery',
   quiet_suture: '{n}% maximum health/s after 10 quiet seconds',
   echo_step: '{n} damage · 2.5 m · 1.5 m shove',
   salvage_hem: '+{n}% pickup range · +{extra}% Credits',

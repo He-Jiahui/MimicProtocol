@@ -203,9 +203,15 @@ const game = {
     const P = !this.settingsOnly && this.hud?.layout?.pause;
     $('rangeControls').hidden = !P?.range;
     $('touchSkills').hidden = !P || this.state === 'hub';
+    for (const id of ['touchMap','touchInv']) $(id).disabled = !!this.raid?.choice;
     $('rangeAgain').textContent = t(K.rangeAgain);
     $('rangeConfig').textContent = t(K.rangeSetup);
     $('modeBrief').innerHTML = P ? pauseBriefHTML(this.hud.layout, this.raid, this.input?.touchMode) : '';
+    if (P && this.raid?.prompt) {
+      const terms = document.createElement('p');
+      terms.textContent = t(this.raid.prompt.label);
+      $('modeBrief').append(terms);
+    }
     $('quitNote').textContent = P ? P.notes.map((n) => t(n)).join(' ') : '';
     if (this.settingsOnly) $('radioReader').hidden = true;
     $('pauseTitle').textContent = t(this.settingsOnly ? 'SETTINGS' : 'PAUSED');
@@ -318,9 +324,7 @@ const game = {
   configureRange() {
     const session = this.range || new PracticeSession(this.profile.bestiary);
     if (!this.range) { this.rangeFrom = this.state; session.setup.classId = this.profile.classId; }
-    // Back out of the setup returns the focus to the control that opened it (the pause sheet).
-    const back = document.activeElement;
-    $('rangeSetup').addEventListener('close', () => { if (back?.isConnected && back !== document.body) back.focus({ preventScroll: true }); }, { once: true });
+    // Native dialog.close() returns to its invoker synchronously, including the Pause control.
     showPracticeSetup(session, settings => {
       this.range = session; this.state = 'range';
       this.begin(session.build(this.annex, settings, this.settings.warning), this.annex);
@@ -426,7 +430,7 @@ const game = {
     this.paused = on;
     this.settingsOnly = false;
     this.abandonAsk?.reset();
-    if (on) { this.input.touch.reset(); this.hitStop.reset(); this.buildSettingsUI(); this.meterView.draw(true); }
+    if (on) { this.pauseFrom = document.activeElement; this.input.touch.reset(); this.hitStop.reset(); this.buildSettingsUI(); this.meterView.draw(true); }
     $('touchNav').classList.remove('hidden');
     this.updatePauseLabels();
     $('pause').classList.toggle('hidden', !on);
@@ -436,7 +440,10 @@ const game = {
       this.hud.readRadio();
     } else {
       $('resumeBtn').blur();
-      if (this.hud.invOpen) this.hud.bag.restoreFocus();
+      const owner = this.topSurface(), back = this.pauseFrom;
+      this.pauseFrom = null;
+      if (owner?.contains(back) && back.isConnected && !back.disabled && back.getClientRects().length) back.focus();
+      else if (this.hud.invOpen) this.hud.bag.restoreFocus();
       else if (this.hud.mapOpen) $('closeMap').focus();
       else if (this.raid.choice) this.hud.focusChoice(0);
       else if (!this.raid.choice && this.scene.cam.mode === 'shoulder') this.input.requestLock();
@@ -453,13 +460,17 @@ const game = {
   },
   toggleMap(byEscape = false) {
     if (!this.raid || !this.hud.layout?.map) return;
+    if (this.raid.choice) return;
     closeStall(this.raid, 'paused');
+    if (this.hud.invOpen) this.hud.toggleInv();
     this.hud.toggleMap();
-    if (!this.hud.invOpen) this.overlayLock(this.hud.mapOpen, byEscape);
+    this.overlayLock(this.hud.mapOpen, byEscape);
   },
   toggleBag(byEscape = false) {
     if (!this.raid || !this.hud.layout?.bag) return;
+    if (this.raid.choice) return;
     closeStall(this.raid, 'paused');
+    if (this.hud.mapOpen) this.hud.toggleMap();
     this.hud.toggleInv();
     this.overlayLock(this.hud.invOpen, byEscape);
   },
@@ -551,26 +562,30 @@ const game = {
     if (this.endCard) { input.blockPad(f); if (f.edges.size) this.endCard.press(); return; }
     if (f.edges.size || f.nav) document.documentElement.classList.add('padNav');
     const playing = isPlayState(this.state);
+    const dialog = document.querySelector('dialog[open]');
+    // A native dialog owns Start, too. Do not resume the raid or open another sheet behind it.
+    if (dialog && f.edges.has(PAD.START)) { input.blockPad(f); return; }
     if (f.edges.has(PAD.START)) {
       if (playing && this.raid && !this.raid.over) this.setPaused(!this.paused);
       else if (this.state === 'hub' || this.state === 'title') {
         if (!$('pause').classList.contains('hidden')) this.closeSettings();
         else if (this.state === 'title' || !this.hubPanel) this.openSettings();
       }
+      input.blockPad(f); return;  // No A/B or direction from this frame can act on the next owner.
     }
     const surface = this.topSurface();
     if (!surface) { input.setPadKeys(f, this.raid?.stall ? PAD_STALL : padMapFor(this.hud.layout, PAD_PLAY)); return; }
     input.blockPad(f);
-    if (f.edges.has(PAD.RB) || f.edges.has(PAD.LB)) stepSurface(surface, f.edges.has(PAD.RB) ? 1 : -1);
-    else if (f.nav) padNavigate(surface, f.nav);
-    if (f.edges.has(PAD.A)) padActivate(surface);
     if (f.edges.has(PAD.B)) {
-      const dialog = document.querySelector('dialog[open]');
       if (dialog) dialog.close();
       else if (closeLayoutDetail(surface)) return;
       else if (this.settingsOnly) this.closeSettings();
       else if (playing || this.state === 'hub') input.pressed.add('Escape');
+      return;
     }
+    if (f.edges.has(PAD.RB) || f.edges.has(PAD.LB)) stepSurface(surface, f.edges.has(PAD.RB) ? 1 : -1);
+    else if (f.nav) padNavigate(surface, f.nav);
+    if (f.edges.has(PAD.A)) padActivate(surface);
   },
   frame(now) {
     this.tick(now);
@@ -704,6 +719,7 @@ const game = {
     this.fpsT = (this.fpsT || 0) + dt;
     if (this.settings && this.settings.fps && this.fpsT > 0.5) {
       this.fpsT = 0;
+      $('fps').dataset.fieldRate = `${this.fps.toFixed(0)} FPS`;
       $('fps').textContent = t('{fps} FPS · {ms} ms · {instances} instances · {width}x{height}', {
         fps: this.fps.toFixed(0), ms: (1000 / Math.max(1, this.fps)).toFixed(1), instances: r.stats.inst, width: r.width, height: r.height,
       });
@@ -735,7 +751,8 @@ async function start(progress) {
   game.scene = new Scene(game.renderer);
   game.cutscene = new Cutscene(game.scene); game.cutsceneView = new CutsceneView();
   game.hud = new Hud();
-  game.input = new Input(canvas);
+  game.input = new Input(canvas, () => game.topSurface());
+  game.hud.onChoicePointer = open => game.overlayLock(open, true);
   installLayoutKeys(document, () => game.topSurface(), () => game.hud);
   game.input.onInterrupt = game.input.onLockLost = () => game.setPaused(true);
 

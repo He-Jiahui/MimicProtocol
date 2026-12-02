@@ -78,7 +78,7 @@
   </div>
   <div id="stall" class="frame hidden" role="dialog" aria-live="polite" data-ui-mode="Operate"></div>
   <div id="scanMarkHint"></div>
-  <div id="prompt" class="hidden"><span class="key"><span class="keyDesktop">E</span><span id="holdUse" class="touchOnly" data-i18n="Use">Use</span></span><span id="promptText"></span><span id="promptClocks"></span><div id="searchList"></div><div id="promptBar"><i id="promptFill"></i></div><button class="slotTrigger touchOnly" data-action="interact" aria-labelledby="holdUse promptText"></button></div>
+  <div id="prompt" class="hidden"><span class="key"><span class="keyDesktop">E</span><span id="holdUse" class="touchOnly" data-i18n="Use">Use</span></span><span id="fieldPrice" hidden><span id="fieldCurrency"></span><b id="fieldCost"></b></span><span id="promptText"></span><span id="promptClocks"></span><div id="searchList"></div><div id="promptBar"><i id="promptFill"></i></div><button class="slotTrigger touchOnly" data-action="interact" aria-labelledby="holdUse promptText"></button></div>
 
   <div id="actionBar">
     <div id="statusRow"></div>
@@ -151,7 +151,7 @@
   <fieldset class="mapFilterBar"><legend id="mapFilterTitle">Map info filters</legend><div id="markerFilters"></div></fieldset>
   <div class="mapSheet">
     <div class="mapPlot"><div class="mapViewport" id="mapViewport"><canvas id="bigMap" width="640" height="640"></canvas></div><button id="mapZoom" aria-pressed="false">Zoom map</button><button id="mapFocusLinks" aria-pressed="false" disabled>Only followed links</button><div id="mapTip"></div><div id="mapWalk" role="status"></div><div id="mapZoneDetail"></div>
-      <details><summary id="legendTitle">Map legend</summary><div id="mapLegend"></div></details>
+      <details data-ui-mode="Read"><summary id="legendTitle">Map legend</summary><div id="mapLegend" class="readScroll" tabindex="0" role="region" aria-labelledby="legendTitle"></div></details>
     </div>
     <aside class="mapSidebar" aria-labelledby="questHeading"><h3 id="questHeading">Quest list</h3>
       <section id="mapQuests"></section><section id="mapConnections"></section>

@@ -83,7 +83,7 @@ function bindMapCursor(doc, getHud) {
 // Back unwinds only the pane the player is using. A teaching log automatically open in
 // the background must never intercept Back from Resume or the way out.
 export function closeLayoutDetail(surface) {
-  const detail = surface?.ownerDocument.activeElement?.closest('#pause details[open]');
+  const detail = surface?.ownerDocument.activeElement?.closest('details[open]');
   if (!detail || !surface.contains(detail)) return false;
   detail.open = false; detail.querySelector('summary')?.focus(); return true;
 }

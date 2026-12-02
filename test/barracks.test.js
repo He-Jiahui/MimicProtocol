@@ -56,6 +56,21 @@ test('barracks: four branches, compiled numbers, state and what a pair gives up;
   assert.ok(text().includes('OPEN CLASS TREE'));
 });
 
+test('Barracks shows retired R branches as base kit without allocation prompts', () => {
+  const { game } = setup();
+  for (const cid of ['blade', 'summoner']) {
+    game.barracksClass = cid;
+    showBarracks(game);
+    const branches = el.innerHTML.split('class="branch box').slice(1);
+    assert.equal(branches.length, 4);
+    const retired = branches[3].split('<h3 class="trainHead">')[0];
+    assert.match(retired, /Base kit/);
+    assert.doesNotMatch(retired, /spent here|Open from|Opens at|data-act="take"/);
+    assert.match(branches[0], /spent here/);
+    assert.match(branches[0], /data-act="take"/);
+  }
+});
+
 test('barracks: training shows trained points, the converted stats and worn gear apart, and re-assigns', () => {
   const { p, game } = setup();
   p.equipped.hands = { ...p.equipped.hands, uid: 'gloves', starter: false, affixes: [{ k: 'aspd', v: 10 }] };

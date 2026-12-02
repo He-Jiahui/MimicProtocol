@@ -4,7 +4,7 @@ import { discardDraft } from '../sim/accessory-draft.js';
 // Raid HUD (doc 12). Reads simulation state and events; never writes them, except for
 // answering a pending choice through raid.pickChoice and the bag screen's raid.bag* actions.
 
-import { CLASSES, ZONES, BANDS, ITEMS, RARITY, ENEMIES, AFFIXES, TIERS, CHEST, SCAN_COOLDOWN } from '../sim/data.js';
+import { CLASSES, ZONES, BANDS, ITEMS, RARITY, AFFIXES, TIERS, CHEST, SCAN_COOLDOWN } from '../sim/data.js';
 import { overhead } from '../sim/lurkers.js';
 import { activeWing, signalLinks } from '../sim/switchyard.js';
 import { nextMedkit, medSpec, medSeconds } from '../sim/meds.js';
@@ -19,7 +19,7 @@ import { bodyTop } from '../render/scene.js';
 import { lateStreet, TRACE_SECONDS } from '../sim/pressure.js';
 import { storeyInfo } from '../sim/stacks.js';
 import { exitInfo } from '../sim/jobs.js';
-import { CURSES } from '../sim/events.js';
+import { CURSES, wagerCost, wagerGuaranteed } from '../sim/events.js';
 import { orderLines, scanMarkHint } from '../sim/contracts.js';
 import { BagScreen } from './bag.js';
 import { itemName, message, t, upper } from '../i18n/index.js';
@@ -32,15 +32,15 @@ import { siteTimers } from './site-timers.js';
 import { toggleAutodrive } from '../sim/vehicle-guide.js';
 import { CAR_HP } from '../sim/cars.js';
 import { commTarget, extractLabel, nextOrderSite, routeAhead, routeTargets, selectOrderRoute, updateOrderRoutes, setRoute, dropPin } from '../sim/route.js';
-import { choiceKey, choiceReady } from './choice-input.js';
+import { bindChoiceActivation, choiceKey } from './choice-input.js';
 import { laneAdd, laneAge, urgentToast } from './toast-lane.js';
 import { K } from './pending-keys.js';
-import { applyFieldSlots, fieldPressure, nextFieldClock } from './field-layout.js';
+import { applyFieldSlots, fieldBurstClocks, fieldPressure, nextFieldClock } from './field-layout.js';
 import { uiScale } from './ui-scale.js';
 import { doorLegendHTML } from './minimap.js';
 import { hudModeOf, applyHudMode, clearHudMode } from './hud-modes.js';
 import { OPERATOR_GLYPH, queueLine, advanceLine, lineHold, paintRelayBox, readerLines, readerRow } from './speakers.js';
-import { lessonCardHTML, trainingCardHTML, prologueCardHTML, rangeTargetsHTML } from './mode-panels.js';
+import { bossCue, fieldLessonHTML, trainingCardHTML, prologueCardHTML, rangeTargetsHTML } from './mode-panels.js';
 import { stallView, stallPick, stallAmount, stallBorrow, stallConfirm, stallBack, closeStall, loanText, clerkClock, CLERK } from '../sim/clerk.js';
 
 function canvasPoint(canvas, clientX, clientY) {
@@ -89,6 +89,7 @@ export class Hud {
     // One image per silhouette sheet for canvas pins, hostile statuses and warnings.
     this.signals = loadArtImages(assetUrl).signal;
     $('touchMenu').innerHTML = icon('menu');
+    $('fieldCurrency').innerHTML = icon('credits');
     for (const key of ['credits', 'carry', 'link']) $(key + 'Icon').innerHTML = icon(key);
     this.overlay = $('overlay');
     this.ctx = this.overlay.getContext('2d');
@@ -273,7 +274,7 @@ export class Hud {
     for (const el of $('toasts').children) el.innerHTML = this.toastRenderers.get(el)();
     if (this.bannerEvent) this.updateBannerText(this.bannerEvent);
     if ($('touchSkills').open) this.renderSkillGuide();
-    if (this.raid.choice) this.openChoice();
+    if (this.raid.choice) this.openChoice({ redraw: true });
     if (this.invOpen) this.renderInv();
     if (this.mapOpen) { $('mapTip').textContent = ''; this.renderRoutes(); }
   }
@@ -387,43 +388,60 @@ export class Hud {
     const at=this.raid.choice?.ids.indexOf('keep')??-1;
     if(at>=0){this.pickCard(at);return true;}return false;
   }
-  openChoice() {
+  openChoice({ redraw = false } = {}) {
     const raid = this.raid, c = raid.choice;
     if (!c) return;
+    const panel = $('choice'), box = $('choiceCards'), discard = $('choiceDiscard');
+    const opening = panel.classList.contains('hidden'), refresh = redraw && !opening;
+    if (!opening && !redraw && this.visibleOffer === c) return;
+    this.visibleOffer = c;
+    if (opening) this.onChoicePointer?.(true);
+    // The same offer may be repainted in another language. Keep its focused control and
+    // expanded discard details; if focus belongs to Settings, leave it there.
+    const controls = () => [...panel.querySelectorAll('button, summary')];
+    const focusIndex = refresh ? controls().indexOf(document.activeElement) : -1;
+    const expanded = refresh ? [...discard.querySelectorAll('details')].map(el => el.open) : [];
     $('choiceTitle').textContent = t(c.title);
-    const box = $('choiceCards');
     box.innerHTML = c.ids.map((id, i) => {
       // A curse, a face-down card or a way out: described by the offer itself.
       const k = c.cards && c.cards[id];
-      if (k) return `<button type="button" class="card" data-i="${i}" style="--rar:${k.col || '#a9d3dc'}"><span class="num">${i + 1}</span><span class="g">${k.union?icon(k.weapon)+ ' ↔ '+icon(k.armor):k.slug?icon(id):k.glyph || ''}</span><span class="t">${t(k.name)}</span><span class="r">${k.category?t(k.category==='weapon'?'Weapon accessories':'Armor accessories')+' · ':''}${t(k.tag || '')}</span><span class="d">${t(k.desc)}${k.amount?`<br><b>${t(k.amount)}</b>`:''}</span></button>`;
+      if (k) return `<button type="button" class="card" data-i="${i}" style="--rar:${k.col || '#a9d3dc'}"><span class="num">${i + 1}</span><span class="g">${k.union?icon(k.weapon)+ ' ↔ '+icon(k.armor):(k.slug || ITEMS[id])?icon(id):k.glyph || ''}</span><span class="t">${t(k.name)}</span><span class="r">${k.category?t(k.category==='weapon'?'Weapon accessories':'Armor accessories')+' · ':''}${t(k.tag || '')}</span><span class="d">${t(k.desc)}${k.amount?`<br><b>${t(k.amount)}</b>`:''}</span></button>`;
       const d=ITEMS[id];return `<button class="card" data-i="${i}">${icon(id)} ${t(d.name)}<small>${t(d.desc)}</small></button>`;
     }).join('');
-    if(this.activeOffer!==c){this.activeOffer=c;this.choiceAt=performance.now();}
     const extra=$('choiceAccessories');
     extra.innerHTML=c.draft?`${accessoryGrid(raid.player,'draft')}<p>${t('Choose one of {n}',{n:c.ids.length})} · ${t(c.preview)}</p>`:'';
-    const discard=$('choiceDiscard');discard.innerHTML=c.draft && !c.draft.discarded?discardControls(raid.player,Object.keys(raid.player.items)):'';
-    discard.onclick=e=>{if(e.target.hasAttribute('data-cancel'))e.target.closest('details').open=false;
-      if(e.target.dataset.part && choiceReady(this.choiceAt,performance.now()))discardDraft(raid,e.target.dataset.part);};
-    for(const el of box.children){let fresh=false;
-      el.onpointerdown=()=>{fresh=choiceReady(this.choiceAt,performance.now());};
-      el.onclick=e=>{if(!e.detail || fresh)this.pickCard(Number(el.dataset.i));};
+    discard.innerHTML=c.draft && !c.draft.discarded?discardControls(raid.player,Object.keys(raid.player.items)):'';
+    discard.onclick = e => {
+      if (!e.target.hasAttribute('data-cancel')) return;
+      const detail = e.target.closest('details');
+      detail.open = false; detail.querySelector('summary').focus();
+    };
+    for (const button of discard.querySelectorAll('[data-part]')) {
+      bindChoiceActivation(button, () => { if (raid.choice === c) discardDraft(raid, button.dataset.part); });
     }
+    for (const el of box.children) bindChoiceActivation(el, () => { if (raid.choice === c) this.pickCard(Number(el.dataset.i)); });
     $('choiceHint').textContent = this.touchMode?t(K.choiceTouch):t('Use a number to focus a card, arrows to navigate, and Enter to select.');
-    $('choice').classList.remove('hidden');
-    this.focusChoice(0);
+    panel.classList.remove('hidden');
+    if (refresh) {
+      [...discard.querySelectorAll('details')].forEach((el, i) => { el.open = !!expanded[i]; });
+      controls()[focusIndex]?.focus({ preventScroll: true });
+    } else this.focusChoice(0);
   }
   // Focus a card (a number key, an arrow, the pad). Focus alone never takes it.
   focusChoice(i) {
     const card = $('choiceCards').children[i];
     if (card && !$('choice').classList.contains('hidden')) card.focus({ preventScroll: true });
   }
-  // Take a card: only once the offer has been readable for a moment (ui/choice-input.js).
+  // Close immediately. The simulation still owns the grant and any follow-up offer.
   pickCard(i) {
     const raid = this.raid;
-    if (!raid?.choice || !choiceReady(this.choiceAt || 0, performance.now())) return;
-    $('choice').classList.add('hidden');
+    if (!raid?.choice || $('choice').classList.contains('hidden') || !Number.isInteger(i) || i < 0 || i >= raid.choice.ids.length) return;
     document.activeElement?.blur?.();
     raid.pickChoice(i);
+    if (raid.choice) { this.openChoice(); return; } // Replace the controls without replaying the plate.
+    this.visibleOffer = null;
+    $('choice').classList.add('hidden');
+    this.onChoicePointer?.(false);
   }
 
   toggleMap() {
@@ -668,7 +686,7 @@ export class Hud {
     // The objective zone belongs to the mode (ui/hud-modes.js): the mainline's one lesson card,
     // the Annex step card, the range's target pips, or exploration's next live clock.
     const L = this.layout, board = L?.objective === 'board';
-    if (L?.objective === 'lesson') this.set('lessonCard', 'html', lessonCardHTML(raid, this.touchMode));
+    if (L?.objective === 'lesson') this.set('lessonCard', 'html', fieldLessonHTML(raid));
     else if (L?.objective === 'steps') this.set('lessonCard', 'html', trainingCardHTML(raid, this.touchMode));
     else if (L?.objective === 'prologue') this.set('lessonCard', 'html', prologueCardHTML(raid, this.touchMode));
     else if (L?.objective === 'range') {
@@ -684,8 +702,8 @@ export class Hud {
       }
     }
     // The map owns the command's full instruction; its live deadline fits next to the clock.
-    const call = raid.comms?.active, step = commTarget(raid);
-    this.set('commChip', 'html', call ? clocksHTML(siteTimers(raid, 'comm', call.id)) : '');
+    const step = commTarget(raid);
+    this.set('commChip', 'html', clocksHTML(fieldBurstClocks(raid, step)));
     this.set('linkText', 'text', raid.links > 0 ? `×${raid.links}` : '');
     if (raid.links > 0) $('links').setAttribute('aria-label', t('{count} RESONANCE LINK{plural} OPEN', { count: raid.links, plural: raid.links > 1 ? 'S' : '' }));
     this.set('links', 'class', raid.links > 0 ? '' : 'hidden');
@@ -730,7 +748,14 @@ export class Hud {
     if (pr) {
       const floor = focusedGroundPickup(raid);
       this.set('prompt', '--pickup-colour', floor ? itemColour(floor.item) : 'var(--acc)');
-      this.set('promptText', 'text', t(pr.label));
+      const full = t(pr.label), wager = pr.type === 'event' && pr.ref?.kind === 'wager' && pr.ok;
+      $('fieldPrice').hidden = !wager;
+      if (wager) this.set('fieldCost', 'text', String(wagerCost(pr.ref)));
+      this.set('promptText', 'text', wager ? t(wagerGuaranteed(pr.ref) ? 'Guaranteed Enhanced' : 'Blind draw · ambush?') : full);
+      if ($('promptText').title !== full) {
+        $('promptText').setAttribute('aria-label', full);
+        $('promptText').title = full;
+      }
       this.set('promptFill', 'width', `${(pr.progress * 100).toFixed(0)}%`);
       this.set('searchList', 'html', searchListHtml(pr.results, this.touchMode));
       const ex = pr.type === 'extract' && raid.world.extractions.find((e) => e && raid.poi[e.id] === pr.ref);
@@ -770,13 +795,13 @@ export class Hud {
     if (this.relayT > 0) this.set('relayText', 'text', inputHint(this.relayLine, this.touchMode));
     // Boss bar.
     const B = raid.boss;
-    const bossOn = !!(B && B.active && !B.e.dead);
+    const bossOn = bossCue(B);
     this.set('bossBar', 'class', bossOn ? '' : 'hidden');
     if (bossOn) {
-      this.set('bossName', 'html', `${icon('boss')}<span>${upper(ENEMIES[B.e.kind].name)}  ·  ${t('PHASE {phase}', { phase: B.phase })}</span>`);
+      this.set('bossName', 'html', `${icon('boss')}<span class="bossIdentity">${bossOn.name}</span> <span>${bossOn.phase}</span>`);
       this.set('bossFill', 'width', `${(clamp(B.e.hp / B.e.maxHp, 0, 1) * 100).toFixed(1)}%`);
       this.set('bossPoiseFill', 'width', `${B.e.staggerT > 0 ? 100 : (clamp(B.poise / (B.e.maxHp * 0.07), 0, 1) * 100).toFixed(0)}%`);
-      this.set('bossHint', 'text', t(B.e.staggerT > 0 ? 'STAGGERED' : B.swing ? 'Cut the Yoke Sac to drop her.' : B.rush ? 'Reel Run: step out of the amber lane.' : B.hint));
+      this.set('bossHint', 'text', bossOn.short);
     }
     // Minimap (10 Hz is plenty).
     this.miniT = (this.miniT || 0) - dt;

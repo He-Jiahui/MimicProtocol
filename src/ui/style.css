@@ -1313,8 +1313,10 @@ html[data-hud-mode="prologue"] #touchMap { display: none; }
 html.cinematic canvas#overlay { opacity: 0; transition: opacity 0.35s; }
 html.cinematicIn canvas#overlay { transition: opacity 1.2s; }
 /* Hold to skip: one flat plate, the key, the label and the hold's progress as a fill line. */
-#skipPlate { position: fixed; right: 18px; bottom: 18px; z-index: 20; zoom: var(--ui-scale); display: grid; grid-template-columns: auto auto; align-items: center; gap: 4px 8px;
+#skipPlate { position: fixed; right: calc(var(--safe-r) / var(--ui-scale)); bottom: calc(var(--safe-b) / var(--ui-scale)); z-index: 19; zoom: var(--ui-scale); display: grid; grid-template-columns: auto auto; align-items: center; gap: 4px 8px;
   padding: 6px 10px 5px; background: var(--panel); border: 1px solid var(--edge); color: var(--dim); font: 11px var(--mono); letter-spacing: 0.08em; text-transform: uppercase; pointer-events: auto; touch-action: none; user-select: none; }
+body:has(#pause:not(.hidden)) #skipPlate { visibility: hidden; }
+.touchUI #skipPlate { min-height: max(2rem, calc(44px / var(--ui-scale))); }
 #skipPlate .k { padding: 0 4px; color: var(--edge-hi); border: 1px solid var(--edge); background: #0a151b; }
 #skipPlate .keyPad, .padNav #skipPlate .keyDesktop, .touchUI #skipPlate .k { display: none; }
 .padNav #skipPlate .keyPad { display: inline; }
@@ -1444,7 +1446,7 @@ html:not(.touchUI) #hud:has(#prompt:not(.hidden) #searchList:not(:empty)) #meter
    commands horizontally; only the chosen command opens a full-width workspace. */
 #pause, #invModal { padding: var(--safe-t) var(--safe-r) var(--safe-b) var(--safe-l); }
 #pause .modalBox, #invModal .modalBox { min-width: 0; max-width: 100%; max-height: 100%; overscroll-behavior: contain; }
-#pause .modalBox { width: min(100%, 43rem); }
+#pause .modalBox { width: min(100%, 43rem); container-type: inline-size; }
 #pause .pauseRack { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: .4rem; margin-block: .8rem; }
 #pause .pauseRack > details { display: contents; }
 /* Explicit columns keep each trigger still when its body opens, including a locale change. */
@@ -1461,11 +1463,40 @@ html:not(.touchUI) #hud:has(#prompt:not(.hidden) #searchList:not(:empty)) #meter
 #pause .pauseQuit { align-items: center; justify-content: space-between; }
 #pause .optionPane .keys { margin: .5rem 0; }
 #pause .padLegend { margin: .25rem 0; color: var(--dim); }
-#pause .readScroll { max-height: min(15rem, calc(37dvh / var(--ui-scale))); overflow: auto; overscroll-behavior: contain; padding: .65rem; line-height: 1.5; max-width: 65ch; }
+:is(#pause, #mapModal, #invModal) .readScroll { max-height: min(15rem, calc(37dvh / var(--ui-scale))); overflow: auto; overscroll-behavior: contain; padding: .65rem; line-height: 1.5; max-width: 65ch; }
 #pause .optionPane, #invBody { container-type: inline-size; }
 @container (max-width: 26rem) {
   #gfx, #combatOpts { grid-template-columns: minmax(0,1fr); }
   #gfx .presets { grid-column: 1; }
+}
+/* A short second rail keeps command words intact at large text sizes. */
+@container (max-width: 22rem) {
+  #pause .pauseRack { grid-template-columns: repeat(2, minmax(0,1fr)); column-gap: .25rem; }
+  #pause .pauseRack > details:nth-child(3) { --column: 1; }
+  #pause .pauseRack > details:nth-child(4) { --column: 2; }
+  #pause .pauseRack > details:nth-child(n+3) > summary { grid-row: 2; }
+  #pause .pauseRack > details > summary { list-style: none; padding-inline: 0; text-align: center; }
+  #pause .pauseRack > details > .optionPane { grid-row: 3; }
+}
+/* Size against the open pane, not device width: UI zoom and safe insets can leave
+   under 12rem even on a 320px display. Wrap peers before any control leaves its sheet. */
+@container (max-width: 20rem) {
+  #pause .language, #pause .slider, #combatOpts label { flex-wrap: wrap; }
+  #pause .slider input { min-width: 4rem; }
+  #gfx .presets { flex-wrap: wrap; }
+  #gfx .presets button { flex: 1 1 4em; }
+  #gfx label:has(input[type=range]) { flex-wrap: wrap; }
+  #gfx label > span { display: flex; align-items: center; flex: 1 0 100%; min-width: 0; }
+  #gfx input[type=range] { flex: 1; min-width: 0; }
+  #pause .keys tr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); }
+  #pause .keys td { padding-inline-end: .25em; overflow-wrap: anywhere; }
+  #meterColumns, #meterRows li { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  #meterColumns > :first-child { display: none; }
+  #meterColumns span, #meterRows :is(.meterShare,b,.meterSourceRate) { overflow-wrap: anywhere; white-space: normal; }
+  #meterRows .meterSource, #meterRows .meterTrack { grid-area: 1 / 1 / 2 / -1; }
+  #meterRows .meterShare { grid-area: 2 / 1; }
+  #meterRows b { grid-area: 2 / 2; }
+  #meterRows .meterSourceRate { grid-area: 2 / 3; }
 }
 #invModal .modalBox h2 { position: sticky; top: 0; z-index: 6; background: var(--plate); }
 #invModal .modalClose { margin: 0; }
@@ -1702,4 +1733,109 @@ html:not(.touchUI) #hud:has(#stall:not(.hidden)) #toasts { inset-inline: 0 auto;
 
 @media (max-width: 360px), (max-height: 350px) {
   .touchUI #hud #ultOrb:not(.res-summoner) .orbPips { display: none; } /* The same count remains in the number and fill. */
+}
+
+/* A route name can include a locked exit's full condition. It may shorten in the
+   field (the map owns the full record), but must never grow the neighboring plate. */
+html:not(.touchUI) #hud[data-mode] .mission { grid-template-columns: minmax(0, 1fr); }
+html:not(.touchUI) #hud[data-mode] :is(#questPanel, #routeChip) { width: fit-content; max-width: 100%; min-width: 0; }
+#hud #routeName { min-width: 0; }
+/* Prefer the arrival clock to the ambient district readout; the map retains both.
+   A deadline label already identifies the action when there are two route plates. */
+.touchUI #hud #mapWrap:has(#threat.warn) :is(#zoneChip, #clockRow, #nightBar) { display: none; }
+.touchUI #hud .mission:has(#routeChip:not(.hidden, [data-mode-off])) #questTitle { display: none; }
+.touchUI #hud #routeChip { padding: .1em .2em; }
+.touchUI #hud #statusRow .chip { padding: 1px 2px; gap: 2px; }
+@media (max-width: 1300px), (max-height: 750px) {
+  /* With simultaneously active route and deadline plates, reserve the remaining
+     area for commands. Exact source rankings and route terms are available in sheets. */
+  html:not(.touchUI) #hud:has(#routeChip:not(.hidden, [data-mode-off]), #bossBar:not(.hidden)) #meterLive :is(#meterTop, #meterHint) { display: none; }
+  html:not(.touchUI) #hud #mapWrap:has(#threat.warn) :is(#zoneChip, #clockBand, #nightBar) { display: none; }
+  html:not(.touchUI) #hud .mission:has(#routeChip:not(.hidden, [data-mode-off])) #questTitle { display: none; }
+}
+@media (max-width: 360px), (max-height: 350px) {
+  /* Keep the actual countdown, destination symbol and distance. The animated
+     clock ring and separate progress bar repeat the values when space is tight. */
+  .touchUI #hud[data-mode] #questPanel .siteClock { margin: 0; }
+  .touchUI #hud[data-mode] #questPanel .siteClock svg, .touchUI #hud[data-mode] #threat.warn #threatBar { display: none; }
+  .touchUI #hud[data-mode] #routeChip { padding: 0 .15em; }
+  .touchUI #hud[data-mode] #routeHead { line-height: 1; }
+  .touchUI #hud[data-mode] #routeSymbol { display: flex; }
+  .touchUI #hud[data-mode] #routeSymbol .siteSymbol { width: 1em; height: 1em; }
+}
+/* A nearby action can stay on screen indefinitely. Give it the left telemetry
+   lane; scan hints and interaction prompts are mutually exclusive in the sim. */
+#hud[data-mode] :is(#prompt, #scanMarkHint),
+html:not(.touchUI) #hud[data-mode] #prompt:has(#searchList:not(:empty)) {
+  inset: 50% auto auto 0; transform: translateY(-50%); width: max-content;
+  max-width: calc(32% - var(--field-gap)); padding: .2em .4em; overflow-wrap: anywhere;
+}
+#hud:has(#prompt:not(.hidden), #scanMarkHint:not(:empty)) #meterLive { visibility: hidden; }
+.touchUI #hud[data-mode] #prompt { min-height: calc(44px / var(--ui-scale)); min-width: calc(44px / var(--ui-scale)); }
+.touchUI #hud[data-mode] #prompt .key { position: absolute; clip-path: inset(50%); }
+/* A searched container is inspected in Bag. Keep the entry hint and the live
+   action in the field, not a persistent list of item descriptions. */
+#hud #prompt #searchList :is(strong, ul) { display: none; }
+@media (max-width: 360px), (max-height: 350px) {
+  .touchUI #hud:has(#prompt:not(.hidden), #scanMarkHint:not(:empty)) #routeChip { display: none; }
+}
+@media (orientation: portrait), (max-width: 549px) {
+  /* The movement stick can be taller than Fire; leave a full common gap above it. */
+  .touchUI #hud[data-mode] #statusRow { bottom: calc(100% + var(--stick) + 2 * var(--field-gap)); }
+}
+@media (orientation: portrait) and (max-width: 360px) {
+  /* Use the shelf immediately above the aiming box. A terminal's full cost or
+     noisy-action warning fits on fewer lines here than in the narrow side rail. */
+  .touchUI #hud[data-mode] :is(#prompt, #scanMarkHint) {
+    inset: auto auto calc(68% + var(--field-gap)) 0; transform: none;
+    max-width: 50%; padding: .1em .24em; font-size: 12px; line-height: 1.1;
+  }
+  .touchUI #hud[data-mode] #promptBar { margin-top: 2px; }
+  .touchUI #hud[data-mode] #statusRow .chip { padding: 0 1px; }
+}
+/* When enabled, the frame rate owns one line of the upper safe edge. Keep full
+   renderer counters for deliberate sheets; they must not cover the boss or Pause. */
+body:has(#fps:not(.hidden)) #hud[data-mode] { top: calc((var(--safe-t) + 16px) / var(--ui-scale)); }
+body:has(#hud:not(.hidden)):not(:has(.modal:not(.hidden), dialog[open])) #fps[data-field-rate] { font-size: 0; white-space: nowrap; }
+body:has(#hud:not(.hidden)):not(:has(.modal:not(.hidden), dialog[open])) #fps[data-field-rate]::before { content: attr(data-field-rate); font: 11px/14px var(--mono); }
+/* Health and phase support the combat decision. The full name and instruction
+   remain in Pause even when a short viewport can afford just one labelled bar. */
+#hud #bossBar { width: fit-content; max-width: 37%; min-width: min(23%, 160px); }
+#hud #bossName { display: flex; align-items: center; justify-content: center; gap: .25em; font-size: 12px; letter-spacing: .03em; }
+#hud #bossName .art { margin: 0; width: 1em; height: 1em; }
+#hud #bossHp { margin-top: 2px; height: 6px; }
+#hud #bossPoise { height: 2px; margin-top: 1px; }
+#hud #bossHint { margin: 0; }
+#hud #bossHint:empty { display: none; }
+.touchUI #hud #bossBar { max-width: 100%; min-width: 0; padding: .12em .35em; }
+@media (max-width: 680px), (max-height: 500px) {
+  #hud #bossName .bossIdentity { display: none; }
+}
+@media (orientation: landscape) and (min-width: 550px) and (max-height: 350px) {
+  /* A percentage inside max-content collapses the vitals track to its borders. */
+  .touchUI #hud[data-mode] :is(#hpOrb, #ultOrb) { width: max(72px, calc(92px / var(--ui-scale))); }
+}
+#hud:has(#bossBar:not(.hidden, [data-mode-off])) #routeChip { display: none; }
+@media (max-width: 360px), (max-height: 350px) {
+  /* Small vitals must still have a real track. Keep the numeric value and fill;
+     use symbols instead of asking an 80px strip to hold a full resource name. */
+  .touchUI #hud[data-mode] :is(#hpOrb, #ultOrb) { width: max(54px, calc(70px / var(--ui-scale))); }
+  .touchUI #hud[data-mode] .orbCap { font-size: 0; }
+  .touchUI #hud[data-mode] .orbCap::before { font: bold 12px/1 var(--sans); }
+  .touchUI #hud[data-mode] #hpCap::before { content: '♥'; }
+  .touchUI #hud[data-mode] #ultCap::before { content: '◆'; }
+  .touchUI #hud[data-mode]:has(#prompt:not(.hidden)) #questPanel { display: none; }
+}
+#fieldPrice:not([hidden]) { display: inline-flex; align-items: center; gap: .1em; margin-inline-end: .3em; font-family: var(--mono); }
+#fieldCurrency { display: flex; }
+#fieldCurrency .art { width: 1em; height: 1em; }
+#prompt.armed:has(#fieldPrice:not([hidden])) #fieldPrice::before { content: '✓'; }
+@media (max-width: 1100px) and (max-height: 650px) {
+  /* The price is the active route decision; the drawn path and Map still exist. */
+  #hud:has(#prompt:not(.hidden) #fieldPrice:not([hidden])) #routeChip { display: none; }
+}
+@media (orientation: landscape) and (min-width: 550px) and (max-height: 350px) {
+  .touchUI #hud[data-mode] #prompt:has(#fieldPrice:not([hidden])) {
+    inset: 0 auto auto 0; transform: none; max-width: 65%; font-size: 12px; line-height: 1.1;
+  }
 }

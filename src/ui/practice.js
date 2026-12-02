@@ -76,8 +76,11 @@ function readGuide(dialog, known, button) {
 }
 function open(dialog) {
   dialog.querySelector('[data-back]').onclick = () => dialog.close();
-  dialog.onclose = () => { dialog.onclick = null; dialog.replaceChildren(); };
+  // A close event is queued. Its dialog can already host the next visit by the time
+  // it arrives (start a group, pause, configure again). Never erase a live visit.
+  dialog.onclose = () => { if (!dialog.open) { dialog.onclick = null; dialog.replaceChildren(); } };
   dialog.showModal();
+  (dialog.querySelector('[data-field="page"][value="settings"]') || dialog.querySelector('.rangeEntries')).focus();
 }
 export function showBestiary(ids) {
   const dialog = document.getElementById('rangeSetup'), known = knownMonsters(ids);

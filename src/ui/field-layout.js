@@ -1,6 +1,7 @@
 // Screen placement is independent of which world rules permit a widget (hud-modes.js).
 // The sheet slot has no field footprint; its information is reachable through Map, Bag or Pause.
 import { t } from '../i18n/index.js';
+import { commTarget } from '../sim/route.js';
 import { siteTimers } from './site-timers.js';
 
 export const FIELD_SLOTS = {
@@ -28,16 +29,24 @@ export function applyFieldSlots(doc, layout) {
 // A held/complete task with no deadline must not leave an empty frame in play.
 export function nextFieldClock(raid) {
   const watched = raid.route?.target;
+  // The patients' route ends at the Shelter and already carries the parent escort clock.
+  const watchedKind = watched?.kind === 'jobshelter' ? 'job' : watched?.kind;
   let next = null;
   for (const [kind, list] of [['job', raid.jobs?.list], ['event', raid.evts?.list]]) {
     for (const source of list || []) {
-      if (!source || source.state === 'hidden' || (watched?.kind === kind && watched.id === source.id)) continue;
+      if (!source || source.state === 'hidden' || (watchedKind === kind && watched.id === source.id)) continue;
       for (const clock of siteTimers(raid, kind, source.id)) {
-        if (clock.label !== 'Hold' && clock.seconds > 0 && (!next || clock.seconds < next.clock.seconds)) next = { name: source.name, clock };
+        if (!clock.localWork && clock.seconds > 0 && (!next || clock.seconds < next.clock.seconds)) next = { name: source.name, clock };
       }
     }
   }
   return next;
+}
+
+// A followed burst has its clock on the route. After the one-way crossing the
+// channel still owns its airtime, but there is no destination the operator can reach.
+export function fieldBurstClocks(raid, step = commTarget(raid)) {
+  return step && step.key !== raid.route?.target?.key ? siteTimers(raid, 'comm', step.id) : [];
 }
 
 // Match the director's gates: a frozen boss/lesson clock or full horde is not an

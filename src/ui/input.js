@@ -7,7 +7,7 @@ import { TouchControls } from './touch.js';
 import { padFrame } from './pad.js';
 
 export class Input {
-  constructor(canvas) {
+  constructor(canvas, topSurface = () => null) {
     this.canvas = canvas;
     this.keys = new Set();
     this.pressed = new Set();
@@ -28,16 +28,14 @@ export class Input {
     addEventListener('keydown', (e) => {
       // The pad's menu steps reach focused controls as synthetic keys; they are not gameplay.
       if (e.isTrusted === false) return;
-      if (document.querySelector?.('dialog[open]')) return;
-      const bagOpen = !document.getElementById('invModal').classList.contains('hidden');
-      if (bagOpen && !['Escape','KeyR'].includes(e.code)) return;
-      // Let Tab, Space, Enter and the arrows operate the native map controls.
-      const mapOpen = !document.getElementById('mapModal').classList.contains('hidden');
-      const mapShortcut = mapOpen && ['KeyM', 'KeyG', 'KeyX'].includes(e.code);
-      if (mapOpen && !mapShortcut && e.code !== 'Escape') return;
-      // Escape and P (pause) still reach the game from the pause sheet, so either can resume.
+      // Only the surface on top may forward shortcuts. A map still painted beneath Pause
+      // must neither intercept P nor send its route keys to the raid.
+      const owner = topSurface();
+      if (owner?.matches('dialog')) return;
       const shellKey = e.code === 'Escape' || e.code === 'KeyP';
-      if (!shellKey && ((!mapShortcut && e.target.closest?.('input, select, button')) || !document.getElementById('pause').classList.contains('hidden'))) return;
+      const ownKey = owner?.id === 'mapModal' && ['KeyM','KeyG','KeyX'].includes(e.code)
+        || owner?.id === 'invModal' && e.code === 'KeyR';
+      if (!shellKey && !ownKey && (owner || e.target.closest?.('input, select, button'))) return;
       this.setTouchMode(false);
       if (['Tab', 'AltLeft', 'AltRight', 'Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
       if (e.repeat) return;
@@ -71,11 +69,7 @@ export class Input {
     addEventListener('contextmenu', (e) => e.preventDefault());
     addEventListener('wheel', (e) => { this.wheel += Math.sign(e.deltaY); }, { passive: true });
     document.addEventListener('pointerlockerror', () => { this.lockUnavailable = true; });
-    document.addEventListener('pointerlockchange', () => {
-      const was = this.locked;
-      this.locked = document.pointerLockElement === canvas;
-      if (was && !this.locked && this.lockWanted && !this.touchMode && this.onLockLost) this.onLockLost();
-    });
+    document.addEventListener('pointerlockchange', () => this.syncPointerLock());
   }
 
   setTouchMode(on) {
@@ -89,15 +83,31 @@ export class Input {
     }
   }
 
+  syncPointerLock() {
+    const was = this.locked;
+    this.locked = document.pointerLockElement === this.canvas;
+    if (this.locked) {
+      // A previously requested lock can arrive after a sheet has opened.
+      if (!this.lockWanted || this.touchMode) this.releaseLock();
+    } else {
+      const intentional = this.releasingLock;
+      this.releasingLock = false;
+      if (was && !intentional && this.lockWanted && !this.touchMode) this.onLockLost?.();
+    }
+  }
   requestLock() {
     this.lockWanted = true;
-    if (this.touchMode) return;
+    if (this.touchMode || this.releasingLock) return;
     try { this.canvas.requestPointerLock()?.catch(() => { this.lockUnavailable = true; }); }
     catch { this.lockUnavailable = true; } // Mouse aim and fire still work at the cursor.
   }
   releaseLock() {
     this.lockWanted = this.lockUnavailable = false;
-    if (document.pointerLockElement === this.canvas) document.exitPointerLock();
+    if (!this.releasingLock && document.pointerLockElement === this.canvas) {
+      // The loss event is async. A frame-zero claim may re-arm aim before it arrives.
+      this.releasingLock = true;
+      document.exitPointerLock();
+    }
   }
   take(code) { return this.pressed.has(code); }
   // A standard pad, read once a frame: held buttons, this frame's presses and a menu step.

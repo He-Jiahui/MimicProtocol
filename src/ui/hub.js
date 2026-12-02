@@ -600,12 +600,8 @@ export function showStation(game, id, note = '') {
   if (fresh && id === 'elevator') focusFirst('.liftNav .primary', '[data-act="deploy"]:not(:disabled)', '[data-act="leave"]');
   else if (fresh && S.lists) focus('[data-act="page"]:enabled, [data-filter], [data-act="leave"]');
   else if (fresh) focus(`${FIRST_CONTROL}, [data-act="leave"]`);
-  else if (keep) focusFirst(keep);
+  else focusFirst(keep, FIRST_CONTROL, '[data-act="leave"]');
   let quote = null;
-  if (offer) {
-    // Escape dismisses the quote without also leaving the station through the game's input handler.
-    offer.onkeydown = (e) => e.stopPropagation();
-  }
   const act = (name, uid, id2, i, from) => {
     let res = null;
     switch (name) {
@@ -709,7 +705,7 @@ export function showStation(game, id, note = '') {
     if (S.lists) focus('[data-act="page"]:enabled, [data-filter], [data-act="leave"]');
   };
   if (S.lists && panel) panel.onkeydown = (e) => {
-    if (e.altKey || e.ctrlKey || e.metaKey || !['PageUp', 'PageDown'].includes(e.key)) return;
+    if (offer?.open || e.altKey || e.ctrlKey || e.metaKey || !['PageUp', 'PageDown'].includes(e.key)) return;
     const delta = e.key === 'PageDown' ? '1' : '-1';
     if (!find(`[data-act="page"][data-id="${delta}"]:enabled`)) return;
     e.preventDefault(); e.stopPropagation();
@@ -843,11 +839,15 @@ export function showBarracks(game, note = '') {
   let earlier = 0;
   const branches = CLASS_TREES[cid].map((b, i) => {
     const gate = branchGate(cid, i), open = earlier >= gate, skill = CLASSES[cid].skills[i];
-    const head = `<div class="bh"><span class="slot">${icon(skill.behavior)} ${skill.key} · ${t(skill.name)}</span><b>${upper(b.name)}</b>
+    const title = `<span class="slot">${icon(skill.behavior)} ${skill.key} · ${t(skill.name)}</span><b>${upper(b.name)}</b>`;
+    if (!b.enh && !b.passive && !b.pair?.length && !b.tactics?.length) {
+      return `<div class="branch box"><div class="bh">${title}<small>${t('Base kit')}</small></div><p>${t(skill.desc)}</p></div>`;
+    }
+    const head = `<div class="bh">${title}
       <small>${gate ? t(open ? 'Open: {have} of {need} points spent in earlier branches' : 'Opens at {need} points in earlier branches ({have} spent)', { need: gate, have: earlier }) : t('Open from the start')} · ${t('{count} spent here', { count: bs[i] })}</small></div>`;
     earlier += bs[i];
     const card = (id) => nodeCard(cid, draft, id, inputs, B.earned);
-    return `<div class="branch box${open ? '' : ' shut'}">${head}${(b.tactics || []).map((n) => card(n.id)).join('')}${b.enh ? card(b.enh.id) : ''}${b.pair ? `<div class="pair">${card(b.pair[0].id)}<div class="or">${t('or')}</div>${card(b.pair[1].id)}</div>` : ''}${b.passive ? card(b.passive.id) : ''}${!b.enh && !b.pair && !b.tactics ? `<p>${t(skill.desc)}</p>` : ''}</div>`;
+    return `<div class="branch box${open ? '' : ' shut'}">${head}${(b.tactics || []).map((n) => card(n.id)).join('')}${b.enh ? card(b.enh.id) : ''}${b.pair ? `<div class="pair">${card(b.pair[0].id)}<div class="or">${t('or')}</div>${card(b.pair[1].id)}</div>` : ''}${b.passive ? card(b.passive.id) : ''}</div>`;
   }).join('');
   screen().innerHTML = `
   <div class="hub barracks" data-ui-mode="Operate">
