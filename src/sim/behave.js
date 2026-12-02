@@ -5,9 +5,9 @@ import { soundAtRelease } from './presentation-cues.js';
 // budget caps how many enemy projectiles are in the air.
 
 import { angleDiff, dist } from '../core/math.js';
-import { crossesShelter } from './shelter.js';
+import { advanceBurst, launchBurst, integratePlanar, sweepPlanar } from './planar-motion.js';
 import { coilBrain } from './roster.js';
-import { ENEMIES, SHOT_BUDGET } from './data.js';
+import { ENEMIES, enemyMass, SHOT_BUDGET } from './data.js';
 
 export { SHOT_BUDGET };
 export const MELEE_TOKENS = (heat) => Math.min(4, 2 + Math.floor(heat / 3));
@@ -60,21 +60,23 @@ export function flierTick(raid, e, dt, dx, dz, d) {
     case 'dive': {
       // The stoop: a straight line onto the locked spot, then the strike.
       const D = e.dive;
-      D.t += dt;
-      const s = Math.min(1, D.t / FLY.dive);
-      const x = D.x0 + (D.x - D.x0) * s, z = D.z0 + (D.z - D.z0) * s;
-      if (crossesShelter(raid, e.x, e.z, x, z)) { e.dive = null; e.mode = 'takeoff'; return; }
-      e.x = x; e.z = z;
-      w.place(e);
-      e.ay = Math.max(e.fy, D.y0 + (D.y - D.y0) * s * s);
-      e.face = Math.atan2(D.z - D.z0, D.x - D.x0); e.moving = true;
-      if (s >= 1) land(raid, e);
+      const clear = advanceBurst(D.motion, dt, (dx, dz, duration) => sweepPlanar(dx, dz, duration, e.r * 0.8, (sx, sz, step) => {
+        if (!raid.stepFlier(e, sx, sz, D.y)) return false;
+        // Exact constant-acceleration descent from the flare: y(T) is the marked floor.
+        e.ay = Math.max(e.fy, e.ay + (D.verticalSpeed + 0.5 * D.accel * step) * step);
+        D.verticalSpeed += D.accel * step;
+        D.t += step;
+        return true;
+      }));
+      if (!clear) { e.dive = null; e.mode = 'takeoff'; return; }
+      e.moving = true;
+      if (!D.motion.t) land(raid, e);
       return;
     }
     case 'grounded': {
       // Sprawled where it landed, wings flat on the paving: the opening.
       e.modeT -= dt;
-      if (e.kx || e.kz) { raid.stepEnemy(e, e.kx * dt, e.kz * dt); const k = Math.max(0, 1 - dt * 9); e.kx *= k; e.kz *= k; }
+      if (e.kx || e.kz) { integratePlanar({ vx: e.kx || 0, vz: e.kz || 0 }, dt, (sx, sz) => raid.stepEnemy(e, sx, sz)); const k = Math.max(0, 1 - dt * 9); e.kx *= k; e.kz *= k; }
       e.ay = raid.bodyY(e);
       faceTo(p.x, p.z, 2);
       if (e.modeT <= 0) { e.mode = 'takeoff'; e.vuln = 0; raid.sfx('flap', e.x, e.z); }
@@ -92,7 +94,12 @@ export function flierTick(raid, e, dt, dx, dz, d) {
     toAlt(Math.max(fl, L.y) + FLY.alt + 0.8);
     faceTo(L.x, L.z, 10);
     e.windupT -= dt;
-    if (e.windupT <= 0) { e.mode = 'dive'; Object.assign(e.dive, { x0: e.x, z0: e.z, y0: e.ay, t: 0 }); raid.sfx('dive', e.x, e.z); }
+    if (e.windupT <= 0) {
+      const dx = L.x - e.x, dz = L.z - e.z;
+      L.motion = launchBurst(dx, dz, Math.hypot(dx, dz), FLY.dive, enemyMass(e));
+      L.verticalSpeed = 0; L.accel = 2 * (L.y - e.ay) / FLY.dive ** 2; L.t = 0;
+      e.mode = 'dive'; e.face = Math.atan2(dz, dx); raid.sfx('dive', e.x, e.z);
+    }
     return;
   }
   if (p.dead) { toAlt(fl + FLY.alt + FLY.altSpan); return; }
@@ -125,20 +132,18 @@ export function flierTick(raid, e, dt, dx, dz, d) {
 
 // The end of a stoop: it strikes round the spot it showed and lies there for its recovery.
 function land(raid, e) {
-  const p = raid.player, D = e.dive, w = raid.world;
-  e.x = D.x; e.z = D.z;
-  w.place(e);
+  const p = raid.player, D = e.dive;
   raid.stepEnemy(e, 0, 0);
   e.ay = raid.bodyY(e);
   e.mode = 'grounded'; e.modeT = ENEMIES[e.kind].recover * raid.rAi.range(0.9, 1.1); e.vuln = FLY.vuln;
   e.atkCd = ENEMIES[e.kind].cd * raid.rAi.range(0.85, 1.2);
   e.dive = null;
-  raid.emit({ t: 'explode', x: D.x, z: D.z, r: FLY.reach, col: [0.85, 0.2, 0.6], shake: 0.25 });
-  raid.onPresentation?.('shrike.dive',e,D);
-  raid.sfx('slam', D.x, D.z);
-  raid.hitPosts(D.x,D.z,FLY.reach,e.dmg);
-  if (!p.dead && dist(p.x, p.z, D.x, D.z) <= FLY.reach + p.r * 0.5 && Math.abs(raid.bodyY(p) - D.y) <= 1.5) {
-    if (raid.damagePlayer(e.dmg, D.x, D.z, { src: e, hitKind:'direct', source: 'Dive' })) raid.leech(e, e.dmg);
+  raid.emit({ t: 'explode', x: e.x, z: e.z, r: FLY.reach, col: [0.85, 0.2, 0.6], shake: 0.25 });
+  raid.onPresentation?.('shrike.dive', e, e, null, null, D);
+  raid.sfx('slam', e.x, e.z);
+  raid.hitPosts(e.x,e.z,FLY.reach,e.dmg);
+  if (!p.dead && dist(p.x, p.z, e.x, e.z) <= FLY.reach + p.r * 0.5 && Math.abs(raid.bodyY(p) - e.fy) <= 1.5) {
+    if (raid.damagePlayer(e.dmg, e.x, e.z, { src: e, hitKind:'direct', source: 'Dive' })) raid.leech(e, e.dmg);
   }
 }
 
@@ -288,16 +293,19 @@ export function hunterBrain(raid, e, dt, dx, dz, d, nx, nz) {
       if (e.mode === 'charge') {
         // A straight-line charge: it does not turn, so step aside.
         const c = e.charge;
-        const bx = e.x + c.vx * dt, bz = e.z + c.vz * dt;
-        const advanced = raid.stepEnemy(e, c.vx * dt, c.vz * dt);
-        e.moving = true; e.animT += dt * 26;
-        const blocked = Math.hypot(e.x - bx, e.z - bz) > 0.02;
-        // Contact reach equals the lane's half-width, so the lane on the floor is the truth.
-        const body = advanced && !c.hit && raid.contactBody(e, 0.4);
-        if (body) { c.hit = true; raid.strikeContact(e, body, e.dmg * 1.2, 'Charge'); raid.emit({ t: 'shake', amount: 0.5 }); }
-        if (e.modeT <= 0 || blocked) {
+        const advanced = advanceBurst(c, dt, (dx, dz, duration) => sweepPlanar(dx, dz, duration, e.r * 0.8, (sx, sz, step) => {
+          const bx = e.x + sx, bz = e.z + sz;
+          const moved = raid.stepEnemy(e, sx, sz);
+          e.moving = true; e.animT += step * 26;
+          // Charge contact uses the same width as the warning, even between endpoints.
+          const body = moved && !c.hit && raid.contactBody(e, 0.4);
+          if (body) { c.hit = true; raid.strikeContact(e, body, e.dmg * 1.2, 'Charge'); raid.emit({ t: 'shake', amount: 0.5 }); }
+          return moved && Math.hypot(e.x - bx, e.z - bz) <= 0.02;
+        }));
+        const blocked = !advanced;
+        if (c.t <= 0 || blocked) {
           // Overextended: blown for 2.0 s after a wall, 1.3 s at the end of an open lane.
-          e.mode = 'recover'; e.modeT = blocked ? 2.0 : 1.3; e.winded = true; e.chargeCd = raid.rAi.range(7, 11);
+          e.charge = null; e.mode = 'recover'; e.modeT = blocked ? 2.0 : 1.3; e.winded = true; e.chargeCd = raid.rAi.range(7, 11);
           if (blocked) { raid.emit({ t: 'explode', x: e.x, z: e.z, r: 2.5, col: [1, 0.5, 0.2], shake: 0.4 }); soundAtRelease(raid,'brute.wall',e,e,'slam',e.x,e.z); }
         }
         break;

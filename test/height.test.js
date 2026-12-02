@@ -148,7 +148,7 @@ test('height: enemies never climb more than a step; the flow field takes them ro
   assert.ok(b.z > Z + 16);
   // A Skitter's leap at it slides along the face; a charge lane ends there.
   const s = other.spawnEnemy('skitter', X + 12.5, Z + 18.5, { state: 'hunt' });
-  s.leap = { vx: 0, vz: -21, t: 0.38, hit: true };
+  s.atkAngle = -Math.PI / 2; other.enemyStrike(s, 30); s.leap.hit = true;
   for (let i = 0; i < 30; i++) other.updateHunter(s, DT, 0, 0, 30);
   assert.equal(s.fy, 0);
   const L = chargeLane(other, b, -Math.PI / 2);

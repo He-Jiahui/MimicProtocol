@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Raid } from '../src/sim/raid.js';
 import { generateWorld } from '../src/sim/world.js';
+import { applyImpulse } from '../src/sim/planar-motion.js';
 import { castSkill } from '../src/sim/skills.js';
 import { FIELD_PATTERNS } from '../src/sim/skill-data.js';
 import { treeIssue } from '../src/sim/progress.js';
@@ -167,6 +168,23 @@ test('Seamwright double mirrors successful thrust, tack and directional dodge on
   assert.ok(s.dash && p.dash); assert.equal(s.dash.vx, p.dash.vx);
   r.updateSummons(0.1); assert.equal(s.x, x - 2);
   r.updateSummons(0.1); assert.deepEqual([s.x, s.z, s.dash], [x - 4, z, null]);
+});
+
+test('Pattern Double pays its own thrust or Slip Step impulse and carries a lateral load independently', () => {
+  for (const slot of ['s', 'm1']) {
+    const { r, p, aim, target, cast } = fieldRoom();
+    cast('r'); const [s] = r.summons; s.x = p.x; s.z = p.z;
+    const e = target(8); aim.aimX = e.x; aim.aimPick = e.id;
+    cast(slot);
+    const operator = p.dash, copy = s.dash, t = copy.t, x = s.x, z = s.z;
+    assert.notEqual(copy, operator);
+    assert.equal(operator.px, 20); assert.equal(copy.px, 20);
+    applyImpulse(copy, 0, 2);
+    r.movePlayer(t, aim, 0); r.updateSummons(t);
+    assert.ok(Math.abs(p.x - x - 20*t) < 1e-8 && Math.abs(s.x - p.x) < 1e-8);
+    assert.ok(Math.abs(s.z - z - 2*t) < 1e-8); assert.equal(p.z, z);
+    assert.deepEqual([copy.px, copy.pz, s.dash, p.dash], [0, 0, null, null]);
+  }
 });
 
 test('every trap emits toward each other live pole within 20 m, and a lost pole cancels its incoming spark', () => {

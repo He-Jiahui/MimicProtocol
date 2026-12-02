@@ -65,7 +65,8 @@ test('brute: the lane predicts contact, and the blown recovery reads Overextende
     const raid = sandbox(), p = raid.player;
     const b = raid.spawnEnemy('brute', p.x, p.z, { state: 'hunt' });
     p.x -= 30; p.invuln = true;
-    b.mode = 'charge'; b.modeT = 1.25; b.charge = { vx: Math.cos(angle) * 13, vz: Math.sin(angle) * 13, hit: false };
+    b.pending = 'charge'; b.windupT = DT / 2; b.atkAngle = angle;
+    raid.updateHunter(b, DT, 0, 0, 30);
     for (let i = 0; i < 120 && b.mode === 'charge'; i++) { stepRaid(raid, DT, idle); raid.events.length = 0; }
     return [b.mode, b.winded, Number(b.modeT.toFixed(1))];
   };

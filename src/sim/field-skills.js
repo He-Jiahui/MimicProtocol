@@ -6,6 +6,7 @@ import { angleDiff, dist } from '../core/math.js';
 import { CHEST, CLASSES, ENEMIES, MELEE_UP } from './data.js';
 import { CLASS_RESOURCE } from './skill-data.js';
 import { atShelter } from './shelter.js';
+import { launchBurst, advanceBurst } from './planar-motion.js';
 import { aimDir, clampAim, landing, dodge, clearRoute } from './skill-movement.js';
 
 const seam = CLASSES.seamwright.color, ink = CLASSES.surveyor.color, SEAM = CLASS_RESOURCE.seamwright;
@@ -82,7 +83,7 @@ function thrustApproach(raid, from, target, m) {
   const step = raid.skillBuild.slots.s.params, speed = step.distance / step.duration;
   const distance = Math.min(d - m.range, speed * m.interval);
   if (!clearRoute(raid.world, from, from.x + dx / d * distance, from.z + dz / d * distance, from.r)) return null;
-  return { vx: dx / d * speed, vz: dz / d * speed, t: distance / speed, distance };
+  return { dx, dz, t: distance / speed, distance };
 }
 function seamThrust(raid, p, input, m) {
   p.cd.m1 = m.interval;
@@ -103,7 +104,7 @@ function seamThrust(raid, p, input, m) {
     raid.onPresentation?.('seamThrust',p,p,null,[sound],approach);
   };
   if (dash) {
-    raid.startDash(dash.vx, dash.vz, dash.distance, dash.t, 0, strike);
+    raid.startDash(dash.dx, dash.dz, dash.distance, dash.t, 0, strike);
     approach=p.dash; raid.onVfxWarning?.('seamThrust',p,approach,p,()=>p.dash===approach ? approach.t : 0);
   }
   else strike();
@@ -114,7 +115,8 @@ function seamThrust(raid, p, input, m) {
   const bearing = dash ? Math.atan2(target.z - s.z, target.x - s.x) : angle;
   if (copy) {
     s.face = bearing;
-    s.dash = { ...copy, onEnd: () => doubleThrust(raid, s, bearing, m) };
+    s.dash = launchBurst(copy.dx, copy.dz, copy.distance, copy.t);
+    s.dash.onEnd = () => doubleThrust(raid, s, bearing, m);
   } else doubleThrust(raid, s, bearing, m);
 }
 
@@ -258,8 +260,8 @@ function slipStep(raid, p, input, m) {
   dodge(raid, input, m);
   const s = activeDouble(raid);
   if (s) {
-    const { vx, vz, t } = p.dash;
-    s.mimicked = true; s.dash = { vx, vz, t }; s.face = Math.atan2(vz, vx);
+    const [dx, dz] = raid.dodgeDir(input);
+    s.mimicked = true; s.dash = launchBurst(dx, dz, m.distance, m.duration); s.face = Math.atan2(dz, dx);
   }
 }
 
@@ -280,14 +282,18 @@ function patternDouble(raid, p, _input, m) {
   return true;
 }
 function stepToward(raid, s, x, z, speed, dt) {
-  const w = raid.world, dx = x - s.x, dz = z - s.z, d = Math.hypot(dx, dz);
+  const dx = x - s.x, dz = z - s.z, d = Math.hypot(dx, dz);
+  if (d < 1e-9) { s.moving = false; return; }
+  const k = Math.min(d, speed * dt) / d;
+  moveDouble(raid, s, dx * k, dz * k, speed * dt);
+}
+function moveDouble(raid, s, dx, dz, stride) {
+  const w = raid.world, nx = s.x + dx, nz = s.z + dz;
   s.moving = false;
-  if (d < 1e-9) return;
-  const k = Math.min(d, speed * dt) / d, nx = s.x + dx * k, nz = s.z + dz * k;
   if (w.hasHeight && w.walkDrop(s.x, s.z, nx, nz) !== 0) return;
   s.x = nx; s.z = nz; w.resolveCircle(s, s.r * 0.8);
   if (s.fy !== undefined) s.fy = w.floorAt(s.x, s.z);
-  s.moving = true; s.animT += dt * speed * 2.2;
+  s.moving = true; s.animT += stride * 2.2;
 }
 // The double fights on its own: it closes on the nearest hostile it can see, thrusts on its own
 // clock, sets its private traps under a hostile within trap range, and returns when it strays
@@ -300,11 +306,13 @@ export function tickDouble(raid, s, dt) {
   const mimic = s.mimicked || !!s.dash;
   s.mimicked = false;
   if (s.dash) {
-    const dash = s.dash, step = Math.min(dt, dash.t), speed = Math.hypot(dash.vx, dash.vz);
-    // Sweep in small steps even on a slow frame; do not dash across walls or drops.
-    const n = Math.max(1, Math.ceil(speed * step / 0.25));
-    for (let i = 0; i < n; i++) stepToward(raid, s, s.x + dash.vx * step / n, s.z + dash.vz * step / n, speed, step / n);
-    if ((dash.t -= step) <= 1e-9) { s.dash = null; dash.onEnd?.(); }
+    const dash = s.dash;
+    advanceBurst(dash, dt, (dx, dz) => {
+      // Sweep the integrated displacement through the same ground resolver as pursuit.
+      const travel = Math.hypot(dx, dz), n = Math.max(1, Math.ceil(travel / 0.25));
+      for (let i = 0; i < n; i++) moveDouble(raid, s, dx / n, dz / n, travel / n);
+    });
+    if (!dash.t) { s.dash = null; dash.onEnd?.(); }
   }
   const away = dist(s.x, s.z, p.x, p.z), stray = away > k.leash;
   const tgt = mimic || stray ? null : raid.nearestTarget(s.x, s.z, k.seek, (e) => raid.sameLevel(e, s), true);

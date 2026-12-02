@@ -5,6 +5,7 @@
 | When the task says… | Load the decision owner |
 |---|---|
 | Turn a complaint into a filed comparison | [diagnose-and-file](pipeline/operations/diagnose-and-file/SKILL.md) |
+| Make a dodge, lunge, pounce or charge carry momentum and respect its landing | [launch-burst](domains/physical-motion/operations/launch-burst/SKILL.md) |
 | Score a player or monster impact against contact | [score-impact](domains/vfx-rhythm/operations/score-impact/SKILL.md) |
 | Reveal a reward without withholding the choice | [reveal-choice](domains/ui-choreography/operations/reveal-choice/SKILL.md) |
 | Transfer input and return focus across modes | [mode-shell](domains/ui-choreography/operations/mode-shell/SKILL.md) |

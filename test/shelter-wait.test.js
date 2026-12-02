@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Raid } from '../src/sim/raid.js';
 import { startBoss, updateBoss } from '../src/sim/boss.js';
+import { launchBurst } from '../src/sim/planar-motion.js';
 import { generateWorld } from '../src/sim/world.js';
 
 // The open avenue crosses this generated Shelter's north edge at (250, 400).
@@ -42,9 +43,9 @@ test('Shelter: committed attacks break off and fliers and a Titan hold alongside
     const r = new Raid({ world, seed: 5 });
     movePlayer(r, 250, 400.1);
     const e = r.spawnEnemy(kind, 250, 398.5);
-    if (kind === 'shrike') { e.mode = 'dive'; e.dive = { x0: 250, z0: 398, x: 250, z: 401, y0: 6, y: 0, t: 0 }; }
-    else if (kind === 'brute') { e.mode = 'charge'; e.modeT = 1; e.charge = { vx: 0, vz: 13 }; }
-    else if (kind === 'mite' || kind === 'skitter') e.leap = { vx: 0, vz: 21, t: 0.4 };
+    if (kind === 'shrike') { e.mode = 'dive'; e.dive = { motion: launchBurst(0, 1, 2.5, 0.35, 1.6), x: 250, z: 401, y: 0, verticalSpeed: 0, accel: -12 / 0.35 ** 2, t: 0 }; }
+    else if (kind === 'brute') { e.mode = 'charge'; e.modeT = 1; e.charge = launchBurst(0, 1, 13, 1, 6); }
+    else if (kind === 'mite' || kind === 'skitter') e.leap = launchBurst(0, 1, 8.4, 0.4);
     else e.windupT = dt / 2;
     const hp = r.player.hp;
     tick(r, 4, () => { assert.notEqual(world.zoneAt(e.x, e.z), 0, kind); assert.equal(r.player.hp, hp, kind); });
@@ -72,8 +73,8 @@ test('Shelter: a missed charge, pounce or pack shove cannot carry a hunter insid
   const r = new Raid({ world, seed: 6 });
   movePlayer(r, 250, 389);
   const a = r.spawnEnemy('brute', 249, 399.98), b = r.spawnEnemy('mite', 251, 399.98);
-  a.mode = 'charge'; a.modeT = 1; a.charge = { vx: 0, vz: 13 };
-  b.leap = { vx: 0, vz: 21, t: 0.4 };
+  a.mode = 'charge'; a.modeT = 1; a.charge = launchBurst(0, 1, 13, 1, 6);
+  b.leap = launchBurst(0, 1, 8.4, 0.4);
   const c = r.spawnEnemy('walker', 249, 399.8); c.stunT = 2;
   tick(r, 0.5, () => { for (const e of [a, b, c]) assert.notEqual(world.zoneAt(e.x, e.z), 0); });
 });

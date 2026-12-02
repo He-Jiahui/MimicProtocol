@@ -1,7 +1,8 @@
 import { soundAtRelease } from './presentation-cues.js';
 // Playtest starts for the cable works. Floor silk remembers its placement even while hidden.
 import { clamp, dist } from '../core/math.js';
-import { AUTO_CAP, SCAN_RANGE } from './data.js';
+import { launchBurst, advanceBurst, sweepPlanar } from './planar-motion.js';
+import { AUTO_CAP, SCAN_RANGE, enemyMass } from './data.js';
 
 const SILK = [0.63, 0.84, 1], ICHOR = [0.62, 0.9, 0.23], AMBER = [1, 0.47, 0.12];
 export const BROOD = { webR: 2.3, arm: 1.4, hide: 3.5, life: 24, scan: 4, root: 0.9, linkR: 9, incubation: 9, pool: 16 };
@@ -89,14 +90,28 @@ function rushTick(raid, B, dt) {
   const R = B.rush;
   if (!R) return;
   if (R.token !== B.token) { B.rush = null; return; }
-  const prev = Math.max(0, (R.t - R.lead) * 18); R.t += dt;
+  const before = R.t; R.t += dt;
   if (R.t <= R.lead) return;
-  if (prev===0) raid.onPresentation?.('matron.rush',B.e,B.e,null,null,R);
-  const L = R.lane, d = Math.min(L.len, (R.t - R.lead) * 18), e = B.e, p = raid.player;
-  e.x = L.x + d * L.ux; e.z = L.z + d * L.uz;
-  const x = p.x - L.x, z = p.z - L.z, along = x * L.ux + z * L.uz;
-  if (!R.hit && along >= prev - p.r && along <= d + p.r && Math.abs(x * L.uz - z * L.ux) <= L.hw + p.r && raid.sameLevel(p, e)) { R.hit = true; raid.damagePlayer(e.dmg * 0.9 * B.rage, e.x, e.z, { src: e, hitKind:'direct', source: 'Rush' }); }
-  if (d === L.len) B.rush = null;
+  const L = R.lane, e = B.e, p = raid.player;
+  if (!R.motion) {
+    R.motion = launchBurst(L.ux, L.uz, L.len, L.len / 18, enemyMass(e));
+    raid.onPresentation?.('matron.rush', e, e, null, null, R);
+  }
+  // Charge only for the part of this tick after the tell. Sweep the actual body
+  // through the same 1.2 m clearance used to author the lane and to walk the boss.
+  const clear = advanceBurst(R.motion, R.t - Math.max(R.lead, before), (dx, dz, dt) =>
+    sweepPlanar(dx, dz, dt, 0.4, (sx, sz) => {
+      const x0 = e.x, z0 = e.z;
+      if (!raid.stepEnemy(e, sx, sz, 1.2)) return false;
+      const mx = e.x - x0, mz = e.z - z0;
+      const x = p.x - x0, z = p.z - z0, along = x * L.ux + z * L.uz;
+      if (!R.hit && along >= -p.r && along <= mx * L.ux + mz * L.uz + p.r &&
+          Math.abs(x * L.uz - z * L.ux) <= L.hw + p.r && raid.sameLevel(p, e)) {
+        R.hit = true; raid.damagePlayer(e.dmg * 0.9 * B.rage, e.x, e.z, { src: e, hitKind:'direct', source: 'Rush' });
+      }
+      return Math.hypot(mx - sx, mz - sz) <= 1e-6;
+    }));
+  if (!clear || !R.motion.t) B.rush = null;
 }
 export function tickBrood(raid, B, dt) {
   const p = raid.player;
