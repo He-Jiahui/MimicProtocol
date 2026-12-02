@@ -27,7 +27,7 @@ Events turn a walk through the city into a chain of short objectives: tasks, wav
 | Swarm Surge (wave) | Z1 to Z4 | Activate a siren terminal, or enter a nest radius, and survive 3 waves of 8, 12 and 16 Mimics. At NL 0.5 or more wave 3 includes an elite | Cache with 1 run item (Enhanced or better) and Credits | The siren is loud (noise 45 m). Leaving forfeits the cache |
 | Alpha Hunt (empowered elite) | Z2 to Z4 | Kill a Wanted elite with 2 affixes and 4 escorts | Guaranteed elite named drop and 1 run item | The Wanted elite flees once to its nest at 40% health |
 | Blood Shrine | Z1 to Z4 | Pay 25% of current health | Choose 1 of 2 run items, Enhanced or better | Health loss |
-| Static Shrine | Z2 to Z4 | Pay Alert +1 and a burst of 4 Mimics | Choose 1 of 3 run items, Enhanced or better | Alert pressure |
+| Static Shrine | Z2 to Z4 | Advance horde pressure by 20 s; four Mimics answer | Pick from three accessories with better Prototype odds | Alert pressure |
 | Greed Shrine | Z3 to Z4 | A Wanted pack spawns; kill it | 1 Prototype run item | The pack fights back at once |
 | Cursed Cache | Z2 to Z4 | Choose 1 of 3 curses, then open (hold E) | 2 items of Enhanced or better (Q x 1.5 weights) and a choice of 1 of 2 Prototype run items | The curse lasts until extraction |
 | Reprinter | Z1 to Z3 | Swap 1 run item for a random different item of the same rarity (2 uses) | Build repair | The old item is destroyed |

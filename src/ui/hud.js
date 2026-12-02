@@ -788,7 +788,7 @@ export class Hud {
     }
     // Each mode names its own keys: the hall's walk and talk, the lesson's route, the range's refresh.
     const viewHint = t(raid.driving ? '[arrows] look around the car' : this.mode === 'hub' ? L.hint : cam.shoulder ? '[V] top-down view · [arrows] look' : L?.hint || '');
-    this.set('camHint', 'text', cam.shoulder ? viewHint + ' · [Home/R3] ⊙' : viewHint);
+    this.set('camHint', 'text', cam.shoulder ? `${viewHint} · [Home/R3] ${t('Recenter view')}` : viewHint);
     // Minimap (10 Hz is plenty).
     this.miniT = (this.miniT || 0) - dt;
     const signalFx = this.scanEffectsOn(raid);

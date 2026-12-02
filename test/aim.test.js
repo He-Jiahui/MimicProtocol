@@ -150,12 +150,34 @@ test('aim: opening a sheet discards mouse and held-stick look; resume preserves 
   assert.deepEqual([c.yaw,c.pitch],pose,'including the first unlocked resume frame with an arrow still held');
   assert.deepEqual([input.ndcX,input.ndcY],[0,0]);
   input.keys.clear(); frame(); move(-20, 0); frame(); assert.ok(Math.abs(c.yaw - (pose[0] - .048)) < 1e-12);
-  Object.assign(c, {yaw: -2, pitch: 1}); raid.player.face = Math.PI / 2;
+  Object.assign(c, {yaw: -2, pitch: 1});
   input.pressed.add('Home'); frame(); const restored = [c.yaw,c.pitch];
-  assert.ok(Math.abs(restored[0] - Math.PI) < 1e-9 && restored[1] === .18);
+  assert.deepEqual(restored, [0,.18], 'no travel yet: return to the shoulder entry bearing');
   Object.assign(c, {yaw: 1, pitch: -1});
   input.setPadKeys({held:new Set([PAD.R3]),edges:new Set([PAD.R3])}, PAD_PLAY); frame();
   assert.deepEqual([c.yaw,c.pitch], restored, 'pressing R3 restores the same view in one frame');
+});
+
+test('aim: repeated recenter with live simulation restores a deliberate world bearing, never muzzle parallax', t => {
+  const { raid, scene, input, move } = mouseControls(t), c = scene.cam, entry = c.yaw;
+  const advance = (home = false) => {
+    if (home) input.pressed.add('Home');
+    const sim = input.build(scene, raid, DT); stepRaid(raid, DT, sim);
+    scene.updateCamera(raid, sim, DT, 16 / 9); input.endFrame();
+    assert.deepEqual([input.ndcX,input.ndcY],[0,0]);
+  };
+  const at = yaw => { assert.ok(Math.abs(c.yaw - yaw) < 1e-10, `expected ${yaw}, got ${c.yaw}`); assert.equal(c.pitch,.18); };
+  advance(); move(180,95); advance(); assert.ok(Math.abs(c.yaw - entry) > .4);
+  for (let n=0;n<6;n++) { advance(true); at(entry); advance(); }
+  // The new travel direction comes from the player's command, not the muzzle's converged angle.
+  move(-120,0); input.keys.add('KeyD'); advance(); const travel = c.yaw + Math.PI/2;
+  assert.ok(Math.abs(travel - entry) > 1);
+  for (let n=0;n<6;n++) { advance(true); at(travel); advance(); }
+  input.keys.clear(); advance(); move(54,-70); advance(); assert.notEqual(c.yaw,travel);
+  advance(true); at(travel);
+  for (let n=0;n<60;n++) advance();
+  const sim = input.sim, px = []; assert.ok(scene.toScreen(sim.aimX,sim.aimY,sim.aimZ,1600,900,px));
+  assert.ok(Math.hypot(px[0]-800, px[1]-450) < .01, 'post-strafe camera follow settles on the center ray');
 });
 
 test('aim: a double tap recenters the touch view; single taps and drags released at center keep their aim', t => {

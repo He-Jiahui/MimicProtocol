@@ -82,7 +82,7 @@ blocked, move to a clear spot. Parking lasts only for this raid.
 | WASD | Move |
 | Mouse or arrow keys | Move the plan reticle; look left/right and up/down over the shoulder |
 | Standard gamepad right stick / right trigger | Aim / fire |
-| Home / click the gamepad right stick | Recenter the shoulder view behind the operator (or car) at its normal pitch |
+| Home / click the gamepad right stick | Recenter at normal pitch along the last travel direction, or the shoulder-entry direction before moving (behind the car while driving) |
 | Left mouse | M1 normal attack |
 | Right mouse | M2 small skill |
 | Shift | Class dodge skill |

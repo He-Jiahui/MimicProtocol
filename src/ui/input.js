@@ -1,7 +1,7 @@
 // Keyboard, mouse and touch to simulation input (doc 15, section 5).
 // Q and Space are deliberately unassigned in the demo.
 
-import { clamp } from '../core/math.js';
+import { angleDiff, clamp } from '../core/math.js';
 import { clampElevation } from '../sim/gun.js';
 import { TouchControls } from './touch.js';
 import { padFrame } from './pad.js';
@@ -168,17 +168,31 @@ export class Input {
     if (!this.lookBlocked && (lx || ly)) this.stickLook = true;
     if (this.lookBlocked || !(lx || ly)) this.waitForLookRelease = !!(lx || ly);
     const tapCenter = this.touch.centerTap; this.touch.centerTap = false;
+    if (!shoulder || c.free) this.footBearing = null;
     if (shoulder) {
       const oldYaw = c.yaw, oldPitch = c.pitch;
       // The world ray and HUD share the center even when pointer lock is pending or denied.
       // Mouse travel turns the view once; parking the cursor at an edge must never keep turning it.
       ndcX = ndcY = 0;
       if (!this.lookBlocked) {
-        if (this.pressed?.has('Home') || tapCenter) {
-          c.yaw = raid.driving ? Math.PI - raid.driving.yaw : Math.atan2(Math.cos(raid.player.face), -Math.sin(raid.player.face));
+        const reset = this.pressed?.has('Home') || tapCenter;
+        const turn = this.dyaw * 0.0024 + (this.waitForLookRelease ? 0 : lx * 2.8 * dt);
+        if (!raid.driving && !scene.followCar) {
+          // The body faces the target from the muzzle; using that angle feeds shoulder parallax
+          // back into the next reset. Keep entry yaw until the player commands a travel direction.
+          if (this.footBearing?.player !== raid.player) this.footBearing = {player:raid.player, yaw:c.yaw, move:null};
+          const ref = this.footBearing, direction = (f || r) ? Math.atan2(r,f) : null;
+          if (direction === null) ref.move = null;
+          else if (ref.move === null || Math.abs(angleDiff(direction,ref.move)) > 0.12 || (!reset && turn)) {
+            ref.yaw = c.yaw + direction + (reset ? 0 : turn);
+            ref.move = direction; // A held strafe is not a second new heading after a reset.
+          }
+        }
+        if (reset) {
+          c.yaw = raid.driving ? Math.PI - raid.driving.yaw : this.footBearing?.yaw ?? c.yaw;
           c.pitch = 0.18;
         } else {
-          c.yaw += this.dyaw * 0.0024 + (this.waitForLookRelease ? 0 : lx * 2.8 * dt);
+          c.yaw += turn;
           const tilt = this.dpitch * 0.002 + (this.waitForLookRelease ? 0 : ly * 1.5 * dt);
           c.pitch = -clampElevation(-c.pitch - tilt);
         }

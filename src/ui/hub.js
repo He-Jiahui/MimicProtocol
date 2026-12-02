@@ -150,7 +150,7 @@ export function showTitle(game) {
       <button data-act="settings">${t('SETTINGS')}</button>
     </div>
     ${resumeAt ? `<div class="resumeAt">${resumeAt}</div>` : ''}
-    <div class="foot"><span class="touchOnly">${t('Left stick to move · Right stick to aim and fire · Menu for camera, map and bag')}</span><span class="keyDesktop">${t('WASD move · mouse aim · LMB / RMB / Shift / R skills · C scan · E interact · V camera')}</span></div>
+    <div class="foot"><span class="touchOnly">${t('Left stick to move, right stick to aim. Tap Fire to shoot. In shoulder view, double-tap the center of the right stick to recenter.')}</span><span class="keyDesktop">${t('WASD move · mouse aim · LMB / RMB / Shift / R skills · C scan · E interact · V camera')}</span></div>
   </div>`;
   focusFirst('[data-act="begin"]');
   // SKIP PROLOGUE asks once more (mode-shell, ui/confirm.js): the first press relabels it.

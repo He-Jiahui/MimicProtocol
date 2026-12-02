@@ -2,6 +2,9 @@
 // rule, curses, the Wager Terminal's odds and its pity, the two that fall from the sky.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { t } from '../src/i18n/index.js';
+import { Rng } from '../src/core/rng.js';
+import { grade } from '../src/sim/accessory-draft.js';
 import { fillCargo } from './pack-fixture.js';
 import { generateWorld } from '../src/sim/world.js';
 import { Raid, stepRaid } from '../src/sim/raid.js';
@@ -248,13 +251,30 @@ test('compactor: cancel keeps both pieces; Press adds all donor levels minus one
 
 test('static shrine: the horde moves up 20 s, four answer, one item of three', () => {
   const { raid, e } = at('static');
+  assert.match(termsOf(e), /20 s.*four.*better Prototype odds/);
+  assert.match(t(raid.prompt.label), /better Prototype odds/);
   const press = raid.pressT;
+  const { raid: pass, e: unused } = at('static');
+  run(pass, 4 * DT);
+  assert.equal(unused.state, 'known');
+  assert.ok(!pass.choice && !pass.enemies.some(m => pass.isHostile(m)) && pass.pressT - press < .2);
   confirm(raid); run(raid, 0.9 - 4 * DT);
   assert.equal(e.state, 'done');
   // The confirmation fires on its second press, a few frames in: the move is the 20 s alone.
   assert.ok(Math.abs(raid.pressT - press - EVENT.STATIC_PRESS) < 0.2);
   assert.equal(raid.enemies.filter((m) => raid.isHostile(m)).length, EVENT.STATIC_BURST);
-  assert.equal(raid.choice.ids.length, 3);
+  const {draft, ids, cards} = raid.choice;
+  assert.equal(ids.length, 3);
+  assert.equal(draft.floor, 1);
+  const standard = ids.find(id => t(cards[id].tag).startsWith('Standard'));
+  assert.ok(standard, 'the seeded shrine can offer a plain one-level card');
+  for (const id of ids) assert.match(t(cards[id].tag), /^(Standard · Lv 0 → 1|Prototype · Lv 0 → 2)$/);
+  raid.pickChoice(ids.indexOf(standard));
+  assert.equal(raid.player.items[standard], 1);
+  // At matched Q and roll, this floor improves the odds without promising a Prototype.
+  const rng = new Rng(1); rng.float = () => 0.9;
+  assert.equal(grade(rng, 1, 0), 1);
+  assert.equal(grade(rng, 1, draft.floor), 3);
 });
 
 test('greed shrine: a Wanted pack with a two-affix leader; the Prototype comes when it is dead', () => {
