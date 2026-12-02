@@ -93,6 +93,9 @@ test('Voltaic and Hivebound both fire on one elite; its brood respects the exist
   e.affT = e.hiveT = 0; r.updateAffixes(e, DT, 9);
   assert.equal(r.hostileCount(), HOSTILE_CAP); assert.equal(e.hiveKids, 1);
   until(r, () => r.projectiles.some((pr) => pr.kind === 'orb'), 2);
+  const orbs = r.projectiles.filter((pr) => pr.owner === 'enemy' && pr.kind === 'orb' && pr.seek);
+  assert.equal(orbs.length, 3);
+  for (const orb of orbs) assert.equal(orb.dmg, e.dmg * 0.2);
   e.hiveT = 0; r.updateAffixes(e, DT, 9);
   assert.equal(e.hiveKids, 1);
 });
