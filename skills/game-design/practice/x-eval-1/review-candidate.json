@@ -1,0 +1,125 @@
+{
+  "tickSeconds": 0.03125,
+  "low": {
+    "cues": [
+      2,
+      4,
+      8,
+      10,
+      14,
+      16
+    ],
+    "impacts": [
+      {
+        "at": 3,
+        "shake": 0.2
+      },
+      {
+        "at": 5,
+        "shake": 0.2
+      },
+      {
+        "at": 9,
+        "shake": 0.2
+      },
+      {
+        "at": 11,
+        "shake": 0.2
+      },
+      {
+        "at": 15,
+        "shake": 0.2
+      },
+      {
+        "at": 17,
+        "shake": 0.2
+      }
+    ],
+    "hits": [
+      {
+        "at": 3,
+        "damage": 8,
+        "heavy": false,
+        "hold": 0
+      },
+      {
+        "at": 5,
+        "damage": 8,
+        "heavy": false,
+        "hold": 0
+      },
+      {
+        "at": 9,
+        "damage": 8,
+        "heavy": false,
+        "hold": 0
+      },
+      {
+        "at": 11,
+        "damage": 8,
+        "heavy": false,
+        "hold": 0
+      },
+      {
+        "at": 15,
+        "damage": 8,
+        "heavy": false,
+        "hold": 0
+      },
+      {
+        "at": 17,
+        "damage": 8,
+        "heavy": false,
+        "hold": 0
+      }
+    ],
+    "peakRings": 1,
+    "badCues": 0,
+    "signalsAfterDrain": 0
+  },
+  "high": {
+    "cues": [
+      2
+    ],
+    "impacts": [
+      {
+        "at": 3,
+        "shake": 0.2
+      }
+    ],
+    "hits": [
+      {
+        "at": 3,
+        "damage": 40,
+        "heavy": true,
+        "hold": 0.05
+      }
+    ],
+    "peakRings": 1,
+    "badCues": 0,
+    "signalsAfterDrain": 0
+  },
+  "off": {
+    "cues": [],
+    "impacts": [],
+    "hits": [],
+    "peakRings": 0,
+    "badCues": 0,
+    "signalsAfterDrain": 0
+  },
+  "sidestep": {
+    "cues": [
+      2
+    ],
+    "impacts": [
+      {
+        "at": 3,
+        "shake": 0.2
+      }
+    ],
+    "hits": [],
+    "peakRings": 1,
+    "badCues": 0,
+    "signalsAfterDrain": 0
+  }
+}

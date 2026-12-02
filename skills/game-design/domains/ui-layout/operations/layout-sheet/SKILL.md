@@ -1,0 +1,10 @@
+---
+name: layout-sheet
+description: "Arrange a command, reader or offer around its decision in Mimic Protocol design or review."
+---
+
+# Arrange a command, reader or offer around its decision
+
+[Theory](../../theory/model.md) → [rules](../../rules/checks.md) → [worked cases](cases/worked.md).
+
+On deliberate open, write the four information classes and identify the active sheet. Put peers side by side, preserve true spatial relations for a grid, and keep chronology in a vertical reader. Walk every eligible operation with fresh input and unwind Back one level. Report reachable/enabled, hidden controls visited, return focus and mode. A visible button, a focus enumeration and a hit-tested action answer different questions. Motion and first-frame access are owned by [choreography](../../../ui-choreography/rules/checks.md); story owns message eligibility.
