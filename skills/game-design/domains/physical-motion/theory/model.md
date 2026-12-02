@@ -1,0 +1,5 @@
+# Who owns the next metre?
+
+For a loose body there is a meaningful counterfactual: remove the source just after contact. Motion follows the velocity already acquired. A magnetic shard should coast briefly; a round can lose its lock without losing its bearing. A cut between storeys answers a different question: the destination is the new active map, and the intervening coordinates are not a route. A correction that keeps a body outside a wall must be immediate, even in a simulation with forces.
+
+Treat input intent, externally imposed motion, and legal position as separate owners. A player can walk against a shove while the collision solver rejects the wall-normal component of the result. Giving the input controller the shove's velocity would spend or erase the player's own movement. Giving the wall a delayed force would permit penetration. Choose the smallest owner that can express the missing history. [Rules](../rules/checks.md) · [source decisions](../../../provenance/physical-motion.md).

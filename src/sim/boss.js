@@ -1,3 +1,4 @@
+import { fallFromRest } from './drop-motion.js';
 import { soundAtRelease } from './presentation-cues.js';
 // B1 Matron of Hollows (doc 22, section 3): three phases, each adding a mechanic.
 // Shared framework: intro, notched health, poise stagger, commit rule, enrage.
@@ -28,6 +29,7 @@ export function arenaClamp(A, q, m) {
   return q;
 }
 // The swing (doc 45): seconds on the strand, the landing's reach, and how high she hangs.
+const SAC_HEIGHT = 3.6;
 export const SWING = { LEAD: 0.9, HANG: 1.3, REACH: 4.6, MIN: 9, HEIGHT: 5.4, SAC: 2.6 };
 
 // site: the floor the encounter is fought on, when it is not the works (a tower roof: its
@@ -184,7 +186,7 @@ export function swing(raid, B) {
     const q = arenaClamp(A, { x: e.x + ux * f - uz / len * side, z: e.z + uz * f + ux / len * side }, 2);
     const sac = raid.spawnEnemy('sac', q.x, q.z, { state: 'static' });
     sac.silk = 'hanger'; sac.noDrop = true; sac.token = B.token; sac.hp = sac.maxHp = 22;
-    sac.ay = raid.bodyY(sac) + 3.6;
+    sac.ay = raid.bodyY(sac) + SAC_HEIGHT;
     (B.swing.loads ||= []).push(sac);
     broodCast(raid, q.x, q.z, SWING.SAC, total, e.dmg * 0.4 * B.rage, SAC_COL, { src: sac, source: 'Falling sac', shake: 0.1, pool: BROOD.pool, venom: true, cancel: () => cancel() || sac.dead, after: () => { sac.dead = true; } });
   }
@@ -200,7 +202,9 @@ function swingTick(raid, B, dt) {
   const s = k * k * (3 - 2 * k);
   e.x = lerp(S.x0, S.x1, s); e.z = lerp(S.z0, S.z1, s);
   e.hangY = Math.sin(Math.PI * k) * SWING.HEIGHT;
-  for (const sac of S.loads || []) sac.ay = raid.bodyY(sac) + 3.6 * Math.min(1, (1 - k) * 3);
+  const fallTime = SWING.HANG / 3;
+  const height = fallFromRest(SAC_HEIGHT, S.t - S.lead - (SWING.HANG - fallTime), fallTime);
+  for (const sac of S.loads || []) sac.ay = raid.bodyY(sac) + height;
   e.untargetable = k < 1;
   e.moving = false;
   if (k >= 1) { B.swing = null; e.hangY = 0; e.strand = null; raid.emit({ t: 'ring', x: e.x, z: e.z, r: SWING.REACH, col: [1, 0.3, 0.55], k: 3 }); }

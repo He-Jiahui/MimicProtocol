@@ -11,7 +11,7 @@ const { PLAIN, ORGANIC, EMISSIVE } = MAT, { BOX, CYL, SPHERE, CONE } = SHAPE;
 
 export function drawRoster(sc, e, t, rise, fall, side, wind, flash) {
   const k = e.kind, s = e.scale || 1, col = rosterInk[k], stride = e.moving ? Math.sin(e.animT) : 0;
-  const alt = Math.max(0, (e.ay ?? sc.by) - sc.by) * Math.max(0, 1 - fall);
+  const alt = Math.max(0, (e.ay ?? sc.by) - sc.by);
   sc.begin(e.x, e.z, e.face, rise + alt, wind * -0.12 - flash * 0.08, fall * side * 1.45, 0.5 * s);
   const body = (x,y,z, w,h,d, mat, ink, sub = 0, shape = SPHERE) => sc.blob(x*s,y*s,z*s,w*s,h*s,d*s,mat,ink,mat === EMISSIVE ? 1.4 + wind*4 : flash,sub,shape);
   const rod = (x,y,z, X,Y,Z,r,mat,ink,sub = 0,shape = CYL) => sc.seg(x*s,y*s,z*s,X*s,Y*s,Z*s,r*s,mat,ink,flash,sub,shape);

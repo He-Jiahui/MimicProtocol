@@ -5,7 +5,7 @@ import { generateWorld } from '../src/sim/world.js';
 import { Raid, stepRaid } from '../src/sim/raid.js';
 import { WORKS } from '../src/sim/works.js';
 import { openNest } from '../src/sim/nest.js';
-import { swing, SWING, arenaClamp, arenaOutside, arenaSpot } from '../src/sim/boss.js';
+import { updateBoss, swing, SWING, arenaClamp, arenaOutside, arenaSpot } from '../src/sim/boss.js';
 
 const city = generateWorld(20261125), A = city.boss, DT = 1 / 60;
 const idle = { mx: 0, mz: 0, aimX: A.x, aimZ: A.z, m1: false, m2: false, dodge: false, ult: false, scan: false, interact: false, quick1: false };
@@ -86,6 +86,20 @@ test('swing: the landing is marked before she leaves the floor; she is out of re
   assert.equal(B.swing, null);
   assert.ok(Math.hypot(e.x - L.x, e.z - L.z) < 0.01 && !e.untargetable && !e.hangY && !e.strand, 'down on the mark, in reach again');
   assert.ok(B.busy > 0.3, 'and a beat before her next move');
+});
+
+test('the hanging sac releases from rest, then gains speed into its advertised landing', () => {
+  const r = fight(), B = r.boss;
+  assert.ok(swing(r, B));
+  const S = B.swing, sac = S.loads[0], floor = r.bodyY(sac), fall = SWING.HANG / 3;
+  const height = () => sac.ay - floor;
+  updateBoss(r, S.lead + SWING.HANG - fall);
+  assert.ok(Math.abs(height() - 3.6) < 1e-8, 'still at the hook at release');
+  updateBoss(r, fall / 2);
+  assert.ok(Math.abs(height() - 2.7) < 1e-8, 'first half of the fall covers one quarter of the distance');
+  updateBoss(r, fall / 2 + 1e-8);
+  assert.ok(Math.abs(height()) < 1e-8);
+  assert.equal(B.swing, null, 'no impact deadline shift');
 });
 
 test('swing: two sacs in the frenzy, and standing on the mark is paid for', () => {

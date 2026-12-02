@@ -174,8 +174,11 @@ class World {
   // The same straight walk with the operator's whole rule: no wall or closed door on the way,
   // the step rule between cells, and a one-way drop only off an authored drop cell. Returns the
   // metres dropped (0 on one level), or -1 when the way is barred. A blink is held to it.
-  walkDrop(x0, z0, x1, z1) {
+  walkDrop(x0, z0, x1, z1, blockLow = false) {
     const S = this.size, H = this.hasHeight;
+    // A shard dropped by an airborne enemy can leave the cover it spawned on.
+    // Once in the open it cannot enter another low obstacle, even on a long tick.
+    let leavingLow = blockLow && this.cell(x0, z0) === 2;
     let xi = Math.floor(x0), zi = Math.floor(z0), fell = 0;
     const xe = Math.floor(x1), ze = Math.floor(z1), dx = x1 - x0, dz = z1 - z0, sx = dx > 0 ? 1 : -1, sz = dz > 0 ? 1 : -1;
     const tdx = dx ? Math.abs(1 / dx) : Infinity, tdz = dz ? Math.abs(1 / dz) : Infinity;
@@ -183,7 +186,10 @@ class World {
     for (let guard = 0; guard < 600 && (xi !== xe || zi !== ze); guard++) {
       const a = zi * S + xi;
       if (tx < tz) { tx += tdx; xi += sx; } else { tz += tdz; zi += sz; }
-      if (xi < 0 || zi < 0 || xi >= S || zi >= S || (this.grid[zi * S + xi] & 1)) return -1;
+      if (xi < 0 || zi < 0 || xi >= S || zi >= S) return -1;
+      const cell = blockLow ? this.cell(xi, zi) : this.grid[zi * S + xi];
+      if ((cell & 1) || (blockLow && cell === 2 && !leavingLow)) return -1;
+      if (cell !== 2) leavingLow = false;
       if (!H) continue;
       const b = zi * S + xi;
       if (this.stepOK(a, b)) continue;

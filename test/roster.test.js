@@ -213,3 +213,17 @@ test('new enemy bodies emit finite meshes at their simulation height and have lo
     assert.match(zh[ENEMIES[kind].name], /\p{Script=Han}/u);
   }
 });
+
+test('Buffer contact injects momentum on the locked bearing, then brakes to rest over 2.16 m', () => {
+  const r = setup(), p = r.player, e = r.spawnEnemy('buffer', 100, 98.3);
+  e.atkAngle = Math.PI / 2;
+  r.enemyStrike(e, 1.7);
+  assert.equal(p.z, 100);
+  assert.ok(Math.abs(p.shove[0].speed - 18) < 1e-9);
+  r.movePlayer(0.12, idle, 0);
+  assert.ok(Math.abs(p.z - 101.62) < 1e-9);
+  r.movePlayer(0.4, idle, 0);
+  assert.ok(Math.abs(p.z - 102.16) < 1e-9);
+  assert.equal(p.shove, null);
+  assert.equal(p.x, 100);
+});

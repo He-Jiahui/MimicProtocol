@@ -5,6 +5,7 @@
 | When the task says… | Load the decision owner |
 |---|---|
 | Turn a complaint into a filed comparison | [diagnose-and-file](pipeline/operations/diagnose-and-file/SKILL.md) |
+| Align pulls, impacts, drops or guided rounds; decide when to retain a position write | [audit-motion](domains/physical-motion/operations/audit-motion/SKILL.md) · [site inventory](practice/x-physics-audit-1/inventory.md) |
 | Score a player or monster impact against contact | [score-impact](domains/vfx-rhythm/operations/score-impact/SKILL.md) |
 | Reveal a reward without withholding the choice | [reveal-choice](domains/ui-choreography/operations/reveal-choice/SKILL.md) |
 | Transfer input and return focus across modes | [mode-shell](domains/ui-choreography/operations/mode-shell/SKILL.md) |

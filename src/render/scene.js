@@ -28,6 +28,8 @@ import { LANTERN } from './lantern.js';
 import { nightfall } from './nightfall.js';
 import { sceneLook } from './look.js';
 import { INST_FLOATS, SHAPE, SHAPE_COUNT, MAT } from '../sim/world.js';
+import { FALL_KIT } from '../sim/height.js';
+import { fallDistance, fallFromRest } from '../sim/drop-motion.js';
 import { bodyEntry } from '../sim/gun.js';
 import { gunRaycast } from '../sim/gun-cover.js';
 import { SUB, SURF } from '../sim/emit.js';
@@ -569,7 +571,10 @@ export class Scene {
           if (e.body && this.ghosts.length < 48 && e.body.kind !== 'cyst' && e.body.kind !== 'dummy' && e.body.kind !== 'matron' && e.body.kind !== 'regent') {
             const b = e.body, civ = b.kind === 'civ';
             const fl = b.ay !== undefined ? this.gy(e.x, e.z) : b.fy ?? this.ey;
-            this.ghosts.push({ t: 0, life: b.unmasked ? 3.2 : civ ? 2.4 : b.kind === 'titan' ? 1.6 : b.ay !== undefined ? 1.2 : 0.85, side: Math.random() < 0.5 ? -1 : 1, e: { id: b.id, kind: civ ? 'walker' : b.kind, x: e.x, z: e.z, fy: fl, ay: b.ay, flier: b.ay !== undefined, mode: b.mode === 'grounded' ? 'grounded' : 'circle', face: b.face, scale: b.scale || 1, look: b.look || 0, animT: b.animT || 0, r: b.r || 0.5, state: civ ? 'civ' : 'hunt', corpseAffixes: b.unmasked ? b.affixes : null, isMimic: !civ, moving: false, hitFlash: 0, windupT: 0, windupMax: 1, shimmer: 0 } });
+            const lifespan = b.unmasked ? 3.2 : civ ? 2.4 : b.kind === 'titan' ? 1.6 : b.ay !== undefined ? 1.2 : 0.85;
+            // Keep a body killed over a deep drop visible through floor contact.
+            const landing = Math.sqrt(2 * Math.max(0, (b.ay ?? fl) - fl) / FALL_KIT.gravity);
+            this.ghosts.push({ t: 0, releaseY: b.ay, life: Math.max(lifespan, landing + 0.1), side: Math.random() < 0.5 ? -1 : 1, e: { id: b.id, kind: civ ? 'walker' : b.kind, x: e.x, z: e.z, fy: fl, ay: b.ay, flier: !!ENEMIES[b.kind]?.flier, mode: b.mode === 'grounded' ? 'grounded' : 'circle', face: b.face, scale: b.scale || 1, look: b.look || 0, animT: b.animT || 0, r: b.r || 0.5, state: civ ? 'civ' : 'hunt', corpseAffixes: b.unmasked ? b.affixes : null, isMimic: !civ, moving: false, hitFlash: 0, windupT: 0, windupMax: 1, shimmer: 0 } });
           }
           break;
         }
@@ -1242,7 +1247,8 @@ export class Scene {
           const drop = e.kind === 'drop';
           if (e.state === 'falling') {
             // A marker on the ground and the thing itself coming down the last of its fall.
-            const k = e.progress, y = (1 - k) * (1 - k) * 90 + 0.6;
+            // The canopy brakes its crate to rest. Unpowered wreckage accelerates into the same warning deadline.
+            const k = e.progress, y = drop ? 0.45 + 90 * (1 - k) ** 2 : 0.6 + fallFromRest(90, e.t, EVENT.DEBRIS_FALL);
             this.ring(x, z, drop ? EVENT.DROP_R : EVENT.DEBRIS_BLAST, col, 1.2 + Math.sin(t * 6) * 0.3, 0.94, drop ? 0.03 : 0.08);
             this.streak(x, 0, z, x, 60, z, 0.35, col, 0.4);
             if (drop) { this.box(x, y, z, 1.1, 0.9, 1.1, t, MAT.FREIGHT, [0.14, 0.2, 0.26]); this.box(x, y + 1.6, z, 2.6, 0.9, 2.6, t, P, [0.75, 0.78, 0.8], 0, FAB, CONE); }
@@ -1758,8 +1764,7 @@ export class Scene {
   // its own height over that.
   drawShrike(e, t, fall, side, col, dark, bone, O, hf, veins, sd, wind) {
     const s = 1.05 * (e.scale || 1), mode = e.mode;
-    let alt = Math.max(0, (e.ay ?? this.by) - this.by);
-    if (fall) alt *= Math.pow(Math.max(0, 1 - fall), 1.5);
+    const alt = Math.max(0, (e.ay ?? this.by) - this.by);
     const hang = mode === 'perch' && e.perch && e.perch.hang, crouch = mode === 'perch' && !hang;
     const flare = e.windupT > 0 ? smoothstep(0, 0.55, wind) : 0, diving = mode === 'dive';
     const grounded = mode === 'grounded' || (fall > 0 && alt < 0.4), climbing = mode === 'takeoff';
@@ -2394,7 +2399,10 @@ export class Scene {
       const g = this.ghosts[i];
       g.t += dt;
       if (g.t >= g.life) { this.ghosts.splice(i, 1); continue; }
-      this.by = H ? g.e.fy ?? this.gy(g.e.x, g.e.z) : 0;
+      const floor = g.e.fy;
+      // Toppling changes the pose; elapsed time under gravity changes the altitude.
+      if (g.releaseY !== undefined) g.e.ay = Math.max(floor, g.releaseY - fallDistance(g.t, FALL_KIT.gravity));
+      this.by = g.e.flier ? floor : g.e.ay ?? floor;
       this.drawEnemy(g.e, t, smoothstep(0, 1, Math.min(1, g.t / Math.min(0.55, g.life * 0.6))) * (1 + Math.max(0, g.t - g.life * 0.6) * 0.8), g.side);
     }
     const cc = CLASSES[p.classId].color;
