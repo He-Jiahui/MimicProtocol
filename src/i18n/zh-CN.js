@@ -2370,4 +2370,8 @@ export default {
   'REPLAY PROLOGUE': '重玩序章',
   'Handed to Command: Black Box · Organism Sample x2': '已交给总部：黑匣子 · 生物样本 ×2',
   'Dawn Squad: 4 alive': '黎明小队：4 人生还',
+  // Speaker tags in the dialogue box (PR-O2), visible once PR-O2 joined the prologue stack (X-INT-1).
+  'Relay · Command': '总部',
+  'to self': '自言自语',
+  'Resident': '居民',
 };
