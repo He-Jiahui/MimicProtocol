@@ -129,9 +129,10 @@
   <h3 class="sub" data-i18n="COMBAT">COMBAT</h3>
   <div id="combatOpts"></div>
   <section id="meterSheet" aria-label="Operator damage meter" hidden>
-    <label for="meterCategory">Operator meter</label>
-    <select id="meterCategory"><option value="dealt">Damage dealt</option><option value="healing">Healing done</option><option value="taken">Damage taken</option></select>
-    <p id="meterSummary"></p><small id="meterPeriod"></small>
+    <div class="meterSheetHead"><label for="meterCategory">Operator meter</label>
+    <select id="meterCategory"><option value="dealt">Damage dealt</option><option value="healing">Healing done</option><option value="taken">Damage taken</option></select></div>
+    <div class="meterSheetStats"><p id="meterSummary"></p><small id="meterPeriod"></small></div>
+    <div id="meterColumns" hidden><span>Source</span><span>Share</span><span>Amount</span><span id="meterRateUnit"></span></div>
     <ol id="meterRows" class="meterRows"></ol>
     <small>A new segment starts after 8 seconds without damage or healing.</small>
   </section>
