@@ -366,8 +366,9 @@ export function useCar(raid, it) {
 }
 
 // A single explosion chain uses the seat state at impact, even if it destroys that seat.
-export function damageCar(raid, car, amount, driverProtected = !!raid.driving) {
+export function damageCar(raid, car, amount, { driverProtected = !!raid.driving, playerSource, trigger } = {}) {
   if (!car.hp || !(amount > 0)) return;
+  if (playerSource && car !== raid.driving) raid.meter?.record(raid.time, 'dealt', playerSource, Math.min(car.hp, amount));
   car.hp = Math.max(0, car.hp - amount);
   if (car.hp) return;
   const { x, z } = car, p = raid.player, damage = BLAST_DAMAGE;
@@ -376,14 +377,16 @@ export function damageCar(raid, car, amount, driverProtected = !!raid.driving) {
   parkingChanged(raid);
   raid.emit({ t: 'explode', x, z, r: BLAST_RADIUS, col: [1, 0.44, 0.13], shake: 0.2 });
   raid.sfx('blast', x, z); raid.toast('Vehicle destroyed: explosion!', '#ff985d');
-  raid.forRadius(x, z, BLAST_RADIUS, e => raid.damageEnemy(e, damage, { carBlast: true, fx: x, fz: z }));
+  const blast = 'Vehicle explosion';
+  const cause = trigger ? `${blast} (${trigger})` : blast;
+  raid.forRadius(x, z, BLAST_RADIUS, e => raid.damageEnemy(e, damage, { carBlast: true, playerSource: playerSource && blast, fx: x, fz: z }));
   for (let i = raid.summons.length - 1; i >= 0; i--) {
     const s = raid.summons[i];
     if (Math.hypot(s.x - x, s.z - z) > BLAST_RADIUS || !raid.sameLevel(car, s, 2.5)) continue;
     if (s.post) raid.damagePost(s, damage); else raid.removeSummon(s); // temporary summons have no HP
   }
-  if (!driverProtected && Math.hypot(p.x - x, p.z - z) <= BLAST_RADIUS + p.r * 0.5 && raid.sameLevel(car, p, 2.5)) raid.damagePlayer(p.maxHp * OPERATOR_BLAST_SHARE, x, z, { area: true });
-  for (const other of raid.cars) if (other.hp && Math.hypot(other.x - x, other.z - z) <= BLAST_RADIUS) damageCar(raid, other, damage, driverProtected);
+  if (!driverProtected && Math.hypot(p.x - x, p.z - z) <= BLAST_RADIUS + p.r * 0.5 && raid.sameLevel(car, p, 2.5)) raid.damagePlayer(p.maxHp * OPERATOR_BLAST_SHARE, x, z, { area: true, source: cause });
+  for (const other of raid.cars) if (other.hp && Math.hypot(other.x - x, other.z - z) <= BLAST_RADIUS) damageCar(raid, other, damage, { driverProtected, playerSource: playerSource && blast, trigger });
 }
 
 // First stamped passenger body met by a round, clipped to both roof height and prior cover.
@@ -429,7 +432,8 @@ function shove(raid, v, e, cells) {
 }
 
 function damageRoadProp(raid, prop, hit, x, z) {
-  const w = raid.world, hp = (raid.propHp.get(prop) ?? PROP_HP) - hit;
+  const w = raid.world, before = raid.propHp.get(prop) ?? PROP_HP, hp = before - hit;
+  raid.meter?.record(raid.time, 'dealt', 'Vehicle ram', Math.min(before, hit));
   if (hp > 0) { raid.propHp.set(prop, hp); return false; }
   raid.propHp.delete(prop); w.crushedParts.push(prop.parts);
   for (const n of prop.cells) if (w.grid[n] === CRUSHABLE && w.roadProps.get(n) === prop) w.grid[n] = 0;
@@ -442,7 +446,8 @@ const ramDamage = closing => 28 * Math.min(1, closing / CAR_TOP);
 // speed). Resolve short axis steps separately so a wall only absorbs its normal component.
 function ramBody(raid, v, e, cells, closing, dx, dz) {
   const hit = v === raid.driving ? 8 + 20 * Math.min(1, closing / CAR_TOP) : ramDamage(closing);
-  raid.damageEnemy(e, hit, { ram: true, fx: v.x, fz: v.z });
+  const playerSource = v === raid.driving ? 'Vehicle ram' : undefined;
+  raid.damageEnemy(e, hit, { playerSource, ram: true, fx: v.x, fz: v.z });
   if (!e.dead && raid.humanLooking(e)) shove(raid, v, e, cells); // keep the pedestrian sidestep
   else if (!e.dead && e.speed && closing > 0) {
     const distance = 0.24 * Math.min(closing, CAR_TOP), steps = Math.ceil(distance / 0.16);
@@ -455,7 +460,7 @@ function ramBody(raid, v, e, cells, closing, dx, dz) {
     }
     raid.world.place(e);
   }
-  damageCar(raid, v, hit * 0.5);
+  damageCar(raid, v, hit * 0.5, { playerSource });
   return e.dead || !touches(e, cells, raid.world.size);
 }
 
@@ -524,12 +529,12 @@ export function drive(raid, dt, input) {
           }
         } else {
           const hit = ramDamage(closing);
-          if (other) { damageCar(raid, other, hit); cleared = !other.hp; }
+          if (other) { damageCar(raid, other, hit, { playerSource: 'Vehicle ram' }); cleared = !other.hp; }
           else {
             cleared = true;
             for (const prop of props) if (!damageRoadProp(raid, prop, hit, x, z)) cleared = false;
           }
-          damageCar(raid, v, hit * 0.5);
+          damageCar(raid, v, hit * 0.5, { playerSource: 'Vehicle ram' });
         }
       }
       if (v.autodrive && !cleared) stopAtObstacle(raid, v);
@@ -539,7 +544,7 @@ export function drive(raid, dt, input) {
     if (brushed) {
       const hit = ramDamage(Math.abs(v.speed));
       for (const prop of brushed) damageRoadProp(raid, prop, hit, x, z);
-      damageCar(raid, v, hit * 0.5);
+      damageCar(raid, v, hit * 0.5, { playerSource: 'Vehicle ram' });
       if (!v.hp) break;
     }
     stamp(raid, v, cells, OCCUPIED);

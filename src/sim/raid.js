@@ -379,7 +379,7 @@ export class Raid {
       switch (rule.action) {
         case 'fill': this.fillResource(); break;
         case 'resource': this.resourceTick(rule.value, at); break;
-        case 'healFraction': this.heal(p.maxHp * rule.value); break;
+        case 'healFraction': this.heal(p.maxHp * rule.value, rule.source); break;
         default: throw new Error(`Unknown skill trigger action: ${rule.action}`);
       }
     }
@@ -544,7 +544,7 @@ export class Raid {
     this.emit({ t: 'ring', x: e.x, z: e.z, r: 1.6, col: CLASSES[p.classId].color, life: 0.25, k: 3 });
     if (this.asp.has('rending')) {
       this.emit({ t: 'ring', x: e.x, z: e.z, r: 2.5, col: [1, 0.5, 0.3], life: 0.3, k: 3 });
-      this.forRadius(e.x, e.z, 2.5, (o) => { if (o !== e && this.isTarget(o)) this.playerHit(o, 25, 'skill', { noProc: true }); }, this.around(e));
+      this.forRadius(e.x, e.z, 2.5, (o) => { if (o !== e && this.isTarget(o)) this.playerHit(o, 25, 'skill', { source: 'Rending', noProc: true }); }, this.around(e));
     }
   }
   // Cast M2; the behavior decides whether its cost was met. `cell`: a Rifleman pressing M2 while it cools spends a cell
@@ -597,7 +597,7 @@ export class Raid {
       p.xp -= this.xpNeed(p.level);
       p.level++;
       this.recalc();
-      this.heal(p.maxHp * 0.12);
+      this.heal(p.maxHp * 0.12, 'Level up');
       this.sfx('level');
       this.emit({ t: 'levelup', x: p.x, z: p.z, level: p.level });
       // In a raid each level offers a choice of three run items.
@@ -629,28 +629,37 @@ export class Raid {
   // A tick in a venom pool (doc 64, Package 3): three separate statuses, each with its own job
   // and none multiplying another. The drain stacks up to 5 and runs 4 s; the slow (to 70%) lasts
   // 2 s; the susceptibility (+25% from fresh hits) 3 s. All start values.
-  envenom(direct = false) {
+  envenom(direct = false, origin = {}) {
     const p = this.player;
+    // The sim merges all stacks into one drain. Retain the parents of its active stacks.
+    if (!p.vDrain) p.venomParents = new Set();
+    if (p.vDrain < 5) {
+      (p.venomParents ??= new Set()).add(this.hitSource(origin) || 'Venom');
+      p.drainSource = `${[...p.venomParents].sort().join(' + ')} · Venom drain`;
+    }
     p.vDrain = Math.min(5, p.vDrain + 1); p.vDrainT = 4;
     if (direct) p.vNumbT = 3;
     p.vSlowT = 2; p.vSusT = 3;
   }
   // Harm that goes straight to health: no barrier, no reduction, no clean dodge.
-  drain(amount) {
+  drain(amount, source) {
     const p = this.player;
     if (p.dead || this.over || amount <= 0) return;
-    if (this.driving) { damageCar(this, this.driving, amount); return; }
+    if (this.driving) { damageCar(this, this.driving, amount, { trigger: source }); return; }
     if (p.invuln) return;
     if (this.noLethal) amount = Math.min(amount, Math.max(0, p.hp - 1));
     this.hits++;
+    this.meter?.record(this.time, 'taken', source, Math.min(p.hp, amount));
     p.hp -= amount;
     if (p.hp <= 0) { p.hp = 0; this.finish('dead'); }
   }
   healingFactor() { return hasCurse(this, 'brittle') ? 0.6 : 1; }
-  heal(n) {
+  heal(n, source) {
     const p = this.player;
     if (p.dead) return;
+    const before = p.hp;
     p.hp = Math.min(p.maxHp, p.hp + n * this.healingFactor());
+    this.meter?.record(this.time, 'healing', source, p.hp - before);
   }
 
   // ---- queries ----
@@ -785,6 +794,7 @@ export class Raid {
       * (p.braceUntil > this.time ? 1 - FALL_KIT.braceCut : 1) * (p.air?.reeled ? 1 - FALL_KIT.reelCut : 1);
     this.emit({ t: 'fall', m, base, share, x: p.x, z: p.z });
     if (share >= 1 && !this.noLethal) {
+      this.meter?.record(this.time, 'taken', 'Fall', p.hp);
       p.hp = 0;
       this.emit({ t: 'hurt', amount: p.maxHp, angle: 0, heavy: true });
       this.toast(message('A {m} m fall: nobody walks away from that', { m: Math.round(m) }), '#ff5a5a', 'warning');
@@ -793,6 +803,7 @@ export class Raid {
     }
     let amount = p.maxHp * share;
     if (this.noLethal) amount = Math.min(amount, Math.max(0, p.hp - 1));
+    this.meter?.record(this.time, 'taken', 'Fall', Math.min(p.hp, amount));
     p.hp -= amount;
     this.taken += amount;
     p.hurtT = 0.25;
@@ -837,7 +848,7 @@ export class Raid {
     }
     // A kill by this hit counts as a deliberate kill for the on-kill items (see killEnemy).
     this.aimedBlow = procs;
-    const dealt = this.damageEnemy(e, d, { crit, dot, nonLethal: o.nonLethal, spend: o.spend, fx: o.fx, fz: o.fz, aimed, knock: o.knock });
+    const dealt = this.damageEnemy(e, d, { playerSource: o.source || type, crit, dot, nonLethal: o.nonLethal, spend: o.spend, fx: o.fx, fz: o.fz, aimed, knock: o.knock });
     this.aimedBlow = false;
     // Hollow Heart (doc 23): a deliberate weapon kill may burst the body. Its own kills never do.
     if (e.dead && weapon && procs && this.latent.has('hollow_heart') && this.rCombat.chance(LATENTS.hollow_heart.chance)) this.hollowBurst(e);
@@ -851,7 +862,7 @@ export class Raid {
   hollowBurst(e) {
     const L = LATENTS.hollow_heart;
     this.emit({ t: 'explode', x: e.x, z: e.z, r: L.radius, col: [1, 0.35, 0.5], shake: 0.2 });
-    this.forRadius(e.x, e.z, L.radius, (o) => { if (o !== e && this.isTarget(o)) this.playerHit(o, L.damage, 'skill', { noProc: true }); }, this.around(e));
+    this.forRadius(e.x, e.z, L.radius, (o) => { if (o !== e && this.isTarget(o)) this.playerHit(o, L.damage, 'skill', { source: 'Hollow Heart', noProc: true }); }, this.around(e));
     this.noise(e.x, e.z, L.noise);   // the drawback: it is heard a long way off
   }
   // Raid items that answer a deliberate hit (doc 64, Package 4; doc 59). Each judges the aimed
@@ -864,7 +875,7 @@ export class Raid {
     return true;
   }
   // A chain from `from` to the nearest other revealed hostile with a clear line; `hops` links.
-  arc(from, range, damage, hops, col) {
+  arc(from, range, damage, hops, col, source) {
     const done = new Set([from.id]);
     let at = from;
     for (let h = 0; h < hops; h++) {
@@ -872,7 +883,7 @@ export class Raid {
       if (!next) break;
       done.add(next.id);
       this.emit({ t: 'beam', cast: 'chain', x: at.x, y: this.aimHeightOf(at), z: at.z, x2: next.x, y2: this.aimHeightOf(next), z2: next.z, col, life: 0.18, w: 0.14, k: 6 });
-      this.playerHit(next, damage, 'skill', { noProc: true, fx: at.x, fz: at.z });
+      this.playerHit(next, damage, 'skill', { source, noProc: true, fx: at.x, fz: at.z });
       at = next;
     }
     if (at !== from) this.sfx('sentry', from.x, from.z);
@@ -881,9 +892,9 @@ export class Raid {
     const p = this.player, n = (id) => p.items[id] || 0;
     p.aimedT = this.time; // primes the tools that work for a while after a deliberate hit
     // Static Coil: 8% (more with stacks) to arc to one other revealed hostile within 9 m, for 20.
-    if (n('static_coil') && this.itemReady('static_coil', 0.25) && this.rCombat.chance(stackChance(0.08, n('static_coil')))) this.arc(e, 9, 20, 1, [0.6, 0.9, 1]);
+    if (n('static_coil') && this.itemReady('static_coil', 0.25) && this.rCombat.chance(stackChance(0.08, n('static_coil')))) this.arc(e, 9, 20, 1, [0.6, 0.9, 1], 'Static Coil');
     // Arc Lead: every attack arcs on within 6 m for 12; each find adds a hop, up to three.
-    if (n('arc_lead') && this.itemReady('arc_lead', 0.6)) this.arc(e, 6, 12, Math.min(3, n('arc_lead')), [0.75, 0.8, 1]);
+    if (n('arc_lead') && this.itemReady('arc_lead', 0.6)) this.arc(e, 6, 12, Math.min(3, n('arc_lead')), [0.75, 0.8, 1], 'Arc Lead');
     // Anticoagulant: the wound bleeds 8 a second for 4 s; more finds lengthen it with less each time.
     // Striking again renews the one wound; it never opens a second or repays elapsed ticks.
     if (n('anticoagulant') && this.itemReady('anticoagulant', 0.25)) {
@@ -894,7 +905,7 @@ export class Raid {
     if (n('thermite') && this.itemReady('thermite', 1.5)) {
       this.addArea({
         kind: 'fire', x: e.x, z: e.z, r: 1.6, life: 2.5 * (1 + stackStat(0.3, n('thermite') - 1)), col: [1, 0.55, 0.15],
-        onTick: (o) => this.playerHit(o, 12 * 0.25, 'dot'),
+        onTick: (o) => this.playerHit(o, 12 * 0.25, 'dot', { source: 'Thermite Tips' }),
       });
     }
   }
@@ -925,6 +936,7 @@ export class Raid {
       const absorbed = Math.min(e.plate, amount * 0.5);
       e.plate -= absorbed; amount -= absorbed;
       if (absorbed && !e.plate) e.plateT = 8;
+      if (o.playerSource) this.meter?.record(this.time, 'dealt', o.playerSource, Math.min(e.hp, amount));
       e.hp = Math.max(0, e.hp - amount);
       if (e.hp > 0) return amount;
       e.state = 'unmasked'; e.wasDisguised = true; e.scale = 1.25; e.r = ENEMIES[e.kind].r * 1.2;
@@ -942,12 +954,14 @@ export class Raid {
       e.wounded = true;
       e.coverMax ??= LURK.body; e.cover ??= e.coverMax;
       if (o.nonLethal) amount = Math.min(amount, Math.max(0, e.cover - 1));
+      if (o.playerSource) this.meter?.record(this.time, 'dealt', o.playerSource, Math.min(e.cover, amount));
       e.cover = Math.max(0, e.cover - amount);
       if (e.soldier) { e.escortUntil = 0; e.escortDone = true; }
       if (e.cover > 0) { breakAway(this, e); return amount; }
       this.reveal(e, true);
       return amount;
     }
+    if (o.playerSource) this.meter?.record(this.time, 'dealt', o.playerSource, Math.min(e.hp, amount));
     e.hp -= amount;
     if (e.soldier) { e.escortUntil = 0; e.escortDone = true; e.target = null; }
     if (!e.patient) { e.state = 'flee'; e.fleeT = 6; }   // a patient stays with the escort
@@ -985,6 +999,7 @@ export class Raid {
     }
     if (o.nonLethal) amount = Math.min(amount, Math.max(0, e.hp - 1));
     if (amount <= 0) return 0;
+    if (o.playerSource) this.meter?.record(this.time, 'dealt', o.playerSource, Math.min(e.hp, amount));
     e.hp -= amount;
     e.hitFlash = 0.12;
     this.emit({ t: 'dmg', x: e.x, z: e.z, h: ENEMIES[e.kind].boss ? 4.5 : e.ay !== undefined ? e.ay - this.world.floorAt(e.x, e.z) + 1.2 * (e.scale || 1) : 2 * (e.scale || 1), amount, crit: !!o.crit, dot: !!o.dot, guard: guard > 0 });
@@ -1071,7 +1086,7 @@ export class Raid {
     const frag = aimedKill ? p.items.frag_rounds || 0 : 0;
     if (frag && this.rCombat.chance(stackChance(0.2, frag))) {
       this.emit({ t: 'explode', x: e.x, z: e.z, r: 3, col: [1, 0.7, 0.3], shake: 0.05 });
-      this.forRadius(e.x, e.z, 3, (o) => { if (o !== e && this.isTarget(o)) this.playerHit(o, 40, 'skill', { noProc: true }); }, this.around(e));
+      this.forRadius(e.x, e.z, 3, (o) => { if (o !== e && this.isTarget(o)) this.playerHit(o, 40, 'skill', { source: 'Frag Rounds', noProc: true }); }, this.around(e));
     }
     if (e.credits) { const c = this.addCredits(e.credits); this.emit({ t: 'credits', x: e.x, z: e.z, amount: c }); }
     const zone = this.world.zoneAt(e.x, e.z);
@@ -1088,7 +1103,7 @@ export class Raid {
       if (e.radio) { this.stow({ uid: `radio${e.id}`, kind: 'loot', name: 'Dispatch Radio', value: Math.round(140 * (1 + 0.1 * zone)) }, e.x, e.z); this.toast('Dispatch Radio recovered', '#ffd76a', 'loot'); }
       if (this.rLoot.chance(0.5)) this.dropPickup('sample', e.x - 0.8, e.z);
       // Blazing: fire burst on death, telegraphed.
-      if (e.elite.includes('blazing')) this.enemyBlast(e.x, e.z, 4.2, this.warn(0.7), e.dmg * 1.2, AFFIXES.blazing.color);
+      if (e.elite.includes('blazing')) this.enemyBlast(e.x, e.z, 4.2, this.warn(0.7), e.dmg * 1.2, AFFIXES.blazing.color, { src: e, source: 'Blazing death burst' });
     } else if (e.kind === 'titan') {
       this.toast('Titan salvage: three stars. Collecting it adds 75s of Backtrace.', '#ffd76a', 'elite');
       this.dropPickup('item', e.x, e.z, { id: rollRunItem(this.rLoot, this.quality(zone), 3), prize: 'titan:' + e.id });
@@ -1111,7 +1126,7 @@ export class Raid {
     if (hc && this.rCombat.chance(stackChance(0.06, hc))) this.addSummon('drone', p.x, p.z, 10);
     const mh = aimedKill ? p.items.mimic_heart || 0 : 0;
     if (mh) {
-      this.heal(p.maxHp * 0.01 * mh);
+      this.heal(p.maxHp * 0.01 * mh, 'Mimic Heart');
       if (p.heart < 0.1) { p.heart = Math.min(0.1, p.heart + 0.005 * mh); this.recalc(); }
     }
     this.fireSkillEvent('kill', e);
@@ -1126,10 +1141,14 @@ export class Raid {
     return this.driving ? hullDistance(this.driving, x, z) : dist(x, z, p.x, p.z) - p.r * radiusShare;
   }
 
+  hitSource({ src, source }) {
+    return src ? `${ENEMIES[src.kind]?.name || src.kind} · ${source || 'Strike'}` : source;
+  }
+
   damagePlayer(amount, sx, sz, o = {}) {
     const p = this.player;
     if (p.dead || this.over) return false;
-    if (this.driving) { damageCar(this, this.driving, amount); return false; } // no operator on-hit effects
+    if (this.driving) { damageCar(this, this.driving, amount, { trigger: this.hitSource(o) }); return false; } // no operator on-hit effects
     if (p.invuln) return false;
     if (p.iframes > 0 && !o.unavoidable) {
       // A clean dodge: the roll took a telegraphed strike or a projectile. It gives back 40% of
@@ -1157,6 +1176,7 @@ export class Raid {
     }
     if (p.barrier > 0) { const ab = Math.min(p.barrier, amount); p.barrier -= ab; amount -= ab; }
     if (this.noLethal) amount = Math.min(amount, Math.max(0, p.hp - 1));
+    this.meter?.record(this.time, 'taken', this.hitSource(o), Math.min(p.hp, amount));
     p.hp -= amount;
     this.taken += amount;
     p.hurtT = 0.25;
@@ -1179,8 +1199,8 @@ export class Raid {
       // A blast on one level does not reach a terrace above it or a quay below.
       if (inside && this.world.hasHeight) inside = Math.abs(this.world.floorAt(x, z) - this.bodyY(p)) <= 2;
       this.hitPosts(x,z,r,dmg,gun => !o.half || Math.abs(angleDiff(o.angle,Math.atan2(gun.z-z,gun.x-x))) <= o.half);
-      if (inside) { const hit = this.damagePlayer(dmg, x, z); if (hit && o.onHit) o.onHit(); }
-      if (o.pool) this.addArea({ kind: 'pool', x, z, r: r * 0.8, life: o.pool, encounter: o.encounter, col: [0.5, 1, 0.2], owner: 'enemy', dps: dmg * 0.25, venom: !!o.venom });
+      if (inside) { const hit = this.damagePlayer(dmg, x, z, o); if (hit && o.onHit) o.onHit(o); }
+      if (o.pool) this.addArea({ kind: 'pool', x, z, r: r * 0.8, life: o.pool, encounter: o.encounter, col: [0.5, 1, 0.2], owner: 'enemy', src: o.src, source: o.source ? `${o.source} pool` : 'Pool', dps: dmg * 0.25, venom: !!o.venom });
       if (o.after) o.after();
     };
     return a;
@@ -1665,7 +1685,7 @@ export class Raid {
     if (p.moving) p.animT += dt * 11;
     // Regen, barrier, medkit. Hardlight regrows to its cap; granted barrier runs out on its own
     // timer, so having no Hardlight must not wipe it.
-    if (p.regen > 0) this.heal(p.regen * dt);
+    if (p.regen > 0) this.heal(p.regen * dt, 'Gear regeneration');
     if (p.barrierMax > 0) {
       p.barrierT -= dt;
       if (p.barrierT <= 0 && p.barrier < p.barrierMax) p.barrier = Math.min(p.barrierMax, p.barrier + p.barrierMax * dt * 0.5);
@@ -1673,7 +1693,7 @@ export class Raid {
     if (p.shieldT > 0 && (p.shieldT -= dt) <= 0) { p.shieldT = 0; p.shield = 0; }
     // The Matron's venom: the drain ticks on its own and is never raised by the susceptibility.
     if (p.vDrainT > 0) {
-      this.drain(p.vDrain * VENOM_DRAIN * dt);
+      this.drain(p.vDrain * VENOM_DRAIN * dt, p.drainSource || 'Venom drain');
       if ((p.vDrainT -= dt) <= 0) { p.vDrainT = 0; p.vDrain = 0; }
     }
     if (p.vSlowT > 0) p.vSlowT = Math.max(0, p.vSlowT - dt);
@@ -1681,7 +1701,7 @@ export class Raid {
     if (p.medT > 0) {
       const step = Math.min(dt, p.medT);
       p.medT -= step;
-      this.heal(p.medRate * step);
+      this.heal(p.medRate * step, p.medSource);
     }
     if (input.quick1) this.useMedkit();
     if (!this.driving && input.scan && !this.scanHeld) this.doScan();
@@ -2167,7 +2187,7 @@ export class Raid {
       e.animT += dt * 30; e.moving = true;
       L.t -= dt;
       const body = !L.hit && this.contactBody(e, 0.35);
-      if (body) { L.hit = true; this.strikeContact(e, body, e.dmg); }
+      if (body) { L.hit = true; this.strikeContact(e, body, e.dmg, 'Pounce'); }
       if (L.t <= 0) e.leap = null;
       return;
     }
@@ -2203,10 +2223,10 @@ export class Raid {
     return victim;
   }
 
-  strikeContact(e, target, amount) {
+  strikeContact(e, target, amount, source) {
     if (target.post) { this.damagePost(target, amount); return false; }
     if (target.soldier) { if (!target.isMimic) this.hurtSoldier(target, amount); return false; }
-    if (this.damagePlayer(amount, e.x, e.z)) { this.leech(e, amount); return true; }
+    if (this.damagePlayer(amount, e.x, e.z, { src: e, source })) { this.leech(e, amount); return true; }
     return false;
   }
 
@@ -2224,7 +2244,7 @@ export class Raid {
       case 'buffer': case 'slabback': case 'walker':
         this.emit({ t: 'slash', x: e.x, z: e.z, r: 2.2 * e.scale, half: 0.8, angle: e.face, col: [1, 0.2, 0.5] });
         if (d < 2.5 * e.scale + p.r && Math.abs(angleDiff(e.atkAngle ?? e.face, Math.atan2(p.z - e.z, p.x - e.x))) < 0.8) {
-          const landed = this.strikeContact(e, p, e.dmg);
+          const landed = this.strikeContact(e, p, e.dmg, 'Slash');
           if (landed && e.kind === 'buffer' && e.decoyT === undefined) p.shove = { vx: Math.cos(e.atkAngle) * 9, vz: Math.sin(e.atkAngle) * 9, t: 0.24 };
         }
         break;
@@ -2235,12 +2255,12 @@ export class Raid {
         const front = t => Math.abs(angleDiff(e.atkAngle, Math.atan2(t.z-e.z,t.x-e.x))) < 0.9;
         this.hitPosts(e.x,e.z,r,e.dmg,front);
         const op = this.player;
-        if (this.targetClearance(e.x, e.z, 1) < r && this.sameLevel(e,op) && front(op)) this.strikeContact(e,op,e.dmg);
+        if (this.targetClearance(e.x, e.z, 1) < r && this.sameLevel(e,op) && front(op)) this.strikeContact(e, op, e.dmg, 'Slam');
         break;
       }
       case 'spitter': {
         const a = Math.atan2(p.z - e.z, p.x - e.x), y = this.world.hasHeight ? this.bodyY(e) + 1.4 : 1.4;
-        this.projectiles.push({ id: this.nextId++, kind: 'spit', owner: 'enemy', x: e.x, z: e.z, y, vy: this.aimVy(y, e.x, e.z, this.bodyY(p) + 1.4, p.x, p.z, 11), vx: Math.cos(a) * 11, vz: Math.sin(a) * 11, life: 1.9, dmg: e.dmg, r: 0.4, col: [0.5, 1, 0.2], size: 1.0, pool: true, src: e });
+        this.projectiles.push({ id: this.nextId++, kind: 'spit', owner: 'enemy', x: e.x, z: e.z, y, vy: this.aimVy(y, e.x, e.z, this.bodyY(p) + 1.4, p.x, p.z, 11), vx: Math.cos(a) * 11, vz: Math.sin(a) * 11, life: 1.9, dmg: e.dmg, r: 0.4, col: [0.5, 1, 0.2], size: 1.0, pool: true, src: e, source: 'Spit' });
         e.mode = 'relocate'; e.modeT = this.rAi.range(1.6, 2.6); if (this.rAi.chance(0.5)) e.orbit *= -1;
         this.sfx('spit', e.x, e.z);
         break;
@@ -2256,7 +2276,7 @@ export class Raid {
         this.emit({ t: 'explode', x: e.x, z: e.z, r: 3.5, col: [1, 0.5, 0.1], shake: 0.35 });
         this.sfx('blast', e.x, e.z);
         this.hitPosts(e.x,e.z,3.5,e.dmg);
-        if (this.targetClearance(e.x, e.z, 1) < 3.5 && this.sameLevel(e,this.player)) this.damagePlayer(e.dmg, e.x, e.z);
+        if (this.targetClearance(e.x, e.z, 1) < 3.5 && this.sameLevel(e,this.player)) this.damagePlayer(e.dmg, e.x, e.z, { src: e, source: 'Suicide burst' });
         e.noDrop = true;
         this.killEnemy(e);
         break;
@@ -2271,7 +2291,7 @@ export class Raid {
     if (e.plateT > 0 && (e.plateT -= dt) <= 0) e.plate = e.maxHp * 0.2;
     if (e.elite.includes('blazing')) {
       e.trailT -= dt;
-      if (e.trailT <= 0 && e.moving !== undefined && !this.aloft(e)) { e.trailT = 0.45; this.addArea({ kind: 'fire', x: e.x, z: e.z, r: 1.3, life: 2.4, col: AFFIXES.blazing.color, owner: 'enemy', dps: e.dmg * 0.55 }); }
+      if (e.trailT <= 0 && e.moving !== undefined && !this.aloft(e)) { e.trailT = 0.45; this.addArea({ kind: 'fire', x: e.x, z: e.z, r: 1.3, life: 2.4, col: AFFIXES.blazing.color, owner: 'enemy', src: e, source: 'Blazing trail', dps: e.dmg * 0.55 }); }
     }
     e.affT -= dt;
     if (e.affT <= 0 && e.elite.includes('voltaic') && d < 26) {
@@ -2283,7 +2303,7 @@ export class Raid {
         if (e.dead || (this.mode === 'raid' && this.world.zoneAt(p.x, p.z) === 0)) return;
         for (let k = -1; k <= 1; k++) {
           const a = Math.atan2(p.z - e.z, p.x - e.x) + k * 0.7;
-          this.projectiles.push({ id: this.nextId++, kind: 'orb', owner: 'enemy', x: e.x, z: e.z, y: e.ay !== undefined ? e.ay + 0.6 : this.world.hasHeight ? this.bodyY(e) + 1.5 : 1.5, vx: Math.cos(a) * 7.5, vz: Math.sin(a) * 7.5, life: 5, dmg: e.dmg * 0.8, r: 0.45, col: AFFIXES.voltaic.color, size: 0.9, seek: 2.6 });
+          this.projectiles.push({ id: this.nextId++, kind: 'orb', src: e, source: 'Voltaic orb', owner: 'enemy', x: e.x, z: e.z, y: e.ay !== undefined ? e.ay + 0.6 : this.world.hasHeight ? this.bodyY(e) + 1.5 : 1.5, vx: Math.cos(a) * 7.5, vz: Math.sin(a) * 7.5, life: 5, dmg: e.dmg * 0.8, r: 0.45, col: AFFIXES.voltaic.color, size: 0.9, seek: 2.6 });
         }
       });
       e.affT = 6;
@@ -2323,7 +2343,7 @@ export class Raid {
     }
     const pr = {
       id: this.nextId++, kind: o.kind || 'bullet', owner: 'player', x, z, y, vx: dx * h, vz: dz * h, vy: f.k * h, k: f.k, life: (o.range || 45) / sp,
-      dmg: o.dmg, type: o.type || 'ballistic', r: o.r || 0.25, col: o.col || [1, 0.85, 0.55], size: o.size || 0.5, pierce: (o.pierce || 0) + (o.kind ? 0 : this.player.pierce + 1), onHit: o.onHit || null, hitIds: null,
+      source: o.source, dmg: o.dmg, type: o.type || 'ballistic', r: o.r || 0.25, col: o.col || [1, 0.85, 0.55], size: o.size || 0.5, pierce: (o.pierce || 0) + (o.kind ? 0 : this.player.pierce + 1), onHit: o.onHit || null, hitIds: null,
       m2: !!o.m2, aimed: o.aimed ?? true, // a deliberate aimed round unless the caller fires automatically
     };
     if (f.hold !== undefined) pr.hold = f.hold;
@@ -2416,12 +2436,12 @@ export class Raid {
               if (human && !pr.aimed) continue;
               // onHit learns whether the body was a valid target before this hit could reveal it.
               const valid = this.isTarget(e);
-              this.playerHit(e, pr.dmg, pr.type, { fx: pr.x - pr.vx * 0.05, fz: pr.z - pr.vz * 0.05, aimed: pr.aimed, m2: pr.m2 });
+              this.playerHit(e, pr.dmg, pr.type, { source: pr.source, fx: pr.x - pr.vx * 0.05, fz: pr.z - pr.vz * 0.05, aimed: pr.aimed, m2: pr.m2 });
               if (pr.onHit) pr.onHit(e, valid);
               if (pr.pierce > 0 && !human) { pr.pierce--; (pr.hitIds || (pr.hitIds = new Set())).add(e.id); } else { dead = true; break; }
             }
           }
-          if (vehicle && !dead) { damageCar(this, vehicle.car, pr.dmg); dead = true; this.emit({ t: 'wallhit', x: ex, z: ez, y: ey }); }
+          if (vehicle && !dead) { damageCar(this, vehicle.car, pr.dmg, { playerSource: pr.source || pr.type }); dead = true; this.emit({ t: 'wallhit', x: ex, z: ez, y: ey }); }
         } else if (!p.dead) {
           const sx = ex - pr.x, sz = ez - pr.z, sl2 = sx * sx + sz * sz || 1e-6;
           let target = null, first = Infinity;
@@ -2432,12 +2452,12 @@ export class Raid {
           if (!this.driving) check(p);
           for (const gun of this.summons) if (gun.post) check(gun);
           if (target?.post) { this.damagePost(target,pr.dmg); dead=true; }
-          else if (target && this.damagePlayer(pr.dmg, pr.x, pr.z)) {
+          else if (target && this.damagePlayer(pr.dmg, pr.x, pr.z, pr)) {
             dead = true;
             if (pr.slow) { p.slowT = Math.max(p.slowT, pr.slow); this.leech(pr.src, pr.dmg); }
           }
-          if (vehicle && !dead) { damageCar(this, vehicle.car, pr.dmg); dead = true; this.emit({ t: 'wallhit', x: ex, z: ez, y: ey }); }
-          if (dead && pr.pool) this.addArea({ kind: 'pool', x: target?.x ?? ex, z: target?.z ?? ez, r: 2.1, life: 4, col: [0.5, 1, 0.2], owner: 'enemy', dps: pr.dmg * 0.45 });
+          if (vehicle && !dead) { damageCar(this, vehicle.car, pr.dmg, { trigger: this.hitSource(pr) }); dead = true; this.emit({ t: 'wallhit', x: ex, z: ez, y: ey }); }
+          if (dead && pr.pool) this.addArea({ kind: 'pool', x: target?.x ?? ex, z: target?.z ?? ez, r: 2.1, life: 4, col: [0.5, 1, 0.2], owner: 'enemy', src: pr.src, source: 'Spit pool', dps: pr.dmg * 0.45 });
         }
         pr.x = ex; pr.z = ez;
         if (vert) pr.y = ey;
@@ -2448,7 +2468,7 @@ export class Raid {
         }
         if (!dead && pr.life <= 0) {
           dead = true;
-          if (pr.pool) this.addArea({ kind: 'pool', x: pr.x, z: pr.z, r: 2.1, life: 4, col: [0.5, 1, 0.2], owner: 'enemy', dps: pr.dmg * 0.45 });
+          if (pr.pool) this.addArea({ kind: 'pool', x: pr.x, z: pr.z, r: 2.1, life: 4, col: [0.5, 1, 0.2], owner: 'enemy', src: pr.src, source: 'Spit pool', dps: pr.dmg * 0.45 });
         }
       }
       if (dead) list.splice(i, 1);
@@ -2473,7 +2493,7 @@ export class Raid {
             this.hitPosts(a.x,a.z,a.r,a.dps*0.25);
             if (!p.dead && this.targetClearance(a.x, a.z) < a.r && (a.fy === undefined || Math.abs(a.fy - this.bodyY(p)) <= 1.5)) {
               const exposed = !this.driving;
-              if (this.damagePlayer(a.dps * 0.25, a.x, a.z, { area: true }) && a.venom) this.envenom();
+              if (this.damagePlayer(a.dps * 0.25, a.x, a.z, { area: true, src: a.src, source: a.source }) && a.venom) this.envenom(false, a);
               if (exposed && a.slow) p.slowT = 0.5;
             }
           } else if (a.onTick) {
@@ -2529,7 +2549,7 @@ export class Raid {
     for (const { e, line, a, entry } of hits) {
       this.emit({ t: 'tracer', x: s.x, y, z: s.z, x2: s.x + Math.cos(a) * entry, y2: line.y + line.vy * line.end, z2: s.z + Math.sin(a) * entry, target: e.id, col, life: 0.06, w: 0.05, k: 4 });
       const marked = e.st.markT > 0, base = k.damage * (marked ? k.markMul : 1) * s.pow;
-      const hit = { m2: true, spend: marked ? 'mark' : null, fx: s.x, fz: s.z };
+      const hit = { source: 'Deploy Sentry', m2: true, spend: marked ? 'mark' : null, fx: s.x, fz: s.z };
       this.castCrits = echo;
       this.playerHit(e, base, 'summon', hit);
       this.castCrits = null;
@@ -2565,7 +2585,7 @@ export class Raid {
       }
       if (s.cd > 0) continue;
       if (s.kind === 'healer') {
-        s.cd = 0.5; this.heal(p.maxHp * 0.01);
+        s.cd = 0.5; this.heal(p.maxHp * 0.01, 'Healing drone');
         continue;
       }
       if (s.kind === 'sentry') { this.sentrySweep(s); continue; }
@@ -2594,7 +2614,7 @@ export class Raid {
       this.emit({ t: 'tracer', x: s.x, y, z: s.z, x2: s.x + vx * contact, y2: y + vy * contact, z2: s.z + vz * contact, target: tgt.id, col, life: 0.06, w: 0.05, k: 4 });
       this.sfx('sentry', s.x, s.z);
       const marked = priority === 1, base = s.shot.damage * (marked ? s.shot.markMul : 1) * s.pow;
-      const hit = { m2: s.kind === 'sentry', spend: marked ? 'mark' : null, fx:s.x, fz:s.z };
+      const hit = { source: 'Hive Core drone', m2: s.kind === 'sentry', spend: marked ? 'mark' : null, fx:s.x, fz:s.z };
       const echo = s.echoShot ? new Map() : null;
       this.castCrits = echo;
       this.playerHit(tgt, base, 'summon', hit);
@@ -2648,9 +2668,9 @@ export class Raid {
       if (e.dead) continue;
       const st = e.st;
       // Venom is non-lethal; plague (Wither) and an item's bleed can kill. Ticks start nothing.
-      if (st.venom > 0) this.playerHit(e, st.venom * VENOM_DPS * 0.25, 'dot', { nonLethal: true });
-      if (st.plagueT > 0 && !e.dead) this.playerHit(e, st.plagueDps * 0.25, 'dot', { skill: true });
-      if (st.bleedT > 0 && !e.dead) this.playerHit(e, st.bleedDps * 0.25, 'dot');
+      if (st.venom > 0) this.playerHit(e, st.venom * VENOM_DPS * 0.25, 'dot', { source: 'Venom', nonLethal: true });
+      if (st.plagueT > 0 && !e.dead) this.playerHit(e, st.plagueDps * 0.25, 'dot', { source: 'Plague Burst', skill: true });
+      if (st.bleedT > 0 && !e.dead) this.playerHit(e, st.bleedDps * 0.25, 'dot', { source: 'Anticoagulant bleed' });
     }
   }
 
@@ -2836,6 +2856,7 @@ export class Raid {
     const kit = nextMedkit(p.pockets);
     if (!kit) return false;
     p.medT = medSeconds(kit, this.asp.has('quickdraw'));
+    p.medSource = medSpec(kit).name;
     p.medRate = p.maxHp * medSpec(kit).heal / p.medT;
     p.pockets[p.pockets.indexOf(kit)] = null;
     this.reweigh(true);
@@ -3063,7 +3084,7 @@ export class Raid {
     switch (it.type) {
       case 'car': useCar(this, it); break;
       case 'strike':
-        this.playerHit(it.st, this.skillBuild.slots.m1.params.damage, 'melee', { aimed: true });
+        this.playerHit(it.st, this.skillBuild.slots.m1.params.damage, 'melee', { source: 'Melee strike', aimed: true });
         this.emit({ t: 'slash', x: p.x, z: p.z, angle: p.face, r: 1.6, half: 0.4, col: [1, 0.8, 0.3] });
         this.sfx('thump', p.x, p.z); break;
       case 'container': this.openContainer(it.c, it.st); break;
@@ -3083,7 +3104,9 @@ export class Raid {
       case 'shrine': {
         // Blood Shrine: 25% of current health for an Enhanced-or-better item, plus a small burst.
         it.st.used = true;
+        const before = p.hp;
         p.hp = Math.max(1, p.hp * 0.75);
+        this.meter?.record(this.time, 'taken', 'Blood Shrine', before - p.hp);
         this.emit({ t: 'hurt', amount: 5, angle: 0 });
         this.giveItem(rollRunItem(rl, this.quality(it.poi.zone), 1));
         this.spawnWave(3, { near: it.poi, rmin: 10, rmax: 18 });

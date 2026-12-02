@@ -69,15 +69,14 @@ export function rangeCardHTML(session) {
 }
 
 // Where the minimap would be: the target group, one plate per target (fill = health, ✕ = down),
-// and the damage dealt to this group, so the class's feel can be judged.
-export function rangeTargetsHTML(session, meter = { total: 0, rate: 0 }) {
+// independent of the optional operator meter.
+export function rangeTargetsHTML(session) {
   const list = session?.targets || [];
   const alive = list.filter((e) => !e.dead).length;
   const plates = list.map((e) => e.dead ? '<i class="down" aria-hidden="true">✕</i>'
     : `<i style="--hp:${Math.round(100 * Math.max(0, e.hp) / Math.max(1, e.maxHp))}%" aria-hidden="true"></i>`).join('');
   return `<div class="frameTitle">${upper('Targets')}<span>${t(K.rangeStanding, { alive, total: list.length })}</span></div><div class="plates">${plates}</div>
-    <div class="rt">${t(session?.setup.refresh === 'auto' ? 'Refresh on clear' : 'Manual refresh')}</div>
-    <div class="rt mono">${t(K.rangeDamage, { total: Math.round(meter.total), rate: Math.round(meter.rate) })}</div>`;
+    <div class="rt">${t(session?.setup.refresh === 'auto' ? 'Refresh on clear' : 'Manual refresh')}</div>`;
 }
 // The bar of range controls: retry the same setup, or change it. Leaving lives on the pause sheet.
 export function rangeBarHTML(touch = false) {

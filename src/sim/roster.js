@@ -41,14 +41,14 @@ export function rosterStrike(raid, e) {
     if (via) spark(raid, e, via, 0.22, 0.16, 'chain');
     spark(raid, from, target, 0.22, 0.16, 'chain');
     raid.sfx('rail', from.x, from.z);
-    if (dist(p.x, p.z, target.x, target.z) < ARC_RADIUS + p.r * 0.5 && raid.sameLevel(target, p) && raid.damagePlayer(e.dmg, from.x, from.z)) raid.leech(e, e.dmg);
+    if (dist(p.x, p.z, target.x, target.z) < ARC_RADIUS + p.r * 0.5 && raid.sameLevel(target, p) && raid.damagePlayer(e.dmg, from.x, from.z, { src: e, source: 'Chain arc' })) raid.leech(e, e.dmg);
     return;
   }
   if (e.kind === 'rimepump') {
     if (e.decoyT !== undefined) return;
     const y = raid.bodyY(e) + 1.3, a = e.atkAngle;
     raid.projectiles.push({ id: raid.nextId++, kind: 'spit', owner: 'enemy', x: e.x, z: e.z, y,
-      vx: Math.cos(a) * 10, vz: Math.sin(a) * 10, vy: e.aimVy, life: 1.7, r: 0.35, size: 0.8, dmg: e.dmg, slow: 1.2, src: e, col: RIME });
+      vx: Math.cos(a) * 10, vz: Math.sin(a) * 10, vy: e.aimVy, life: 1.7, r: 0.35, size: 0.8, dmg: e.dmg, slow: 1.2, source: 'Rime shot', src: e, col: RIME });
     raid.sfx('spit', e.x, e.z);
     return;
   }
@@ -81,11 +81,11 @@ export function flightPass(raid, e, dt, d) {
         raid.projectiles.push({ id: raid.nextId++, owner: 'enemy', kind: 'lob', cast: 'bladder', x: e.x, z: e.z, y: e.ay,
           x0: e.x, z0: e.z, x1: m.x, z1: m.z, ya: e.ay, yb: m.fy + 0.1, T: DROP_TIME, life: DROP_TIME, h: 0.5,
           size: 0.85, col: AMBER, vx: 0, vz: 0, onLand() {} });
-        raid.enemyBlast(m.x, m.z, DROP_RADIUS, DROP_TIME, e.dmg, AMBER, { onHit: () => raid.leech(e, e.dmg) });
+        raid.enemyBlast(m.x, m.z, DROP_RADIUS, DROP_TIME, e.dmg, AMBER, { src: e, source: 'Dropped sac', onHit: () => raid.leech(e, e.dmg) });
         raid.sfx('thump', e.x, e.z);
       } else {
         raid.emit({ t: 'ring', cast: 'drag', fy: m.fy, x: m.x, z: m.z, r: base.range, col: RIME, life: 0.35, k: 3 });
-        if (dist(m.x, m.z, p.x, p.z) <= base.range + p.r * 0.5 && raid.sameLevel(m, p) && raid.damagePlayer(e.dmg, e.x, e.z)) {
+        if (dist(m.x, m.z, p.x, p.z) <= base.range + p.r * 0.5 && raid.sameLevel(m, p) && raid.damagePlayer(e.dmg, e.x, e.z, { src: e, source: 'Drag field' })) {
           p.sapT = Math.max(p.sapT || 0, 1.4); raid.leech(e, e.dmg);
         }
       }

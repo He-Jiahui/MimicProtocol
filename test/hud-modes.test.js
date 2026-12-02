@@ -202,14 +202,14 @@ test('range card: class, three independent switches by word and glyph, group, re
   assert.equal(rangeCardHTML(null), '');
 });
 
-test('range target panel: standing count, a plate per target with a cross when down, and damage dealt', () => {
+test('range target panel: standing count, a plate per target with a cross when down, independent of the optional meter', () => {
   const s = new PracticeSession(), r = s.build(annex, { count: 3, mortal: true });
   r.killEnemy(s.targets[0]);
   assert.equal(s.targets.filter((e) => e.dead).length, 1);
-  const h = rangeTargetsHTML(s, { total: 312.4, rate: 41.6 });
+  const h = rangeTargetsHTML(s);
   assert.match(text(h), /^TARGETS 2\/3 standing/);
   assert.equal((h.match(/class="down"[^>]*>✕/g) || []).length, s.targets.filter((e) => e.dead).length);
-  assert.match(text(h), /Damage 312 · 42\/s over 5 s/);
+  assert.doesNotMatch(text(h), /Damage|DPS|over 5 s/);
   assert.match(rangeBarHTML(false), /data-range="again">↻ Refresh group<span class="keyDesktop"> · F<\/span>/);
   assert.match(rangeBarHTML(true), /data-range="setup">Change setup/);
 });

@@ -231,7 +231,7 @@ export const ASPECTS = {
   rending: { slot: 'weapon', name: 'Rending', desc: 'Each Consume deals 25 damage to enemies within 2.5 m' },
   bulwark: { slot: 'body', name: 'Bulwark', desc: 'Each M2 gives a barrier of 6% max health' },
   second_wind: { slot: 'body', name: 'Second Wind', desc: 'A clean dodge heals 4% max health',
-    effects: [{ type: 'trigger', event: 'cleanDodge', action: 'healFraction', value: 0.04 }] },
+    effects: [{ type: 'trigger', event: 'cleanDodge', action: 'healFraction', source: 'Second Wind', value: 0.04 }] },
   // -15% R cooldown, entered as a rate: base / (1 + 0.15 / 0.85) = 0.85 x base on its own.
   overclocked: { slot: 'head', name: 'Overclocked', desc: '-15% R cooldown',
     effects: [{ type: 'stat', key: 'rRate', add: 0.15 / 0.85 }] },

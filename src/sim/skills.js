@@ -22,7 +22,7 @@ function markBurst(raid, e, stacks, params, share = 1, m2 = false) {
   raid.payoff('burst');
   raid.emit({ t: 'explode', x: e.x, z: e.z, r: params.burstRadius, col: SUPP, shake: 0.05 });
   raid.forRadius(e.x, e.z, params.burstRadius, (o) => {
-    if (o !== e && raid.isTarget(o)) raid.playerHit(o, params.burstDamage * (1 + params.burstPerStack * stacks) * share, 'skill', { noProc: true, m2 });
+    if (o !== e && raid.isTarget(o)) raid.playerHit(o, params.burstDamage * (1 + params.burstPerStack * stacks) * share, 'skill', { source: 'Suppression burst', noProc: true, m2 });
   }, raid.around(e));
 }
 
@@ -37,7 +37,7 @@ function burstRifle(raid, p, _input, params) {
       let landed = false; // a round counts once toward a cell, however many bodies it passes through
       raid.fireBullet(p.x, p.z, dx, dz, {
         barrel: 0.9, flash: true,
-        dmg: params.damage, range: params.range,
+        source: 'Burst Rifle', dmg: params.damage, range: params.range,
         onHit: (e, valid) => {
           if (valid && raid.isTarget(e) && raid.skillBuild.rules.staple && i === params.shots - 1 && e.st.supp > 0) e.st.slowT = Math.max(e.st.slowT || 0, 1.5);
           else if (raid.isTarget(e)) { e.st.supp = Math.min(params.brandCap, e.st.supp + 1); e.st.suppT = params.brandTime; }
@@ -67,7 +67,7 @@ function lineDischarge(raid, p, dx, dz, from, at, stacks, params, share, tr) {
     if (t < 0 || t > L || Math.abs((e.x - sx) * dz - (e.z - sz) * dx) > e.r + params.dischargeWidth) continue;
     const sp = raid.bodySpan(e);
     if (y < sp[0] - params.dischargeWidth || y > sp[1] + params.dischargeWidth) continue;
-    raid.playerHit(e, params.burstDamage * (1 + params.burstPerStack * stacks) * share, 'skill', { noProc: true, m2: true });
+    raid.playerHit(e, params.burstDamage * (1 + params.burstPerStack * stacks) * share, 'skill', { source: 'Line Discharge', noProc: true, m2: true });
     n++; raid.payoff('burst');
   }
   raid.emit({ t: 'beam', cast: 'laser', x: sx, y, z: sz, x2: sx + dx * L, y2: y, z2: sz + dz * L, col: SUPP, life: 0.3, w: 0.5, k: 5 });
@@ -102,7 +102,7 @@ function piercingLine(raid, p, _input, params) {
     // Suppression read at contact is the base term and sizes the burst; the Brand goes once the hit
     // resolves, then each Suppressed body bursts (this replaces the old ricochet).
     const stacks = e.st.supp;
-    raid.playerHit(e, params.damage * (1 + params.perStack * stacks) * share, 'skill', { m2: true, aimed: true, spend: stacks > 0 ? 'supp' : null });
+    raid.playerHit(e, params.damage * (1 + params.perStack * stacks) * share, 'skill', { source: 'Piercing Line', m2: true, aimed: true, spend: stacks > 0 ? 'supp' : null });
     if (stacks <= 0) continue;
     e.st.supp = 0; raid.consume(e); bursts++;
     if (!line) { markBurst(raid, e, stacks, params, share, true); continue; }
@@ -171,7 +171,7 @@ export function tickBarrage(raid, p, dt) {
     const paint = !!raid.skillBuild.rules.barragePaint, m1 = raid.skillBuild.slots.m1.params;
     raid.fireBullet(p.x, p.z, dx, dz, {
       barrel: 0.9, flash: true,
-      dmg: params.damage * (1 + (params.perCell || 0) * c.cells), range: params.range, col: [1, 0.7, 0.35], aimed: false, pierce: params.pierce, at: tgt,
+      source: 'Suppressive Barrage', dmg: params.damage * (1 + (params.perCell || 0) * c.cells), range: params.range, col: [1, 0.7, 0.35], aimed: false, pierce: params.pierce, at: tgt,
       onHit: c.bursts > 0 || paint ? (e, valid) => {
         if (c.bursts > 0 && valid && e.st.supp > 0) { c.bursts--; markBurst(raid, e, e.st.supp, params); }
         if (paint && valid && raid.isTarget(e)) { e.st.supp = Math.min(m1.brandCap, e.st.supp + 1); e.st.suppT = m1.brandTime; }
@@ -208,7 +208,7 @@ function threeStrike(raid, p, _input, params) {
     if (!inSwing(e, d)) return;
     // Judge the body before the cut can reveal it: a disguise pays no momentum and drops no fragment.
     const valid = raid.isTarget(e), fresh = e.st.exposedT <= 0;
-    raid.playerHit(e, dmg, 'melee', { aimed: e === aimed });
+    raid.playerHit(e, dmg, 'melee', { source: 'Three-Strike Combo', aimed: e === aimed });
     if (valid) struck++;
     if (valid && built++ < params.builderTargets) raid.addMomentum(params.gain);
     // The third strike applies Exposed for 6 s; a fresh opening knocks a plate fragment beyond the body.
@@ -251,7 +251,7 @@ function lunge(raid, p, input, params) {
       hit.add(e.id);
       const valid = raid.isTarget(e);
       if (valid) p.momT = raid.time; // a landed hit holds momentum
-      raid.playerHit(e, params.damage, 'melee', { aimed: !raid.skillBuild.rules.crossStep }); // only the aim-directed lunge is deliberate contact
+      raid.playerHit(e, params.damage, 'melee', { source: 'Lunge Dash', aimed: !raid.skillBuild.rules.crossStep }); // only the aim-directed lunge is deliberate contact
       // Opening Lunge (tree): the first valid body struck is Exposed, with no fragment of its own.
       if (valid && params.exposeTime > 0 && !opened && raid.isTarget(e)) { opened = true; e.st.exposedT = Math.max(e.st.exposedT, params.exposeTime); }
       // A hit makes the next M1 start at strike 2.
@@ -280,7 +280,7 @@ export function witherCloudArea(raid, x, z, r, life, dps, params, o = {}) {
       // releasing it; the host ruptures on a later tick, once it has left the pool.
       const keep = rupture && rule === 'cultivate' && inPool(raid, e);
       if (keep) rupture = false;
-      raid.playerHit(e, dps * 0.25 * (1 + params.perStack * stacks) * share, 'dot', { m2: o.m2, skill: o.m2, spend: rupture ? 'venom' : null });
+      raid.playerHit(e, dps * 0.25 * (1 + params.perStack * stacks) * share, 'dot', { source: o.m2 ? 'Wither Cloud' : 'Plague death cloud', m2: o.m2, skill: o.m2, spend: rupture ? 'venom' : null });
       if (keep && !e.dead) { e.st.venomT = Math.max(e.st.venomT, raid.venomTime(raid.skillBuild.slots.m1.params)); return; }
       if (!rupture) return;
       // Rupture, once per host per cloud: the Brand goes, then the Venom still to come bursts at
@@ -292,7 +292,7 @@ export function witherCloudArea(raid, x, z, r, life, dps, params, o = {}) {
       e.st.venom = 0; e.st.venomT = 0;
       raid.consume(e);
       raid.emit({ t: 'explode', cast: 'rupture', x: e.x, y: raid.aimHeightOf(e), z: e.z, r: 1.8, col: [0.6, 1, 0.3], shake: 0.05 });
-      if (!e.dead) raid.playerHit(e, params.ruptureMul * stacks * VENOM_DPS * left * share, 'skill', { noProc: true, m2: true });
+      if (!e.dead) raid.playerHit(e, params.ruptureMul * stacks * VENOM_DPS * left * share, 'skill', { source: 'Venom rupture', noProc: true, m2: true });
       // Spreading Rupture (tree): the release seeds one stack on each valid neighbour, which can
       // rupture in turn if this cloud reaches it (each host still ruptures once per cloud).
       if (rule === 'spread') {
@@ -308,7 +308,7 @@ function toxicSpit(raid, p, _input, params) {
   const a = p.face + raid.rCombat.range(-params.spread, params.spread), dx = Math.cos(a), dz = Math.sin(a);
   raid.fireBullet(p.x, p.z, dx, dz, {
     barrel: 0.8,
-    kind: 'tox', speed: params.speed, range: params.range, dmg: params.damage, r: params.radius, col: TOX, size: 0.55,
+    kind: 'tox', source: 'Toxic Spit', speed: params.speed, range: params.range, dmg: params.damage, r: params.radius, col: TOX, size: 0.55,
     onHit: (e) => {
       if (!raid.isTarget(e)) return;
       if (raid.skillBuild.rules.rinse && e.st.venom > 0) e.st.slowT = Math.max(e.st.slowT || 0, 2);

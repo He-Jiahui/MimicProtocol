@@ -35,6 +35,11 @@
 
 <div id="hud" class="hidden">
   <div class="raidHeader">
+    <section id="meterLive" class="frame" aria-label="Operator damage meter" hidden>
+      <button id="meterCycle" type="button" title="Switch category"><span id="meterLabel">Damage dealt</span><span aria-hidden="true"> ↻</span></button>
+      <div class="meterNumbers"><b id="meterRate"></b><span id="meterTotal"></span></div>
+      <ol class="meterRows" id="meterTop"></ol><small id="meterHint"></small>
+    </section>
     <div class="mission">
       <div id="lessonCard" class="frame" data-mode-off></div>
       <div id="rangeCard" class="frame" data-mode-off></div>
@@ -123,6 +128,13 @@
   <div id="gfx"></div>
   <h3 class="sub" data-i18n="COMBAT">COMBAT</h3>
   <div id="combatOpts"></div>
+  <section id="meterSheet" aria-label="Operator damage meter" hidden>
+    <label for="meterCategory">Operator meter</label>
+    <select id="meterCategory"><option value="dealt">Damage dealt</option><option value="healing">Healing done</option><option value="taken">Damage taken</option></select>
+    <p id="meterSummary"></p><small id="meterPeriod"></small>
+    <ol id="meterRows" class="meterRows"></ol>
+    <small>A new segment starts after 8 seconds without damage or healing.</small>
+  </section>
   <div class="row pauseQuit"><small id="quitNote"></small><button id="abandonBtn" class="danger">Abandon raid</button></div>
 </div></div>
 <div id="mapModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="mapDistrict"><div class="modalBox wide">

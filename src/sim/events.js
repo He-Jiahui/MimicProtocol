@@ -234,7 +234,7 @@ function timed(raid, E) {
       raid.banner('DEBRIS FALL', message('Something is coming down at {ref}. Impact in {s} s.', { ref: raid.world.refAt(e.x, e.z), s: EVENT.DEBRIS_FALL }), '#ff9230');
       raid.relay(message('Relay: A piece of the vessel is falling at {ref}. {terms}', { ref: raid.world.refAt(e.x, e.z), terms: message(EVENT_TERMS.debris) }), 'debris', () => e.state === 'falling');
       // The crater is marked from the first second; whatever stands in it pays for it.
-      raid.enemyBlast(e.x, e.z, EVENT.DEBRIS_BLAST, EVENT.DEBRIS_FALL, raid.player.maxHp * 0.45, [1, 0.5, 0.15], { shake: 0.9 });
+      raid.enemyBlast(e.x, e.z, EVENT.DEBRIS_BLAST, EVENT.DEBRIS_FALL, raid.player.maxHp * 0.45, [1, 0.5, 0.15], { source: 'Falling debris', shake: 0.9 });
       raid.sfx('boss');
     }
   }

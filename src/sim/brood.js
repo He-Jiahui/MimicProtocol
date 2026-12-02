@@ -5,7 +5,7 @@ import { AUTO_CAP, SCAN_RANGE } from './data.js';
 const SILK = [0.63, 0.84, 1], ICHOR = [0.62, 0.9, 0.23], AMBER = [1, 0.47, 0.12];
 export const BROOD = { webR: 2.3, arm: 1.4, hide: 3.5, life: 24, scan: 4, root: 0.9, linkR: 9, incubation: 9, pool: 16 };
 export function broodCast(raid, x, z, r, delay, dmg, col, o = {}) {
-  return raid.enemyBlast(x, z, r, delay, dmg, col, { ...o, encounter: raid.boss });
+  return raid.enemyBlast(x, z, r, delay, dmg, col, { src: raid.boss?.e, ...o, encounter: raid.boss });
 }
 function lob(raid, from, to, time, col, cast) {
   raid.projectiles.push({ id: raid.nextId++, kind: 'lob', cast, owner: 'enemy', encounter: raid.boss, x: from.x, z: from.z, x0: from.x, z0: from.z, x1: to.x, z1: to.z, y: raid.bodyY(from) + 2.8, ya: raid.bodyY(from) + 2.8, yb: raid.world.floorAt(to.x, to.z) + 0.1, h: 2.6, T: time, life: time, col, size: 0.8, onLand() {} });
@@ -50,7 +50,7 @@ export function brokenBrood(raid, s) {
     Object.assign(B.e, { staggerT: 3.2, stagger: 1.5, windupT: 0, hangY: 0, strand: null, untargetable: false });
     raid.toast('Load sac cut: the shell is open', '#ffd76a', 'warning'); raid.sfx('break', s.x, s.z);
   } else if (s.kind === 'cyst') {
-    broodCast(raid, s.x, s.z, 8, raid.warn(1.6), B.e.dmg * 0.8, AMBER, { onHit: () => raid.envenom(true) });
+    broodCast(raid, s.x, s.z, 8, raid.warn(1.6), B.e.dmg * 0.8, AMBER, { src: s, source: 'Cyst burst', onHit: origin => raid.envenom(true, origin) });
   }
 }
 export function spitFan(raid, B) {
@@ -62,7 +62,7 @@ export function spitFan(raid, B) {
     const z = clamp(p.z + Math.cos(a) * k * 3.8, A.z - (A.hz || A.r) + 2, A.z + (A.hz || A.r) - 2);
     const t = lead + Math.abs(k) * 0.16;
     lob(raid, e, { x, z }, t, ICHOR, 'ichor');
-    broodCast(raid, x, z, 2.25, t, e.dmg * 0.48 * B.rage, ICHOR, { venom: true, pool: BROOD.pool, onHit: () => raid.envenom(true) });
+    broodCast(raid, x, z, 2.25, t, e.dmg * 0.48 * B.rage, ICHOR, { source: 'Spit fan', venom: true, pool: BROOD.pool, onHit: origin => raid.envenom(true, origin) });
   }
 }
 export function castRush(raid, B) {
@@ -90,7 +90,7 @@ function rushTick(raid, B, dt) {
   const L = R.lane, d = Math.min(L.len, (R.t - R.lead) * 18), e = B.e, p = raid.player;
   e.x = L.x + d * L.ux; e.z = L.z + d * L.uz;
   const x = p.x - L.x, z = p.z - L.z, along = x * L.ux + z * L.uz;
-  if (!R.hit && along >= prev - p.r && along <= d + p.r && Math.abs(x * L.uz - z * L.ux) <= L.hw + p.r && raid.sameLevel(p, e)) { R.hit = true; raid.damagePlayer(e.dmg * 0.9 * B.rage, e.x, e.z); }
+  if (!R.hit && along >= prev - p.r && along <= d + p.r && Math.abs(x * L.uz - z * L.ux) <= L.hw + p.r && raid.sameLevel(p, e)) { R.hit = true; raid.damagePlayer(e.dmg * 0.9 * B.rage, e.x, e.z, { src: e, source: 'Rush' }); }
   if (d === L.len) B.rush = null;
 }
 export function tickBrood(raid, B, dt) {

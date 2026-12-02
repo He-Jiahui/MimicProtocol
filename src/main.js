@@ -31,6 +31,7 @@ import { LIFT_TABS } from './ui/elevator.js';
 import { applyUiScale, clampUiScale } from './ui/ui-scale.js';
 import { K } from './ui/pending-keys.js';
 import { Input } from './ui/input.js';
+import { MeterView } from './ui/combat-meter.js';
 import { Hud } from './ui/hud.js';
 import { Minimap } from './ui/minimap.js';
 import { AudioSys } from './ui/audio.js';
@@ -91,7 +92,7 @@ const game = {
     try { s = JSON.parse(localStorage.getItem('mimicprotocol.settings.v1')); } catch { /* use defaults */ }
     // Combat comfort (doc 64, Package 3): warning length, a steady edge instead of the final
     // flash, and hit-stop on or off. Presets never touch these.
-    this.settings = { preset: 'high', fps: params.has('debug'), volume: 0.6, warning: 1, steady: false, hitStop: true, signalEffects: true, threatCaptions: true, uiScale: 1, ...this.PRESETS.high, ...(s || {}) };
+    this.settings = { preset: 'high', fps: params.has('debug'), volume: 0.6, warning: 1, steady: false, hitStop: true, signalEffects: true, threatCaptions: true, damageMeter: false, uiScale: 1, ...this.PRESETS.high, ...(s || {}) };
     this.applySettings();
   },
   applySettings() {
@@ -102,6 +103,7 @@ const game = {
     r.opts.ao = fx ? Number(s.ao) || 0 : 0; r.opts.ssr = fx ? Number(s.ssr) || 0 : 0; r.opts.haze = fx ? Number(s.haze) || 0 : 0;
     r.fxDebug = { ao: 1, ssr: 2, haze: 3 }[params.get('fx')] || 0;
     Object.assign(sc.opts, { shake: s.shake, distort: s.distort, dof: s.dof, rain: s.rain, bloom: s.bloom, steady: s.steady });
+    this.meterView.bind(this.raid, s.damageMeter);
     this.hud.signalEffects = s.signalEffects !== false;
     this.hitStop.enabled = s.hitStop !== false;
     // A new warning length applies from the next attack an enemy commits to.
@@ -129,7 +131,7 @@ const game = {
     };
     const combat = $('combatOpts');
     combat.innerHTML = `<label>${t('Warning length')}<select data-k="warning">${[[1, 'Normal'], [1.35, 'Longer'], [1.8, 'Longest']].map(([v, l]) => `<option value="${v}"${s.warning === v ? ' selected' : ''}>${t(l)} ×${v}</option>`).join('')}</select></label>`
-      + check('steady', 'Steady warning edge') + check('hitStop', 'Hit-stop') + check('signalEffects', 'HUD scan effects') + check('threatCaptions', 'Directional attack captions');
+      + check('steady', 'Steady warning edge') + check('hitStop', 'Hit-stop') + check('signalEffects', 'HUD scan effects') + check('threatCaptions', 'Directional attack captions') + check('damageMeter', 'Operator damage meter');
     combat.oninput = (e) => {
       const k = e.target.dataset.k;
       if (!k) return;
@@ -222,6 +224,7 @@ const game = {
   backdrop() {
     this.useWorld(this.city);
     this.raid = null;
+    this.meterView.bind(null, false);
     this.hud.hide();
     this.input.usePending = false;
     this.input.touch.reset();
@@ -278,6 +281,7 @@ const game = {
     this.input.planCursor = { x: 0, y: 0.22 };
     this.useWorld(world);
     this.raid = raid;
+    this.meterView.bind(raid, this.settings.damageMeter);
     this.scene.bindRaid(raid);
     this.minimap = new Minimap(world);
     this.hud.setRaid(raid, this.minimap);
@@ -382,7 +386,7 @@ const game = {
     this.paused = on;
     this.settingsOnly = false;
     this.abandonAsk?.reset();
-    if (on) { this.input.touch.reset(); this.hitStop.reset(); this.buildSettingsUI(); }
+    if (on) { this.input.touch.reset(); this.hitStop.reset(); this.buildSettingsUI(); this.meterView.draw(true); }
     $('touchNav').classList.remove('hidden');
     this.updatePauseLabels();
     $('pause').classList.toggle('hidden', !on);
@@ -612,6 +616,7 @@ const game = {
       }
       r.render(scene.build(raid, sim, frozen ? 0 : dt, aspect));
       this.hud.update(raid, scene, frozen ? 0 : dt, input);
+      this.meterView.draw();
       this.audio.setAmbient(raid.world.annex ? 0 : 0.6 + 0.4 * raid.nl);
       // A mode action may have started a fresh session; the old raid's end is then moot.
       for (const act of this.modeActs.splice(0)) this[act]();
@@ -711,6 +716,7 @@ async function start(progress) {
   $('closeMap').onclick = () => game.toggleMap();
   $('closeInv').onclick = () => game.hud.bag.sel ? game.hud.bag.cancel() : game.toggleBag();
   $('resumeBtn').onclick = () => { if (game.settingsOnly) game.closeSettings(); else game.setPaused(false); };
+  game.meterView = new MeterView(document);
   game.loadSettings();
   game.abandonAsk = askOnce($('abandonBtn'), {
     label: () => t(game.quitLabel()),

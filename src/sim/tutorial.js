@@ -140,7 +140,7 @@ export function makeTutorial({ stage = 0, checkpoint = () => {} } = {}) {
             S.pendingStrike = true;
             let hit = false;
             raid.enemyBlast(p.x, p.z, 3.6, raid.warn(1.3), 14, [1, 0.15, 0.1], {
-              onHit: () => { hit = true; },
+              source: 'Training strike', onHit: () => { hit = true; },
               after: () => {
                 S.pendingStrike = false; S.strikeT = 1.6;
                 if (!hit) { S.strikes++; S.idle = 0; raid.toast('Strike avoided', '#8fffb0', 'complete'); } else raid.relay(controlHint('Relay: That one landed. Roll with Shift as the ring fills.', 'Relay: Tap Dodge as the ring fills.'));

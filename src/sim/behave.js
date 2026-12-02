@@ -135,7 +135,7 @@ function land(raid, e) {
   raid.sfx('slam', D.x, D.z);
   raid.hitPosts(D.x,D.z,FLY.reach,e.dmg);
   if (!p.dead && dist(p.x, p.z, D.x, D.z) <= FLY.reach + p.r * 0.5 && Math.abs(raid.bodyY(p) - D.y) <= 1.5) {
-    if (raid.damagePlayer(e.dmg, D.x, D.z)) raid.leech(e, e.dmg);
+    if (raid.damagePlayer(e.dmg, D.x, D.z, { src: e, source: 'Dive' })) raid.leech(e, e.dmg);
   }
 }
 
@@ -291,7 +291,7 @@ export function hunterBrain(raid, e, dt, dx, dz, d, nx, nz) {
         const blocked = Math.hypot(e.x - bx, e.z - bz) > 0.02;
         // Contact reach equals the lane's half-width, so the lane on the floor is the truth.
         const body = advanced && !c.hit && raid.contactBody(e, 0.4);
-        if (body) { c.hit = true; raid.strikeContact(e, body, e.dmg * 1.2); raid.emit({ t: 'shake', amount: 0.5 }); }
+        if (body) { c.hit = true; raid.strikeContact(e, body, e.dmg * 1.2, 'Charge'); raid.emit({ t: 'shake', amount: 0.5 }); }
         if (e.modeT <= 0 || blocked) {
           // Overextended: blown for 2.0 s after a wall, 1.3 s at the end of an open lane.
           e.mode = 'recover'; e.modeT = blocked ? 2.0 : 1.3; e.winded = true; e.chargeCd = raid.rAi.range(7, 11);

@@ -104,7 +104,7 @@ function bombTargets(raid, x, z, radius) {
   return found;
 }
 function explode(raid, x, z, radius, damage, targets = bombTargets(raid,x,z,radius), shake = 0.2) {
-  for (const e of targets) raid.playerHit(e, damage, 'skill', { spend: 'mark', fx: x, fz: z });
+  for (const e of targets) raid.playerHit(e, damage, 'skill', { source: 'Switchyard Flight', spend: 'mark', fx: x, fz: z });
   raid.emit({ t: 'explode', cast: 'airstrike', x, z, r: radius, col: gold, shake }); raid.sfx('blast',x,z);
 }
 function buyPass(raid, price) {
@@ -158,7 +158,7 @@ export function markerGrenade(raid, p, input, k) {
     if (ink === 'pin' && raid.inkHost) raid.inkHost.st.markT = 0;
     raid.forRadius(x,z,k.radius,e => {
       const valid = raid.isTarget(e);
-      raid.playerHit(e,k.damage,'ballistic',{ aimed: false, area: true, fx:x, fz:z });
+      raid.playerHit(e,k.damage,'ballistic',{ source: 'Marker Grenade', aimed: false, area: true, fx:x, fz:z });
       const side = Math.abs((e.z-z)*Math.cos(a) - (e.x-x)*Math.sin(a));
       if (valid && raid.isTarget(e) && (ink !== 'fork' || (side >= k.radius / 3 && side <= k.radius * 2 / 3))) near.push(e);
     },air);

@@ -49,7 +49,7 @@ function thrust(raid, from, a, m, deliberate) {
     // Judge the body before the hit can reveal it: a disguise pays no combo.
     const valid = raid.isTarget(e);
     if (!valid && e !== aimed) return;
-    raid.playerHit(e, m.damage, deliberate ? 'melee' : 'summon', { melee: true, aimed: e === aimed, knock: m.knock, fx: from.x - dx * 2, fz: from.z - dz * 2 });
+    raid.playerHit(e, m.damage, deliberate ? 'melee' : 'summon', { source: deliberate ? 'Seam Thrust' : 'Pattern Double thrust', melee: true, aimed: e === aimed, knock: m.knock, fx: from.x - dx * 2, fz: from.z - dz * 2 });
     if (valid) struck++;
   }, REACH);
   raid.emit({ t: 'slash', x: from.x, z: from.z, r: m.range, half: 0.3, angle: a, col: seam });
@@ -100,7 +100,7 @@ function cutLine(raid, a, b, m, share) {
     if (!raid.inReachY(e, (fy ?? 0) + ((b.fy ?? 0) - (fy ?? 0)) * t)) continue;
     if (Math.hypot(e.x - cx, e.z - cz) > e.r + m.linkWidth) continue;
     e.seamCutT = raid.time + m.linkCd;
-    raid.playerHit(e, m.linkDamage * share, 'skill', { m2: true, fx: cx, fz: cz });
+    raid.playerHit(e, m.linkDamage * share, 'skill', { source: 'Fuse Tack link', m2: true, fx: cx, fz: cz });
   }
 }
 // Spend each remnant immediately on a live double, including those carried into the cast.
@@ -146,7 +146,7 @@ function setTrap(raid, x, z, share = 1, by = 'operator') {
     a.fired = true; a.life = a.t + linger;
     raid.forRadius(x, z, a.r, (e) => {
       if (!raid.isTarget(e)) return;
-      raid.playerHit(e, share * m.damage, 'skill', { m2: true, fx: x, fz: z });
+      raid.playerHit(e, share * m.damage, 'skill', { source: by === 'operator' ? 'Fuse Tack' : 'Pattern Double trap', m2: true, fx: x, fz: z });
       if (e.dead) return;
       slow(e, m.slow);
       if (!ENEMIES[e.kind].boss && e.kind !== 'titan') e.stunT = Math.max(e.stunT || 0, m.stun);
@@ -287,7 +287,7 @@ function armBreak(raid, e, share = 1) {
       body.stunT = Math.max(body.stunT || 0, m.stun); slow(body, m.slow);
       // Tag before damage so a lethal blast earns the additional mark too.
       body.st.breakUntil = Math.max(body.st.breakUntil || 0, raid.time + m.window);
-      raid.playerHit(body, share * m.pop, 'skill', { m2: true, noProc: true, fx: x, fz: z });
+      raid.playerHit(body, share * m.pop, 'skill', { source: 'Offset Break', m2: true, noProc: true, fx: x, fz: z });
     }, { y: fy });
     raid.emit({ t: 'explode', x, z, y: fy + 0.8, r: m.radius, col: BREAK, shake: 0.05 });
     raid.sfx('pop', x, z); raid.payoff('break');
@@ -313,7 +313,7 @@ function tracerIndex(raid, p, input, m) {
   const [dx, dz] = aimDir(p); p.cd.m1 = m.interval;
   const ax = Number.isFinite(input?.aimX) ? input.aimX : p.x + dx * 8, az = Number.isFinite(input?.aimZ) ? input.aimZ : p.z + dz * 8;
   const lock = raid.nearestTarget(ax, az, m.lock, (e) => raid.sameLevel(e, p) && dist(e.x, e.z, p.x, p.z) <= m.range && raid.world.hasLos(p.x, p.z, e.x, e.z));
-  raid.fireBullet(p.x, p.z, dx, dz, { kind: 'readerDart', col: ink, dmg: m.damage, range: m.range, speed: m.speed, at: lock, home: lock, turn: m.turn,
+  raid.fireBullet(p.x, p.z, dx, dz, { kind: 'readerDart', source: 'Tracer Index', col: ink, dmg: m.damage, range: m.range, speed: m.speed, at: lock, home: lock, turn: m.turn,
     onHit: (e, valid) => { if (valid && !e.dead) markBody(raid, p, e); } });
   raid.sfx('shot'); raid.noise(p.x, p.z, 12);
 }
@@ -372,7 +372,7 @@ function datumStake(raid, p, _input, m) {
         pull(raid, a, e, line, m, active);
         line.burn += active;
         if (line.burn >= m.tick - 1e-9 || a.t >= a.life) {
-          raid.playerHit(e, m.dps * line.burn, 'dot'); line.burn = 0;
+          raid.playerHit(e, m.dps * line.burn, 'dot', { source: 'Datum Stake burn' }); line.burn = 0;
         }
       }
     },
