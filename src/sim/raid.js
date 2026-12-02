@@ -83,6 +83,15 @@ const VENOM_DRAIN = 1.5; // health a second per stack of the Matron's venom on t
 const HOLD_DIVE = 1.5, STEP_FIRE = 0.25, SNAP_LANE = 0.9;
 const NO_INPUT = { mx: 0, mz: 0, aimX: 0, aimZ: 0, m1: false, m2: false, dodge: false, ult: false, scan: false, interact: false, quick1: false };
 
+// An impact can kill a boss and filter its hazards out of the active queue.
+// Finish the triggering shot/area in the surviving queue exactly once.
+function removeFinished(current, original, index) {
+  const at = current === original ? index : current.indexOf(original[index]);
+  if (at < 0) return false;
+  current.splice(at, 1);
+  return true;
+}
+
 export class Raid {
   constructor({ world, seed = 1, classId = 'rifleman', tier = 1, gear = null, tree = {}, training = null, mode = 'raid', clockScale = 1, firstBossKill = true, signature = null, script = null, pack = null, paidMeds = [], drone = null, warning = 1, sectors = null, orders = null, lair = true, clerk = null, deployId = null, lender = null, firstDeployment = false, mainline = null, mainlineStage = 0, met = null,
     issuedMeds = mode === PROLOGUE_MODE ? PROLOGUE_ISSUED_MEDS : ISSUED_MEDS, startHealth = mode === PROLOGUE_MODE ? PROLOGUE_START_HEALTH : 1 }) {
@@ -982,7 +991,7 @@ export class Raid {
   damageEnemy(e, amount, o = {}) {
     if (e.dead || e.invuln || amount <= 0) return 0;
     if (this.humanLooking(e)) return this.hitHuman(e, amount, o);
-    if (ENEMIES[e.kind].boss && !this.practice) amount = bossDamaged(this, e, amount);
+    if (ENEMIES[e.kind].boss) amount = bossDamaged(this, e, amount);
     if (amount <= 0) return 0;
     // Recipient: stagger is its own factor; "takes more" lines (Catalyst, the Matron's torn
     // carapace) share one vulnerability sum. A Brand being spent is not also a vulnerability.
@@ -1099,7 +1108,7 @@ export class Raid {
     }
     this.fireSkillEvent('kill', e);
     if (ENEMIES[e.kind].boss) bossKilled(this, e);
-    if (e.kind === 'sac' && this.boss) sacBurst(this, e);
+    if (e.kind === 'sac' && (e.encounter || this.boss)) sacBurst(this, e);
   }
 
   dropEnemyLoot(e) {
@@ -1193,7 +1202,7 @@ export class Raid {
     const a = this.addArea({ kind: 'tele', owner: 'enemy', cast: o.cast, x, z, r, life: delay, col, cancel: o.cancel, encounter: o.encounter, half: o.half || 0, angle: o.angle || 0 });
     this.onVfxWarning?.(blastScore(o.source,o.encounter),o.src,a);
     a.end = () => {
-      if ((o.encounter && (this.boss !== o.encounter || !o.encounter.active)) || (o.cancel && o.cancel())) return;
+      if ((o.encounter && (!o.encounter.active || o.encounter.e.dead)) || (o.cancel && o.cancel())) return;
       const p = this.player;
       this.emit({ t: 'explode', cast: o.cast, half: a.half, angle: a.angle, fy: a.fy, x, z, r, col, shake: o.shake ?? 0.2 });
       soundAtRelease(this,blastScore(o.source,o.encounter),o.src,a,'blast',x,z);
@@ -2503,7 +2512,7 @@ export class Raid {
           if (pr.pool) this.addArea({ kind: 'pool', x: pr.x, z: pr.z, r: 2.1, life: 4, col: [0.5, 1, 0.2], owner: 'enemy', src: pr.src, source: 'Spit pool', dps: pr.dmg * 0.45 });
         }
       }
-      if (dead) list.splice(i, 1);
+      if (dead) removeFinished(this.projectiles, list, i);
     }
   }
 
@@ -2533,7 +2542,7 @@ export class Raid {
           }
         }
       }
-      if (a.t >= a.life) { list.splice(i, 1); if (a.end) a.end(); }
+      if (a.t >= a.life && removeFinished(this.areas, list, i)) a.end?.();
     }
     if (p.classId === 'seamwright') updateTrapFields(this, dt);
   }

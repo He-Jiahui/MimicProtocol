@@ -5,7 +5,7 @@ import { guideFor, knownMonsters, monsterKinds } from '../sim/bestiary.js';
 import { RANGE_CAP } from '../sim/practice.js';
 import { icon } from './icons.js';
 
-export const hasDrills = s => s.kinds.some(id => id === 'dummy' || ENEMIES[id].boss);
+export const hasDrills = s => s.kinds.includes('dummy');
 export const targetNames = s => s.kinds.map(id => t(ENEMIES[id].name)).join(' · ');
 export function rangeSummary(session) {
   const s = session.setup;
@@ -32,7 +32,7 @@ function settingsHTML(s) {
   return `<fieldset><legend>${t('CLASS')}</legend><div class="rangeClasses">${classes}</div></fieldset>
     <div class="rangePair">${choices(s, 'mortal', t('Health'), [[true, t('Mortal')], [false, t('Unkillable')]])}
     ${choices(s, 'refresh', t('Refresh'), [['manual', t('Manual refresh')], ['auto', t('Refresh on clear')]])}</div>
-    <h3>${t('Target drills')}</h3><p>${t('Dummies and boss bodies follow these drills. Other monsters use their field attacks. Level changes dummy health only.')}</p>
+    <h3>${t('Target drills')} · ${nameOf('dummy')}</h3>
     <div class="rangePair">${choices(s, 'moving', t('Movement'), [[false, t('Stationary')], [true, t('Moving')]])}
     ${choices(s, 'counter', t('Response'), [[false, t('Passive')], [true, t('Counterattacking')]])}
     ${choices(s, 'level', t('Level'), numbers(10))}${choices(s, 'strength', t('Counterattack strength'), numbers(5))}</div>`;

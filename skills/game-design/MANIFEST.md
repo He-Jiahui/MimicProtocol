@@ -16,7 +16,7 @@
 | Prove a choice survives a join, interrupt or reload | [quest-consequences](domains/narrative-causality/operations/quest-consequences/SKILL.md) |
 | Keep an enduring lesson and expire a stale instruction | [comms-delivery](domains/narrative-causality/operations/comms-delivery/SKILL.md) |
 | Measure recognition on a second opportunity | [event-onboarding](domains/growth-flow/operations/event-onboarding/SKILL.md) |
-| Repeat one variable and prove practice cannot settle | [practice-range](domains/growth-flow/operations/practice-range/SKILL.md) |
+| Repeat one variable, prove practice cannot settle, or trace a range boss that never casts | [practice-range](domains/growth-flow/operations/practice-range/SKILL.md) · [Missing boss skills and false-positive Counterfire](domains/growth-flow/operations/practice-range/cases/boss-skills.md) |
 | Turn a numerical reward into a decision comparison | [change-the-verb](domains/growth-flow/operations/change-the-verb/SKILL.md) |
 | Separate the price of entering from choices inside a reveal | [replay-choice](domains/growth-flow/operations/replay-choice/SKILL.md) |
 | Score a cue, its rivals and a muted control | [cue-matrix](domains/feedback-juice/operations/cue-matrix/SKILL.md) |

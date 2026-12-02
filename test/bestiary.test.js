@@ -91,6 +91,8 @@ test('mixed range kills, native summons, chest picks, death and refresh cause ze
   r.player.invuln = true;
   const [titan,boss] = s.targets; r.player.x = titan.x + 4; r.player.z = titan.z; stepRaid(r, 1/60);
   assert.ok(r.enemies.some(e => e.kind === 'mite'), 'the live Titan can call its own reinforcements');
+  // The live boss intro protects it before the opening attack.
+  for (let i = 0; i < 180; i++) stepRaid(r, 1/60);
   for (const e of r.enemies) r.playerHit(e, 1e6, 'ballistic', {aimed:true});
   assert.ok(titan.dead && boss.dead); assert.deepEqual(r.pickups, []); assert.equal(r.player.credits, 0);
   for (let i = 0; i < 3; i++) { s.openChest(r); r.pickChoice(0); }
