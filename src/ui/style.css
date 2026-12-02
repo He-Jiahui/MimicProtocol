@@ -9,6 +9,7 @@
   --sans: ui-sans-serif, system-ui, "Segoe UI", "Helvetica Neue", Arial, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", monospace;
   --display: var(--sans);
+  --ui-readout-settle: 200ms;
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: var(--sans); overflow: hidden; user-select: none; -webkit-user-select: none; }
@@ -27,7 +28,7 @@ canvas#overlay { pointer-events: none; }
 }
 button {
   font: inherit; font-family: var(--sans); font-weight: 600; letter-spacing: 0.08em; color: var(--text); cursor: pointer; padding: 7px 16px; border-radius: 0;
-  background: var(--plate); border: 1px solid var(--edge); transition: background 0.1s, border-color 0.1s, color 0.1s;
+  background: var(--plate); border: 1px solid var(--edge);
 }
 button:hover:not(:disabled) { background: var(--plate-hi); border-color: var(--edge-hi); color: #f2feff; }
 button:active:not(:disabled) { background: #0a1217; }
@@ -37,8 +38,7 @@ button.primary { background: color-mix(in srgb, var(--acc) 20%, #0b141a); border
 button.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--acc) 34%, #0b141a); border-color: var(--acc); }
 button.danger { color: #ff9a8f; border-color: #6a2d28; } button.danger:hover:not(:disabled) { border-color: var(--red); color: #ffd0ca; background: #2a1413; }
 button.small { padding: 3px 9px; font-size: 11px; letter-spacing: 0.06em; }
-button.pulse { animation: pulse 1.3s steps(2, jump-none) infinite; }
-@keyframes pulse { 50% { background: color-mix(in srgb, var(--acc) 42%, #0b141a); } }
+button.pulse { box-shadow: inset 0 -2px var(--acc); }
 select { border-radius: 0; }
 
 /* ---------- tooltip ---------- */
@@ -115,9 +115,8 @@ select { border-radius: 0; }
 #threat { margin: 7px 6px 0; }
 #threatLabel { font-size: 12px; letter-spacing: 0.08em; color: var(--dim); font-family: var(--display); }
 #threatBar { height: 5px; margin-top: 3px; background: rgba(0, 0, 0, 0.6); border: 1px solid var(--edge-lo); }
-#threatFill { display: block; height: 100%; width: 0; background: var(--red); transition: width 0.3s; }
-#threat.warn #threatLabel { color: #ff8a80; animation: blink 0.6s infinite; }
-@keyframes blink { 50% { opacity: 0.45; } }
+#threatFill { display: block; height: 100%; width: 0; background: var(--red); }
+#threat.warn #threatLabel { color: #ff8a80; font-weight: 700; }
 
 #bossBar { position: absolute; top: 16px; left: 50%; transform: translateX(-50%); width: 520px; text-align: center; }
 #bossName .art { width: 22px; height: 22px; margin-right: 8px; color: #ff2e9a; vertical-align: -5px; }
@@ -130,14 +129,12 @@ select { border-radius: 0; }
 #bossHint { font-size: 12px; color: var(--dim); margin-top: 4px; }
 
 #toasts { position: absolute; right: 16px; top: 352px; width: 290px; display: flex; flex-direction: column; gap: 3px; align-items: flex-end; }
-.toast { background: #0a1217d9; border-right: 2px solid var(--cyan); padding: 3px 10px 3px 18px; font-size: 12.5px; animation: toastIn 0.2s ease-out; max-width: 290px; text-align: right; }
+.toast { background: #0a1217d9; border-right: 2px solid var(--cyan); padding: 3px 10px 3px 18px; font-size: 12.5px; max-width: 290px; text-align: right; }
 .toast small { color: var(--dim); font-family: var(--mono); margin-left: 6px; }
-@keyframes toastIn { from { transform: translateX(30px); opacity: 0; } }
-#banner { position: absolute; top: 19%; left: 50%; transform: translateX(-50%); text-align: center; animation: bannerIn 0.4s ease-out; min-width: 420px; }
+#banner { position: absolute; top: 19%; left: 50%; transform: translateX(-50%); text-align: center; min-width: 420px; }
 .bannerRule { height: 1px; margin: 8px auto; width: 56%; background: linear-gradient(90deg, currentColor 0 18px, #ffffff38 18px calc(100% - 18px), currentColor calc(100% - 18px)); color: var(--edge-hi); }
 #bannerTitle { font-family: var(--sans); font-size: 30px; letter-spacing: 0.32em; font-weight: 800; text-transform: uppercase; text-shadow: 0 2px 0 #000; }
 #bannerSub { font-size: 14px; color: var(--text); margin-top: 4px; letter-spacing: 0.08em; }
-@keyframes bannerIn { from { opacity: 0; transform: translateX(-50%) scale(1.08); } }
 :is(#prompt, #scanMarkHint) { position: absolute; left: 50%; top: 60%; transform: translateX(-50%); padding: 7px 14px; width: max-content; max-width: min(calc(92vw / var(--ui-scale)), 680px); white-space: normal; background: var(--panel); border: 1px solid var(--edge); border-left: 3px solid var(--acc); }
 #scanMarkHint:empty { display: none; }
 #prompt { border-left-color: var(--pickup-colour, var(--acc)); }
@@ -167,7 +164,7 @@ select { border-radius: 0; }
 #xpRow { width: 100%; display: flex; align-items: center; gap: 8px; }
 #levelText { width: 26px; height: 26px; flex: none; display: grid; place-items: center; font-family: var(--mono); font-weight: 600; font-size: 13px; color: #fff; background: #122028; border: 1px solid var(--edge); }
 #xpBar { flex: 1; height: 6px; background: #081015; border: 1px solid var(--edge-lo); }
-#xpFill { display: block; height: 100%; width: 0; background: color-mix(in srgb, var(--kit) 70%, #c9dfdf); transition: width 0.15s; }
+#xpFill { display: block; height: 100%; width: 0; background: color-mix(in srgb, var(--kit) 70%, #c9dfdf); transition: width var(--ui-readout-settle) ease-out; }
 #barSlots { display: flex; align-items: center; gap: 14px; }
 #skillBar { display: flex; gap: 5px; }
 .skill { position: relative; width: 52px; height: 52px; pointer-events: auto; overflow: hidden; text-align: center;
@@ -177,11 +174,9 @@ select { border-radius: 0; }
 .skill .cdm { position: absolute; inset: 0; }
 .skill .cdt { position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--mono); font-weight: 600; font-size: 17px; color: #fff; text-shadow: 0 1px 0 #000; }
 .skill.ready { border-color: color-mix(in srgb, currentColor 42%, #152329); }
-.skill.flash { animation: skillFlash 0.3s; }
 .skill.potion { margin-left: 4px; }
 #medQuality { position: absolute; inset: 0 0 auto; background: #0a151b; color: #b9f5ca; font: 600 12px/13px var(--sans); }
 .skill.potion .cdt { place-items: end; padding: 0 3px 11px 0; font-size: 12px; }
-@keyframes skillFlash { from { box-shadow: inset 0 0 12px color-mix(in srgb, currentColor 35%, transparent); } }
 #stats { display: flex; flex-direction: column; gap: 2px; font-family: var(--mono); font-size: 12px; min-width: 76px; }
 #touchMenu { background: var(--panel); color: var(--edge-hi); }
 #mapModal #bigMap { border-color: var(--kit); }
@@ -190,7 +185,7 @@ select { border-radius: 0; }
 /* Flat instruments: a steady health strip and segmented class resource. */
 .orb { position: relative; width: 138px; height: 50px; overflow: hidden; --orb: var(--kit);
   background: #0b1419f5; border: 1px solid var(--edge); }
-.orbFill { position: absolute; left: 0; bottom: 0; height: 5px; width: var(--fill,100%); transition: width .18s;
+.orbFill { position: absolute; left: 0; bottom: 0; height: 5px; width: var(--fill,100%);
   background: linear-gradient(90deg, color-mix(in srgb, var(--orb) 55%, #000), var(--orb)); box-shadow: 0 0 8px color-mix(in srgb, var(--orb) 70%, transparent); }
 .orbCap, .orbText { position: absolute; top: 0; bottom: 5px; display: grid; align-content: center; }
 .orbText { right: 9px; color: #f4ffff; font: 600 18px var(--mono); }
@@ -217,9 +212,9 @@ select { border-radius: 0; }
 :lang(zh-CN) .title h1 { letter-spacing: 0.14em; }
 .hint { text-align: center; color: var(--faint); font-size: 12px; margin-top: 12px; }
 #choiceCards { display: flex; gap: 14px; }
-.card { position: relative; flex: 1; width: 210px; padding: 20px 14px 14px; cursor: pointer; text-align: center; transition: transform 0.12s, box-shadow 0.12s; font-weight: 400; letter-spacing: normal; color: var(--text);
+.card { position: relative; flex: 1; width: 210px; padding: 20px 14px 14px; cursor: pointer; text-align: center; font-weight: 400; letter-spacing: normal; color: var(--text);
   background: var(--plate); border: 1px solid var(--edge); border-top: 3px solid var(--rar); }
-.card:hover { transform: translateY(-3px); border-color: var(--rar); background: color-mix(in srgb, var(--rar) 9%, var(--plate)); }
+.card:hover { border-color: var(--rar); background: color-mix(in srgb, var(--rar) 9%, var(--plate)); }
 .card .num { position: absolute; top: -11px; left: 50%; transform: translateX(-50%); width: 22px; height: 22px; display: grid; place-items: center; font-family: var(--mono); font-weight: 600; font-size: 12px; background: #0c161b; border: 1px solid var(--edge-hi); color: var(--edge-hi); }
 .card .g { font-size: 40px; color: var(--rar); line-height: 1.2; }
 .card .t { font-family: var(--sans); font-weight: 700; font-size: 15px; letter-spacing: .04em; color: var(--rar); margin: 4px 0 1px; }
@@ -320,7 +315,7 @@ html:not(.touchUI) #prompt:has(#searchList:not(:empty)) { left: 15px; top: 50%; 
 .emblem .nm { font-family: var(--display); letter-spacing: 0.16em; color: #fff; margin-top: 4px; }
 .emblem .gr { font-size: 11px; color: var(--dim); }
 .cell { position: relative; width: 62px; height: 62px; display: grid; place-items: center; font-size: 26px; cursor: pointer; color: var(--rar, var(--faint));
-  background: color-mix(in srgb, var(--rar, #000) 11%, #0c161b); border: 1px solid var(--rar, var(--edge-lo)); box-shadow: inset 0 -2px 0 var(--rar, transparent); transition: filter 0.1s; }
+  background: color-mix(in srgb, var(--rar, #000) 11%, #0c161b); border: 1px solid var(--rar, var(--edge-lo)); box-shadow: inset 0 -2px 0 var(--rar, transparent); }
 .cell:hover { filter: brightness(1.4); }
 .cell.sel { outline: 2px solid var(--edge-hi); outline-offset: 1px; }
 .cell.empty { cursor: default; border-style: dashed; }
@@ -421,15 +416,12 @@ html:not(.touchUI) #prompt:has(#searchList:not(:empty)) { left: 15px; top: 50%; 
 /* Six persistent cells; a loaded cell keeps a recovering Piercing Line armed. */
 .orb.res-rifleman .orbGlass { background: repeating-linear-gradient(90deg,transparent 0 calc(16.6667% - 2px),#0b1419 0 16.6667%); }
 .orb.res-toxic .orbFill, .orb.res-toxic .orbGlass { display: none; }
-.orb.gain { animation: gain 0.4s; }
-@keyframes gain { 40% { filter: brightness(1.7); } }
 .orbPips { position: absolute; left: 9px; bottom: 10px; display: flex; gap: 3px; align-items: center; }
 .orbPips .pip { width: 9px; height: 9px; border: 1px solid var(--orb); }
 .orbPips .pip.on { background: var(--orb); box-shadow: 0 0 6px var(--orb); }
 /* Seamwright combo ticks toward the next charge: smaller, after the charge pips. */
 .orbPips .pip.combo { width: 5px; height: 5px; opacity: .8; }
 .orbPips .pip:not(.combo) + .pip.combo { margin-left: 4px; }
-@keyframes pipBack { to { opacity: .25; } }
 .skill.armed { box-shadow: inset 0 0 0 2px var(--kit); }
 /* Statuses on the operator, above the health strip: each its own chip, never one combined meter. */
 #statusRow { position: absolute; left: 0; bottom: calc(100% + 6px); display: flex; gap: 4px; pointer-events: none; }
@@ -539,7 +531,7 @@ canvas#gpu, canvas#overlay { height: 100dvh; }
   #bossHp { height: 8px; margin-top: 3px; }
   #bossHint { color: var(--text); }
   .raidMessages { grid-area: messages; display: grid; gap: 4px; justify-self: start; width: min(100%, 470px); }
-  #banner { animation: none; background: #0a1217c4; }
+  #banner { background: #0a1217c4; }
   .bannerRule { margin: 3px auto; }
   #bannerTitle { font-size: 18px; letter-spacing: .12em; }
   #bannerSub { font-size: 12px; margin: 0; }
@@ -560,7 +552,7 @@ canvas#gpu, canvas#overlay { height: 100dvh; }
   .orbFill, .orb.ult .orbGlass { height: 3px; }
   .orbCap { inset: 0 auto 3px 6px; font-size: 12px; letter-spacing: .05em; }
   .orbText { inset: 0 6px 3px auto; font-size: 14px; }
-  .orb.low, .orb.ult.ready { animation: none; } .orb.low { border-color: #ff6a55; } .orb.ult.ready { border-color: #fff; } .orb.shield { border-color: var(--cyan); }
+  .orb.low { border-color: #ff6a55; } .orb.ult.ready { border-color: #fff; } .orb.shield { border-color: var(--cyan); }
   #xpRow, #stats { min-width: 0; height: 22px; background: #0b1419dd; }
   #xpRow { grid-column: 2; grid-row: 3; gap: 4px; padding-right: 4px; }
   #levelText { width: 20px; height: 20px; font-size: 12px; } #xpBar { height: 4px; }
@@ -662,9 +654,9 @@ canvas#gpu, canvas#overlay { height: 100dvh; }
   .orbText { right: 14px; left: auto; top: 6px; bottom: auto; display: block; font: 600 27px/1 var(--mono); letter-spacing: -.03em; color: #f2feff; text-shadow: none; }
   #ultOrb .orbText { right: 16px; }
   /* The bar: a dark track, a lit fill and cuts that divide it into ten. */
-  .orbFill { left: 16px; right: 14px; bottom: 19px; top: auto; width: auto; height: 12px; background: #15242b; box-shadow: inset 0 0 0 1px #00000080; transition: none; }
+  .orbFill { left: 16px; right: 14px; bottom: 19px; top: auto; width: auto; height: 12px; background: #15242b; box-shadow: inset 0 0 0 1px #00000080; }
   #ultOrb .orbFill { left: 14px; right: 16px; }
-  .orbFill::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: var(--fill, 100%); transition: width .2s cubic-bezier(.2,.8,.3,1);
+  .orbFill::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: var(--fill, 100%);
     background: linear-gradient(90deg, color-mix(in srgb, var(--orb) 62%, #000), var(--orb)); box-shadow: 0 0 14px color-mix(in srgb, var(--orb) 60%, transparent); }
   .orbFill::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 2px), #0a1217 calc(10% - 2px) 10%); }
   /* A tick ruler under the bar. */
@@ -681,16 +673,14 @@ canvas#gpu, canvas#overlay { height: 100dvh; }
   .orbPips .pip { width: 15px; height: 6px; border: 1px solid var(--orb); background: transparent; transform: skewX(-22deg); box-shadow: none; }
   .orbPips .pip.on { background: var(--orb); box-shadow: 0 0 8px var(--orb); }
   .orbPips .pip.combo { width: 6px; height: 4px; }
-  /* States: red and blinking when low, a cyan cap line while a barrier holds, kit-coloured when ready. */
-  .orb.low { --orb: #ff3b30; border-color: #ff3b30; animation: flatLow .7s steps(2, jump-none) infinite; }
-  @keyframes flatLow { 50% { border-color: #5a1a17; } }
+  /* States: a red double edge when low, a cyan cap line while a barrier holds, kit-coloured when ready. */
+  .orb.low { --orb: #ff3b30; border-color: #ff3b30; border-bottom: 3px double #ff3b30; }
   .orb.shield { outline: 0; box-shadow: inset 0 2px 0 #8fe9ff; } .orb.shield .orbCap { color: #8fe9ff; }
   .orb.ult.ready { border-color: color-mix(in srgb, var(--kit) 70%, #2b434c); } .orb.ult.ready .orbCap { color: var(--kit); }
-  .orb.gain { animation: gain 0.4s; }
   /* The key hint sits under the skill rail, clear of both panels. */
   #camHint { right: auto; left: 50%; transform: translateX(-50%); bottom: 0; font-size: 10px; white-space: nowrap; }
 }
-@media (prefers-reduced-motion: reduce) { .orb.low { animation: none; } }
+@media (prefers-reduced-motion: reduce) { :root { --ui-readout-settle: 0ms; } }
 
 /* ---------- Command Hub: the walked hall and its station panels ----------
    In the hall the raid instruments are put away: only the stock strip, the interaction
@@ -911,7 +901,6 @@ html:not(.touchUI) .mission :is(#questPanel, #links, #routeChip) { position: sta
 }
 .touchUI #stall .sRow { padding: 10px; min-height: 48px; }
 .touchUI #stall button { min-height: 44px; }
-@media (prefers-reduced-motion: reduce) { #stall { transition: none; } }
 
 /* District map: filters stay above the plot; the objective log scrolls independently. */
 #mapModal .modalBox { width: min(calc(96vw / var(--ui-scale)), 1100px); min-width: 0; }
@@ -1154,7 +1143,7 @@ body:has(#rangeSetup[open]) #pause { visibility: hidden; }
 button.armed { color: #fff; border: 2px solid var(--red); background: repeating-linear-gradient(135deg, #ff5b4d33 0 6px, transparent 6px 12px), #2a1413; }
 /* G2: cards are buttons: a number key focuses, Enter or a click takes. */
 .card > span { display: block; }
-.card:focus-visible, .padNav .card:focus { outline: 3px solid #fff; outline-offset: 3px; transform: translateY(-3px); }
+.card:focus-visible, .padNav .card:focus { outline: 3px solid #fff; outline-offset: 3px; }
 /* G3: drone-lift cards are buttons. */
 button.near { width: 100%; font: inherit; letter-spacing: normal; text-align: left; color: var(--text); border: 0; border-left: 2px solid var(--rar); }
 button.near b { font-weight: 700; }
@@ -1220,10 +1209,7 @@ html:not(.touchUI) #hud:is([data-mode="mainline"], [data-mode="annex"]) #clockRo
   background: repeating-linear-gradient(90deg, #cfe3e6 0 1px, transparent 1px 7px),
     repeating-linear-gradient(90deg, transparent 0 4px, #cfe3e699 4px 6px, transparent 6px 11px),
     repeating-linear-gradient(90deg, transparent 0 9px, #cfe3e655 9px 12px, transparent 12px 13px),
-    repeating-linear-gradient(0deg, transparent 0 2px, #0b1419 2px 3px, transparent 3px 5px, #0b1419aa 5px 7px);
-  animation: relayStatic .24s steps(1) infinite; }
-@keyframes relayStatic { 0% { background-position: 0 0, 0 0, 0 0, 0 0; } 33% { background-position: 3px 0, 8px 0, 5px 0, 0 2px; } 66% { background-position: 5px 0, 2px 0, 10px 0, 0 4px; } }
-@media (prefers-reduced-motion: reduce) { #relayNoise { animation: none; } }
+    repeating-linear-gradient(0deg, transparent 0 2px, #0b1419 2px 3px, transparent 3px 5px, #0b1419aa 5px 7px); }
 .toast.quiet { opacity: .72; font-size: 12px; padding-block: 2px; }
 
 /* Free exploration: the opportunity board is capped and yields to a search plate (P2). */
@@ -1304,12 +1290,12 @@ html[data-hud-mode="prologue"] #touchMap { display: none; }
   #lessonCard .held { display: none; }
 }
 
-/* Cutscenes (t390u PR-O3; DESIGN 2.2, 2.4). The HUD leaves while a camera runs and comes back
-   through the handoff; the touch pause button stays, since Esc's job is still to pause. */
-#hud.cinematic > :not(.raidHeader), #hud.cinematic > .raidHeader > :not(#touchMenu) { opacity: 0 !important; pointer-events: none !important; transition: opacity 0.35s; }
-#hud.cinematicIn > :not(.raidHeader), #hud.cinematicIn > .raidHeader > :not(#touchMenu) { transition: opacity 1.2s; }
-html.cinematic canvas#overlay { opacity: 0; transition: opacity 0.35s; }
-html.cinematicIn canvas#overlay { transition: opacity 1.2s; }
+/* The camera owns gameplay verbs through its handoff. Hide that chrome immediately and restore
+   it on the control frame; the pause button and independent skip plate remain usable throughout. */
+#hud.cinematic > :not(.raidHeader), #hud.cinematic > .raidHeader > :not(#touchMenu),
+#hud.cinematicIn > :not(.raidHeader), #hud.cinematicIn > .raidHeader > :not(#touchMenu) { visibility: hidden; }
+html.cinematic canvas#overlay { opacity: 0; }
+html.cinematicIn canvas#overlay { opacity: 0; }
 /* Hold to skip: one flat plate, the key, the label and the hold's progress as a fill line. */
 #skipPlate { position: fixed; right: 18px; bottom: 18px; z-index: 20; zoom: var(--ui-scale); display: grid; grid-template-columns: auto auto; align-items: center; gap: 4px 8px;
   padding: 6px 10px 5px; background: var(--panel); border: 1px solid var(--edge); color: var(--dim); font: 11px var(--mono); letter-spacing: 0.08em; text-transform: uppercase; pointer-events: auto; touch-action: none; user-select: none; }
@@ -1325,8 +1311,7 @@ html.cinematicIn canvas#overlay { transition: opacity 1.2s; }
 .skill.locked::after { content: ''; position: absolute; right: 2px; top: 9px; width: 11px; height: 8px; background: var(--dim); }
 
 /* PR-O4: the prologue's ending banner stays up over the camera; the card's prompt line, lit by idle help. */
-#hud.cinematic > .raidHeader > .raidMessages.cineBanner:not(#touchMenu) { opacity: 1 !important; }
-#hud.cinematic > .raidHeader > .raidMessages.cineBanner > :not(#banner) { opacity: 0 !important; }
+#hud:is(.cinematic, .cinematicIn) .cineBanner #banner { visibility: visible; }
 #lessonCard .prog.hint { color: var(--dim); }
 #lessonCard .prog.hint.hi { color: #58d8ff; outline: 1px solid #58d8ff; outline-offset: 2px; }
 /* PR-F5: a camera's cut to black, its one white frame and its fade, under the HUD (ui/cutscene-view.js). */

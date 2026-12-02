@@ -5,6 +5,7 @@
 // its stock (doc 12).
 
 import { icon, itemArt } from './icons.js';
+import { playUiMotion, cancelUiMotion } from './choreography.js';
 import {
   CLASSES, CLASS_IDS, RARITY, SLOTS, SLOT_LABEL, SLOT_BASE, GEAR_AFFIXES, packAllowed, ZONES, enhanceCost, REROLL_CASH, REROLL_SAMPLES,
   PROCESS_SAMPLES, gearRating, ASPECTS, DRONES, CREDIT_CASH, CARRY_FREE_KG, LATENTS,
@@ -136,6 +137,7 @@ export function clearScreen() { screen().innerHTML = ''; screen().oncontextmenu 
 export function showTitle(game) {
   const p = game.profile, fresh = !prologueFinished(p), saved = fresh && p.tutorial.prologue != null;
   const resumeAt = saved ? prologueResumeLabel(p) : '';
+  const opening = !screen().querySelector?.('.title');
   screen().innerHTML = `
   <div class="title">
     <h1>${t('MIMIC PROTOCOL')}</h1>
@@ -152,6 +154,7 @@ export function showTitle(game) {
     ${resumeAt ? `<div class="resumeAt">${resumeAt}</div>` : ''}
     <div class="foot"><span class="touchOnly">${t('Left stick to move · Right stick to aim and fire · Menu for camera, map and bag')}</span><span class="keyDesktop">${t('WASD move · mouse aim · LMB / RMB / Shift / R skills · C scan · E interact · V camera')}</span></div>
   </div>`;
+  if (opening) playUiMotion(screen().firstElementChild, 'panel');
   focusFirst('[data-act="begin"]');
   // SKIP PROLOGUE asks once more (mode-shell, ui/confirm.js): the first press relabels it.
   const skip = screen().querySelector?.('[data-act="skip"]');
@@ -371,6 +374,7 @@ export function showLift(game, note = '') {
     <div class="row"><button class="primary${armed ? ' armed' : ''}" data-act="confirm">${armed ? t('Press again to confirm: {action}', { action: go }) : t(go)}</button></div>
   </div></div>`;
   game.liftDrawing = false;
+  if (opening) playUiMotion(screen().querySelector?.('.modalBox'), 'panel');
   const confirm = screen()?.querySelector?.('[data-act="confirm"]');
   // Moving focus away from an armed CONFIRM disarms it (the label returns in place).
   confirm?.addEventListener?.('blur', () => {
@@ -595,6 +599,7 @@ export function showStation(game, id, note = '') {
   </div></div>`;
 
   const panel = find('.stationBox'), offer = find('.saleOffer');
+  if (fresh) playUiMotion(panel, 'panel');
   if (panel) panel.scrollTop = scroll;
   const focus = (selector) => find(selector)?.focus({ preventScroll: true });
   if (fresh && id === 'elevator') focusFirst('.liftNav .primary', '[data-act="deploy"]:not(:disabled)', '[data-act="leave"]');
@@ -605,6 +610,7 @@ export function showStation(game, id, note = '') {
   if (offer) {
     // Escape dismisses the quote without also leaving the station through the game's input handler.
     offer.onkeydown = (e) => e.stopPropagation();
+    offer.onclose = () => { if (!offer.open) cancelUiMotion(offer); };
   }
   const act = (name, uid, id2, i, from) => {
     let res = null;
@@ -662,6 +668,7 @@ export function showStation(game, id, note = '') {
           find('#offerPrice').textContent = t(quote.sealed ? 'Unappraised price: {cash} Cash' : 'Appraised price: {cash} Cash', quote);
           document.getElementById('tooltip').classList.add('hidden');
           offer.showModal();
+          playUiMotion(offer, 'panel');
           return;
         }
         res = sellItem(p, uid);
@@ -873,6 +880,7 @@ export function showBarracks(game, note = '') {
   </div>`;
   screen().onchange = null;
   screen().oncontextmenu = null;
+  if (fresh) playUiMotion(screen().firstElementChild, 'panel');
   if (fresh) focusFirst('.tabs .tab.on', '[data-act="back"]');
   else focusFirst(keep, '[data-act="back"]');
   screen().onclick = (e) => {
@@ -974,6 +982,7 @@ function operationResult(o) {
 
 export function showDebrief(game, d) {
   const p = game.profile;
+  const opening = !screen().querySelector?.('[data-act="hub"]');
   const win = d.outcome === 'extracted', tut = d.mode === 'tutorial';
   const title = tut ? 'TRAINING COMPLETE' : win ? 'EXTRACTED' : d.outcome === 'curfew' ? 'CURFEW' : 'KILLED IN ACTION';
   const line = (a, b, col = '') => `<div class="statline"><span>${t(a)}</span><span style="${col ? `color:${col}` : ''}">${b}</span></div>`;
@@ -1015,6 +1024,7 @@ export function showDebrief(game, d) {
     ${body}
     <div class="row"><button class="primary" data-act="hub">${t('RETURN TO HUB')}</button></div>
   </div></div>`;
+  if (opening) playUiMotion(screen().querySelector?.('.modalBox'), 'panel');
   // Focused, so a keyboard or pad can leave; a held key cannot (main.js ignores repeats).
   focusFirst('[data-act="hub"]');
   screen().onclick = (e) => { if (e.target.closest('[data-act="hub"]')) game.openHub(); };

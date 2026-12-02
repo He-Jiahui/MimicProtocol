@@ -5,6 +5,7 @@ import { setImmediate } from 'node:timers/promises';
 import { AudioSys } from '../src/ui/audio.js';
 import { AMBIENT_LOOPS, CUE_FILES, SAMPLED_CUES } from '../src/ui/sound-assets.js';
 import { Hud } from '../src/ui/hud.js';
+import { SCAN_PAINT_MS } from '../src/ui/scan-display.js';
 import { Minimap } from '../src/ui/minimap.js';
 import { generateWorld } from '../src/sim/world.js';
 import { Raid } from '../src/sim/raid.js';
@@ -93,9 +94,10 @@ test('only a real pulse draws an echo and visor static, under the marks, with al
     hud.drawOverlay(raid,{cam:{},toScreen:()=>false},0,{ndcX:.98,ndcY:0},enabled);
     return { arcs:mini.ops.filter(op=>op[0]==='arc'), tears:visor.ops.filter(op=>op[0]==='fillRect'), mini,visor };
   }
-  assert.equal(draw().arcs.length,1,'antenna only'); assert.equal(draw().tears.length,0);
-  raid.scanFx={x:10,z:13,t:.6};
-  const fx=draw(); assert.equal(fx.arcs.length,2); assert.deepEqual(fx.arcs[1].slice(1,4),[104,103,35*(1-.5**3)]);
+  assert.equal(draw().arcs.length,0,'idle map has no rotating antenna'); assert.equal(draw().tears.length,0);
+  let now = 0; t.mock.method(performance, 'now', () => now);
+  raid.scanFx={x:10,z:13,t:SCAN_PAINT_MS / 2000};
+  const fx=draw(); assert.equal(fx.arcs.length,1); assert.deepEqual(fx.arcs[0].slice(1,4),[104,103,35*(1-.5**3)]);
   assert.equal(fx.mini.ops.at(-1)[0],'marks'); assert.ok(fx.tears.length>0);
   assert.ok(fx.tears.every(([,x,,width]) => x+width <= 96 || x >= 704));
   assert.ok(fx.visor.ops.some(([key,x,y,w,h])=>key==='rect' && x<792 && x+w>792 && y<300 && y+h>300 && w<800));
@@ -106,7 +108,12 @@ test('only a real pulse draws an echo and visor static, under the marks, with al
   hud.signalEffects=false; quiet();hud.signalEffects=true;
   blocked=true; quiet();blocked=false;
   raid.mode='hub';raid.world={pois:[]};quiet();raid.mode='tutorial';
-  raid.scanFx.t=1.2;assert.equal(draw().arcs.length,1);assert.equal(draw().tears.length,0);
+  assert.ok(SCAN_PAINT_MS >= 200 && SCAN_PAINT_MS <= 300);
+  now = SCAN_PAINT_MS / 4; assert.ok(draw().arcs[0][3] > fx.arcs[0][3], 'paint progresses even during hit-stop');
+  now = SCAN_PAINT_MS; quiet(); // Hit-stop cannot keep an old cosmetic frame on screen.
+  raid.scanFx = { x: 10, z: 13, t: (SCAN_PAINT_MS - 1) / 1000 }; assert.equal(draw().arcs.length, 1);
+  raid.scanFx.t = SCAN_PAINT_MS / 1000; quiet();
+  raid.scanFx.t = 1.2; quiet();
 });
 
 test('drawing scan returns does not affect the 35 m contact boundary, links, cooldown or sim RNG', () => {

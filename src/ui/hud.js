@@ -11,7 +11,7 @@ import { nextMedkit, medSpec, medSeconds } from '../sim/meds.js';
 import { itemColour } from '../sim/items.js';
 import { CLASS_TREES, CLASS_RESOURCE } from '../sim/skill-data.js';
 import { drawGroundLoot, focusedGroundPickup } from './ground-loot.js';
-import { drawScanEdges } from './scan-display.js';
+import { drawScanEdges, scanPaintProgress } from './scan-display.js';
 import { HUD_ATLASES, RELAY_AVATAR, icon, drawSignal, drawArt, itemArt, loadArtImages } from './icons.js';
 import { assetUrl } from '../asset-source.js';
 import { clamp } from '../core/math.js';
@@ -32,7 +32,9 @@ import { siteTimers } from './site-timers.js';
 import { toggleAutodrive } from '../sim/vehicle-guide.js';
 import { CAR_HP } from '../sim/cars.js';
 import { commTarget, extractLabel, nextOrderSite, routeAhead, routeTargets, selectOrderRoute, updateOrderRoutes, setRoute, dropPin } from '../sim/route.js';
-import { choiceKey, choiceReady } from './choice-input.js';
+import { bindChoiceActivation, choiceKey } from './choice-input.js';
+import { showUiPanel } from './panel-motion.js';
+import { playUiMotion, cancelUiMotion } from './choreography.js';
 import { laneAdd, laneAge, urgentToast } from './toast-lane.js';
 import { K } from './pending-keys.js';
 import { uiScale } from './ui-scale.js';
@@ -211,7 +213,6 @@ export class Hud {
     this.updateMedSlot();
     this.skillEls = [...bar.children].slice(0, 5).map((el) => ({ el, slot: el.dataset.slot, cdm: el.querySelector('.cdm'), cdt: el.querySelector('.cdt'), last: -1, ready: null }));
     // The incoming mode composes its own HUD before the first frame shows it (hud-modes.js).
-    this.mode = null;
     this.applyMode(hudModeOf(raid));
     this.root.classList.remove('hidden');
     this.closeModals();
@@ -272,7 +273,7 @@ export class Hud {
     if (this.bannerEvent) this.updateBannerText(this.bannerEvent);
     if ($('touchSkills').open) this.renderSkillGuide();
     if (this.mode === 'range') $('rangeBar').innerHTML = rangeBarHTML(this.touchMode);
-    if (this.raid.choice) this.openChoice();
+    if (this.raid.choice) this.openChoice({ redraw: true });
     if (this.invOpen) this.renderInv();
     if (this.mapOpen) { $('mapTip').textContent = ''; this.renderRoutes(); }
   }
@@ -281,13 +282,19 @@ export class Hud {
   // the world state changes mode (a mainline lesson's handoff to free exploration); every cached
   // readout is dropped so the incoming composition shows current values at once.
   applyMode(mode) {
+    const changed = mode !== this.mode;
     this.mode = mode;
     this.layout = applyHudMode(document, this.root, mode);
     this.cache = {};
     if (mode === 'range') $('rangeBar').innerHTML = rangeBarHTML(this.touchMode);
     if (!$('radioReader').hidden) this.renderRadioNotes();
+    // Only the incoming objective plate enters. Ticks, rows and same-mode retries stay still.
+    if (changed && this.layout) {
+      const owner = this.layout.show.find(id => ['hubBar', 'lessonCard', 'rangeCard', 'questPanel'].includes(id));
+      if (owner) playUiMotion($(owner), 'hudCluster');
+    }
   }
-  closeModals() { for (const id of ['choice', 'mapModal', 'invModal']) $(id).classList.add('hidden'); this.mapOpen = this.invOpen = false; }
+  closeModals() { for (const id of ['choice', 'mapModal', 'invModal']) showUiPanel($(id), false); this.mapOpen = this.invOpen = false; }
 
   // The toast lane (ui/toast-lane.js): warnings above pickups, never pushed off by them, and
   // aged only on screen. Time is the HUD's own, so nothing expires behind the pause sheet.
@@ -299,8 +306,10 @@ export class Hud {
     this.toastRenderers.set(el, render);
     el.innerHTML = render();
     const toast = { el, urgent };
+    if (urgent && this.toastLane[0]?.urgent) cancelUiMotion(this.toastLane[0].el);
     for (const gone of laneAdd(this.toastLane, toast)) gone.el.remove();
     box.insertBefore(el, box.children[this.toastLane.indexOf(toast)] || null);
+    if (urgent) playUiMotion(el, 'urgentToast');
   }
 
   threatCaption(cue) {
@@ -360,16 +369,23 @@ export class Hud {
           // PR-O4: a banner marked cine (the prologue's "PROLOGUE COMPLETE") stays visible over a camera.
           this.root?.querySelector?.('.raidMessages')?.classList.toggle('cineBanner', !!e.cine);
           this.updateBannerText(e); $('bannerTitle').style.color = e.col;
-          const b = $('banner'); b.classList.remove('hidden'); b.style.animation = 'none'; void b.offsetWidth; b.style.animation = '';
+          const b = $('banner'), entering = b.classList.contains('hidden');
+          b.classList.remove('hidden');
+          if (entering) playUiMotion(b, 'banner');
           this.bannerT = 3;
           break;
         }
         // Keyed and spoken lines queue ahead of chatter; speakers and kinds in src/ui/speakers.js.
         case 'relay': queueLine(this, e, (n) => this.radioValid(n)); break;
         case 'scan': this.toast('var(--sense)', () => `${icon('scan')} ${t('Scan: {count} link{plural} opened', { count: e.links, plural: e.links === 1 ? '' : 's' })}${e.humans ? t(', {count} human', { count: e.humans }) : ''}${e.hosts ? t(', {count} Host', { count: e.hosts }) : ''}${e.promoted ? t(' · New elites: {count}', { count: e.promoted }) : ''}${e.keysLocated ? t(' · Key containers located: {count}', { count: e.keysLocated }) : ''}${e.traces ? t(', {count} uniform tracing', { count: e.traces }) : ''}`); break;
-        case 'skill': { const s = this.skillEls.find((k) => k.slot === e.slot); if (s) { s.el.classList.remove('flash'); void s.el.offsetWidth; s.el.classList.add('flash'); } break; }
+        case 'skill': {
+          // Primary fire already has playfield feedback; never flash its slot on every round.
+          const slot = e.slot !== 'm1' && this.skillEls.find(k => k.slot === e.slot);
+          if (slot) playUiMotion(slot.el, 'hudFeedback');
+          break;
+        }
         case 'choice': this.openChoice(); break;
-        case 'cell': this.gainT = 0.4; break;
+        case 'cell': playUiMotion($('ultOrb'), 'hudFeedback'); break;
         case 'wave': this.toast('#ff8a80', () => `${icon('warning')} ${t('Wave {wave}: {count} hostiles inbound', { wave: e.n, count: e.size })}`, urgentToast(e)); break;
         case 'radar': this.radarCue = { id: e.id, x: e.x, z: e.z, ref: e.ref, at: performance.now() }; this.minimap.cue = this.radarCue; break;
         case 'stall': this.stallSel = 0; this.stallKey = null; break;
@@ -386,50 +402,59 @@ export class Hud {
     const at=this.raid.choice?.ids.indexOf('keep')??-1;
     if(at>=0){this.pickCard(at);return true;}return false;
   }
-  openChoice() {
+  openChoice({ redraw = false } = {}) {
     const raid = this.raid, c = raid.choice;
     if (!c) return;
+    const panel = $('choice'), box = $('choiceCards'), discard = $('choiceDiscard');
+    const opening = panel.classList.contains('hidden'), refresh = redraw && !opening;
+    if (opening) this.onChoicePointer?.(true);
+    // The same offer may be repainted in another language. Keep its focused control and
+    // expanded discard details; if focus belongs to Settings, leave it there.
+    const controls = () => [...panel.querySelectorAll('button, summary')];
+    const focusIndex = refresh ? controls().indexOf(document.activeElement) : -1;
+    const expanded = refresh ? [...discard.querySelectorAll('details')].map(el => el.open) : [];
     $('choiceTitle').textContent = t(c.title);
-    const box = $('choiceCards');
     box.innerHTML = c.ids.map((id, i) => {
       // A curse, a face-down card or a way out: described by the offer itself.
       const k = c.cards && c.cards[id];
-      if (k) return `<button type="button" class="card" data-i="${i}" style="--rar:${k.col || '#a9d3dc'}"><span class="num">${i + 1}</span><span class="g">${k.union?icon(k.weapon)+ ' ↔ '+icon(k.armor):k.slug?icon(id):k.glyph || ''}</span><span class="t">${t(k.name)}</span><span class="r">${k.category?t(k.category==='weapon'?'Weapon accessories':'Armor accessories')+' · ':''}${t(k.tag || '')}</span><span class="d">${t(k.desc)}${k.amount?`<br><b>${t(k.amount)}</b>`:''}</span></button>`;
+      if (k) return `<button type="button" class="card" data-i="${i}" style="--rar:${k.col || '#a9d3dc'}"><span class="num">${i + 1}</span><span class="g">${k.union?icon(k.weapon)+ ' ↔ '+icon(k.armor):(k.slug || ITEMS[id])?icon(id):k.glyph || ''}</span><span class="t">${t(k.name)}</span><span class="r">${k.category?t(k.category==='weapon'?'Weapon accessories':'Armor accessories')+' · ':''}${t(k.tag || '')}</span><span class="d">${t(k.desc)}${k.amount?`<br><b>${t(k.amount)}</b>`:''}</span></button>`;
       const d=ITEMS[id];return `<button class="card" data-i="${i}">${icon(id)} ${t(d.name)}<small>${t(d.desc)}</small></button>`;
     }).join('');
-    if(this.activeOffer!==c){this.activeOffer=c;this.choiceAt=performance.now();}
     const extra=$('choiceAccessories');
     extra.innerHTML=c.draft?`${accessoryGrid(raid.player,'draft')}<p>${t('Choose one of {n}',{n:c.ids.length})} · ${t(c.preview)}</p>`:'';
-    const discard=$('choiceDiscard');discard.innerHTML=c.draft && !c.draft.discarded?discardControls(raid.player,Object.keys(raid.player.items)):'';
-    discard.onclick=e=>{if(e.target.hasAttribute('data-cancel'))e.target.closest('details').open=false;
-      if(e.target.dataset.part && choiceReady(this.choiceAt,performance.now()))discardDraft(raid,e.target.dataset.part);};
-    for(const el of box.children){let fresh=false;
-      el.onpointerdown=()=>{fresh=choiceReady(this.choiceAt,performance.now());};
-      el.onclick=e=>{if(!e.detail || fresh)this.pickCard(Number(el.dataset.i));};
+    discard.innerHTML=c.draft && !c.draft.discarded?discardControls(raid.player,Object.keys(raid.player.items)):'';
+    discard.onclick = e => { if (e.target.hasAttribute('data-cancel')) e.target.closest('details').open = false; };
+    for (const button of discard.querySelectorAll('[data-part]')) {
+      bindChoiceActivation(button, () => { if (raid.choice === c) discardDraft(raid, button.dataset.part); });
     }
+    for (const el of box.children) bindChoiceActivation(el, () => { if (raid.choice === c) this.pickCard(Number(el.dataset.i)); });
     $('choiceHint').textContent = this.touchMode?t(K.choiceTouch):t('Use a number to focus a card, arrows to navigate, and Enter to select.');
-    $('choice').classList.remove('hidden');
-    this.focusChoice(0);
+    showUiPanel(panel, true, 'reward', { accents: box.querySelectorAll('.g:not(:empty), .card > .art') });
+    if (refresh) {
+      [...discard.querySelectorAll('details')].forEach((el, i) => { el.open = !!expanded[i]; });
+      controls()[focusIndex]?.focus({ preventScroll: true });
+    } else this.focusChoice(0);
   }
   // Focus a card (a number key, an arrow, the pad). Focus alone never takes it.
   focusChoice(i) {
     const card = $('choiceCards').children[i];
     if (card && !$('choice').classList.contains('hidden')) card.focus({ preventScroll: true });
   }
-  // Take a card: only once the offer has been readable for a moment (ui/choice-input.js).
+  // Close immediately. The simulation still owns the grant and any follow-up offer.
   pickCard(i) {
     const raid = this.raid;
-    if (!raid?.choice || !choiceReady(this.choiceAt || 0, performance.now())) return;
-    $('choice').classList.add('hidden');
+    if (!raid?.choice || $('choice').classList.contains('hidden') || !Number.isInteger(i) || i < 0 || i >= raid.choice.ids.length) return;
+    showUiPanel($('choice'), false);
     document.activeElement?.blur?.();
     raid.pickChoice(i);
+    if (!raid.choice) this.onChoicePointer?.(false); // A queued follow-up still owns the pointer.
   }
 
   toggleMap() {
     this.mapDrag = null; this.mapDragged = false;
     this.set('miniTip', 'class', 'hidden'); $('mapTip').textContent = '';
     this.mapOpen = !this.mapOpen;
-    $('mapModal').classList.toggle('hidden', !this.mapOpen);
+    showUiPanel($('mapModal'), this.mapOpen);
     if (!this.mapOpen) return;
     $('closeMap').focus?.({ preventScroll: true });
     updateOrderRoutes(this.raid); this.renderRoutes();
@@ -587,7 +612,7 @@ export class Hud {
   }
   toggleInv() {
     this.invOpen = !this.invOpen;
-    $('invModal').classList.toggle('hidden', !this.invOpen);
+    showUiPanel($('invModal'), this.invOpen);
     if (this.invOpen) this.bag.open();
   }
   renderInv() { this.bag.render(); }
@@ -625,7 +650,7 @@ export class Hud {
     this.updateStatuses(raid);
     const barrier = p.barrier + p.shield;
     this.set('hpOrb', 'class', `orb${hpf < 0.3 ? ' low' : ''}${!car && barrier > 0 ? ' shield' : ''}`);
-    this.updateResource(raid, dt);
+    this.updateResource(raid);
     this.updateMedSlot();
     this.set('hpText', 'text', car ? String(Math.ceil(car.hp)) : `${Math.ceil(p.hp)}${barrier > 0 ? ` +${Math.ceil(barrier)}` : ''}`);
     this.set('medkits', 'text', '');
@@ -783,8 +808,11 @@ export class Hud {
     // Minimap (10 Hz is plenty).
     this.miniT = (this.miniT || 0) - dt;
     const signalFx = this.scanEffectsOn(raid);
-    if (this.miniT <= 0 || this.miniComm !== step || this.lastScopeFx !== signalFx) {
-      this.lastScopeFx = signalFx;
+    // Paint the first and final echo frames immediately; the 10 Hz sampler otherwise
+    // leaves a stale ring on screen after the UI clock has reached rest.
+    const echoVisible = signalFx && scanPaintProgress(raid) < 1;
+    if (this.miniT <= 0 || this.miniComm !== step || this.lastEchoVisible !== echoVisible) {
+      this.lastEchoVisible = echoVisible;
       this.miniComm = step;
       this.miniT = 0.1;
       const at = !this.touchMode && !input.locked && !this.mapOpen && !this.invOpen && canvasPoint(this.mini.canvas, input.mouse.x, input.mouse.y);
@@ -892,7 +920,7 @@ export class Hud {
   // each; momentum is a plain bar; the Summoner shows carried sentries and a radio light. Venom
   // lives on its hosts, so the Handler's panel only counts them.
   // Class instrument. Venom lives on its hosts; the Handler counts infected bodies.
-  updateResource(raid, dt) {
+  updateResource(raid) {
     const p = raid.player, R = CLASS_RESOURCE[p.classId], pip = (cls) => `<i class="pip${cls ? ' ' + cls : ''}"></i>`;
     let fill = 0, text = '', cap = '', pips = '', ready = false;
     if (p.classId === 'rifleman') {
@@ -916,9 +944,8 @@ export class Hud {
       // The well fills with the infection out in the room: five hosts is a full orb.
       cap = 'INFECTED'; text = String(n); ready = n > 0; fill = n / 5;
     }
-    if (this.gainT > 0) this.gainT -= dt;
     this.set('ultFill', '--fill', `${(clamp(fill, 0, 1) * 100).toFixed(1)}%`);
-    this.set('ultOrb', 'class', `orb ult res-${p.classId}${ready ? ' ready' : ''}${this.gainT > 0 ? ' gain' : ''}`);
+    this.set('ultOrb', 'class', `orb ult res-${p.classId}${ready ? ' ready' : ''}`);
     this.set('ultText', 'text', text);
     this.set('ultCap', 'text', t(cap));
     this.set('ultPips', 'html', pips);
@@ -1005,7 +1032,7 @@ export class Hud {
     g.clearRect(0, 0, W, H);
     g.textAlign = 'center'; g.textBaseline = 'middle';
 
-    if (signalFx && raid.scanFx) {
+    if (signalFx && scanPaintProgress(raid) < 1) {
       // The tactical reticle can follow the pointer right to either edge. Reserve its
       // ticks, resource pips and aim label before drawing the visor under the HUD.
       const rx = (1 + input.ndcX) * W / 2, ry = (1 - input.ndcY) * H / 2;
@@ -1036,9 +1063,9 @@ export class Hud {
       }
     }
 
-    // Passive sense: faint shimmer at the screen edge, no identification (doc 12, section 3).
+    // Passive sense follows signal strength. A stationary operator sees a steady edge.
     if (raid.passive > 0.02) {
-      const a = raid.passive * (0.12 + 0.08 * Math.sin(scene.time * 9));
+      const a = raid.passive * 0.12;
       const gr = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.42, W / 2, H / 2, Math.max(W, H) * 0.72);
       gr.addColorStop(0, 'rgba(255,46,154,0)'); gr.addColorStop(1, `rgba(255,46,154,${a.toFixed(3)})`);
       g.fillStyle = gr; g.fillRect(0, 0, W, H);
@@ -1141,15 +1168,17 @@ export class Hud {
       }
     }
 
-    // Floating numbers.
+    // Keep the original reading windows. Travel ends by 200 ms; only the final 120 ms fade.
+    const still = this.reducedMotion?.matches;
+    const readoutAlpha = (age, life) => still ? 1 : clamp((life - age) / 0.12, 0, 1);
     for (let i = this.nums.length - 1; i >= 0; i--) {
       const n = this.nums[i];
       n.t += dt;
       const life = n.text ? (n.sub ? 1.2 : 0.8) : 0.75;
       if (n.t > life) { this.nums.splice(i, 1); continue; }
-      if (!scene.toScreen(n.x, n.h + n.t * 1.6 + scene.gy(n.x, n.z), n.z, W, H, s)) continue;
-      const a = clamp(1 - (n.t / life) ** 3, 0, 1);
-      g.globalAlpha = a;
+      const rise = still ? 0 : Math.min(n.t / 0.2, 1) * 0.5;
+      if (!scene.toScreen(n.x, n.h + rise + scene.gy(n.x, n.z), n.z, W, H, s)) continue;
+      g.globalAlpha = readoutAlpha(n.t, life);
       if (n.text) {
         g.font = '700 12px ui-sans-serif, system-ui'; g.fillStyle = '#9fe8ff'; g.fillText(t(n.text), s[0], s[1]);
         if (n.sub) { g.font = '600 10px ui-sans-serif, system-ui'; g.fillText(t(n.sub), s[0], s[1] + 13); }
@@ -1189,7 +1218,7 @@ export class Hud {
         a.t += dt;
         if (a.t > 0.9) { this.arcs.splice(i, 1); continue; }
         const d = toDir(Math.cos(a.angle), Math.sin(a.angle)), ang = Math.atan2(d[1], d[0]);
-        g.strokeStyle = `rgba(255,60,70,${(0.85 * (1 - a.t / 0.9)).toFixed(3)})`;
+        g.strokeStyle = `rgba(255,60,70,${(0.85 * readoutAlpha(a.t, 0.9)).toFixed(3)})`;
         g.lineWidth = 5;
         g.beginPath(); g.arc(cx, cyy, 62, ang - 0.4, ang + 0.4); g.stroke();
       }
@@ -1230,7 +1259,7 @@ export class Hud {
     }
 
     // Threat awareness: an arrow on a ring around the screen centre for every hostile that is
-    // off screen or behind the camera. One that is winding up an attack turns white and pulses.
+    // off screen or behind the camera. Windup uses a larger white arrow on the same bearing.
     {
       const ring = Math.min(W, H) * 0.34, list = [];
       for (const e of raid.enemies) {
@@ -1252,8 +1281,8 @@ export class Hud {
       for (let i = 0; i < Math.min(12, list.length); i++) {
         const [dd, ux, uz, e] = list[i], d = toDir(ux, uz), ang = Math.atan2(d[1], d[0]);
         const warn = e.windupT > 0, near = 1 - Math.min(1, dd / 34), big = e.elite || e.kind === 'brute' || e.kind === 'titan';
-        const sz = (big ? 14 : 10) + near * 5 + (warn ? 5 : 0), rr = ring + (warn ? Math.sin(scene.time * 30) * 4 : 0);
-        g.save(); g.translate(W / 2 + d[0] * rr, H / 2 + d[1] * rr * (H / W < 0.7 ? 0.82 : 1)); g.rotate(ang);
+        const sz = (big ? 14 : 10) + near * 5 + (warn ? 5 : 0);
+        g.save(); g.translate(W / 2 + d[0] * ring, H / 2 + d[1] * ring * (H / W < 0.7 ? 0.82 : 1)); g.rotate(ang);
         g.globalAlpha = warn ? 1 : 0.6 + near * 0.4;
         g.fillStyle = warn ? '#ffffff' : big ? '#ffd76a' : '#ff4d5a'; g.strokeStyle = 'rgba(0,0,0,0.8)'; g.lineWidth = 2;
         g.beginPath(); g.moveTo(sz, 0); g.lineTo(-sz * 0.6, -sz * 0.62); g.lineTo(-sz * 0.25, 0); g.lineTo(-sz * 0.6, sz * 0.62); g.closePath(); g.stroke(); g.fill();
@@ -1266,11 +1295,10 @@ export class Hud {
       for (const m of raid.markers) {
         const dx = m.x - p.x, dz = m.z - p.z, dd = Math.hypot(dx, dz);
         const on = scene.toScreen(m.x, 1 + scene.gy(m.x, m.z), m.z, W, H, s) && s[0] > 40 && s[0] < W - 40 && s[1] > 40 && s[1] < H - 40;
-        // A highlighted target (the prologue's idle help, 45 s): flat corner brackets that breathe.
-        const hi = m.hi ? 0.5 + 0.5 * Math.sin(scene.time * 6) : 0;
+        // Idle help: steady corner brackets on screen or a larger arrow off screen.
         if (m.hi && on) {
-          const b = 16 + 5 * hi, k = 6;
-          g.save(); g.strokeStyle = '#58d8ff'; g.globalAlpha = 0.55 + 0.45 * hi; g.lineWidth = 2;
+          const b = 20, k = 6;
+          g.save(); g.strokeStyle = '#58d8ff'; g.globalAlpha = 0.9; g.lineWidth = 2;
           for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
             g.beginPath(); g.moveTo(s[0] + sx * b, s[1] + sy * (b - k)); g.lineTo(s[0] + sx * b, s[1] + sy * b); g.lineTo(s[0] + sx * (b - k), s[1] + sy * b); g.stroke();
           }
@@ -1280,7 +1308,7 @@ export class Hud {
         const d = toDir(dx / dd, dz / dd);
         const ax = W / 2 + d[0] * (W / 2 - 60), ay = H / 2 + d[1] * (H / 2 - 110);
         g.save(); g.translate(ax, ay); g.rotate(Math.atan2(d[1], d[0]));
-        if (m.hi) g.scale(1 + 0.35 * hi, 1 + 0.35 * hi);
+        if (m.hi) g.scale(1.3, 1.3);
         g.fillStyle = '#58d8ff'; g.beginPath(); g.moveTo(12, 0); g.lineTo(-7, -7); g.lineTo(-3, 0); g.lineTo(-7, 7); g.closePath(); g.fill();
         g.restore();
         g.font = '600 11px ui-monospace, Menlo'; g.fillStyle = '#58d8ff';

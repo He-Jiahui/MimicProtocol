@@ -2,32 +2,33 @@
 import { SCAN_RANGE } from '../sim/data.js';
 
 const TURN = 2 * Math.PI;
-const PULSE_SECONDS = 1.2;
-const progress = raid => Math.min(1, (raid.scanFx?.t ?? PULSE_SECONDS) / PULSE_SECONDS);
+// The 35 m simulation pulse keeps its own clock. Paint only its first 240 ms. Also cap
+// wall time from first sight so a paused/slow simulation cannot hold a cosmetic frame.
+export const SCAN_PAINT_MS = 240;
+const visualStart = new WeakMap();
+export function scanPaintProgress(raid) {
+  const fx = raid.scanFx;
+  if (!fx || fx.t * 1000 >= SCAN_PAINT_MS) return 1;
+  const now = performance.now();
+  if (!visualStart.has(fx)) visualStart.set(fx, now - fx.t * 1000);
+  const ageMs = Math.max(fx.t * 1000, now - visualStart.get(fx));
+  return Math.min(1, ageMs / SCAN_PAINT_MS);
+}
 
-// Draw on the terrain, before contacts and routes, so marks stay sharp. The faint
-// rotating antenna is decoration; only an actual Scan Pulse draws the 35 m echo.
+// Only an actual scan draws a ring. Paint below contacts and routes; an idle map stays still.
 export function drawScope(ctx, size, raid, scale) {
-  const half = size / 2, a = raid.time * TURN / 7, r = half - 1;
-  ctx.save();
-  ctx.fillStyle = 'rgba(82, 228, 210, .09)'; ctx.strokeStyle = 'rgba(121, 245, 222, .35)';
-  ctx.beginPath(); ctx.moveTo(half, half); ctx.arc(half, half, r, a - .45, a); ctx.closePath(); ctx.fill();
-  ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(half, half);
-  ctx.lineTo(half + Math.cos(a) * r, half + Math.sin(a) * r); ctx.stroke();
-  const u = progress(raid);
-  if (u < 1) {
-    const reach = SCAN_RANGE * scale * (1 - (1 - u) ** 3);
-    const x = half + (raid.scanFx.x - raid.player.x) * scale, y = half + (raid.scanFx.z - raid.player.z) * scale;
-    ctx.globalAlpha = 1 - u; ctx.strokeStyle = '#bcfff1'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(x, y, reach, 0, TURN); ctx.stroke();
-  }
-  ctx.restore();
+  const u = scanPaintProgress(raid);
+  if (u >= 1) return;
+  const half = size / 2, reach = SCAN_RANGE * scale * (1 - (1 - u) ** 3);
+  const x = half + (raid.scanFx.x - raid.player.x) * scale, y = half + (raid.scanFx.z - raid.player.z) * scale;
+  ctx.save(); ctx.globalAlpha = 1 - u; ctx.strokeStyle = '#bcfff1'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(x, y, reach, 0, TURN); ctx.stroke(); ctx.restore();
 }
 
 // Short horizontal tears just inside the visor edges. Returns strengthen the
 // interference; nothing moves the view, distorts text or crosses the reticle.
 export function drawScanEdges(ctx, width, height, raid) {
-  const u = progress(raid);
+  const u = scanPaintProgress(raid);
   if (u >= 1) return;
   const span = Math.min(width * .12, 112), y = height * (.15 + .7 * u);
   const level = (1 - u) * (.65 + .35 * Math.min(1, raid.links / 3));

@@ -303,7 +303,13 @@ test('opening the map lists exactly the held Relay contracts and each selection 
   const orders = ['survey', 'sensor', 'hunt', 'deliver'].map((type, sector) => ({ id: type, type, sector, left: 2 }));
   const raid = new Raid({ world: city, seed: 7, orders });
   const elements = new Map(), get = id => {
-    if (!elements.has(id)) elements.set(id, { classList: { toggle() {} }, children: orders.map(() => ({ focus() {} })) });
+    if (!elements.has(id)) {
+      const classes = new Set(id === 'mapModal' ? ['hidden'] : []);
+      elements.set(id, { classList: {
+        contains: name => classes.has(name),
+        toggle(name, on = !classes.has(name)) { if (on) classes.add(name); else classes.delete(name); return on; },
+      }, children: orders.map(() => ({ focus() {} })) });
+    }
     return elements.get(id);
   };
   const previous = globalThis.document;
@@ -311,6 +317,7 @@ test('opening the map lists exactly the held Relay contracts and each selection 
   context.after(() => { if (previous) globalThis.document = previous; else delete globalThis.document; });
   const hud = Object.assign(Object.create(Hud.prototype), { raid, cache: {}, syncMapZoom() {}, minimap: { hiddenMarkers: new Set(), drawFull() {} } });
   hud.toggleMap();
+  assert.equal(get('mapModal').classList.contains('hidden'), false);
   const rows = get('mapOrders').innerHTML.match(/<button\b[^>]*>.*?<\/button>/g);
   assert.equal(rows.length, 4);
   for (const [i, title] of ['Survey Old Town', 'Instrument Neon Strip', 'Hunt in Arcology Heights', 'Power for the Reliquary gate'].entries()) {

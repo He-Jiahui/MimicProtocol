@@ -43,6 +43,7 @@ import { K } from './ui/pending-keys.js';
 import { Input } from './ui/input.js';
 import { MeterView } from './ui/combat-meter.js';
 import { Hud } from './ui/hud.js';
+import { showUiPanel } from './ui/panel-motion.js';
 import { Minimap } from './ui/minimap.js';
 import { AudioSys } from './ui/audio.js';
 import { PrologueSound } from './ui/prologue-sound.js';
@@ -168,12 +169,12 @@ const game = {
     this.buildSettingsUI();
     this.updatePauseLabels();
     $('touchNav').classList.add('hidden');
-    $('pause').classList.remove('hidden');
+    showUiPanel($('pause'), true);
     $('resumeBtn').focus({ preventScroll: true });
   },
   closeSettings() {
     this.settingsOnly = false;
-    $('pause').classList.add('hidden');
+    showUiPanel($('pause'), false);
     const back = this.settingsFrom;
     this.settingsFrom = null;
     if (back?.isConnected && back !== document.body) back.focus({ preventScroll: true });
@@ -185,7 +186,7 @@ const game = {
   // Each mode names its own way out (ui/hud-modes.js pause.quit).
   quitLabel() { return this.hud?.layout?.pause.quit || leaveLabel(this.state); },
   quit() {
-    $('pause').classList.add('hidden');
+    showUiPanel($('pause'), false);
     const how = leaveAction(this.state);   // ui/play-states.js (contract H9)
     if (how === 'leaveRange') { this.leaveRange(); return; }
     // The Annex and the prologue go back to the title; the prologue's checkpoint stays saved (DESIGN 2.6).
@@ -307,7 +308,7 @@ const game = {
     for (const id of ['mapModal','invModal','choice','hud']) $(id).inert = false;
     this.paused = false; this.acc = 0; this.overT = 0;
     this.hitStop.reset();
-    $('pause').classList.add('hidden');
+    showUiPanel($('pause'), false);
     this.audio.start();
   },
   openBestiary() { showBestiary(this.profile.bestiary); },
@@ -425,7 +426,7 @@ const game = {
     if (on) { this.input.touch.reset(); this.hitStop.reset(); this.buildSettingsUI(); this.meterView.draw(true); }
     $('touchNav').classList.remove('hidden');
     this.updatePauseLabels();
-    $('pause').classList.toggle('hidden', !on);
+    showUiPanel($('pause'), on);
     for (const id of ['mapModal','invModal','choice','hud']) $(id).inert = on;
     if (on) {
       this.input.releaseLock(); $('resumeBtn').focus({preventScroll:true});
@@ -445,7 +446,9 @@ const game = {
   overlayLock(open, byEscape) {
     const input = this.input;
     if (open) input.releaseLock();
-    else if (this.scene.cam.mode === 'shoulder') { if (byEscape) input.lockWanted = true; else input.requestLock(); }
+    else if (this.scene.cam.mode === 'shoulder' && !this.paused && !this.hud.mapOpen && !this.hud.invOpen && !this.raid?.choice && !this.raid?.over) {
+      if (byEscape) input.lockWanted = true; else input.requestLock();
+    }
   },
   toggleMap(byEscape = false) {
     if (!this.raid || !this.hud.layout?.map) return;
@@ -475,7 +478,7 @@ const game = {
       c.mode = 'shoulder';
       c.yaw = Math.atan2(Math.cos(p.face), -Math.sin(p.face));
       c.pitch = this.aimPitch();
-      this.input.requestLock();
+      this.overlayLock(false, false);
     } else { c.mode = 'top'; this.input.releaseLock(); }
     if (this.raid.script && this.raid.script.note) this.raid.script.note('camera');
   },
@@ -664,7 +667,7 @@ const game = {
       // A cutscene runs on the frame's clock and stands still while paused or covered; Esc pauses
       // it and never skips (render/cutscene.js, DESIGN 2.2 and 2.6). Control comes back in the
       // shoulder view, whose pointer lock the next click takes.
-      if (this.cutscene.update(dt, { frozen, skip: skipHeld(input) || this.cutsceneView.pressed }) === 'control' && scene.cam.mode === 'shoulder') input.lockWanted = true;
+      if (this.cutscene.update(dt, { frozen, skip: skipHeld(input) || this.cutsceneView.pressed }) === 'control') this.overlayLock(false, true);
       r.render(scene.build(raid, sim, frozen ? 0 : dt, aspect));
       this.hud.update(raid, scene, frozen ? 0 : dt, input);
       this.cutsceneView.update(this.cutscene.view(), this.hud.root, raid);
@@ -726,6 +729,8 @@ async function start(progress) {
   game.cutscene = new Cutscene(game.scene); game.cutsceneView = new CutsceneView();
   game.hud = new Hud();
   game.input = new Input(canvas);
+  // A reward releases shoulder aim immediately; only the next scene click may reacquire it.
+  game.hud.onChoicePointer = open => game.overlayLock(open, true);
   game.input.onInterrupt = game.input.onLockLost = () => game.setPaused(true);
 
   // Only yield between worlds if generation used a frame's worth of time.

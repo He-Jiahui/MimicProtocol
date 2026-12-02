@@ -1,3 +1,4 @@
+import { playUiMotion, cancelUiMotion } from './choreography.js';
 import { CLASS_IDS, CLASSES, ENEMIES, ITEMS } from '../sim/data.js';
 import { t } from '../i18n/index.js';
 import { guideFor, knownMonsters, monsterKinds } from '../sim/bestiary.js';
@@ -76,8 +77,12 @@ function readGuide(dialog, known, button) {
 }
 function open(dialog) {
   dialog.querySelector('[data-back]').onclick = () => dialog.close();
-  dialog.onclose = () => { dialog.onclick = null; dialog.replaceChildren(); };
+  dialog.onclose = () => {
+    if (dialog.open) return; // A new session may already own this native dialog.
+    cancelUiMotion(dialog); dialog.onclick = null; dialog.replaceChildren();
+  };
   dialog.showModal();
+  playUiMotion(dialog, 'panel');
 }
 export function showBestiary(ids) {
   const dialog = document.getElementById('rangeSetup'), known = knownMonsters(ids);
