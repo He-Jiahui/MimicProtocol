@@ -28,3 +28,5 @@ Use the ported mode table. For each crossing write the two owners, clock policy,
 Study trail: t325u mode-shell; APG modal focus; src/ui/hud-modes.js. See [source decisions](../../../../provenance/SOURCES.md).
 
 Use [P1/P2 and I1–I3](cases/worked.md) for pause/map open-close and moving focus into a decision versus leaving it alone for an information banner. Move/cancel inside an already-open bag belongs to [inventory-interaction](../inventory-interaction/SKILL.md).
+
+For a return that mixes a routine ledger and a costly event, use the [checkpoint receipt](cases/checkpoint-receipt.md). Test equal first-frame agency at both importance levels.

@@ -7,3 +7,5 @@
 5. **File.** Preserve the losing finding with its receipt. A repair receives a new result; the baseline never turns green. A remaining exemption says WAIVED, gives the reason, residual impact and reopen condition. Add the new counterexample, setup and observable to the nearest operating leaf; do not turn a local tolerance into a universal rule.
 
 [Copy an operation](../operations/diagnose-and-file/cases/range-review.md) · [review scope and grades](../../domains/evaluation-gates/SKILL.md)
+
+For mixed content, bind one **negative control at the next owner** (for example an actual limited-wallet death, not just a populated layout fixture). Preserve the favorable fixture even if the downstream control fails. [Worked ward handoff](../operations/diagnose-and-file/cases/ward-owner.md).

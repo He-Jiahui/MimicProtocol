@@ -34,6 +34,15 @@ export class LiveScores {
       const score=scores[id];
       if(!score || !point || Math.hypot(raid.player.x-point.x,raid.player.z-point.z)>38) return;
       const anchor=scoreAnchor(raid,actor,point,segments);
+      if(id==='deploySentry') {
+        anchor.halfArc=point.shot.halfArc;
+        const ring=events?.find(e=>e.t==='ring' && e.x===point.x && e.z===point.z);
+        if(ring) this.claimed.add(ring);
+      }
+      if(id==='markerGrenade') {
+        const burst=events?.find(e=>e.t==='explode');
+        if(burst) this.claimed.add(burst);
+      }
       if(score.slot==='S' && actor?.dash) anchor.face=Math.atan2(actor.dash.vz,actor.dash.vx);
       // Retain original simulation events (HUD, captions, hit logic). A score
       // which owns their sound/beam submits those two render bindings only once.
@@ -50,7 +59,7 @@ export class LiveScores {
       const marked=this.warnings.get(warning)?.id===id;
       const prepared=marked || (actor?.windupMax>0 && (id===windScore(actor) || id==='brute.charge'));
       if(marked) { this.warnings.delete(warning); this.pending.delete(warning); }
-      this.transport.start(score,anchor,pickupFrames(score),prepared ? score.wind-1 : 0);
+      this.transport.start(score,anchor,pickupFrames(score),prepared || id==='markerGrenade' ? score.wind-1 : 0);
 
     };
   }

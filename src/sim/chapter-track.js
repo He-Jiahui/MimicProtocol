@@ -4,7 +4,7 @@ export const CHAPTER_SEED = 1;
 export const CHAPTER_WARD = { chapter: true, itinerary: { first: 'city' } };
 export const SEGMENTS = [
   { name: 'Who is in the ward?', beats: [
-    ['Read the ward', 'survey', 'Read the three street records. Command needs to know where to leave instruments.', 2],
+    ['Read the ward', 'survey', 'Choose which discrepancy to follow first. Pilot Well to the west means a shorter wiring run and a scattered crowd. Vane Arcade to the east means a longer run and a packed first scan.', 2],
     ['Wire the ward', 'deploy', 'Choose the supply carrier, then bring the other two beacons online to locate the crowded street.', 3],
     ['Test the returns', 'scan', 'Trace five disguised Mimics. If the scanner can tell people apart, we can get residents out safely.', 5],
   ] },

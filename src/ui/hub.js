@@ -28,8 +28,8 @@ import {
   resolveLift, salePrice, repairItem,
   hubChecklist, hubReady, hubTutorialActive, syncHubTutorial, setTree, trainingState, trainPoint, resetTraining, deployment, prologueFinished,
 } from '../sim/profile.js';
-import { wardBrief } from './chapter-card.js';
-import { BEATS, chapterMode, chapterStep, chooseChapterMode } from '../sim/chapter-track.js';
+import { wardReturnHTML } from './ward-return.js';
+import { chapterMode, chooseChapterMode } from '../sim/chapter-track.js';
 import { mainlineDebrief } from '../sim/mainline-track.js';
 import {
   classLevel, operatorLevel, TREE_NODES, treeLastLevel, treeTake, treeRefund, treeSpent, branchSpent, treeBudget,
@@ -131,10 +131,10 @@ export function compareHtml(p, it) {
 // Replacing markup detaches a plate; it does not cancel its Web Animation. Cancel the
 // old sheet and any nested sale offer before a redraw or a handoff to another screen.
 const screenMotion = new Set();
-function enterPlate(plate) {
+function enterPlate(plate, recipe = 'panel', options) {
   if (!plate) return;
   screenMotion.add(plate);
-  playUiMotion(plate, 'panel');
+  playUiMotion(plate, recipe, options);
 }
 function replaceScreen(html) {
   for (const plate of screenMotion) cancelUiMotion(plate);
@@ -1007,12 +1007,11 @@ export function showDebrief(game, d) {
   const win = d.outcome === 'extracted', tut = d.mode === 'tutorial';
   const title = tut ? 'TRAINING COMPLETE' : win ? 'EXTRACTED' : d.outcome === 'curfew' ? 'CURFEW' : 'KILLED IN ACTION';
   const line = (a, b, col = '') => `<div class="statline"><span>${t(a)}</span><span style="${col ? `color:${col}` : ''}">${b}</span></div>`;
-  let body;
+  let body, ward;
   if (d.mode === 'chapter') {
-    const next = BEATS[chapterStep(p) - 1];
-    const completed = BEATS.slice(0, chapterStep(p) - 1).map(b => `<li>${t(b.title)}</li>`).join('');
-    body = `<p>${wardBrief(p)}</p>${completed ? `<ol>${completed}</ol>` : ''}${win ? line('Cargo kept', d.kept) : ending(d, line)}
-      ${d.assessed ? line('Evacuation fine', t('{assessed} Cash assessed · {collected} collected', d)) : ''}`;
+    const settlement = (win ? line('Cargo kept', d.kept) : ending(d, line))
+      + line('Carried value', d.value) + line('Cash change', `${netCash(d) >= 0 ? '+' : ''}${netCash(d)}¤`);
+    ward = wardReturnHTML(p, d, title, settlement);
   } else if (tut) {
     body = `<p style="line-height:1.55;text-align:center">${t('Relay: "Adequate. You carried out 2 Sealed Data Cases and 1 sealed Rare piece. Report to the hub: sell the cases, process the sealed piece, then gear up for Meridian South."')}</p>`;
   } else {
@@ -1044,14 +1043,17 @@ export function showDebrief(game, d) {
       <h3>${t('NEXT GOALS')}</h3>
       <ul class="goals">${suggestGoals(p, d).map((g) => `<li>${t(g)}</li>`).join('')}</ul>`;
   }
-  replaceScreen(`<div class="debrief" data-ui-mode="Persuade"><div class="modalBox">
+  replaceScreen(ward || `<div class="debrief" data-ui-mode="Persuade"><div class="modalBox">
     <h1 class="${win ? 'win' : 'lose'}">${t(title)}</h1>
     <div class="sub">${tut ? t('TRAINING ANNEX') : `${t('MERIDIAN SOUTH SECTOR')} · ${t('TIER {tier}', { tier: d.tier })} · ${upper(CLASSES[d.classId].name)}`}</div>
     <div class="resultActions"><button class="primary" data-act="hub">${t('RETURN TO HUB')}</button>
       ${tut ? '' : `<span>${t('Carried value')} <b>${d.value}</b></span><span>${t('Cash change')} <b>${netCash(d) >= 0 ? '+' : ''}${netCash(d)}¤</b></span>`}</div>
     <details class="resultBrief" data-ui-mode="Read"><summary>${t('Field notes')}</summary>${body}</details>
   </div></div>`);
-  if (opening) enterPlate(screen().querySelector?.('.modalBox'));
+  if (opening) {
+    const plate = screen().querySelector?.('.modalBox'), fine = plate?.querySelector('.wardFine');
+    enterPlate(plate, fine ? 'reward' : 'panel', { accents: fine ? [fine] : [] });
+  }
   // Focused, so a keyboard or pad can leave; a held key cannot (main.js ignores repeats).
   focusFirst('[data-act="hub"]');
   screen().onclick = (e) => { if (e.target.closest('[data-act="hub"]')) game.openHub(); };

@@ -16,7 +16,7 @@ const kits={
   tacticalRoll:['wake','ice','dash',1.6], barrage:['salvo','rust','ult',4.2],
   threeStrike:['shear','rose','slash',2.2], latchcut:['thrust','violet','slash3',2.3],
   lunge:['wake','rose','dash',2.4], shearwake:['storm','ice','whirl',5.6],
-  markerGrenade:['cinder','brass','thump',1.9], deploySentry:['seal','ice','deploy',1.4],
+  markerGrenade:['inkStamp','brass','pop',1.9], deploySentry:['sentryFoot','ice','deploy',1.4],
   tacticalHop:['wardBreak','brass','dash',1.4], switchyardFlight:['airstrike','rust','ult',2.8],
   toxicSpit:['orb','moss','spit',1.3], witherCloud:['pool','jade','hiss',2.7],
   acidSlide:['wake','moss','dash',1.6], plagueBurst:['infection','jade','ult',3.3],

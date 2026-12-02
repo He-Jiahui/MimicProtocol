@@ -1,0 +1,9 @@
+# Scan to find; scan again to protect
+
+[Rule](../../../rules/checks.md) · [paired field probes](../../../../../practice/x-deep-overhaul-1/field-after.json) · [losing comparator](../../../../../practice/x-deep-overhaul-1/field-before.json)
+
+Chapter 1 T3 requires five hidden Mimics to be identified. T4 changes the job of the same scanner: a resident can be directed immediately, but sending an impostor costs 30 Cash. On `756d4bc1` the field read “Test the returns” during the teaching task, then “Give directions” before a mistake, after it, and after recovery. A receipt in the radio says what went wrong; the unchanged task card offered no recovery after the radio passed. Pause already explains the price, so a new modal would interrupt the very decision being taught.
+
+Reproduce with `node tools/design-eval/ward-field.mjs`: seed 1, move to a real infiltrator in the queue, press Use, move out of range and scan, then return to the queue and scan again. Record the **rendered field strings**, `wrong` and `ruledOut`, not the count of input presses. The first field now names Scan. In T4 the initial transfer says Give directions; one misdirection switches it to Scan the crowd first. The empty scan changes neither the cue nor the stored identities. At the queue two other infiltrators are ruled out, so the field returns to Give directions. No new alert, timer or second fine is required. Do not call the initial trial wholly unprompted: Pause, Map and the T4 order still teach Scan. No participant was observed choosing it.
+
+To transfer the rule, vary what is learned on the second use before adding a stronger cue. If the T4 scanner only played an animation, recovery should still fail this test. Conversely, keep a player who successfully screened the queue without error on the normal task; a permanent corrective instruction would erase the opportunity to act on what they saw.

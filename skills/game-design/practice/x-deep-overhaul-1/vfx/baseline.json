@@ -1,0 +1,327 @@
+{
+  "revision": "756d4bc1abaf0d6420b77e0ad8486657ed050eda",
+  "scoreCount": 94,
+  "rows": [
+    {
+      "outcome": "ground",
+      "scoresAtCast": 1,
+      "burst": [
+        112,
+        8,
+        100
+      ],
+      "ordinaryBlasts": 1,
+      "groundScars": 1,
+      "nativeSounds": [
+        [
+          "thump",
+          false
+        ],
+        [
+          "pop",
+          true
+        ]
+      ],
+      "acts": [
+        {
+          "score": "markerGrenade",
+          "anchor": [
+            100,
+            8,
+            100
+          ],
+          "frameEnd": 34,
+          "post": 0.24,
+          "kick": 1.8,
+          "body": "cinder",
+          "atImpact": [
+            35,
+            35,
+            35,
+            35,
+            35,
+            35,
+            35,
+            35,
+            35,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "atR8": [
+            36,
+            36,
+            36,
+            36,
+            36,
+            36,
+            36,
+            36,
+            36,
+            36,
+            36,
+            36,
+            36
+          ],
+          "atEnd": []
+        }
+      ]
+    },
+    {
+      "outcome": "air",
+      "scoresAtCast": 1,
+      "burst": [
+        106,
+        11.899999999999999,
+        100
+      ],
+      "ordinaryBlasts": 1,
+      "groundScars": 0,
+      "nativeSounds": [
+        [
+          "thump",
+          false
+        ],
+        [
+          "pop",
+          true
+        ]
+      ],
+      "acts": [
+        {
+          "score": "markerGrenade",
+          "anchor": [
+            100,
+            8,
+            100
+          ],
+          "frameEnd": 34,
+          "post": 0.24,
+          "kick": 1.8,
+          "body": "cinder",
+          "atImpact": [
+            35,
+            35,
+            35,
+            35,
+            35,
+            35,
+            35,
+            35,
+            35,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "atR8": [
+            36,
+            36,
+            36,
+            36,
+            36,
+            36,
+            36,
+            36,
+            36,
+            36,
+            36,
+            36,
+            36
+          ],
+          "atEnd": []
+        }
+      ]
+    },
+    {
+      "outcome": "removed",
+      "scoresAtCast": 1,
+      "burst": null,
+      "ordinaryBlasts": 0,
+      "groundScars": 0,
+      "nativeSounds": [
+        [
+          "thump",
+          false
+        ]
+      ],
+      "acts": [
+        {
+          "score": "markerGrenade",
+          "anchor": [
+            100,
+            8,
+            100
+          ],
+          "frameEnd": 34,
+          "post": 0.24,
+          "kick": 1.8,
+          "body": "cinder",
+          "atImpact": [
+            35,
+            35,
+            35,
+            35,
+            35,
+            35,
+            35,
+            35,
+            35,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "atR8": [
+            36,
+            36,
+            36,
+            36,
+            36,
+            36,
+            36,
+            36,
+            36,
+            36,
+            36,
+            36,
+            36
+          ],
+          "atEnd": []
+        }
+      ]
+    },
+    {
+      "outcome": "distant",
+      "scoresAtCast": 1,
+      "burst": [
+        112,
+        8,
+        100
+      ],
+      "ordinaryBlasts": 1,
+      "groundScars": 1,
+      "nativeSounds": [
+        [
+          "thump",
+          false
+        ],
+        [
+          "pop",
+          true
+        ]
+      ],
+      "acts": [
+        {
+          "score": "markerGrenade",
+          "anchor": [
+            100,
+            8,
+            100
+          ],
+          "frameEnd": 34,
+          "post": 0.24,
+          "kick": 1.8,
+          "body": "cinder",
+          "atImpact": [
+            35,
+            35,
+            35,
+            35,
+            35,
+            35,
+            35,
+            35,
+            35,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "atR8": [
+            36,
+            36,
+            36,
+            36,
+            36,
+            36,
+            36,
+            36,
+            36,
+            36,
+            36,
+            36,
+            36
+          ],
+          "atEnd": []
+        }
+      ]
+    },
+    {
+      "outcome": "sentry",
+      "scoresAtCast": 1,
+      "burst": null,
+      "ordinaryBlasts": 0,
+      "groundScars": 0,
+      "nativeSounds": [
+        [
+          "deploy",
+          false
+        ]
+      ],
+      "acts": [
+        {
+          "score": "deploySentry",
+          "anchor": [
+            100,
+            8,
+            106
+          ],
+          "frameEnd": 42,
+          "post": 0.12,
+          "kick": 1.5,
+          "body": "seal",
+          "atImpact": [
+            33,
+            37,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "atR8": [
+            31,
+            33,
+            36,
+            36,
+            36,
+            36,
+            36
+          ],
+          "atEnd": []
+        }
+      ]
+    }
+  ]
+}

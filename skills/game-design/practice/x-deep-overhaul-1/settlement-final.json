@@ -1,0 +1,57 @@
+{
+  "browser": "Chrome/159.0.8154.33",
+  "rows": [
+    {
+      "step": 1,
+      "outcome": "extracted",
+      "order": "Choose which discrepancy to follow first. Pilot Well to the west means a shorter wiring run and a scattered crowd. Vane Arcade to the east means a longer run and a packed first scan.",
+      "fine": null,
+      "assessed": 0,
+      "collected": 0,
+      "cash": 8,
+      "visible": true,
+      "overhangPx": 0,
+      "focused": true,
+      "returned": true
+    },
+    {
+      "step": 4,
+      "outcome": "dead",
+      "order": "Scan → Give directions to the Shelter · 0/10\n\nEvacuation fine · 30 Cash assessed · 8 collected",
+      "fine": "Evacuation fine · 30 Cash assessed · 8 collected",
+      "assessed": 30,
+      "collected": 8,
+      "cash": 0,
+      "visible": true,
+      "overhangPx": 0,
+      "focused": true,
+      "returned": true
+    },
+    {
+      "step": 5,
+      "outcome": "extracted",
+      "order": "Pilot Well · The crate was intercepted. Return to the ward to resume the wait for its replacement.",
+      "fine": null,
+      "assessed": 0,
+      "collected": 0,
+      "cash": 8,
+      "visible": true,
+      "overhangPx": 0,
+      "focused": true,
+      "returned": true
+    },
+    {
+      "step": 9,
+      "outcome": "extracted",
+      "order": "Kill the Matron before she finishes forming. Command will listen for the carrier to fall silent.",
+      "fine": null,
+      "assessed": 0,
+      "collected": 0,
+      "cash": 8,
+      "visible": true,
+      "overhangPx": 0,
+      "focused": true,
+      "returned": true
+    }
+  ]
+}

@@ -16,3 +16,5 @@ Ported from the locally authored t325u brief; reading links point to the origina
 Map 3–7 decisions, annotate pressure and what the district suppresses. Walk both completion and abandonment. Give a later beat a fact to read, not just a different sentence.
 
 Study trail: t325u mainline-pacing; src/sim/mainline-track.js and src/sim/mainline.js; gd-pacing-progression; GameForge; ink; AISkills topic only. See [source decisions](../../../../provenance/SOURCES.md).
+
+For a worked comparison on the integrated ward, follow [first-scan exposure](cases/first-pulse-density.md).

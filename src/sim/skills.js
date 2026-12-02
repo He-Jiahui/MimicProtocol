@@ -396,7 +396,7 @@ function plagueBurst(raid, p, input, params) {
 }
 
 // These have an authoritative release callback or placement inside the behavior.
-const boundAtRelease = new Set(['latchcut','burstRifle','witherCloud','offsetBreak','seamThrust','fuseTack','plagueBurst','patternDouble']);
+const boundAtRelease = new Set(['markerGrenade','latchcut','burstRifle','witherCloud','offsetBreak','seamThrust','fuseTack','plagueBurst','patternDouble']);
 const behaviors = {
   ...fieldSkills,
   burstRifle, piercingLine, tacticalRoll, barrage,

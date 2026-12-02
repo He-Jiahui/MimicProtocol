@@ -2,6 +2,7 @@ import { CAST } from './cast-shapes.js';
 import { FX } from './field-events.js';
 import { drawBeamCast, drawRelease } from './skill-effects.js';
 import { startOf } from '../vfx/score.js';
+import { SUMMON_SHOTS } from '../sim/skill-data.js';
 import { project } from '../core/math.js';
 
 // Local downburst sleeve. The storm package's WIND_PANEL shader is excluded from
@@ -61,6 +62,23 @@ export function drawScore(s, {score, state, anchor}) {
         const b={x0:x,y0:h,z0:z,x1:x+Math.cos(a)*length,y1:h+(anchor.rise??.06),z1:z+Math.sin(a)*length,col,width:.10*gain,life:gain,max:1,cast:'laser'};
         s.streak(x,h,z,b.x1,b.y1,b.z1,(body==='laser'?.23:.12)*gain,col,2*gain,body==='frostBolt'?CAST.iceBolt:CAST.facet);
         if(body==='laser') drawBeamCast(s,b);
+      }
+    } else if (body==='inkStamp' || body==='sentryFoot') {
+      // A range preview owns the footprint. Short local teeth show where the
+      // shell actually burst or where the post seated, even with the lens off.
+      const stamp=body==='inkStamp', teeth=stamp?4:3;
+      for(let j=0;j<teeth;j++) {
+        const a=face+j*TAU/teeth, side=Math.cos(a), forward=Math.sin(a);
+        const inner=r*(stamp ? .13+.32*gain : .28), outer=inner+r*(stamp ? .28 : .46);
+        s.streak(x+inner*side,.11,z+inner*forward,x+outer*side,stamp?.11:.31,z+outer*forward,.08*gain,col,1.7*gain,CAST.facet);
+      }
+    } else if (body==='sentryFan') {
+      // Animate by local clip age, not gain: fading stops must not swing shut.
+      const tr=clips.body, age=state.frame-startOf(score,tr), opened=1-(1-Math.min(1,age/3))**2;
+      const half=anchor.halfArc??SUMMON_SHOTS.sentry.halfArc;
+      for(const sign of [-1,1]) {
+        const a=face+sign*half*opened;
+        s.streak(x,.55,z,x+r*Math.cos(a),.55,z+r*Math.sin(a),.075*gain,col,1.65*gain,CAST.facet);
       }
     } else if (body==='gate' || body==='crown') {
       // The shader takes dark occlusion separately from emitted RGB.

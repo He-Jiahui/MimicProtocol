@@ -12,3 +12,5 @@ description: "Score a player or monster impact against contact in Mimic Protocol
 3. File the ID, frozen revision, expected versus observed frames, actual device/viewport, and evidence for the least-supported claim. Browser-local edits are drafts. At TL the committed override list was empty. For authored timing and phase-local clips on the later sheets revision, read its player, hostile and boss sheet definitions and compare them with the composed score; the optional editor override list is not an authorship inventory. See the [package case controls](cases/worked.md). A valid timeline and two editor stills do not measure input feel.
 
 Study trail: juicy-motion t436u; [source decisions](../../../../provenance/SOURCES.md). The #1 implementation lives on its own pinned branch; this catalog does not provide an editor or modify a raid.
+
+When an already-authored sheet seems flat, test its world attachment before redesigning timing. Follow [a removed shell, an airborne intercept and a rotated sentry](cases/switchyard-receipts.md) from the real callback to a packed sprite. The editor is a second witness for its image, not the authority on when it exists.

@@ -28,3 +28,5 @@ On other surfaces also ask whether the quest has a landing consequence and wheth
 [Break an approval with a contradictory raw timestamp, unit or sidestep](cases/05-break-an-approval.md). For two sampled cross-domain checks, `npm run --silent eval:range` also binds `transfers.growth` and `transfers.exploration`; these are separate exercises in the same build, not claims about every node or route.
 
 Try the [chapter probes](cases/chapter-probes.md) for a different test of independence: ignore the radio, abandon the route, then attempt to farm a completed task. These judge causal behavior and reward isolation; grading player understanding requires its own witness.
+
+For a return panel, [challenge a favorable mock receipt with a real short-wallet death](cases/ward-settlement.md). Compare visible bounds and charged cash before trusting text presence or reachable controls.

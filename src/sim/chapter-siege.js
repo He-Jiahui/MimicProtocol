@@ -37,7 +37,8 @@ function roof(raid, ctx, dt) {
     // The first spawn is normally by the stair, but isn't guaranteed; use the
     // actual lower landing of the ascending core for the route instead.
     const c = t.cores[k % 2], [x, z] = t.F.pt(c.u + 1, c.v + (c.side > 0 ? 13 : 1));
-    return frame(message('Bobbin Court {floor}/20. {guide}', { floor: k, guide: message(entry) }), lift || { x, z });
+    return frame(message('Bobbin Court {floor}/20. {guide}', { floor: k, guide: message(entry) }), lift || { x, z },
+      { fieldAction: lift ? 'Take the roof lift' : 'Climb the stairs' });
   }
   local.members ??= [];
   local.pulse ??= 0;
@@ -115,6 +116,7 @@ function bearings(raid, ctx) {
   if (n.fix) {
     const label = 'Focus the three spindles on the shell';
     return frame('Three bearings cross below the winding hall. Confirm the focus at the gate to break the shell.', n.threshold, {
+      fieldAction: 'Confirm at the gate',
       offers: [{ ...n.threshold, r: 3, key: 'chapterFocus', mode: 'confirm', label, act: () => {
         if (ctx.step !== 8 || n.opened || !n.fix || !ground(raid) || distance(p, n.threshold) > 3) return;
         for (const s of n.sites) raid.emit({ t: 'beam', x: s.x, y: 1.3, z: s.z, x2: n.gate.x, y2: 2, z2: n.gate.z, col: [0.35, 0.85, 1], life: 0.42, w: 0.16, k: 3 });
@@ -128,6 +130,7 @@ function bearings(raid, ctx) {
   // Keep guidance stable away from a site, but permit every station to be read first.
   const target = here || waiting[0];
   return frame(message('Scan at {site} or another Null Spindle. {n}/3 bearings fixed; all three locate the shell.', { site: message(target.name), n: 3 - waiting.length }), target, {
+    fieldAction: 'Scan the spindle',
     scan: () => {
       if (!here || ctx.step !== 8 || here.bearing !== null || distance(p, here) > 3 || !ground(raid)) return false;
       here.bearing = Math.atan2(n.gate.z - here.z, n.gate.x - here.x);

@@ -18,3 +18,5 @@ Teach one verb under low pressure; remove the marker and vary one surface detail
 Study trail: t325u event-onboarding; src/sim/mainline-track.js and tutorial.js; GameForge playtest. See [source decisions](../../../../provenance/SOURCES.md).
 
 For a measured later reader, use the [recognition replay](../replay-choice/cases/recognition.md): keep the completed lesson fixed and change only independent use of the second device.
+
+Use the [ward scanner transfer](cases/ward-scanner-transfer.md) when the second use serves a different job: first find hidden enemies, then avoid giving an impostor directions. Count the wrong order before reintroducing help.

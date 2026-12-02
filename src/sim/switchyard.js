@@ -154,7 +154,12 @@ export function markerGrenade(raid, p, input, k) {
   const [tx,tz] = grenadeSite(raid,input), wing = activeWing(raid), a = Math.atan2(tz-p.z,tx-p.x), ink = raid.skillBuild.rules.ink;
   raid.lob(p.x,p.z,tx,tz,k.flight,gold,(x,z,y) => {
     const air = y === undefined ? null : { y: y - 0.5 }, near = [];
-    raid.emit({ t:'explode', x,z,y,r:k.radius,col:gold,shake:0.08 }); raid.sfx('pop',x,z); raid.noise(x,z,k.noise);
+    const burst = { t:'explode', x,z,y,r:k.radius,col:gold,shake:0.08 };
+    raid.emit(burst);
+    const pop = raid.sfx('pop',x,z);
+    // The shell is the live wind-up; only its actual endpoint owns the stamp.
+    raid.onPresentation?.('markerGrenade',null,{x,z,ay:y,face:a},null,[burst,pop]);
+    raid.noise(x,z,k.noise);
     let struck = null, sd = Infinity;
     raid.forRadius(x,z,0.2,e => { const d = dist(e.x,e.z,x,z); if (d < sd) { sd = d; struck = e; } },air);
     const candidates=[];raid.forRadius(x,z,k.radius,e=>candidates.push(e),air);

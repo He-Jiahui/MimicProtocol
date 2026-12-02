@@ -1,0 +1,211 @@
+{
+  "revision": "package candidate",
+  "scoreCount": 94,
+  "rows": [
+    {
+      "outcome": "ground",
+      "scoresAtCast": 0,
+      "burst": [
+        112,
+        8,
+        100
+      ],
+      "ordinaryBlasts": 0,
+      "groundScars": 1,
+      "nativeSounds": [
+        [
+          "thump",
+          true
+        ],
+        [
+          "pop",
+          false
+        ]
+      ],
+      "acts": [
+        {
+          "score": "markerGrenade",
+          "anchor": [
+            112,
+            8,
+            100
+          ],
+          "frameEnd": 34,
+          "post": 0.1,
+          "kick": 0.85,
+          "body": "inkStamp",
+          "atImpact": [
+            35,
+            35,
+            35,
+            35,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "atR8": [
+            35,
+            35,
+            35,
+            35,
+            36,
+            36,
+            36,
+            36,
+            36,
+            36
+          ],
+          "atEnd": []
+        }
+      ]
+    },
+    {
+      "outcome": "air",
+      "scoresAtCast": 0,
+      "burst": [
+        106,
+        11.899999999999999,
+        100
+      ],
+      "ordinaryBlasts": 0,
+      "groundScars": 0,
+      "nativeSounds": [
+        [
+          "thump",
+          true
+        ],
+        [
+          "pop",
+          false
+        ]
+      ],
+      "acts": [
+        {
+          "score": "markerGrenade",
+          "anchor": [
+            106,
+            11.899999999999999,
+            100
+          ],
+          "frameEnd": 34,
+          "post": 0.1,
+          "kick": 0.85,
+          "body": "inkStamp",
+          "atImpact": [
+            35,
+            35,
+            35,
+            35,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "atR8": [
+            35,
+            35,
+            35,
+            35,
+            36,
+            36,
+            36,
+            36,
+            36,
+            36
+          ],
+          "atEnd": []
+        }
+      ]
+    },
+    {
+      "outcome": "removed",
+      "scoresAtCast": 0,
+      "burst": null,
+      "ordinaryBlasts": 0,
+      "groundScars": 0,
+      "nativeSounds": [
+        [
+          "thump",
+          true
+        ]
+      ],
+      "acts": []
+    },
+    {
+      "outcome": "distant",
+      "scoresAtCast": 0,
+      "burst": [
+        112,
+        8,
+        100
+      ],
+      "ordinaryBlasts": 1,
+      "groundScars": 1,
+      "nativeSounds": [
+        [
+          "thump",
+          true
+        ],
+        [
+          "pop",
+          true
+        ]
+      ],
+      "acts": []
+    },
+    {
+      "outcome": "sentry",
+      "scoresAtCast": 1,
+      "burst": null,
+      "ordinaryBlasts": 0,
+      "groundScars": 0,
+      "nativeSounds": [
+        [
+          "deploy",
+          false
+        ]
+      ],
+      "acts": [
+        {
+          "score": "deploySentry",
+          "anchor": [
+            100,
+            8,
+            106
+          ],
+          "frameEnd": 42,
+          "post": 0.12,
+          "kick": 1.5,
+          "body": "sentryFoot",
+          "atImpact": [
+            35,
+            35,
+            35,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "atR8": [
+            35,
+            35
+          ],
+          "atEnd": []
+        }
+      ]
+    }
+  ]
+}
