@@ -1,6 +1,6 @@
 import { BEATS, CLOSE, RETURN, chapterStep } from './chapter-track.js';
 import { chapterStreetProps, streetFrame } from './chapter-streets.js';
-import { siegeFrame } from './chapter-siege.js';
+import { restoreWorks, siegeFrame } from './chapter-siege.js';
 import { setRoute } from './route.js';
 
 const BRIEF = [
@@ -27,7 +27,11 @@ export function makeChapter(profile, checkpoint) {
       // A falling carrier ends hostile activity; delayed bursts from the last attack
       // must not kill someone reading the close or picking up their own cargo.
       for (const e of raid.enemies) if (e.isMimic) e.dead = true;
-      raid.projectiles.length = raid.areas.length = raid.timers.length = 0;
+      for (const stack of raid.stacks) for (const held of stack.dormant.values()) {
+        held.enemies = held.enemies.filter(e => !e.isMimic);
+        held.areas = [];
+      }
+      raid.projectiles = []; raid.areas = []; raid.timers = [];
       raid.player.vDrainT = 0;
       say('Matron down. The strong signal is gone from Spindle Ward. Your readings are with the specialists.');
     }
@@ -55,7 +59,8 @@ export function makeChapter(profile, checkpoint) {
         if (key >= 0) { r.keys.add(key); r.keySource.set(key, 'found'); }
       }
       if (ctx.step === 1 && !(ctx.facts.intel?.length)) BRIEF.forEach(say);
-      if (ctx.step <= BEATS.length) order(); else say(CLOSE);
+      if (ctx.step <= BEATS.length) order();
+      else { restoreWorks(r, ctx); say(CLOSE); }
       refresh(0);
     },
     update(r, dt) { if (!r.over) refresh(dt); },

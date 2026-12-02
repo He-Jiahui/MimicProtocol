@@ -6,6 +6,7 @@
 // the lift and marks what is missing, then DEPLOY. The Threat Console only keeps the record.
 // Everything here uses the item-8 warehouse: stash items, the bag bar and the drone bay.
 
+import { wardBrief } from './chapter-card.js';
 import { icon } from './icons.js';
 import { CLASSES, CLASS_IDS, DRONES, SLOTS, SLOT_LABEL, TIERS, packCells, tierNumeral } from '../sim/data.js';
 import { MEDS, ISSUED_MEDS } from '../sim/meds.js';
@@ -114,10 +115,14 @@ function classPicks(p) {
 }
 function routeTab(game) {
   const p = game.profile;
-  return col('THREAT TIER', `<div class="tierCards">${tierCards(p)}</div><div class="empty" style="margin-top:6px">${t('Each tier opens after an extraction on the one before.')}</div>
+  const story = chapterMode(p) === 'mainline';
+  const tierI = t('TIER {tier}', { tier: 'I' });
+  const tiers = !story ? `<div class="tierCards">${tierCards(p)}</div><div class="empty">${t('Each tier opens after an extraction on the one before.')}</div>`
+    : !hubReady(p) ? `<button type="button" class="tierCard" data-act="tier" data-id="1">${tierI}</button>` : `<b>${tierI}</b>`;
+  return col('THREAT TIER', `${tiers}
       ${p.packNotice ? `<div class="empty" style="color:var(--amber);margin-top:4px">${t(p.packNotice)}</div>` : ''}
       <h3 class="sub">${t('CLASS')}</h3>${classPicks(p)}`, 'narrow')
-    + col('DEPARTURE', (chapterMode(p) === 'mainline' ? `<p>${t('Your mainline destination is Spindle Ward at Tier I. The route settings below are for free exploration.')}</p>` : '') + departure(p), 'liftRoute');
+    + col('DEPARTURE', modePick(p) + (story ? '' : departure(p)), 'liftRoute');
 }
 
 // ---- 2 LOADOUT: warehouse on the left, BACKPACK / EQUIPMENT / DRONE on the right ----
@@ -176,7 +181,12 @@ function loadoutTab(game) {
 
 // ---- 3 MISSIONS ----
 function missionsTab(game) {
-  const p = game.profile, O = ensureOps(p);
+  const p = game.profile;
+  if (chapterMode(p) === 'mainline') {
+    const beat = BEATS[chapterStep(p) - 1];
+    return col('Spindle Ward', `<h3>${t(beat.title)}</h3><p>${wardBrief(p)}</p>`);
+  }
+  const O = ensureOps(p);
   const board = hubTutorialActive(p) ? `<div class="empty">${t("Command's contract board opens when the checklist is done.")}</div>` : operationsBoard(p);
   return col('OPERATIONS', board)
     + col('SECTOR INTEL', `${sectorList(p)}${O.lair ? '' : `<div class="empty" style="margin-top:6px">${t('Survey Old Town and collect three Power Cells to speed the Threefold Return. The inner seal still needs fittings or a spindle fix.')}</div>`}`, 'narrow');
@@ -187,7 +197,7 @@ function modePick(p) {
   const step = chapterStep(p), beat = BEATS[step - 1], story = chapterMode(p) === 'mainline';
   const card = (id, name, label, selected, locked) => `<button type="button" class="tierCard${selected ? ' sel' : ''}${locked ? ' locked' : ''}" data-act="mode" data-id="${id}" aria-pressed="${selected}" ${locked ? 'disabled' : ''}><b>${t(name)}</b><small>${label}</small></button>`;
   const progress = beat ? t('Beat {n}/{total} · {name}', { n: step, total: BEATS.length, name: t(beat.title) }) : t('Chapter 1 complete');
-  const guide = story ? t(beat.order) : t('Freely explore the district for equipment and experience. Your ward investigation waits here.');
+  const guide = story || !beat ? wardBrief(p) : t('Freely explore the district for equipment and experience. Your ward investigation waits here.');
   return `<h3 class="sub">${t('MODE')}</h3><div class="tierCards modeCards" role="group" aria-label="${t('MODE')}">${card('mainline', 'MAINLINE', progress, story, !beat)}${card('explore', 'FREE EXPLORATION', chapterCanExplore(p) ? t('Everything live, no lessons') : t('Opens after the ward survey'), !story, !chapterCanExplore(p))}</div><div class="empty modeLines">${story ? `<b>${t('Spindle Ward')} · ${t('TIER {tier}', { tier: 'I' })}</b><br>` : ''}${guide}</div>`;
 }
 
@@ -200,7 +210,7 @@ function summaryTab(game) {
       <span class="manHead">${upper(title)}</span><span class="manArt">${art}</span><span class="manVal">${value}</span></button>`;
   const story = chapterMode(p) === 'mainline';
   const tier = `<span class="tierBadge">${tierNumeral(story ? 1 : p.tier)}</span>`;
-  const route = `<span class="manMaps">${districtSvg(story ? 'city' : it.first, 'first', { small: true })}${story ? '' : districtSvg(it.far, 'far', { small: true })}</span>`;
+  const route = `<span class="manMaps">${story ? icon('tower') : districtSvg(it.first, 'first', { small: true }) + districtSvg(it.far, 'far', { small: true })}</span>`;
   const pk = bag.pack, grid = `<span class="manPack" style="--w:${pk.w};--h:${pk.h}">${icon('pack')}</span>`;
   const pips = `<span class="manPips">${bag.pockets.map((m) => m ? `<i style="--rar:${itemColour(m)}"></i>` : '<i class="none"></i>').join('')}</span>`;
   const bay = drone ? icon('drone_' + drone) : icon('drone_case');

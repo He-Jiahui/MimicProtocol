@@ -1,6 +1,7 @@
 // The last four ward tasks reuse Bobbin Court's real storeys and the works' arena.
 // Only confirmed deaths are evidence. Leaving a loaded floor, recycling a body,
 // or resetting the Matron before commitment must not clear an objective.
+import { chapterRoofOrder } from './chapter-track.js';
 import { message } from '../i18n/index.js';
 import { startBoss, arenaOutside } from './boss.js';
 import { clearLoom } from './brood.js';
@@ -28,8 +29,7 @@ function replaceRecycled(raid, members) {
 function roof(raid, ctx, dt) {
   const t = towerOf(raid), p = raid.player, k = raid.world.stacks[t.id].layer, local = ctx.local;
   const express = ctx.facts.supply === 'well';
-  const entry = express ? 'Pilot Well handset online. Use the floor 20 plate in the street lobby for a direct ride to the landing pad.'
-    : 'Vane Arcade manifest: use the green stair doors. Clear the twentieth-floor pad for the helicopter.';
+  const entry = chapterRoofOrder(ctx.facts.supply);
   if (!inFoot(t, p.x, p.z)) return frame(entry, t.entry);
   const layer = t.layers[k];
   if (k !== t.storeys || raid.bodyY(p) < t.h - 0.6) {
@@ -53,7 +53,7 @@ function roof(raid, ctx, dt) {
   const killed = local.members.filter(s => s.e.killed).length;
   if (killed === 16) {
     ctx.facts.pad = true;
-    raid.relay('Relay: Landing pad clear. Our spotter has the roof. Look for the nest below.', 'chapter');
+    raid.say('Landing pad clear. Our spotter has the roof. Look for the nest below.', { key: 'chapter', kind: 'moment', valid: () => ctx.step === 7 });
     ctx.advance(); return EMPTY;
   }
   return frame(message('Keep the landing pad clear. {down}/16 contacts down; wave {wave}/3.', { down: killed, wave: local.pulse }), layer.anchor);
@@ -98,7 +98,7 @@ function rimSpots(w, nest) {
 }
 const reachableRim = (w, nest) => rimSpots(w, nest)[0];
 
-function restoreWorks(raid, ctx) {
+export function restoreWorks(raid, ctx) {
   if (!raid.nest) raid.nest = initNest(raid, { chapter: true });
   const n = raid.nest;
   if (raid.world.pois[ctx.facts.nest]?.type === 'nest') raid.poi[ctx.facts.nest].used = true;
@@ -139,14 +139,19 @@ function bearings(raid, ctx) {
 }
 function matron(raid, ctx) {
   const n = restoreWorks(raid, ctx), a = raid.world.boss;
-  if (!raid.boss && !arenaOutside(a, raid.player.x, raid.player.z, 4) && ground(raid)) startBoss(raid, 'works');
-  const b = raid.boss;
-  if (b?.unfinished && b.e.killed) {
-    clearLoom(raid, b); b.active = false; raid.bossArena.sealed = false;
-    for (const e of raid.enemies) if (e.group === 'boss' || b.cysts.includes(e) || b.sacs.includes(e)) e.dead = true;
-    raid.banner('MATRON DOWN', 'Chapter 1 complete', '#9fe8ff');
-    ctx.facts.matron = true; ctx.advance(); return EMPTY;
+  if (!raid.boss && !arenaOutside(a, raid.player.x, raid.player.z, 4) && ground(raid)) {
+    startBoss(raid, 'works');
+    const b = raid.boss;
+    // Commit on the lethal hit, before another attack, death or exit can settle this raid.
+    // A phase-one retreat retires the old body without killing it.
+    b.e.onKilled = () => {
+      if (raid.over || ctx.step !== 9 || raid.boss !== b) return;
+      clearLoom(raid, b); b.active = false; raid.bossArena.sealed = false;
+      raid.banner('MATRON DOWN', 'Chapter 1 complete', '#9fe8ff');
+      ctx.facts.matron = true; ctx.advance();
+    };
   }
+  const b = raid.boss;
   return frame(b ? 'Silence the strong signal. Break the cysts when the unfinished Matron burrows.' : 'Enter the breached winding hall. The unfinished Matron can no longer hide.', b?.e || n.gate);
 }
 export function siegeFrame(raid, ctx, dt = 0) {

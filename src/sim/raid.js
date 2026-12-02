@@ -1079,6 +1079,7 @@ export class Raid {
     if (e.group && this.groups[e.group]) this.groups[e.group].alive--;
     if (e.silk || e.kind === 'cyst') brokenBrood(this, e);
     if (e.hordeWave) prologueHordeKill(this, e);
+    e.onKilled?.();
     if (e.noDrop) return;
     this.kills++;
     // Kills drop XP shards to collect (in a raid); elsewhere XP is granted at once.
@@ -1579,10 +1580,12 @@ export class Raid {
     this.updateFragments(dt);
     this.updateDots(dt);
     accessories.updateAccessories(this,dt);
-    for (let i = this.timers.length - 1; i >= 0; i--) {
-      const tm = this.timers[i];
+    // Ending an encounter from a callback can retire the whole active queue.
+    const timers = this.timers;
+    for (let i = timers.length - 1; i >= 0 && timers === this.timers; i--) {
+      const tm = timers[i];
       tm.t -= dt;
-      if (tm.t <= 0) { this.timers.splice(i, 1); tm.fn(); }
+      if (tm.t <= 0) { timers.splice(i, 1); tm.fn(); }
     }
     if (this.approach) updateApproach(this);
     else {
@@ -2378,7 +2381,7 @@ export class Raid {
 
   updateProjectiles(dt) {
     const w = this.world, p = this.player, list = this.projectiles;
-    for (let i = list.length - 1; i >= 0; i--) {
+    for (let i = list.length - 1; i >= 0 && list === this.projectiles; i--) {
       const pr = list[i];
       let dead = false;
       if (pr.kind === 'lob') {
@@ -2491,7 +2494,7 @@ export class Raid {
   // ---- areas ----
   updateAreas(dt) {
     const p = this.player, list = this.areas;
-    for (let i = list.length - 1; i >= 0; i--) {
+    for (let i = list.length - 1; i >= 0 && list === this.areas; i--) {
       const a = list[i];
       if (a.cancel && a.cancel()) { list.splice(i, 1); continue; }
       a.t += dt;

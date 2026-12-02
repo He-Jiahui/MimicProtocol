@@ -1,4 +1,5 @@
-import { BEATS, CLOSE } from '../sim/chapter-track.js';
+import { BEATS, CLOSE, chapterRoofOrder, chapterStep } from '../sim/chapter-track.js';
+import { STREET_COPY } from '../sim/chapter-streets.js';
 import { t } from '../i18n/index.js';
 
 // The same live objective supplies the HUD, paused field notes and both map sizes.
@@ -7,4 +8,16 @@ export function chapterCard(chapter) {
   const title = beat ? t('MAINLINE {n}/{total}', { n: step, total: BEATS.length }) : t('Chapter 1 complete');
   const objective = beat ? `<b>${t(beat.title)}</b><div class="prog">${t(chapter.frame.line)}</div>` : t(CLOSE);
   return { title, objective, contracts: '', html: `<div class="frameTitle">${title} · ${t(beat?.segment || 'Spindle Ward')}</div>${objective}` };
+}
+
+// A checkpoint describes the next deployment; only the live crate can quote a running clock.
+export function wardBrief(profile) {
+  const step = chapterStep(profile), facts = profile.chapter?.facts || {}, beat = BEATS[step - 1];
+  if (!beat) return t('Spindle Ward is secure.');
+  const lane = ['well', 'arcade'].includes(facts.carrier) ? t(STREET_COPY[facts.carrier]) : '';
+  if (step === 2 && lane) return t(STREET_COPY.online, { n: facts.beacons?.length ?? 1, lane });
+  if (step === 5 && lane) return `${lane} · ${t(beat.order)}`;
+  if (step === 6 && facts.supply) return t(chapterRoofOrder(facts.supply));
+  if (step === 8 && facts.bearings?.length === 3) return t('Three bearings cross below the winding hall. Confirm the focus at the gate to break the shell.');
+  return t(beat.order);
 }

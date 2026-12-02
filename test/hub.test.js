@@ -135,6 +135,7 @@ test('station panels: the first-visit checklist is walked station by station, th
   assert.ok(/data-act="deploy" disabled/.test(el.innerHTML), 'no deployment before a tier is chosen');
   assert.ok(el.innerHTML.includes('data-miss="tier"') && el.innerHTML.includes('class="gapMark block"'), 'the missing tier is drawn, struck through');
   click('liftTab', { id: 'route' });
+  assert.deepEqual([...el.innerHTML.matchAll(/data-act="tier" data-id="(\d)"/g)].map(m => m[1]), ['1']);
   click('tier', { id: '1' });
   assert.ok(P.hubReady(p) && nextStation(p) === null);
   click('liftTab', { id: 'summary' });
@@ -187,7 +188,10 @@ test('station panels: Relay\'s board shows what is held and offered; accept and 
   assert.equal(game.saved, 1);
   click('abandon', { id: offer.id });
   assert.ok(!p.ops.active.some((c) => c.id === offer.id));
-  // The lift's MISSIONS step says what the next raid will be like and why the lair is shut, and takes contracts too.
+  assert.doesNotMatch(hubBar(game), /Power for the Reliquary gate/, 'the hall does not direct the ward operator to a paid contract');
+  // The exploration deployment offers the same active contract board as Relay.
+  p.tutorial.districtBriefed = true;
+  game.liftTab = 'summary'; showStation(game, 'elevator'); click('mode', { id: 'explore' });
   game.liftTab = 'missions'; showStation(game, 'elevator');
   s = text();
   assert.ok(s.includes('OPERATIONS') && s.includes('Old Town Unknown') && s.includes('inner seal still needs fittings'));
@@ -334,7 +338,8 @@ test('the counter, the Armory, the lift and its walk-on prompt show the same loa
   assert.match(text(), /MEDKIT POCKETS 4\/8/);
   click('select', { uid: pk.uid });
   assert.ok(el.innerHTML.includes(`data-act="equip" data-uid="${pk.uid}" disabled`), 'Tier I cannot take the Patrol');
-  click('liftTab', { id: 'route' }); click('tier', { id: '2' });
+  p.tutorial.districtBriefed = true;
+  click('liftTab', { id: 'route' }); click('mode', { id: 'explore' }); click('tier', { id: '2' });
   click('liftTab', { id: 'loadout', i: 'pack' }); click('select', { uid: pk.uid }); click('equip', { uid: pk.uid });
   assert.equal(p.bags[0], pk); assert.ok(!p.stash.includes(pk));
   assert.equal(p.cash, 392); assert.match(text(), /Patrol Pack · 144 cells/); assert.ok(text().includes('2 issued + 2 Field paid = 4/8; 4 empty.'));

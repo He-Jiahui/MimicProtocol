@@ -104,7 +104,8 @@ test('Deployment Lift: each loadout step lists only its own warehouse items and 
   click('buydrone', { id: 'hauler' }); assert.equal(shelfUids().length, 2, 'a quick buy lands in the same warehouse');
   click('liftSub', { id: 'nowhere' }); assert.equal(game.liftSub, 'drone');
   // A fitted pack sits on the bag bar, off the shelf; the step shows its size and the pockets by quality.
-  click('liftSub', { id: 'pack' }); click('liftTab', { id: 'route' }); click('tier', { id: '2' }); click('liftTab', { id: 'loadout', i: 'pack' });
+  p.tutorial.districtBriefed = true;
+  click('liftSub', { id: 'pack' }); click('liftTab', { id: 'route' }); click('mode', { id: 'explore' }); click('tier', { id: '2' }); click('liftTab', { id: 'loadout', i: 'pack' });
   click('equip', { uid: pk.uid }); assert.equal(p.bags[0], pk); assert.ok(!shelfUids().includes(pk.uid));
   click('order', { id: 'trauma', i: '1' });
   assert.match(text(), /Patrol Pack · 144 cells/); assert.match(text(), /MEDKIT POCKETS 3\/8/);
@@ -220,4 +221,31 @@ test('Threat Console keeps interrupted departures and replaces only a matching d
   assert.deepEqual(back.history.map(h => [h.n, h.deployId, h.at, h.outcome]), [[1, 'lost', 1000, 'unreported'], [2, 'home', 2000, 'extracted']]);
   assert.deepEqual(back.history[1].route, departure.route);
   assert.equal(back.stats.raids, 1, 'an interrupted raid grants no settlement');
+});
+
+test('the lift reads the committed ward carrier on return and stops advertising a completed investigation', () => {
+  const { p, game } = setup();
+  p.tierUnlocked = p.tier = 3;
+  for (const [lane, name, approach] of [['well', 'Pilot Well', /direct ride/], ['arcade', 'Vane Arcade', /stair doors/]]) {
+    p.chapter = { mode: 'mainline', step: 2, facts: { carrier: lane, beacons: ['carrier'] } };
+    for (const tab of ['route', 'missions', 'summary']) {
+      game.liftTab = tab; showStation(game, 'elevator');
+      assert.match(text(), new RegExp(`${name} carrier is fixed`), tab);
+      if (tab === 'route') {
+        assert.match(text(), /TIER I\b/); assert.doesNotMatch(text(), /rare x|TIER III/);
+        click('tier', { id: '1' }); assert.equal(p.tier, 3, 'the ward does not overwrite the exploration tier');
+      }
+      assert.doesNotMatch(text(), /Choose the supply carrier|Old Town|Threefold Return|Ledger Crossing/);
+      assert.ok(!acts().some(a => ['accept', 'abandon', 'leg', 'tier'].includes(a)));
+    }
+    p.chapter.step = 5; game.liftTab = 'missions'; showStation(game, 'elevator');
+    assert.match(text(), new RegExp(name)); assert.match(text(), /intercept/);
+    p.chapter.step = 6; p.chapter.facts.supply = lane; showStation(game, 'elevator');
+    assert.match(text(), approach);
+  }
+  p.chapter.step = 10; p.chapter.facts.matron = true;
+  game.liftTab = 'summary'; showStation(game, 'elevator');
+  assert.match(text(), /Chapter 1 complete/); assert.match(text(), /Spindle Ward is secure/);
+  assert.doesNotMatch(text(), /investigation waits/);
+  assert.match(el.innerHTML, /data-act="mode" data-id="mainline"[^>]*disabled/);
 });

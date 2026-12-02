@@ -17,7 +17,7 @@ export const STREET_COPY = {
   plant: 'Plant the lasting beacon', online: 'The {lane} carrier is fixed. Plant the remaining relays ({n}/3); all three together can place the crowd.',
   trace: 'The three beacons locate a crowd. Scan its knots to identify five disguised Mimics ({n}/5). A trace wakes its target.',
   knot: 'Scan the beacon contact', safe: 'Speak to a resident', direct: 'Give directions to the Shelter',
-  evac: 'Five traces confirmed the infiltration. Direct ten people to the Shelter ({n}/10). Scan first: giving a Mimic the route costs 30 Cash. Assessed: {fine}.',
+  evac: 'Send residents to Shelter ({n}/10). Scan first: each misdirection costs 30 Cash. Assessed: {fine}. The tenth resident releases the crate and starts the intercept clock.',
   wrong: 'That was a Mimic. It heard the route. Command has assessed {fine} Cash.',
   left: 'The Shelter. I can get there. Thank you.',
   race: '{lane} carrier: claim the crate in {s} s. The handset inside can guide a helicopter to Bobbin Court.',
