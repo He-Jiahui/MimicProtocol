@@ -122,7 +122,7 @@ test('a headless run drives every beat in order to prologueComplete, observing e
   assert.deepEqual([r.markers[0].x, r.markers[0].z], [D.box.x, D.box.z], 'a marker on the case');
   // c: E at the case. Four items once each, four toasts, the case gone from its spot.
   tp(D.box.x, D.box.z + 1); press({ interact: true }); d.step();
-  assert.deepEqual(d.ev((e) => e.t === 'toast').map((e) => e.text), ['Communicator', 'Temporary Signal Point', 'Medkit', 'Black Box (quest item)']);
+  assert.deepEqual(d.ev((e) => e.t === 'toast').map((e) => src(e.text)), ['Communicator', 'Temporary Signal Point', 'Medkit', 'Black Box (quest item)']);
   assert.deepEqual(Object.keys(r.prologueGrants).sort(), ['prologue-blackbox', 'prologue-communicator', 'prologue-medkit', 'prologue-signal']);
   assert.deepEqual(uids(r), ['prologue-blackbox', 'prologue-medkit', 'prologue-signal']);
   assert.equal(r.player.pockets[0].uid, 'prologue-medkit', 'the medkit in the first pocket (key 1)');
@@ -466,7 +466,7 @@ test('C does nothing before P-T2, right mouse nothing before P-T5, R nothing bef
   // P-T2: C works (the signal point, or a pulse); right mouse and R still do nothing.
   const t2 = drive({ stage: 'P-T2' });
   t2.run(0.3, mash);
-  assert.ok(t2.ev((e) => e.t === 'scan' || e.t === 'toast').length, 'C answers');
+  assert.ok(t2.ev((e) => e.t === 'scan' || e.t === 'toast' || (e.t === 'prologue' && e.what === 'signalLit')).length, 'C answers');
   assert.equal(t2.ev((e) => e.t === 'skill' && (e.slot === 'm2' || e.slot === 'r')).length, 0);
   // P-T6 (after P-T5): right mouse works; R still does not.
   const t6 = drive({ stage: 'P-T6' });

@@ -85,14 +85,16 @@ test('the simulation never reads w.look: raid.nl stays 0 and a Husk has 48 HP, t
     const raid = prologue();
     if (!withLook) { const w = Object.create(raid.world); w.look = undefined; raid.world = w; }
     const s = new Scene(stub());
-    // PR-A1 (not in this branch) spawns prologue bodies without the district stat scaling; that path
-    // (flat) gives 48. A plain district-scaled spawn carries no night factor either: raid.nl is 0.
+    // PR-A1 (merged at X-INT-1) spawns prologue bodies without the district stat scaling, so the flat
+    // path and a plain spawn both give 48. raid.nl is 0 as well.
     const husk = raid.spawnEnemy('walker', 150, 240, { state: 'hunt', flat: true });
     assert.equal(husk.hp, 48); assert.equal(husk.maxHp, 48);
     const plain = raid.spawnEnemy('walker', 151, 240, { state: 'hunt' }), { hpMul } = raid.scaleAt('walker', 151, 240);
     close(plain.maxHp, 48 * hpMul, 'district scaling only');
     raid.nl = 0.9; const deep = raid.scaleAt('walker', 151, 240).hpMul; raid.nl = 0;
-    close(deep / hpMul, 1 + 0.6 * 0.9, 'had the look come from raid.nl, a Husk would carry the night factor');
+    // Before PR-A1 this probe read 1 + 0.6 × 0.9: a raid.nl taken from the look would have reached a
+    // Husk. PR-A1 bypasses the scaling in the prologue mode, so even a raid.nl set by mistake cannot.
+    close(deep / hpMul, 1, 'prologue spawns carry no night factor even with raid.nl set');
     const trace = [];
     for (let i = 0; i < 600; i++) {
       stepRaid(raid, idle(raid), 1 / 60);
