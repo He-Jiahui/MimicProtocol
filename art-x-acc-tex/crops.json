@@ -351,11 +351,11 @@
   },
   {
     "id": "salvage_hem",
-    "original": "fieldwear",
+    "original": "salvage-hem-r3",
     "crop": [
-      418,
-      833,
-      836,
+      0,
+      0,
+      1254,
       1254
     ],
     "atlas_xy": [
@@ -477,10 +477,10 @@
   },
   {
     "id": "second_cycle",
-    "original": "links-b",
+    "original": "second-cycle-r2",
     "crop": [
-      627,
-      627,
+      0,
+      0,
       1254,
       1254
     ],

@@ -297,7 +297,11 @@ export class Hud {
     const box = $('toasts'), el = document.createElement('div');
     el.className = urgent ? 'toast urgent' : quiet ? 'toast quiet' : 'toast';
     el.style.borderRightColor = col;
-    if (urgent) el.setAttribute('role', 'alert');
+    if (urgent) {
+      this.toastLane[0]?.el.classList.remove('urgentCue');
+      el.classList.add('urgentCue');
+      el.setAttribute('role', 'alert');
+    }
     this.toastRenderers.set(el, render);
     el.innerHTML = render();
     const toast = { el, urgent };
@@ -397,7 +401,7 @@ export class Hud {
       // A curse, a face-down card or a way out: described by the offer itself.
       const k = c.cards && c.cards[id];
       const parts = unionIngredients(id);
-      if (k) return `<button type="button" class="card" data-i="${i}" style="--rar:${k.col || '#a9d3dc'}"><span class="num">${i + 1}</span><span class="g">${icon(raidBonusArt(id)) || k.glyph || ''}</span><span class="t">${t(k.name)}</span><span class="r">${k.category?t(k.category==='weapon'?'Weapon accessories':'Armor accessories')+' · ':''}${t(k.tag || '')}${parts ? `<br>${parts}` : ''}</span><span class="d">${t(k.desc)}${k.amount?`<br><b>${t(k.amount)}</b>`:''}</span></button>`;
+      if (k) return `<button type="button" class="card" data-i="${i}" style="--rar:${k.col || '#a9d3dc'}"><span class="num">${i + 1}</span><span class="g">${icon(raidBonusArt(k.art ?? id)) || k.glyph || ''}</span><span class="t">${t(k.name)}</span><span class="r">${k.category?t(k.category==='weapon'?'Weapon accessories':'Armor accessories')+' · ':''}${t(k.tag || '')}${parts ? `<br>${parts}` : ''}</span><span class="d">${t(k.desc)}${k.amount?`<br><b>${t(k.amount)}</b>`:''}</span></button>`;
       const d=ITEMS[id];return `<button class="card" data-i="${i}">${icon(id)} ${t(d.name)}<small>${t(d.desc)}</small></button>`;
     }).join('');
     if(this.activeOffer!==c){this.activeOffer=c;this.choiceAt=performance.now();}

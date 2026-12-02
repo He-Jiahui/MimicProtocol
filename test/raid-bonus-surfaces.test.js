@@ -75,3 +75,23 @@ test('fall supplies display the same item from search receipt through the status
   assert.deepEqual(chips, ['spindle_reel', 'wickerbrace_ampoule', 'seam_wreckage', 'descent_line']);
   chips.forEach(key => assert.equal(artCell(key)?.sheet, 'bonus', key));
 });
+
+test('idle ground bonus art and its fallback settle without erasing the case grade', () => {
+  const pickups = [
+    {kind:'xp', amount:6}, {kind:'case', rarity:1}, {kind:'case', rarity:3},
+    {kind:'med', item:{kind:'med',quality:'field'}}, {kind:'pack',item:{kind:'pack',pack:'patrol'}},
+  ].map(k => ({id:7, x:3, z:5, ...k}));
+  for (const loaded of [true, false]) {
+    const calls = [], scene = { r:{bonusLoaded:loaded}, ns:0, bonusPicture:Scene.prototype.bonusPicture };
+    for (const name of ['sprite','box','emit','glow','streak']) scene[name] = (...args) => calls.push([name,...args]);
+    function draw(k, t) { calls.length=0; Scene.prototype.drawPickup.call(scene,k,t); return [...calls]; }
+    for (const k of pickups) {
+      const first = draw(k, 0);
+      assert.ok(first.some(([name]) => name === (loaded ? 'sprite' : 'box')), k.kind);
+      assert.deepEqual(draw(k, .37), first, `${k.kind}: same position, flare and fallback pose when idle`);
+    }
+    const beam = k => draw(k, 0).find(([name]) => name === 'streak');
+    assert.equal(beam(pickups[0]), undefined);
+    assert.ok(beam(pickups[2])[5] > beam(pickups[1])[5], 'higher case grade retains its taller beam');
+  }
+});

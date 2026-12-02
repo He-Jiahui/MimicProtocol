@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ITEMS, UNIONS } from '../src/sim/accessory-data.js';
-import { fuse } from '../src/sim/accessory-draft.js';
+import { fuse, station } from '../src/sim/accessory-draft.js';
 import { accessoryGrid, discardControls } from '../src/ui/accessories.js';
 import { Hud } from '../src/ui/hud.js';
 import { artCell, icon } from '../src/ui/icons.js';
@@ -65,4 +65,28 @@ test('linked recipes, fusion toasts and attributed combat events use their own s
     thermite_thread: 'dealt', thorn_mesh: 'dealt', echo_step: 'dealt', open_interval: 'dealt',
     return_draw: 'healing', quiet_suture: 'healing', banked_pulse: 'healing',
   })) assert.equal(meterArt(rows[id].name, category), id, `${category}: ${rows[id].name}`);
+});
+
+// Exercise the transaction through the station. The action button is named Confirm;
+// its picture must follow the public subject even when the eventual award is blind.
+test('station confirmations picture the known link, press recipient or surrendered reprint donor', () => {
+  const elements = {}, previous = globalThis.document;
+  globalThis.document = { getElementById: id => elements[id] ??= { children: [], classList: { remove() {} } } };
+  try {
+    for (const [kind, selections, pictured] of [
+      ['compactor', ['cage_current'], 'cage_current'],
+      ['compactor', ['split_filament','follow_charge'], 'follow_charge'],
+      ['reprinter', ['split_filament'], 'split_filament'],
+    ]) {
+      const player = empty(); Object.assign(player.items,{split_filament:4,thorn_mesh:4,follow_charge:1});
+      player.ready.push('cage_current');
+      const raid = { player, offerChoice(title,ids,pick,cards){ this.choice={title,ids,pick,cards}; } };
+      station(raid, {kind,state:'known'});
+      for (const id of selections) { assert.ok(raid.choice.ids.includes(id)); raid.choice.pick(id); }
+      Hud.prototype.openChoice.call({raid,focusChoice(){}});
+      const html=elements.choiceCards.innerHTML;
+      assert.ok(html.includes(`<span class="g">${icon(pictured)}</span><span class="t">Confirm</span>`),kind);
+      assert.equal((html.match(/class="art art-bonus"/g)||[]).length,1,'no fictional result or item on Keep');
+    }
+  } finally { if(previous===undefined) delete globalThis.document; else globalThis.document=previous; }
 });

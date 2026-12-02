@@ -17,8 +17,13 @@ All requests: December 2, 2026 (America/Los_Angeles), installed `imagegen-niuma`
 | [links-field](prompts/links-field.txt) | [PNG](originals/links-field.png) | 1254 × 1254 | `e515429d2fe1278f87b3b26659cde4cdba692b1ab371aa9ab053da56be51e348` |
 | [medical](prompts/medical.txt) | [PNG](originals/medical.png) | 1254 × 1254 | `1d5f954e1d48889b8be698f0f93b573e9d1293b4c672e72b821c80876a967dc9` |
 | [spindle-reel-r2](prompts/spindle-reel-r2.txt) | [PNG](originals/spindle-reel-r2.png) | 1254 × 1254 | `f252d76476e5a0164135566321783617ab228b93f5d8d389839db6673e51bb0a` |
+| [salvage-hem-r2](prompts/salvage-hem-r2.txt) | [PNG](originals/salvage-hem-r2.png) | 1254 × 1254 | `e8d339804d2b0a8fbd5c45aee71463786b1058a2a077772e406478d811db844e` |
+| [second-cycle-r2](prompts/second-cycle-r2.txt) | [PNG](originals/second-cycle-r2.png) | 1254 × 1254 | `9828a82c5c0432378b5aefb0f9e2293b31415f88e2cc3be719c5690d08c93ebf` |
+| [salvage-hem-r3](prompts/salvage-hem-r3.txt) | [PNG](originals/salvage-hem-r3.png) | 1254 × 1254 | `1883f1f5e504fb8e7fbdb045e3203f3858fbf11b663b5dbe27a5e5338dd20ad3` |
 
-Ten initial requests, one fresh single-item revision, eleven successful outputs; no rejected models, timeouts, automatic retries, or alternate providers. The first Spindle Reel in `descent.png` is retained as **FAIL** and was not shipped. No monetary charge is inferred from successful delivery.
+Original X-ACC-TEX-1: ten initial requests, one fresh single-item revision, eleven successful outputs; no rejected models, timeouts, automatic retries, or alternate providers. The first Spindle Reel in `descent.png` is retained as **FAIL** and was not shipped. No monetary charge is inferred from successful delivery.
+
+Review X-REV-ACC-TEX-1 added three successful fresh single-item requests on December 2 with the same settings. The first Salvage Hem (fieldwear sheet) depicted attracted Credits; R2 removed that but resembled medical supplies and is **not shipped**. R3 replaces it. Second Cycle R2 replaces a false contact cue in `links-b.png`. Fourteen successful requests across both packages. The table below lists only the shipped originals. [Review comparisons and verdicts](review-t457u.md).
 
 ## Shipped item cells
 
@@ -51,7 +56,7 @@ Each source and prompt is relative to this ledger. Cell column and row start at 
 | `second_skin` | [fieldwear](prompts/fieldwear.txt) | [fieldwear.png](originals/fieldwear.png) | (6,2) |
 | `quiet_suture` | [fieldwear](prompts/fieldwear.txt) | [fieldwear.png](originals/fieldwear.png) | (7,2) |
 | `echo_step` | [fieldwear](prompts/fieldwear.txt) | [fieldwear.png](originals/fieldwear.png) | (0,3) |
-| `salvage_hem` | [fieldwear](prompts/fieldwear.txt) | [fieldwear.png](originals/fieldwear.png) | (1,3) |
+| `salvage_hem` | [salvage-hem-r3](prompts/salvage-hem-r3.txt) | [salvage-hem-r3.png](originals/salvage-hem-r3.png) | (1,3) |
 | `ghost_veil` | [fieldwear](prompts/fieldwear.txt) | [fieldwear.png](originals/fieldwear.png) | (2,3) |
 | `cage_current` | [links-a](prompts/links-a.txt) | [links-a.png](originals/links-a.png) | (3,3) |
 | `cold_bus` | [links-a](prompts/links-a.txt) | [links-a.png](originals/links-a.png) | (4,3) |
@@ -60,7 +65,7 @@ Each source and prompt is relative to this ledger. Cell column and row start at 
 | `residual_grid` | [links-b](prompts/links-b.txt) | [links-b.png](originals/links-b.png) | (7,3) |
 | `banked_pulse` | [links-b](prompts/links-b.txt) | [links-b.png](originals/links-b.png) | (0,4) |
 | `open_interval` | [links-b](prompts/links-b.txt) | [links-b.png](originals/links-b.png) | (1,4) |
-| `second_cycle` | [links-b](prompts/links-b.txt) | [links-b.png](originals/links-b.png) | (2,4) |
+| `second_cycle` | [second-cycle-r2](prompts/second-cycle-r2.txt) | [second-cycle-r2.png](originals/second-cycle-r2.png) | (2,4) |
 | `kiln_shell` | [links-field](prompts/links-field.txt) | [links-field.png](originals/links-field.png) | (3,4) |
 | `clear_band` | [links-field](prompts/links-field.txt) | [links-field.png](originals/links-field.png) | (4,4) |
 | `blade_fragment` | [links-field](prompts/links-field.txt) | [links-field.png](originals/links-field.png) | (5,4) |

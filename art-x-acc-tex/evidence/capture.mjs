@@ -1,11 +1,12 @@
-// From this worktree: node art-x-acc-tex/evidence/capture.mjs [unused localhost port]
+// From this worktree: node art-x-acc-tex/evidence/capture.mjs [unused localhost port] [evidence subdirectory]
 // Chrome + real game, deterministic inventory only. No stored profile, image mocks, or replacement markup.
 import { spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
 import assert from 'node:assert/strict';
-const evidence = fileURLToPath(new URL('.', import.meta.url)), root = resolve(evidence, '../..');
+const here = fileURLToPath(new URL('.', import.meta.url)), root = resolve(here, '../..');
+const evidence = resolve(here, process.argv[3] || '.'); mkdirSync(evidence, {recursive:true});
 const port = Number(process.argv[2] || 5946), base = `http://127.0.0.1:${port}`;
 const temp = resolve(root, 'node_modules/.cache'); mkdirSync(temp, { recursive: true });
 const profile = mkdtempSync(resolve(temp, 'bonus-chrome-'));

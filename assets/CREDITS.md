@@ -487,7 +487,7 @@ misrepresented as being the original software.
 
 ## In-raid bonus items
 
-`ui/raid-bonuses.webp` — 52 original flat, full-colour item pictures generated for Mimic Protocol on December 2, 2026, with `gpt-image-2.6` through the authorized Niuma Images workflow. The HUD, item surfaces and world pickups share cells. Black grounds were removed locally and the pictures were centered and packed without repainting. The [used-assets ledger](../art-x-acc-tex/ledger.md) identifies the prompt, unmodified provider PNG and shipped cell for each item, including the rejected first Spindle Reel.
+`ui/raid-bonuses.webp` — 52 original flat, full-colour item pictures generated for Mimic Protocol on December 2, 2026, with `gpt-image-2.6` through the authorized Niuma Images workflow. The HUD, item surfaces and world pickups share cells. Black grounds were removed locally and the pictures were centered and packed without repainting. The [used-assets ledger](../art-x-acc-tex/ledger.md) identifies the prompt, unmodified provider PNG and shipped cell for each item, including the rejected first Spindle Reel. Review replacements for Salvage Hem and Second Cycle were generated with the same model and workflow; the ledger retains all three additional original outputs and identifies the two shipped cells.
 
 ## Bestiary portraits
 

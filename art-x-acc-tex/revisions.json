@@ -1,1 +1,5 @@
-{"spindle_reel":"spindle-reel-r2"}
+{
+  "spindle_reel": "spindle-reel-r2",
+  "salvage_hem": "salvage-hem-r3",
+  "second_cycle": "second-cycle-r2"
+}

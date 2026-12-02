@@ -437,6 +437,26 @@ export class Scene {
     this.sprite(body.x, y, body.z, size, 1, 1, 1, FX.bonusPickup, cell.x, cell.y);
     return true;
   }
+  // Persistent bonus art and its upload fallback stay anchored; grade is carried by the flare.
+  drawPickup(k, t) {
+    const col = k.col || RARITY[k.rarity || 0].color;
+    if (k.kind === 'xp') {
+      const y = 0.35, s = 0.16 + Math.min(0.2, k.amount * 0.006);
+      if (!this.bonusPicture('xp', k, y, s * 1.65)) {
+        this.box(k.x, y + s * 0.5, k.z, s, s, s, k.id, E, col, 3.5, 0, CONE);
+        this.emit(CONE, k.x, y - s * 0.5, k.z, s, s, s, 1, 0, 0, 0, E, col, 3.5);
+      }
+      return;
+    }
+    const key = k.kind === 'case' ? 'accessory_case' : itemArt(k.item);
+    const bonus = artCell(key)?.sheet === 'bonus';
+    const y = bonus ? 0.55 : 0.55 + Math.sin(t * 3 + k.id) * 0.12;
+    if (!this.bonusPicture(key, k, y, 0.48)) {
+      this.box(k.x, y, k.z, 0.34, 0.34, 0.34, bonus ? k.id : t * 2 + k.id, E, col, 4, 0, k.kind === 'gear' ? BOX : SPHERE);
+    }
+    this.glow(k.x, y, k.z, 1.0, col, 0.4);
+    if ((k.rarity || 0) >= 1 || k.kind === 'case') this.streak(k.x, 0.6, k.z, k.x, 5 + (k.rarity || 0) * 1.5, k.z, 0.22, col, 0.6);
+  }
   sortCoverage() {
     const slots=this.coverage, order=this.coverageOrder, d=this.sprites, n=slots.length;
     if (n<2) return;
@@ -2387,21 +2407,7 @@ export class Scene {
     for (const k of raid.pickups) {
       if (Math.abs(k.x - fx) > 70 || Math.abs(k.z - fz) > 70) continue;
       this.by = H ? k.fy ?? this.gy(k.x, k.z) : 0;
-      const col = k.col || RARITY[k.rarity || 0].color;
-      if (k.kind === 'xp') {
-        const y = 0.35 + Math.sin(t * 4 + k.id) * 0.08, s = 0.16 + Math.min(0.2, k.amount * 0.006);
-        if (!this.bonusPicture('xp', k, y, s * 1.65)) {
-          this.box(k.x, y + s * 0.5, k.z, s, s, s, t * 3 + k.id, E, col, 3.5, 0, CONE);
-          this.emit(CONE, k.x, y - s * 0.5, k.z, s, s, s, 1, 0, 0, 0, E, col, 3.5);
-        }
-        continue;
-      }
-      const y = 0.55 + Math.sin(t * 3 + k.id) * 0.12;
-      if (!this.bonusPicture(k.kind === 'case' ? 'accessory_case' : itemArt(k.item), k, y, 0.48)) {
-        this.box(k.x, y, k.z, 0.34, 0.34, 0.34, t * 2 + k.id, E, col, 4, 0, k.kind === 'gear' ? BOX : SPHERE);
-      }
-      this.glow(k.x, y, k.z, 1.0, col, 0.4);
-      if ((k.rarity || 0) >= 1 || k.kind === 'case') this.streak(k.x, 0.6, k.z, k.x, 5 + (k.rarity || 0) * 1.5, k.z, 0.22, col, 0.6);
+      this.drawPickup(k, t);
     }
     // Plate fragments: flat steel shards lying on the floor with a hot pink edge and a ring that
     // shrinks as they time out. Loot floats, spins and casts a beam; a fragment never does.

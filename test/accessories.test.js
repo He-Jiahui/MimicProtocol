@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Raid } from '../src/sim/raid.js';
+import { t } from '../src/i18n/index.js';
 import { generateWorld } from '../src/sim/world.js';
 import { ITEMS, ITEM_IDS, UNIONS, value } from '../src/sim/accessory-data.js';
 import { ready, fuse, bagDiscard, discardDraft, stipend, openDraft, station, cacheTerms } from '../src/sim/accessory-draft.js';
@@ -68,6 +69,19 @@ test('all 21 legacy slugs are retired; every published level curve continues pas
     }
   assert.equal(Object.keys(UNIONS).length, 10);
   for (const u of Object.values(UNIONS)) assert.deepEqual(u.optIn, []);
+});
+test('the closed case floor carries through to the displayed grade and actual level grant', () => {
+  for (const [floor, label, gain] of [[0, 'Standard', 1], [1, 'Enhanced', 1], [3, 'Prototype', 2]]) {
+    const { r, p } = room();
+    r.rLoot.weighted = weights => weights.findIndex(weight => weight > 0);
+    const crate = r.dropCase(p, floor, 1, `fixture-${floor}`);
+    r.updatePickups(.4);
+    assert.ok(!r.pickups.includes(crate));
+    const { id } = r.choice.draft.offers[0];
+    assert.equal(t(r.choice.cards[id].tag), `${label} · Lv 0 → ${gain}`);
+    pick(r, id);
+    assert.equal(p.items[id], gain);
+  }
 });
 test('distinct two-row drafts remain live at 6+6; paid link leaves the same twelve slots', () => {
   const { r, p } = room();
@@ -517,6 +531,35 @@ test('Tow Line spends stored protection on actual dodge travel and excludes teth
   assert.ok(!r.acc.charges.stride_capacitor);
   assert.ok(b.x > 102);
   assert.deepEqual([tether.x, tether.z, tether.kx || 0], [102, 99, 0]);
+});
+test('Second Skin pays the printed shield across the seventh-rank boundary', () => {
+  for (const maxHp of [100, 137]) for (const [rank, printed] of [[6, 9.58], [7, 10], [8, 10.32], [9, 10.58]]) {
+    const { r, p, dummy } = room();
+    give(r, 'second_skin', rank - 1);
+    // Pick an owned armor piece at Standard grade through the real offer.
+    r.rLoot.chance = () => true;
+    r.rLoot.weighted = () => 0;
+    r.draft('Supply Cache', 2);
+    assert.equal(r.choice.cards.second_skin.amount.values.n, printed);
+    pick(r, 'second_skin');
+    assert.equal(p.items.second_skin, rank);
+    p.hp = p.maxHp = maxHp;
+    const b = dummy();
+    direct(r, b, 1);
+    assert.equal(Number((p.shield * 100 / maxHp).toFixed(2)), printed, `shield paid at rank ${rank}`);
+    assert.equal(p.shieldT, 4);
+    const grant = p.shield, hp = p.hp, followUp = maxHp * 0.102;
+    direct(r, b, followUp);
+    near(hp - p.hp, Math.max(0, followUp - grant));
+    near(p.shield, Math.max(0, grant - followUp));
+    p.shield = 0;
+    r.time += 7.999;
+    direct(r, b, 1);
+    assert.equal(p.shield, 0);
+    r.time += 0.001;
+    direct(r, b, 1);
+    near(p.shield, grant);
+  }
 });
 test('a large granted shield keeps its remaining time; lethal hits, HP costs and blasts never pay reactive armor', () => {
   const { r, p, dummy } = room();
