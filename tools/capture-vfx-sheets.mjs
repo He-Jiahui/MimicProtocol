@@ -78,8 +78,13 @@ try {
     let exported; const create=URL.createObjectURL; URL.createObjectURL=function(b){exported=b;return create.call(URL,b);};try{q('export').click();}finally{URL.createObjectURL=create;}
     const json=JSON.parse(await exported.text()),{readEdit}=await import('/src/vfx/library.js');readEdit(scores.burstRifle,json);
     const changed=json.tracks.find(t=>t.channel==='dust').keys[0][1]; q('length').value=999;q('apply').click();const rejected=q('status').textContent;
-    q('reset').click();[...q('tracks').querySelectorAll('button')].find(b=>b.textContent==='dust').click();return {accepted,changed,rejected,restored:q('keys').value===base};})()`);
+    q('reset').click();const select=(name,i=0)=>[...q('tracks').querySelectorAll('button')].filter(b=>b.textContent===name)[i].click();
+    select('dust');const restored=q('keys').value===base;select('radial',1);q('offset').value=3;q('apply').click();const delayed=q('status').textContent;
+    select('radial');const keys=JSON.parse(q('keys').value);for(const k of keys)k[1]=.12;q('keys').value=JSON.stringify(keys);q('apply').click();
+    select('radial',1);const coupled=JSON.parse(q('keys').value)[0][1];seekTo(5);const release=(await drawAt(0)).radial;q('reset').click();
+    return {accepted,changed,rejected,restored,delayed,coupled,release};})()`);
   assert.ok(roundTrip.restored && roundTrip.rejected.includes('phase') && roundTrip.accepted==='Curve saved');
+  assert.ok(roundTrip.delayed.includes('decay continuously'));assert.equal(roundTrip.coupled,.12);assert.ok(Math.abs(roundTrip.release-.12)<1e-6);
   // Capture in native callback time, separately from the clock-controlled samples.
   const clip=await run(`(async()=>{choose('threeStrike.finisher');seekTo(0);await drawAt(0);await paint();
     const stream=document.querySelector('#gpu').captureStream(60),rec=new MediaRecorder(stream,{mimeType:'video/webm;codecs=vp9'}),chunks=[];

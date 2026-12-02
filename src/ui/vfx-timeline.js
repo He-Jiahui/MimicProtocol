@@ -59,7 +59,18 @@ export function openTimeline(renderer, scene, raid, audio) {
   el('play').onclick=()=>{if(playing)return pause();if(frame>=score.end)go(0); audio.start(); transport.clear(); transport.start(score,{},score.wind,frame);
     transport.casts[0].last=frame===0?-1:frame; playing=true;last=performance.now();el('play').textContent=t('Pause');};
   el('apply').onclick=()=>{const i=score.tracks.indexOf(tr);try {
-    const edited=structuredClone(score); Object.assign(edited.tracks[i],{offset:el('offset').valueAsNumber,length:el('length').valueAsNumber,keys:JSON.parse(el('keys').value),easing:el('ease').value});validate(edited);
+    const edited=structuredClone(score); Object.assign(edited.tracks[i],{offset:el('offset').valueAsNumber,length:el('length').valueAsNumber,keys:JSON.parse(el('keys').value),easing:el('ease').value});
+    // The held lens peak and the first recovery key are one shared boundary.
+    // Keep peak edits possible without requiring two simultaneous lane edits.
+    if(tr.channel==='radial' && (tr.phase==='Impact'||tr.phase==='Dissipation')) {
+      const other=edited.tracks.find(t=>t.channel==='radial' && t.phase===(tr.phase==='Impact'?'Dissipation':'Impact'));
+      const peak=edited.tracks[i].keys[0][1];
+      if(peak!==tr.keys[0][1] && other) {
+        if(other.phase==='Impact') for(const k of other.keys)k[1]=peak;
+        else other.keys[0][1]=peak;
+      }
+    }
+    validate(edited);
     localStorage.setItem(storage(score.id),JSON.stringify(edited)); score=edited;drafts.set(score.id,score);lanes();inspect(i);go(frame);el('status').textContent=t('Curve saved');
   }catch(e){el('status').textContent=e.message;}};
   el('reset').onclick=()=>{localStorage.removeItem(storage(score.id));load(score.id,true);};

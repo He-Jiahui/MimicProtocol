@@ -105,6 +105,14 @@ export function validate(s) {
   need(shake && shake.keys.length===2 && shake.keys[1][1]===0 && shake.trigger==='impact' && startOf(s,shake)===p[D][0] && shake.keys[0][1]>0 && shake.keys[0][1]<=(s.template==='A'?6:7) && shake.tau===(s.template==='A'?2.2:2.5), 'recovery shake starts on release');
   need(dust?.trigger==='impact' && dust.life>0 && impulse?.cue && startOf(s,impulse)===p[I][0], 'impact marker and residual');
   for(const channel of ['animation','body',s.template==='A'?'radial':s.post]) need(startOf(s,track(channel,I))===p[I][0], 'active frame must align with impact');
+  const radial=track('radial',I);
+  if(radial){
+    const falls=s.tracks.filter(t=>t.channel==='radial' && t.phase===D), fall=falls[0], peak=radial.keys[0][1];
+    need(falls.length===1 && startOf(s,fall)===p[D][0] && fall.keys[0][1]===peak &&
+      fall.easing==='easeOut' && fall.length>=2 && fall.length<=9 && fall.keys.at(-1)[1]===0 &&
+      fall.keys.every(([,v],i)=>!i || v<=fall.keys[i-1][1]) && curve(fall,1)>0 && curve(fall,1)<peak,
+      'radial must decay continuously from the contact peak on release');
+  }
   const accent=track('negativeLines',I);
   if(s.max) need(accent && accent.length===3 && accent.keys.every(k=>k[1]===1), 'finisher must clear on frame four');
   if(s.template==='A'){

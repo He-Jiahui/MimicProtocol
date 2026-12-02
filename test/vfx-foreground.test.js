@@ -18,6 +18,7 @@ test('a finisher holds priority on contact but yields the lens after its optical
 test('editor rejects unreachable contact, audio on a warning, and a last-frame cliff',()=>{
   const check=(base,mutate,reason)=>{const edit=structuredClone(base);mutate(edit);assert.throws(()=>readEdit(base,edit),reason);};
   check(scores.burstRifle,s=>s.tracks.find(t=>t.channel==='flash').offset=1,/start on contact/);
+  check(scores.burstRifle,s=>s.tracks.find(t=>t.channel==='radial'&&t.phase==='Dissipation').offset++,/decay continuously/);
   check(scores['regent.draft'],s=>s.tracks[0].cue='boss',/cue must match/);
   check(scores.burstRifle,s=>{const t=s.tracks.find(t=>t.channel==='dust');t.keys.splice(-1,0,[t.length-1,.9]);},/rest before cutoff/);
 });
