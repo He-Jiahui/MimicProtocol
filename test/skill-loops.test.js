@@ -270,6 +270,26 @@ test('Latchcut starts on the first press for a hostile off the ray but inside th
   run(1,aim(110,100,{m2:true})); assert.equal(p.chain?.target,e); near(p.momentum,20);
 });
 
+test('Latchcut chains through one fresh hostile per full 20 starting momentum, then two more for free',()=>{
+  for (const [momentum,cap] of [[19,0],[20,3],[39,3],[40,4],[59,4],[60,5],[79,5],[80,6],[99,6],[100,7]]) {
+    const {p,dummy,aim,run}=room('blade'); p.momentum=momentum;
+    // Each foothold brings the next body into reach. The third starts beyond the first foothold's 4 m.
+    const bodies=Array.from({length:8},(_,i)=>dummy(103+3.5*i));
+    for (const e of bodies) e.face=0;
+    const held=aim(bodies[0].x,100,{m2:true,vp:latchView()});
+    let bank=momentum;
+    run(1,held);
+    for (let i=0;i<cap;i++) {
+      assert.equal(p.chain?.target?.id,bodies[i].id,`landing ${i+1} at ${momentum} momentum`);
+      run(12,held); near(1000-bodies[i].hp,24+0.25*bank);
+      if (i<cap-2) bank-=20;
+      near(p.momentum,bank);
+      if (i+1<cap) run(1,held);
+    }
+    assert.ok(!p.chain); near(bodies[cap].hp,1000); near(p.momentum,bank);
+  }
+});
+
 test('Latchcut reaches the cursor target in one cue, then chains only within 4 m of the landing',()=>{
   const {p,dummy,aim,run}=room('blade'); p.momentum=40;
   const edge=dummy(103,101.8), target=dummy(120), next=dummy(118), outside=dummy(125.2);
@@ -320,12 +340,25 @@ test('Latchcut breaks cursor-distance ties by ray distance, then by operator dis
 test('Latchcut snapshots the leap count, reads live momentum, permits revisits and requires a new press',()=>{
   const {r,p,dummy,aim,run}=room('blade'); const e=dummy(103); p.momentum=40;
   const held=aim(e.x,e.z,{m2:true}); run(1,held); assert.equal(p.momentum,40);
-  p.momentum+=15; run(12,held); near(1000-e.hp,24+0.25*55); near(p.momentum,35);
-  const first=[p.x,p.z]; p.momentum+=8; run(16,held); near(1000-e.hp,24+0.25*55+24+0.25*43);
-  assert.notDeepEqual([p.x,p.z],first); near(p.momentum,23); assert.equal(p.chain,null);
-  run(20,held); near(p.momentum,23); run(1); run(15,held); near(p.momentum,3);
-  const target=dummy(p.x+2,p.z); p.momentum=20; run(1); run(1,aim(target.x,target.z,{m2:true}));
-  target.dead=true; run(14); near(p.momentum,20,'a failed landing is free');
+  r.addMomentum(23); run(12,held); near(1000-e.hp,24+0.25*63); near(p.momentum,43);
+  const first=[p.x,p.z]; run(13,held); assert.notDeepEqual([p.x,p.z],first); near(p.momentum,23);
+  run(26,held); near(1000-e.hp,4*24+0.25*(63+43+23+23)); near(p.momentum,23); assert.equal(p.chain,null);
+  run(20,held); assert.equal(p.chain,null); near(p.momentum,23);
+  run(1); run(1,held); assert.equal(p.chain?.target,e); run(12,held); near(p.momentum,3);
+});
+
+test('Latchcut charges only a successful landing, even if momentum decays during the first cue',()=>{
+  const {r,p,dummy,aim,run}=room('blade'); p.momentum=20;
+  const gone=dummy(102), lost=dummy(104), last=dummy(106);
+  const held=aim(gone.x,gone.z,{m2:true}); run(1,held);
+  gone.dead=true; run(1,held); assert.equal(p.chain,null); near(p.momentum,20);
+  const first=dummy(102); first.face=0; run(1); run(1,held); const chain=p.chain;
+  p.momT=r.time-2; run(12,held);
+  assert.equal(chain.landings,1); near(p.momentum,0); near(1000-first.hp,24+0.25*(20-25*12*dt));
+  run(1,held); assert.equal(chain.target,lost); lost.dead=true; run(1,held);
+  assert.equal(chain.landings,1); assert.equal(chain.left,2); near(p.momentum,0);
+  run(1,held); assert.equal(chain.target,last); run(25,held);
+  assert.equal(chain.landings,3); assert.equal(p.chain,null); near(lost.hp,1000);
 });
 
 test('Shearwake reaches a dummy 4.5 m away but misses one 7 m away',()=>{
@@ -340,12 +373,13 @@ test('Shearwake reaches a dummy 4.5 m away but misses one 7 m away',()=>{
 
 test('Shearwake has ten beats, one income per hit pulse, independent Red Fray ticks, M1 and paid landing pulses',()=>{
   const {r,p,cast,dummy,run,aim}=room('blade'); const a=dummy(102), b=dummy(100,102); cast('r');
-  assert.equal(p.cd.r,22); assert.equal(p.momentum,8);
+  assert.equal(r.skillBuild.slots.r.params.radius,2.8); assert.equal(p.cd.r,22); assert.equal(p.momentum,8);
   run(300); near(p.momentum,80); near(1000-a.hp,10*12+10*4); near(b.hp,a.hp);
   run(90); near(1000-a.hp,10*12+13*4); assert.equal(a.st.fray,null);
   const s=room('blade'); const e=s.dummy(102); s.p.momentum=32; s.cast('r'); near(s.p.momentum,40);
   s.run(1,s.aim(e.x,e.z,{m2:true})); s.run(12); near(s.p.momentum,28); near(1000-e.hp,12+34+12);
-  s.run(15); near(s.p.momentum,16); near(1000-e.hp,12+34+12+31+12);
+  s.run(13); near(s.p.momentum,16); near(1000-e.hp,12+34+12+31+12);
+  s.run(26); assert.equal(s.p.chain,null); near(s.p.momentum,24); // One timed pulse, none from the free landings.
   s.run(1,s.aim(e.x,e.z,{m1:true})); assert.ok(s.p.cd.m1>0 && s.p.storm);
 });
 
@@ -375,12 +409,12 @@ test('HUD shows both named meters, price notches and one stroke per contributing
   try { setLanguage('zh-CN'); assert.doesNotMatch(paint(),/Reserve Power|Radio/); } finally { setLanguage('en'); }
 });
 
-test('a full Blade chain buys five distinct landings on one survivor; Twinned repeats only the damage',()=>{
+test('a full Blade chain lands seven times on one survivor; Twinned repeats only the damage',()=>{
   const {r,p,dummy,aim,run}=room('blade',{gear:{...gearStats(null),aspects:['twinned']}}), e=dummy(103);
   p.momentum=100; const held=aim(e.x,e.z,{m2:true}); run(1,held); const c=p.chain;
   run(5,held); assert.ok(p.x>100 && p.x<e.x+1.2); assert.equal(p.iframes,0); assert.equal(p.momentum,100);
-  run(93,held); assert.equal(c.landings,5); assert.equal(p.momentum,0); assert.equal(p.chain,null);
-  near(1000-e.hp,(49+44+39+34+29)*1.4); const end=[p.x,p.z]; run(10,held); assert.deepEqual([p.x,p.z],end);
+  run(110,held); assert.equal(c.landings,7); assert.equal(p.momentum,0); assert.equal(p.chain,null);
+  near(1000-e.hp,(49+44+39+34+29+24+24)*1.4); const end=[p.x,p.z]; run(10,held); assert.deepEqual([p.x,p.z],end);
 });
 
 test('after the aimed Blade target, Exposed steers toward an unvisited body; Lunge leaves unpaid leaps banked',()=>{

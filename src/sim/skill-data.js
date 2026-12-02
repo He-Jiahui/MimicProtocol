@@ -85,9 +85,9 @@ export const SKILL_KITS = {
         brandTime: 6, comboTime: 1.3, stepSpeed: 9, stepTime: 0.07, noise: 8, soloGain: 0,
         fragDistance: 1.5, fragBehind: 2, fragLife: 6, fragMax: 3, fragBarrier: 0.15, fragBarrierTime: 4 }),
     slot('M2', 'latchcut', 'Latchcut',
-      'Aim at an on-screen hostile in the fan along your cursor. The first leap can reach any such hostile. Each landing spends 20 momentum and deals 24 plus a quarter of your momentum before payment. Fresh targets come first; Lunge breaks the chain.',
+      'Aim at any on-screen hostile in the cursor fan. Start with at least 20 momentum. Leap once per full 20 you have at cast, spending up to 20 per landing, then leap twice more for free. Each strike deals 24 plus a quarter of your momentum before payment. Fresh targets come first; Lunge breaks the chain.',
       // The first-leap half-angle is a tuning guess, in radians.
-      { cd: 0, cost: 20, range: 4, halfArc: 0.6, spacing: 0.2, damage: 24, perPoint: 0.25 }),
+      { cd: 0, cost: 20, freeLandings: 2, range: 4, halfArc: 0.6, spacing: 0.2, damage: 24, perPoint: 0.25 }),
     slot('S', 'lunge', 'Lunge Dash',
       '6 m dash through enemies. A hit starts the next combo at strike 2. Crossing a plate fragment, on foot or lunging, gives a barrier of 15% health for 4 s.',
       { cd: 4, distance: 6, duration: 0.18, iframes: 0.28, radius: 1.4, damage: 30, comboTime: 1.6, exposeTime: 0, missMul: 1 }),
