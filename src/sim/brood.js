@@ -13,6 +13,7 @@ function lob(raid, from, to, time, col, cast) {
 export function throwWeb(raid, B) {
   const p = raid.player, arm = raid.warn(BROOD.arm);
   const w = { x: p.x, z: p.z, age: 0, arm, hide: arm + BROOD.hide, seen: 0 };
+  raid.onPresentation?.('matron.web',B.e);
   B.webs.push(w); lob(raid, B.e, w, arm, SILK, 'silk');
   raid.sfx('spit', B.e.x, B.e.z);
 }
@@ -25,6 +26,7 @@ export function layEgg(raid, B) {
   const A = raid.bossArena, q = raid.world.randomFree(raid.rAi, (B.e.x + A.x) / 2, (B.e.z + A.z) / 2, 2, Math.min(A.hz || A.r, 10) * 0.6, 1);
   if (!q) return;
   const s = raid.spawnEnemy('sac', q.x, q.z, { state: 'static' });
+  raid.onPresentation?.('matron.egg',B.e,s);
   s.silk = 'egg'; s.noDrop = true; s.hatch = BROOD.incubation; B.eggs.push(s);
   raid.emit({ t: 'ring', x: s.x, z: s.z, r: 2.2, col: ICHOR, k: 3 });
 }
@@ -48,6 +50,7 @@ export function brokenBrood(raid, s) {
   } else if (s.silk === 'hanger' && B.swing && B.token === s.token) {
     B.token++; B.busy = 0;
     Object.assign(B.e, { staggerT: 3.2, stagger: 1.5, windupT: 0, hangY: 0, strand: null, untargetable: false });
+    raid.onPresentation?.('matron.crush',B.e);
     raid.toast('Load sac cut: the shell is open', '#ffd76a', 'warning'); raid.sfx('break', s.x, s.z);
   } else if (s.kind === 'cyst') {
     broodCast(raid, s.x, s.z, 8, raid.warn(1.6), B.e.dmg * 0.8, AMBER, { src: s, source: 'Cyst burst', onHit: origin => raid.envenom(true, origin) });
@@ -87,6 +90,7 @@ function rushTick(raid, B, dt) {
   if (R.token !== B.token) { B.rush = null; return; }
   const prev = Math.max(0, (R.t - R.lead) * 18); R.t += dt;
   if (R.t <= R.lead) return;
+  if (prev===0) raid.onPresentation?.('matron.rush',B.e);
   const L = R.lane, d = Math.min(L.len, (R.t - R.lead) * 18), e = B.e, p = raid.player;
   e.x = L.x + d * L.ux; e.z = L.z + d * L.uz;
   const x = p.x - L.x, z = p.z - L.z, along = x * L.ux + z * L.uz;
@@ -100,6 +104,7 @@ export function tickBrood(raid, B, dt) {
     const w = B.webs[i]; w.age += dt; w.seen = Math.max(0, w.seen - dt);
     if (w.age >= BROOD.life) B.webs.splice(i, 1);
     else if (w.age >= w.arm && !p.dash && p.iframes <= 0 && dist(p.x, p.z, w.x, w.z) < BROOD.webR && raid.sameLevel(p, w)) {
+      raid.onPresentation?.('matron.snare',B.e,w);
       p.webT = BROOD.root; B.webs.splice(i, 1); raid.sfx('break', w.x, w.z);
     }
   }
@@ -107,6 +112,7 @@ export function tickBrood(raid, B, dt) {
     if (s.dead || (s.hatch -= dt) > 0) continue;
     s.dead = true;
     const room = Math.min(8 - raid.groups.boss.alive, AUTO_CAP - raid.enemies.filter((e) => raid.isHostile(e)).length);
+    if (room>0) raid.onPresentation?.('matron.hatch',B.e,s);
     for (let i = 0; i < Math.min(2, room); i++) {
       const q = raid.world.randomFree(raid.rAi, s.x, s.z, 0, 2, 0.6) || s;
       const m = raid.spawnEnemy('skitter', q.x, q.z, { state: 'revealing', group: 'boss' }); m.revealT = 0.65; m.noDrop = true;

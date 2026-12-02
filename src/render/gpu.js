@@ -139,7 +139,7 @@ export class Renderer {
     this.format = navigator.gpu.getPreferredCanvasFormat();
     this.ctx.configure({ device, format: this.format, alphaMode: 'opaque' });
     this.globals = new Float32Array(GLOBALS_SIZE / 4);
-    this.post = new Float32Array(32);
+    this.post = new Float32Array(44);
     // ao, ssr, haze: strengths of the screen-space passes (0 turns one off and skips its work).
     this.opts = { shadows: true, textures: true, reach: 1, ao: 1, ssr: 1, haze: 1 };
     this.fx = new Float32Array(20);
@@ -187,7 +187,7 @@ export class Renderer {
     this.meshBuf = d.createBuffer({ size: meshes.data.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
     d.queue.writeBuffer(this.meshBuf, 0, meshes.data);
     this.globalsBuf = d.createBuffer({ size: GLOBALS_SIZE, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
-    this.postBuf = d.createBuffer({ size: 128, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+    this.postBuf = d.createBuffer({ size: this.post.byteLength, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
     this.fxBuf = d.createBuffer({ size: 80, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
     this.dynBuf = d.createBuffer({ size: MAX_DYN * INST_FLOATS * 4, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
     this.spriteBuf = d.createBuffer({ size: MAX_SPRITES * SPRITE_FLOATS * 4, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });

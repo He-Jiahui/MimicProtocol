@@ -50,6 +50,7 @@ export function startBoss(raid, encounterId = 'works', site = null) {
   };
   raid.bossArena = { x: A.x, z: A.z, r: A.r, hx: A.hx, hz: A.hz, y: A.y, landings: A.landings || [], gate: A.gate || null, railY: A.railY || 8, sealed: false };
   raid.boss.sacs = [];
+  raid.onPresentation?.(encounter.roof?'regent.intro':'matron.intro',e);
   if (encounter.roof) {
     // No web, no sacs, no rail to swing from: the roof fight is the shared frame and its own moves.
     raid.banner(encounter.name.toUpperCase(), encounter.title, '#ff9230');
@@ -91,6 +92,7 @@ function crushSacs(raid, B, a) {
   }
   if (!n || e.burrowed || e.dead) return;
   B.token++; B.busy = 0; e.windupT = 0; e.staggerT = 3; e.stagger = 1.5;
+  raid.onPresentation?.('matron.crush',e);
   raid.toast('Her slam burst a sac: she staggers', '#ffd76a', 'warning');
   raid.emit({ t: 'poise', x: e.x, z: e.z });
   raid.emit({ t: 'ring', x: e.x, z: e.z, r: 6, col: [1, 0.85, 0.3], k: 4 });
@@ -210,6 +212,7 @@ function summon(raid, kinds, around) {
     const q = around ? { x: around.x + 3 * Math.cos(a), z: around.z + 3 * Math.sin(a) } : arenaSpot(A, a, .8);
     if (arenaOutside(A, q.x, q.z, -1) || !w.circleFree(q.x, q.z, .9, fy)) continue;
     const lead = raid.warn(.85), beat = .3;
+    raid.onPresentation?.(B.roof?'regent.portal':B.phase===3?'matron.lastBrood':'matron.portal',B.e,{...q,fy});
     B.portal = { ...q, fy, face: Math.atan2(A.z - q.z, A.x - q.x), around, kinds, lead, beat,
       t: 0, next: 0, life: lead + (kinds.length - 1) * beat + .5 };
     return;
@@ -232,6 +235,7 @@ function tickPortal(raid, B, dt) {
 
 function toPhase(raid, B, phase) {
   const e = B.e, A = raid.bossArena, p = raid.player;
+  raid.onPresentation?.(B.roof?'regent.transition':'matron.transition',e);
   B.portal = null; B.phase = phase; B.transT = BOSS_TRANSITION; B.token++; B.busy = 0;
   e.invuln = true; e.windupT = 0; e.staggerT = 0;
   // Transition: adds despawn and all player cooldowns drop by 30%.
@@ -294,6 +298,7 @@ export function bossDamaged(raid, e, amount) {
     if (B.poise >= e.maxHp * 0.07) {
       B.poise = 0; B.poiseCd = 14; B.token++; B.busy = 0;
       e.staggerT = 4; e.windupT = 0; e.stagger = 1.5;
+      raid.onPresentation?.(B.roof?'regent.stagger':'matron.stagger',e);
       raid.toast('STAGGERED: +50% damage', '#ffd76a', 'warning');
       raid.emit({ t: 'poise', x: e.x, z: e.z });
       raid.emit({ t: 'ring', x: e.x, z: e.z, r: 6, col: [1, 0.85, 0.3], k: 4 });
@@ -337,6 +342,7 @@ export function updateBoss(raid, dt) {
       B.cystsAlive = alive.length;
       // A cyst died: the Matron surfaces and staggers.
       e.burrowed = false; e.untargetable = false; e.staggerT = 3.2; e.stagger = 1.5;
+      raid.onPresentation?.('matron.surface',e);
       raid.toast('The Matron surfaces: strike now', '#ffd76a', 'warning');
       raid.emit({ t: 'explode', x: e.x, z: e.z, r: 6, col: COL, shake: 0.4 });
       if (B.cystsAlive === 0) { B.torn = true; e.vuln = 0.15; B.hint = 'Torn Carapace: she takes +15% damage.'; }

@@ -392,10 +392,23 @@ const behaviors = {
 
 export function castSkill(raid, slot, input) {
   const { behavior, params } = raid.skillBuild.slots[slot];
+  const p=raid.player, finisher=behavior==='threeStrike' && p.combo===2;
+  const firstEvent=raid.events?.length || 0;
   const previous=raid.ticket,ticket=beginCast(raid,slot);raid.ticket=ticket;
   try {
     const result=behaviors[behavior](raid,raid.player,input,params);
-    if(result!==false)success(raid,ticket);
+    if(result!==false) {
+      success(raid,ticket);
+      if (raid.onPresentation) {
+        let at=p;
+        if(behavior==='deploySentry') at=raid.summons.at(-1) || p;
+        if(behavior==='switchyardFlight') at=raid.wing || p;
+        if(behavior==='fuseTack' || behavior==='datumStake') at=raid.areas.at(-1) || p;
+        const events=raid.events.slice(firstEvent);
+        const segments=behavior==='piercingLine' ? events.filter(e=>e.t==='beam' && e.cast==='laser') : null;
+        raid.onPresentation(finisher?'threeStrike.finisher':behavior,p,at,segments,events);
+      }
+    }
     return result;
   } finally {raid.ticket=previous;}
 }

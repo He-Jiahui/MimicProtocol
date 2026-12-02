@@ -61,7 +61,7 @@ function journalHTML(known, setup) {
 export function rangeSetupHTML(session) {
   const s = session.setup;
   return `<form method="dialog"><header><h2 id="rangeTitle">${t('Practice range')}</h2><p>${t('Apply to start a fresh group. Chest picks survive refresh and respawn; leaving clears them.')}</p></header>
-    <nav class="rangeNav" aria-label="${t('Practice range')}">${pick('page', 'settings', t('Range settings'), true)}${pick('page', 'journal', t('Monster bestiary'), false)}</nav>
+    <nav class="rangeNav" aria-label="${t('Practice range')}">${pick('page', 'settings', t('Range settings'), true)}${pick('page', 'journal', t('Monster bestiary'), false)}<a class="vfxEntry" href="?timeline" target="_blank" rel="noopener">${t('Skill timeline')} ↗</a></nav>
     <section data-panel="settings">${settingsHTML(s)}</section><section data-panel="journal" hidden>${journalHTML(session.known, s)}</section>
     <footer><div class="rangeManifest"><label>${t('Group size')}<input name="count" type="number" inputmode="numeric" required min="1" max="${RANGE_CAP}" step="1" value="${s.count}"></label>
     <div><small>${t('Spawn targets')}</small><output data-roster aria-live="polite"></output></div></div>

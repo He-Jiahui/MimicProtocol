@@ -1,0 +1,98 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { scores } from '../src/vfx/library.js';
+import { sample, validate } from '../src/vfx/score.js';
+import { Transport } from '../src/vfx/transport.js';
+import { drawScore } from '../src/render/score-effects.js';
+import { SKILL_KITS } from '../src/sim/skill-data.js';
+import { monsterKinds } from '../src/sim/bestiary.js';
+import { Raid } from '../src/sim/raid.js';
+import { generateWorld } from '../src/sim/world.js';
+import { castSkill } from '../src/sim/skills.js';
+import { LiveScores } from '../src/ui/live-scores.js';
+import { CAST } from '../src/render/cast-shapes.js';
+
+const laser=scores.piercingLine, world=generateWorld(131,{annex:true});
+const clone=structuredClone;
+test('every live kit button and bestiary body has a serializable, validated score',()=>{
+  for(const kit of Object.values(SKILL_KITS)) for(const {behavior,key} of kit){
+    const s=scores[behavior]; assert.equal(s.template,'A'); assert.equal(s.max,key==='R');
+    assert.ok(new Set(s.tracks.map(t=>t.channel)).size>=10);
+  }
+  for(const kind of monsterKinds) assert.ok(Object.values(scores).some(s=>s.template==='B' && s.actor===kind),kind);
+  for(const s of Object.values(scores)) validate(JSON.parse(JSON.stringify(s)));
+});
+
+test('authoring rejects phase leaks, invalid keys, linear residue, a fourth invert frame and stacked monster post',()=>{
+  for(const mutate of [s=>s.tracks[0].length=s.end, s=>s.tracks[0].keys[0][1]=NaN, s=>s.tracks.find(t=>t.channel==='dust').easing='linear',
+    s=>s.tracks.find(t=>t.channel==='negativeLines').length=4, s=>s.markers.impact++, s=>s.tracks.find(t=>t.channel==='dust').trigger='open']){
+    const s=clone(scores.barrage); mutate(s); assert.throws(()=>validate(s));
+  }
+  const m=clone(scores['mite.pounce']); m.tracks.push({...m.tracks.find(t=>t.channel==='radial'),channel:'color'}); assert.throws(()=>validate(m));
+});
+
+test('the third strike holds three identical pictures and releases into a decaying shake on frame four',()=>{
+  const s=scores['threeStrike.finisher'],hit=s.markers.impact;
+  for(let f=0;f<3;f++) {const a=sample(s,hit+f);assert.equal(a.held,true);assert.equal(a.visual,hit);assert.deepEqual(a.channels,sample(s,hit).channels);assert.equal(a.channels.negativeLines,1);}
+  const fourth=sample(s,hit+3);assert.equal(fourth.held,false);assert.equal(fourth.channels.negativeLines,undefined);assert.equal(fourth.channels.shake,6);
+  assert.ok(Math.abs(sample(s,hit+5.2).channels.shake-6/Math.E)<1e-8);
+  assert.equal(sample(s,hit+15).channels.shake,undefined);
+});
+
+test('a late render delivers the impact cue once and freezes another cast until release, including across pause',()=>{
+  const t=new Transport(), sounds=[];t.start(laser,{});t.advance(10/60);t.start(scores['mite.pounce'],{});
+  // The two-frame windup falls inside a three-frame render interval.
+  t.advance(3/60,c=>sounds.push(c));assert.equal(t.casts[0].frame,12);assert.deepEqual(sounds,['dive']);
+  t.advance(0);assert.equal(t.casts[1].frame,2);assert.equal(t.advance(.5/60,c=>sounds.push(c)).repeat,true);
+  assert.equal(t.casts[0].frame,12);t.advance(1.5/60,c=>sounds.push(c));assert.equal(t.casts[0].frame,13);assert.deepEqual(sounds,['dive']);
+  t.advance(30/60,c=>sounds.push(c));assert.deepEqual(sounds,['dive','rail']);
+});
+
+function geometry(score,frame,extra={}) {
+  const calls=[]; const s={by:0,gy:()=>0};for(const method of ['sprite','ring','glow','streak','box'])s[method]=(...args)=>calls.push([method,...args]);
+  drawScore(s,{score,state:sample(score,frame),anchor:{x:2,z:3,fy:.8,face:.3,...extra}});assert.equal(s.by,0);return calls;
+}
+test('all attack bodies have geometry on their impact frame; a reverse seek reconstructs the same residual',()=>{
+  for(const s of Object.values(scores)){
+    const hit=s.markers.impact;
+    const isolated={...s,tracks:s.tracks.filter(tr=>['GlobalTimeScale','body'].includes(tr.channel))};
+    const body=geometry(isolated,hit);assert.ok(body.length,s.id);
+    const f=s.phases.Dissipation[0]+3, tail=geometry(s,f);geometry(s,s.end);assert.deepEqual(geometry(s,f),tail);
+    for(const [, ...args] of [...body,...tail])assert.ok(args.flat().every(Number.isFinite),s.id);
+  }
+});
+
+test('live accepted Piercing Line uses the real traced segments; a rejected Latchcut is silent',()=>{
+  const r=new Raid({world,mode:'range',classId:'rifleman'}), p=r.player, live=new LiveScores();live.bind(r);
+  const input={aimX:p.x+12,aimZ:p.z};castSkill(r,'m2',input);
+  const [cast]=live.transport.casts, beams=r.events.filter(e=>e.cast==='laser');assert.equal(cast.score.id,'piercingLine');assert.deepEqual(cast.anchor.segments,beams);
+  const rows=geometry(laser,laser.wind,cast.anchor);assert.ok(rows.some(r=>r[0]==='streak' && r[4]===beams.at(-1).x2 && r.at(-1)===CAST.flux));
+  const blade=new Raid({world,mode:'range',classId:'blade'});live.bind(blade);assert.equal(castSkill(blade,'m2',input),false);assert.equal(live.transport.casts.length,0);assert.equal(r.onPresentation,null);
+});
+
+test('cancelled boss warnings never submit a release; a real marked blast uses the target floor',()=>{
+  const r=new Raid({world,mode:'range'}),p=r.player,l=new LiveScores();l.bind(r);
+  const B=r.boss={active:true,roof:true,e:{x:p.x-5,z:p.z}};
+  const blast=cancel=>r.enemyBlast(p.x+3,p.z,2,.5,0,undefined,{src:B.e,encounter:B,source:'Downdraft',cancel});
+  blast(()=>true).end();assert.equal(l.transport.casts.length,0);blast(()=>false).end();
+  assert.equal(l.transport.casts[0].score.id,'regent.draft');assert.equal(l.transport.casts[0].anchor.x,p.x+3);
+});
+
+test('live warnings borrow the last three prep frames; the release uses the marker only after commit',()=>{
+  const r=new Raid({world,mode:'range'}),live=new LiveScores();live.bind(r);
+  const p=r.player, target={x:p.x+3,z:p.z+1}, a=r.enemyBlast(target.x,target.z,3,1.8,0,undefined,{source:'Shockwave',src:p});
+  assert.equal(live.windups(r).length,0); a.t=a.life-2/60;
+  const [prep]=live.windups(r);assert.equal(prep.score.id,'titan.wave');assert.equal(prep.state.phase,'Anticipation');assert.equal(prep.state.channels.body,undefined);
+  assert.equal(live.transport.casts.length,0);a.end();live.transport.advance(1/60);
+  assert.equal(live.transport.focus.state.held,true);assert.equal(live.transport.focus.anchor.x,target.x);
+});
+
+test('presentation holds retain the submitted raid picture while the caller continues advancing simulation',()=>{
+  const r=new Raid({world,mode:'range'}),live=new LiveScores();live.bind(r);
+  const frames=[],scene={build:()=>r.time}, renderer={render:picture=>frames.push(picture)}, audio={play(){}}, settings={hitStop:true};
+  r.onPresentation('barrage',r.player);
+  const draw=()=>{r.time+=1/60;live.draw(scene,renderer,r,{},1/60,1,audio,settings);};
+  for(let i=0;i<scores.barrage.wind;i++)draw();
+  const impact=frames.at(-1),n=frames.length;draw();draw();assert.equal(frames.length,n);assert.ok(r.time>impact);draw();
+  assert.equal(frames.length,n+1);assert.equal(live.transport.focus.state.channels.negativeLines,undefined);
+});

@@ -104,6 +104,7 @@ export function escapeWave(r, x, z) {
     n++;
   }
   r.aliveHostile = (r.aliveHostile || 0) + n;
+  if (n) r.onPresentation?.('lurker.escape',null,{x,z});
   if (n) r.emit({ t: 'shake', amount: 0.25 });
   return n;
 }
@@ -138,6 +139,7 @@ function gather(r, e) {
     if (r.time - e.alertAt >= LURK.take && dist(e.x, e.z, c.x, c.z) <= 2 && r.hostileCount() < HOSTILE_CAP) {
       const { hpMul, dmgMul } = r.scaleAt('walker', c.x, c.z), b = ENEMIES.walker;
       Object.assign(c, { kind: 'walker', isMimic: true, state: 'hunt', hp: b.hp * hpMul, maxHp: b.hp * hpMul, dmg: b.dmg * dmgMul, xp: b.xp, credits: b.credits, humanT: 0, atkCd: 1, caller: null });
+      r.onPresentation?.('lurker.assimilate',e,c);
       e.taken = true;
       r.emit({ t: 'beam', x: e.x, z: e.z, x2: c.x, z2: c.z, col: [0.7, 0.3, 1], life: 0.45, k: 3 });
       r.emit({ t: 'reveal', x: c.x, z: c.z }); r.sfx('reveal', c.x, c.z);
@@ -167,6 +169,7 @@ export function lurkerTick(r, e, dt, d) {
       const direct = e.lurker === 'direct', reach = direct ? 2 : 2.5;
       if (e.tellT > 0) {
         if ((e.tellT -= dt) <= 0) {
+          r.onPresentation?.(direct?'lurker.direct':'lurker.ambush',e);
           if (d < reach + 0.6 && sight(r, e, p) && r.damagePlayer(e.dmg * (direct ? 1 : 2.5), e.x, e.z, { src: e, hitKind:'direct', source: direct ? 'Lurker slash' : 'Ambush' })) r.leech(e, e.dmg);
           if (!direct) { e.spent = true; breakAway(r, e); }
           e.nextSwing = r.time + 1.8;
@@ -185,6 +188,7 @@ export function lurkerTick(r, e, dt, d) {
     case 'heelprint': {
       if (e.stamp) {
         if (r.time >= e.stamp.until) {
+          r.onPresentation?.('lurker.heelprint',e,e.stamp);
           if (dist(p.x, p.z, e.stamp.x, e.stamp.z) > LURK.stamp) r.damagePlayer(e.dmg * 1.8, e.x, e.z, { src: e, source: 'Heelprint' });
           e.stamp = null; e.spent = true;
         }
@@ -294,6 +298,7 @@ export function lingerTick(r, e, dt, d) {
 export function assimilate(r, c, kind) {
   c.dead = true; c.assimilated = true;
   const m = r.spawnEnemy(kind, c.x, c.z, { state: 'hunt' });
+  r.onPresentation?.('lurker.crowd',m);
   m.face = c.face; m.assimilated = true; m.atkCd = 1;
   r.emit({ t: 'reveal', x: c.x, z: c.z }); r.sfx('reveal', c.x, c.z);
   return m;
@@ -343,6 +348,8 @@ export function soldierTick(r, e, dt, d) {
 }
 
 export function soldierShot(r, e, t) {
+  // The apparent shot must look the same from an escort and an impostor.
+  r.onPresentation?.('lurker.rifle',e);
   r.emit({ t: 'beam', x: e.x, y: r.bodyY(e) + 1.3, z: e.z, x2: t.x, y2: r.aimHeightOf(t), z2: t.z, col: [1, 0.86, 0.5], life: 0.08, w: 0.05, k: 4 });
   r.sfx('sentry', e.x, e.z);
   if (e.isMimic) { e.blanks = (e.blanks || 0) + 1; return 0; }

@@ -28,6 +28,7 @@ import { prologueEnemy, prologueHordeKill, steerProloguePack } from './prologue-
 import { PROLOGUE_MODE, PROLOGUE_ISSUED_MEDS, PROLOGUE_START_HEALTH } from './prologue-mode.js';
 import { lockInput } from './locks.js';
 import { MEDS, ISSUED_MEDS, rollMedQuality, medHealing, medSpec, medSeconds, nextMedkit, pocketCapacity, syncPockets } from './meds.js';
+import { strikeScore, blastScore } from './presentation-cues.js';
 import { castSkill, tickBarrage, witherCloudArea } from './skills.js';
 import { offsetDeath } from './field-skills.js';
 import { SUMMON_SHOTS, CLASS_RESOURCE, DODGE_REFUND, VENOM_DPS } from './skill-data.js';
@@ -992,7 +993,7 @@ export class Raid {
     if (e.plate > 0) {
       const ab = Math.min(e.plate, amount * 0.5);
       e.plate -= ab; amount -= ab;
-      if (e.plate <= 0) { e.plate = 0; e.plateT = 8; this.emit({ t: 'ring', x: e.x, z: e.z, r: 2.5, col: AFFIXES.armored.color, k: 3 }); this.sfx('break', e.x, e.z); }
+      if (e.plate <= 0) { this.onPresentation?.('elite.plate',e); e.plate = 0; e.plateT = 8; this.emit({ t: 'ring', x: e.x, z: e.z, r: 2.5, col: AFFIXES.armored.color, k: 3 }); this.sfx('break', e.x, e.z); }
     }
     const impact = amount;
     amount = floorDamage(e, amount, o.source, o.nonLethal);
@@ -1052,6 +1053,7 @@ export class Raid {
     if (!spot || (e.state === 'hunt' && this.mode === 'raid' && this.world.zoneAt(spot.x, spot.z) === 0)) return;
     // A blink never climbs: it may land level or lower, as a hostile may only drop.
     if (this.world.hasHeight && !e.flier && this.world.floorAt(spot.x, spot.z) > this.bodyY(e) + STEP * FLOOR_UNIT) return;
+    this.onPresentation?.('elite.blink',e);
     this.emit({ t: 'blink', x: e.x, z: e.z });
     const decoy = this.spawnEnemy(e.kind, e.x, e.z, { flat: true });
     decoy.hp = decoy.maxHp = 1; decoy.dmg = 0; decoy.decoyT = 4; decoy.xp = 0; decoy.credits = 0; decoy.noDrop = true; decoy.face = e.face;
@@ -1182,8 +1184,10 @@ export class Raid {
   // Telegraphed enemy area attack: a warning ring, then damage if the player is inside.
   enemyBlast(x, z, r, delay, dmg, col = [1, 0.15, 0.1], o = {}) {
     const a = this.addArea({ kind: 'tele', owner: 'enemy', cast: o.cast, x, z, r, life: delay, col, cancel: o.cancel, encounter: o.encounter, half: o.half || 0, angle: o.angle || 0 });
+    this.onVfxWarning?.(blastScore(o.source,o.encounter),o.src,a);
     a.end = () => {
       if ((o.encounter && (this.boss !== o.encounter || !o.encounter.active)) || (o.cancel && o.cancel())) return;
+      this.onPresentation?.(blastScore(o.source,o.encounter),o.src,a);
       const p = this.player;
       this.emit({ t: 'explode', cast: o.cast, half: a.half, angle: a.angle, fy: a.fy, x, z, r, col, shake: o.shake ?? 0.2 });
       this.sfx('blast', x, z);
@@ -1405,6 +1409,7 @@ export class Raid {
   addArea(a) {
     const area = { id: this.nextId++, t: 0, tick: 0, owner: 'player', dps: 0, col: [1, 1, 1], ...a };
     if (this.world.hasHeight && area.fy === undefined) area.fy = area.follow ? this.bodyY(area.follow) : this.world.floorAt(area.x, area.z);
+    if (a.source==='Spit pool' || a.source==='Blazing trail') this.onPresentation?.(a.source==='Spit pool'?'spitter.pool':'elite.trail',a.src,area);
     this.areas.push(area);
     return area;
   }
@@ -2170,6 +2175,7 @@ export class Raid {
       if (e.kind === 'hollow') this.moveEnemy(e, nx, nz, e.speed * 0.4, dt);
       if (e.windupT <= 0) {
         if (e.pending === 'charge') {
+          this.onPresentation?.('brute.charge',e);
           e.pending = null; e.mode = 'charge'; e.modeT = CHARGE_TIME; e.face = e.atkAngle;
           e.charge = { vx: Math.cos(e.atkAngle) * CHARGE_SPEED, vz: Math.sin(e.atkAngle) * CHARGE_SPEED, hit: false };
         } else {
@@ -2204,6 +2210,7 @@ export class Raid {
 
   leech(e, dealt) {
     if (e.elite && e.elite.includes('leeching') && !e.dead) {
+      this.onPresentation?.('elite.leech',e);
       e.hp = Math.min(e.maxHp, e.hp + dealt * 0.3 * 4);
       this.emit({ t: 'beam', cast: 'siphon', x: this.player.x, y: this.bodyY(this.player) + 1, z: this.player.z, x2: e.x, y2: this.aimHeightOf(e), z2: e.z, col: AFFIXES.leeching.color, life: 0.25, w: 0.1, k: 3 });
     }
@@ -2233,6 +2240,7 @@ export class Raid {
 
   enemyStrike(e, d) {
     const p = e.postTarget || this.player, base = ENEMIES[e.kind];
+    this.onPresentation?.(strikeScore[e.kind],e);
     e.atkCd = base.cd * this.rAi.range(0.85, 1.2);
     // A blow struck from another level reaches nobody (the leap and the burst still go off).
     if (this.world.hasHeight && MELEE.has(e.kind) && e.kind !== 'mite' && e.kind !== 'skitter' && !this.sameLevel(e, p)) d = Infinity;
@@ -2302,6 +2310,7 @@ export class Raid {
       this.sfx('charge', e.x, e.z);
       this.after(spark, () => {
         if (e.dead || (this.mode === 'raid' && this.world.zoneAt(p.x, p.z) === 0)) return;
+        this.onPresentation?.('elite.orb',e);
         for (let k = -1; k <= 1; k++) {
           const a = Math.atan2(p.z - e.z, p.x - e.x) + k * 0.7;
           this.projectiles.push({ id: this.nextId++, kind: 'orb', src: e, source: 'Voltaic orb', owner: 'enemy', x: e.x, z: e.z, y: e.ay !== undefined ? e.ay + 0.6 : this.world.hasHeight ? this.bodyY(e) + 1.5 : 1.5, vx: Math.cos(a) * 7.5, vz: Math.sin(a) * 7.5, life: 5, dmg: e.dmg * 0.2, r: 0.45, col: AFFIXES.voltaic.color, size: 0.9, seek: 2.6 });
@@ -2321,6 +2330,7 @@ export class Raid {
         e.hiveKids++;
       }
       this.emit({ t: 'ring', x: e.x, z: e.z, r: 3, col: AFFIXES.hivebound.color, k: 3 });
+      this.onPresentation?.('elite.hive',e);
       e.hiveT = 10;
     }
   }

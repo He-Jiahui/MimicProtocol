@@ -198,6 +198,7 @@ export function hordeStrike(raid, e) {
         && (!w.hasHeight || (y >= floor-0.4 && y <= floor+2.4));
     };
     raid.emit({ t: 'beam', cast: 'laser', x: e.x, y: y0, z: e.z, x2: e.x + ax*cut, y2: y0 + (y1-y0)*cut, z2: e.z + az*cut, col: [0.4, 0.9, 1], life: 0.25, w: 0.3, k: 7 });
+    raid.onPresentation?.('mote.beam', e, e, [raid.events.at(-1)]);
     raid.sfx('rail', e.x, e.z);
     if (hit(raid.player)) raid.damagePlayer(e.dmg, e.x, e.z, { src: e, hitKind:'direct', source: 'Beam' });
     for (let i = raid.summons.length - 1; i >= 0; i--) {
@@ -225,8 +226,13 @@ export function titanTick(raid, e, dt, d) {
   e.affT = 7.5;
   raid.sfx('charge', e.x, e.z);
   raid.enemyBlast(e.x, e.z, 9.5, raid.warn(1.5), e.dmg * 0.8, [1, 0.3, 0.1], { src: e, source: 'Shockwave', cast: 'ruptureFront', shake: 0.6, cancel: () => e.dead });
+  let called=false;
   for (let k = 0; k < 4; k++) {
     const s = raid.world.randomFree(raid.rSpawn, e.x, e.z, 2, 5, 0.5);
-    if (s) { const m = raid.spawnEnemy('mite', s.x, s.z, { state: 'revealing' }); m.revealT = 0.5; }
+    if (s) {
+      if (!called) raid.onPresentation?.('titan.call',e,s);
+      called=true;
+      const m = raid.spawnEnemy('mite', s.x, s.z, { state: 'revealing' }); m.revealT = 0.5;
+    }
   }
 }

@@ -12,6 +12,8 @@ import { generateDistrict, generateWorld } from './sim/world.js';
 import { cleanItinerary, districtPlan } from './sim/districts.js';
 import { Raid, stepRaid } from './sim/raid.js';
 import { jumpStorey } from './sim/stacks.js';
+import { LiveScores } from './ui/live-scores.js';
+import { openTimeline } from './ui/vfx-timeline.js';
 import { PracticeSession } from './sim/practice.js';
 import { watchEncounters, fileEncounters } from './sim/bestiary.js';
 import { showPracticeSetup, showBestiary } from './ui/practice.js';
@@ -85,7 +87,7 @@ function fatal(msg) {
 
 const audio = new AudioSys();
 const game = {
-  state: 'boot', profile: null, renderer: null, scene: null, hud: null, input: null, audio, prologueSound: new PrologueSound(audio),
+  liveScores: new LiveScores(), state: 'boot', profile: null, renderer: null, scene: null, hud: null, input: null, audio, prologueSound: new PrologueSound(audio),
   raid: null, idle: null, city: null, annex: null, prologueWorld: null, minimap: null, paused: false, cutscene: null, cutsceneView: null, modeActs: [], acc: 0, overT: 0, last: 0, fps: 0, hitStop: new HitStop(),
 
   save() { try { saveProfile(localStorage, this.profile); } catch (e) { console.warn('Profile save failed', e); } },
@@ -299,6 +301,7 @@ const game = {
     watchEncounters(raid, this.profile, this.replaying);
     this.meterView.bind(raid, this.settings.damageMeter);
     this.scene.bindRaid(raid);
+    this.liveScores.bind(raid);
     this.minimap = new Minimap(world);
     this.hud.setRaid(raid, this.minimap);
     const c = this.scene.cam;
@@ -582,6 +585,7 @@ const game = {
       this.cutscene.stop();
       this.cutsceneView.update(this.cutscene.view(), this.hud.root, null);   // the HUD back, no lock glyphs
     }
+    if (!isPlayState(this.state)) this.liveScores.clear(scene,this.audio);
     if (!isPlayState(this.state)) this.prologueSound.frame(null);   // off play: the prologue's beds go quiet
 
     if (this.state === 'hub' && this.raid) this.tickHub(dt, aspect);
@@ -639,12 +643,13 @@ const game = {
         this.minimap = new Minimap(raid.world);
         this.hud.setRaid(raid, this.minimap);
         scene.px = raid.player.x; scene.pz = raid.player.z;
+        this.liveScores.transport.clear();
         scene.clearDistrictEffects();
       }
       const ev = raid.events;
       if (ev.length) {
         fileEncounters(raid, ev, this.profile, () => this.save());
-        scene.handleEvents(ev);
+        scene.handleEvents(ev,this.liveScores.claimed);
         this.hud.handleEvents(ev);
         this.hitStop.fromEvents(ev);
         if (ev.some(e => e.t === 'districtBriefed')) { this.profile.tutorial.districtBriefed = true; this.save(); }
@@ -655,7 +660,7 @@ const game = {
         const p = raid.player;
         for (const e of ev) if (e.t === 'sfx') {
           const d=e.x === undefined ? 0 : Math.hypot(e.x-p.x,e.z-p.z), cue=threatSound(e,p,scene.cam);
-          this.audio.play(e.name,d,cue?.pan);
+          if (!this.liveScores.claimed.has(e)) this.audio.play(e.name,d,cue?.pan);
           if (cue && d < 110 && this.settings.threatCaptions) this.hud.threatCaption(cue);
         }
         this.prologueSound.events(raid, ev, scene.time);   // the prologue's cue table (PR-F6); other worlds pass through
@@ -665,7 +670,10 @@ const game = {
       // it and never skips (render/cutscene.js, DESIGN 2.2 and 2.6). Control comes back in the
       // shoulder view, whose pointer lock the next click takes.
       if (this.cutscene.update(dt, { frozen, skip: skipHeld(input) || this.cutsceneView.pressed }) === 'control' && scene.cam.mode === 'shoulder') input.lockWanted = true;
-      r.render(scene.build(raid, sim, frozen ? 0 : dt, aspect));
+      if (this.cutscene.active) {
+        this.liveScores.clear(scene,this.audio);
+        r.render(scene.build(raid, sim, frozen ? 0 : dt, aspect));
+      } else this.liveScores.draw(scene,r,raid,sim,frozen ? 0 : dt,aspect,this.audio,this.settings);
       this.hud.update(raid, scene, frozen ? 0 : dt, input);
       this.cutsceneView.update(this.cutscene.view(), this.hud.root, raid);
       this.meterView.draw();
@@ -719,6 +727,11 @@ async function start(progress) {
     return;
   }
   game.renderer.device.addEventListener('uncapturederror', (e) => console.error('WebGPU error:', e.error.message));
+  if (params.has('timeline')) {
+    const world=generateWorld(CITY_SEED,{annex:true});
+    openTimeline(game.renderer,new Scene(game.renderer),new Raid({world,mode:'range',classId:'rifleman'}),audio);
+    return;
+  }
   const worldReady = progress.stage('Preparing districts', 3);
   // Let the new stage paint before world generation occupies the main thread.
   await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)));

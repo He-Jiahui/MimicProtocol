@@ -132,6 +132,7 @@ function land(raid, e) {
   e.atkCd = ENEMIES[e.kind].cd * raid.rAi.range(0.85, 1.2);
   e.dive = null;
   raid.emit({ t: 'explode', x: D.x, z: D.z, r: FLY.reach, col: [0.85, 0.2, 0.6], shake: 0.25 });
+  raid.onPresentation?.('shrike.dive',e,D);
   raid.sfx('slam', D.x, D.z);
   raid.hitPosts(D.x,D.z,FLY.reach,e.dmg);
   if (!p.dead && dist(p.x, p.z, D.x, D.z) <= FLY.reach + p.r * 0.5 && Math.abs(raid.bodyY(p) - D.y) <= 1.5) {
@@ -295,7 +296,7 @@ export function hunterBrain(raid, e, dt, dx, dz, d, nx, nz) {
         if (e.modeT <= 0 || blocked) {
           // Overextended: blown for 2.0 s after a wall, 1.3 s at the end of an open lane.
           e.mode = 'recover'; e.modeT = blocked ? 2.0 : 1.3; e.winded = true; e.chargeCd = raid.rAi.range(7, 11);
-          if (blocked) { raid.emit({ t: 'explode', x: e.x, z: e.z, r: 2.5, col: [1, 0.5, 0.2], shake: 0.4 }); raid.sfx('slam', e.x, e.z); }
+          if (blocked) { raid.onPresentation?.('brute.wall',e); raid.emit({ t: 'explode', x: e.x, z: e.z, r: 2.5, col: [1, 0.5, 0.2], shake: 0.4 }); raid.sfx('slam', e.x, e.z); }
         }
         break;
       }

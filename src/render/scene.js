@@ -1,3 +1,4 @@
+import { drawScore, writeScorePost } from './score-effects.js';
 import { inKiln } from '../sim/accessory-combat.js';
 import { drawSkillRange } from './skill-range.js';
 import { CAST } from './cast-shapes.js';
@@ -509,7 +510,7 @@ export class Scene {
   }
   beam(x0, y0, z0, x1, y1, z1, col, life = 0.12, width = 0.12, k = 4, kind = FX.tracer, cast) { if (this.beams.length < 160) this.beams.push({ x0, y0, z0, x1, y1, z1, col, life, max: life, width, k, kind, cast }); }
 
-  handleEvents(events) {
+  handleEvents(events, scored = null) {
     let kills = 0;
     for (const e of events) {
       // The floor at the event: effects spawned for it sit on it. Impacts place their own.
@@ -559,7 +560,8 @@ export class Scene {
           break;
         case 'beam': {
           const w=e.w??.12, life=e.life??.15, kind=beamKind(w,life,e.col), floor=this.gy(e.x2,e.z2), y=e.y2??floor+1.3;
-          this.beam(e.x,e.y??this.ey+1.3,e.z,e.x2,y,e.z2,e.col,life,w,e.k??4,kind,e.cast);
+          // A scored beam supplies its own held geometry; retain the contact mark.
+          if (!scored?.has(e)) this.beam(e.x,e.y??this.ey+1.3,e.z,e.x2,y,e.z2,e.col,life,w,e.k??4,kind,e.cast);
           if (['chain','infection','siphon'].includes(e.cast)) this.fieldFx.add('release',e.x2,y,e.z2,e.col,.78,0,0,e.cast);
           if(kind===FX.rail) {
             this.fieldFx.add('strike',e.x2,y,e.z2,e.col,w*3,Math.atan2(e.z2-e.z,e.x2-e.x));
@@ -720,6 +722,8 @@ export class Scene {
       else { pitch = -0.5; crouch = 0.42; lean = -0.2; }
     }
     if (p.channel) { lean = 0.16; crouch = 0.08; }
+    const pose = this.scoreView?.poses.get(p);
+    if (pose) { crouch += (pose.animation||0)*.21; lean -= (pose.animation||0)*.14; }
     const seat = raid.cabinPose || raid.cabinExit;
     const travel = seat ? smoothstep(0, SEAT_BLEND, raid.time - seat.transition) : 0;
     const seated = raid.cabinExit ? 1 - travel : travel;
@@ -729,7 +733,7 @@ export class Scene {
       crouch=.41*seated; lean=-.07*seated;
     } else {
       if (storm) { crouch += 0.09 * storm.reach; roll += 0.10 * storm.reach; }
-      this.begin(p.x, p.z, storm?.yaw ?? p.face, y, pitch, roll, pivot);
+      this.begin(p.x + Math.cos(p.face)*(pose?.movement||0), p.z + Math.sin(p.face)*(pose?.movement||0), storm?.yaw ?? p.face, y, pitch, roll, pivot);
     }
 
     // Hand targets relative to the chest: both hands on the weapon, or a blade stance.
@@ -2275,6 +2279,7 @@ export class Scene {
     drawOperatorCast(this,raid,p,CLASSES[p.classId].color,t);
     const storm = shearwakePose(p, raid.time);
     if (storm) drawShearwake(this, p, storm, CLASSES[p.classId].color);
+    if (this.scoreView) for (const cast of this.scoreView.casts) drawScore(this,cast);
     if (!raid.driving) this.drawPlayer(raid, t, input, storm);
     // Enemies in view get full models; the horde beyond it is skipped.
     const view = c.shoulder ? 110 : 62, view2 = view * view;
@@ -2285,7 +2290,8 @@ export class Scene {
       if (d2 > view2) continue;
       // A body aloft is drawn at its height; a flier draws its own height over its shadow.
       this.by = e.ay !== undefined && !e.flier ? e.ay : H ? this.sfy(e.x, e.z, e.fy) : 0;
-      this.drawEnemy(e, t);
+      const squat = this.scoreView?.poses.get(e)?.animation || 0;
+      this.drawEnemy(squat ? { ...e, scale:(e.scale||1)*(1-.10*squat), windupT: .02, windupMax: 1 } : e, t);
       drawEnemyCast(this,e,t);
       const lane=e.mode==='charge'?e.lane:raid.boss?.e===e && raid.boss.rush?.t>raid.boss.rush?.lead?raid.boss.rush.lane:null;
       if(lane) this.travelWake(e,lane.x,lane.z,[1,.40,.16]);
@@ -2767,6 +2773,7 @@ export class Scene {
     }
     post[12] = nr; post[13] = aspect; post[14] = eye.threshold(); post[15] = 0;
 
+    writeScorePost(this,this.scoreView?.focus);
     this.frame.xrayCount = this.nx;
     this.sortCoverage();
     this.frame.spriteCount = this.ns;
