@@ -5,12 +5,14 @@
 | Operation | Concrete case to imitate | Main metric |
 |---|---|---|
 | [Compose the field](domains/ui-layout/operations/field/README.md) | [Exploration under threat](domains/ui-layout/operations/field/cases/explore.md) | Settled union ≤25%; center intersection zero |
+| Compose the field | [Stand at a routed terminal](domains/ui-layout/operations/field/cases/occupied-edges.md) | Populated edge budget, no indefinite prompt in the aiming box |
 | Compose the field | [Teach one mainline event](domains/ui-layout/operations/field/cases/mainline.md) | One active objective owner; no stale lesson |
 | Compose the field | [Repeat the range](domains/ui-layout/operations/field/cases/range.md) | Zero campaign invitations; same setup on retry |
 | Compose the field | [Opt into combat telemetry](domains/ui-layout/operations/field/cases/meter.md) | Off/on budget difference; sheet access |
 | Compose the field | [Rotate with touch controls](domains/ui-layout/operations/field/cases/touch.md) | Target hit area, occluded area, availability |
 | [Command on demand](domains/ui-layout/operations/browse/README.md) | [Pack and cancel a piece](domains/ui-layout/operations/browse/cases/bag.md) | Spatial neighbor; two Back actions after selection |
 | Command on demand | [Pause, adjust and return](domains/ui-layout/operations/browse/cases/pause.md) | Resume first; settings accessible; exit never accidental |
+| Command on demand | [Operate Pause at 150%](domains/ui-layout/operations/browse/cases/large-text-pause.md) | Zero controls outside the sheet; no source/share collision |
 | Command on demand | [Select a district route](domains/ui-layout/operations/browse/cases/map.md) | Reachable commands and a genuine route tradeoff |
 | [Read outside action](domains/ui-layout/operations/read/README.md) | [Review Relay](domains/ui-layout/operations/read/cases/relay.md) | Replayable text on demand, no transcript during aim |
 | [Present an offer](domains/ui-layout/operations/offer/README.md) | [Choose a level-up](domains/ui-layout/operations/offer/cases/draft.md) | Every available offer and claim reachable |

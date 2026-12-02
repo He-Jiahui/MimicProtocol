@@ -1,0 +1,49 @@
+{
+  "runtime": "3178c5e7b1556cbbb5e57a4a92950e9570bebb52",
+  "method": "Separate disposable Chrome run; reset game and profile between the three drivers. Recomputed union independently by sweeping y then merging x intervals. Checked all bounds against the middle third aiming box.",
+  "rows": 164,
+  "rowsAbove20": 30,
+  "maxPublishedRoundingDifferencePercentagePoints": 0.004982,
+  "viewportCoverageMismatchAcrossRuns": 0,
+  "passedButtonCenters": 1250,
+  "minimumSampledVitalWidthPx": 70,
+  "sameOwnerSnapshots": true,
+  "samePaneSnapshots": true,
+  "scenarios": {
+    "settled": {
+      "samples": 36,
+      "minPercent": 3.17,
+      "maxPercent": 19.68
+    },
+    "stress": {
+      "samples": 21,
+      "minPercent": 5.13,
+      "maxPercent": 23.75
+    },
+    "followed-exit": {
+      "samples": 23,
+      "minPercent": 4.98,
+      "maxPercent": 23.84
+    },
+    "terminal": {
+      "samples": 21,
+      "minPercent": 5.23,
+      "maxPercent": 24.56
+    },
+    "boss-fps": {
+      "samples": 21,
+      "minPercent": 5.39,
+      "maxPercent": 24.69
+    },
+    "wager": {
+      "samples": 21,
+      "minPercent": 5.26,
+      "maxPercent": 24.09
+    },
+    "guarantee": {
+      "samples": 21,
+      "minPercent": 5.27,
+      "maxPercent": 24.27
+    }
+  }
+}

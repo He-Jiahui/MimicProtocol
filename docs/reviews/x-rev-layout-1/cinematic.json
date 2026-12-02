@@ -1,0 +1,11 @@
+{
+  "product": "Chrome/159.0.8154.33",
+  "evidence": "E2, seeded shot view state, 320x568 / 150% touch, simulated 26px right and 31px bottom insets",
+  "mode": "Experience",
+  "ia": "contextual",
+  "right": 26,
+  "bottom": 31,
+  "height": 50.5,
+  "hiddenUnderPause": true,
+  "rest": true
+}

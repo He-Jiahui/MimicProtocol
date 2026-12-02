@@ -1,0 +1,72 @@
+{
+  "browser": "Chrome/159.0.8154.33",
+  "evidence": "E2: disposable game, simulated pad edges and CDP keyboard",
+  "checks": {
+    "startAndA": {
+      "owner": "pause",
+      "focus": "resumeBtn",
+      "paused": true
+    },
+    "startOverDialog": {
+      "owner": "rangeSetup",
+      "focus": "BUTTON",
+      "paused": true,
+      "focusInDialog": true,
+      "entry": "settings",
+      "visible": true,
+      "ring": true
+    },
+    "rangeBack": {
+      "owner": "pause",
+      "focus": "rangeConfig",
+      "paused": true
+    },
+    "mapLegendBack": {
+      "owner": "mapModal",
+      "focus": "legendTitle",
+      "paused": false,
+      "legendOpen": false,
+      "map": true
+    },
+    "pauseOverMapP": {
+      "owner": "mapModal",
+      "focus": "mapZoom",
+      "paused": false
+    },
+    "bagFromMapPause": {
+      "owner": "invModal",
+      "focus": "DIV",
+      "paused": false,
+      "bag": true,
+      "map": false,
+      "focusInBag": true
+    },
+    "accessoryFacts": {
+      "mode": "Read",
+      "closed": true,
+      "focused": true,
+      "numericReadouts": 6,
+      "scrolled": true,
+      "backAtSummary": true
+    },
+    "titleBack": {
+      "owner": "title",
+      "focus": "SUMMARY",
+      "paused": false,
+      "readOpen": false
+    },
+    "stationRedraw": {
+      "removed": true,
+      "focusInStation": true,
+      "focusedAction": "accept",
+      "disabled": false
+    },
+    "saleDialog": {
+      "right": "acceptOffer",
+      "wrapped": "cancelOffer",
+      "closed": true,
+      "station": "quartermaster",
+      "backAt": "sell"
+    }
+  }
+}

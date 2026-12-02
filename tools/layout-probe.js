@@ -1,7 +1,9 @@
 // Run in the local game's document with a settled field visible. Clip each painted cluster to the
 // viewport, then sweep distinct x edges and merge y intervals. Transparent positioning parents
 // (such as #actionBar, or a display:contents touch bar) are not painted rectangles.
-const instruments = '#questPanel,#lessonCard,#rangeCard,#rangeBar,#rangeTargets,#mapWrap,#hubBar,#deployStrip,#touchMenu,#meterLive,#links,#routeChip,#bossBar,#boardMore,#camHint,#hpOrb,#ultOrb,#barMid,#skillBar,#xpRow,#stats,#itemRow,#statusRow,#touchFire,.stick,#fps,#frameDiagnostics';
+// Proximity prompts and scan hints can remain painted as long as the operator stands still.
+// Measure them when present; a finite toast or world-space reticle is a separate channel.
+const instruments = '#prompt,#scanMarkHint,#questPanel,#lessonCard,#rangeCard,#rangeBar,#rangeTargets,#mapWrap,#hubBar,#deployStrip,#touchMenu,#meterLive,#links,#routeChip,#bossBar,#boardMore,#camHint,#hpOrb,#ultOrb,#barMid,#skillBar,#xpRow,#stats,#itemRow,#statusRow,#touchFire,.stick,#fps,#frameDiagnostics';
 export function unionArea(rects) {
   const xs = [...new Set(rects.flatMap(r => [r.left,r.right]))].sort((a,b) => a-b);
   let area = 0;
