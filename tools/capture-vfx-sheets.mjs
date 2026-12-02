@@ -93,10 +93,9 @@ try {
     const b=new Blob(chunks,{type:rec.mimeType});return await new Promise(r=>{const f=new FileReader;f.onload=()=>r(f.result.split(',')[1]);f.readAsDataURL(b);});})()`);
   await writeFile(join(out,'finisher-native.webm'),Buffer.from(clip,'base64'));
   const video=await run(`(async()=>{const v=document.createElement('video');v.muted=true;v.src='data:video/webm;base64,${clip}';let frames=0;const count=()=>{frames++;v.requestVideoFrameCallback(count);};v.requestVideoFrameCallback(count);await v.play();await new Promise(r=>v.onended=r);return {frames,width:v.videoWidth,height:v.videoHeight,seconds:v.currentTime};})()`);assert.ok(video.frames>2 && video.width && video.height);
-  await send('Page.navigate',{url:url+'/?vfx'});await until(()=>run('!!document.querySelector(".vfxReview select")'),'catalogue');
-  const storm=await run(`(async()=>{const {RECIPES}=await import('/src/render/vfx-inventory.js');const index=RECIPES.findIndex(r=>r.sample==='storm');
-    const q=k=>document.querySelector('[data-'+k+']');q('library').value=RECIPES[index].source;q('library').onchange();q('effect').value=index;q('effect').onchange();q('replay').click();await paint();return {count:RECIPES.length,index,name:q('effect').selectedOptions[0].text,hook:q('hook').textContent};})()`);
-  await shot('catalogue-storm');assert.ok(storm.hook.includes('Shearwake'));
+  // The playable VFX catalogue belongs to excluded X-VFX-STORM-1. Keep prior
+  // catalogue-storm.webp evidence and continue with the authorized range path.
+  const storm={excluded:'X-VFX-STORM-1 catalogue is not in this integration'};
   await send('Page.navigate',{url:url+'/?debug'});await until(()=>run('!!window.__game'),'Practice range boot');
   const range=await run(`(async()=>{
     const g=window.__game;g.frame=()=>{};g.configureRange();const form=document.querySelector('#rangeSetup form');
@@ -115,5 +114,5 @@ try {
   for(const frame of [range.covered,range.later,range.resumed]){assert.equal(frame.casts,0);assert.equal(frame.negative,0);assert.equal(frame.shake,0);}
   assert.deepEqual(errors,[]);
   await writeFile(join(out,'editor.json'),JSON.stringify({browser:(await send('Browser.getVersion')).product,method:'Headless Chrome WebGPU; submitted Scene.build after real editor input; 30/120 Hz are imposed callback clocks, not display measurements.',sweep,takes,pixels,video,roundTrip,storm,range,errors},null,2)+'\n');
-  console.log(`${sweep.length} sheets, ${takes.length} playback traces, native canvas recording, draft/export/reset and ${storm.name}`);
+  console.log(`${sweep.length} sheets, ${takes.length} playback traces, native canvas recording, draft/export/reset`);
 } finally {ws?.close();chrome.kill();await delay(500);await rm(profile,{recursive:true,force:true,maxRetries:4});}
