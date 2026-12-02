@@ -1,0 +1,68 @@
+{
+  "seed": 457,
+  "browser": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+  "conditions": {
+    "no-preference": {
+      "offered": 7,
+      "nonUrgentVisible": 6,
+      "routineArt": 6,
+      "routineTracks": 0,
+      "oldFirst": true,
+      "oldTracks": [
+        {
+          "name": "urgentToastInk",
+          "duration": 200,
+          "delay": 0
+        }
+      ],
+      "oldTTL": 8,
+      "routineTTL": [
+        4.2,
+        4.2,
+        4.2,
+        4.2,
+        4.2,
+        4.2
+      ],
+      "preempted": true,
+      "newTracks": [
+        {
+          "name": "urgentToastInk",
+          "duration": 200,
+          "delay": 0
+        }
+      ],
+      "immediateText": "Wave 42: 8 hostiles inbound",
+      "oldRetained": true,
+      "initialTransform": "none",
+      "initialOpacity": "1",
+      "restTracks": 0,
+      "focusRetained": true
+    },
+    "reduce": {
+      "offered": 7,
+      "nonUrgentVisible": 6,
+      "routineArt": 6,
+      "routineTracks": 0,
+      "oldFirst": true,
+      "oldTracks": [],
+      "oldTTL": 8,
+      "routineTTL": [
+        4.2,
+        4.2,
+        4.2,
+        4.2,
+        4.2,
+        4.2
+      ],
+      "preempted": true,
+      "newTracks": [],
+      "immediateText": "Wave 42: 8 hostiles inbound",
+      "oldRetained": true,
+      "initialTransform": "none",
+      "initialOpacity": "1",
+      "restTracks": 0,
+      "focusRetained": true
+    }
+  }
+}

@@ -1,0 +1,1458 @@
+{
+  "browser": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+  "seed": 457,
+  "cases": [
+    {
+      "width": 1440,
+      "height": 900,
+      "touch": false,
+      "scale": 1,
+      "scenarios": [
+        {
+          "grade": "standard",
+          "count": "×2",
+          "dose": "35%",
+          "slotWidth": 52,
+          "slotHeight": 52,
+          "artWidth": 18,
+          "artLoaded": true,
+          "binding": "1",
+          "onScreen": true,
+          "inSlot": true,
+          "overlapPx2": 0,
+          "positions": [
+            [
+              35.546875,
+              17.5,
+              14.453125,
+              14
+            ],
+            [
+              4.5,
+              16,
+              18,
+              18
+            ],
+            [
+              22.140625,
+              36.8125,
+              7.71875,
+              14
+            ],
+            [
+              12.171875,
+              1,
+              27.640625,
+              15
+            ]
+          ],
+          "accessible": "Standard Medkit · 2/4 · Restores 35% of maximum health over 2 s."
+        },
+        {
+          "grade": "field",
+          "count": "×10",
+          "dose": "45%",
+          "slotWidth": 52,
+          "slotHeight": 52,
+          "artWidth": 18,
+          "artLoaded": true,
+          "binding": "1",
+          "onScreen": true,
+          "inSlot": true,
+          "overlapPx2": 0,
+          "positions": [
+            [
+              28.3125,
+              17.5,
+              21.6875,
+              14
+            ],
+            [
+              4.5,
+              16,
+              18,
+              18
+            ],
+            [
+              22.140625,
+              36.8125,
+              7.71875,
+              14
+            ],
+            [
+              12.078125,
+              1,
+              27.84375,
+              15
+            ]
+          ],
+          "accessible": "Field Medkit · 10/10 · Restores 45% of maximum health over 1.5 s."
+        },
+        {
+          "grade": "trauma",
+          "count": "×14",
+          "dose": "60%",
+          "slotWidth": 52,
+          "slotHeight": 52,
+          "artWidth": 18,
+          "artLoaded": true,
+          "binding": "1",
+          "onScreen": true,
+          "inSlot": true,
+          "overlapPx2": 0,
+          "positions": [
+            [
+              28.3125,
+              17.5,
+              21.6875,
+              14
+            ],
+            [
+              4.5,
+              16,
+              18,
+              18
+            ],
+            [
+              22.140625,
+              36.8125,
+              7.71875,
+              14
+            ],
+            [
+              11.984375,
+              1,
+              28.015625,
+              15
+            ]
+          ],
+          "accessible": "Trauma Medkit · 14/14 · Restores 60% of maximum health over 1.2 s."
+        },
+        {
+          "grade": "stabilizer",
+          "count": "×16",
+          "dose": "80%",
+          "slotWidth": 52,
+          "slotHeight": 52,
+          "artWidth": 18,
+          "artLoaded": true,
+          "binding": "1",
+          "onScreen": true,
+          "inSlot": true,
+          "overlapPx2": 0,
+          "positions": [
+            [
+              28.3125,
+              17.5,
+              21.6875,
+              14
+            ],
+            [
+              4.5,
+              16,
+              18,
+              18
+            ],
+            [
+              22.140625,
+              36.8125,
+              7.71875,
+              14
+            ],
+            [
+              11.96875,
+              1,
+              28.0625,
+              15
+            ]
+          ],
+          "accessible": "Stabilizer Medkit · 16/16 · Restores 80% of maximum health over 0.9 s."
+        },
+        {
+          "grade": "prologue",
+          "count": "×1",
+          "dose": "85%",
+          "slotWidth": 52,
+          "slotHeight": 52,
+          "artWidth": 18,
+          "artLoaded": true,
+          "binding": "1",
+          "onScreen": true,
+          "inSlot": true,
+          "overlapPx2": 0,
+          "positions": [
+            [
+              35.546875,
+              17.5,
+              14.453125,
+              14
+            ],
+            [
+              4.5,
+              16,
+              18,
+              18
+            ],
+            [
+              22.140625,
+              36.8125,
+              7.71875,
+              14
+            ],
+            [
+              12.0625,
+              1,
+              27.875,
+              15
+            ]
+          ],
+          "accessible": "Medkit · 1/4 · Restores 85% of maximum health over 2 s."
+        },
+        {
+          "grade": null,
+          "count": "×0",
+          "dose": "",
+          "slotWidth": 52,
+          "slotHeight": 52,
+          "artWidth": 18,
+          "artLoaded": null,
+          "binding": "1",
+          "onScreen": true,
+          "inSlot": true,
+          "overlapPx2": 0,
+          "positions": [
+            [
+              35.546875,
+              17.5,
+              14.453125,
+              14
+            ],
+            [
+              4.5,
+              16,
+              18,
+              18
+            ],
+            [
+              22.140625,
+              36.8125,
+              7.71875,
+              14
+            ]
+          ],
+          "accessible": "Medkit · 0/4"
+        }
+      ]
+    },
+    {
+      "width": 1440,
+      "height": 900,
+      "touch": false,
+      "scale": 1.5,
+      "scenarios": [
+        {
+          "grade": "standard",
+          "count": "×2",
+          "dose": "35%",
+          "slotWidth": 78,
+          "slotHeight": 78,
+          "artWidth": 27,
+          "artLoaded": true,
+          "binding": "1",
+          "onScreen": true,
+          "inSlot": true,
+          "overlapPx2": 0,
+          "positions": [
+            [
+              53.8125,
+              26.71875,
+              21.6875,
+              21
+            ],
+            [
+              6.5,
+              24,
+              27,
+              27
+            ],
+            [
+              33.21875,
+              56.203125,
+              11.5625,
+              21
+            ],
+            [
+              18.265625,
+              1.5,
+              41.453125,
+              21
+            ]
+          ],
+          "accessible": "Standard Medkit · 2/4 · Restores 35% of maximum health over 2 s."
+        },
+        {
+          "grade": "field",
+          "count": "×10",
+          "dose": "45%",
+          "slotWidth": 78,
+          "slotHeight": 78,
+          "artWidth": 27,
+          "artLoaded": true,
+          "binding": "1",
+          "onScreen": true,
+          "inSlot": true,
+          "overlapPx2": 0,
+          "positions": [
+            [
+              42.984375,
+              26.71875,
+              32.515625,
+              21
+            ],
+            [
+              6.5,
+              24,
+              27,
+              27
+            ],
+            [
+              33.21875,
+              56.203125,
+              11.5625,
+              21
+            ],
+            [
+              18.109375,
+              1.5,
+              41.765625,
+              21
+            ]
+          ],
+          "accessible": "Field Medkit · 10/10 · Restores 45% of maximum health over 1.5 s."
+        },
+        {
+          "grade": "trauma",
+          "count": "×14",
+          "dose": "60%",
+          "slotWidth": 78,
+          "slotHeight": 78,
+          "artWidth": 27,
+          "artLoaded": true,
+          "binding": "1",
+          "onScreen": true,
+          "inSlot": true,
+          "overlapPx2": 0,
+          "positions": [
+            [
+              42.984375,
+              26.71875,
+              32.515625,
+              21
+            ],
+            [
+              6.5,
+              24,
+              27,
+              27
+            ],
+            [
+              33.21875,
+              56.203125,
+              11.5625,
+              21
+            ],
+            [
+              17.984375,
+              1.5,
+              42.015625,
+              21
+            ]
+          ],
+          "accessible": "Trauma Medkit · 14/14 · Restores 60% of maximum health over 1.2 s."
+        },
+        {
+          "grade": "stabilizer",
+          "count": "×16",
+          "dose": "80%",
+          "slotWidth": 78,
+          "slotHeight": 78,
+          "artWidth": 27,
+          "artLoaded": true,
+          "binding": "1",
+          "onScreen": true,
+          "inSlot": true,
+          "overlapPx2": 0,
+          "positions": [
+            [
+              42.984375,
+              26.71875,
+              32.515625,
+              21
+            ],
+            [
+              6.5,
+              24,
+              27,
+              27
+            ],
+            [
+              33.21875,
+              56.203125,
+              11.5625,
+              21
+            ],
+            [
+              17.953125,
+              1.5,
+              42.078125,
+              21
+            ]
+          ],
+          "accessible": "Stabilizer Medkit · 16/16 · Restores 80% of maximum health over 0.9 s."
+        },
+        {
+          "grade": "prologue",
+          "count": "×1",
+          "dose": "85%",
+          "slotWidth": 78,
+          "slotHeight": 78,
+          "artWidth": 27,
+          "artLoaded": true,
+          "binding": "1",
+          "onScreen": true,
+          "inSlot": true,
+          "overlapPx2": 0,
+          "positions": [
+            [
+              53.8125,
+              26.71875,
+              21.6875,
+              21
+            ],
+            [
+              6.5,
+              24,
+              27,
+              27
+            ],
+            [
+              33.21875,
+              56.203125,
+              11.5625,
+              21
+            ],
+            [
+              18.09375,
+              1.5,
+              41.8125,
+              21
+            ]
+          ],
+          "accessible": "Medkit · 1/4 · Restores 85% of maximum health over 2 s."
+        },
+        {
+          "grade": null,
+          "count": "×0",
+          "dose": "",
+          "slotWidth": 78,
+          "slotHeight": 78,
+          "artWidth": 27,
+          "artLoaded": null,
+          "binding": "1",
+          "onScreen": true,
+          "inSlot": true,
+          "overlapPx2": 0,
+          "positions": [
+            [
+              53.8125,
+              26.71875,
+              21.6875,
+              21
+            ],
+            [
+              6.5,
+              24,
+              27,
+              27
+            ],
+            [
+              33.21875,
+              56.203125,
+              11.5625,
+              21
+            ]
+          ],
+          "accessible": "Medkit · 0/4"
+        }
+      ]
+    },
+    {
+      "width": 844,
+      "height": 390,
+      "touch": true,
+      "scale": 1,
+      "scenarios": [
+        {
+          "grade": "standard",
+          "count": "×2",
+          "dose": "35%",
+          "slotWidth": 64.796875,
+          "slotHeight": 52,
+          "artWidth": 18,
+          "artLoaded": true,
+          "binding": "Medkit",
+          "onScreen": true,
+          "inSlot": true,
+          "overlapPx2": 0,
+          "positions": [
+            [
+              48.34375,
+              17.5,
+              14.453125,
+              14
+            ],
+            [
+              7.703125,
+              16,
+              18,
+              18
+            ],
+            [
+              12.125,
+              34,
+              40.53125,
+              15
+            ],
+            [
+              18.578125,
+              1,
+              27.640625,
+              15
+            ]
+          ],
+          "accessible": "Standard Medkit · 2/4 · Restores 35% of maximum health over 2 s."
+        },
+        {
+          "grade": "field",
+          "count": "×10",
+          "dose": "45%",
+          "slotWidth": 64.796875,
+          "slotHeight": 52,
+          "artWidth": 18,
+          "artLoaded": true,
+          "binding": "Medkit",
+          "onScreen": true,
+          "inSlot": true,
+          "overlapPx2": 0,
+          "positions": [
+            [
+              41.109375,
+              17.5,
+              21.6875,
+              14
+            ],
+            [
+              7.703125,
+              16,
+              18,
+              18
+            ],
+            [
+              12.125,
+              34,
+              40.53125,
+              15
+            ],
+            [
+              18.46875,
+              1,
+              27.84375,
+              15
+            ]
+          ],
+          "accessible": "Field Medkit · 10/10 · Restores 45% of maximum health over 1.5 s."
+        },
+        {
+          "grade": "trauma",
+          "count": "×14",
+          "dose": "60%",
+          "slotWidth": 64.796875,
+          "slotHeight": 52,
+          "artWidth": 18,
+          "artLoaded": true,
+          "binding": "Medkit",
+          "onScreen": true,
+          "inSlot": true,
+          "overlapPx2": 0,
+          "positions": [
+            [
+              41.109375,
+              17.5,
+              21.6875,
+              14
+            ],
+            [
+              7.703125,
+              16,
+              18,
+              18
+            ],
+            [
+              12.125,
+              34,
+              40.53125,
+              15
+            ],
+            [
+              18.390625,
+              1,
+              28.015625,
+              15
+            ]
+          ],
+          "accessible": "Trauma Medkit · 14/14 · Restores 60% of maximum health over 1.2 s."
+        },
+        {
+          "grade": "stabilizer",
+          "count": "×16",
+          "dose": "80%",
+          "slotWidth": 64.796875,
+          "slotHeight": 52,
+          "artWidth": 18,
+          "artLoaded": true,
+          "binding": "Medkit",
+          "onScreen": true,
+          "inSlot": true,
+          "overlapPx2": 0,
+          "positions": [
+            [
+              41.109375,
+              17.5,
+              21.6875,
+              14
+            ],
+            [
+              7.703125,
+              16,
+              18,
+              18
+            ],
+            [
+              12.125,
+              34,
+              40.53125,
+              15
+            ],
+            [
+              18.359375,
+              1,
+              28.0625,
+              15
+            ]
+          ],
+          "accessible": "Stabilizer Medkit · 16/16 · Restores 80% of maximum health over 0.9 s."
+        },
+        {
+          "grade": "prologue",
+          "count": "×1",
+          "dose": "85%",
+          "slotWidth": 64.796875,
+          "slotHeight": 52,
+          "artWidth": 18,
+          "artLoaded": true,
+          "binding": "Medkit",
+          "onScreen": true,
+          "inSlot": true,
+          "overlapPx2": 0,
+          "positions": [
+            [
+              48.34375,
+              17.5,
+              14.453125,
+              14
+            ],
+            [
+              7.703125,
+              16,
+              18,
+              18
+            ],
+            [
+              12.125,
+              34,
+              40.53125,
+              15
+            ],
+            [
+              18.453125,
+              1,
+              27.875,
+              15
+            ]
+          ],
+          "accessible": "Medkit · 1/4 · Restores 85% of maximum health over 2 s."
+        },
+        {
+          "grade": null,
+          "count": "×0",
+          "dose": "",
+          "slotWidth": 64.796875,
+          "slotHeight": 52,
+          "artWidth": 18,
+          "artLoaded": null,
+          "binding": "Medkit",
+          "onScreen": true,
+          "inSlot": true,
+          "overlapPx2": 0,
+          "positions": [
+            [
+              48.34375,
+              17.5,
+              14.453125,
+              14
+            ],
+            [
+              7.703125,
+              16,
+              18,
+              18
+            ],
+            [
+              12.125,
+              34,
+              40.53125,
+              15
+            ]
+          ],
+          "accessible": "Medkit · 0/4"
+        }
+      ]
+    },
+    {
+      "width": 844,
+      "height": 390,
+      "touch": true,
+      "scale": 1.5,
+      "scenarios": [
+        {
+          "grade": "standard",
+          "count": "×2",
+          "dose": "35%",
+          "slotWidth": 69.59375,
+          "slotHeight": 78,
+          "artWidth": 27,
+          "artLoaded": true,
+          "binding": "Medkit",
+          "onScreen": true,
+          "inSlot": true,
+          "overlapPx2": 0,
+          "positions": [
+            [
+              45.40625,
+              26.71875,
+              21.6875,
+              21
+            ],
+            [
+              4.390625,
+              24,
+              27,
+              27
+            ],
+            [
+              4.390625,
+              53,
+              60.796875,
+              21
+            ],
+            [
+              14.0625,
+              1.5,
+              41.453125,
+              21
+            ]
+          ],
+          "accessible": "Standard Medkit · 2/4 · Restores 35% of maximum health over 2 s."
+        },
+        {
+          "grade": "field",
+          "count": "×10",
+          "dose": "45%",
+          "slotWidth": 69.59375,
+          "slotHeight": 78,
+          "artWidth": 27,
+          "artLoaded": true,
+          "binding": "Medkit",
+          "onScreen": true,
+          "inSlot": true,
+          "overlapPx2": 0,
+          "positions": [
+            [
+              34.578125,
+              26.71875,
+              32.515625,
+              21
+            ],
+            [
+              4.390625,
+              24,
+              27,
+              27
+            ],
+            [
+              4.390625,
+              53,
+              60.796875,
+              21
+            ],
+            [
+              13.90625,
+              1.5,
+              41.765625,
+              21
+            ]
+          ],
+          "accessible": "Field Medkit · 10/10 · Restores 45% of maximum health over 1.5 s."
+        },
+        {
+          "grade": "trauma",
+          "count": "×14",
+          "dose": "60%",
+          "slotWidth": 69.59375,
+          "slotHeight": 78,
+          "artWidth": 27,
+          "artLoaded": true,
+          "binding": "Medkit",
+          "onScreen": true,
+          "inSlot": true,
+          "overlapPx2": 0,
+          "positions": [
+            [
+              34.578125,
+              26.71875,
+              32.515625,
+              21
+            ],
+            [
+              4.390625,
+              24,
+              27,
+              27
+            ],
+            [
+              4.390625,
+              53,
+              60.796875,
+              21
+            ],
+            [
+              13.78125,
+              1.5,
+              42.015625,
+              21
+            ]
+          ],
+          "accessible": "Trauma Medkit · 14/14 · Restores 60% of maximum health over 1.2 s."
+        },
+        {
+          "grade": "stabilizer",
+          "count": "×16",
+          "dose": "80%",
+          "slotWidth": 69.59375,
+          "slotHeight": 78,
+          "artWidth": 27,
+          "artLoaded": true,
+          "binding": "Medkit",
+          "onScreen": true,
+          "inSlot": true,
+          "overlapPx2": 0,
+          "positions": [
+            [
+              34.578125,
+              26.71875,
+              32.515625,
+              21
+            ],
+            [
+              4.390625,
+              24,
+              27,
+              27
+            ],
+            [
+              4.390625,
+              53,
+              60.796875,
+              21
+            ],
+            [
+              13.75,
+              1.5,
+              42.078125,
+              21
+            ]
+          ],
+          "accessible": "Stabilizer Medkit · 16/16 · Restores 80% of maximum health over 0.9 s."
+        },
+        {
+          "grade": "prologue",
+          "count": "×1",
+          "dose": "85%",
+          "slotWidth": 69.59375,
+          "slotHeight": 78,
+          "artWidth": 27,
+          "artLoaded": true,
+          "binding": "Medkit",
+          "onScreen": true,
+          "inSlot": true,
+          "overlapPx2": 0,
+          "positions": [
+            [
+              45.40625,
+              26.71875,
+              21.6875,
+              21
+            ],
+            [
+              4.390625,
+              24,
+              27,
+              27
+            ],
+            [
+              4.390625,
+              53,
+              60.796875,
+              21
+            ],
+            [
+              13.890625,
+              1.5,
+              41.8125,
+              21
+            ]
+          ],
+          "accessible": "Medkit · 1/4 · Restores 85% of maximum health over 2 s."
+        },
+        {
+          "grade": null,
+          "count": "×0",
+          "dose": "",
+          "slotWidth": 69.59375,
+          "slotHeight": 78,
+          "artWidth": 27,
+          "artLoaded": null,
+          "binding": "Medkit",
+          "onScreen": true,
+          "inSlot": true,
+          "overlapPx2": 0,
+          "positions": [
+            [
+              45.40625,
+              26.71875,
+              21.6875,
+              21
+            ],
+            [
+              4.390625,
+              24,
+              27,
+              27
+            ],
+            [
+              4.390625,
+              53,
+              60.796875,
+              21
+            ]
+          ],
+          "accessible": "Medkit · 0/4"
+        }
+      ]
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "touch": true,
+      "scale": 1,
+      "scenarios": [
+        {
+          "grade": "standard",
+          "count": "×2",
+          "dose": "35%",
+          "slotWidth": 70.796875,
+          "slotHeight": 52,
+          "artWidth": 18,
+          "artLoaded": true,
+          "binding": "Medkit",
+          "onScreen": true,
+          "inSlot": true,
+          "overlapPx2": 0,
+          "positions": [
+            [
+              54.34375,
+              17.5,
+              14.453125,
+              14
+            ],
+            [
+              9.203125,
+              16,
+              18,
+              18
+            ],
+            [
+              15.125,
+              34,
+              40.53125,
+              15
+            ],
+            [
+              21.578125,
+              1,
+              27.640625,
+              15
+            ]
+          ],
+          "accessible": "Standard Medkit · 2/4 · Restores 35% of maximum health over 2 s."
+        },
+        {
+          "grade": "field",
+          "count": "×10",
+          "dose": "45%",
+          "slotWidth": 70.796875,
+          "slotHeight": 52,
+          "artWidth": 18,
+          "artLoaded": true,
+          "binding": "Medkit",
+          "onScreen": true,
+          "inSlot": true,
+          "overlapPx2": 0,
+          "positions": [
+            [
+              47.109375,
+              17.5,
+              21.6875,
+              14
+            ],
+            [
+              9.203125,
+              16,
+              18,
+              18
+            ],
+            [
+              15.125,
+              34,
+              40.53125,
+              15
+            ],
+            [
+              21.46875,
+              1,
+              27.84375,
+              15
+            ]
+          ],
+          "accessible": "Field Medkit · 10/10 · Restores 45% of maximum health over 1.5 s."
+        },
+        {
+          "grade": "trauma",
+          "count": "×14",
+          "dose": "60%",
+          "slotWidth": 70.796875,
+          "slotHeight": 52,
+          "artWidth": 18,
+          "artLoaded": true,
+          "binding": "Medkit",
+          "onScreen": true,
+          "inSlot": true,
+          "overlapPx2": 0,
+          "positions": [
+            [
+              47.109375,
+              17.5,
+              21.6875,
+              14
+            ],
+            [
+              9.203125,
+              16,
+              18,
+              18
+            ],
+            [
+              15.125,
+              34,
+              40.53125,
+              15
+            ],
+            [
+              21.390625,
+              1,
+              28.015625,
+              15
+            ]
+          ],
+          "accessible": "Trauma Medkit · 14/14 · Restores 60% of maximum health over 1.2 s."
+        },
+        {
+          "grade": "stabilizer",
+          "count": "×16",
+          "dose": "80%",
+          "slotWidth": 70.796875,
+          "slotHeight": 52,
+          "artWidth": 18,
+          "artLoaded": true,
+          "binding": "Medkit",
+          "onScreen": true,
+          "inSlot": true,
+          "overlapPx2": 0,
+          "positions": [
+            [
+              47.109375,
+              17.5,
+              21.6875,
+              14
+            ],
+            [
+              9.203125,
+              16,
+              18,
+              18
+            ],
+            [
+              15.125,
+              34,
+              40.53125,
+              15
+            ],
+            [
+              21.359375,
+              1,
+              28.0625,
+              15
+            ]
+          ],
+          "accessible": "Stabilizer Medkit · 16/16 · Restores 80% of maximum health over 0.9 s."
+        },
+        {
+          "grade": "prologue",
+          "count": "×1",
+          "dose": "85%",
+          "slotWidth": 70.796875,
+          "slotHeight": 52,
+          "artWidth": 18,
+          "artLoaded": true,
+          "binding": "Medkit",
+          "onScreen": true,
+          "inSlot": true,
+          "overlapPx2": 0,
+          "positions": [
+            [
+              54.34375,
+              17.5,
+              14.453125,
+              14
+            ],
+            [
+              9.203125,
+              16,
+              18,
+              18
+            ],
+            [
+              15.125,
+              34,
+              40.53125,
+              15
+            ],
+            [
+              21.453125,
+              1,
+              27.875,
+              15
+            ]
+          ],
+          "accessible": "Medkit · 1/4 · Restores 85% of maximum health over 2 s."
+        },
+        {
+          "grade": null,
+          "count": "×0",
+          "dose": "",
+          "slotWidth": 70.796875,
+          "slotHeight": 52,
+          "artWidth": 18,
+          "artLoaded": null,
+          "binding": "Medkit",
+          "onScreen": true,
+          "inSlot": true,
+          "overlapPx2": 0,
+          "positions": [
+            [
+              54.34375,
+              17.5,
+              14.453125,
+              14
+            ],
+            [
+              9.203125,
+              16,
+              18,
+              18
+            ],
+            [
+              15.125,
+              34,
+              40.53125,
+              15
+            ]
+          ],
+          "accessible": "Medkit · 0/4"
+        }
+      ]
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "touch": true,
+      "scale": 1.5,
+      "scenarios": [
+        {
+          "grade": "standard",
+          "count": "×2",
+          "dose": "35%",
+          "slotWidth": 67.1875,
+          "slotHeight": 78,
+          "artWidth": 27,
+          "artLoaded": true,
+          "binding": "Medkit",
+          "onScreen": true,
+          "inSlot": true,
+          "overlapPx2": 0,
+          "positions": [
+            [
+              43,
+              26.71875,
+              21.6875,
+              21
+            ],
+            [
+              3.796875,
+              24,
+              27,
+              27
+            ],
+            [
+              3.1875,
+              53,
+              60.796875,
+              21
+            ],
+            [
+              12.859375,
+              1.5,
+              41.453125,
+              21
+            ]
+          ],
+          "accessible": "Standard Medkit · 2/4 · Restores 35% of maximum health over 2 s."
+        },
+        {
+          "grade": "field",
+          "count": "×10",
+          "dose": "45%",
+          "slotWidth": 67.1875,
+          "slotHeight": 78,
+          "artWidth": 27,
+          "artLoaded": true,
+          "binding": "Medkit",
+          "onScreen": true,
+          "inSlot": true,
+          "overlapPx2": 0,
+          "positions": [
+            [
+              32.171875,
+              26.71875,
+              32.515625,
+              21
+            ],
+            [
+              3.796875,
+              24,
+              27,
+              27
+            ],
+            [
+              3.1875,
+              53,
+              60.796875,
+              21
+            ],
+            [
+              12.703125,
+              1.5,
+              41.765625,
+              21
+            ]
+          ],
+          "accessible": "Field Medkit · 10/10 · Restores 45% of maximum health over 1.5 s."
+        },
+        {
+          "grade": "trauma",
+          "count": "×14",
+          "dose": "60%",
+          "slotWidth": 67.1875,
+          "slotHeight": 78,
+          "artWidth": 27,
+          "artLoaded": true,
+          "binding": "Medkit",
+          "onScreen": true,
+          "inSlot": true,
+          "overlapPx2": 0,
+          "positions": [
+            [
+              32.171875,
+              26.71875,
+              32.515625,
+              21
+            ],
+            [
+              3.796875,
+              24,
+              27,
+              27
+            ],
+            [
+              3.1875,
+              53,
+              60.796875,
+              21
+            ],
+            [
+              12.578125,
+              1.5,
+              42.015625,
+              21
+            ]
+          ],
+          "accessible": "Trauma Medkit · 14/14 · Restores 60% of maximum health over 1.2 s."
+        },
+        {
+          "grade": "stabilizer",
+          "count": "×16",
+          "dose": "80%",
+          "slotWidth": 67.1875,
+          "slotHeight": 78,
+          "artWidth": 27,
+          "artLoaded": true,
+          "binding": "Medkit",
+          "onScreen": true,
+          "inSlot": true,
+          "overlapPx2": 0,
+          "positions": [
+            [
+              32.171875,
+              26.71875,
+              32.515625,
+              21
+            ],
+            [
+              3.796875,
+              24,
+              27,
+              27
+            ],
+            [
+              3.1875,
+              53,
+              60.796875,
+              21
+            ],
+            [
+              12.546875,
+              1.5,
+              42.078125,
+              21
+            ]
+          ],
+          "accessible": "Stabilizer Medkit · 16/16 · Restores 80% of maximum health over 0.9 s."
+        },
+        {
+          "grade": "prologue",
+          "count": "×1",
+          "dose": "85%",
+          "slotWidth": 67.1875,
+          "slotHeight": 78,
+          "artWidth": 27,
+          "artLoaded": true,
+          "binding": "Medkit",
+          "onScreen": true,
+          "inSlot": true,
+          "overlapPx2": 0,
+          "positions": [
+            [
+              43,
+              26.71875,
+              21.6875,
+              21
+            ],
+            [
+              3.796875,
+              24,
+              27,
+              27
+            ],
+            [
+              3.1875,
+              53,
+              60.796875,
+              21
+            ],
+            [
+              12.6875,
+              1.5,
+              41.8125,
+              21
+            ]
+          ],
+          "accessible": "Medkit · 1/4 · Restores 85% of maximum health over 2 s."
+        },
+        {
+          "grade": null,
+          "count": "×0",
+          "dose": "",
+          "slotWidth": 67.1875,
+          "slotHeight": 78,
+          "artWidth": 27,
+          "artLoaded": null,
+          "binding": "Medkit",
+          "onScreen": true,
+          "inSlot": true,
+          "overlapPx2": 0,
+          "positions": [
+            [
+              43,
+              26.71875,
+              21.6875,
+              21
+            ],
+            [
+              3.796875,
+              24,
+              27,
+              27
+            ],
+            [
+              3.1875,
+              53,
+              60.796875,
+              21
+            ]
+          ],
+          "accessible": "Medkit · 0/4"
+        }
+      ]
+    }
+  ]
+}

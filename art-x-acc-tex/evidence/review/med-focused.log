@@ -1,0 +1,30 @@
+✔ G1: a way out arms on the first press and commits only on a second, separate press (1.027334ms)
+✔ G1: the Abandon button relabels itself, focus leaving disarms it, and only the second press quits (0.405875ms)
+✔ G1: the pause sheet puts Resume first, the way out last, and focuses Resume when it opens (2.042375ms)
+✔ G3: the cargo cards are focusable buttons, so Enter, Space, a click and the pad reach the same lift (4.494875ms)
+✔ G3: CONFIRM never launches with room left in the bay unasked; a second press commits (1.567125ms)
+✔ G3: a lift that fills the bay, or one where nothing else fits, confirms at once (0.801459ms)
+✔ G2: a number key only moves to a card; nothing in the card keys takes one (0.354958ms)
+✔ G4: pickups never push a wave warning off the lane, and warnings come first (0.220542ms)
+✔ G4: a hidden warning does not age; ordinary toasts keep their 4.2 s life (0.736792ms)
+✔ G6: every door state has its own shape on both maps and its own legend entry (2.843125ms)
+✔ G6: each Deployment Lift step shows a glyph and says its state; blocker and advisory differ by mark (3.568667ms)
+✔ G5: a HUD and text size from 75 to 150 percent, applied as one scale (1.289041ms)
+✔ G5: decision text named in the gap is at least 12 px at 100 percent (3.568333ms)
+✔ G7: every surface in scope focuses one control when it opens (0.604209ms)
+✔ G7: a standard pad moves, pauses, opens the map and the bag, and walks every sheet (1.07375ms)
+✔ G7: a pad button that closed a sheet is not also a held gameplay key (2.118542ms)
+✔ new interface text is English-only and falls back to English until translated (0.167458ms)
+✔ every ready dose keeps its grade in the pocket, world, refillable HUD slot and healing meter (2.651959ms)
+✔ floor packs show their actual capacity grade; sealed accessory cases never preview the draft (0.256042ms)
+✔ field pickups send their actual atlas coordinates to the depth-tested sprite pass (51.12925ms)
+✔ fall supplies display the same item from search receipt through the status strip (180.793125ms)
+✔ idle ground bonus art and its fallback settle without erasing the case grade (74.859083ms)
+ℹ tests 22
+ℹ suites 0
+ℹ pass 22
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3306.5305

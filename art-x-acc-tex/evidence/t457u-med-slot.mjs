@@ -47,7 +47,7 @@ try {
         const textRect=el=>{const r=new Range();r.selectNodeContents(el);return r.getBoundingClientRect()};
         const overlap=(a,b)=>Math.max(0,Math.min(a.right,b.right)-Math.max(a.left,b.left))*Math.max(0,Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top));
         const result=[];
-        for(const [grade,n] of [['standard',2],['stabilizer',16],['prologue',1],[null,0]]) {
+        for(const [grade,n] of [['standard',2],['field',10],['trauma',14],['stabilizer',16],['prologue',1],[null,0]]) {
           const make=()=>grade==='prologue'?{kind:'med',quality:'prologue',name:'Medkit'}:raid.medkit(grade);
           p.pockets=Array.from({length:Math.max(n,4)},(_,i)=>i<n?make():null);p.medkits=n;
           hud.updateMedSlot(); const slotRect=slot.getBoundingClientRect();
@@ -70,9 +70,9 @@ try {
   for (const c of report.cases) for(const row of c.scenarios) {
     assert.ok(row.inSlot && row.onScreen && !row.overlapPx2,JSON.stringify({...c,scenarios:row}));
     if(row.grade) {assert.ok(row.artLoaded && row.artWidth>=18);assert.match(row.accessible,/Medkit.*Restores/);}
-    assert.equal(row.dose,({standard:'35%',stabilizer:'80%',prologue:'85%'})[row.grade]??'');
+    assert.equal(row.dose,({standard:'35%',field:'45%',trauma:'60%',stabilizer:'80%',prologue:'85%'})[row.grade]??'');
   }
-  console.log('PASS: '+report.cases.length+' viewport/input/scale combinations, 4 dose states each');
+  console.log('PASS: '+report.cases.length+' viewport/input/scale combinations, 6 dose states each');
 } finally {
   socket?.close();chrome.kill();server.kill();await sleep(550);rmSync(profile,{force:true,recursive:true});
 }

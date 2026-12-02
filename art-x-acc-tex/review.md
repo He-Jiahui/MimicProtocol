@@ -1,5 +1,7 @@
 # X-ACC-TEX-1 · Independent art and identity review
 
+Historical receipt for `5d6aecf`. See the [subsequent independent review](review-t457u.md) for the superseding decisions and revised atlas.
+
 The reviewer did not generate or pack the pictures, write the prompts, or implement the wiring. Criteria: can the pictured object and its most salient effect be reconciled with the English description **and** the live mechanic? A picture need not encode numerical caps, durations, prerequisites or class-specific dimensions; the labels and readouts carry those. A strong symbol for a different effect is a mismatch. This is code and image inspection, not evidence from a player or physical device.
 
 Compared the accessory and union tables with `src/sim/accessory-combat.js` (contact, dispatch, clean dodge, mitigation, survived, walked and timer updates), `accessory-data.js:READOUT`, the individual player-stat consumers, the treatment specifications in `meds.js`, and the supply, pack, remnant and case producers identified in [the inventory](catalog.md). The same inventory supplies the complete display names, descriptions, and numerical effects. The observations below describe the **pixels**, not the generation instructions.
