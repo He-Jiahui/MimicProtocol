@@ -166,7 +166,10 @@ export class AudioSys {
     if (!this.ctx || this.ctx.state !== 'running') return;
     if (SAMPLED_CUES[name] && !this.samples.has(name)) return;
     const now = this.ctx.currentTime;
-    if (now - (this.last[name] || 0) < 0.035) return;
+    // A piercing round can report several bodies on one frame. Leave air between receipts.
+    const interval = name === 'contact' ? 0.08 : 0.035;
+    // Exact boundaries can round just below the deadline at nonzero context times.
+    if (now + 1e-9 < (this.last[name] ?? -Infinity) + interval) return;
     this.last[name] = now;
     const a = 1 / (1 + (dist * dist) / 500);
     if (a < 0.04) return;
@@ -180,6 +183,7 @@ export class AudioSys {
       return;
     }
     switch (name) {
+      case 'contact': this.tone(820, 0.035, 'triangle', 0.055, 440); break;
       case 'shot': this.noise(0.07, 0.22 * a, 2400); this.tone(190, 0.06, 'square', 0.08 * a, 70); break;
       case 'sentry': this.noise(0.05, 0.1 * a, 3200); break;
       case 'rail': this.tone(900, 0.3, 'sawtooth', 0.16 * a, 90); this.noise(0.25, 0.2 * a, 1200); break;

@@ -17,3 +17,11 @@ export function leaveAction(state) {
   if (state === 'tutorial' || state === 'prologue') return 'toTitle';
   return 'abandon';
 }
+
+// Simulation can be stationary during an active view sample as well as behind a modal.
+// Only an actual cover ends these transient cues; neither should replay on resume.
+export function settleCoveredFeedback(frozen, scene, hud) {
+  if (!frozen) return;
+  scene.settleCamera();
+  hud.resetHitMark();
+}

@@ -94,7 +94,7 @@ export class Hud {
     this.mini = $('minimap').getContext('2d');
     this.big = $('bigMap').getContext('2d');
     this.cache = {};
-    this.nums = []; this.arcs = []; this.hitT = 0; this.hitKill = false; this.hitCrit = false; this.spread = 0;
+    this.nums = []; this.arcs = []; this.resetHitMark();
     this.toastLane = []; this.relayQ = []; this.relayT = 0; this.bannerT = 0;
     this.toastRenderers = new WeakMap();
     this.scr = [0, 0, 0];
@@ -180,6 +180,7 @@ export class Hud {
     this.radioNotes = this.raid === raid ? this.radioNotes.filter(e => e.key === 'lesson' || e.speaker) : [];
     if (this.minimap) minimap.hiddenMarkers = this.minimap.hiddenMarkers;
     this.raid = raid; this.minimap = minimap;
+    this.resetHitMark();
     this.cache = {}; this.nums.length = 0; this.arcs.length = 0; this.toastLane.length = 0; this.relayQ.length = 0; this.relayT = 0; this.bannerT = 0;
     this.currentRelay = null; this.bannerEvent = null; this.relayLine = null; this.radarCue = null; this.stallKey = null;
     clearTimeout(this.captionTimer); this.captions = new Map();
@@ -348,7 +349,13 @@ export class Hud {
         case 'credits': this.nums.push({ x: e.x, z: e.z, h: 1, amount: e.amount, credit: true, t: 0 }); break;
         // Clean dodge, with the class payout actually received (zero at capacity included).
         case 'dodged': this.nums.push({ x: e.x, z: e.z, h: 2.2, text: 'CLEAN DODGE', sub: e.gain, t: 0 }); break;
-        case 'hitmark': this.hitT = 0.14; this.hitKill = e.kill; this.hitCrit = e.crit; this.spread = Math.min(1, this.spread + 0.25); break;
+        case 'hitmark': {
+          const rank = e.kill ? 3 : e.crit ? 2 : 1;
+          // A lesser contact still opens the spread, but cannot erase or prolong a finisher.
+          if (!this.hitT || rank >= this.hitRank) { this.hitRank = rank; this.hitT = 0.14; }
+          this.spread = Math.min(1, this.spread + 0.25);
+          break;
+        }
         case 'hurt': this.arcs.push({ angle: e.angle, t: 0 }); break;
         case 'toast': this.toast(e.col, () => `${icon(e.icon)} ${inputHint(e.text, this.touchMode)}`, urgentToast(e)); break;
         // The sim sends only the public view of a sealed piece; show its bid, not a value.
@@ -995,6 +1002,30 @@ export class Hud {
     }
   }
 
+  resetHitMark() { this.hitRank = 0; this.hitT = 0; this.spread = 0; }
+  ageHitMark(dt) {
+    this.spread = Math.max(0, this.spread - dt * 2.2);
+    this.hitT = Math.max(0, this.hitT - dt);
+    if (!this.hitT) this.hitRank = 0;
+  }
+  drawHitMark(g, x, y) {
+    const rank = this.hitRank;
+    g.strokeStyle = rank === 3 ? '#ff4d5a' : rank === 2 ? '#ffd76a' : '#ffffff';
+    g.lineWidth = rank === 3 ? 3 : 2;
+    g.beginPath();
+    if (rank === 2) {
+      // A diamond for a crit. The open center leaves the target visible.
+      g.moveTo(x, y - 10); g.lineTo(x + 10, y); g.lineTo(x, y + 10); g.lineTo(x - 10, y); g.closePath();
+    } else {
+      // Four slashes for a hit; crossbars join each pair into an hourglass on a kill.
+      for (const dy of [-1, 1]) {
+        for (const dx of [-1, 1]) { g.moveTo(x + dx * 5, y + dy * 5); g.lineTo(x + dx * 11, y + dy * 11); }
+        if (rank === 3) g.lineTo(x - 11, y + dy * 11);
+      }
+    }
+    g.stroke();
+  }
+
   // ---- world-space overlay: bars, awareness arcs, numbers, reticle ----
   drawOverlay(raid, scene, dt, input, signalFx) {
     const cv = this.overlay, dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -1297,8 +1328,7 @@ export class Hud {
     }
 
     // Reticle: a spread ring that widens while firing and moving (doc 04, section 2).
-    this.spread = Math.max(0, this.spread - dt * 2.2);
-    if (this.hitT > 0) this.hitT -= dt;
+    this.ageHitMark(dt);
     if (!p.dead && !raid.driving) {
       const rx = (1 + input.ndcX) * W / 2, ry = (1 - input.ndcY) * H / 2;
       const rr = 9 + this.spread * 9 + (p.moving ? 3 : 0);
@@ -1327,14 +1357,7 @@ export class Hud {
         g.fillStyle = '#fff'; g.fillRect(rx - 1, ry - 1, 2, 2);
         this.drawResourceCue(g, raid, rx, ry, rr + 6, col);
       }
-      if (this.hitT > 0) {
-        g.strokeStyle = this.hitKill ? '#ff4d5a' : this.hitCrit ? '#ffd76a' : '#ffffff';
-        g.lineWidth = 2;
-        const a = 5, b = 11;
-        g.beginPath();
-        for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { g.moveTo(rx + sx * a, ry + sz * a); g.lineTo(rx + sx * b, ry + sz * b); }
-        g.stroke();
-      }
+      if (this.hitT > 0) this.drawHitMark(g, rx, ry);
     }
   }
 }

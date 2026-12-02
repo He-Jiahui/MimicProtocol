@@ -31,7 +31,7 @@ import { clampElevation } from './sim/gun.js';
 import { closeStall } from './sim/clerk.js';
 import { liftLabel } from './ui/loadout.js';
 import { escapeAction } from './ui/escape.js';
-import { isPlayState, leaveLabel, leaveAction } from './ui/play-states.js';
+import { isPlayState, leaveLabel, leaveAction, settleCoveredFeedback } from './ui/play-states.js';
 import { ambientLevel } from './ui/ambient-level.js';
 import { askOnce } from './ui/confirm.js';
 import { PAD, PAD_PLAY, PAD_STALL, padNavigate, padActivate, focusables } from './ui/pad.js';
@@ -516,6 +516,7 @@ const game = {
       }
       ev.length = 0;
     }
+    settleCoveredFeedback(frozen, scene, this.hud);
     r.render(scene.build(raid, sim, frozen ? 0 : dt, aspect));
     this.hud.update(raid, scene, frozen ? 0 : dt, input);
     this.audio.setAmbient(0);
@@ -665,6 +666,7 @@ const game = {
       // it and never skips (render/cutscene.js, DESIGN 2.2 and 2.6). Control comes back in the
       // shoulder view, whose pointer lock the next click takes.
       if (this.cutscene.update(dt, { frozen, skip: skipHeld(input) || this.cutsceneView.pressed }) === 'control' && scene.cam.mode === 'shoulder') input.lockWanted = true;
+      settleCoveredFeedback(frozen, scene, this.hud);
       r.render(scene.build(raid, sim, frozen ? 0 : dt, aspect));
       this.hud.update(raid, scene, frozen ? 0 : dt, input);
       this.cutsceneView.update(this.cutscene.view(), this.hud.root, raid);

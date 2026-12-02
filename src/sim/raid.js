@@ -989,7 +989,8 @@ export class Raid {
     const guard = o.dot ? 0 : this.frontGuard(e, amount, o);
     amount *= (1 - guard) * (e.broodLink && !e.broodLink.dead ? 0.75 : 1);
     // Armored: the plate takes half of a hit, never more than it has left; it regrows after 8 s.
-    if (e.plate > 0) {
+    const plated = e.plate > 0;
+    if (plated) {
       const ab = Math.min(e.plate, amount * 0.5);
       e.plate -= ab; amount -= ab;
       if (e.plate <= 0) { e.plate = 0; e.plateT = 8; this.emit({ t: 'ring', x: e.x, z: e.z, r: 2.5, col: AFFIXES.armored.color, k: 3 }); this.sfx('break', e.x, e.z); }
@@ -1020,6 +1021,9 @@ export class Raid {
       if (e.elite && e.elite.includes('phasing') && ++e.phaseHits >= 3 && e.hp > 0) this.phaseBlink(e);
     }
     if (e.hp <= 0) this.killEnemy(e);
+    // A quiet operator receipt, only for confirmed contact. Guard, plate break and death
+    // have their own sounds; bodies that still look human took the separate path above.
+    if (o.aimed && amount > 0 && this.isTarget(e) && !guard && !(plated && !e.plate)) this.sfx('contact');
     return amount;
   }
 

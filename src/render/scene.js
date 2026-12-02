@@ -483,6 +483,8 @@ export class Scene {
   }
   // Camera trauma, scaled by the player's shake setting.
   kick(amount) { this.cam.shake = Math.max(this.cam.shake, amount * this.opts.shake); }
+  // A covered raid has no running effect clock; discard the impulse before drawing it.
+  settleCamera() { this.cam.shake = 0; }
   // A refraction ring that spreads from a point in the world (explosions, slams, Overdrive).
   // Deferred effects from events are placed over the floor at their point (ey, set per event).
   ripple(x, y, z, radius, strength, life = 0.45) { if (this.opts.distort && this.ripples.length < 4) this.ripples.push({ x, y: y + this.ey, z, radius, strength, t: 0, life }); }
