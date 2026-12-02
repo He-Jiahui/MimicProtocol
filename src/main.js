@@ -26,14 +26,17 @@ import { gearStats, starterItem } from './sim/loot.js';
 import { SLOTS, CLASS_IDS } from './sim/data.js';
 import { opsForRaid } from './sim/contracts.js';
 import { newProfile, loadProfile, saveProfile, applyRaidResult, syncHubTutorial, hubReady, liftOpen, activePack, deployedDrone, deployment, PROFILE_KEY, raidLoadout, commitDeparture, lenderFor, settleAbandoned } from './sim/profile.js';
-import { mainlineFor, advanceMainline, teachStage, noteRecognized, noteMet, acknowledgeMainline } from './sim/mainline-track.js';
+import { CHAPTER_WARD, CHAPTER_SEED, chapterMode, recordChapter } from './sim/chapter-track.js';
+import { makeChapter } from './sim/chapter.js';
+import { advanceMainline, teachStage, noteRecognized, noteMet, acknowledgeMainline } from './sim/mainline-track.js';
 import { clampElevation } from './sim/gun.js';
 import { closeStall } from './sim/clerk.js';
 import { liftLabel } from './ui/loadout.js';
 import { escapeAction } from './ui/escape.js';
-import { isPlayState, leaveLabel, leaveAction } from './ui/play-states.js';
+import { isPlayState, leaveLabel, leaveAction, settleCoveredFeedback } from './ui/play-states.js';
 import { ambientLevel } from './ui/ambient-level.js';
 import { askOnce } from './ui/confirm.js';
+import { closeLayoutDetail, installLayoutKeys, stepSurface } from './ui/layout-focus.js';
 import { PAD, PAD_PLAY, PAD_STALL, padNavigate, padActivate, focusables } from './ui/pad.js';
 import { padMapFor } from './ui/hud-modes.js';
 import { pauseBriefHTML, deployStripHTML } from './ui/mode-panels.js';
@@ -43,6 +46,7 @@ import { K } from './ui/pending-keys.js';
 import { Input } from './ui/input.js';
 import { MeterView } from './ui/combat-meter.js';
 import { Hud } from './ui/hud.js';
+import { showUiPanel } from './ui/panel-motion.js';
 import { Minimap } from './ui/minimap.js';
 import { AudioSys } from './ui/audio.js';
 import { PrologueSound } from './ui/prologue-sound.js';
@@ -73,7 +77,9 @@ function initLanguage() {
   select.onchange = () => {
     updateLanguage(select.value);
     try { localStorage.setItem(LANGUAGE_KEY, select.value); } catch {}
+    const keepFocus = document.activeElement === select;
     game.refreshLanguage();
+    if (keepFocus) select.focus({ preventScroll: true });
   };
 }
 
@@ -133,7 +139,7 @@ const game = {
     el.innerHTML = `<div class="presets">${Object.keys(this.PRESETS).map((p) => `<button data-preset="${p}" class="${s.preset === p ? 'on' : ''}">${t(p.toUpperCase())}</button>`).join('')}</div>`
       + slider('scale', 'Render scale', 40, 100) + slider('reach', 'Draw distance', 50, 150) + slider('bloom', 'Bloom', 0, 150) + slider('rain', 'Rain density', 0, 150) + slider('shake', 'Camera shake', 0, 150)
       + check('shadows', 'Shadows') + check('ao', 'Ambient occlusion') + check('ssr', 'Wet reflections') + check('haze', 'Lamp haze') + check('textures', 'Surface textures') + check('dof', 'Depth of field') + check('distort', 'Shock distortion') + check('fps', 'FPS counter');
-    el.onclick = (e) => { const p = e.target.dataset.preset; if (!p) return; Object.assign(s, this.PRESETS[p], { preset: p }); this.applySettings(); this.buildSettingsUI(); };
+    el.onclick = (e) => { const p = e.target.dataset.preset; if (!p) return; Object.assign(s, this.PRESETS[p], { preset: p }); this.applySettings(); this.buildSettingsUI(); el.querySelector(`[data-preset="${p}"]`)?.focus({ preventScroll: true }); };
     el.oninput = (e) => {
       const k = e.target.dataset.k;
       if (!k) return;
@@ -168,16 +174,16 @@ const game = {
     this.buildSettingsUI();
     this.updatePauseLabels();
     $('touchNav').classList.add('hidden');
-    $('pause').classList.remove('hidden');
+    showUiPanel($('pause'), true);
     $('resumeBtn').focus({ preventScroll: true });
   },
   closeSettings() {
     this.settingsOnly = false;
-    $('pause').classList.add('hidden');
+    showUiPanel($('pause'), false);
     const back = this.settingsFrom;
     this.settingsFrom = null;
     if (back?.isConnected && back !== document.body) back.focus({ preventScroll: true });
-    else focusables($('screen'))[0]?.focus({ preventScroll: true });
+    else ($('screen').querySelector('[data-act="settings"]') || focusables($('screen'))[0])?.focus({ preventScroll: true });
   },
   // Pause contents run Resume first (focused), options, then the way out (mode-shell). The way
   // out asks once more: the first press relabels it, a second press commits, focus moving away
@@ -185,12 +191,12 @@ const game = {
   // Each mode names its own way out (ui/hud-modes.js pause.quit).
   quitLabel() { return this.hud?.layout?.pause.quit || leaveLabel(this.state); },
   quit() {
-    $('pause').classList.add('hidden');
+    showUiPanel($('pause'), false);
     const how = leaveAction(this.state);   // ui/play-states.js (contract H9)
     if (how === 'leaveRange') { this.leaveRange(); return; }
     // The Annex and the prologue go back to the title; the prologue's checkpoint stays saved (DESIGN 2.6).
     if (how === 'toTitle') { this.toTitle(); return; }
-    this.raid.finish('dead');
+    this.raid.finish(this.raid.chapter ? 'extracted' : 'dead');
     this.paused = false;
   },
   // The pause sheet is composed per mode (ui/hud-modes.js pause): Resume first, then the mode's
@@ -199,6 +205,7 @@ const game = {
   updatePauseLabels() {
     const P = !this.settingsOnly && this.hud?.layout?.pause;
     $('rangeControls').hidden = !P?.range;
+    $('touchSkills').hidden = !P || this.state === 'hub';
     $('rangeAgain').textContent = t(K.rangeAgain);
     $('rangeConfig').textContent = t(K.rangeSetup);
     $('modeBrief').innerHTML = P ? pauseBriefHTML(this.hud.layout, this.raid, this.input?.touchMode) : '';
@@ -307,7 +314,7 @@ const game = {
     for (const id of ['mapModal','invModal','choice','hud']) $(id).inert = false;
     this.paused = false; this.acc = 0; this.overT = 0;
     this.hitStop.reset();
-    $('pause').classList.add('hidden');
+    showUiPanel($('pause'), false);
     this.audio.start();
   },
   openBestiary() { showBestiary(this.profile.bestiary); },
@@ -369,7 +376,9 @@ const game = {
     const seed = (params.has('seed') ? Number(params.get('seed')) : Date.now() ^ (serial * 7919)) >>> 0;
     // The districts named on the Deployment Lift; ?map= and ?far= name them for a test raid.
     const itinerary = cleanItinerary({ first: params.get('map') ?? p.itinerary.first, far: params.get('far') ?? p.itinerary.far });
-    const world = generateDistrict(seed, 0, { heightTest: params.has('heighttest'), itinerary });
+    const chapter = !params.has('mainline') && chapterMode(p) === 'mainline';
+    const world = chapter ? generateDistrict(CHAPTER_SEED, 0, CHAPTER_WARD)
+      : generateDistrict(seed, 0, { heightTest: params.has('heighttest'), itinerary });
     const deployId = `d${seed.toString(36)}-${p.seq}`;
     const classId = CLASS_IDS.includes(params.get('class')) ? params.get('class') : p.classId;
     // The class tree leaves as a snapshot of the validated allocation (doc 64, Package 7).
@@ -377,12 +386,13 @@ const game = {
     // Deploying answers an older save's one-time mainline notice (commitDeparture saves it).
     acknowledgeMainline(p);
     const raid = new Raid({
-      world, seed, classId, tier: p.tier, gear: gearStats(p.equipped), tree: dep.tree, training: dep.training, mode: 'raid', ...raidLoadout(p),
+      world, seed, classId, tier: chapter ? 1 : p.tier, gear: gearStats(p.equipped), tree: dep.tree, training: dep.training, mode: chapter ? 'chapter' : 'raid', ...raidLoadout(p),
+      script: chapter ? makeChapter(p, (step, facts) => { recordChapter(p, step, facts); this.save(); }) : null,
       clockScale: Number(params.get('clock')) || 1, firstBossKill: p.stats.bossKills === 0, signature: dep.signature, warning: this.settings.warning,
       // Sector Intel, the lair's gate and the contracts held, as committed at the hub (doc 21). ?lair supplies Command power for testing.
-      firstDeployment: !(p.tutorial.districtBriefed ?? p.stats.raids > 0), ...opsForRaid(p),
-      // Mainline teaches the next beat; free exploration sends none. ?mainline=<beat> names one for a test raid.
-      mainline: params.get('mainline') || mainlineFor(p), ...(params.has('lair') ? { lair: true } : {}),
+      firstDeployment: false, ...opsForRaid(p),
+      // The retired event lessons remain individually accessible as test raids.
+      mainline: params.get('mainline'), ...(params.has('lair') ? { lair: true } : {}),
       // How far the lesson's teaching has thickened (?stage=0-2 for a test raid), and the event kinds Relay has noted.
       mainlineStage: params.has('stage') ? Number(params.get('stage')) : teachStage(p), met: p.mainline.met,
       deployId, lender: lenderFor(p, localStorage, deployId), ...(params.has('clerk') ? { clerk: true } : {}),
@@ -392,8 +402,8 @@ const game = {
     if (params.has('storey')) jumpStorey(raid, Number(params.get('storey')));
     if (params.has('god')) raid.noLethal = true;
     // Both legs as drawn, for the Threat Console's record.
-    raid.itineraryRecord = districtPlan(seed, itinerary).map((leg) => leg.preset);
-    try { commitDeparture(p, localStorage, { deployId, classId, route: raid.itineraryRecord, at: Date.now() }); } catch {
+    raid.itineraryRecord = chapter ? ['city'] : districtPlan(seed, itinerary).map((leg) => leg.preset);
+    try { commitDeparture(p, localStorage, { deployId, classId, tier: raid.tier, route: raid.itineraryRecord, at: Date.now() }); } catch {
       this.openHub();
       this.liftTab = 'summary';
       showStation(this, 'elevator', 'Could not save departure. Your loadout is still at the hub.');
@@ -425,7 +435,7 @@ const game = {
     if (on) { this.input.touch.reset(); this.hitStop.reset(); this.buildSettingsUI(); this.meterView.draw(true); }
     $('touchNav').classList.remove('hidden');
     this.updatePauseLabels();
-    $('pause').classList.toggle('hidden', !on);
+    showUiPanel($('pause'), on);
     for (const id of ['mapModal','invModal','choice','hud']) $(id).inert = on;
     if (on) {
       this.input.releaseLock(); $('resumeBtn').focus({preventScroll:true});
@@ -445,7 +455,9 @@ const game = {
   overlayLock(open, byEscape) {
     const input = this.input;
     if (open) input.releaseLock();
-    else if (this.scene.cam.mode === 'shoulder') { if (byEscape) input.lockWanted = true; else input.requestLock(); }
+    else if (this.scene.cam.mode === 'shoulder' && !this.paused && !this.hud.mapOpen && !this.hud.invOpen && !this.raid?.choice && !this.raid?.over) {
+      if (byEscape) input.lockWanted = true; else input.requestLock();
+    }
   },
   toggleMap(byEscape = false) {
     if (!this.raid || !this.hud.layout?.map) return;
@@ -475,7 +487,7 @@ const game = {
       c.mode = 'shoulder';
       c.yaw = Math.atan2(Math.cos(p.face), -Math.sin(p.face));
       c.pitch = this.aimPitch();
-      this.input.requestLock();
+      this.overlayLock(false, false);
     } else { c.mode = 'top'; this.input.releaseLock(); }
     if (this.raid.script && this.raid.script.note) this.raid.script.note('camera');
   },
@@ -516,6 +528,7 @@ const game = {
       }
       ev.length = 0;
     }
+    settleCoveredFeedback(frozen, scene, this.hud);
     r.render(scene.build(raid, sim, frozen ? 0 : dt, aspect));
     this.hud.update(raid, scene, frozen ? 0 : dt, input);
     this.audio.setAmbient(0);
@@ -536,7 +549,7 @@ const game = {
   topSurface() {
     const open = (id) => { const el = $(id); return el && !el.classList.contains('hidden') ? el : null; };
     return document.querySelector('dialog[open]') || open('pause') || open('choice') || open('mapModal') || open('invModal')
-      || ($('screen').firstElementChild ? $('screen') : null);
+      || $('screen').firstElementChild;
   },
   // A standard pad (ui/pad.js): Start pauses, B backs out one layer, and on any sheet the d-pad
   // or left stick moves the focus and A activates it. In play its buttons stand for keys.
@@ -557,11 +570,14 @@ const game = {
     const surface = this.topSurface();
     if (!surface) { input.setPadKeys(f, this.raid?.stall ? PAD_STALL : padMapFor(this.hud.layout, PAD_PLAY)); return; }
     input.blockPad(f);
-    if (f.nav) padNavigate(surface, f.nav);
+    if (f.edges.has(PAD.RB) || f.edges.has(PAD.LB)) stepSurface(surface, f.edges.has(PAD.RB) ? 1 : -1);
+    else if (f.nav) padNavigate(surface, f.nav);
     if (f.edges.has(PAD.A)) padActivate(surface);
     if (f.edges.has(PAD.B)) {
       const dialog = document.querySelector('dialog[open]');
       if (dialog) dialog.close();
+      else if (closeLayoutDetail(surface)) return;
+      else if (this.settingsOnly) this.closeSettings();
       else if (playing || this.state === 'hub') input.pressed.add('Escape');
     }
   },
@@ -664,8 +680,11 @@ const game = {
       // A cutscene runs on the frame's clock and stands still while paused or covered; Esc pauses
       // it and never skips (render/cutscene.js, DESIGN 2.2 and 2.6). Control comes back in the
       // shoulder view, whose pointer lock the next click takes.
-      if (this.cutscene.update(dt, { frozen, skip: skipHeld(input) || this.cutsceneView.pressed }) === 'control' && scene.cam.mode === 'shoulder') input.lockWanted = true;
-      r.render(scene.build(raid, sim, frozen ? 0 : dt, aspect));
+      if (this.cutscene.update(dt, { frozen, skip: skipHeld(input) || this.cutsceneView.pressed }) === 'control') this.overlayLock(false, true);
+      // A hit can create an offer during this very step, after the input snapshot.
+      settleCoveredFeedback(frozen || !!raid.choice, scene, this.hud);
+      scene.drawRaid(raid, sim, frozen ? 0 : dt, aspect,
+        !blocked && !raid.choice && !raid.over && !this.cutscene.active && this.settings.hitStop !== false);
       this.hud.update(raid, scene, frozen ? 0 : dt, input);
       this.cutsceneView.update(this.cutscene.view(), this.hud.root, raid);
       this.meterView.draw();
@@ -683,6 +702,9 @@ const game = {
         if (this.overT > 2.2) this.endRaid();
       }
     } else if (this.idle) {
+      if (this.state === 'title' && input.take('Escape')) switch (escapeAction({ state: 'title', settings: this.settingsOnly })) {
+        case 'closeSettings': this.closeSettings(); break;
+      }
       // Menu backdrop.
       const c = scene.cam;
       c.yaw += dt * 0.045;
@@ -726,6 +748,9 @@ async function start(progress) {
   game.cutscene = new Cutscene(game.scene); game.cutsceneView = new CutsceneView();
   game.hud = new Hud();
   game.input = new Input(canvas);
+  // A reward releases shoulder aim immediately; only the next scene click may reacquire it.
+  game.hud.onChoicePointer = open => game.overlayLock(open, true);
+  installLayoutKeys(document, () => game.topSurface(), () => game.hud);
   game.input.onInterrupt = game.input.onLockLost = () => game.setPaused(true);
 
   // Only yield between worlds if generation used a frame's worth of time.
@@ -763,7 +788,7 @@ async function start(progress) {
     if (b.dataset.range === 'again') game.refreshRange();
     else { game.setPaused(true); game.configureRange(); }
   };
-  $('touchMenu').onclick = () => game.setPaused(true);
+  $('touchMenu').onclick = () => game.state === 'hub' ? game.openSettings() : game.setPaused(true);
   $('touchView').onclick = () => { game.setPaused(false); game.toggleCamera(); };
   $('touchMap').onclick = () => { game.setPaused(false); game.toggleMap(); };
   $('touchInv').onclick = () => { game.setPaused(false); game.toggleBag(); };
@@ -789,7 +814,7 @@ async function start(progress) {
   addEventListener('resize', () => game.renderer.resize());
   if (params.has('debug')) {
     game.debugEl = document.createElement('div');
-    game.debugEl.style.cssText = 'position:fixed;left:12px;bottom:70px;z-index:30;font:11px ui-monospace,Menlo;color:#8f8;pointer-events:none';
+    game.debugEl.id = 'frameDiagnostics';
     document.body.append(game.debugEl);
   }
   window.__game = game; // handy for debugging from the console

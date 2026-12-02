@@ -1,0 +1,267 @@
+{
+  "rate": 48000,
+  "railFrames": 32478,
+  "rainFrames": 516000,
+  "takes": [
+    {
+      "wet": false,
+      "pair": 0,
+      "hit": [
+        "contact",
+        "rail"
+      ],
+      "miss": [
+        "rail"
+      ],
+      "onsetSample": 289,
+      "peakDelta": 0.009272
+    },
+    {
+      "wet": false,
+      "pair": 1,
+      "hit": [
+        "contact",
+        "rail"
+      ],
+      "miss": [
+        "rail"
+      ],
+      "onsetSample": 289,
+      "peakDelta": 0.009272
+    },
+    {
+      "wet": false,
+      "pair": 2,
+      "hit": [
+        "contact",
+        "rail"
+      ],
+      "miss": [
+        "rail"
+      ],
+      "onsetSample": 289,
+      "peakDelta": 0.009272
+    },
+    {
+      "wet": false,
+      "pair": 3,
+      "hit": [
+        "contact",
+        "rail"
+      ],
+      "miss": [
+        "rail"
+      ],
+      "onsetSample": 289,
+      "peakDelta": 0.009272
+    },
+    {
+      "wet": false,
+      "pair": 4,
+      "hit": [
+        "contact",
+        "rail"
+      ],
+      "miss": [
+        "rail"
+      ],
+      "onsetSample": 289,
+      "peakDelta": 0.009272
+    },
+    {
+      "wet": false,
+      "pair": 5,
+      "hit": [
+        "contact",
+        "rail"
+      ],
+      "miss": [
+        "rail"
+      ],
+      "onsetSample": 289,
+      "peakDelta": 0.009272
+    },
+    {
+      "wet": false,
+      "pair": 6,
+      "hit": [
+        "contact",
+        "rail"
+      ],
+      "miss": [
+        "rail"
+      ],
+      "onsetSample": 289,
+      "peakDelta": 0.009272
+    },
+    {
+      "wet": false,
+      "pair": 7,
+      "hit": [
+        "contact",
+        "rail"
+      ],
+      "miss": [
+        "rail"
+      ],
+      "onsetSample": 289,
+      "peakDelta": 0.009272
+    },
+    {
+      "wet": false,
+      "pair": 8,
+      "hit": [
+        "contact",
+        "rail"
+      ],
+      "miss": [
+        "rail"
+      ],
+      "onsetSample": 289,
+      "peakDelta": 0.009272
+    },
+    {
+      "wet": false,
+      "pair": 9,
+      "hit": [
+        "contact",
+        "rail"
+      ],
+      "miss": [
+        "rail"
+      ],
+      "onsetSample": 289,
+      "peakDelta": 0.009272
+    },
+    {
+      "wet": true,
+      "pair": 0,
+      "hit": [
+        "contact",
+        "rail"
+      ],
+      "miss": [
+        "rail"
+      ],
+      "onsetSample": 289,
+      "peakDelta": 0.009272
+    },
+    {
+      "wet": true,
+      "pair": 1,
+      "hit": [
+        "contact",
+        "rail"
+      ],
+      "miss": [
+        "rail"
+      ],
+      "onsetSample": 289,
+      "peakDelta": 0.009271
+    },
+    {
+      "wet": true,
+      "pair": 2,
+      "hit": [
+        "contact",
+        "rail"
+      ],
+      "miss": [
+        "rail"
+      ],
+      "onsetSample": 289,
+      "peakDelta": 0.009271
+    },
+    {
+      "wet": true,
+      "pair": 3,
+      "hit": [
+        "contact",
+        "rail"
+      ],
+      "miss": [
+        "rail"
+      ],
+      "onsetSample": 289,
+      "peakDelta": 0.009272
+    },
+    {
+      "wet": true,
+      "pair": 4,
+      "hit": [
+        "contact",
+        "rail"
+      ],
+      "miss": [
+        "rail"
+      ],
+      "onsetSample": 289,
+      "peakDelta": 0.00927
+    },
+    {
+      "wet": true,
+      "pair": 5,
+      "hit": [
+        "contact",
+        "rail"
+      ],
+      "miss": [
+        "rail"
+      ],
+      "onsetSample": 289,
+      "peakDelta": 0.009272
+    },
+    {
+      "wet": true,
+      "pair": 6,
+      "hit": [
+        "contact",
+        "rail"
+      ],
+      "miss": [
+        "rail"
+      ],
+      "onsetSample": 289,
+      "peakDelta": 0.009271
+    },
+    {
+      "wet": true,
+      "pair": 7,
+      "hit": [
+        "contact",
+        "rail"
+      ],
+      "miss": [
+        "rail"
+      ],
+      "onsetSample": 289,
+      "peakDelta": 0.009272
+    },
+    {
+      "wet": true,
+      "pair": 8,
+      "hit": [
+        "contact",
+        "rail"
+      ],
+      "miss": [
+        "rail"
+      ],
+      "onsetSample": 289,
+      "peakDelta": 0.009272
+    },
+    {
+      "wet": true,
+      "pair": 9,
+      "hit": [
+        "contact",
+        "rail"
+      ],
+      "miss": [
+        "rail"
+      ],
+      "onsetSample": 289,
+      "peakDelta": 0.009272
+    }
+  ]
+}

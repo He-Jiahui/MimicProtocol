@@ -100,12 +100,15 @@ function piercingLine(raid, p, _input, params) {
   if (stop < 0 && L < range && !raid.copying) shotWindow(raid, p.x + dx * L, p.z + dz * L, tr.ys.at(-1), dx, dz);
   const share = raid.powerMul, line = raid.skillBuild.rules.m2Burst === 'line';
   const spend=contact(raid,raid.ticket,p,hits,along);
-  let bursts = 0, last = null, lastAt = -1, lastStacks = 0;
+  let bursts = 0, last = null, lastAt = -1, lastStacks = 0, confirmed = false;
   for (const e of hits) {
     // Suppression read at contact is the base term and sizes the burst; the Brand goes once the hit
     // resolves, then each Suppressed body bursts (this replaces the old ricochet).
     const stacks = e.st.supp;
-    raid.playerHit(e, params.damage * (1 + params.perStack * stacks) * share, 'skill', { direct:!!raid.ticket, source: PIERCING_LINE, playerSource: 'Piercing Line', m2: true, aimed: true, spend: stacks > 0 ? 'supp' : null });
+    // Snapshot the identity before damage: a revealing contact must not expose a civilian or copy.
+    const eligible = !raid.copying && raid.isTarget(e) && !raid.humanLooking(e);
+    const dealt = raid.playerHit(e, params.damage * (1 + params.perStack * stacks) * share, 'skill', { direct:!!raid.ticket, source: PIERCING_LINE, playerSource: 'Piercing Line', m2: true, aimed: true, spend: stacks > 0 ? 'supp' : null });
+    if (eligible && dealt > 0) confirmed = true;
     if (stacks <= 0) continue;
     e.st.supp = 0; raid.consume(e); bursts++;
     if (!line) { markBurst(raid, e, stacks, params, share, true); continue; }
@@ -124,6 +127,7 @@ function piercingLine(raid, p, _input, params) {
     prev = b;
   }
   piece(a, L);
+  if (confirmed) raid.emit({ t: 'railContact' }); // one visual receipt for this entire cast
   raid.emit({ t: 'muzzle', x: p.x + dx, z: p.z + dz, col: SUPP });
   raid.sfx('rail');
   raid.noise(p.x, p.z, params.noise);

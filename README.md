@@ -1,7 +1,7 @@
 # MIMIC PROTOCOL: WebGPU web demo
 
 Working title. A playable slice of the design in [docs/designs](docs/designs/README.md): a guided
-Training Annex, a Command Hub you walk through, and one raid on a dense 500 m procedural night district. Search, fight, extract.
+Training Annex, a Command Hub you walk through, and a Deployment Lift into Spindle Ward. Follow the nine-task Chapter 1 investigation, or choose free exploration after the ward survey. The carrier you choose changes the supply run and roof access. Chapter progress is saved as you go; it awards no numeric growth.
 
 The development server runs ES modules and WebGPU. It bundles the Recast navigation adapter and its district bake worker from local dependencies at startup.
 

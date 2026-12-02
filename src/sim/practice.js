@@ -5,6 +5,9 @@ import { CLASS_IDS, ENEMIES, ITEM_IDS } from './data.js';
 import { knownMonsters } from './bestiary.js';
 
 export const RANGE_CAP = 8;
+// A second dodge follows the first, then the operator has time to settle and aim.
+// Two attacks per six seconds keeps the sustained load of the original drill.
+const FIRST_CUE = 2, FOLLOW_UP_GAP = 2, RECOVERY_GAP = 4;
 export const RANGE_DEFAULTS = Object.freeze({
   kinds: Object.freeze(['dummy']), classId: 'rifleman', moving: false, counter: false, mortal: true, refresh: 'manual', count: 3, level: 1, strength: 1,
 });
@@ -41,7 +44,7 @@ export class PracticeSession {
     return raid;
   }
   spawn(raid) {
-    this.waveAt = raid.time; this.nextShot = 2;
+    this.waveAt = raid.time; this.nextShot = FIRST_CUE; this.followUp = false;
     this.targets = Array.from({ length: this.setup.count }, (_, i) => {
       const x = 89 + (i % 4) * 6, z = 82 + Math.floor(i / 4) * 6;
       const kind = this.setup.kinds[i % this.setup.kinds.length];
@@ -63,11 +66,15 @@ export class PracticeSession {
       for (const e of drills) raid.moveEnemy(e, Math.sign(e.homeX + 2 * Math.sin(age) - e.x), 0, 2, dt);
     }
     if (this.setup.counter && drills.length && age >= this.nextShot) {
-      this.nextShot = age + 3;
       const p = raid.player, source = drills.find(e => Math.hypot(e.x - p.x, e.z - p.z) < 40 && raid.world.hasLos(e.x, e.z, p.x, p.z));
       if (source) {
+        this.nextShot = age + (this.followUp ? RECOVERY_GAP : FOLLOW_UP_GAP);
+        this.followUp = !this.followUp;
         raid.sfx('warn', source.x, source.z);
         raid.enemyBlast(p.x, p.z, 2.4, raid.warn(1), this.setup.strength * 8, undefined, { src: source, source: 'Counterfire' });
+      } else {
+        // A missed sightline drops the phrase. Never stockpile shots behind cover.
+        this.nextShot = age + FIRST_CUE; this.followUp = false;
       }
     }
   }
@@ -80,7 +87,7 @@ export class PracticeSession {
     cards.reset={name:'Reset practice accessories',desc:'Clear session accessories and links.'};
     const show=(options,pick)=>raid.offerChoice('Practice chest · session only',Object.keys(options),id=>{pick(id);this.save(raid);},options);
     show(cards,id=>{
-      if(id==='reset')return show({confirm:{name:'Confirm reset'},keep:{name:'Keep everything'}},key=>{if(key==='confirm')for(const slug of Object.keys(p.items))raid.removeItem(slug);});
+      if(id==='reset')return show({keep:{name:'Keep everything'},confirm:{name:'Confirm reset'}},key=>{if(key==='confirm')for(const slug of Object.keys(p.items))raid.removeItem(slug);});
       if(id==='pair'){
         const pairs=Object.fromEntries(Object.entries(UNIONS).filter(([,u])=>[u.weapon,u.armor].every(h=>legal(p,h)&&!linked(p,h))));
         pairs.keep={name:'Keep everything',desc:'Reset practice accessories in the chest to make room.'};

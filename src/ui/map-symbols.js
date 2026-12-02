@@ -50,7 +50,8 @@ export function symbolHTML({ shape, color }) {
   const glyph = icon(symbols[shape].art, color).replace('class="art ', 'class="siteSymbol art ');
   return shape === 'closedExit' ? `<span class="closedExit">${glyph}</span>` : glyph;
 }
-export const legendHTML = () => Object.entries(symbols).map(([shape, { color, label }]) => `<span>${symbolHTML({ shape, color })}${t(label)}</span>`).join('');
+const wardSymbols = new Set(['task', 'pin', 'scene', 'underground', 'lift', 'tower']);
+export const legendHTML = (chapter = false) => Object.entries(symbols).filter(([shape]) => !chapter || wardSymbols.has(shape)).map(([shape, { color, label }]) => `<span>${symbolHTML({ shape, color })}${t(label)}</span>`).join('');
 export function clocksHTML(clocks) {
   return clocks.map((c) => `<span class="siteClock"><svg aria-hidden="true" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7"/><circle cx="10" cy="10" r="7" pathLength="100" stroke="${c.color}" stroke-dasharray="${Math.round(c.fraction * 100)} 100" transform="rotate(-90 10 10)"/></svg>${t(c.label)} ${t('{s} s', { s: c.seconds })}</span>`).join('');
 }

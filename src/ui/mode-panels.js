@@ -3,7 +3,9 @@
 // panel, the hub's deployment strip, and the brief each mode's pause sheet opens with. Pure HTML
 // from simulation and profile state, so tests can read them without a page.
 import { CLASSES, tierNumeral } from '../sim/data.js';
-import { MAINLINE_TOTAL, deployMode, currentBeat } from '../sim/mainline-track.js';
+import { MAINLINE_TOTAL } from '../sim/mainline-track.js';
+import { BEATS, chapterMode, chapterStep } from '../sim/chapter-track.js';
+import { chapterCard, chapterField } from './chapter-card.js';
 import { mainlineObjective } from '../sim/mainline.js';
 import { liftOpen } from '../sim/profile.js';
 import { rangeBonuses, rangeSummary, hasDrills, targetNames } from './practice.js';
@@ -25,6 +27,7 @@ export function stepsHTML(labels, at) {
 // Mainline: the one current event, its step, what to do and what it pays (event-onboarding,
 // quest-consequences); the rest of the district is one dim line, not a list of invitations.
 export function lessonCardHTML(raid, touch = false) {
+  if (raid.chapter) return chapterField(raid.chapter);
   const held = `<div class="held">${t('Other events, field jobs and burst calls wait until this lesson is done.')}</div>`;
   if (raid.approach) {
     const title = t('MAINLINE {n}/{total}', { n: 1, total: MAINLINE_TOTAL });
@@ -35,8 +38,8 @@ export function lessonCardHTML(raid, touch = false) {
   const m = raid.mainline, o = mainlineObjective(raid);
   if (!m?.gating || !o) return '';
   const n = m.index + 2, title = t('MAINLINE {n}/{total}', { n, total: MAINLINE_TOTAL });
-  const at = m.step === 'lesson' ? 0 : m.recognized ? 2 : 1;
-  return `<div class="frameTitle">${title}</div>${trackHTML(n - 1, MAINLINE_TOTAL, title)}<b class="beat">${t(o.name)}</b>${stepsHTML([K.stepTry, K.stepSpot, K.stepTraffic], at)}<div class="prog">${t(o.line)}</div>${held}`;
+  const at = m.step === 'lesson' ? 0 : m.secondUse ? 2 : 1;
+  return `<div class="frameTitle">${title}</div>${trackHTML(n - 1, MAINLINE_TOTAL, title)}<b class="beat" data-field-task>${t(o.name)}</b>${stepsHTML([K.stepTry, K.stepSpot, K.stepTraffic], at)}<div class="prog">${t(o.line)}</div>${held}`;
 }
 
 // The prologue (DESIGN 2.7): "PROLOGUE n/8 · title" and the progress line, from the script's
@@ -97,19 +100,30 @@ export function rangeBarHTML(touch = false) {
 
 // The hall's deployment strip: what the lift sends next, at which tier, and whether it is open.
 export function deployStripHTML(p) {
-  const mode = deployMode(p), cur = currentBeat(p);
+  const mode = chapterMode(p), n = chapterStep(p);
   const what = mode === 'explore' ? t('FREE EXPLORATION')
-    : `${t('MAINLINE {n}/{total}', { n: cur.n, total: MAINLINE_TOTAL })} · ${t(mode === 'first' ? 'First deployment' : cur.beat.name)}`;
+    : `${t('MAINLINE {n}/{total}', { n, total: BEATS.length })} · ${t(BEATS[n - 1].title)}`;
   const open = liftOpen(p);
   // The plate beside it says where to go next; the strip only states the lift, with a glyph.
   const lift = `<span class="lift" data-open="${open}"><b aria-hidden="true">${open ? '▲' : '✕'}</b>${t(open ? K.liftOpen : K.liftShut)}</span>`;
-  return `<span class="dsLabel">${t(K.nextDeployment)}</span><b class="dsWhat">${what}</b><span class="dsTier">${t('TIER {tier}', { tier: tierNumeral(p.tier) })}</span>${lift}`;
+  return `<span class="dsLabel">${t(K.nextDeployment)}</span><b class="dsWhat">${what}</b><span class="dsTier">${t('TIER {tier}', { tier: tierNumeral(mode === 'explore' ? p.tier : 1) })}</span>${lift}`;
 }
 
 // What each mode's pause sheet says first, under Resume: the lesson, the run, the range setup or
 // the training step or the prologue's task, so the choice to stay or leave is made with the stakes in view.
 export function pauseBriefHTML(layout, raid, touch = false) {
+  const brief = modeBrief(layout, raid, touch);
+  if (!brief || raid.chapter || layout.id === 'prologue') return brief;
+  const p = raid.player;
+  const ledger = layout.show.includes('xpRow')
+    ? `<p>${t('Level {level} · {xp}/{need} XP', { level: p.level, xp: p.xp, need: raid.xpNeed(p.level) })}${layout.show.includes('credits') ? ` · ${t('{credits} Credits', { credits: p.credits })}` : ''}</p>` : '';
+  const links = layout.show.includes('links') && raid.links > 0
+    ? `<p>${t('{count} RESONANCE LINK{plural} OPEN', { count: raid.links, plural: raid.links > 1 ? 'S' : '' })}</p>` : '';
+  return `${brief}${ledger}${links}${touch ? '' : `<small>${t(layout.hint)}</small>`}`;
+}
+function modeBrief(layout, raid, touch) {
   if (!layout || !raid) return '';
+  if (raid.chapter) return chapterCard(raid.chapter).html;
   switch (layout.pause.brief) {
     case 'lesson': {
       if (raid.approach) return `<b>${t('First deployment')}</b><p>${t(raid.approach.step === 'contact' ? 'Scan the street contact outside Shelter.' : 'Hack the marked terminal to clear an exit.')}</p>`;
@@ -117,7 +131,7 @@ export function pauseBriefHTML(layout, raid, touch = false) {
       return o ? `<b>${t('MAINLINE {n}/{total}', { n: raid.mainline.index + 2, total: MAINLINE_TOTAL })} · ${t(o.name)}</b><p>${t(o.line)}</p>` : '';
     }
     case 'run': return `<b>${t('FREE EXPLORATION')}</b><p>${t(K.exploreBrief, { value: raid.carryValue() })}</p>`;
-    case 'range': return raid.practice ? `<b>${t('Practice range')}</b><p>${raid.practice.setup ? rangeSummary(raid.practice) : ''}</p>` : '';
+    case 'range': return raid.practice ? `<b>${t('Practice range')}</b><p>${raid.practice.setup ? rangeSummary(raid.practice) : ''}</p><details><summary>${t('Range settings')}</summary>${rangeCardHTML(raid.practice)}</details>` : '';
     case 'steps': {
       const o = raid.script?.objective?.();
       return o ? `<b>${t('TRAINING {step}/{total}', { step: o.index + 1, total: o.total })} · ${t(o.title)}</b><p>${inputHint(o.progress, touch)}</p>` : '';

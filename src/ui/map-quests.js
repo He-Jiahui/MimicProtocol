@@ -1,3 +1,4 @@
+import { chapterCard } from './chapter-card.js';
 import { rangeSummary, rangeBonuses } from './practice.js';
 import { t } from '../i18n/index.js';
 import { jobLines } from '../sim/jobs.js';
@@ -10,6 +11,7 @@ import { MAINLINE_TOTAL } from '../sim/mainline-track.js';
 export const inputHint = (hint, touch) => touch && hint?.touch ? t(hint.touch, hint.values) : t(hint);
 
 export function questSummary(raid, touch) {
+  if (raid.chapter) return chapterCard(raid.chapter);
   if (raid.practice) return {title:t('Practice range'), objective:rangeSummary(raid.practice), contracts:`${t('Accessories')}: ${rangeBonuses(raid.practice)}<br>${t('Menu: setup / refresh · Use the chest beside spawn')}`};
   if (raid.approach) return {title:t('First deployment'), objective:t(raid.approach.step === 'contact' ? 'Scan the street contact outside Shelter.' : 'Hack the marked terminal to clear an exit.'), contracts:''};
   // A mainline lesson: the one current event, and that the rest of the district is held.
@@ -33,6 +35,7 @@ export function mapQuestHTML(raid, touch, sites = [...routeTargets(raid), ...[co
       : `<div class="questRow${done ? ' done' : ''}">${body}</div>`;
   };
   const heading = key => `<h4>${t(key)}</h4>`, sections = [];
+  if (raid.chapter) return chapterCard(raid.chapter).html;
   if (raid.approach) {
     const { title, objective } = questSummary(raid, touch);
     const site = sites.find(s => s.kind === (raid.approach.step === 'contact' ? 'training' : 'terminal'));
@@ -64,10 +67,10 @@ export function mapQuestHTML(raid, touch, sites = [...routeTargets(raid), ...[co
     if (lair) sections.push(row(lair.label, t(n === 3 ? 'Seat the fittings: Threefold Return' : '{items}/3 fittings · {rays}/3 bearings', { items: n, rays: b }), lair));
   }
   const missions = raid.quiet ? [] : jobLines(raid);
-  if (missions.length) sections.push(heading('Field jobs'), ...missions.map(j => row(j.name, t(j.line), sites.find(s => s.linkTo === `job:${j.id}`) || sites.find(s => s.key === `job:${j.id}`), j.state === 'done')));
-  const running = new Map(eventLines(raid).map(e => [e.id, e.line]));
+  if (missions.length) sections.push(heading('Field jobs'), ...missions.map(j => row(j.name, [t(j.line), ...(j.state === 'known' ? [...j.terms, 'Three stars: Backtrace Levy +75s.'].map(term => t(term)) : [])].join(' · '), sites.find(s => s.linkTo === `job:${j.id}`) || sites.find(s => s.key === `job:${j.id}`), j.state === 'done')));
+  const running = new Map(eventLines(raid).map(e => [e.id, e]));
   const events = raid.evts?.list.filter(e => e.state === 'known' || running.has(e.id)) || [];
-  if (events.length) sections.push(heading('Events'), ...events.map(e => row(e.name, t(running.get(e.id) || 'Discovered'), sites.find(s => s.key === `event:${e.id}`))));
+  if (events.length) sections.push(heading('Events'), ...events.map(e => row(e.name, (running.has(e.id) ? [running.get(e.id).line, ...running.get(e.id).terms] : ['Discovered']).map(term => t(term)).join(' · '), sites.find(s => s.key === `event:${e.id}`))));
   const step = commTarget(raid);
   if (step) sections.push(heading('Burst comm'), row(step.label, t('Burst comm'), sites.find(s => s.key === step.key)));
   return sections.join('') || t('No active objectives.');

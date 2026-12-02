@@ -1,0 +1,7 @@
+# Timing an effect against the action that caused it
+
+Anticipation identifies a source or direction before the event; Impact is the active frame and its immediate hold; Dissipation explains where energy went after contact. Charge, contact and residue carry different information. A whole-screen freeze reads differently from a stationary beam over a moving world. Use the age of the impact marker to sample every response, rather than starting unrelated timers.
+
+Source trail: John's juicy-motion t436u is controlling; awesome game-feel/camera-systems and agentic maximizing-game-feel/directing-game-visuals inform overlap, silhouette and bounds checks. See [source pins and rights](../../../provenance/SOURCES.md) and [studied primary examples](../../../provenance/FIELDNOTES.md).
+
+Apply: [operational rules](../rules/checks.md).

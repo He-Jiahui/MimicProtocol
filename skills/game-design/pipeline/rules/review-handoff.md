@@ -1,0 +1,9 @@
+# Contract between Design and Review
+
+1. **Diagnose.** On the launch revision, record the mode, trigger, channel and importance; identify who controls that channel. Collect the activated case and a negative control. A silent source behind cover may be correct. Preserve the baseline, including failures.
+2. **Attribute.** Name a rival cause and what measurement would separate the two. E.g. identical times in an event stream implicate scheduling; different times with the same perceived beat would require investigating presentation. Distinguish onset, deadline, disappearance and next onset. State which clock stops during pause.
+3. **Search.** Search by failure and units. Record the source, specific technique, competing interpretation and what does **not** transfer. See [timing and human validation](../../provenance/pacing-study.md). Freeze local thresholds, named persona bands, denominator, seed, horizon and retest conditions before changing the content.
+4. **Validate.** Measure the whole named surface in Layer 1 (including disabled/absent inputs); only then score 3–5 named models in Layer 2. Keep a failing baseline eligible for diagnostic projection, never for acceptance. Hand a frozen result, scenario and source paths to a separate reviewer. They must measure or inspect the consumer, challenge a control, check all four cross-domain questions, and grade each finding. Do not ask Design to choose the disposition of its own patch.
+5. **File.** Preserve the losing finding with its receipt. A repair receives a new result; the baseline never turns green. A remaining exemption says WAIVED, gives the reason, residual impact and reopen condition. Add the new counterexample, setup and observable to the nearest operating leaf; do not turn a local tolerance into a universal rule.
+
+[Copy an operation](../operations/freeze-and-review/cases/range.md) · [review scope and grades](../../domains/evaluation-gates/SKILL.md)

@@ -2437,7 +2437,7 @@ struct Post {
   a: vec4f,   // bloom, vignette, damage, time
   b: vec4f,   // exposure, aberration, heal, scan tint
   c: vec4f,   // focus distance (m), depth of field strength, sharpen, hit pulse
-  d: vec4f,   // ripple count, aspect, unused, unused
+  d: vec4f,   // ripple count, aspect, bloom threshold, horizontal recovery offset
   rip: array<vec4f, 4>,   // screen x, screen y, radius (screen heights), strength
 }
 @group(0) @binding(3) var<uniform> P: Post;
@@ -2447,7 +2447,7 @@ fn aces(x: vec3f) -> vec3f {
   return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), vec3f(0.0), vec3f(1.0));
 }
 @fragment fn fs(in: VOut) -> @location(0) vec4f {
-  var uv = in.uv;
+  var uv = in.uv + vec2f(P.d.w, 0.0);
   // Shock ripples: a ring of refraction spreading from an impact.
   let rc = i32(P.d.x);
   for (var i = 0; i < rc; i++) {

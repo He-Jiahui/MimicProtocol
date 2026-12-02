@@ -32,7 +32,7 @@ Events turn a walk through the city into a chain of short objectives: tasks, wav
 | Cursed Cache | Z2 to Z4 | Choose 1 of 3 curses, then open (hold E) | 2 items of Enhanced or better (Q x 1.5 weights) and a choice of 1 of 2 Prototype run items | The curse lasts until extraction |
 | Reprinter | Z1 to Z3 | Swap 1 run item for a random different item of the same rarity (2 uses) | Build repair | The old item is destroyed |
 | Compactor | Z2 to Z4 | Combine 3 run items of one rarity into 1 of the next (Common to Enhanced, Enhanced to Prototype); 1 use | Build spike | Item count shrinks |
-| Wager Terminal | Z2 to Z4 | Pay Credits and pick 1 of 3 face-down cards | See the odds below | Ambush outcome |
+| Wager Terminal | Z2 to Z4 | Keep your Credits or stake them on one blind draw | See the odds below | Ambush outcome |
 | Data Relay (tower) | Z2 to Z4 | Hold within 12 m for 90 s while 3 pulses each spawn 6 Mimics | Reveals the sector layer on the map, one extraction point and 2 Intel Credits; counts toward Survey | Leaving the radius pauses the timer |
 | Outbreak | Z2 to Z4 | Kill or burn 8 to 12 Hosts in a marked block within 120 s | Clean Block cache: 2 items of Enhanced or better and 2 Lab Samples | Spore bursts add contamination ([08](08-loot-contamination-and-legendary-gear.md)) |
 | Debris Fall | Z3 to Z4 | A streak and crater marker appear 20 s before impact; channel 30 s to extract the Debris Core while waves arrive | 4 Lab Samples and 1 Unidentified Rare or better gear | Contamination +25 on pickup; Awareness rises nearby |
@@ -42,7 +42,7 @@ Events turn a walk through the city into a chain of short objectives: tasks, wav
 
 Curses (a Cursed Cache offers 3 of these 5): Frail (max health -25%), Loud (all noise radii x1.5), Sluggish (skill cooldowns +25%), Hunted (the next elite within 3 min arrives as a Wanted pack heading for the player), Brittle (barrier and healing -40%). The curse shows as a debuff icon.
 
-Wager Terminal: cost 40 Credits, +25% per wager at that terminal, max 3. Card outcomes: Prototype run item 8%, Enhanced run item 32%, Credits refunded x2 20%, nothing 25%, ambush of 3 to 5 Mimics 15%. After two nothing or ambush results at one terminal the next card is an Enhanced or better item.
+Wager Terminal: each confirmation stakes 40, 50 or 63 Credits, in order; walking away costs nothing. Reveal the single face-down card. Normally the draw opens a Prototype accessory draft (8%), opens an Enhanced draft (32%), returns twice the stake (20%), pays nothing (25%) or calls an ambush of 3 to 5 Mimics (15%). After two blanks or ambushes at this terminal, the third offer discloses the guaranteed Enhanced draft before payment. The resolver reads the miss count; no later system reads card position.
 
 Reprinter and Compactor never create items above Prototype, and they obey the stack rules of [18](18-demo-classes-elites-and-items.md).
 
@@ -57,7 +57,7 @@ Reward counts are fixed per event. Quality uses Q from [18](18-demo-classes-elit
 | 20-A-01 | Generate 100 maps | 16 to 20 anchors each, none within 150 m of another anchor or of an extraction point | Not yet implemented |
 | 20-A-02 | Play any raid | No more than 2 events are active at once | Not yet implemented |
 | 20-A-03 | Finish a Distress Signal with 2 of 4 survivors saved | 1 Enhanced or better item and a Command penalty for each survivor lost | Not yet implemented |
-| 20-A-04 | Draw 10000 Wager Terminal cards | Outcome shares within 2 points of 8, 32, 20, 25 and 15 percent; the pity rule holds | Not yet implemented |
+| 20-A-04 | Draw 10000 Wager Terminal cards | Outcome shares within 2 points of 8, 32, 20, 25 and 15 percent; the pity rule holds | E2: [wager regression](../../test/events.test.js), including the three stakes and the guaranteed third reveal |
 | 20-A-05 | Take a curse from a Cursed Cache, then extract | The curse stays until extraction and is cleared afterward | Not yet implemented |
 | 20-A-06 | Use a Compactor on 3 Enhanced items | 1 Prototype item appears and the 3 inputs are removed | Not yet implemented |
 | 20-A-07 | Generate raids at NL 0.3 and NL 0.4 | Debris Fall appears only from NL 0.4 | Not yet implemented |

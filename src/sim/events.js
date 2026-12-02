@@ -38,7 +38,7 @@ export const EVENT_COL = { siren: [1.0, 0.82, 0.25], cursed: [0.78, 0.5, 1.0], w
 export const EVENT_TERMS = {
   siren: 'Sound it and hold within 30 m through three waves. The cache pays one Enhanced accessory pick of three.',
   cursed: 'Take one of three curses until extraction. Two sealed pieces and a Prototype accessory pick.',
-  wager: 'Pay Credits and turn one card of three. The price rises with each wager.',
+  wager: 'Stake Credits on one blind draw. It may pay, come up blank, or call an ambush. The stake rises each time.',
   reprinter: 'Replace a donor with a different unowned accessory in its row, one level lower (minimum 1). Two uses.',
   compactor: 'Fuse a ready pair, or Press a donor into a different owned accessory in its row. One use.',
   static: 'The horde moves up 20 s and four answer at once. Choose one Enhanced accessory pick of three.',
@@ -313,6 +313,7 @@ function fallTick(raid, e, dt) {
 
 // ---------------------------------------------------------------- interaction
 export const wagerCost = (e) => Math.round(EVENT.WAGER * Math.pow(EVENT.WAGER_UP, e.uses));
+const wagerGuaranteed = (e) => e.miss >= 2;
 // The nearest device within reach, as an offer in the shape findInteract uses.
 export function eventInteract(raid) {
   const E = raid.evts, p = raid.player;
@@ -336,7 +337,8 @@ export function eventInteract(raid) {
       case 'wager': {
         const cost = wagerCost(e);
         ok = p.credits >= cost;
-        label = message(ok ? 'Wager Terminal: {cost} Credits for a card' : 'Wager Terminal: {cost} Credits (not enough)', { cost });
+        label = message(!ok ? 'Wager Terminal: {cost} Credits (not enough)' : wagerGuaranteed(e)
+          ? 'Stake {cost} Credits · guaranteed Enhanced pick' : 'Stake {cost} Credits · blind draw, possible ambush', { cost });
         break;
       }
       case 'reprinter': ok = p.itemCount > 0; label = ok ? message('Reprinter: trade one accessory ({left} left)', { left: EVENT.REPRINTS - e.uses }) : 'Reprinter: no accessory to trade'; break;
@@ -382,9 +384,10 @@ export function completeEventInteract(raid, it) {
       p.credits -= wagerCost(e);
       e.uses++;
       if (e.uses >= EVENT.WAGER_MAX) { e.state = 'done'; raid.evts.done++; }
-      const ids = ['card1', 'card2', 'card3'];
-      raid.offerChoice('WAGER: turn one card', ids, () => wagerResult(raid, e),
-        Object.fromEntries(ids.map((id) => [id, card('Face down', 'Prototype 8% · Enhanced 32% · double back 20% · nothing 25% · ambush 15%', { tag: 'Wager', col: '#7fe9ff', glyph: '?' })])));
+      const odds = wagerGuaranteed(e) ? 'Two misses: this draw pays an Enhanced accessory pick.'
+        : 'Prototype 8% · Enhanced 32% · double back 20% · nothing 25% · ambush 15%';
+      raid.offerChoice('WAGER: turn one card', ['reveal'], () => wagerResult(raid, e),
+        { reveal: card('Face down', odds, { tag: 'Wager', col: '#7fe9ff', glyph: '?' }) });
       break;
     }
     case 'reprinter': case 'compactor': station(raid,e);break;
@@ -419,7 +422,7 @@ export function takeCurse(raid, id) {
 export function wagerResult(raid, e, roll = raid.rLoot.float()) {
   const O = EVENT.WAGER_ODDS, q = raid.quality(e.zone);
   let out;
-  if ((e.miss || 0) >= 2) out = 'enhanced';
+  if (wagerGuaranteed(e)) out = 'enhanced';
   else if (roll < O.proto) out = 'proto';
   else if (roll < O.proto + O.enhanced) out = 'enhanced';
   else if (roll < O.proto + O.enhanced + O.refund) out = 'refund';

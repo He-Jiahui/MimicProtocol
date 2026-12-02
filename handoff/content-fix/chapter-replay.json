@@ -1,0 +1,86 @@
+{
+  "segments": [
+    {
+      "length": 3,
+      "verbs": 3,
+      "pressure": [
+        2,
+        3,
+        5
+      ]
+    },
+    {
+      "length": 3,
+      "verbs": 3,
+      "pressure": [
+        4,
+        7,
+        8
+      ]
+    },
+    {
+      "length": 3,
+      "verbs": 3,
+      "pressure": [
+        6,
+        4,
+        10
+      ]
+    }
+  ],
+  "routes": [
+    {
+      "lane": "well",
+      "cell": [
+        35,
+        376
+      ],
+      "seconds": 90,
+      "kinds": [
+        "training"
+      ],
+      "roof": "Pilot Well handset online. Use the floor 20 plate in the street lobby for a direct ride to the landing pad."
+    },
+    {
+      "lane": "arcade",
+      "cell": [
+        91,
+        377
+      ],
+      "seconds": 72,
+      "kinds": [
+        "training"
+      ],
+      "roof": "Vane Arcade manifest: use the green stair doors. Clear the twentieth-floor pad for the helicopter."
+    }
+  ],
+  "density": {
+    "events": [
+      [
+        0,
+        "wave 1"
+      ],
+      [
+        191,
+        "wave 2"
+      ],
+      [
+        335,
+        "wave 3"
+      ],
+      [
+        479,
+        "T7"
+      ]
+    ],
+    "windowSeconds": 20,
+    "counts": [
+      4,
+      0
+    ],
+    "perMinute": [
+      12,
+      0
+    ]
+  }
+}

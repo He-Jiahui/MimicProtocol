@@ -14,6 +14,7 @@ import { CONTAINER_KINDS } from '../sim/containers.js';
 import { icon, itemArt } from './icons.js';
 import { itemName, t } from '../i18n/index.js';
 import { uiScale } from './ui-scale.js';
+import { visibleControls } from './layout-focus.js';
 
 const $ = (id) => document.getElementById(id);
 // Gear by rarity, medkits by their quality tier; packs and the rest stay neutral.
@@ -46,7 +47,11 @@ export function bagHtml(raid, sel = null, note = '', tips = {}) {
   for (let y = 0; y < pk.h; y++) for (let x = 0; x < pk.w; x++) cells.push(`<div class="slot" tabindex="-1" data-cell="${x},${y}"></div>`);
   const placed = p.inv.filter((it) => it.at).map((it) => piece(it, 'inv', it.at.x, it.at.y)).join('');
   const filled = occupancy(pk, p.inv).reduce((n, cell) => n + cell, 0);
-  const pockets = p.pockets.map((m, i) => `<div class="pocket" data-pocket="${i}">${m ? piece(m, 'pocket', 0, 0) : ''}</div>`).join('');
+  const movingMed = sel && raid.findCargo(sel.uid)?.item.kind === 'med';
+  const pockets = p.pockets.map((m, i) => {
+    if (movingMed && !m) return `<button type="button" class="pocket" data-target data-pocket="${i}" aria-label="${t('Med pocket')} ${i + 1}">+</button>`;
+    return `<div class="pocket" data-pocket="${i}">${m ? piece(m, 'pocket', 0, 0) : ''}</div>`;
+  }).join('');
   const spares = p.inv.filter((it) => it.kind === 'med' && !it.at);
   const overflow = spares.length ? `<div class="pockets"><span>${t('PACKED SPARES')}</span>${spares.map((it) => `<div class="pocket">${piece(it, 'inv', 0, 0)}</div>`).join('')}</div>` : '';
   const speed = raid.loadedSpeed(0);
@@ -114,13 +119,6 @@ export class BagScreen {
   constructor(hud) {
     this.hud = hud; this.sel = null; this.note = ''; this.drag = null; this.dragged = false;
     const body = $('invBody');
-    $('invModal').addEventListener('keydown', e => {
-      if (e.code !== 'Tab') return;
-      const controls = [...$('invModal').querySelectorAll('[tabindex="0"], button:not(:disabled)')];
-      const from = controls.indexOf(document.activeElement);
-      if (e.shiftKey && from <= 0) { e.preventDefault(); controls.at(-1)?.focus(); }
-      else if (!e.shiftKey && from === controls.length-1) { e.preventDefault(); controls[0]?.focus(); }
-    });
     body.addEventListener('keydown', e => this.key(e));
     body.addEventListener('click', (e) => this.click(e));
     body.addEventListener('pointerdown', (e) => this.down(e));
@@ -144,7 +142,14 @@ export class BagScreen {
     if (!this.raid) return;
     this.hud.tip.classList.add('hidden');
     const body = $('invBody'), left = resetScroll ? 0 : body.querySelector('.packScroll')?.scrollLeft;
+    const active = document.activeElement;
+    const restore = !resetScroll && body.contains(active);
+    const keys = ['bag', 'uid', 'pocket', 'cell'].filter(key => key in (active?.dataset || {}));
     body.innerHTML = bagHtml(this.raid, this.sel, this.note, this.hud.tips);
+    if (restore) {
+      const next = keys.length && visibleControls(body).find(el => keys.every(key => el.dataset[key] === active.dataset[key]));
+      (next || visibleControls(body)[0] || $('closeInv')).focus();
+    }
     if (left) body.querySelector('.packScroll').scrollLeft = left;
   }
   restoreFocus(uid) {
@@ -172,6 +177,15 @@ export class BagScreen {
     e.preventDefault(); e.stopPropagation();
     if (e.repeat && !dirs[e.code]) return;
     if (el.dataset.uid && ['Enter','Space'].includes(e.code)) {
+      const uid = this.sel?.uid;
+      if (uid && uid !== el.dataset.uid && this.carried()) {
+        if (el.dataset.src === 'pocket' && this.item(uid)?.kind === 'med') {
+          this.pocket(Number(el.closest('[data-pocket]').dataset.pocket)); this.restoreFocus(uid); return;
+        }
+        if (el.dataset.src === 'inv' && this.sel.src === 'inv') {
+          this.swap(el.dataset.uid); this.restoreFocus(uid); return;
+        }
+      }
       this.select(el.dataset.uid,el.dataset.src); const at=this.item(el.dataset.uid).at;
       this.render(); this.cursor(at?.x||0,at?.y||0); return;
     }
@@ -190,10 +204,8 @@ export class BagScreen {
   click(e) {
     if (this.dragged) { this.dragged = false; return; }
     if (!this.raid) return;
-    if(e.target.hasAttribute('data-cancel')){e.target.closest('details').open=false;return;}
+    if(e.target.hasAttribute('data-cancel')){const box=e.target.closest('details');box.open=false;box.querySelector('summary').focus();return;}
     if(e.target.dataset.part){bagDiscard(this.raid,e.target.dataset.part);this.render();return;}
-    // A focused button would swallow Tab (input.js ignores keys aimed at buttons).
-    document.activeElement?.blur?.();
     const btn = e.target.closest('[data-bag]');
     if (btn) { if (!btn.disabled) this.action(btn.dataset.bag, btn.dataset); return; }
     const pc = e.target.closest('.piece[data-uid], .near[data-uid]');

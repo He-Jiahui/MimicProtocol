@@ -5,6 +5,7 @@
 // its stock (doc 12).
 
 import { icon, itemArt } from './icons.js';
+import { playUiMotion, cancelUiMotion } from './choreography.js';
 import {
   CLASSES, CLASS_IDS, RARITY, SLOTS, SLOT_LABEL, SLOT_BASE, GEAR_AFFIXES, packAllowed, ZONES, enhanceCost, REROLL_CASH, REROLL_SAMPLES,
   PROCESS_SAMPLES, gearRating, ASPECTS, DRONES, CREDIT_CASH, CARRY_FREE_KG, LATENTS,
@@ -27,7 +28,8 @@ import {
   resolveLift, salePrice, repairItem,
   hubChecklist, hubReady, hubTutorialActive, syncHubTutorial, setTree, trainingState, trainPoint, resetTraining, deployment, prologueFinished,
 } from '../sim/profile.js';
-import { setDeployMode, mainlineDebrief } from '../sim/mainline-track.js';
+import { BEATS, chapterStep, chooseChapterMode } from '../sim/chapter-track.js';
+import { mainlineDebrief } from '../sim/mainline-track.js';
 import {
   classLevel, operatorLevel, TREE_NODES, treeLastLevel, treeTake, treeRefund, treeSpent, branchSpent, treeBudget,
   APTITUDES, PRIMARY, TRAIN_LEVELS, trainingBase, trainingStats,
@@ -136,13 +138,14 @@ export function clearScreen() { screen().innerHTML = ''; screen().oncontextmenu 
 export function showTitle(game) {
   const p = game.profile, fresh = !prologueFinished(p), saved = fresh && p.tutorial.prologue != null;
   const resumeAt = saved ? prologueResumeLabel(p) : '';
+  const opening = !screen().querySelector?.('.title');
   screen().innerHTML = `
-  <div class="title">
+  <div class="title" data-ui-mode="Persuade">
     <h1>${t('MIMIC PROTOCOL')}</h1>
     <div class="tag">${t('EXTRACTION · SURVIVAL · ROGUELITE')}</div>
     <div class="rule"></div>
-    <p>${t('An alien vessel hangs in high orbit. Mimics walk among the crowd and only your sense rig can see them. The link works both ways: when you see them, they see you. Search the city, outlast the horde, and extract alive.')}</p>
-    <div>
+    <details class="titleBrief" data-ui-mode="Read"><summary>${t('Field notes')}</summary><p>${t('An alien vessel hangs in high orbit. Mimics walk among the crowd and only your sense rig can see them. The link works both ways: when you see them, they see you. Search the city, outlast the horde, and extract alive.')}</p></details>
+    <div class="titleActions">
       <button class="primary" data-act="begin">${fresh ? saved ? t('CONTINUE PROLOGUE') : t('BEGIN PROLOGUE') : t('CONTINUE')}</button>
       ${fresh ? `<button data-act="skip">${t('SKIP PROLOGUE')}</button>` : `<button data-act="replay">${t('REPLAY PROLOGUE')}</button>`}
       ${saved ? `<button data-act="restart">${t('RESTART PROLOGUE')}</button>` : ''}
@@ -152,6 +155,7 @@ export function showTitle(game) {
     ${resumeAt ? `<div class="resumeAt">${resumeAt}</div>` : ''}
     <div class="foot"><span class="touchOnly">${t('Left stick to move · Right stick to aim and fire · Menu for camera, map and bag')}</span><span class="keyDesktop">${t('WASD move · mouse aim · LMB / RMB / Shift / R skills · C scan · E interact · V camera')}</span></div>
   </div>`;
+  if (opening) playUiMotion(screen().firstElementChild, 'panel');
   focusFirst('[data-act="begin"]');
   // SKIP PROLOGUE asks once more (mode-shell, ui/confirm.js): the first press relabels it.
   const skip = screen().querySelector?.('[data-act="skip"]');
@@ -361,7 +365,7 @@ export function showLift(game, note = '') {
   }).join('');
   const go = message('CONFIRM · LIFT {count}', { count: sel.length });
   game.liftDrawing = true;   // a redraw is not the player moving focus away
-  screen().innerHTML = `<div class="debrief"><div class="modalBox" role="dialog" aria-modal="true" aria-labelledby="liftTitle">
+  screen().innerHTML = `<div class="debrief" data-ui-mode="Operate"><div class="modalBox" role="dialog" aria-modal="true" aria-labelledby="liftTitle">
     <h1 class="lose" id="liftTitle">${t('DRONE RECOVERY')}</h1>
     <div class="sub">${t(D.name)} · ${t('Bay {w}x{h} · returns up to {credits} Credits', { w: D.w, h: D.h, credits: D.credits })}</div>
     <p style="line-height:1.5">${t('Choose whole pieces for the bay. Only what fits comes home, still sealed; the rest is lost with the pack. The drone is spent either way.')}</p>
@@ -371,6 +375,7 @@ export function showLift(game, note = '') {
     <div class="row"><button class="primary${armed ? ' armed' : ''}" data-act="confirm">${armed ? t('Press again to confirm: {action}', { action: go }) : t(go)}</button></div>
   </div></div>`;
   game.liftDrawing = false;
+  if (opening) playUiMotion(screen().querySelector?.('.modalBox'), 'panel');
   const confirm = screen()?.querySelector?.('[data-act="confirm"]');
   // Moving focus away from an armed CONFIRM disarms it (the label returns in place).
   confirm?.addEventListener?.('blur', () => {
@@ -443,7 +448,7 @@ export function hubBar(game) {
   return `<div class="frameTitle">${t('COMMAND HUB')}</div><div class="hubRes">${balances(p)}</div>
     <div class="hubWho">${t('Operator Lv {level}', operatorLevel(p))} · ${upper(CLASSES[p.classId].name)} · ${t('Tier {tier}', { tier: p.tier })} · ${t('Gear Rating')} ${totalRating(p)}</div>
     <div class="hubNext">${next ? `▶ ${t(next.label)}` : t(hubReady(p) ? 'Ready. The Deployment Lift is in the north wall.' : 'Speak to Relay.')}</div>
-    ${next ? '' : `<div class="hubOp">${pinnedLine(p)}</div>`}${p.loanNotice ? `<div class="hubOp" style="color:#ff9a8f">${t(p.loanNotice)}</div>` : ''}`;
+    ${next ? '' : `<div class="hubOp">${pinnedLine(p)}</div>`}${p.wardNotice ? `<div class="hubOp">${t('Evacuation fine')}: ${t(p.wardNotice)}</div>` : ''}${p.loanNotice ? `<div class="hubOp" style="color:#ff9a8f">${t(p.loanNotice)}</div>` : ''}`;
 }
 
 const statLine = (a, b) => `<div class="statline"><span>${t(a)}</span><span>${b}</span></div>`;
@@ -583,18 +588,19 @@ export function showStation(game, id, note = '') {
   const liftStepped = id === 'elevator' && !!game.liftTab && game.liftTab !== 'route';
   game.hud.tips = {};
   screen().innerHTML = `
-  <div class="station"><div class="modalBox stationBox${next && S.steps.includes(next.id) ? ' guide' : ''}" data-station="${id}">
+  <div class="station" data-ui-mode="${id === 'dispatch' ? 'Read' : 'Operate'}"><div class="modalBox stationBox${next && S.steps.includes(next.id) ? ' guide' : ''}" data-station="${id}">
     <h2><span>${t(S.title)}</span><small>${balances(p)}</small></h2>
     ${note ? `<div class="note">${t(note)}</div>` : ''}
     ${next && S.steps.includes(next.id) ? `<div class="check next">▶ ${t(next.label)}</div>` : ''}
     <div class="stCols">${stationBody(game, id)}</div>
     <div class="row"><button data-act="leave">${t('LEAVE')}${liftStepped ? '' : ' <span class="keyDesktop">· Esc</span>'}</button></div>
-    ${id !== 'quartermaster' ? '' : `<dialog class="saleOffer box" aria-labelledby="offerTitle" aria-describedby="offerItem offerPower offerPrice">
+    ${id !== 'quartermaster' ? '' : `<dialog class="saleOffer box" data-ui-mode="Operate" aria-labelledby="offerTitle" aria-describedby="offerItem offerPower offerPrice">
       <h3 id="offerTitle"></h3><p id="offerItem"></p><p id="offerPower"></p><p id="offerPrice"></p>
       <div class="acts"><button data-act="cancelOffer">${t('CANCEL')}</button><button class="primary" data-act="acceptOffer">${t('CONFIRM SALE')}</button></div></dialog>`}
   </div></div>`;
 
   const panel = find('.stationBox'), offer = find('.saleOffer');
+  if (fresh) playUiMotion(panel, 'panel');
   if (panel) panel.scrollTop = scroll;
   const focus = (selector) => find(selector)?.focus({ preventScroll: true });
   if (fresh && id === 'elevator') focusFirst('.liftNav .primary', '[data-act="deploy"]:not(:disabled)', '[data-act="leave"]');
@@ -605,6 +611,7 @@ export function showStation(game, id, note = '') {
   if (offer) {
     // Escape dismisses the quote without also leaving the station through the game's input handler.
     offer.onkeydown = (e) => e.stopPropagation();
+    offer.onclose = () => { if (!offer.open) cancelUiMotion(offer); };
   }
   const act = (name, uid, id2, i, from) => {
     let res = null;
@@ -648,7 +655,7 @@ export function showStation(game, id, note = '') {
       case 'order': res = orderMed(p, id2, Number(i)); break;
       case 'unequip': res = unequipItem(p, uid); if (res.ok) game.audio.play('item'); break;
       case 'tier': res = setTier(p, Number(id2)); break;
-      case 'mode': res = setDeployMode(p, id2); break;
+      case 'mode': res = chooseChapterMode(p, id2); break;
       case 'leg': res = setItinerary(p, id2, i || null); break;
       case 'accept': res = acceptContract(p, id2); if (res.ok) game.audio.play('item'); break;
       case 'abandon': res = abandonContract(p, id2); break;
@@ -662,6 +669,7 @@ export function showStation(game, id, note = '') {
           find('#offerPrice').textContent = t(quote.sealed ? 'Unappraised price: {cash} Cash' : 'Appraised price: {cash} Cash', quote);
           document.getElementById('tooltip').classList.add('hidden');
           offer.showModal();
+          playUiMotion(offer, 'panel');
           return;
         }
         res = sellItem(p, uid);
@@ -843,14 +851,18 @@ export function showBarracks(game, note = '') {
   let earlier = 0;
   const branches = CLASS_TREES[cid].map((b, i) => {
     const gate = branchGate(cid, i), open = earlier >= gate, skill = CLASSES[cid].skills[i];
-    const head = `<div class="bh"><span class="slot">${icon(skill.behavior)} ${skill.key} · ${t(skill.name)}</span><b>${upper(b.name)}</b>
+    const title = `<span class="slot">${icon(skill.behavior)} ${skill.key} · ${t(skill.name)}</span><b>${upper(b.name)}</b>`;
+    if (!b.enh && !b.passive && !b.pair?.length && !b.tactics?.length) {
+      return `<div class="branch box"><div class="bh">${title}<small>${t('Base kit')}</small></div><p>${t(skill.desc)}</p></div>`;
+    }
+    const head = `<div class="bh">${title}
       <small>${gate ? t(open ? 'Open: {have} of {need} points spent in earlier branches' : 'Opens at {need} points in earlier branches ({have} spent)', { need: gate, have: earlier }) : t('Open from the start')} · ${t('{count} spent here', { count: bs[i] })}</small></div>`;
     earlier += bs[i];
     const card = (id) => nodeCard(cid, draft, id, inputs, B.earned);
-    return `<div class="branch box${open ? '' : ' shut'}">${head}${(b.tactics || []).map((n) => card(n.id)).join('')}${b.enh ? card(b.enh.id) : ''}${b.pair ? `<div class="pair">${card(b.pair[0].id)}<div class="or">${t('or')}</div>${card(b.pair[1].id)}</div>` : ''}${b.passive ? card(b.passive.id) : ''}${!b.enh && !b.pair && !b.tactics ? `<p>${t(skill.desc)}</p>` : ''}</div>`;
+    return `<div class="branch box${open ? '' : ' shut'}">${head}${(b.tactics || []).map((n) => card(n.id)).join('')}${b.enh ? card(b.enh.id) : ''}${b.pair ? `<div class="pair">${card(b.pair[0].id)}<div class="or">${t('or')}</div>${card(b.pair[1].id)}</div>` : ''}${b.passive ? card(b.passive.id) : ''}</div>`;
   }).join('');
   screen().innerHTML = `
-  <div class="hub barracks">
+  <div class="hub barracks" data-ui-mode="Operate">
     <div class="hubHead">
       <h1>${t('BARRACKS')}</h1>
       <span class="res" style="color:${CLASSES[cid].css}">${upper(CLASSES[cid].name)}</span><span class="res">${levelText(L)}</span><span class="sp"></span>
@@ -873,6 +885,7 @@ export function showBarracks(game, note = '') {
   </div>`;
   screen().onchange = null;
   screen().oncontextmenu = null;
+  if (fresh) playUiMotion(screen().firstElementChild, 'panel');
   if (fresh) focusFirst('.tabs .tab.on', '[data-act="back"]');
   else focusFirst(keep, '[data-act="back"]');
   screen().onclick = (e) => {
@@ -974,11 +987,17 @@ function operationResult(o) {
 
 export function showDebrief(game, d) {
   const p = game.profile;
+  const opening = !screen().querySelector?.('[data-act="hub"]');
   const win = d.outcome === 'extracted', tut = d.mode === 'tutorial';
   const title = tut ? 'TRAINING COMPLETE' : win ? 'EXTRACTED' : d.outcome === 'curfew' ? 'CURFEW' : 'KILLED IN ACTION';
   const line = (a, b, col = '') => `<div class="statline"><span>${t(a)}</span><span style="${col ? `color:${col}` : ''}">${b}</span></div>`;
   let body;
-  if (tut) {
+  if (d.mode === 'chapter') {
+    const next = BEATS[chapterStep(p) - 1];
+    const completed = BEATS.slice(0, chapterStep(p) - 1).map(b => `<li>${t(b.title)}</li>`).join('');
+    body = `<p>${t(next ? next.order : 'Spindle Ward is secure.')}</p>${completed ? `<ol>${completed}</ol>` : ''}${win ? line('Cargo kept', d.kept) : ending(d, line)}
+      ${d.assessed ? line('Evacuation fine', t('{assessed} Cash assessed · {collected} collected', d)) : ''}`;
+  } else if (tut) {
     body = `<p style="line-height:1.55;text-align:center">${t('Relay: "Adequate. You carried out 2 Sealed Data Cases and 1 sealed Rare piece. Report to the hub: sell the cases, process the sealed piece, then gear up for Meridian South."')}</p>`;
   } else {
     body = `
@@ -1009,12 +1028,14 @@ export function showDebrief(game, d) {
       <h3>${t('NEXT GOALS')}</h3>
       <ul class="goals">${suggestGoals(p, d).map((g) => `<li>${t(g)}</li>`).join('')}</ul>`;
   }
-  screen().innerHTML = `<div class="debrief"><div class="modalBox">
+  screen().innerHTML = `<div class="debrief" data-ui-mode="Persuade"><div class="modalBox">
     <h1 class="${win ? 'win' : 'lose'}">${t(title)}</h1>
     <div class="sub">${tut ? t('TRAINING ANNEX') : `${t('MERIDIAN SOUTH SECTOR')} · ${t('TIER {tier}', { tier: d.tier })} · ${upper(CLASSES[d.classId].name)}`}</div>
-    ${body}
-    <div class="row"><button class="primary" data-act="hub">${t('RETURN TO HUB')}</button></div>
+    <div class="resultActions"><button class="primary" data-act="hub">${t('RETURN TO HUB')}</button>
+      ${tut ? '' : `<span>${t('Carried value')} <b>${d.value}</b></span><span>${t('Cash change')} <b>${netCash(d) >= 0 ? '+' : ''}${netCash(d)}¤</b></span>`}</div>
+    <details class="resultBrief" data-ui-mode="Read"><summary>${t('Field notes')}</summary>${body}</details>
   </div></div>`;
+  if (opening) playUiMotion(screen().querySelector?.('.modalBox'), 'panel');
   // Focused, so a keyboard or pad can leave; a held key cannot (main.js ignores repeats).
   focusFirst('[data-act="hub"]');
   screen().onclick = (e) => { if (e.target.closest('[data-act="hub"]')) game.openHub(); };

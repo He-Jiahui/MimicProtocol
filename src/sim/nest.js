@@ -10,9 +10,9 @@ const STATIONS = [
 ];
 const HALF = Math.PI / 14, TURN = Math.PI, TAU = 2 * Math.PI;
 export const NEST_BRIEF = 'The brood masks its return current. Take three fittings to the works, or Scan at three Null Spindles for a fix.';
-export function initNest(raid) {
+export function initNest(raid, { chapter = false } = {}) {
   const w = raid.world, gate = w.pois.find((p) => p.type === 'boss');
-  if (raid.mode !== 'raid' || !gate) return null;
+  if (!(raid.mode === 'raid' || (chapter && raid.mode === 'chapter')) || !gate) return null;
   const sites = [], reserved = [...w.pois, ...w.containers, ...raid.jobs.list, ...raid.evts.list, ...raid.ops.marks];
   const spots = w.blocks.flatMap((b) => b.ped).filter((q) => w.zoneAt(q.x, q.z) && w.reach[Math.floor(q.z) * w.size + Math.floor(q.x)] && w.floorAt(q.x, q.z) === 0 && w.circleFree(q.x, q.z, 1.5) && !reserved.some((v) => dist(v.x, v.z, q.x, q.z) < 5));
   for (const [name, item, dx, dz] of STATIONS) {

@@ -31,10 +31,15 @@ test('Escape in the hall: settings, the Barracks tree, a station panel; the dron
   assert.equal(hub({ settings: true, panel: 'lift' }), 'closeSettings');
 });
 
+test('Escape closes title settings and leaves the title alone otherwise', () => {
+  assert.equal(escapeAction({ state: 'title', settings: true }), 'closeSettings');
+  assert.equal(escapeAction({ state: 'title', settings: false }), 'none');
+});
+
 test('the game loop asks escapeAction for every Escape and has no other Escape branch', () => {
   const src = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
   const takes = src.match(/input\.take\('Escape'\)[^\n]*/g);
-  assert.equal(takes.length, 2, 'one in the hall, one in a raid');
+  assert.equal(takes.length, 3, 'one in the hall, one in a raid, one at the title');
   for (const line of takes) assert.match(line, /switch \(escapeAction\(/);
   for (const act of ['closeMap', 'closeBag', 'closeStall', 'resume', 'closeStation', 'barracksTree', 'closeSettings', 'openSettings']) assert.ok(src.includes(`case '${act}'`), act);
 });

@@ -190,11 +190,13 @@ export class Raid {
     this.player.hp = startHealth < 1 ? Math.max(1, Math.floor(this.player.maxHp * startHealth)) : this.player.maxHp;
     for (const slot of ['m2', 's', 'r']) this.player.cdMax[slot] = this.skillBuild.slots[slot].params.cd;
     this.fireSkillEvent('start');
-    if (mode === 'raid') {
+    if (mode === 'raid' || mode === 'chapter') {
       const stock = root.fork('hotel loose finds');
       for (const b of world.buildings || []) for (const pos of b.loose || []) {
         if (world.zoneAt(pos.x, pos.z) === 0) continue;
-        this.dropPickup('gear', pos.x, pos.z, { item: this.fieldGear(pos, { rng: stock }) });
+        const floorKey = `${pos.x},${pos.z}`;
+        const item = this.fieldGear(pos, { rng: stock });
+        if (!script?.ctx?.facts.floor?.includes(floorKey)) this.dropPickup('gear', pos.x, pos.z, { item, floorKey });
       }
     }
     this.computeField();
@@ -291,7 +293,7 @@ export class Raid {
 
   // While the first deployment or a mainline lesson runs, Command holds the district's other
   // traffic: field jobs, the lair's fittings, the passage guard, the Clerk and burst calls.
-  get quiet() { return !!this.approach || !!this.mainline?.gating; }
+  get quiet() { return this.mode === 'chapter' || !!this.approach || !!this.mainline?.gating; }
   clearanceBrief() {
     const d = this.world.dispatch;
     if (d && !this.extractUnlocked) this.relay(message('Relay: For extraction clearance, hack the marked terminal in {ref} or finish a field contract.', { ref: this.world.refAt(d.x, d.z) }), 'clearance');
@@ -312,7 +314,7 @@ export class Raid {
   // A mainline lesson keeps the radio to its own lines (and the opening scan lesson); what is
   // muted is dropped, not queued, so nothing bursts out at the handoff.
   radioMuted(key) {
-    return this.mode === 'range' || (this.approach && key !== 'terminal') || (this.mainline?.gating && key !== 'mainline' && key !== 'lesson');
+    return (this.mode === 'chapter' && key !== 'chapter') || this.mode === 'range' || (this.approach && key !== 'terminal') || (this.mainline?.gating && key !== 'mainline' && key !== 'lesson');
   }
   toast(text, col = '#cfe', icon = '') { this.emit({ t: 'toast', text, col, icon }); }
   sfx(name, x, z) { this.emit({ t: 'sfx', name, x, z }); }
@@ -989,7 +991,8 @@ export class Raid {
     const guard = o.dot ? 0 : this.frontGuard(e, amount, o);
     amount *= (1 - guard) * (e.broodLink && !e.broodLink.dead ? 0.75 : 1);
     // Armored: the plate takes half of a hit, never more than it has left; it regrows after 8 s.
-    if (e.plate > 0) {
+    const plated = e.plate > 0;
+    if (plated) {
       const ab = Math.min(e.plate, amount * 0.5);
       e.plate -= ab; amount -= ab;
       if (e.plate <= 0) { e.plate = 0; e.plateT = 8; this.emit({ t: 'ring', x: e.x, z: e.z, r: 2.5, col: AFFIXES.armored.color, k: 3 }); this.sfx('break', e.x, e.z); }
@@ -1020,6 +1023,9 @@ export class Raid {
       if (e.elite && e.elite.includes('phasing') && ++e.phaseHits >= 3 && e.hp > 0) this.phaseBlink(e);
     }
     if (e.hp <= 0) this.killEnemy(e);
+    // A quiet operator receipt, only for confirmed contact. Guard, plate break and death
+    // have their own sounds; bodies that still look human took the separate path above.
+    if (o.aimed && amount > 0 && this.isTarget(e) && !guard && !(plated && !e.plate)) this.sfx('contact');
     return amount;
   }
 
@@ -1243,6 +1249,7 @@ export class Raid {
     if (base.flier) this.launch(e, o);
     if (o.elite) this.makeElite(e, o.elite);
     if (this.mode === PROLOGUE_MODE) prologueEnemy(e);
+    if (this.mode === 'chapter') e.noDrop = true;
     if (e.group && this.groups[e.group]) this.groups[e.group].alive++;
     this.enemies.push(e);
     return e;
@@ -1566,7 +1573,7 @@ export class Raid {
     if (this.fieldT <= 0) { this.fieldT = 0.2; this.computeField(); }
     if (this.mode === 'raid' && !this.quiet) this.updatePassage();
     this.updateEnemies(dt);
-    if ((this.hintT = (this.hintT ?? 1) - dt) <= 0) { this.hintT = 1; scanHint(this); }
+    if (this.mode !== 'chapter' && (this.hintT = (this.hintT ?? 1) - dt) <= 0) { this.hintT = 1; scanHint(this); }
     updateDoors(this, dt);
     this.updateProjectiles(dt);
     if (this.wing || this.bombs?.length) tickFlight(this);
@@ -1606,6 +1613,12 @@ export class Raid {
   }
 
   updateClock(dt) {
+    if (this.chapter) {
+      const night = [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.62, 0.72, 0.8, 0.8][this.chapter.ctx.step - 1];
+      this.nl += clamp(night - this.nl, -dt / 60, dt / 60);
+      this.clock = CLOCK_START + this.nl * CLOCK_HOURS;
+      return;
+    }
     if (this.mode !== 'raid') return;
     this.raidTime += dt * this.clockScale;
     this.nl = clamp(this.raidTime / RAID_SECONDS, 0, 1);
@@ -1812,13 +1825,14 @@ export class Raid {
     if (this.script?.onScan?.(this)) return true;
     if (p.cd.scan > 0) {
       // A spindle bearing is its own use of Scan and does not wait on the pulse.
-      startSweep(this);
+      if (!this.chapter) startSweep(this);
       return false;
     }
     const tracer = this.asp.has('tracer');   // a longer trace, a slower next scan (doc 63)
     p.cd.scan = p.cdMax.scan = SCAN_COOLDOWN + (tracer ? 2 : 0);
     this.scanFx = { x: p.x, z: p.z, t: 0 };
     this.sfx('scan');
+    if (this.chapter) { this.chapter.scan(); this.lastPulse = this.time; if (this.boss) { this.boss.scanned = true; scanWebs(this); } return true; }
     ordersOnScan(this);
     const keysLocated = locateKeysOnScan(this);
     startSweep(this); scanWebs(this);
@@ -2702,6 +2716,7 @@ export class Raid {
     const node = keep(orderInteract(this));
     if (node && node.dist - 0.6 < bd) { bd = Math.max(0, node.dist - 0.6); best = node; }
     for (const bi of near) for (const poi of w.blocks[bi].pois) {
+      if (this.chapter && poi.type !== 'lift' && poi.type !== 'extract') continue;
       if (this.approach && (poi.id !== this.approach.terminal.id || this.approach.step !== 'terminal')) continue;
       const st = this.poi[poi.id];
       const target = gatePoint(this, poi), d = dist(target.x, target.z, p.x, p.z);
@@ -2729,6 +2744,7 @@ export class Raid {
           label = this.boss?.active ? 'Passage sealed during the fight' : ok ? message('Cross to {district} (one way, +{s} s pressure)', { district: message(DISTRICTS[w.nextDistrict].name), s: CROSSING_SECONDS }) : 'Passage occupied: eliminate the guard.';
           need = 1.4; break;
         case 'extract': {
+          if (this.chapter) { label = 'Return to stronghold'; need = EXTRACT_TIME; ok = !this.boss?.active; break; }
           // A marked exit is a destination, not permission to leave (doc 34): each states its condition.
           const ex = exitInfo(this, poi);
           if (!ex.open) {
@@ -2745,6 +2761,7 @@ export class Raid {
           if (this.stacks[poi.tower].closedGate !== poi.storey || !w.hasLos(p.x, p.z, poi.x, poi.z)) continue;
           label = 'Locked: eliminate the guard.'; ok = false; break;
         case 'lift':
+          if (this.chapter && poi.express && poi.up && this.world.towers[poi.tower]?.name === 'Bobbin Court' && this.chapter.ctx.facts.supply !== 'well') continue;
           if (poi.returnLift && !returnLiftAvailable(this, poi)) continue;
           if (!w.hasLos(p.x, p.z, poi.x, poi.z)) continue;
           label = poi.express || poi.returnLift ? liftLabel(poi) : poi.dest ? message('Ride lift to +{m} m', { m: poi.dest }) : poi.up ? 'Ride lift to gallery' : 'Ride lift to lobby'; need = 0.9; break;
@@ -2897,7 +2914,11 @@ export class Raid {
     const taken = new Set(only ? (this.addInv(only, at) ? [only] : []) : this.storePlan(this.takePlan(items)).map(e => e.item));
     if (!taken.size) return 0;
     for (let i = items.length - 1; i >= 0; i--) if (taken.has(items[i])) items.splice(i, 1);
-    if (pickup && !items.length) this.removePickup(pickup);
+    if (pickup && !items.length) { this.removePickup(pickup); if (pickup.floorKey) this.chapter?.rememberFloor(pickup.floorKey); }
+    if (this.chapter && !pickup) {
+      const id = this.cont.findIndex(c => c.items === items);
+      if (id >= 0) this.chapter.rememberContainer(id, items);
+    }
     this.sfx('pickup');
     const left = items.filter((i) => i.kind !== 'pack').length;
     if (left && !only) this.toast(message('No room for {count} more: left here', { count: left }), '#ffb86a', 'warning');
@@ -3046,7 +3067,7 @@ export class Raid {
         this.playerHit(it.st, this.skillBuild.slots.m1.params.damage, 'melee', { source: 'Melee strike', aimed: true });
         this.emit({ t: 'slash', x: p.x, z: p.z, angle: p.face, r: 1.6, half: 0.4, col: [1, 0.8, 0.3] });
         this.sfx('thump', p.x, p.z); break;
-      case 'container': this.openContainer(it.c, it.st); break;
+      case 'container': this.openContainer(it.c, it.st); this.chapter?.rememberContainer(it.c.id, it.st.items); break;
       case 'deployReel':
         p.reels--; p.air.reeled = true; this.sfx('deploy'); this.toast('Spindle Reel braking', '#9fe8ff', 'complete'); break;
       case 'take': this.take(it.items, it.pickup); break;
@@ -3099,7 +3120,7 @@ export class Raid {
       }
       case 'passage': this.crossPassage(); break;
       case 'extract':
-        if (exitInfo(this, it.poi).open && !this.boss?.active && !this.script?.blockExtract) { this.jobs.exit = it.poi.name; this.finish('extracted'); }
+        if ((this.chapter || exitInfo(this, it.poi).open) && !this.boss?.active && !this.script?.blockExtract) { this.jobs.exit = it.poi.name; this.finish('extracted'); }
         break;
       case 'job': completeJobInteract(this, it); break;
       case 'comm': completeCommStep(this, it); break;
@@ -3248,7 +3269,7 @@ export class Raid {
     const value = this.carryValue();
     const extracted = outcome === 'extracted';
     // Extraction Bonus = V x (0.05 x Zmax + 0.25 x NL at exit) (doc 19, section 4).
-    const bonus = extracted ? Math.round(value * (0.05 * this.zmax + 0.25 * this.nl)) : 0;
+    const bonus = extracted && !this.chapter ? Math.round(value * (0.05 * this.zmax + 0.25 * this.nl)) : 0;
     const payMul = (1 + 0.1 * this.zmax) * (1 + 0.15 * (this.tier - 1)) * (1 + this.gear.credits / 100);
     let contractPay = 0;
     if (extracted) for (const c of this.contracts) if (c.have >= c.need) contractPay += Math.round(100 * payMul);
@@ -3267,7 +3288,7 @@ export class Raid {
       samples: extracted ? this.samples : 0, cores: extracted ? this.cores : 0, bossKilled: extracted && this.bossKilled,
       kills: this.kills, elites: this.elites, civKills: this.civKills, accessories: p.itemCount, unions:p.links.length, level: p.level,
       // Class experience is earned on any ending, a boss killed before dying included (doc 64, Package 7).
-      classXp: raidXp({ level: p.level, kills: this.kills, elites: this.elites, boss: this.bossKilled, extracted, jobs: this.jobs.xp }),
+      classXp: this.chapter ? null : raidXp({ level: p.level, kills: this.kills, elites: this.elites, boss: this.bossKilled, extracted, jobs: this.jobs.xp }),
       signature: this.signatureDropped, payoffs: { ...this.payoffs }, exit: extracted ? this.jobs.exit : null, jobs: this.priorJobs.concat(this.jobs.list.filter((j) => j.state === 'done' || j.state === 'failed').map((j) => ({ name: j.name, stars: j.stars, failed: j.state === 'failed' }))),
       zmax: this.zmax, nl: this.nl, clock: this.clock, seconds: this.time, searched: this.searched,
       contracts: this.contracts.map((c) => ({ label: c.label, done: c.have >= c.need })),
