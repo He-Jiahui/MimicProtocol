@@ -1,0 +1,12 @@
+# First aid: an empty pocket has two histories
+
+**Failure tag:** treatment before the radio order × pocket, task card and wound × mandatory prologue gate. Copy this when a later objective teaches something the player can already do. Start at P-T2 on the same wounded Rifleman, with the same case and signal. Activate the signal only after preparing each history. Keep pre-mission use available.
+
+| Before P-T3 | Expected card and action | Later consumer |
+| --- | --- | --- |
+| Apply the case kit; pocket now empty. Repeat with a different pocket kit, leaving the case UID present. | No second use order or replacement. Allow an application already underway to finish; credit it once. | P-S1 opens the boulder once and P-T4 starts without a second dose. Waiting at full health cannot strand a treated operator. |
+| Remove the kit without applying it (negative control). | At entry, ready exactly one kit and show the normal input. Eight seconds without input must leave First aid unfinished. | The actual application, followed by its completion, can open the way to combat. Absence of cargo alone cannot do this. |
+| An untreated operator has a packed spare. | Normalize pockets before issuing anything. The original kit should be ready; the number of copies of its UID remains one. | One application leaves zero kits. Normal `bagMove` already reconciles the pockets; an unsynchronized fixture tests the entry boundary independently. |
+| Save as P-T3 begins during treatment and reload. | This prologue saves task starts. The restarted task reconstructs the wound and one usable kit; it does not resume a partially elapsed application timer. | Both the live and restarted histories reach combat, neither with a second kit to spend. |
+
+On the launch revision, early use of the case kit could advance unattended **with an impossible prompt**. Another kit could actually treat the player without removing the case UID, leaving the full-health player unable to satisfy the objective. Inventory loss alone could also advance the injured operator. Counting items could distinguish none of these reliably. The repaired producer is the actual application timer; the later reader is the First aid gate. The HUD and queued self-aid line check the same receipt. `test/prologue-script.test.js` (`First aid`) exercises the four histories, including both kit identities. This is an executed mechanism, not a claim about first-time comprehension.

@@ -16,7 +16,7 @@ Use these rows as the authoring contract. The forecast belongs in the objective 
 
 | Step / verb | Intent | Foreseeable consequence | Where to look for the landing |
 | --- | --- | --- | --- |
-| T4 verify / direct | Reach ten genuine residents without giving a Mimic their route. | Verification trades approach time for confidence; a wrong dispatch should warn and cost the operator, not count a rescue. | The tenth real direction releases the supply task. Compare safe and mistaken histories at the same rescue count; inspect penalty persistence separately. |
+| T4 verify / direct | Reach ten genuine residents without giving a Mimic their route. | Verification trades time for confidence. A wrong dispatch costs 30 Cash; the tenth genuine dispatch releases the crate and starts the intercept clock. | The tenth real direction releases the supply task. Compare safe and mistaken histories at the same rescue count; inspect penalty persistence separately. |
 | T5 intercept | Reach the supply before the enemy intercepts it. | The earlier carrier tells you which lane to use and the deadline makes a detour costly. | Match the marked location to the lane; an expired attempt cannot certify a claim. A real claim shifts the assignment to the helo's roof. |
 | T6 climb / clear | Make Bobbin Court's landing site usable. | The ground entrance is an approach; finishing the fight at the top should free the landing site. | Moving to the roof without killing its defenders cannot clear it. After clearance the investigation has a street nest to pursue, with no extraction. |
 
