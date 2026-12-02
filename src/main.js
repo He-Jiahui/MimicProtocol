@@ -492,12 +492,9 @@ const game = {
     if (this.raid.script && this.raid.script.note) this.raid.script.note('camera');
   },
 
-  // A frame in the Command Hub: walk, look, talk. Nothing is fired and nothing is timed; a
-  // station panel or the settings sheet holds the hall still while it is open.
-  tickHub(dt, aspect) {
-    const raid = this.raid, scene = this.scene, input = this.input, r = this.renderer;
-    const settings = !$('pause').classList.contains('hidden');
-    if (input.take('Escape')) switch (escapeAction({ state: 'hub', settings, panel: this.hubPanel, view: this.hubView, liftTab: this.liftTab })) {
+  menuBack() {
+    const input = this.input, settings = !$('pause').classList.contains('hidden');
+    if (input.take('Escape')) switch (escapeAction({ state: this.state, settings, panel: this.hubPanel, view: this.hubView, liftTab: this.liftTab })) {
       case 'closeSettings': this.closeSettings(); break;
       case 'liftBack': this.liftStepBack(); break;
       case 'barracksTree': showStation(this, 'barracks'); break;
@@ -505,6 +502,12 @@ const game = {
       case 'openSettings': this.openSettings(); break;
       default: break;   // the drone lift must be answered
     }
+  },
+  // A frame in the Command Hub: walk, look, talk. Nothing is fired and nothing is timed; a
+  // station panel or the settings sheet holds the hall still while it is open.
+  tickHub(dt, aspect) {
+    const raid = this.raid, scene = this.scene, input = this.input, r = this.renderer;
+    const settings = !$('pause').classList.contains('hidden');
     const frozen = !!this.hubPanel || settings;
     if (!frozen && input.take('KeyV')) this.toggleCamera();
     if (frozen) input.touch.reset();
@@ -596,7 +599,7 @@ const game = {
     }
     if (!isPlayState(this.state)) this.prologueSound.frame(null);   // off play: the prologue's beds go quiet
 
-    if (this.state === 'title' && this.settingsOnly && input.take('Escape')) this.closeSettings();
+    if (this.state === 'title' || this.state === 'hub') this.menuBack();
     if (this.state === 'hub' && this.raid) this.tickHub(dt, aspect);
     else if (isPlayState(this.state)) {
       const raid = this.raid;
