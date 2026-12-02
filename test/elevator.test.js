@@ -12,7 +12,7 @@ import { Rng } from '../src/core/rng.js';
 
 const el = { innerHTML: '', classList: { add() {}, remove() {}, toggle() {} } };
 globalThis.document ??= { getElementById: () => el, querySelectorAll: () => [] };
-const { showStation } = await import('../src/ui/hub.js');
+const { showStation, showDebrief } = await import('../src/ui/hub.js');
 const { liftGaps, LIFT_TABS } = await import('../src/ui/elevator.js');
 const { districtLayout, districtSvg } = await import('../src/ui/district-map.js');
 const text = () => el.innerHTML.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
@@ -104,7 +104,8 @@ test('Deployment Lift: each loadout step lists only its own warehouse items and 
   click('buydrone', { id: 'hauler' }); assert.equal(shelfUids().length, 2, 'a quick buy lands in the same warehouse');
   click('liftSub', { id: 'nowhere' }); assert.equal(game.liftSub, 'drone');
   // A fitted pack sits on the bag bar, off the shelf; the step shows its size and the pockets by quality.
-  click('liftSub', { id: 'pack' }); click('liftTab', { id: 'route' }); click('tier', { id: '2' }); click('liftTab', { id: 'loadout', i: 'pack' });
+  p.tutorial.districtBriefed = true;
+  click('liftSub', { id: 'pack' }); click('liftTab', { id: 'route' }); click('mode', { id: 'explore' }); click('tier', { id: '2' }); click('liftTab', { id: 'loadout', i: 'pack' });
   click('equip', { uid: pk.uid }); assert.equal(p.bags[0], pk); assert.ok(!shelfUids().includes(pk.uid));
   click('order', { id: 'trauma', i: '1' });
   assert.match(text(), /Patrol Pack · 144 cells/); assert.match(text(), /MEDKIT POCKETS 3\/8/);
@@ -220,4 +221,57 @@ test('Threat Console keeps interrupted departures and replaces only a matching d
   assert.deepEqual(back.history.map(h => [h.n, h.deployId, h.at, h.outcome]), [[1, 'lost', 1000, 'unreported'], [2, 'home', 2000, 'extracted']]);
   assert.deepEqual(back.history[1].route, departure.route);
   assert.equal(back.stats.raids, 1, 'an interrupted raid grants no settlement');
+});
+
+test('the lift reads the committed ward carrier on return and stops advertising a completed investigation', () => {
+  const { p, game } = setup();
+  p.tierUnlocked = p.tier = 3;
+  for (const [lane, name, approach] of [['well', 'Pilot Well', /direct ride/], ['arcade', 'Vane Arcade', /stair doors/]]) {
+    p.chapter = { mode: 'mainline', step: 2, facts: { carrier: lane, beacons: ['carrier'] } };
+    for (const tab of ['route', 'missions', 'summary']) {
+      game.liftTab = tab; showStation(game, 'elevator');
+      assert.match(text(), new RegExp(`${name} carrier is fixed`), tab);
+      if (tab === 'route') {
+        assert.match(text(), /TIER I\b/); assert.doesNotMatch(text(), /rare x|TIER III/);
+        click('tier', { id: '1' }); assert.equal(p.tier, 3, 'the ward does not overwrite the exploration tier');
+      }
+      assert.doesNotMatch(text(), /Choose the supply carrier|Old Town|Threefold Return|Ledger Crossing/);
+      assert.ok(!acts().some(a => ['accept', 'abandon', 'leg', 'tier'].includes(a)));
+    }
+    p.chapter.step = 5; game.liftTab = 'missions'; showStation(game, 'elevator');
+    assert.match(text(), new RegExp(name)); assert.match(text(), /intercept/);
+    p.chapter.step = 6; p.chapter.facts.supply = lane; showStation(game, 'elevator');
+    assert.match(text(), approach);
+  }
+  p.chapter.step = 10; p.chapter.facts.matron = true;
+  game.liftTab = 'summary'; showStation(game, 'elevator');
+  assert.match(text(), /Chapter 1 complete/); assert.match(text(), /Spindle Ward is secure/);
+  assert.doesNotMatch(text(), /investigation waits/);
+  assert.match(el.innerHTML, /data-act="mode" data-id="mainline"[^>]*disabled/);
+});
+
+test('the lift and debrief distinguish a missed crate from a replacement ready to claim', async () => {
+  const { makeChapter } = await import('../src/sim/chapter.js');
+  const { recordChapter, CHAPTER_WARD, CHAPTER_SEED } = await import('../src/sim/chapter-track.js');
+  const { generateDistrict } = await import('../src/sim/world.js');
+  const { p, game } = setup();
+  recordChapter(p, 5, { carrier: 'arcade' });
+  const world = generateDistrict(CHAPTER_SEED, 0, CHAPTER_WARD);
+  const deploy = () => new Raid({ world, mode: 'chapter', script: makeChapter(p, (s, facts) => recordChapter(p, s, facts)) });
+  const surfaces = () => {
+    const out = ['route', 'missions', 'summary'].map(tab => { game.liftTab = tab; showStation(game, 'elevator'); return text(); });
+    showDebrief(game, { mode: 'chapter', outcome: 'extracted', classId: p.classId, kept: 0, tier: 1 });
+    return [...out, text()];
+  };
+  const r = deploy();
+  r.script.update(r, r.chapter.ctx.facts.dropWindow.remaining + 0.1); r.script.update(r, 5);
+  assert.equal(p.chapter.facts.dropWindow.retry, 15); assert.equal(r.chapter.frame.offers.length, 0);
+  for (const s of surfaces()) {
+    assert.match(s, /Vane Arcade/); assert.match(s, /intercepted.*replacement/i); assert.match(s, /return.*ward/i);
+    assert.doesNotMatch(s, /Claim the handset|in 15 s/);
+  }
+  assert.equal(p.chapter.facts.dropWindow.retry, 15);
+  const resumed = deploy(); resumed.script.update(resumed, 15); resumed.script.update(resumed, 0);
+  assert.equal(resumed.chapter.frame.offers.length, 1); assert.equal(p.chapter.facts.dropWindow.retry, 0);
+  for (const s of surfaces()) { assert.match(s, /Vane Arcade/); assert.match(s, /Claim the handset/); assert.doesNotMatch(s, /crate was intercepted/i); }
 });

@@ -4,7 +4,7 @@ import { generateDistrict } from '../src/sim/world.js';
 import { Raid, stepRaid } from '../src/sim/raid.js';
 import { makeChapter } from '../src/sim/chapter.js';
 import { CHAPTER_WARD, CHAPTER_SEED } from '../src/sim/chapter-track.js';
-import { rideLift, returnLiftAvailable } from '../src/sim/stacks.js';
+import { jumpStorey, rideLift, returnLiftAvailable } from '../src/sim/stacks.js';
 import { updateBoss } from '../src/sim/boss.js';
 import { ENEMIES } from '../src/sim/data.js';
 import { t } from '../src/i18n/index.js';
@@ -104,4 +104,60 @@ test('retreat from the unfinished Matron is retryable; only her death releases t
   r.damageEnemy(B.e, B.e.maxHp * 2); tick(r); assert.ok(B.e.killed); assert.equal(script.ctx.step,10);
   assert.equal(saved.at(-1).step,10); assert.equal(r.bossArena.sealed,false); assert.equal(r.bossKilled,false); assert.deepEqual(money(r),before);
   assert.match(t(script.frame.line), /quiet/i); assert.equal(r.over,false);
+});
+
+for (const source of ['timer', 'projectile', 'area']) {
+  test(`a lethal ${source} hit commits the quiet close before the next pending attack`, () => {
+    const { r, script, saved } = run(9, { pad: true, breach: true, bearings: [0, 1, 2] });
+    at(r, r.nest.gate);
+    const b = r.boss, victim = r.player, before = money(r), hp = victim.hp;
+    b.e.invuln = false;
+    const strike = () => r.damageEnemy(b.e, b.e.hp * 2);
+    const burst = () => r.damagePlayer(1e6, victim.x, victim.z, { source: 'Pending burst' });
+    // Each collection dispatches newest first. Make the hit land in the same frame
+    // as another already-due hostile attack, during iteration of the same collection.
+    if (source === 'timer') { r.after(0, burst); r.after(0, strike); }
+    if (source === 'projectile') {
+      const lob = (q, hit) => r.lob(q.x, q.z, q.x, q.z, 1/120, [1, 0, 0], hit);
+      lob(victim, burst); r.projectiles.at(-1).owner = 'enemy'; lob(b.e, strike);
+    }
+    if (source === 'area') {
+      r.addArea({ owner: 'enemy', kind: 'pool', x: victim.x, z: victim.z, r: 3, life: 2, dps: 1e6 });
+      r.addArea({ kind: 'cloud', x: b.e.x, z: b.e.z, r: 3, life: 2, onTick: e => { if (e === b.e) strike(); } });
+    }
+    tick(r);
+    assert.equal(saved.at(-1)?.step, 10, 'the lethal hit persists before the raid can end');
+    assert.equal(r.over, false); assert.equal(victim.hp, hp);
+    assert.equal(b.active, false); assert.equal(r.bossArena.sealed, false);
+    assert.deepEqual(money(r), before);
+    assert.match(t(script.frame.line), /quiet/i);
+    assert.equal(saved.filter(s => s.facts.matron).length, 1);
+  });
+}
+
+test('revisiting a parked floor after the Matron cannot restart an earlier fight', () => {
+  const { r } = run(9, { pad: true, breach: true, bearings: [0, 1, 2] });
+  const tower = r.world.towers.find(t => t.name === 'Bobbin Court');
+  at(r, tower.layers[0].anchor); assert.ok(jumpStorey(r, 2));
+  const { x, z } = r.player;
+  const pursuer = r.spawnEnemy('walker', x, z), resident = r.spawnEnemy('mite', x, z, { state: 'civ', isMimic: false });
+  const pool = r.addArea({ owner: 'enemy', kind: 'pool', x, z, r: 2, life: 8, dps: 100 });
+  assert.ok(jumpStorey(r, 0)); assert.ok(!r.enemies.includes(pursuer));
+  at(r, r.nest.gate); r.killEnemy(r.boss.e);
+  at(r, tower.layers[0].anchor); assert.ok(jumpStorey(r, 2));
+  assert.ok(r.enemies.includes(resident));
+  assert.ok(!r.enemies.some(e => !e.dead && e.isMimic)); assert.ok(!r.areas.includes(pool));
+});
+
+test('a completed ward rebuilt from its receipts retains the spent nest and breached shell without replaying the victory', () => {
+  const nest = ward.pois.find(o => o.type === 'nest');
+  const { r, script, saved } = run(10, { carrier: 'arcade', supply: 'arcade', pad: true, nest: nest.id,
+    bearings: [0, 1, 2], breach: true, matron: true });
+  assert.equal(r.poi[nest.id].used, true);
+  assert.equal(r.nest?.opened, 'chapter');
+  assert.equal(r.world.isFree(r.world.boss.gate.x, r.world.boss.gate.z), true);
+  at(r, r.nest.gate); tick(r);
+  assert.equal(r.boss, null); assert.equal(saved.length, 0);
+  assert.equal(r.events.filter(e => e.t === 'banner' && e.title === 'MATRON DOWN').length, 0);
+  assert.match(t(script.frame.line), /quiet/i);
 });

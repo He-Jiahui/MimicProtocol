@@ -28,7 +28,8 @@ import {
   resolveLift, salePrice, repairItem,
   hubChecklist, hubReady, hubTutorialActive, syncHubTutorial, setTree, trainingState, trainPoint, resetTraining, deployment, prologueFinished,
 } from '../sim/profile.js';
-import { BEATS, chapterStep, chooseChapterMode } from '../sim/chapter-track.js';
+import { wardBrief } from './chapter-card.js';
+import { BEATS, chapterMode, chapterStep, chooseChapterMode } from '../sim/chapter-track.js';
 import { mainlineDebrief } from '../sim/mainline-track.js';
 import {
   classLevel, operatorLevel, TREE_NODES, treeLastLevel, treeTake, treeRefund, treeSpent, branchSpent, treeBudget,
@@ -461,7 +462,7 @@ export function hubBar(game) {
   return `<div class="frameTitle">${t('COMMAND HUB')}</div><div class="hubRes">${balances(p)}</div>
     <div class="hubWho">${t('Operator Lv {level}', operatorLevel(p))} · ${upper(CLASSES[p.classId].name)} · ${t('Tier {tier}', { tier: p.tier })} · ${t('Gear Rating')} ${totalRating(p)}</div>
     <div class="hubNext">${next ? `▶ ${t(next.label)}` : t(hubReady(p) ? 'Ready. The Deployment Lift is in the north wall.' : 'Speak to Relay.')}</div>
-    ${next ? '' : `<div class="hubOp">${pinnedLine(p)}</div>`}${p.wardNotice ? `<div class="hubOp">${t('Evacuation fine')}: ${t(p.wardNotice)}</div>` : ''}${p.loanNotice ? `<div class="hubOp" style="color:#ff9a8f">${t(p.loanNotice)}</div>` : ''}`;
+    ${!next && chapterMode(p) === 'explore' ? `<div class="hubOp">${pinnedLine(p)}</div>` : ''}${p.wardNotice ? `<div class="hubOp">${t('Evacuation fine')}: ${t(p.wardNotice)}</div>` : ''}${p.loanNotice ? `<div class="hubOp" style="color:#ff9a8f">${t(p.loanNotice)}</div>` : ''}`;
 }
 
 const statLine = (a, b) => `<div class="statline"><span>${t(a)}</span><span>${b}</span></div>`;
@@ -667,7 +668,9 @@ export function showStation(game, id, note = '') {
         res = buyItem(p, { buypack: 'pack', buymed: 'med', buydrone: 'drone' }[name], id2); if (res.ok) game.audio.play('coin'); break;
       case 'order': res = orderMed(p, id2, Number(i)); break;
       case 'unequip': res = unequipItem(p, uid); if (res.ok) game.audio.play('item'); break;
-      case 'tier': res = setTier(p, Number(id2)); break;
+      case 'tier':
+        if (chapterMode(p) === 'mainline' && (hubReady(p) || id2 !== '1')) return;
+        res = setTier(p, Number(id2)); break;
       case 'mode': res = chooseChapterMode(p, id2); break;
       case 'leg': res = setItinerary(p, id2, i || null); break;
       case 'accept': res = acceptContract(p, id2); if (res.ok) game.audio.play('item'); break;
@@ -1008,7 +1011,7 @@ export function showDebrief(game, d) {
   if (d.mode === 'chapter') {
     const next = BEATS[chapterStep(p) - 1];
     const completed = BEATS.slice(0, chapterStep(p) - 1).map(b => `<li>${t(b.title)}</li>`).join('');
-    body = `<p>${t(next ? next.order : 'Spindle Ward is secure.')}</p>${completed ? `<ol>${completed}</ol>` : ''}${win ? line('Cargo kept', d.kept) : ending(d, line)}
+    body = `<p>${wardBrief(p)}</p>${completed ? `<ol>${completed}</ol>` : ''}${win ? line('Cargo kept', d.kept) : ending(d, line)}
       ${d.assessed ? line('Evacuation fine', t('{assessed} Cash assessed · {collected} collected', d)) : ''}`;
   } else if (tut) {
     body = `<p style="line-height:1.55;text-align:center">${t('Relay: "Adequate. You carried out 2 Sealed Data Cases and 1 sealed Rare piece. Report to the hub: sell the cases, process the sealed piece, then gear up for Meridian South."')}</p>`;

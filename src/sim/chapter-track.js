@@ -9,7 +9,7 @@ export const SEGMENTS = [
     ['Test the returns', 'scan', 'Trace five disguised Mimics. If the scanner can tell people apart, we can get residents out safely.', 5],
   ] },
   { name: 'Can the squad hold a landing?', beats: [
-    ['Give directions', 'direct', 'Send ten residents to Shelter in person. Scan if unsure: giving a Mimic the route costs 30 Cash.', 4],
+    ['Give directions', 'direct', 'Send ten residents to Shelter. Scan first: a wrong direction costs 30 Cash. The tenth resident releases the crate and starts the intercept clock.', 4],
     ['Beat the intercept', 'race', 'Claim the handset spares before the intercept. With them the stronghold can talk a helicopter down.', 7],
     ['Clear the roof', 'defend', 'Climb Bobbin Court and clear the landing pad. The flight crew can spot the source from above.', 8],
   ] },
@@ -20,6 +20,10 @@ export const SEGMENTS = [
   ] },
 ];
 export const BEATS = SEGMENTS.flatMap(({ name, beats }) => beats.map(([title, verb, order, pressure]) => ({ title, verb, order, pressure, segment: name })));
+export function chapterRoofOrder(supply) {
+  return supply === 'well' ? 'Pilot Well handset online. Use the floor 20 plate in the street lobby for a direct ride to the landing pad.'
+    : 'Vane Arcade manifest: use the green stair doors. Clear the twentieth-floor pad for the helicopter.';
+}
 export const RETURN = 'Return to stronghold';
 export const CLOSE = 'The ward is quiet. Return to the stronghold when you are ready.';
 export function chapterStep(p) {
