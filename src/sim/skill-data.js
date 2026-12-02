@@ -38,12 +38,10 @@ export const SKILL_KITS = {
   // Field trial values: distances, timings and yields are starting guesses.
   seamwright: [
     // knock is extra shove along the thrust, on top of the ordinary impact push.
-    slot('M1', 'seamThrust', 'Seam Thrust', 'Thrust the driver into the bodies ahead and shove them back. A thrust that lands on a hostile adds a combo point; three load a trap charge.',
+    slot('M1', 'seamThrust', 'Seam Thrust', 'Aim at a hostile to dash toward it before thrusting. Otherwise thrust in place. The driver shoves bodies ahead of you. A thrust that lands on a hostile adds a combo point; three load a trap charge.',
       { interval: 0.36, range: 3.4, halfArc: 1.0, damage: 20, knock: 5, noise: 8, combo: 1 }),
-    // A trap is armed after delay, fires once on the hostiles inside, holds for linger, then
-    // breaks into wreckage; one never fired breaks after life. Every pair within linkRange shares a live line.
-    slot('M2', 'fuseTack', 'Fuse Tack', 'Spend a charge to tack a trap at the cursor. After 0.8 s it fires on the hostiles inside: damage, 1.2 s of paralysis and a slow. It holds 12 s after firing, or 30 s unfired. Up to 12 traps share live lines with every trap within 20 m. Your traps leave wreckage.',
-      { cd: 2, range: 7, radius: 2.6, delay: 0.8, damage: 40, stun: 1.2, slow: 2, linger: 12, life: 30, maxTraps: 12,
+    slot('M2', 'fuseTack', 'Fuse Tack', 'Spend a charge to tack a trap at the cursor. It arms after 0.8 s. A hostile within 5.2 m triggers a blast that shoves, slows for 2 s and paralyzes for 1.2 s. Blasts repeat every 2 s. The trap breaks 12 s after triggering, or after 30 s if never triggered. Up to 12 traps send damaging magnetic sparks toward other traps within 20 m. Your traps leave wreckage.',
+      { cd: 2, range: 7, radius: 5.2, delay: 0.8, blastInterval: 2, damage: 40, stun: 1.2, slow: 2, linger: 12, life: 30, maxTraps: 12,
         linkDamage: 14, linkCd: 0.6, linkRange: 20, linkWidth: 0.2, wreckLife: 20, pickup: 1.1, quickDelay: 0.3, quickLinger: 6 }),
     slot('S', 'slipStep', 'Slip Step', 'Dash 4 m in your movement direction.',
       { cd: 4, distance: 4, duration: 0.2, iframes: 0.23 }),
@@ -54,12 +52,12 @@ export const SKILL_KITS = {
   surveyor: [
     slot('M1', 'tracerIndex', 'Tracer Index', 'Fire a seeking survey dart that steers onto the hostile nearest your cursor. A hit marks it; you hold one mark, and a new mark clears the old one.',
       { interval: 0.48, range: 29, speed: 64, damage: 21, lock: 4, turn: 6, marks: 1 }),
-    slot('M2', 'offsetBreak', 'Offset Break', 'Detonate each mark after 0.5 s. The 10 m blast damages, stuns and slows hostiles. Gain one death mark per explosion, plus one for each hostile killed in its break window. Each such kill takes 3 s off Datum Stake.',
-      { cd: 1, delay: 0.5, radius: 10, stun: 1.2, slow: 2, window: 1.2, ultCut: 3, pop: 24 }),
+    slot('M2', 'offsetBreak', 'Offset Break', 'Detonate each mark after 0.5 s. Each 5 m blast damages, stuns and slows hostiles and grants one death mark. A marked death grants one death mark and arms Offset Break at the body. Kills in the break window take 3 s off Datum Stake.',
+      { cd: 1, delay: 0.5, radius: 5, stun: 1.2, slow: 2, window: 1.2, ultCut: 3, pop: 24 }),
     slot('S', 'chainStep', 'Chain Step', 'Dash 5 m in your movement direction.',
       { cd: 4, distance: 5, duration: 0.24, iframes: 0.25 }),
-    slot('R', 'datumStake', 'Datum Stake', 'Plant a stake here for 15 s. It automatically spends each available death mark to tether another hostile within 40 m. Tethers draw enemies inward and burn them; stronger enemies resist the pull. A tethered death refunds its mark and triggers a break.',
-      { cd: 22, minCd: 10, seek: 40, life: 15, dps: 8, tick: 0.25, leash: 1.6, accel: 12, maxSpeed: 8, referenceHp: 48 }),
+    slot('R', 'datumStake', 'Datum Stake', 'Plant a stake here for 15 s. Every 3 s it arms a blast at its base that fires 0.5 s later. The stake spends one death mark per hostile tethered within 40 m. Tethers pull and burn; stronger enemies resist the pull.',
+      { cd: 22, minCd: 10, seek: 40, life: 15, pulseInterval: 3, pulseRadius: 10, dps: 8, tick: 0.25, leash: 1.6, accel: 12, maxSpeed: 8, referenceHp: 48 }),
   ],
   rifleman: [
     slot('M1', 'burstRifle', 'Burst Rifle',
@@ -247,11 +245,11 @@ CLASS_TREES.seamwright = [
   trial('m1', 'Thrust work', mod('crowdSeam', 'Crowded Seam', 'Each hostile a thrust strikes adds a combo point, up to three, instead of one point a thrust.')),
   trial('m2', 'Fuse work', mod('shortFuse', 'Short Fuse', 'Traps fire 0.3 s after they land instead of 0.8 s, but hold only 6 s after firing.')),
   trial('s', 'Salvage work', mod('scrapStep', 'Scrap Step', 'Spend one trap charge as you dash to gain a piece of wreckage.')),
-  trial('r', 'Double work', mod('wireWalker', 'Wire Walker', 'Instead of setting its own idle trap, your double drags a live line from the newest trap. It still copies Fuse Tack and places traps from wreckage.')),
+  trial('r', 'Double work', mod('wireWalker', 'Wire Walker', 'Instead of setting its own idle trap, your double attracts damaging magnetic sparks from the newest trap. It still copies Fuse Tack and places traps from wreckage.')),
 ];
 CLASS_TREES.surveyor = [
   trial('m1', 'Field notes', node('secondIndex', 'Second Index', 'Hold {to} marks at once instead of {from}. A mark past the limit clears the oldest.', [P('m1', 'marks', 1)])),
-  trial('m2', 'Breaks', node('wideBreak', 'Wide Break', 'Each break stuns and slows within {to} m instead of {from} m.', [P('m2', 'radius', 1)])),
+  trial('m2', 'Breaks', node('wideBreak', 'Wide Break', 'Each break stuns and slows within {to} m instead of {from} m.', [P('m2', 'radius', 0.5), P('r', 'pulseRadius', 1)])),
   trial('s', 'Survey steps', mod('backsight', 'Backsight Step', 'Dash straight back from your aim instead of along your movement.')),
   trial('r', 'Stake work', node('longLine', 'Long Line', 'The stake reaches hostiles within {to} m instead of {from} m.', [P('r', 'seek', 4)])),
 ];
@@ -276,7 +274,7 @@ export const FIELD_PATTERNS = {
   blade: { name: 'Running Catch', desc: 'Catch a plate for the third cut and lunge sideways while facing the fight.', tree: { longCombo: 1, catchEdge: 1, reach: 1, crossStep: 1 } },
   summoner: { name: 'Posted Watch', desc: 'Pin a survivor for the guns. Replace the near post as you advance and boost the one you leave when you Hop.', tree: { pinInk: 1, forwardSwap: 1, partingSignal: 1 } },
   toxic: { name: 'Cold Trail', desc: 'Slow a dosed host with spit, then rupture it to slow the pack behind it.', tree: { rinse: 1, residue: 1 } },
-  seamwright: { name: 'Live Wire', desc: 'Tack short fuses under the pack, then let your double drag a live line from the newest trap through them.', tree: { shortFuse: 1, wireWalker: 1 } },
+  seamwright: { name: 'Live Wire', desc: 'Tack short fuses under the pack, then position your double so sparks from the newest trap pass through them.', tree: { shortFuse: 1, wireWalker: 1 } },
   surveyor: { name: 'Double Break', desc: 'Hold two marks and break them wider: two stunned pockets feed death marks to the stake.', tree: { secondIndex: 1, wideBreak: 1 } },
 };
 

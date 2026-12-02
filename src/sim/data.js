@@ -177,11 +177,11 @@ export const CLASSES = {
   },
   seamwright: {
     name: 'Seamwright', role: 'Close trap setter', color: [0.37, 0.91, 0.78], css: '#60e8c7', hp: 122, speed: 6.2, dr: 0,
-    blurb: 'Thrust to shove hostiles back and build combo for trap charges. Tack delayed traps that link with live lines, then spend their wreckage on a double that fights and draws fire.', skills: SKILL_KITS.seamwright,
+    blurb: 'Dash toward an aimed hostile and thrust to build trap charges. Place traps for repeating blasts and magnetic crossfire, then spend their wreckage on a double that fights and draws fire.', skills: SKILL_KITS.seamwright,
   },
   surveyor: {
     name: 'Offset Reader', role: 'Field marking specialist', color: [0.79, 0.66, 1], css: '#c9a8ff', hp: 104, speed: 6.6, dr: 0,
-    blurb: 'Mark hostiles with seeking darts. Detonate the marks to earn death marks, then plant a stake that spends them to pull and burn nearby enemies.', skills: SKILL_KITS.surveyor,
+    blurb: 'Mark hostiles with seeking darts. Marked deaths and Offset Break blasts earn death marks. Plant a stake that pulses where it stands and spends death marks to pull and burn nearby hostiles.', skills: SKILL_KITS.surveyor,
   },
 };
 export const CLASS_IDS = Object.keys(CLASSES);

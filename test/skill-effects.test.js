@@ -310,13 +310,13 @@ test('field kits retain their measured footprints and casts and shields expire i
   q.input.aimZ = 107;
   q.cast('m2');
   const next = q.r.areas.at(-1);
-  q.r.updateAreas(0.01);
-  assert.deepEqual(next.links, [trap]);
-  const line = q.frame()(2).filter((c) => Math.abs(c[0] - next.x) < 1e-3 && Math.abs(c[3] - 0.06) < 1e-4 && Math.abs(c[11] - Math.hypot(next.x - trap.x, next.z - trap.z)) < 1e-3);
-  assert.equal(line.length, 1, 'the live line runs between the two traps');
-  q.input.aimX = 98; q.cast('m2');
-  const third = q.r.areas.at(-1);
-  assert.equal(q.frame()(2).filter(c => Math.abs(c[0] - third.x) < 1e-3 && Math.abs(c[3] - 0.06) < 1e-4).length, 2, 'the third trap draws both wires');
+  q.r.updateAreas(0.6); q.r.updateAreas(0.03);
+  assert.deepEqual([trap.links, next.links], [[], []]);
+  const frame = q.frame(), wires = frame(2).filter(c => Math.abs(c[3] - 0.06) < 1e-4 && Math.abs(c[11] - Math.hypot(next.x - trap.x, next.z - trap.z)) < 1e-3);
+  assert.equal(wires.length, 0, 'no persistent wire between the poles');
+  const [spark] = next.sparks;
+  assert.ok(spark.z < next.z && spark.z > trap.z);
+  assert.ok(frame(0).some(c => Math.abs(c[0] - spark.x) < 1e-4 && Math.abs(c[2] - spark.z) < 1e-4 && Math.abs(c[3] - next.sparkWidth) < 1e-4), 'visible spark at its collision position');
   q.cast('r');
   q.frame();
   q.p.shield = 12;
@@ -445,7 +445,21 @@ test('Offset Break draws a friendly warning at the marked footprint until detona
   e.st.offsetMark = true; q.p.readerMarks = [e]; q.cast('m2');
   e.x += 6; q.r.updateAreas(0.49);
   const rim = q.frame()(RANGE_RIM).find(c => c[0] === 104 && c[2] === 103);
-  assert.ok(rim && rim[3] === 10 && rim[5] > 5 * rim[4]);
-  q.r.updateAreas(0.01); assert.ok(q.r.events.some(e => e.t === 'explode' && e.x === 104 && e.r === 10));
+  assert.ok(rim && rim[3] === 5 && rim[5] > 5 * rim[4]);
+  q.r.updateAreas(0.01); assert.ok(q.r.events.some(e => e.t === 'explode' && e.x === 104 && e.r === 5));
   assert.equal(q.frame()(RANGE_RIM).length, 0);
+});
+
+
+test('Fuse Tack sends a radial wheel of sparks across its footprint on the trigger and repeat', () => {
+  const q = room('seamwright'); q.cast('m2'); const trap = q.r.areas.at(-1);
+  const e = q.r.spawnEnemy('dummy', trap.x, trap.z, { state: 'static' }); e.hp = 1000;
+  for (const dt of [0.8, 2]) {
+    q.r.updateAreas(dt); q.frame(0.2);
+    const spokes = q.frame()(CAST.flux);
+    assert.equal(spokes.length, 10);
+    assert.ok(spokes.every(c => Math.hypot(c[0] - trap.x, c[2] - trap.z) < trap.r && c[11] > 1));
+    assert.ok(spokes.some(c => c[0] < trap.x) && spokes.some(c => c[0] > trap.x));
+    q.frame(0.5);
+  }
 });
