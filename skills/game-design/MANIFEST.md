@@ -18,6 +18,7 @@
 | Measure recognition on a second opportunity | [event-onboarding](domains/growth-flow/operations/event-onboarding/SKILL.md) |
 | Repeat one variable and prove practice cannot settle | [practice-range](domains/growth-flow/operations/practice-range/SKILL.md) |
 | Turn a numerical reward into a decision comparison | [change-the-verb](domains/growth-flow/operations/change-the-verb/SKILL.md) |
+| Bind an in-raid trigger to an effect, price its charge and bound it | [bind-trigger-effect](domains/growth-flow/operations/bind-trigger-effect/SKILL.md) |
 | Separate the price of entering from choices inside a reveal | [replay-choice](domains/growth-flow/operations/replay-choice/SKILL.md) |
 | Score a cue, its rivals and a muted control | [cue-matrix](domains/feedback-juice/operations/cue-matrix/SKILL.md) |
 | Seal a hard sheet with units, clock, denominator and controls | [measure](domains/evaluation-gates/operations/measure/SKILL.md) |
