@@ -12,3 +12,5 @@ Take an actual timestamp and the last player decision. Name the closest alternat
 Study trail: Studios, GameForge, gd-skills, agentic; Web Audio §AudioParam; project t443u/t450u. See [source decisions](../../../provenance/SOURCES.md).
 
 To practice the full handoff, trace an [ordinary hit, map cover or blind wager](cases/field-traces.md), then try [rejecting the flat sheet and breaking the repair](cases/range-review.md). The first asks which consumer diverges. The second asks whether a different witness can reproduce the claimed change.
+
+Follow the [handoff rules](../../rules/review-handoff.md) when a frozen counterexample is ready for Review. See also the [receipt-binding challenge](../../../domains/evaluation-gates/operations/review-evidence/cases/05-break-an-approval.md).

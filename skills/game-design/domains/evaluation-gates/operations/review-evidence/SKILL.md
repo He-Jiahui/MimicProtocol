@@ -25,4 +25,6 @@ Start with the frozen evidence and criteria, not the author's proposed verdict. 
 
 On other surfaces also ask whether the quest has a landing consequence and whether inactive channels incorrectly persist across a mode boundary. For the former, perform the same action twice and compare accessible exits or profile flags, not marker labels. For the latter, resolve an event while its radio line is queued and check that delayed delivery cannot resurrect the instruction. If a family lacks an exercised producer or consumer here, identify it as outside scope or uncovered and give the owning case; do not manufacture a PASS.
 
+[Break an approval with a contradictory raw timestamp, unit or sidestep](cases/05-break-an-approval.md). For two sampled cross-domain checks, `npm run --silent eval:range` also binds `transfers.growth` and `transfers.exploration`; these are separate exercises in the same build, not claims about every node or route.
+
 Try the [chapter probes](cases/chapter-probes.md) for a different test of independence: ignore the radio, abandon the route, then attempt to farm a completed task. These judge causal behavior and reward isolation; grading player understanding requires its own witness.

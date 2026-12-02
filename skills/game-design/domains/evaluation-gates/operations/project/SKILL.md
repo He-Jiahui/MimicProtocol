@@ -1,6 +1,6 @@
 ---
 name: project
-description: Project versioned named tasks from a sealed measurement sheet.
+description: Project named task bands using a sealed observation and explicit units.
 ---
 
 # Project layer 2
