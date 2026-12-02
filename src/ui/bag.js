@@ -114,13 +114,6 @@ export class BagScreen {
   constructor(hud) {
     this.hud = hud; this.sel = null; this.note = ''; this.drag = null; this.dragged = false;
     const body = $('invBody');
-    $('invModal').addEventListener('keydown', e => {
-      if (e.code !== 'Tab') return;
-      const controls = [...$('invModal').querySelectorAll('[tabindex="0"], button:not(:disabled)')];
-      const from = controls.indexOf(document.activeElement);
-      if (e.shiftKey && from <= 0) { e.preventDefault(); controls.at(-1)?.focus(); }
-      else if (!e.shiftKey && from === controls.length-1) { e.preventDefault(); controls[0]?.focus(); }
-    });
     body.addEventListener('keydown', e => this.key(e));
     body.addEventListener('click', (e) => this.click(e));
     body.addEventListener('pointerdown', (e) => this.down(e));

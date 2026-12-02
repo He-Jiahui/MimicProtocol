@@ -7,6 +7,7 @@
 // In a raid or the training annex: the pause sheet, then the Margin Clerk's counter, then the
 // full map, then the bag; with nothing open, Escape pauses.
 export function escapeAction(s) {
+  if (s.state === 'title') return s.settings ? 'closeSettings' : 'none';
   if (s.state === 'hub') {
     if (s.settings) return 'closeSettings';
     if (s.panel === 'lift') return 'none';

@@ -36,7 +36,7 @@ import { escapeAction } from './ui/escape.js';
 import { isPlayState, leaveLabel, leaveAction } from './ui/play-states.js';
 import { ambientLevel } from './ui/ambient-level.js';
 import { askOnce } from './ui/confirm.js';
-import { PAD, PAD_PLAY, PAD_STALL, padNavigate, padActivate, focusables } from './ui/pad.js';
+import { PAD, PAD_PLAY, PAD_STALL, padNavigate, padActivate, focusables, containModalTab } from './ui/pad.js';
 import { padMapFor } from './ui/hud-modes.js';
 import { pauseBriefHTML, deployStripHTML } from './ui/mode-panels.js';
 import { LIFT_TABS } from './ui/elevator.js';
@@ -45,11 +45,12 @@ import { K } from './ui/pending-keys.js';
 import { Input } from './ui/input.js';
 import { MeterView } from './ui/combat-meter.js';
 import { Hud } from './ui/hud.js';
+import { showUiPanel } from './ui/panel-motion.js';
 import { Minimap } from './ui/minimap.js';
 import { AudioSys } from './ui/audio.js';
 import { PrologueSound } from './ui/prologue-sound.js';
 import { HitStop } from './ui/hitstop.js';
-import { showTitle, showStation, closeStation, showBarracks, showDebrief, showLift, clearScreen, hubBar, nextStation } from './ui/hub.js';
+import { showTitle, showStation, closeStation, showBarracks, showDebrief, showLift, clearScreen, focusKey, hubBar, nextStation } from './ui/hub.js';
 import { LANGUAGE_KEY, LANGUAGES, message, selectLanguage, setLanguage, t } from './i18n/index.js';
 
 const STEP = 1 / 60;
@@ -166,18 +167,27 @@ const game = {
   openSettings() {
     // Focus goes to the sheet and comes back to the control that opened it (hud-layout).
     this.settingsFrom = document.activeElement;
+    this.settingsReturnKey = focusKey(this.settingsFrom);
+    this.settingsRestoreAim = this.state === 'hub' && this.input.lockWanted;
+    this.input.releaseLock();
+    for (const id of ['screen', 'hud']) $(id).inert = true;
     this.settingsOnly = true;
     this.buildSettingsUI();
     this.updatePauseLabels();
     $('touchNav').classList.add('hidden');
-    $('pause').classList.remove('hidden');
+    showUiPanel($('pause'), true);
     $('resumeBtn').focus({ preventScroll: true });
   },
   closeSettings() {
     this.settingsOnly = false;
-    $('pause').classList.add('hidden');
-    const back = this.settingsFrom;
-    this.settingsFrom = null;
+    showUiPanel($('pause'), false);
+    for (const id of ['screen', 'hud']) $(id).inert = false;
+    // A language redraw can replace the opener. Restore its new button, if it still exists.
+    const back = this.settingsFrom?.isConnected ? this.settingsFrom
+      : this.settingsReturnKey && $('screen').querySelector(this.settingsReturnKey);
+    this.settingsFrom = this.settingsReturnKey = null;
+    if (this.settingsRestoreAim) this.input.lockWanted = true;
+    this.settingsRestoreAim = false;
     if (back?.isConnected && back !== document.body) back.focus({ preventScroll: true });
     else focusables($('screen'))[0]?.focus({ preventScroll: true });
   },
@@ -187,7 +197,7 @@ const game = {
   // Each mode names its own way out (ui/hud-modes.js pause.quit).
   quitLabel() { return this.hud?.layout?.pause.quit || leaveLabel(this.state); },
   quit() {
-    $('pause').classList.add('hidden');
+    showUiPanel($('pause'), false);
     const how = leaveAction(this.state);   // ui/play-states.js (contract H9)
     if (how === 'leaveRange') { this.leaveRange(); return; }
     // The Annex and the prologue go back to the title; the prologue's checkpoint stays saved (DESIGN 2.6).
@@ -291,7 +301,7 @@ const game = {
   restartPrologue() { restartPrologue(this); },
   completePrologue() { completePrologue(this); },
 
-  begin(raid, world, keepView = false) {
+  begin(raid, world, keepView = false, nextBanner = null) {
     clearScreen();
     this.input.usePending = false;
     this.input.touch.reset();
@@ -303,14 +313,14 @@ const game = {
     this.scene.bindRaid(raid);
     this.liveScores.bind(raid);
     this.minimap = new Minimap(world);
-    this.hud.setRaid(raid, this.minimap);
+    this.hud.setRaid(raid, this.minimap, nextBanner);
     const c = this.scene.cam;
     if (!keepView) { c.mode = 'top'; c.blend = 0; c.pitch = 0.18; this.scene.px = raid.player.x; this.scene.pz = raid.player.z; }
     c.dist = world.annex ? 30 : 36;
     for (const id of ['mapModal','invModal','choice','hud']) $(id).inert = false;
     this.paused = false; this.acc = 0; this.overT = 0;
     this.hitStop.reset();
-    $('pause').classList.add('hidden');
+    showUiPanel($('pause'), false);
     this.audio.start();
   },
   openBestiary() { showBestiary(this.profile.bestiary); },
@@ -328,10 +338,10 @@ const game = {
   },
   // Retry: the same setup again, a fresh group, chest picks kept (practice-range). The range
   // keeps the camera where it was; a short banner says what carried over.
-  refreshRange(banner = K.rangeRefreshed) {
+  refreshRange(banner = K.rangeRefreshed, keepView = true) {
     if (this.state !== 'range' || !this.range) return;
-    this.begin(this.range.build(this.annex, this.range.setup, this.settings.warning), this.annex, true);
-    this.hud.handleEvents([{ t: 'banner', title: banner, sub: K.rangeKept, col: '#9fe8ff' }]);
+    const nextBanner = { t: 'banner', title: banner, sub: K.rangeKept, col: '#9fe8ff' };
+    this.begin(this.range.build(this.annex, this.range.setup, this.settings.warning), this.annex, keepView, nextBanner);
   },
   leaveRange() {
     this.range = null; this.hud.raid = null;
@@ -428,7 +438,7 @@ const game = {
     if (on) { this.input.touch.reset(); this.hitStop.reset(); this.buildSettingsUI(); this.meterView.draw(true); }
     $('touchNav').classList.remove('hidden');
     this.updatePauseLabels();
-    $('pause').classList.toggle('hidden', !on);
+    showUiPanel($('pause'), on);
     for (const id of ['mapModal','invModal','choice','hud']) $(id).inert = on;
     if (on) {
       this.input.releaseLock(); $('resumeBtn').focus({preventScroll:true});
@@ -448,7 +458,9 @@ const game = {
   overlayLock(open, byEscape) {
     const input = this.input;
     if (open) input.releaseLock();
-    else if (this.scene.cam.mode === 'shoulder') { if (byEscape) input.lockWanted = true; else input.requestLock(); }
+    else if (this.scene.cam.mode === 'shoulder' && !this.paused && !this.hud.mapOpen && !this.hud.invOpen && !this.raid?.choice && !this.raid?.over) {
+      if (byEscape) input.lockWanted = true; else input.requestLock();
+    }
   },
   toggleMap(byEscape = false) {
     if (!this.raid || !this.hud.layout?.map) return;
@@ -478,17 +490,14 @@ const game = {
       c.mode = 'shoulder';
       c.yaw = Math.atan2(Math.cos(p.face), -Math.sin(p.face));
       c.pitch = this.aimPitch();
-      this.input.requestLock();
+      this.overlayLock(false, false);
     } else { c.mode = 'top'; this.input.releaseLock(); }
     if (this.raid.script && this.raid.script.note) this.raid.script.note('camera');
   },
 
-  // A frame in the Command Hub: walk, look, talk. Nothing is fired and nothing is timed; a
-  // station panel or the settings sheet holds the hall still while it is open.
-  tickHub(dt, aspect) {
-    const raid = this.raid, scene = this.scene, input = this.input, r = this.renderer;
-    const settings = !$('pause').classList.contains('hidden');
-    if (input.take('Escape')) switch (escapeAction({ state: 'hub', settings, panel: this.hubPanel, view: this.hubView, liftTab: this.liftTab })) {
+  menuBack() {
+    const input = this.input, settings = !$('pause').classList.contains('hidden');
+    if (input.take('Escape')) switch (escapeAction({ state: this.state, settings, panel: this.hubPanel, view: this.hubView, liftTab: this.liftTab })) {
       case 'closeSettings': this.closeSettings(); break;
       case 'liftBack': this.liftStepBack(); break;
       case 'barracksTree': showStation(this, 'barracks'); break;
@@ -496,6 +505,12 @@ const game = {
       case 'openSettings': this.openSettings(); break;
       default: break;   // the drone lift must be answered
     }
+  },
+  // A frame in the Command Hub: walk, look, talk. Nothing is fired and nothing is timed; a
+  // station panel or the settings sheet holds the hall still while it is open.
+  tickHub(dt, aspect) {
+    const raid = this.raid, scene = this.scene, input = this.input, r = this.renderer;
+    const settings = !$('pause').classList.contains('hidden');
     const frozen = !!this.hubPanel || settings;
     if (!frozen && input.take('KeyV')) this.toggleCamera();
     if (frozen) input.touch.reset();
@@ -566,7 +581,7 @@ const game = {
     if (f.edges.has(PAD.B)) {
       const dialog = document.querySelector('dialog[open]');
       if (dialog) dialog.close();
-      else if (playing || this.state === 'hub') input.pressed.add('Escape');
+      else if (playing || this.state === 'hub' || this.settingsOnly) input.pressed.add('Escape');
     }
   },
   frame(now) {
@@ -589,6 +604,7 @@ const game = {
     if (!isPlayState(this.state)) this.liveScores.clear(scene,this.audio);
     if (!isPlayState(this.state)) this.prologueSound.frame(null);   // off play: the prologue's beds go quiet
 
+    if (this.state === 'title' || this.state === 'hub') this.menuBack();
     if (this.state === 'hub' && this.raid) this.tickHub(dt, aspect);
     else if (isPlayState(this.state)) {
       const raid = this.raid;
@@ -670,7 +686,10 @@ const game = {
       // A cutscene runs on the frame's clock and stands still while paused or covered; Esc pauses
       // it and never skips (render/cutscene.js, DESIGN 2.2 and 2.6). Control comes back in the
       // shoulder view, whose pointer lock the next click takes.
-      if (this.cutscene.update(dt, { frozen, skip: skipHeld(input) || this.cutsceneView.pressed }) === 'control' && scene.cam.mode === 'shoulder') input.lockWanted = true;
+      if (this.cutscene.update(dt, { frozen, skip: skipHeld(input) || this.cutsceneView.pressed }) === 'control') {
+        this.overlayLock(false, true);
+        if (scene.cam.mode === 'shoulder') input.lockWanted = true;
+      }
       // Cover may interrupt a retained contact picture; rebuild once without its score.
       if (this.cutscene.active || frozen) {
         if (frozen) scene.cam.shake=0;
@@ -687,8 +706,7 @@ const game = {
       for (const act of this.modeActs.splice(0)) this[act]();
       if (this.raid !== raid) this.overT = 0;
       else if (raid.over && this.state === 'range') {
-        this.begin(this.range.build(this.annex, this.range.setup, this.settings.warning), this.annex);
-        this.hud.handleEvents([{ t: 'banner', title: K.rangeRespawned, sub: K.rangeKept, col: '#9fe8ff' }]);
+        this.refreshRange(K.rangeRespawned, false);
       } else if (raid.over) {
         this.overT += dt;
         if (this.overT > 2.2) this.endRaid();
@@ -742,6 +760,8 @@ async function start(progress) {
   game.cutscene = new Cutscene(game.scene); game.cutsceneView = new CutsceneView();
   game.hud = new Hud();
   game.input = new Input(canvas);
+  // A reward releases shoulder aim immediately; only the next scene click may reacquire it.
+  game.hud.onChoicePointer = open => game.overlayLock(open, true);
   game.input.onInterrupt = game.input.onLockLost = () => game.setPaused(true);
 
   // Only yield between worlds if generation used a frame's worth of time.
@@ -785,6 +805,13 @@ async function start(progress) {
   $('touchInv').onclick = () => { game.setPaused(false); game.toggleBag(); };
   $('openMap').onclick = () => game.toggleMap();
   $('closeMap').onclick = () => game.toggleMap();
+  // A click on blank chrome or a redraw can leave focus on body. The active sheet
+  // still owns the next Tab, even when the key did not originate in its subtree.
+  document.addEventListener('keydown', event => {
+    if (event.code !== 'Tab') return;
+    const sheet = game.topSurface();
+    if (sheet?.classList.contains('modal')) containModalTab(event, sheet);
+  });
   $('closeInv').onclick = () => game.hud.bag.sel ? game.hud.bag.cancel() : game.toggleBag();
   $('resumeBtn').onclick = () => { if (game.settingsOnly) game.closeSettings(); else game.setPaused(false); };
   game.meterView = new MeterView(document);

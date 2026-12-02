@@ -28,7 +28,10 @@ export class Input {
     addEventListener('keydown', (e) => {
       // The pad's menu steps reach focused controls as synthetic keys; they are not gameplay.
       if (e.isTrusted === false) return;
-      if (document.querySelector?.('dialog[open]')) return;
+      if (e.defaultPrevented || document.querySelector?.('dialog[open]')) return;
+      // All controls on a visible reward, including disclosure summaries, own their
+      // native Tab/Space actions. Pause and Back still belong to the shell.
+      if (document.querySelector?.('#choice:not(.hidden)') && !['Escape', 'KeyP'].includes(e.code)) return;
       const bagOpen = !document.getElementById('invModal').classList.contains('hidden');
       if (bagOpen && !['Escape','KeyR'].includes(e.code)) return;
       // Let Tab, Space, Enter and the arrows operate the native map controls.
@@ -71,11 +74,7 @@ export class Input {
     addEventListener('contextmenu', (e) => e.preventDefault());
     addEventListener('wheel', (e) => { this.wheel += Math.sign(e.deltaY); }, { passive: true });
     document.addEventListener('pointerlockerror', () => { this.lockUnavailable = true; });
-    document.addEventListener('pointerlockchange', () => {
-      const was = this.locked;
-      this.locked = document.pointerLockElement === canvas;
-      if (was && !this.locked && this.lockWanted && !this.touchMode && this.onLockLost) this.onLockLost();
-    });
+    document.addEventListener('pointerlockchange', () => this.syncPointerLock());
   }
 
   setTouchMode(on) {
@@ -89,15 +88,31 @@ export class Input {
     }
   }
 
+  syncPointerLock() {
+    const was = this.locked;
+    this.locked = document.pointerLockElement === this.canvas;
+    if (this.locked) {
+      // A previously requested lock can arrive after a sheet has opened.
+      if (!this.lockWanted || this.touchMode) this.releaseLock();
+    } else {
+      const intentional = this.releasingLock;
+      this.releasingLock = false;
+      if (was && !intentional && this.lockWanted && !this.touchMode) this.onLockLost?.();
+    }
+  }
   requestLock() {
     this.lockWanted = true;
-    if (this.touchMode) return;
+    if (this.touchMode || this.releasingLock) return;
     try { this.canvas.requestPointerLock()?.catch(() => { this.lockUnavailable = true; }); }
     catch { this.lockUnavailable = true; } // Mouse aim and fire still work at the cursor.
   }
   releaseLock() {
     this.lockWanted = this.lockUnavailable = false;
-    if (document.pointerLockElement === this.canvas) document.exitPointerLock();
+    if (!this.releasingLock && document.pointerLockElement === this.canvas) {
+      // The loss event is async. A frame-zero claim may re-arm aim before it arrives.
+      this.releasingLock = true;
+      document.exitPointerLock();
+    }
   }
   take(code) { return this.pressed.has(code); }
   // A standard pad, read once a frame: held buttons, this frame's presses and a menu step.

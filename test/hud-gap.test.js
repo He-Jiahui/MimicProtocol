@@ -7,10 +7,12 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as P from '../src/sim/profile.js';
 import { confirmPress, disarmConfirm, askOnce, CONFIRM_GAP_MS } from '../src/ui/confirm.js';
-import { choiceKey, choiceReady, CHOICE_ARM_MS } from '../src/ui/choice-input.js';
+import { Hud } from '../src/ui/hud.js';
+import { Input } from '../src/ui/input.js';
+import { bindChoiceActivation, choiceKey } from '../src/ui/choice-input.js';
 import { laneAdd, laneAge, urgentToast, TOAST_CAP, TOAST_SECONDS, URGENT_SECONDS } from '../src/ui/toast-lane.js';
 import { clampUiScale, applyUiScale, UI_SCALE_MIN, UI_SCALE_MAX } from '../src/ui/ui-scale.js';
-import { PAD, PAD_PLAY, PAD_STALL, padFrame, padDirection, focusStep, PAD_REPEAT_DELAY, PAD_REPEAT_RATE } from '../src/ui/pad.js';
+import { PAD, PAD_PLAY, PAD_STALL, padFrame, padDirection, focusStep, containModalTab, PAD_REPEAT_DELAY, PAD_REPEAT_RATE } from '../src/ui/pad.js';
 import { PENDING_KEYS } from '../src/ui/pending-keys.js';
 import { t, setLanguage } from '../src/i18n/index.js';
 import zhCN from '../src/i18n/zh-CN.js';
@@ -139,17 +141,101 @@ test('G2: a number key only moves to a card; nothing in the card keys takes one'
   assert.equal(choiceKey('ArrowRight', 2, 3), 0);
   assert.equal(choiceKey('ArrowLeft', 0, 3), 2);
   assert.equal(choiceKey('Enter', 0, 3), null, 'Enter is left to the focused button itself');
-  assert.equal(choiceReady(1000, 1000 + CHOICE_ARM_MS - 1), false, 'a press as the offer appears takes nothing');
-  assert.equal(choiceReady(1000, 1000 + CHOICE_ARM_MS), true);
   // The raid loop focuses on a digit; it no longer picks.
   const loop = main.slice(main.indexOf('const choosing = !!raid.choice;'), main.indexOf('if (!this.paused && !raid.over)'));
   assert.match(loop, /this\.hud\.focusChoice\(k\)/);
   assert.ok(!/pickChoice/.test(loop), 'Digit1 (also the medkit) can never take card 1');
-  // Cards are focusable buttons, the first is focused on open, and a take waits for choiceReady.
+  // Cards are focusable buttons, the first is focused on open, and taking requires an activation.
   assert.match(hudSrc, /<button type="button" class="card"/);
   assert.match(hudSrc, /this\.focusChoice\(0\);/);
-  assert.match(hudSrc, /choiceReady\(this\.choiceAt/);
+  assert.match(hudSrc, /bindChoiceActivation\(el,/);
   assert.ok(!/data-i18n="Click a card or press 1, 2, 3"/.test(html), 'the old "press 1, 2, 3" hint is gone');
+});
+
+test('G2: a fresh card activation works at open; a carried press cannot take the next offer', () => {
+  let picks = 0;
+  const card = { isConnected: true };
+  bindChoiceActivation(card, () => picks++);
+  const click = () => card.onclick({ detail: 1, pointerId: 2 });
+  click(); // The pointer started on the playfield.
+  assert.equal(picks, 0);
+  card.onpointerdown({ button: 0, pointerId: 2 });
+  click(); click();
+  assert.equal(picks, 1, 'a fresh press confirms immediately and only once');
+  card.onpointerdown({ button: 0, pointerId: 2 });
+  card.onpointercancel(); click();
+  assert.equal(picks, 1, 'an abandoned touch cannot confirm');
+  const key = (code, repeat = false) => ({ code, repeat, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } });
+  for (const code of ['Enter', 'Space']) {
+    const held = key(code, true); card.onkeydown(held); assert.ok(held.defaultPrevented);
+  }
+  const carriedRelease = key('Space'); card.onkeyup(carriedRelease); assert.ok(carriedRelease.defaultPrevented);
+  card.onkeydown(key('Space'));
+  const freshRelease = key('Space'); card.onkeyup(freshRelease); assert.equal(freshRelease.defaultPrevented, false);
+  card.onclick({ detail: 0 }); // The native keyboard default action, AT activation or pad .click().
+  assert.equal(picks, 2);
+  card.isConnected = false;
+  card.onclick({ detail: 0 });
+  assert.equal(picks, 2, 'redrawing the same offer invalidates the detached control');
+});
+
+test('Tab wraps between live reward controls without entering a closed discard or the covered HUD', context => {
+  const oldDoc = globalThis.document, doc = {}; globalThis.document = doc;
+  context.after(() => { globalThis.document = oldDoc; });
+  const make = (visible = true) => ({ checkVisibility: () => visible, getClientRects: () => [{}],
+    closest: () => null, focus() { doc.activeElement = this; } });
+  const first = make(), last = make(), hidden = make(false), disabled = Object.assign(make(), { disabled: true });
+  const host = { querySelectorAll: () => [first, last, hidden, disabled] };
+  function tab(reverse) {
+    const event = { code: 'Tab', currentTarget: host, shiftKey: reverse, preventDefault() { this.defaultPrevented = true; } };
+    containModalTab(event, host);
+    return !!event.defaultPrevented;
+  }
+  doc.activeElement = {}; assert.equal(tab(false), true); assert.equal(doc.activeElement, first, 'recover from a blank click');
+  first.focus(); assert.equal(tab(true), true); assert.equal(doc.activeElement, last);
+  assert.equal(tab(false), true); assert.equal(doc.activeElement, first);
+  assert.equal(tab(false), false, 'the browser owns the ordinary step between the controls');
+});
+
+test('a queued chest keeps the pointer free; intentional unlock does not pause a same-frame claim', context => {
+  const oldDoc = globalThis.document, canvas = {}, classes = new Set(['hidden']);
+  const host = { classList: { contains: name => classes.has(name),
+    toggle(name, on) { if (on) classes.add(name); else classes.delete(name); } } };
+  let renders = 0;
+  const box = { children: [], querySelectorAll: () => [], set innerHTML(html) {
+    renders++;
+    this.children = [{ html, focus() {} }];
+  } }, blank = { querySelectorAll: () => [] };
+  let exitRequests = 0, pauses = 0;
+  const doc = { pointerLockElement: canvas, exitPointerLock() { exitRequests++; },
+    getElementById: id => ({ choice: host, choiceCards: box }[id] || blank) };
+  globalThis.document = doc;
+  context.after(() => { globalThis.document = oldDoc; });
+  const input = Object.assign(Object.create(Input.prototype), { canvas, locked: true, lockWanted: true, onLockLost: () => pauses++ });
+  const offer = () => ({ ids: ['keep'], cards: { keep: { name: 'Keep everything' } }, title: 'Practice chest · session only' });
+  let next = offer();
+  const raid = { choice: offer(), pickChoice() { this.choice = next; next = null; } };
+  const edges = [], hud = Object.assign(Object.create(Hud.prototype), { raid, onChoicePointer(open) {
+    edges.push(open);
+    if (open) input.releaseLock(); else input.lockWanted = true;
+  } });
+  hud.openChoice();
+  assert.equal(exitRequests, 1); assert.equal(input.lockWanted, false);
+  hud.pickCard(0);
+  assert.ok(!classes.has('hidden') && renders === 2, 'the second decision owns visible controls in the same call');
+  const button = box.children[0];
+  hud.openChoice(); // Consume the queued event for the offer already rendered synchronously.
+  assert.equal(box.children[0], button, 'the later event must not replace buttons under a fresh press');
+  assert.deepEqual(edges, [true], 'the first claim never re-arms the canvas between chained offers');
+  hud.pickCard(0);
+  assert.deepEqual(edges, [true, false]); assert.equal(input.lockWanted, true);
+  doc.pointerLockElement = null; input.syncPointerLock();
+  assert.equal(pauses, 0, 'the release requested by the first offer is not an Escape');
+  doc.pointerLockElement = canvas; input.syncPointerLock();
+  doc.pointerLockElement = null; input.syncPointerLock();
+  assert.equal(pauses, 1, 'subsequent unrequested loss still pauses shoulder play');
+  input.releaseLock(); doc.pointerLockElement = canvas; input.syncPointerLock();
+  assert.equal(exitRequests, 2, 'a stale canvas lock arriving after the offer opens is released');
 });
 
 // ---------- G4: urgent toasts take precedence ----------

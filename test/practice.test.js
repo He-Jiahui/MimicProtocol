@@ -54,5 +54,8 @@ test('practice prepares a legal pair without reducing high levels, and refuses t
   assert.equal(p.items.meridian_pulse,9);assert.equal(p.items.rime_plate,4);assert.deepEqual(p.links,[]);assert.ok(p.ready.includes('cold_bus'));
   for(const id of ['split_filament','drag_hook','reach_collar','follow_charge','return_draw'])r.giveItem(id);
   s.openChest(r);pick('pair');assert.ok(!r.choice.ids.includes('residual_grid'));pick('keep');assert.equal(p.itemCount,7);
-  s.openChest(r);pick('reset');pick('keep');assert.equal(p.itemCount,7);s.openChest(r);pick('reset');pick('confirm');assert.deepEqual(p.items,{});
+  s.openChest(r);pick('reset');
+  assert.deepEqual(r.choice.ids,['keep','confirm'],'a fresh activation of the initially focused card must be safe');
+  r.pickChoice(0);assert.equal(p.itemCount,7);
+  s.openChest(r);pick('reset');pick('confirm');assert.deepEqual(p.items,{});
 });

@@ -87,7 +87,8 @@ export class PracticeSession {
     cards.reset={name:'Reset practice accessories',desc:'Clear session accessories and links.'};
     const show=(options,pick)=>raid.offerChoice('Practice chest · session only',Object.keys(options),id=>{pick(id);this.save(raid);},options);
     show(cards,id=>{
-      if(id==='reset')return show({confirm:{name:'Confirm reset'},keep:{name:'Keep everything'}},key=>{if(key==='confirm')for(const slug of Object.keys(p.items))raid.removeItem(slug);});
+      // The first card receives focus: an immediate second activation must preserve the loadout.
+      if(id==='reset')return show({keep:{name:'Keep everything'},confirm:{name:'Confirm reset'}},key=>{if(key==='confirm')for(const slug of Object.keys(p.items))raid.removeItem(slug);});
       if(id==='pair'){
         const pairs=Object.fromEntries(Object.entries(UNIONS).filter(([,u])=>[u.weapon,u.armor].every(h=>legal(p,h)&&!linked(p,h))));
         pairs.keep={name:'Keep everything',desc:'Reset practice accessories in the chest to make room.'};

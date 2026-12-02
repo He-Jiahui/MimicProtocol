@@ -1,5 +1,5 @@
-// What a cutscene shows on the page (t390u PR-O3; DESIGN 2.2, 2.4): the HUD fades out while a
-// camera runs and back in through the handoff; a small flat "Hold to skip" plate shows after 2 s
+// What a cutscene shows on the page (t390u PR-O3; DESIGN 2.2, 2.4): gameplay chrome stays hidden
+// until the camera returns control; a small flat "Hold to skip" plate shows after 2 s
 // with the hold's progress; locked verbs dim their action-bar slot with a lock glyph (2.2 "Verbs
 // unlocked as taught"). Also the skip inputs: Space, Enter or pad A, held (render/cutscene.js
 // times the hold). Esc is not one of them: it pauses.

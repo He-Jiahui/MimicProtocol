@@ -27,3 +27,5 @@ Read left to right: theory explains the failure, rules say what to measure, and 
 **19 operation leaves, 121 worked cases** in the pipeline and seven domains. [92 score windows](domains/vfx-rhythm/operations/score-impact/windows.md) · [Range review and receipts](practice/x-eval-1/REVIEW.md) · [Source revisions, conflicts and pending checks](provenance/PACKAGES.md).
 
 [Reviewed evaluation practice and two losing inverses](practice/x-rev-eval-1/REVIEW.md) · [frozen Range evidence](practice/x-rev-eval-1/range.json) · [UI/HUD fixtures and quest trial](practice/x-rev-eval-1/surfaces.json).
+
+**UI choreography package shelves (X-REV-CHOREO-1):** [open/close a panel](domains/ui-choreography/operations/panel/cases/open-close.md) · [HUD cluster](domains/ui-choreography/operations/hud-cluster/cases/mode-edges.md) · [frequent feedback](domains/ui-choreography/operations/frequent-feedback/cases/frequency-and-importance.md) · [focus ownership](domains/ui-choreography/operations/focus-ownership/cases/modal-or-pop.md) · [reward score](domains/ui-choreography/operations/reward/cases/chest-score.md) · [review loop](pipeline/ui-review.md).

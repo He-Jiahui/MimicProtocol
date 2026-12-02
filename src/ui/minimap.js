@@ -12,8 +12,7 @@ import { drawSites, drawLandmarks } from './map-sites.js';
 import { CLASSES, ZONES } from '../sim/data.js';
 import { clamp } from '../core/math.js';
 
-const CUE_MS = 1600;   // the Margin Clerk's one radar pulse
-const stillMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+const CUE_HOLD_MS = 1600; // Reading time for the Clerk's stationary, hoverable bearing.
 // Door ticks follow the state lights in the world (scene.js DOOR_COL), and each state also has
 // its own shape, so the map never relies on colour alone (G6; hud-layout): a closed door is a
 // solid bar, an open one a gap between two stubs, a locked one a bar with a cross, a locked door
@@ -277,20 +276,19 @@ export class Minimap {
     this.marks(ctx, raid, scale, ox, oz, size, false);
     this.drawCue(ctx, size, raid, radius, scale, ox, oz);
   }
-  // One radar cue when a Margin Clerk goes on air: in range, a pulse on its triangle; out of
-  // range, one flash of the rim on its bearing toward the site. Nothing stays behind.
+  // A fixed ring (or rim segment) stays readable for the whole hover window.
   drawCue(ctx, size, raid, radius, scale, ox, oz) {
     const c = this.cue;
     if (!c) return;
-    const e = raid.evts && raid.evts.list[c.id], k = (performance.now() - c.at) / CUE_MS;
-    if (k >= 1 || !e || e.state !== 'open') { this.cue = null; return; }
+    const e = raid.evts && raid.evts.list[c.id];
+    if (performance.now() - c.at >= CUE_HOLD_MS || !e || e.state !== 'open') { this.cue = null; return; }
     if (!markerVisible('event', this.hiddenMarkers)) return;
-    const p = raid.player, still = stillMotion(), col = '#e9c46a';
+    const p = raid.player, col = '#e9c46a';
     const inside = Math.hypot(c.x - p.x, c.z - p.z) <= radius;
     ctx.save();
-    ctx.strokeStyle = col; ctx.globalAlpha = still ? 0.9 : 1 - k;
+    ctx.strokeStyle = col; ctx.globalAlpha = 0.9;
     if (inside) {
-      ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc((c.x - ox) * scale, (c.z - oz) * scale, still ? 14 : 8 + k * 26, 0, 6.283); ctx.stroke();
+      ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc((c.x - ox) * scale, (c.z - oz) * scale, 14, 0, 6.283); ctx.stroke();
     } else {
       const ang = Math.atan2(c.z - p.z, c.x - p.x), R = size / 2 - 3;
       ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(size / 2, size / 2, R, ang - 0.32, ang + 0.32); ctx.stroke();
