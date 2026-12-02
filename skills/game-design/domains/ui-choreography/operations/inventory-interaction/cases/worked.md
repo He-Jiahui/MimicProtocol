@@ -29,3 +29,7 @@ Study trail: t325u inventory-interaction; test/raid-bag.test.js; APG focus guida
 **Work it.** Record focus and inventory after each input. Run with pointer-cancel during drag and with a pad button held across the exit. Briefly highlight the original cell instead of depending on a color-only validity signal.
 
 **Decide.** First Back restores A once without closing bag; second Back closes with no world shot. Count the item across held, grid and ground representations; one semantic owner at every point.
+
+**P3 — same bag, no new entrance.** Open the inventory with two items, select a move, cancel it, then dismiss. First Back belongs to the bag’s pending operation; subsequent Back can leave. Bind `panel` to the closed→open edge only; the selection and cancellation should cause zero plate starts. Check the items still occupy their expected cells and the control underneath receives no forwarded Back. If opening the bag is fine but each click fades the whole list, move the cue out of the render path. Owners: `src/ui/bag.js` and `hud.toggleInv` (inventory state), not the motion player.
+
+**Package scope:** X-UI-CHOREO-1 `8bb5b1dfb241c30d2bcfd5fac2c36ffdcdfad450`; see `REPORT-X-UI-CHOREO-1.md` and the [timing/evidence rules](../../../rules/checks.md). R/P/F/H/I identifiers recover cases in that package. References to software owners, grades and observations below describe that revision.

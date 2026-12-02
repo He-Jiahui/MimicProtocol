@@ -16,3 +16,5 @@ Ported from the locally authored t325u brief; reading links point to the origina
 Teach one verb under low pressure; remove the marker and vary one surface detail. Count who had a real opportunity, whether a hint intervened, and which action showed recognition.
 
 Study trail: t325u event-onboarding; src/sim/mainline-track.js and tutorial.js; GameForge playtest. See [source decisions](../../../../provenance/SOURCES.md).
+
+For a measured later reader, use the [recognition replay](../replay-choice/cases/recognition.md): keep the completed lesson fixed and change only independent use of the second device.

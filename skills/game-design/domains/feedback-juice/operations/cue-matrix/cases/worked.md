@@ -8,7 +8,7 @@ Study trail: awesome audio-design and game-feel; agentic maximizing-game-feel; W
 
 ## 1. A valid contact in a noisy street
 
-**Set up.** Piercing Line baseline exercise: hit (priority 2) = local body stroke at contact / dry transient / ordinary 2-frame hold; miss (1) = cast trail / cast sound only / no contact hold. Keep the rain bed constant. This is a trial score, not an observed defect.
+**Set up.** Piercing Line baseline exercise: hit (priority 2) = local body stroke at contact / dry transient / ordinary 2-frame hold; miss (1) = cast trail / cast sound only / no contact hold. Keep the rain bed constant. This is an illustrative presentation score, not an observed defect. An ordinary combat HitStop request is 0 ms; the two-frame hold on the VFX package is a picture hold on a different clock. For measured collision receipts, use [confirm-contact](confirm-contact.md).
 
 **Work it.** Make ten single-target hits and ten deliberate misses. Timestamp authoritative contact, audio dispatch and captured waveform; for a proposed 5 ms attack time constant, 1−exp(−15/5)≈95% at 15 ms. Compare with no bus ducking, then a trial −3 dB ambience dip for 80 ms to distinguish masking from late scheduling.
 

@@ -2,7 +2,7 @@
 
 [Theory](../../../theory/model.md) · [rules](../../../rules/checks.md) · [procedure](../SKILL.md)
 
-These are worked design or review exercises. Existing behavior is identified by source; proposed timings and trial traces are not new game behavior or observed player sessions.
+These are older event-lesson exercises from the catalog base `286db54863667a16bcce7f6fd6b41d0537814925`, not the public Chapter 1 at `55e36c509cfdd91a377127aca9abdb49bc08f017`. The covered/exposed approach is a paper variant; crate/siren and the second-device handoff test legacy lessons. Use the [ward peak and release](pressure-curve.md) for authored chapter pacing. Existing behavior is identified by source; proposed timings and trial traces are not new game behavior or observed player sessions.
 
 Study trail: t325u mainline-pacing; src/sim/mainline-track.js and src/sim/mainline.js; gd-pacing-progression; GameForge; ink; AISkills topic only. [External examples and transfer limits](../../../../../provenance/FIELDNOTES.md).
 

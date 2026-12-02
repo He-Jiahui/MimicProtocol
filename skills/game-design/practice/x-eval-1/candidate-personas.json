@@ -1,0 +1,50 @@
+[
+  {
+    "name": "Mara",
+    "task": "Longest recovery after a resolved incoming attack",
+    "kind": "hypothesis",
+    "grade": "E2",
+    "unit": "s",
+    "lower": 2.8,
+    "upper": null,
+    "value": 3,
+    "deviation": 0,
+    "inBand": true
+  },
+  {
+    "name": "Ivo",
+    "task": "Shortest interval between incoming warnings",
+    "kind": "hypothesis",
+    "grade": "E2",
+    "unit": "s",
+    "lower": 1.8,
+    "upper": 2.4,
+    "value": 2,
+    "deviation": 0,
+    "inBand": true
+  },
+  {
+    "name": "Tess",
+    "task": "Danger events with concurrent sound and world telegraph",
+    "kind": "hypothesis",
+    "grade": "E2",
+    "unit": "%",
+    "lower": 100,
+    "upper": 100,
+    "value": 100,
+    "deviation": 0,
+    "inBand": true
+  },
+  {
+    "name": "Ren",
+    "task": "Additional incoming warnings with counterfire enabled",
+    "kind": "hypothesis",
+    "grade": "E2",
+    "unit": "cues",
+    "lower": 1,
+    "upper": null,
+    "value": 9,
+    "deviation": 0,
+    "inBand": true
+  }
+]

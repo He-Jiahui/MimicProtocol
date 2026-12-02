@@ -1,0 +1,90 @@
+{
+  "scope": "Stationary dummy; one target at annex 7, rifleman at the practice chest, no input, 32 Hz, [0,28)s.",
+  "firstCueS": 2,
+  "cueCount": 9,
+  "expiryCount": 9,
+  "gapSpreadS": 2,
+  "shortestGapS": 2,
+  "meanGapS": 3,
+  "longestRestS": 3,
+  "shortestRestS": 1,
+  "maxConcurrent": 1,
+  "pairedCues": 9,
+  "audibleCues": 9,
+  "dangerEvents": 9,
+  "visualCuePct": 100,
+  "effectiveChoices": 1,
+  "targetDamage": 8,
+  "strongDamage": 40,
+  "trace": {
+    "cueTimesS": [
+      2,
+      4,
+      8,
+      10,
+      14,
+      16,
+      20,
+      22,
+      26
+    ],
+    "expiryTimesS": [
+      3,
+      5,
+      9,
+      11,
+      15,
+      17,
+      21,
+      23,
+      27
+    ],
+    "cueGapsS": [
+      2,
+      4,
+      2,
+      4,
+      2,
+      4,
+      2,
+      4
+    ],
+    "postExpiryRestsS": [
+      1,
+      3,
+      1,
+      3,
+      1,
+      3,
+      1,
+      3
+    ]
+  },
+  "controls": {
+    "offCueCount": 0,
+    "offAudibleCues": 0,
+    "offLiveTargets": 1,
+    "onLiveTargets": 1,
+    "blockedUntilS": 7,
+    "restoredSightCueTimesS": [
+      8,
+      10
+    ],
+    "warningDurationsS": [
+      [
+        1
+      ],
+      [
+        1.35
+      ],
+      [
+        1.8
+      ]
+    ],
+    "warningMaxConcurrent": [
+      1,
+      1,
+      1
+    ]
+  }
+}

@@ -5,3 +5,5 @@ Anticipation identifies a source or direction before the event; Impact is the ac
 Source trail: John's juicy-motion t436u is controlling; awesome game-feel/camera-systems and agentic maximizing-game-feel/directing-game-visuals inform overlap, silhouette and bounds checks. See [source pins and rights](../../../provenance/SOURCES.md) and [studied primary examples](../../../provenance/FIELDNOTES.md).
 
 Apply: [operational rules](../rules/checks.md).
+
+A grammar can make a release legible while leaving two actions indistinguishable. X-VFX-TL-1 produced an editable player and monster vocabulary. A lane can span an ordinary contact and its recovery only as separately scored clips; several clips on that lane still describe one element. Compare both channel count and *when the channels speak*. The [package windows](../operations/score-impact/windows.md) give a concrete control for that comparison.

@@ -10,3 +10,5 @@ description: "Turn a complaint into a filed comparison in Mimic Protocol design 
 Take an actual timestamp and the last player decision. Name the closest alternative cause and hold it constant. Look up a technique with units; file an original worked comparison in the owning shelf, with a control and a test that could refute it. Send the frozen artifact, not your verdict, to Review.
 
 Study trail: Studios, GameForge, gd-skills, agentic; Web Audio §AudioParam; project t443u/t450u. See [source decisions](../../../provenance/SOURCES.md).
+
+To practice the full handoff, trace an [ordinary hit, map cover or blind wager](cases/field-traces.md), then try [rejecting the flat sheet and breaking the repair](cases/range-review.md). The first asks which consumer diverges. The second asks whether a different witness can reproduce the claimed change.

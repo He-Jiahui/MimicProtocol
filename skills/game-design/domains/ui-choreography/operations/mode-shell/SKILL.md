@@ -26,3 +26,5 @@ Ported from the locally authored t325u brief; reading links point to the origina
 Use the ported mode table. For each crossing write the two owners, clock policy, return target, held input and interruption. Do the return journey before specifying the transition art.
 
 Study trail: t325u mode-shell; APG modal focus; src/ui/hud-modes.js. See [source decisions](../../../../provenance/SOURCES.md).
+
+Use [P1/P2 and I1–I3](cases/worked.md) for pause/map open-close and moving focus into a decision versus leaving it alone for an information banner. Move/cancel inside an already-open bag belongs to [inventory-interaction](../inventory-interaction/SKILL.md).

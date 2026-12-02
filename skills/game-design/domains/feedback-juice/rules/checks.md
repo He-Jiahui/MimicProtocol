@@ -9,3 +9,5 @@
 Apply these rules:
 
 - [Score a cue, its rivals and a muted control](../operations/cue-matrix/SKILL.md) → [case shelf](../operations/cue-matrix/cases/worked.md)
+
+At the last consumer: separate eligible ordinary hits from guard/break/death and hits on hidden bodies. Bound voices on the audio clock; test one microsecond early and exactly on the deadline from a nonzero epoch. Release camera displacement on the first covered render without moving steady aim; a zero delta alone does not mean the view is covered. For the central mark compare every unequal pair in both orders, then feed weaker marks up to expiry. A weaker result may neither replace the silhouette nor renew its deadline. Gameplay and authored VFX stops have separate clocks; [score-impact](../../vfx-rhythm/operations/score-impact/SKILL.md) owns the latter.

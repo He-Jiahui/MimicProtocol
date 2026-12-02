@@ -16,3 +16,5 @@ Ported from the locally authored t325u brief; reading links point to the origina
 Identify the actual play mode behind the design label, draw persistent cluster rectangles, union the clipped masks and test the central keep-out separately. Then walk focus on real input hardware when available.
 
 Study trail: t325u hud-layout; awesome UI, Studios UX, agentic readability; W3C target-size example; REPORT-X-METER-1c.md. See [source decisions](../../../../provenance/SOURCES.md).
+
+Retrieve the [field cases](cases/worked.md): distinguish a budget sketch from the package fixtures for exploration deadlines, a lesson handoff, range retry/configure, enabled meter or touch rotation. Switch to [layout-sheet](../layout-sheet/SKILL.md) once the player opens a map, bag, reader or offer.

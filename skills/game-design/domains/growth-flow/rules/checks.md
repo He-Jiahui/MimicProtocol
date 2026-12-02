@@ -11,3 +11,5 @@ Apply these rules:
 - [Measure recognition on a second opportunity](../operations/event-onboarding/SKILL.md) → [case shelf](../operations/event-onboarding/cases/worked.md)
 - [Repeat one variable and prove practice cannot settle](../operations/practice-range/SKILL.md) → [case shelf](../operations/practice-range/cases/worked.md)
 - [Turn a numerical reward into a decision comparison](../operations/change-the-verb/SKILL.md) → [case shelf](../operations/change-the-verb/cases/worked.md)
+
+For a paid rank, compare below/at/above a cap at equal HP and cooldown. Record offer, grant, lifetime and other uses separately. For an optional field event, first compare accept/decline; then change only the button at a fixed roll. Inspect the later reader before counting multiple strategies. Use [change-the-verb](../operations/change-the-verb/SKILL.md) for purchases and [replay-choice](../operations/replay-choice/SKILL.md) for optional stakes and rewards.
