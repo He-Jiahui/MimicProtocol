@@ -37,15 +37,25 @@ function settingsHTML(s) {
     ${choices(s, 'counter', t('Response'), [[false, t('Passive')], [true, t('Counterattacking')]])}
     ${choices(s, 'level', t('Level'), numbers(10))}${choices(s, 'strength', t('Counterattack strength'), numbers(5))}</div>`;
 }
+const portrait = id => icon(`portrait-${id}`);
 function entryHTML(known, id) {
   const guide = guideFor(known, id);
-  return guide ? `<article class="rangeGuide"><small>${t('Counter-strategy')}</small><h3>${nameOf(id)}</h3><p>${t(guide)}</p></article>` : '';
+  return guide ? `<article class="rangeGuide"><header>${portrait(id)}<div><small>${t('Counter-strategy')}</small><h3>${nameOf(id)}</h3></div></header><p>${t(guide)}</p></article>` : '';
 }
 function journalHTML(known, setup) {
-  const row = id => `<div class="rangeEntry">${setup ? pick('kinds', id, nameOf(id), setup.kinds.includes(id)) : ''}${id === 'dummy' ? '' : `<button type="button" data-guide="${id}" aria-current="${id === known[0]}" aria-label="${t('Read guide: {name}', { name: nameOf(id) })}">${setup ? t('Guide') : nameOf(id)} ›</button>`}</div>`;
+  const row = id => {
+    const title = `<span>${nameOf(id)}</span>`, art = portrait(id);
+    const select = setup ? pick('kinds', id, title, setup.kinds.includes(id), art) : '';
+    const guide = id === 'dummy' ? '' : `<button type="button" data-guide="${id}" aria-current="${id === known[0]}" aria-label="${t('Read guide: {name}', { name: nameOf(id) })}">${setup ? t('Guide') + ' ›' : art + title + ' ›'}</button>`;
+    return `<div class="rangeEntry">${select}${guide}</div>`;
+  };
+  // Unfiled plates have no action, guide, or name. Use their catalogue numbers so
+  // the silhouettes can be told apart without disclosing the field guide.
+  const locked = monsterKinds.map((id, i) => known.includes(id) ? '' :
+    `<div class="rangeEntry rangeLocked">${portrait(id)}<span>${t('Locked')}</span><small>#${String(i + 1).padStart(2, '0')}</small></div>`).join('');
   return `<p>${t('Encounter a monster in the field to add its guide and practice target.')}</p>
     <div class="rangeJournal"><div><div class="rangeListHead"><h3>${t('Encountered')}</h3><b>${known.length} / ${monsterKinds.length}</b></div>
-    <div class="rangeEntries">${(setup ? ['dummy', ...known] : known).map(row).join('')}</div></div>
+    <div class="rangeEntries" tabindex="0" role="region" aria-label="${t('Monster bestiary')}">${(setup ? ['dummy', ...known] : known).map(row).join('')}${locked}</div></div>
     <div class="rangeReading" aria-live="polite">${entryHTML(known, known[0]) || `<p>${t('No monsters encountered yet.')}</p>`}</div></div>`;
 }
 

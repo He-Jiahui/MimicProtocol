@@ -482,3 +482,7 @@ appreciated but is not required.
 2. Altered source versions must be plainly marked as such, and must not be
 misrepresented as being the original software.
 3. This notice may not be removed or altered from any source distribution.
+
+## Bestiary portraits
+
+`ui/bestiary.webp` contains 19 stills of DarkSignal’s own procedural bodies: the practice dummy and 18 monsters. `tools/bestiary-portraits.mjs` poses `Scene.drawEnemy` and renders the game’s primitive meshes, colours and emissive parts against transparency at a fixed three-quarter angle. The journal uses the same alpha channel for locked silhouettes.

@@ -3,14 +3,17 @@
 // colours, with quality shown by the plate around them; mask sheets are white silhouettes on
 // transparency, tinted with currentColor in the DOM and with drawArt on canvas.
 export const HUD_ATLASES = {
-  kit: 'assets/ui/kits.webp', signal: 'assets/ui/signals.webp', item: 'assets/ui/items.webp', gear: 'assets/ui/gear.webp', stores: 'assets/ui/stores.webp',
+  bestiary: 'assets/ui/bestiary.webp', kit: 'assets/ui/kits.webp', signal: 'assets/ui/signals.webp', item: 'assets/ui/items.webp', gear: 'assets/ui/gear.webp', stores: 'assets/ui/stores.webp',
   status: 'assets/ui/status.webp', effect: 'assets/ui/effects.webp', mark: 'assets/ui/marks.webp', field: 'assets/ui/field-skills.webp',
 };
 export const MASK_SHEETS = ['kit', 'signal', 'status', 'effect', 'mark', 'field'];
 export const RELAY_AVATAR = 'assets/ui/relay-avatar.webp';
 // Preserved artwork; inventory continues to use the stores and gear sheets.
 export const FIELD_CARGO = 'assets/ui/field-cargo.webp';
+// Slot order in the baked creature sheet. Keep portrait keys separate from map pins.
+export const portraitKinds = 'dummy walker mite spitter skitter brute mote lobber titan hollow shrike coilwick slabback buffer rimepump bellows spindle matron regent'.split(' ');
 const sheets = {
+  bestiary: [5, portraitKinds.map(id => `portrait-${id}`).join(' ')],
   stores: [4, 'cash sample_vial boss_core power_cell medical_crate chip_stack optics sensor ration data_case ledger intel_shard radio sealed_gear drone_case salvage'],
   kit: [4, 'burstRifle piercingLine tacticalRoll barrage threeStrike latchcut lunge shearwake markerGrenade deploySentry tacticalHop switchyardFlight toxicSpit witherCloud acidSlide plagueBurst'],
   signal: [4, 'scan menu credits carry level penalty elite sample core complete host gear unknown loot warning link'],

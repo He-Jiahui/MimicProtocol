@@ -7,6 +7,7 @@ import { PracticeSession, RANGE_DEFAULTS } from '../src/sim/practice.js';
 import { Raid, stepRaid } from '../src/sim/raid.js';
 import { generateWorld } from '../src/sim/world.js';
 import { rangeSetupHTML } from '../src/ui/practice.js';
+import { icon } from '../src/ui/icons.js';
 
 const yard = generateWorld(7, { annex: true });
 function account() {
@@ -25,6 +26,19 @@ test('range setup offers flat confirmable choices and a manual group size; a fre
   assert.match(h, /type="submit"/);
   assert.deepEqual([...h.matchAll(/data-field="kinds" value="([^"]+)"/g)].map(m => m[1]), ['dummy']);
   assert.doesNotMatch(h, /data-guide=/);
+});
+
+test('the journal uses a distinct body portrait per kind and keeps unfiled plates anonymous and inert', () => {
+  const html = rangeSetupHTML(new PracticeSession(['walker']));
+  const ids = ['dummy', ...monsterKinds], portraits = ids.map(id => icon(`portrait-${id}`));
+  assert.ok(portraits.every(Boolean)); assert.equal(new Set(portraits).size, ids.length);
+  const locked = [...html.matchAll(/<div class="rangeEntry rangeLocked">(.*?)<\/div>/g)].map(m => m[1]);
+  assert.equal(locked.length, monsterKinds.length - 1);
+  for (const id of monsterKinds.filter(id => id !== 'walker')) {
+    const plate = locked.find(row => row.includes(icon(`portrait-${id}`)));
+    assert.ok(plate); assert.ok(!plate.includes(ENEMIES[id].name)); assert.doesNotMatch(plate, /<button|data-guide|data-field/);
+  }
+  assert.ok(html.match(/<article class="rangeGuide">(.*?)<\/article>/s)[1].includes(icon('portrait-walker')));
 });
 
 test('field contact files visible living monsters, never distant spawns, hidden shapes, people, or decoys', () => {
