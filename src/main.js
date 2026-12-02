@@ -42,6 +42,7 @@ import { Input } from './ui/input.js';
 import { Hud } from './ui/hud.js';
 import { Minimap } from './ui/minimap.js';
 import { AudioSys } from './ui/audio.js';
+import { PrologueSound } from './ui/prologue-sound.js';
 import { HitStop } from './ui/hitstop.js';
 import { showTitle, showStation, closeStation, showBarracks, showDebrief, showLift, clearScreen, hubBar, nextStation } from './ui/hub.js';
 import { LANGUAGE_KEY, LANGUAGES, message, selectLanguage, setLanguage, t } from './i18n/index.js';
@@ -79,8 +80,9 @@ function fatal(msg) {
   el.classList.remove('hidden');
 }
 
+const audio = new AudioSys();
 const game = {
-  state: 'boot', profile: null, renderer: null, scene: null, hud: null, input: null, audio: new AudioSys(),
+  state: 'boot', profile: null, renderer: null, scene: null, hud: null, input: null, audio, prologueSound: new PrologueSound(audio),
   raid: null, idle: null, city: null, annex: null, prologueWorld: null, minimap: null, paused: false, cutscene: null, cutsceneView: null, modeActs: [], acc: 0, overT: 0, last: 0, fps: 0, hitStop: new HitStop(),
 
   save() { try { saveProfile(localStorage, this.profile); } catch (e) { console.warn('Profile save failed', e); } },
@@ -567,6 +569,7 @@ const game = {
       this.cutscene.stop();
       this.cutsceneView.update(this.cutscene.view(), this.hud.root, null);   // the HUD back, no lock glyphs
     }
+    if (!isPlayState(this.state)) this.prologueSound.frame(null);   // off play: the prologue's beds go quiet
 
     if (this.state === 'hub' && this.raid) this.tickHub(dt, aspect);
     else if (isPlayState(this.state)) {
@@ -641,6 +644,7 @@ const game = {
           this.audio.play(e.name,d,cue?.pan);
           if (cue && d < 110 && this.settings.threatCaptions) this.hud.threatCaption(cue);
         }
+        this.prologueSound.events(raid, ev, scene.time);   // the prologue's cue table (PR-F6); other worlds pass through
         ev.length = 0;
       }
       // A cutscene runs on the frame's clock and stands still while paused or covered; Esc pauses
@@ -652,6 +656,7 @@ const game = {
       this.cutsceneView.update(this.cutscene.view(), this.hud.root, raid);
       // A world's own look sets the bed when it has one (contract H2); else the Annex is silent.
       this.audio.setAmbient(ambientLevel(raid.world, raid.nl));
+      this.prologueSound.frame(raid, this.cutscene, scene);   // its beds, P-C1's times and silence, the static
       // A mode action may have started a fresh session; the old raid's end is then moot.
       for (const act of this.modeActs.splice(0)) this[act]();
       if (this.raid !== raid) this.overT = 0;

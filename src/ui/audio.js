@@ -2,6 +2,22 @@
 import { assetBytes } from '../asset-source.js';
 import { AMBIENT_LOOPS, SAMPLED_CUES } from './sound-assets.js';
 
+// The prologue's beds (t390u PR-F6; DESIGN 7.5): synthesized loops, as the rest of the synth cues.
+// voices: a filtered noise ({ noise: filter type, f, q }) or an oscillator ({ osc, f }), each with a
+// mix and optional swells [hz, depth, type]. open: a lowpass over the whole bed that opens from the
+// first frequency to the second as the level rises (the engines brighten as they close).
+const BED_GLIDE = 0.12;
+export const BEDS = {
+  rainbed: { gain: 0.11, voices: [{ noise: 'highpass', f: 2400, q: 0.4, mix: 1 }, { noise: 'bandpass', f: 900, q: 0.5, mix: 0.25, lfo: [[0.23, 0.3]] }] },
+  engines: { gain: 0.34, open: [320, 2400], voices: [
+    { osc: 'sawtooth', f: 61, mix: 0.25 }, { osc: 'sawtooth', f: 63.5, mix: 0.25 }, { osc: 'sawtooth', f: 92, mix: 0.18 }, { osc: 'sawtooth', f: 95.5, mix: 0.18 },
+    { noise: 'lowpass', f: 600, mix: 0.6 },
+  ] },
+  fires: { gain: 0.24, voices: [{ noise: 'lowpass', f: 650, mix: 1, lfo: [[0.7, 0.25]] }, { noise: 'highpass', f: 2600, mix: 0.3, lfo: [[9.7, 0.8, 'square'], [3.1, 0.5]] }] },
+  rotors: { gain: 0.3, voices: [{ noise: 'bandpass', f: 260, q: 1.2, mix: 1, lfo: [[11.5, 0.85]] }, { osc: 'sine', f: 42, mix: 0.5, lfo: [[11.5, 0.6]] }] },
+  downwash: { gain: 0.24, voices: [{ noise: 'lowpass', f: 700, mix: 1, lfo: [[0.4, 0.3]] }, { noise: 'highpass', f: 3200, mix: 0.45, lfo: [[1.3, 0.4]] }] },
+};
+
 export class AudioSys {
   constructor() { this.ctx = null; this.vol = 0.6; this.last = {}; this.samples = new Map(); }
   start() {
@@ -27,7 +43,7 @@ export class AudioSys {
       }, () => {}); // A missing layer leaves the other ambience playing.
     }
   }
-  setVolume(v) { this.vol = v; if (this.master) this.master.gain.value = v; }
+  setVolume(v) { this.vol = v; if (this.master) this.master.gain.value = this.hushed ? 0 : v; }
   setAmbient(wet) { if (this.rainGain) this.rainGain.gain.value = AMBIENT_LOOPS.rain.gain * (0.2 + 0.8 * wet); }
 
   tone(freq, dur, type = 'sine', gain = 0.2, to = null, delay = 0, output = this.master) {
@@ -39,6 +55,14 @@ export class AudioSys {
   }
   noise(dur, gain = 0.2, freq = 1800, type = 'bandpass', delay = 0, output = this.master) {
     const c = this.ctx, t = c.currentTime + delay, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+    s.buffer = this.noiseBuffer(); s.loop = true;
+    f.type = type; f.frequency.value = freq; f.Q.value = 0.7;
+    g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+    s.connect(f); f.connect(g); g.connect(output); s.start(t, Math.random()); s.stop(t + dur + 0.02);
+  }
+
+  noiseBuffer() {
+    const c = this.ctx;
     if (!this.noiseBuf) {
       this.noiseBuf = c.createBuffer(1, c.sampleRate * 2, c.sampleRate);
       const data = this.noiseBuf.getChannelData(0);
@@ -47,14 +71,98 @@ export class AudioSys {
         const w = Math.random() * 2 - 1; b = (b + 0.04 * w) / 1.04; data[i] = w * 0.5 + b * 3;
       }
     }
-    s.buffer = this.noiseBuf; s.loop = true;
-    f.type = type; f.frequency.value = freq; f.Q.value = 0.7;
-    g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
-    s.connect(f); f.connect(g); g.connect(output); s.start(t, Math.random()); s.stop(t + dur + 0.02);
+    return this.noiseBuf;
   }
 
-  // dist: metres from the listener, used for a simple falloff.
-  play(name, dist = 0, pan = null) {
+  // ---- The prologue's beds and its silence (t390u PR-F6; DESIGN 7.5, 2.4 P-C1) ----
+  // A bed is a synthesized loop, built the first time a level above zero is asked of it, whose level
+  // ui/prologue-sound.js sets each frame. Nothing else asks, so a district, the hub and the Annex
+  // start the same two recorded loops as before and nothing more.
+  bed(name, level, pan = 0) {
+    const spec = BEDS[name];
+    if (!this.ctx || !spec) return;
+    if (!this.beds?.[name]) { if (!(level > 0)) return; (this.beds ||= {})[name] = this.makeBed(spec); }
+    const b = this.beds[name], t = this.ctx.currentTime, k = Math.max(0, Math.min(1, level));
+    b.gain.gain.setTargetAtTime(spec.gain * k, t, BED_GLIDE);
+    if (b.pan) b.pan.pan.setTargetAtTime(Math.max(-1, Math.min(1, pan)), t, BED_GLIDE);
+    if (b.filter && spec.open) b.filter.frequency.setTargetAtTime(spec.open[0] + (spec.open[1] - spec.open[0]) * k, t, BED_GLIDE);
+    b.level = k;
+  }
+  makeBed(spec) {
+    const c = this.ctx, t = c.currentTime, gain = c.createGain(), sources = [];
+    gain.gain.setValueAtTime(0, t);
+    const pan = c.createStereoPanner ? c.createStereoPanner() : null;
+    if (pan) { gain.connect(pan); pan.connect(this.master); } else gain.connect(this.master);
+    let into = gain, filter = null;
+    if (spec.open) { filter = c.createBiquadFilter(); filter.type = 'lowpass'; filter.frequency.setValueAtTime(spec.open[0], t); filter.Q.value = 0.7; filter.connect(gain); into = filter; }
+    for (const v of spec.voices) {
+      const mix = c.createGain(); mix.gain.setValueAtTime(v.mix, t); mix.connect(into);
+      let src;
+      if (v.noise) {
+        src = c.createBufferSource(); src.buffer = this.noiseBuffer(); src.loop = true;
+        const f = c.createBiquadFilter(); f.type = v.noise; f.frequency.setValueAtTime(v.f, t); f.Q.value = v.q ?? 0.7;
+        src.connect(f); f.connect(mix); src.start(t, Math.random() * 1.9);
+        sources.push(src);
+      } else {
+        src = c.createOscillator(); src.type = v.osc; src.frequency.setValueAtTime(v.f, t);
+        src.connect(mix); src.start(t);
+        sources.push(src);
+      }
+      // A slow or fast swell on the voice: the rotor's blade slap, the fire's flicker.
+      for (const [hz, depth, type = 'sine'] of v.lfo || []) {
+        const o = c.createOscillator(), d = c.createGain();
+        o.type = type; o.frequency.setValueAtTime(hz, t); d.gain.setValueAtTime(v.mix * depth, t);
+        o.connect(d); d.connect(mix.gain); o.start(t);
+        sources.push(o);
+      }
+    }
+    return { gain, pan, filter, sources, level: 0 };
+  }
+  // Off the prologue: every bed fades out and its voices stop, so nothing keeps running silently.
+  endBeds(after = 0.6) {
+    if (!this.beds || !this.ctx) return;
+    const t = this.ctx.currentTime;
+    for (const b of Object.values(this.beds)) { b.gain.gain.setTargetAtTime(0, t, BED_GLIDE); for (const s of b.sources) s.stop(t + after); }
+    this.beds = undefined;
+  }
+  swell(dur, gain, output = this.master) {
+    const c = this.ctx, t = c.currentTime, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+    s.buffer = this.noiseBuffer(); s.loop = true;
+    f.type = 'lowpass'; f.Q.value = 0.9; f.frequency.setValueAtTime(220, t); f.frequency.exponentialRampToValueAtTime(2600, t + dur);
+    g.gain.setValueAtTime(gain * 0.04, t); g.gain.exponentialRampToValueAtTime(gain, t + dur); g.gain.setValueAtTime(0, t + dur);
+    s.connect(f); f.connect(g); g.connect(output); s.start(t, Math.random()); s.stop(t + dur);
+    this.noise(0.06, gain, 1500, 'lowpass', Math.max(0, dur - 0.08), output);   // the crunch, done by the cut
+  }
+  radio(dur, output = this.master) {
+    const c = this.ctx, t = c.currentTime, end = t + dur, carrier = Math.min(0.6, dur * 0.3);
+    const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+    s.buffer = this.noiseBuffer(); s.loop = true;
+    f.type = 'bandpass'; f.frequency.setValueAtTime(2200, t); f.Q.value = 0.6;
+    // The noise pattern: the hiss breaks up in short steps, then sinks under the carrier.
+    for (let u = 0; u < dur - carrier; u += 0.045) g.gain.setValueAtTime(0.05 + 0.09 * Math.random(), t + u);
+    g.gain.setValueAtTime(0.05, end - carrier); g.gain.linearRampToValueAtTime(0.015, end - 0.02); g.gain.setValueAtTime(0, end);
+    s.connect(f); f.connect(g); g.connect(output); s.start(t, Math.random()); s.stop(end);
+    const o = c.createOscillator(), og = c.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(1000, t);
+    og.gain.setValueAtTime(0, t); og.gain.setValueAtTime(0.05, end - carrier); og.gain.setValueAtTime(0, end);
+    o.connect(og); og.connect(output); o.start(end - carrier); o.stop(end);
+  }
+  drift(dur, gain, output = this.master) {
+    const c = this.ctx, t = c.currentTime, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+    s.buffer = this.noiseBuffer(); s.loop = true;
+    f.type = 'lowpass'; f.Q.value = 0.5; f.frequency.setValueAtTime(260, t); f.frequency.exponentialRampToValueAtTime(900, t + dur);
+    g.gain.setValueAtTime(0.0008, t); g.gain.linearRampToValueAtTime(gain, t + dur * 0.4); g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+    s.connect(f); f.connect(g); g.connect(output); s.start(t, Math.random()); s.stop(t + dur + 0.02);
+  }
+  // Silence: everything, recorded loops included, until it is let go (P-C1's 0.8 s after the strike).
+  hush(on) {
+    this.hushed = !!on;
+    if (this.master) this.master.gain.value = this.hushed ? 0 : this.vol;
+  }
+
+  // dist: metres from the listener, used for a simple falloff. len: seconds, for the cues that
+  // take their length from the moment (the static, a mist bank's fade, the impact's swell).
+  play(name, dist = 0, pan = null, len = null) {
     if (!this.ctx || this.ctx.state !== 'running') return;
     if (SAMPLED_CUES[name] && !this.samples.has(name)) return;
     const now = this.ctx.currentTime;
@@ -120,6 +228,18 @@ export class AudioSys {
       case 'boss': this.tone(55, 1.6, 'sawtooth', 0.22, 38); this.noise(1.2, 0.2, 240, 'lowpass'); break;
       case 'win': [523, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.35, 'triangle', 0.14, null, i * 0.13)); break;
       case 'lose': [392, 330, 262, 196].forEach((f, i) => this.tone(f, 0.45, 'sawtooth', 0.1, null, i * 0.18)); break;
+      // The prologue's one-shots (t390u PR-F6; DESIGN 7.5). Nothing is voiced.
+      // The aircraft breaking up: a section tearing away, metal and air.
+      case 'breakup': this.noise(1.1, 0.26 * a, 700, 'bandpass', 0, output); this.noise(0.6, 0.16 * a, 3400, 'highpass', 0.05, output); this.tone(260, 0.9, 'sawtooth', 0.09 * a, 70, 0, output); break;
+      // The strike: a roar that swells into the lens and is cut, hard, with the picture.
+      case 'impact': this.swell(len ?? 0.4, 0.55 * a, output); break;
+      // First contact: radio hiss with a broken pattern, then the carrier tone as the link connects;
+      // both stop at the end of the line's hold, when the Mayday shows.
+      case 'static': this.radio(len ?? 2, output); break;
+      // A mist bank going, over its own fade.
+      case 'mist': this.drift(Math.max(0.5, len ?? 1), 0.1 * a, output); break;
+      // A teammate's chest beacon: a soft double chirp.
+      case 'chirp': this.tone(2650, 0.06, 'sine', 0.06 * a, 3200, 0, output); this.tone(3200, 0.05, 'sine', 0.04 * a, null, 0.08, output); break;
       default: break;
     }
   }
