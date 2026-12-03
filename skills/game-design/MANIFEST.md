@@ -75,3 +75,11 @@ Use these when the fight itself is hard to read. The first is about *how strong*
 | Decide whether a reference finding needs a new leaf | [theory-versus-reference](pipeline/operations/diagnose-and-file/cases/theory-versus-reference.md) |
 
 Evidence and sources: [presentation and routine](provenance/presentation-and-routine.md). Probe, receipts and review: [x-esc-skills-2](practice/x-esc-skills-2/REVIEW.md).
+
+## Hit feel (X-ESC-VFX-1)
+
+| When the task says… | Load the decision owner |
+|---|---|
+| A swing feels late, a miss feels like a hit, or held fire is tiring | [one-instant](domains/vfx-rhythm/operations/score-impact/cases/one-instant.md), then [score-impact](domains/vfx-rhythm/operations/score-impact/SKILL.md) |
+| A light hit feels weak, a burst flickers, or an early tap is lost | [light-hit-stack](domains/feedback-juice/operations/cue-matrix/cases/light-hit-stack.md) |
+| Which small package does this? | [DESIGN-X-ESC-VFX-1](../../DESIGN-X-ESC-VFX-1.md) section 6 |

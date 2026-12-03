@@ -121,6 +121,8 @@ Evidence for this section comes from the reference by static reading (**R-E1**, 
 
 ### 4A. Skill-presentation intensity
 
+> **Newer detail:** [DESIGN-X-ESC-VFX-1](DESIGN-X-ESC-VFX-1.md) measures press to contact at `c1af95cb` and slices P12, P13 and part of P14 into small packages. For the player's M1 use its V2: main still holds the picture. P1 to P18 are unchanged.
+
 **The finding.** DarkSignal already has the parts that the reference lacks: authored wind, hold and dissipation windows, a capped native hit-stop and a closed M1. What it lacks is a *rank*. Every score has good timing on its own, and the fight has no order. Theory: [intensity ladder](skills/game-design/domains/vfx-rhythm/theory/intensity-ladder.md). Rules: [VL-1 to VL-14](skills/game-design/domains/vfx-rhythm/rules/ladder.md). Operation: [rank-and-release](skills/game-design/domains/vfx-rhythm/operations/rank-and-release/SKILL.md), bound to [cue-matrix](skills/game-design/domains/feedback-juice/operations/cue-matrix/SKILL.md) for priority and [frequent-feedback](skills/game-design/domains/ui-choreography/operations/frequent-feedback/cases/frequency-and-importance.md) for repetition.
 
 **The rank table to author first** (data only, no gameplay read):

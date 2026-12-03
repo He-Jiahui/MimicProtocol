@@ -1,0 +1,225 @@
+{
+ "what": "Scratch-only experiment for V1: livePickup = 1 for the 12 listed scores in src/vfx/library.js of an exported c1af95cb tree. Nothing in this repository was changed and the edit was reverted. Same Node probe as receipt-c1af95cb.json.",
+ "ids": [
+  "threeStrike",
+  "seamThrust",
+  "tracerIndex",
+  "markerGrenade",
+  "toxicSpit",
+  "burstRifle",
+  "piercingLine",
+  "shearwake",
+  "patternDouble",
+  "barrage",
+  "plagueBurst",
+  "datumStake"
+ ],
+ "notInList": [
+  "threeStrike.finisher (a copy of the threeStrike spec, so it receives the field too)",
+  "fuseTack and deploySentry (still 50 ms late; not tried)",
+  "witherCloud (voice asked 0, score cue 400: the cue belongs to the cloud landing and is left alone)"
+ ],
+ "existingTests": "46 of 46 pass in vfx-foreground, vfx-live-release, vfx-render-review, vfx-score-families, vfx-sheets, vfx-timeline, diagnose-contact, diagnose-visual, content-rail-contact, hud-choreography; same 46 before the edit. The full suite was not run.",
+ "press": [
+  {
+   "classId": "blade",
+   "damageMs": 0,
+   "hitMarkMs": 0,
+   "contactTickMs": 0,
+   "attackVoiceAskedMs": 0,
+   "attackVoiceHeardMs": 0,
+   "firstHeldFrameMs": 0,
+   "clockLostMs": 33,
+   "repeatedPictures": 1,
+   "lensPeak": 0.42,
+   "lensFramesAbove005": 6
+  },
+  {
+   "classId": "seamwright",
+   "damageMs": 0,
+   "hitMarkMs": 0,
+   "contactTickMs": 0,
+   "attackVoiceAskedMs": 0,
+   "attackVoiceHeardMs": 0,
+   "firstHeldFrameMs": 0,
+   "clockLostMs": 33,
+   "repeatedPictures": 1,
+   "lensPeak": 0.49,
+   "lensFramesAbove005": 6
+  },
+  {
+   "classId": "rifleman",
+   "damageMs": 67,
+   "hitMarkMs": 67,
+   "contactTickMs": 67,
+   "attackVoiceAskedMs": 0,
+   "attackVoiceHeardMs": 0,
+   "firstHeldFrameMs": 0,
+   "clockLostMs": 33,
+   "repeatedPictures": 1,
+   "lensPeak": 0.38,
+   "lensFramesAbove005": 6
+  },
+  {
+   "classId": "surveyor",
+   "damageMs": 67,
+   "hitMarkMs": 67,
+   "contactTickMs": 67,
+   "attackVoiceAskedMs": 0,
+   "attackVoiceHeardMs": 0,
+   "firstHeldFrameMs": 0,
+   "clockLostMs": 33,
+   "repeatedPictures": 1,
+   "lensPeak": 0.32,
+   "lensFramesAbove005": 5
+  },
+  {
+   "classId": "summoner",
+   "damageMs": 417,
+   "hitMarkMs": 417,
+   "contactTickMs": null,
+   "attackVoiceAskedMs": 0,
+   "attackVoiceHeardMs": 0,
+   "firstHeldFrameMs": 0,
+   "clockLostMs": 33,
+   "repeatedPictures": 1,
+   "lensPeak": 0.5,
+   "lensFramesAbove005": 6
+  },
+  {
+   "classId": "toxic",
+   "damageMs": 133,
+   "hitMarkMs": 133,
+   "contactTickMs": 133,
+   "attackVoiceAskedMs": 0,
+   "attackVoiceHeardMs": 0,
+   "firstHeldFrameMs": 0,
+   "clockLostMs": 33,
+   "repeatedPictures": 1,
+   "lensPeak": 0.25,
+   "lensFramesAbove005": 5
+  }
+ ],
+ "skills": [
+  {
+   "classId": "blade",
+   "slot": "m2",
+   "acted": true,
+   "damageMs": 200,
+   "voiceAskedMs": 200,
+   "scoreCueMs": 200,
+   "clockLostMs": 33,
+   "lensPeak": 0.6
+  },
+  {
+   "classId": "blade",
+   "slot": "r",
+   "acted": true,
+   "damageMs": 0,
+   "voiceAskedMs": 0,
+   "scoreCueMs": 0,
+   "clockLostMs": 50,
+   "lensPeak": 1.6
+  },
+  {
+   "classId": "seamwright",
+   "slot": "m2",
+   "acted": true,
+   "damageMs": 783,
+   "voiceAskedMs": 0,
+   "scoreCueMs": 50,
+   "clockLostMs": 33,
+   "lensPeak": 0.54
+  },
+  {
+   "classId": "seamwright",
+   "slot": "r",
+   "acted": true,
+   "damageMs": 200,
+   "voiceAskedMs": 0,
+   "scoreCueMs": 0,
+   "clockLostMs": 50,
+   "lensPeak": 2.01
+  },
+  {
+   "classId": "rifleman",
+   "slot": "m2",
+   "acted": true,
+   "damageMs": 0,
+   "voiceAskedMs": 0,
+   "scoreCueMs": 0,
+   "clockLostMs": 33,
+   "lensPeak": 1.45
+  },
+  {
+   "classId": "rifleman",
+   "slot": "r",
+   "acted": true,
+   "damageMs": 67,
+   "voiceAskedMs": 0,
+   "scoreCueMs": 0,
+   "clockLostMs": 50,
+   "lensPeak": 2.03
+  },
+  {
+   "classId": "surveyor",
+   "slot": "m2",
+   "acted": true,
+   "damageMs": 500,
+   "voiceAskedMs": 500,
+   "scoreCueMs": 500,
+   "clockLostMs": 33,
+   "lensPeak": 1.19
+  },
+  {
+   "classId": "surveyor",
+   "slot": "r",
+   "acted": true,
+   "damageMs": null,
+   "voiceAskedMs": 0,
+   "scoreCueMs": 0,
+   "clockLostMs": 50,
+   "lensPeak": 1.18
+  },
+  {
+   "classId": "summoner",
+   "slot": "m2",
+   "acted": true,
+   "damageMs": null,
+   "voiceAskedMs": 0,
+   "scoreCueMs": 50,
+   "clockLostMs": 33,
+   "lensPeak": 0.33
+  },
+  {
+   "classId": "summoner",
+   "slot": "r",
+   "acted": false,
+   "damageMs": null,
+   "voiceAskedMs": null,
+   "scoreCueMs": null,
+   "clockLostMs": 0,
+   "lensPeak": 0
+  },
+  {
+   "classId": "toxic",
+   "slot": "m2",
+   "acted": true,
+   "damageMs": 133,
+   "voiceAskedMs": 0,
+   "scoreCueMs": 400,
+   "clockLostMs": 33,
+   "lensPeak": 0.54
+  },
+  {
+   "classId": "toxic",
+   "slot": "r",
+   "acted": true,
+   "damageMs": 133,
+   "voiceAskedMs": 0,
+   "scoreCueMs": 0,
+   "clockLostMs": 50,
+   "lensPeak": 2.17
+  }
+ ]
+}

@@ -67,3 +67,14 @@ Counted separately. **5 operation leaves, 74 worked cases** in their reference a
 | same | [follow-and-support](domains/behavior-routine/operations/follow-and-support/SKILL.md) | Left-behind patient, soldier's last two seconds, the impostor guard: [reference](domains/behavior-routine/operations/follow-and-support/cases/reference.md) [3] · [DarkSignal](domains/behavior-routine/operations/follow-and-support/cases/darksignal.md) [5] |
 
 [Evidence](provenance/presentation-and-routine.md) · [probe and receipts](practice/x-esc-skills-2/measure.mjs) · [review](practice/x-esc-skills-2/REVIEW.md).
+
+## One contact, one instant (X-ESC-VFX-1)
+
+Counted separately. **9 worked cases** in two new files, and rules VL-15 to VL-18. The cases are measured or traced at `c1af95cb`; every "After" is E0 and belongs to the [plan](../../DESIGN-X-ESC-VFX-1.md).
+
+| Theory → rule | Operation | Worked cases |
+|---|---|---|
+| [intensity theory](domains/vfx-rhythm/theory/intensity-ladder.md) → [ladder rules](domains/vfx-rhythm/rules/ladder.md) | [score-impact](domains/vfx-rhythm/operations/score-impact/SKILL.md) | Late voice, miss like a hit, held fire, dummy versus enemy, two false metrics: [one-instant](domains/vfx-rhythm/operations/score-impact/cases/one-instant.md) [5] |
+| [feedback-juice](domains/feedback-juice/theory/model.md) → [rules](domains/feedback-juice/rules/checks.md) | [cue-matrix](domains/feedback-juice/operations/cue-matrix/SKILL.md) | Light-hit stack, one flag with two meanings, burst flash, early press: [light-hit-stack](domains/feedback-juice/operations/cue-matrix/cases/light-hit-stack.md) [4] |
+
+[Probe, receipts and limits](practice/x-esc-vfx-1/README.md).
