@@ -160,9 +160,9 @@ test('death brings no cargo home by itself: the two-item secure case is gone (62
   assert.equal(raid.result.samples, 0);
 });
 
-test('Cadence Spring keeps growing past level four', () => {
+test('a high-level Cadence Spring grants no permanent attack speed', () => {
   const r=sandbox();r.giveItem('cadence_spring',true,20);
-  near(r.player.aspd,1+(15+3*Math.log2(17))/100);
+  near(r.player.aspd,1); assert.equal(r.player.items.cadence_spring,20);
 });
 
 test('items: rarity shares at Q 1 and Q 5.2 (18-A-06)', () => {
@@ -694,7 +694,7 @@ test('items: the six Charge items are gone and never offered (64 Package 2)', ()
   const gone = ['capacitor', 'overflow', 'feedback', 'catalyst', 'afterglow', 'echo'];
   for (const id of gone) assert.ok(!ITEM_IDS.includes(id) && !ITEMS[id], id);
   const raid = new Raid({ world: city, seed: 31 });
-  for (let i = 0; i < 300; i++) { raid.nl = (i % 10) / 10; for (const id of baseOffers(raid,{q:raid.quality(),floor:0},['weapon','armor',null]).map(o=>o.id)) assert.ok(ITEMS[id] && !gone.includes(id), id); }
+  for (let i = 0; i < 300; i++) { raid.nl = (i % 10) / 10; for (const id of baseOffers(raid,{q:raid.quality(),floor:0},['sensor','effector',null]).map(o=>o.id)) assert.ok(ITEMS[id] && !gone.includes(id), id); }
 });
 
 test('profile: old gear with Charge affixes and retired Aspects loads and does the new thing or nothing (64 Package 2)', () => {
@@ -715,9 +715,9 @@ test('profile: old gear with Charge affixes and retired Aspects loads and does t
 });
 
 test('damage: like lines share one pool, then one crit factor (doc 64 Package 1, doc 53)', () => {
-  // Worked example: +15% weapon damage, raid level 6 (+10%), level 2 Impact Reserve and a crit.
-  const raid = geared({ dmg: 15 }), p = raid.player;
-  p.level = 6; raid.giveItem('impact_reserve', true); raid.giveItem('impact_reserve', true);
+  // Worked example: +15% weapon damage, raid level 6 (+10%), 5% gear Impact Reserve and a crit.
+  const raid = geared({ dmg: 15, impact_reserve: 5 }), p = raid.player;
+  p.level = 6; raid.recalc();
   p.crit = 1;
   const pool = 1 + 0.15 + 0.10 + 0.05;
   near(raid.playerHit(bag(raid), 100, 'melee'), 100 * pool * 1.75, 'melee crit'); // 250.6; multiplied lines gave 261.6
@@ -842,7 +842,7 @@ test('levels: each level-up in a raid offers three distinct run items', () => {
   stepRaid(raid, DT, idle);
   assert.equal(raid.time, time, 'paused until a card is picked');
   raid.pickChoice(1);
-  assert.equal(raid.player.itemCount, 1);
+  assert.equal(raid.player.itemCount, 2); // One first-draft card grants both halves.
   stepRaid(raid, DT, idle);
   assert.ok(raid.time > time);
 });

@@ -1,0 +1,11 @@
+F at 30 min: zone1 T1 6.00 deepest zone T3 8.00
+flood L1: spend/s 450 (sum of caps 450), fires/s 17, most fires from one event 112 (largest burst into the cheapest effector), most in one step in this mix 6, damage/s with area x2, full pool, advanced x1.25, armor break x1.18: zone1 T1 12817, deepest T3 17076
+flood L4: spend/s 750 (sum of caps 750), fires/s 28, most fires from one event 187 (largest burst into the cheapest effector), most in one step in this mix 6, damage/s with area x2, full pool, advanced x1.25, armor break x1.18: zone1 T1 44862, deepest T3 59768
+flood L10: spend/s 1031 (sum of caps 1031), fires/s 39, most fires from one event 257 (largest burst into the cheapest effector), most in one step in this mix 6, damage/s with area x2, full pool, advanced x1.25, armor break x1.18: zone1 T1 94620, deepest T3 126058
+flood L20: spend/s 1159 (sum of caps 1159), fires/s 43, most fires from one event 289 (largest burst into the cheapest effector), most in one step in this mix 6, damage/s with area x2, full pool, advanced x1.25, armor break x1.18: zone1 T1 123270, deepest T3 164227
+frequent trigger_cam + needle_driver (M1 every .45 s, 18, cost 10) L1: granted/s 40.0, fires/min 240.0, most fires from one event 2, damage per fire at 0/15/30 min 6.0/20.7/36.0
+rare apex_switch + shock_lance (R every 25 s, 750, cost 120) L1: granted/s 30.0, fires/min 15.0, most fires from one event 7, damage per fire at 0/15/30 min 72.0/248.7/432.3
+frequent trigger_cam + needle_driver (M1 every .45 s, 18, cost 10) L4: granted/s 66.7, fires/min 400.0, most fires from one event 3, damage per fire at 0/15/30 min 12.6/43.5/75.7
+rare apex_switch + shock_lance (R every 25 s, 750, cost 120) L4: granted/s 50.0, fires/min 25.0, most fires from one event 11, damage per fire at 0/15/30 min 151.2/522.4/907.9
+frequent trigger_cam + needle_driver (M1 every .45 s, 18, cost 10) L8: granted/s 87.3, fires/min 523.8, most fires from one event 4, damage per fire at 0/15/30 min 18.2/62.8/109.1
+rare apex_switch + shock_lance (R every 25 s, 750, cost 120) L8: granted/s 65.5, fires/min 32.7, most fires from one event 14, damage per fire at 0/15/30 min 218.1/753.4/1309.5

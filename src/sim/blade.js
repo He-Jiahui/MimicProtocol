@@ -1,4 +1,4 @@
-import { contact, areaContact } from './accessory-combat.js';
+import { delivery, withDelivery } from './skill-origin.js';
 import { angleDiff, dist, dist2, project } from '../core/math.js';
 import { MELEE_UP, LOW_TOP } from './data.js';
 import { clearRoute } from './skill-movement.js';
@@ -52,29 +52,28 @@ export function latchcut(raid,p,input,k) {
   if (p.chain || p.momentum < k.cost) return false;
   const target = firstTarget(raid,p,input,k);
   if (!target) return false;
-  const c = p.chain = { k,ticket:raid.ticket, left: Math.floor(p.momentum/k.cost) + k.freeLandings, visits:new Map(), landings:0, echo:raid.asp.has('twinned') && p.momentum >= 100 };
+  const c = p.chain = { k,...delivery(raid), left: Math.floor(p.momentum/k.cost) + k.freeLandings, visits:new Map(), landings:0, echo:raid.asp.has('twinned') && p.momentum >= 100 };
   // Keep the cast frame for the first cue as the camera follows the leap.
   c.firstView = input.vp?.slice();
   cue(raid,c,target);
   raid.onVfxWarning?.('latchcut',p,c,p,()=>p.chain===c && c.target && !c.target.dead ? c.due-raid.time : 0);
 }
-function pulse(raid,p,k,ticket) {
-  const spend=areaContact(raid,ticket,p,k.radius);
+function pulse(raid,p,k) {
   let hit = false;
   raid.emit({t:'ring',cast:'shear',fy:raid.bodyY(p),x:p.x,z:p.z,r:k.radius,col:pink,life:0.22,k:3});
   raid.forRadius(p.x,p.z,k.radius,e => {
     if (!raid.isTarget(e) || !visible(raid,p,e)) return;
-    hit = true; raid.playerHit(e,k.damage,'skill',{source:'Shearwake',direct:!!ticket,melee:true});
+    hit = true; raid.playerHit(e,k.damage,'skill',{source:'Shearwake',melee:true});
     if (e.dead) return;
     if (!e.st.fray) e.st.fray = { next:raid.time + k.frayBeat };
+    Object.assign(e.st.fray,delivery(raid));
     e.st.fray.end = raid.time + k.frayTime;
   },{up:MELEE_UP});
-  spend?.();
   if (hit) raid.addMomentum(k.gain);
 }
 export function shearwake(raid,p,_input,k) {
-  p.storm = { k, next:raid.time + k.beat, end:raid.time + k.duration };
-  raid.setCd('r',k.cd); raid.sfx('ult'); pulse(raid,p,k,raid.ticket);
+  p.storm = { k, ...delivery(raid), next:raid.time + k.beat, end:raid.time + k.duration };
+  raid.setCd('r',k.cd); raid.sfx('ult'); pulse(raid,p,k);
 }
 function landCut(raid,p,c,e,site) {
   const sx=c.from.x, sz=c.from.z, base=c.k.damage + c.k.perPoint*p.momentum, exposed=e.st.exposedT>0;
@@ -87,9 +86,8 @@ function landCut(raid,p,c,e,site) {
   if(!c.landings) raid.onPresentation?.('latchcut',p,p,null,[sound],c);
   const crits = c.echo ? new Map() : null;
   raid.castCrits=crits;
-  const spend=!c.landings && contact(raid,c.ticket,p,[e]);
   raid.playerHit(e,base,'skill',{source:'Latchcut',direct:true,melee:true,m2:true,spend:exposed?'exposed':null});
-  if(spend)spend();raid.castCrits=null;
+  raid.castCrits=null;
   if (exposed) {
     e.st.exposedT=0; raid.consume(e);
     if (!c.fragment && raid.skillBuild.rules.fragment === 'ahead') { c.fragment=true; raid.dropFragment(e,e.x-p.x,e.z-p.z); }
@@ -101,7 +99,7 @@ function landCut(raid,p,c,e,site) {
     raid.copying=false; raid.copyCrits=null;
   });
   c.visits.set(e.id,++c.landings); c.left--;
-  if (payment > 0 && p.storm && raid.time < p.storm.end-1e-9) pulse(raid,p,p.storm.k);
+  if (payment > 0 && p.storm && raid.time < p.storm.end-1e-9) withDelivery(raid,p.storm,pulse,raid,p,p.storm.k);
 }
 export function tickBlade(raid,p) {
   const c=p.chain, s=p.storm, now=raid.time+1e-9;
@@ -116,7 +114,7 @@ export function tickBlade(raid,p) {
       c.target = null;
       if (!c.landings) p.chain = null;
     } else if (now >= c.due) {
-      landCut(raid,p,c,e,site); c.target = null;
+      withDelivery(raid,c,landCut,raid,p,c,e,site); c.target = null;
       if (!c.left) p.chain = null;
     } else {
       const t = 1 - (c.due - raid.time) / c.k.spacing;
@@ -125,12 +123,12 @@ export function tickBlade(raid,p) {
     }
   }
   if (s) {
-    while (s.next < s.end-1e-9 && s.next <= now) { s.next += s.k.beat; pulse(raid,p,s.k); }
+    while (s.next < s.end-1e-9 && s.next <= now) { s.next += s.k.beat; withDelivery(raid,s,pulse,raid,p,s.k); }
     if (now >= s.end) p.storm=null;
   }
 }
 export function tickFray(raid,e) {
   const f=e.st.fray, k=raid.skillBuild.slots.r.params, now=raid.time+1e-9;
-  while (!e.dead && f.next <= now && f.next <= f.end+1e-9) { f.next+=k.frayBeat; raid.playerHit(e,k.frayDamage,'dot',{source:'Red Fray',melee:true}); }
+  while (!e.dead && f.next <= now && f.next <= f.end+1e-9) { f.next+=k.frayBeat; raid.playerHit(e,k.frayDamage,'dot',{origin:f.origin,copy:f.copy,source:'Red Fray',melee:true}); }
   if (now >= f.end) e.st.fray=null;
 }

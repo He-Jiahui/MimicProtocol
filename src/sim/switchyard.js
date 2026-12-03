@@ -1,4 +1,4 @@
-import { contact } from './accessory-combat.js';
+import { delivery, withDelivery } from './skill-origin.js';
 import { angleDiff, dist, TAU } from '../core/math.js';
 import { CHEST, LOW_TOP } from './data.js';
 import { CLASS_RESOURCE } from './skill-data.js';
@@ -118,10 +118,9 @@ export function switchyardFlight(raid, p, input, k) {
   const targets = bombTargets(raid,x,z,k.openingRadius);
   if (!targets.length) return false;
   buyPass(raid, k.launch);
-  raid.wing = { x, z, k, start: raid.time, end: raid.time + k.duration, last: raid.time, passes: 1, cueUntil: -Infinity,
+  raid.wing = { ...delivery(raid), x, z, k, start: raid.time, end: raid.time + k.duration, last: raid.time, passes: 1, cueUntil: -Infinity,
     nextFree: raid.time + k.freeBeat, drops: 0, freeK: { ...k, damage: k.freeDamage, radius: k.freeRadius } };
-  const spend=contact(raid,raid.ticket,{x,z},targets);
-  explode(raid,x,z,k.openingRadius,k.opening,targets,.2,true);spend?.(); raid.sfx('ult'); raid.setCd('r',k.cd);
+  explode(raid,x,z,k.openingRadius,k.opening,targets,.2,true); raid.sfx('ult'); raid.setCd('r',k.cd);
 }
 export function dropReady(raid, x, z, wing, at = raid.time) {
   return !!wing && activeWing(raid, at) === wing && wing.passes < 8 && at + 1e-9 >= wing.last + wing.k.beat && raid.player.radio + signalIncome(raid, Math.max(0, at - raid.time)) + 1e-9 >= wing.k.bomb && distance(wing,{x,z}) <= wing.k.area && raid.world.cell(x,z) === 0;
@@ -150,15 +149,13 @@ export function grenadePreview(raid, input) {
   return { x, z, paid, radius: paid ? wing.k.radius : k.radius };
 }
 export function markerGrenade(raid, p, input, k) {
-  const ticket=raid.ticket; p.cd.m1 = k.interval;
+  p.cd.m1 = k.interval;
   const [tx,tz] = grenadeSite(raid,input), wing = activeWing(raid), a = Math.atan2(tz-p.z,tx-p.x), ink = raid.skillBuild.rules.ink;
   raid.lob(p.x,p.z,tx,tz,k.flight,gold,(x,z,y) => {
     const air = y === undefined ? null : { y: y - 0.5 }, near = [];
     raid.emit({ t:'explode', x,z,y,r:k.radius,col:gold,shake:0.08 }); raid.sfx('pop',x,z); raid.noise(x,z,k.noise);
     let struck = null, sd = Infinity;
     raid.forRadius(x,z,0.2,e => { const d = dist(e.x,e.z,x,z); if (d < sd) { sd = d; struck = e; } },air);
-    const candidates=[];raid.forRadius(x,z,k.radius,e=>candidates.push(e),air);
-    const spend=contact(raid,ticket,{x,z},candidates);
     if (ink === 'pin' && raid.inkHost) raid.inkHost.st.markT = 0;
     raid.forRadius(x,z,k.radius,e => {
       const valid = raid.isTarget(e);
@@ -166,7 +163,6 @@ export function markerGrenade(raid, p, input, k) {
       const side = Math.abs((e.z-z)*Math.cos(a) - (e.x-x)*Math.sin(a));
       if (valid && raid.isTarget(e) && (ink !== 'fork' || (side >= k.radius / 3 && side <= k.radius * 2 / 3))) near.push(e);
     },air);
-    spend?.();
     near.sort((a,b) => distance(a,{x,z}) - distance(b,{x,z}));
     for (const e of near.slice(0,ink === 'pin' ? 1 : k.targets)) {
       e.st.markT = ink === 'pin' ? Infinity : k.brandTime;
@@ -176,7 +172,7 @@ export function markerGrenade(raid, p, input, k) {
     const r = wing.k, origin = aircraft(wing, wing.passes % r.count, raid.time);
     buyPass(raid,r.bomb); wing.passes++; wing.last = raid.time;
     const fall = raid.time < wing.cueUntil ? r.quickFall : r.fall;
-    (raid.bombs ??= []).push({ x,z, origin, start:raid.time, end:raid.time + fall, k:r, fy:raid.world.floorAt(wing.x,wing.z) });
+    (raid.bombs ??= []).push({ x,z, flight:wing.origin, origin, start:raid.time, end:raid.time + fall, k:r, fy:raid.world.floorAt(wing.x,wing.z) });
   }, k.rise, 'marker');
   raid.sfx('thump');
 }
@@ -192,7 +188,7 @@ function freeDrop(raid, wing) {
     const x = wing.x + Math.cos(a) * d, z = wing.z + Math.sin(a) * d;
     if (raid.world.cell(x,z) !== 0) continue;
     const origin = aircraft(wing, wing.drops++ % k.count, raid.time);
-    (raid.bombs ??= []).push({ x,z, origin, start:raid.time, end:raid.time + k.fall, k:wing.freeK, fy:raid.world.floorAt(wing.x,wing.z), free:true });
+    (raid.bombs ??= []).push({ x,z, flight:wing.origin, origin, start:raid.time, end:raid.time + k.fall, k:wing.freeK, fy:raid.world.floorAt(wing.x,wing.z), free:true });
     return;
   }
 }
@@ -203,6 +199,6 @@ export function tickFlight(raid) {
   for (let i = (raid.bombs?.length || 0) - 1; i >= 0; i--) {
     const b = raid.bombs[i];
     if (raid.time + 1e-9 < b.end) continue;
-    raid.bombs.splice(i,1); explode(raid,b.x,b.z,b.k.radius,b.k.damage,undefined,b.free ? 0.08 : 0.2);
+    raid.bombs.splice(i,1); withDelivery(raid,{origin:b.flight},explode,raid,b.x,b.z,b.k.radius,b.k.damage,undefined,b.free ? 0.08 : 0.2);
   }
 }

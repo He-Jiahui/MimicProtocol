@@ -40,7 +40,7 @@ export const EVENT_TERMS = {
   cursed: 'Take one of three curses until extraction. Two sealed pieces and a Prototype accessory pick.',
   wager: 'Stake Credits on one blind draw. The stake rises each time. After two blanks or ambushes at this terminal, the third draw guarantees an accessory pick.',
   reprinter: 'Replace a donor with a different unowned accessory in its row, one level lower (minimum 1). Two uses.',
-  compactor: 'Fuse a ready pair, or Press a donor into a different owned accessory in its row. One use.',
+  compactor: 'Reserve a ready Assemble card for the next draw, or Press a donor into another piece on its side. One use.',
   static: 'The horde moves up 20 s and four answer at once. Choose one of three accessories with better Prototype odds.',
   greed: 'A Wanted pack answers. Kill it for a Prototype draft.',
   drop: 'Stand by the crate for 30 s while they converge. It is recalled after 4 minutes.',
@@ -341,8 +341,8 @@ export function eventInteract(raid) {
           ? 'Stake {cost} Credits · guaranteed accessory pick' : 'Stake {cost} Credits · blind draw, possible ambush', { cost });
         break;
       }
-      case 'reprinter': ok = p.itemCount > 0; label = ok ? message('Reprinter: trade one accessory ({left} left)', { left: EVENT.REPRINTS - e.uses }) : 'Reprinter: no accessory to trade'; break;
-      case 'compactor': ok = p.ready.length>0 || stationDonors(p,false).length>0; label = ok ? 'Compactor: Fuse or Press' : 'Compactor: needs a ready link or a level 2+ donor and recipient in one row'; break;
+      case 'reprinter': ok = stationDonors(p,true).length > 0; label = ok ? message('Reprinter: trade one accessory ({left} left)', { left: EVENT.REPRINTS - e.uses }) : 'Reprinter: no accessory to trade'; break;
+      case 'compactor': ok = (!p.reservedAssembly && p.ready.length>0) || stationDonors(p,false).length>0; label = ok ? 'Compactor: reserve Assemble or Press' : 'Compactor: needs a ready link or a level 2+ donor and recipient in one row'; break;
       case 'static': label = 'Static Shrine: draw the horde for an accessory pick with better Prototype odds'; break;
       default: label = 'Greed Shrine: call a Wanted pack for a Prototype'; break;
     }

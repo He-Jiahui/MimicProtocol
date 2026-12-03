@@ -112,7 +112,7 @@ const game = {
     try { s = JSON.parse(localStorage.getItem('mimicprotocol.settings.v1')); } catch { /* use defaults */ }
     // Combat comfort (doc 64, Package 3): warning length, a steady edge instead of the final
     // flash, and hit-stop on or off. Presets never touch these.
-    this.settings = { preset: 'high', fps: params.has('debug'), volume: 0.6, warning: 1, steady: false, hitStop: true, signalEffects: true, threatCaptions: true, damageMeter: false, uiScale: 1, ...this.PRESETS.high, ...(s || {}) };
+    this.settings = { preset: 'high', fps: params.has('debug'), volume: 0.6, warning: 1, steady: false, hitStop: true, procEffects: 1, signalEffects: true, threatCaptions: true, damageMeter: false, uiScale: 1, ...this.PRESETS.high, ...(s || {}) };
     this.applySettings();
   },
   applySettings() {
@@ -122,7 +122,7 @@ const game = {
     const fx = r.samples > 1 || params.has('fx');
     r.opts.ao = fx ? Number(s.ao) || 0 : 0; r.opts.ssr = fx ? Number(s.ssr) || 0 : 0; r.opts.haze = fx ? Number(s.haze) || 0 : 0;
     r.fxDebug = { ao: 1, ssr: 2, haze: 3 }[params.get('fx')] || 0;
-    Object.assign(sc.opts, { shake: s.shake, distort: s.distort, dof: s.dof, rain: s.rain, bloom: s.bloom, steady: s.steady });
+    Object.assign(sc.opts, { shake: s.shake, distort: s.distort, dof: s.dof, rain: s.rain, bloom: s.bloom, steady: s.steady, procEffects: s.procEffects });
     this.meterView.bind(this.raid, s.damageMeter);
     this.hud.signalEffects = s.signalEffects !== false;
     this.hitStop.enabled = s.hitStop !== false;
@@ -140,7 +140,7 @@ const game = {
     const check = (k, label) => `<label>${t(label)}<input type="checkbox" data-k="${k}" ${s[k] ? 'checked' : ''}></label>`;
     el.innerHTML = `<div class="presets">${Object.keys(this.PRESETS).map((p) => `<button data-preset="${p}" class="${s.preset === p ? 'on' : ''}">${t(p.toUpperCase())}</button>`).join('')}</div>`
       + slider('scale', 'Render scale', 40, 100) + slider('reach', 'Draw distance', 50, 150) + slider('bloom', 'Bloom', 0, 150) + slider('rain', 'Rain density', 0, 150) + slider('shake', 'Camera shake', 0, 150)
-      + check('shadows', 'Shadows') + check('ao', 'Ambient occlusion') + check('ssr', 'Wet reflections') + check('haze', 'Lamp haze') + check('textures', 'Surface textures') + check('dof', 'Depth of field') + check('distort', 'Shock distortion') + check('fps', 'FPS counter');
+      + slider('procEffects', K.procEffects, 0, 100) + check('shadows', 'Shadows') + check('ao', 'Ambient occlusion') + check('ssr', 'Wet reflections') + check('haze', 'Lamp haze') + check('textures', 'Surface textures') + check('dof', 'Depth of field') + check('distort', 'Shock distortion') + check('fps', 'FPS counter');
     el.onclick = (e) => { const p = e.target.dataset.preset; if (!p) return; Object.assign(s, this.PRESETS[p], { preset: p }); this.applySettings(); this.buildSettingsUI(); el.querySelector(`[data-preset="${p}"]`)?.focus({ preventScroll: true }); };
     el.oninput = (e) => {
       const k = e.target.dataset.k;
@@ -703,6 +703,7 @@ const game = {
         // Recognising a lesson thickens the next one; a field note is read once per profile.
         for (const e of ev) if ((e.t === 'mainlineRecognized' && noteRecognized(this.profile, e.beat)) || (e.t === 'eventMet' && noteMet(this.profile, e.kind))) this.save();
         const p = raid.player;
+        for (const e of ev) if (e.t === 'itemFire') this.audio.playProc(e, Math.hypot(e.x-p.x,e.z-p.z));
         for (const e of ev) if (e.t === 'sfx') {
           const d=e.x === undefined ? 0 : Math.hypot(e.x-p.x,e.z-p.z), cue=threatSound(e,p,scene.cam);
           if (!this.liveScores.claimed.has(e)) this.audio.play(e.name,d,cue?.pan);
@@ -846,7 +847,7 @@ async function start(progress) {
     const sheet = game.topSurface();
     if (sheet?.classList.contains('modal')) containModalTab(event, sheet);
   });
-  $('closeInv').onclick = () => game.hud.bag.sel ? game.hud.bag.cancel() : game.toggleBag();
+  $('closeInv').onclick = () => game.hud.bag.cancelBinding() || (game.hud.bag.sel ? game.hud.bag.cancel() : game.toggleBag());
   $('resumeBtn').onclick = () => { if (game.settingsOnly) game.closeSettings(); else game.setPaused(false); };
   game.meterView = new MeterView(document);
   game.loadSettings();

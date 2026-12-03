@@ -1,5 +1,5 @@
 import { soundAtRelease } from './presentation-cues.js';
-import { contact, areaContact } from './accessory-combat.js';
+import { delivery, withDelivery } from './skill-origin.js';
 // Field trial kits. All start values are tuning guesses. Device pulses and delayed
 // shots never count as deliberate contact with a human-looking figure.
 import { angleDiff, dist } from '../core/math.js';
@@ -32,22 +32,20 @@ function addCombo(raid, p, n) {
 // One thrust from `from` (the operator or the double) along angle a; every body in the cone is
 // shoved on along the thrust. Only the operator's thrust is deliberate, and then only the body
 // nearest the aim line can wound a figure that looks human. Returns the hostiles struck.
-function thrust(raid, from, a, m, deliberate,ticket) {
+function thrust(raid, from, a, m, deliberate) {
   const dx = Math.cos(a), dz = Math.sin(a);
   const inCone = (e) => {
     const ex = e.x - from.x, ez = e.z - from.z, d = Math.hypot(ex, ez);
     if (d > e.r + from.r && Math.abs(angleDiff(a, Math.atan2(ez, ex))) > m.halfArc) return false;
     return raid.world.hasLos(from.x, from.z, e.x, e.z);
   };
-  const candidates=[];let aimed = null, best = Infinity, struck = 0;
+  let aimed = null, best = Infinity, struck = 0;
   if (deliberate) raid.forRadius(from.x, from.z, m.range, (e) => {
     if (!inCone(e)) return;
     const ex = e.x - from.x, ez = e.z - from.z, off = Math.abs(ex * dz - ez * dx);
     if (raid.humanLooking(e) && (ex * dx + ez * dz <= 0 || off > e.r)) return;
-    candidates.push(e);
     if (off + Math.hypot(ex, ez) * 0.01 < best) { best = off + Math.hypot(ex, ez) * 0.01; aimed = e; }
   }, REACH);
-  const spend=contact(raid,ticket,from,candidates,e=>Math.abs((e.x-from.x)*dz-(e.z-from.z)*dx));
   raid.forRadius(from.x, from.z, m.range, (e) => {
     if (!inCone(e)) return;
     // Judge the body before the hit can reveal it: a disguise pays no combo.
@@ -58,7 +56,7 @@ function thrust(raid, from, a, m, deliberate,ticket) {
   }, REACH);
   raid.emit({ t: 'slash', x: from.x, z: from.z, r: m.range, half: 0.3, angle: a, col: seam });
   raid.emit({ t: 'beam', x: from.x + dx * 0.5, z: from.z + dz * 0.5, x2: from.x + dx * m.range, z2: from.z + dz * m.range, col: seam, life: 0.12, w: 0.16, k: 4 });
-  spend?.();return struck;
+  return struck;
 }
 function rejoinOperator(raid, s) {
   if (!s?.rejoin) return;
@@ -72,7 +70,7 @@ function activeDouble(raid) {
 }
 function doubleThrust(raid, s, angle, m) {
   s.face = angle; s.swingT = 0.2; s.cd = raid.skillBuild.slots.r.params.interval;
-  thrust(raid, s, angle, m, false); raid.sfx('slash', s.x, s.z);
+  withDelivery(raid,s,thrust,raid,s,angle,m,false); raid.sfx('slash', s.x, s.z);
 }
 // Commit to a direction on cast. The approach has at most one attack interval of travel;
 // a body that moves away before landing can still evade the cone.
@@ -93,11 +91,10 @@ function seamThrust(raid, p, input, m) {
     raid.inReachY(e, raid.bodyY(p), REACH.up) && raid.world.hasLos(p.x, p.z, e.x, e.z));
   const angle = target ? Math.atan2(target.z - p.z, target.x - p.x) : p.face;
   const dash = target && thrustApproach(raid, p, target, m);
-  const ticket=raid.ticket;
   let approach;
   const strike = () => {
     p.face = angle; p.swingT = 0.2;
-    const struck = thrust(raid, p, angle, m, true,ticket);
+    const struck = thrust(raid, p, angle, m, true);
     if (struck) addCombo(raid, p, m.combo * (raid.skillBuild.rules.crowdSeam ? Math.min(SEAM.combo, struck) : 1));
     const sound=raid.sfx('slash'); raid.noise(p.x, p.z, m.noise);
     raid.onPresentation?.('seamThrust',p,p,null,[sound],approach);
@@ -134,7 +131,7 @@ function advanceSpark(raid, spark, dt, m, share) {
     const cx = x + dx * along, cz = z + dz * along;
     if (dist(e.x, e.z, cx, cz) > e.r + m.linkWidth || !raid.inReachY(e, fy + dy * along)) continue;
     e.fieldHitUntil = raid.time + m.linkCd;
-    raid.playerHit(e, m.linkDamage * share, 'skill', { source: 'Fuse Tack link', m2: true, fx: cx, fz: cz });
+    raid.playerHit(e, m.linkDamage * share, 'skill', { origin:spark.origin, copy:spark.copy, source: 'Fuse Tack link', m2: true, fx: cx, fz: cz });
   }
   return f < 1;
 }
@@ -154,7 +151,7 @@ export function updateTrapFields(raid, dt) {
     const age = Math.max(0, a.t - due);
     a.fieldDue = due + m.linkCd;
     const emit = pole => {
-      const spark = { x: a.x, z: a.z, fy: a.fy ?? 0, pole };
+      const spark = { origin:a.origin, copy:a.copy, x: a.x, z: a.z, fy: a.fy ?? 0, pole };
       if (advanceSpark(raid, spark, age, m, a.share)) a.sparks.push(spark);
     };
     for (const b of live) if (b !== a && poleDistance(a, b) <= m.linkRange) emit(b);
@@ -188,7 +185,7 @@ function dropWreck(raid, x, z) {
   return w;
 }
 // Only the first blast needs a trigger. Its fixed expiry also bounds catch-up on slow frames.
-function setTrap(raid, x, z, share = 1, by = 'operator', ticket=null) {
+function setTrap(raid, x, z, share = 1, by = 'operator') {
   const m = raid.skillBuild.slots.m2.params, short = raid.skillBuild.rules.shortFuse;
   const linger = short ? m.quickLinger : m.linger;
   // Keep the budget across loaded and dormant floors. Expire in place: wreckage pickups can
@@ -199,20 +196,18 @@ function setTrap(raid, x, z, share = 1, by = 'operator', ticket=null) {
     oldest.kind = 'spentTrap'; oldest.life = oldest.t; budget.delete(oldest);
   }
   const fire = (first=false) => {
-    const spend=first && areaContact(raid,ticket,a,a.r);
     raid.forRadius(x, z, a.r, (e) => {
       if (!raid.isTarget(e)) return;
-      raid.playerHit(e, share * m.damage, 'skill', { direct:!!(first && ticket), source: by === 'operator' ? 'Fuse Tack' : 'Pattern Double trap', m2: true, fx: x, fz: z, impactMul: 2 });
+      raid.playerHit(e, share * m.damage, 'skill', { source: by === 'operator' ? 'Fuse Tack' : 'Pattern Double trap', m2: true, fx: x, fz: z, impactMul: 2 });
       if (e.dead) return;
       slow(e, m.slow);
       if (!ENEMIES[e.kind].boss && e.kind !== 'titan') e.stunT = Math.max(e.stunT || 0, m.stun);
     });
-    if(spend)spend();
     raid.emit({ t: 'explode', x, z, r: a.r, col: seam, shake: 0.04 });
     raid.emit({ t: 'ring', cast: 'sparkNova', x, z, fy: a.fy, r: a.r, col: seam });
     raid.sfx('pop', x, z);
   };
-  const a = raid.addArea({ kind: 'trap', x, z, r: ticket?m.radius:(m.radiusBase??m.radius), life: m.life, col: seam, delay: short ? m.quickDelay : m.delay, fired: false, links: [], sparks: [], sparkWidth: m.linkWidth, fieldDue: m.linkCd, by, share,
+  const a = raid.addArea({ kind: 'trap', x, z, r: by==='operator' && !raid.copying ? m.radius : (m.radiusBase??m.radius), life: m.life, col: seam, delay: short ? m.quickDelay : m.delay, fired: false, links: [], sparks: [], sparkWidth: m.linkWidth, fieldDue: m.linkCd, by, share,
     step: () => {
       if (a.fired) {
         while (a.nextBlast <= a.t + 1e-9 && a.nextBlast < a.life - 1e-9) {
@@ -236,15 +231,15 @@ function setTrap(raid, x, z, share = 1, by = 'operator', ticket=null) {
 function doubleTrap(raid, s, dx, dz) {
   const aim = { aimX: s.x + dx, aimZ: s.z + dz };
   const [x, z] = landing(raid, s, ...clampAim(s, aim, raid.skillBuild.slots.m2.params.range));
-  if (raid.world.circleFree(x, z, 0.25)) setTrap(raid, x, z, 1, 'double');
-  else setTrap(raid, s.x, s.z, 1, 'double');
+  if (raid.world.circleFree(x, z, 0.25)) withDelivery(raid,s,setTrap,raid,x,z,1,'double');
+  else withDelivery(raid,s,setTrap,raid,s.x,s.z,1,'double');
 }
 function fuseTack(raid, p, input, m) {
   if (!raid.copying && !(p.charges > 0)) return false;
   const [x, z] = landing(raid, p, ...clampAim(p, input, m.range));
   if (!raid.world.circleFree(x, z, 0.25)) return false;
   if (!raid.copying) { p.charges--; settleCombo(raid, p); }
-  setTrap(raid, x, z, raid.powerMul,'operator',raid.ticket);
+  setTrap(raid, x, z, raid.powerMul,'operator');
   const s = !raid.copying && activeDouble(raid);
   if (s) { s.mimicked = true; doubleTrap(raid, s, input.aimX - p.x, input.aimZ - p.z); }
   raid.setCd('m2', m.cd);
@@ -271,7 +266,7 @@ function patternDouble(raid, p, _input, m) {
   p.wreckage = 0;
   const side = p.face + Math.PI / 2, ox = p.x + Math.cos(side) * 0.9, oz = p.z + Math.sin(side) * 0.9;
   const open = raid.world.circleFree(ox, oz, 0.45) && raid.world.raycast(p.x, p.z, ox, oz) >= 1;
-  const s = { id: raid.nextId++, kind: 'double', x: open ? ox : p.x, z: open ? oz : p.z, r: 0.5, face: p.face, t: life, life, wreck: 0, post: true, fired: raid.time, cd: 0.2, trapCd: m.trapWait, traps: m.traps, swingT: 0, animT: 0, moving: false, buffT: 0 };
+  const s = { id: raid.nextId++, kind: 'double', ...delivery(raid), x: open ? ox : p.x, z: open ? oz : p.z, r: 0.5, face: p.face, t: life, life, wreck: 0, post: true, fired: raid.time, cd: 0.2, trapCd: m.trapWait, traps: m.traps, swingT: 0, animT: 0, moving: false, buffT: 0 };
   if (raid.world.hasHeight) s.fy = raid.bodyY(p);
   raid.summons.push(s);
   for (let i = 0; i < wreck; i++) spendWreck(raid, s);
@@ -315,7 +310,7 @@ export function tickDouble(raid, s, dt) {
     if (s.cd <= 0 && d <= m1.range + tgt.r) {
       doubleThrust(raid, s, s.face, m1);
     }
-    if (!B.rules.wireWalker && s.traps > 0 && s.trapCd <= 0 && d <= m2.range && raid.world.circleFree(tgt.x, tgt.z, 0.25)) { s.traps--; setTrap(raid, tgt.x, tgt.z, 1, 'double'); }
+    if (!B.rules.wireWalker && s.traps > 0 && s.trapCd <= 0 && d <= m2.range && raid.world.circleFree(tgt.x, tgt.z, 0.25)) { s.traps--; withDelivery(raid,s,setTrap,raid,tgt.x,tgt.z,1,'double'); }
   } else if (!mimic && away > 2.2) { s.face = Math.atan2(p.z - s.z, p.x - s.x); stepToward(raid, s, p.x, p.z, k.speed * (stray ? 1.4 : 1), dt); }
   else if (!s.dash) s.moving = false;
 }
@@ -328,28 +323,26 @@ const marked = (p) => (p.readerMarks = (p.readerMarks || []).filter((e) => !e.de
 function markBody(raid, p, e) {
   if (e.st.offsetMark || !raid.isTarget(e)) return;
   const list = marked(p), cap = raid.skillBuild.slots.m1.params.marks;
-  e.st.offsetMark = true; list.push(e);
+  e.st.markOrigin = raid.origin; e.st.offsetMark = true; list.push(e);
   while (list.length > cap) list.shift().st.offsetMark = false;
   raid.emit({ t: 'ring', x: e.x, z: e.z, r: 1.1, col: ink, k: 3 });
 }
 const gainDeathMark = (p) => { p.deathMarks = Math.min(CLASS_RESOURCE.surveyor.max, p.deathMarks + 1); };
 // Lock the position and height when armed. Moving out before the fuse ends dodges the blast.
-function armBreak(raid, e, { m2 = true, share = 1, age = 0, ticket=null, manual=false, scored=false } = {}) {
+function armBreak(raid, e, { m2 = true, share = 1, age = 0, manual=false, scored=false } = {}) {
   const m = raid.skillBuild.slots.m2.params, { x, z } = e;
   const radius = m2 ? (manual?m.radius:(m.radiusBase??m.radius)) : raid.skillBuild.slots.r.params.pulseRadius;
   const fy = raid.aloft(e) ? e.ay : raid.bodyY(e);
   let fuse;
   const detonate = () => {
-    const spend=areaContact(raid,ticket,{x,z,fy},radius);
     if (m2) gainDeathMark(raid.player);
     raid.forRadius(x, z, radius, (body) => {
       if (!raid.isTarget(body)) return;
       body.stunT = Math.max(body.stunT || 0, m.stun); slow(body, m.slow);
       // Open the M2 cooldown-cut window before damage, including a lethal first hit.
       if (m2) body.st.breakUntil = Math.max(body.st.breakUntil || 0, raid.time + m.window);
-      raid.playerHit(body, share * m.pop, 'skill', { source: 'Offset Break', direct:!!ticket, m2, noProc: true, fx: x, fz: z });
+      raid.playerHit(body, share * m.pop, 'skill', { source: 'Offset Break', runeSource:m2 ? 'Offset Break' : 'Stake pulse', m2, noProc: true, fx: x, fz: z });
     }, { y: fy });
-    spend?.();
     raid.emit({ t: 'explode', x, z, y: fy + 0.8, r: radius, col: BREAK, shake: 0.05 });
     raid.sfx('pop', x, z); raid.payoff('break');
     if(scored) raid.onPresentation?.('offsetBreak',raid.player,fuse??{x,z,fy});
@@ -372,7 +365,9 @@ export function offsetDeath(raid, e) {
   }
   if (wasMarked) {
     gainDeathMark(p);
-    armBreak(raid, e);
+    // A marked death arms an Offset Break (M2), even when the killing hit was an item.
+    const cause=e.st.markOrigin;
+    withDelivery(raid,{origin:cause && {...cause,slot:'m2',behavior:'offsetBreak'}},armBreak,raid,e);
   }
 }
 
@@ -380,7 +375,7 @@ function tracerIndex(raid, p, input, m) {
   const [dx, dz] = aimDir(p); p.cd.m1 = m.interval;
   const ax = Number.isFinite(input?.aimX) ? input.aimX : p.x + dx * 8, az = Number.isFinite(input?.aimZ) ? input.aimZ : p.z + dz * 8;
   const lock = raid.nearestTarget(ax, az, m.lock, (e) => raid.sameLevel(e, p) && dist(e.x, e.z, p.x, p.z) <= m.range && raid.world.hasLos(p.x, p.z, e.x, e.z));
-  raid.fireBullet(p.x, p.z, dx, dz, { ticket:raid.ticket, kind: 'readerDart', source: 'Tracer Index', col: ink, dmg: m.damage, range: m.range, speed: m.speed, at: lock, home: lock, turn: m.turn,
+  raid.fireBullet(p.x, p.z, dx, dz, { kind: 'readerDart', source: 'Tracer Index', col: ink, dmg: m.damage, range: m.range, speed: m.speed, at: lock, home: lock, turn: m.turn,
     onHit: (e, valid) => { if (valid && !e.dead) markBody(raid, p, e); } });
   raid.sfx('shot'); raid.noise(p.x, p.z, 12);
 }
@@ -388,7 +383,7 @@ function offsetBreak(raid, p, _input, m) {
   const list = marked(p);
   if (!list.length) return false;
   p.readerMarks = [];
-  for (const e of list) { e.st.offsetMark = false; armBreak(raid, e, { share: raid.powerMul,ticket:raid.ticket,manual:true,scored:e===list[0] }); }
+  for (const e of list) { e.st.offsetMark = false; armBreak(raid, e, { share: raid.powerMul,manual:true,scored:e===list[0] }); }
   raid.noise(p.x, p.z, 14); raid.setCd('m2', m.cd);
 }
 function chainStep(raid, p, input, m) {
@@ -453,7 +448,7 @@ function datumStake(raid, p, _input, m) {
       for (const e of stake.tethers.keys()) e.readerTether = null;
       stake.tethers.clear();
     } });
-  recruit(raid, p, stake, m);contact(raid,raid.ticket,stake,[...stake.tethers.keys()])?.();
+  recruit(raid, p, stake, m);
   raid.sfx('ult'); raid.setCd('r', m.cd);
 }
 export const fieldSkills = { seamThrust, fuseTack, slipStep, patternDouble, tracerIndex, offsetBreak, chainStep, datumStake };

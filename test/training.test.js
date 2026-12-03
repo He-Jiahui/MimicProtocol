@@ -75,7 +75,7 @@ test('training enters each pool once: flat health before percentages, M1 rate an
   near(raid.skillBuild.attackSpeed, 1 + g.aspd / 100 + D.m1Rate, 'one rate sum with gear');
   near(raid.skillBuild.slots.m1.params.interval, 0.42 / (1 + g.aspd / 100 + D.m1Rate));
   raid.giveItem('cadence_spring', true);
-  near(raid.skillBuild.attackSpeed, 1 + g.aspd / 100 + D.m1Rate + 0.05, 'a run item joins the same sum, training still once');
+  near(raid.skillBuild.attackSpeed, 1 + g.aspd / 100 + D.m1Rate, 'an unfired spring never changes training or gear');
   near(r.searchRate, 1 + D.searchRate); near(r.hackRate, 1 + D.terminalRate);
   near(r.venomDur, 1 + g.cgain / 100 + D.venomDur, 'Venom duration shares the class resource gain pool');
   near(r.freeKg, 10 + D.freeKg);
@@ -110,7 +110,7 @@ test('training: the same profile always produces the same starting sheet, and a 
   const a = deploy(p, 'summoner'), b = deploy(p, 'summoner');
   assert.deepEqual(sheet(a), sheet(b));
   // An exceptional raid: run items, levels, Mimic Heart stacks, a boss. None of it is training.
-  for (const id of ['plate_reserve', 'plate_reserve', 'cadence_spring', 'impact_reserve', 'return_draw']) a.giveItem(id, true);
+  for (const id of ['trigger_cam', 'trigger_cam', 'cadence_spring', 'bore_tap', 'mend_draw']) a.giveItem(id, true);
   a.addXp(5000); a.recalc();
   a.kills = 300; a.elites = 9; a.bossKilled = true;
   a.finish('extracted');

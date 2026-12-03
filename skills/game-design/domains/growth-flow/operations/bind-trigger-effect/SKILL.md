@@ -28,3 +28,5 @@ Use this for an in-raid item that reacts to something the player does. It owns f
 | [Transfer from other games](cases/transfer.md) | Lost overflow, flat grants that overfire on weak enemies, chain masks, hidden cooldowns |
 
 Evidence ends at E2. Bot and paper results are not human sessions. Full design: [DESIGN-X-ITEM-RUNES-1](../../../../../../DESIGN-X-ITEM-RUNES-1.md). Probes: [practice ledger](../../../../practice/x-item-runes-1/README.md).
+
+**When the system exists**, copy [five live comparisons](cases/live-bindings.md): bind/reload, delayed attribution, capped charge and batching, paid Assemble, and migration to equipment. Report the receiver's token debit separately from damage. A zero-cost station interaction must not become a second upgrade receipt. See the [retuned model and live fixtures](../../../../practice/x-item-runes-1/implementation.md).

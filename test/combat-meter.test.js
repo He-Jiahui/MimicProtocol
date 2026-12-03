@@ -1,4 +1,4 @@
-import {updateAccessories} from '../src/sim/accessory-combat.js';
+import {flushAccessories,updateAccessories} from '../src/sim/accessory-combat.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { generateAnnex } from '../src/sim/world.js';
@@ -17,17 +17,19 @@ const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-8, `${a} ≠ ${b}`);
 test('operator meter: direct skill, bleed, shielded enemy slash and medkit reconcile with actual HP', () => {
   const r = make(), p = r.player, e = r.practice.targets[0];
   enableCombatMeter(r, true);
-  r.giveItem('thermite_thread', true);
+  r.giveItem('bore_tap',true); r.giveItem('burn_thread',true);
+  Object.assign(p.pairs[0], {meter:35,tokens:60});
   Object.assign(p, { x: e.x - 1, z: e.z, face: 0, crit: 0 });
   const before = e.hp;
   castSkill(r, 'm1', idle);
   const cut = before - e.hp;
-  assert.ok(cut > 0 && r.acc.patches.length === 1);
+  assert.ok(cut > 0); flushAccessories(r);
   r.time += 2; updateAccessories(r,0.25);
   const bleed = before - cut - e.hp;
   assert.ok(bleed > 0);
   const outgoing = r.meter.read(r.time, 'dealt');
-  assert.deepEqual(outgoing.rows, [['Three-Strike Combo', cut], ['Thermite Thread', bleed]]);
+  assert.deepEqual(outgoing.rows.map(([name])=>name),['Burn Thread','Three-Strike Combo']);
+  near(outgoing.rows[0][1],bleed); near(outgoing.rows[1][1],cut);
   near(outgoing.total, before - e.hp); near(outgoing.rate, outgoing.total / 2);
 
   const husk = r.spawnEnemy('walker', p.x - 1, p.z, { state: 'hunt', flat: true });
@@ -174,7 +176,7 @@ test('both views paint project art beside skill, bleed, healing, hazard and unkn
   const { view, nodes, raid } = meterHUD();
   view.bind(raid, true);
   for (const [category, examples] of Object.entries({
-    dealt: [['Shearwake', 'shearwake'], ['Thermite Thread', 'thermite_thread'], ['Red Fray', 'fray'], ['Three-Strike Combo', 'threeStrike']],
+    dealt: [['Shearwake', 'shearwake'], ['Burn Thread', 'burn_thread'], ['Red Fray', 'fray'], ['Three-Strike Combo', 'threeStrike']],
     healing: [['Standard Medkit', 'med_standard'], ['Healing drone', 'medicalDrone'], ['Second Wind', 'secondWind']],
     taken: [['Target Dummy · Counterfire', 'returnFire'], ['Husk · Slash', 'clawCut'], ['Unclassified hazard', 'unknown']],
   })) {

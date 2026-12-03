@@ -160,6 +160,19 @@ export class AudioSys {
     if (this.master) this.master.gain.value = this.hushed ? 0 : this.vol;
   }
 
+  // Finite voices: one oscillator per audible fire; repeated copies share the cue.
+  // A 0.025 peak sits 6 dB below the 0.05 warning synth at equal distance.
+  playProc(e, dist = 0) {
+    if (this.ctx?.state !== 'running') return;
+    const now = this.ctx.currentTime, group = this.procVoices ||= [];
+    for (let i=group.length-1;i>=0;i--) if (group[i].end <= now) group.splice(i,1);
+    const light=e.cost<=30, heavy=e.cost>=80, key='proc:'+e.id, gap=light ? .08 : heavy ? .12 : .1;
+    if (now+1e-9 < (this.last[key] ?? -Infinity)+gap || group.length>=8 || group.filter(v=>v.id===e.id).length>=3) return;
+    const dur=light?.09:heavy?.29:.17, base=light?630:heavy?185:360, pitch=base+(e.pair||0)*21;
+    this.last[key]=now; group.push({id:e.id,end:now+dur+.02});
+    this.tone(pitch,dur,heavy?'triangle':'sine',(.025/(1+dist*dist/500))*(light?.62:heavy?1:.8),pitch*(e.advanced?1.8:.55));
+  }
+
   // dist: metres from the listener, used for a simple falloff. len: seconds, for the cues that
   // take their length from the moment (the static, a mist bank's fade, the impact's swell).
   play(name, dist = 0, pan = null, len = null) {

@@ -1,7 +1,7 @@
 import { drawScore, writeScorePost } from './score-effects.js';
 import { artCell, itemArt } from '../ui/icons.js';
 import { RailContact } from './rail-contact.js';
-import { inKiln } from '../sim/accessory-combat.js';
+import { queueProc, drawProcs } from './binding-effects.js';
 import { drawSkillRange } from './skill-range.js';
 import { CAST } from './cast-shapes.js';
 import { drawShearwake, shearwakePose } from './shearwake.js';
@@ -523,6 +523,7 @@ export class Scene {
   // The floor height at a point of the world being drawn (0 on flat ground).
   clearDistrictEffects() {
     this.railContact.clear();
+    this.bindingCues = [];
     this.pool.n = 0; this.openAt.clear(); this.fieldFx.clear();
     this.wakeDash = this.weatherWorld = this.coldDock = null;
     this.shotTrails = new WeakMap();
@@ -549,6 +550,7 @@ export class Scene {
       if (e.t === 'prologue') { noteGroundMark(this.raidRef, e); noteSetPiece(this, this.raidRef, e); }   // PR-F3 marks, PR-F4 set pieces
       this.ey = e.x === undefined || e.t === 'muzzle' || e.t === 'tracer' || e.t === 'hit' || e.t === 'wallhit' ? 0 : e.t === 'explode' && e.y !== undefined ? e.y - 0.8 : e.t === 'kill' && e.y !== undefined ? e.y - 0.4 : this.gy(e.x, e.z);
       switch (e.t) {
+        case 'itemFire': queueProc(this,e); break;
         case 'railContact': this.railContact.pending = true; break;
         case 'muzzle': this.fx.muzzle(e); this.recoil = 1; break;
         case 'tracer': this.fx.tracer(e); break;
@@ -2427,9 +2429,7 @@ export class Scene {
         this.ring(b.x,b.z,b.k.radius,cc,2,0.95);
       }
     }
-    for (const [sites,col,radius] of [[raid.acc?.patches,[1,.48,.12],raid.acc && inKiln(raid)?2.6:1.6],[raid.acc?.fields,[.5,.8,1],1.6]]) {
-      for(const site of sites||[]){this.by=site.fy;this.ring(site.x,site.z,radius,col,.8,.8,.055);}
-    }
+    drawProcs(this);
     for (const s of raid.summons) {
       this.by = H ? s.fy ?? this.gy(s.x, s.z) : 0;
       if (s.kind === 'double') {

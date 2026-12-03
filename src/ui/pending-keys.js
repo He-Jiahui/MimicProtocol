@@ -3,6 +3,17 @@
 // the English text until a translator adds it to src/i18n/zh-CN.js. Once translated, a key can
 // move back to a literal t() call, where the catalogue test will hold it.
 export const K = {
+  // TODO(codex): translate. X-ITEM-RUNES-1 binding instruments and draft.
+  emptySensor: 'Empty sensor slot', emptyEffector: 'Empty effector slot', saturatedPool: 'Pool saturated: excess charge is lost.', sensors: 'Sensors', effectors: 'Effectors', bindingRow: 'Binding {n}', emptyBinding: 'Empty binding',
+  bindingLocked: 'Locked: this pair cannot be swapped.', advancedRecipes: 'Advanced recipes · both pieces need level 4',
+  bindingStats: '{rate} points/s · cost {cost} · {fires} fires/min (last 30 s)',
+  combatBinding: 'Swap two pieces in the same column. Both rows empty and stop for 8 seconds of raid time.',
+  practiceBinding: 'Swap two pieces in the same column. Practice empties both rows with no waiting time.',
+  placeBinding: 'Choose a marked destination, or select the lifted piece again to cancel.',
+  chooseBinding: 'Choose the binding for {name}', pointsPairWith: 'Pairs with {name}',
+  bindingRangeHint: '[F] refresh group · [Tab] bindings · [Esc] setup and leave',
+  procEffects: 'Proc effects', bindingSummary: 'Level / pieces / advanced pairs',
+
   // G2: the level-up and cache cards.
   choiceKeys: 'Click a card, or press 1-3 or the arrows to pick one, then Enter to take it',
   choiceTouch: 'Tap a card to take it',

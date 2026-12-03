@@ -22,3 +22,5 @@ node skills/game-design/practice/x-item-runes-1/growth.mjs .6 .65 1 1 8 1 arriva
 node skills/game-design/practice/x-item-runes-1/growth.mjs .6 .65 1 0   # no trickle, unpaired first card
 node skills/game-design/practice/x-item-runes-1/charge.mjs blade 1003 mortal
 ```
+
+**Implementation addendum (t481u).** The entries above describe the design baseline. [Implementation practice](implementation.md) records the amended rules, new model runs, combat witnesses and independent review; the earlier review and its design-only waivers remain historical.

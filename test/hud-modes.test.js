@@ -91,14 +91,14 @@ test('free exploration: the opportunity board and the full instrument column', (
   assert.deepEqual([L.pause.brief, L.pause.radio, L.pause.quit], ['run', 'closed', 'Abandon raid']);
 });
 
-test('practice range: its own setup card, target panel and control bar; no clock, threat, map, bag or radio', () => {
+test('practice range: its own setup card, target panel and control bar; binding sheet; no clock, threat, map or radio', () => {
   const s = shown('range'), L = HUD_MODES.range;
   for (const id of ['rangeCard', 'rangeTargets', 'rangeBar', 'actionBar', 'itemRow']) assert.ok(s.has(id), id);
   for (const id of ['mapWrap', 'clockRow', 'nightBar', 'zoneChip', 'threat', 'commChip', 'routeChip', 'links', 'xpRow', 'credits', 'carry', 'load', 'relay', 'scanMarkHint', 'stall', 'questPanel', 'lessonCard']) assert.ok(!s.has(id), id);
-  assert.ok(!L.map && !L.bag, 'M and Tab open nothing on the range');
+  assert.ok(!L.map && L.bag, 'Tab opens the range binding sheet; M does not open a map');
   assert.deepEqual(L.actions, { KeyF: 'refreshRange' });
   assert.deepEqual([L.pause.brief, L.pause.radio, L.pause.range, L.pause.quit], ['range', 'none', true, 'Leave range']);
-  assert.ok(!/\[M\]|\[Tab\]/.test(L.hint), 'the key hint does not advertise a map or bag the range does not have');
+  assert.ok(!L.hint.includes('[M]') && L.hint.includes('[Tab] bindings'));
   const pad = padMapFor(L, PAD_PLAY);
   assert.equal(pad.get(PAD.BACK), 'KeyF', "the pad's Back repeats the setup here");
   assert.equal(padMapFor(HUD_MODES.explore, PAD_PLAY).get(PAD.BACK), 'KeyM', 'and opens the map everywhere else');

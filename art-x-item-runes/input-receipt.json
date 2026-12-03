@@ -1,0 +1,27 @@
+{
+  "browser": "Chrome/159.0.8154.33",
+  "evidence": "E2: actual game and browser DOM, seeded draw, synthetic pad edges. Not human or device evidence.",
+  "draft": {
+    "id": "scan_comb",
+    "effector": "frag_lobber",
+    "focuses": true,
+    "chosen": 4,
+    "card": "1\nScan Comb + Frag Lobber\nSensors · Standard · Lv 0 → 1\nScan completes: 350 + 30 per legal target, 8 at most.\nThrown grenade, 0.45 s flight, 2.5 m: 40% each, up to 5\nPairs with Frag Lobber"
+  },
+  "bag": {
+    "initial": [
+      "scan_comb",
+      "frag_lobber"
+    ],
+    "lifted": true,
+    "destinations": 5,
+    "cancelled": true,
+    "moved": true,
+    "lock": 8,
+    "lockedRows": [
+      8,
+      8
+    ],
+    "numbers": 2
+  }
+}

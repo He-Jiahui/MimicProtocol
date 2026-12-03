@@ -1,15 +1,15 @@
-import { BONUS_IDS, BONUS_GRID, BONUS_PATH, raidBonusArt } from './raid-bonus-art.js';
+import { BONUS_IDS, BONUS_GRID, BONUS_PATH, RUNE_PATH, RUNE_IDS, raidBonusArt } from './raid-bonus-art.js';
 
 // Atlas slots are explicit so reordering a kit or inventory table cannot change its art.
 // Two kinds of sheet: picture sheets (items, gear, stores) are full-colour and keep their own
 // colours, with quality shown by the plate around them; mask sheets are white silhouettes on
 // transparency, tinted with currentColor in the DOM and with drawArt on canvas.
 export const HUD_ATLASES = {
-  bonus: BONUS_PATH,
+  bonus: BONUS_PATH, rune: RUNE_PATH,
   bestiary: 'assets/ui/bestiary.webp', kit: 'assets/ui/kits.webp', signal: 'assets/ui/signals.webp', item: 'assets/ui/items.webp', gear: 'assets/ui/gear.webp', stores: 'assets/ui/stores.webp',
   status: 'assets/ui/status.webp', effect: 'assets/ui/effects.webp', mark: 'assets/ui/marks.webp', field: 'assets/ui/field-skills.webp', meter: 'assets/ui/meter-sources.webp',
 };
-export const MASK_SHEETS = ['kit', 'signal', 'status', 'effect', 'mark', 'field', 'meter'];
+export const MASK_SHEETS = ['kit', 'signal', 'status', 'effect', 'mark', 'field', 'meter', 'rune'];
 export const RELAY_AVATAR = 'assets/ui/relay-avatar.webp';
 // Preserved artwork; inventory continues to use the stores and gear sheets.
 export const FIELD_CARGO = 'assets/ui/field-cargo.webp';
@@ -30,11 +30,12 @@ const sheets = {
   mark: [4, 'boss broker nest shrine terminal passage cache spindle comm event job extract door pin underground lift'],
   meter: [4, 'clawCut groundImpact returnFire spitSplash secondWind hollowPulse ramImpact blastFragments swoop beamEmitter sporePod pressureWave arcJump fireTrail iceShard medicalDrone'],
   bonus: [BONUS_GRID, BONUS_IDS.join(' ')],
+  rune: [8, RUNE_IDS.join(' ')],
   // Seamwright and Offset Reader instruments.
   field: [3, 'seamThrust fuseTack slipStep patternDouble tracerIndex offsetBreak chainStep datumStake survey'],
 };
 const cells = Object.fromEntries(Object.entries(sheets).flatMap(([sheet, [size, keys]]) => keys.split(' ').map((key, i) =>
-  [key, { sheet, size, x: i % size, y: Math.floor(i / size) }])));
+  [key, { sheet, size, x: i % size, y: Math.floor(i / size) }]).filter(([key])=>key)));
 // Category-only icon for an empty pocket or mixed loadout; named doses use their own picture.
 cells.medkit = { sheet: 'item', size: 5, x: 4, y: 4 };
 export const artCell = (key) => cells[key] || null;

@@ -4,7 +4,7 @@ import { newProfile, profileStats } from '../src/sim/profile.js';
 import { Raid, stepRaid } from '../src/sim/raid.js';
 import { generateWorld } from '../src/sim/world.js';
 import { CLASS_IDS } from '../src/sim/data.js';
-import { UNIONS } from '../src/sim/accessory-data.js';
+import { ADVANCED } from '../src/sim/accessory-data.js';
 import { makeBot } from '../test/bot.js';
 const world = generateWorld(1001),
   dt = 1 / 15;
@@ -29,16 +29,16 @@ for (const route of ['fight', 'invulnerable', 'objective'])
         const c = r.choice,
           d = c.draft;
         const score = (id) =>
-          UNIONS[id]
+          ADVANCED[id]
             ? 100
             : Math.max(
                 0,
-                ...Object.values(UNIONS)
-                  .filter((u) => [u.weapon, u.armor].includes(id))
+                ...Object.values(ADVANCED)
+                  .filter((u) => [u.sensor, u.effector].includes(id))
                   .map((u) => {
-                    const other = u.weapon === id ? u.armor : u.weapon;
+                    const other = u.sensor === id ? u.effector : u.sensor;
                     return (p.items[id] || 0) >= 4 ||
-                      p.links.some((k) => [u.weapon, u.armor].some((h) => [UNIONS[k].weapon, UNIONS[k].armor].includes(h)))
+                      p.links.some((k) => [u.sensor, u.effector].some((h) => [ADVANCED[k].sensor, ADVANCED[k].effector].includes(h)))
                       ? 0
                       : 2 * Math.min(4, p.items[other] || 0) + Math.min(3, p.items[id] || 0) + 1;
                   }),
@@ -50,7 +50,7 @@ for (const route of ['fight', 'invulnerable', 'objective'])
           sources[k] = (sources[k] || 0) + 1;
         }
         r.pickChoice(c.ids.indexOf(id));
-        if (UNIONS[id]) links.push([picks, Math.round(r.time)]);
+        if (ADVANCED[id]) links.push([picks, Math.round(r.time)]);
       } else {
         if (route === 'objective' && Math.floor(r.time * 15) % 150 === 0) {
           const site = r.jobs.cleared

@@ -1,7 +1,7 @@
 // Gear and run-item generation (docs 18, 19, 23). Pure functions of an Rng.
 
 import {
-  SLOTS, SLOT_WEIGHTS, SLOT_BASE, GEAR_AFFIXES, GEAR_AFFIX_IDS, AFFIX_COUNT,
+  SLOTS, SLOT_WEIGHTS, SLOT_BASE, EQUIPMENT_PASSIVES, GEAR_AFFIXES, GEAR_AFFIX_IDS, AFFIX_COUNT,
   GEAR_NAMES, GEAR_PREFIX, DROP_TABLES, RARITY, TIERS, SELLABLES, gearRating, ASPECTS, ASPECT_IDS,
   SEALED, SEALED_BID, PRIME_CHANCE, BOSS_PRIME_CHANCE, PACKS, WEAR, LATENTS, DRONES,
 } from './data.js';
@@ -10,7 +10,7 @@ let uidCounter = 0;
 const uid = (rng) => `g${(rng.int(0x7fffffff)).toString(36)}${(uidCounter++).toString(36)}`;
 
 export function affixRange(k, ilvl) {
-  const a = GEAR_AFFIXES[k], s = Math.sqrt(ilvl / 10);
+  const a = GEAR_AFFIXES[k], s = EQUIPMENT_PASSIVES[k] ? 1 : Math.sqrt(ilvl / 10);
   return [a.lo * s, a.hi * s];
 }
 
@@ -152,7 +152,7 @@ export function gearStats(equipped) {
     if (!it) continue;
     const base = SLOT_BASE[slot];
     s[base.k] += slotBaseValue(it);
-    for (const a of it.affixes) s[a.k] += a.v;
+    for (const a of it.affixes) s[a.k] = (s[a.k] || 0) + a.v;
     if (it.aspect && !it.unid) s.aspects.push(it.aspect);
     if (it.latent && !it.unid) s.latents.push(it.latent);
     s.rating += gearRating(it);
