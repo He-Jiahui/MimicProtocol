@@ -93,3 +93,10 @@ Evidence and sources: [presentation and routine](provenance/presentation-and-rou
 **Players do not see the E / Use prompt:** [place the available operation beside the operator or reticle](domains/ui-layout/operations/field/cases/operation-at-hand.md). Includes the left-lane failure, seven named world/owner cases, scan priority and cinematic Hold. Start here before moving any settled HUD instruments.
 
 **X-DEEP-OVERHAUL-1: follow one event past its apparent owner.** Start with [how to separate authored content from a live handoff](pipeline/operations/diagnose-and-file/cases/ward-owner.md). From there use [the survey's two routes](domains/narrative-causality/operations/quest-consequences/cases/first-record-reader.md), [scan recovery](domains/growth-flow/operations/event-onboarding/cases/ward-scanner-transfer.md), [the thrown marker and paid sentry](domains/vfx-rhythm/operations/score-impact/cases/switchyard-receipts.md), [a saved order on return](domains/ui-layout/operations/layout-sheet/cases/ward-return.md), or [a failing death receipt](domains/evaluation-gates/operations/review-evidence/cases/ward-settlement.md). The [package review and replay commands](practice/x-deep-overhaul-1/REVIEW.md) distinguish passing machine checks from the unanswered player questions.
+
+## Skill timeline editor (X-TIMELINE-EDITOR-1)
+
+| When the task says… | Load the decision owner |
+|---|---|
+| An edit in `?timeline` looks different in a raid, or an import accepts a mistake | [editor-authoring](domains/vfx-rhythm/operations/score-impact/cases/editor-authoring.md), then [score-impact](domains/vfx-rhythm/operations/score-impact/SKILL.md) |
+| Which small package changes the editor? | [DESIGN-X-TIMELINE-EDITOR-1](../../DESIGN-X-TIMELINE-EDITOR-1.md) section 7 |
