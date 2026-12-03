@@ -84,3 +84,15 @@ Counted separately. **9 worked cases** in two new files, and rules VL-15 to VL-1
 [Probe, receipts and limits](practice/x-esc-vfx-1/README.md).
 
 **Local field operations (X-UI-PROMPT-1):** [attention at the decision](domains/ui-layout/theory/attention.md) → [separate operation proximity from settled chrome](domains/ui-layout/rules/contract.md) → [compose the field](domains/ui-layout/operations/field/README.md) → [hub Talk; mainline Use; exploration Take, wager and Scan; range chest; Annex search; prologue revive; clerk Browse; cinematic Hold](domains/ui-layout/operations/field/cases/operation-at-hand.md). [Research and limits](provenance/operation-prompt.md).
+
+**T480u practice additions to the operations above.** The earlier inventory count describes the original collection. These are additional operations in practice, not new theory branches:
+
+| Theory → rule | Operation → additional case |
+|---|---|
+| [Claim boundaries](pipeline/theory/claim-boundary.md) → [handoff](pipeline/rules/review-handoff.md) | Diagnose and file → [select a different consumer](pipeline/operations/diagnose-and-file/cases/ward-owner.md) |
+| [Rhythm](domains/vfx-rhythm/theory/model.md) → [contact](domains/vfx-rhythm/rules/checks.md) | Score impact → [a projectile endpoint and a paid lane](domains/vfx-rhythm/operations/score-impact/cases/switchyard-receipts.md) |
+| [World memory](domains/narrative-causality/theory/world-remembers.md) → [causal checks](domains/narrative-causality/rules/checks.md) | Quest consequences → [records choose a world socket](domains/narrative-causality/operations/quest-consequences/cases/first-record-reader.md); mainline pacing → [two or four reveals](domains/narrative-causality/operations/mainline-pacing/cases/first-pulse-density.md); comms delivery → [expire a spent lead](domains/narrative-causality/operations/comms-delivery/cases/spent-survey-order.md) |
+| [Growth and transfer](domains/growth-flow/theory/model.md) → [checks](domains/growth-flow/rules/checks.md) | Event onboarding → [mistake, empty scan, recovery](domains/growth-flow/operations/event-onboarding/cases/ward-scanner-transfer.md) |
+| [Spatial attention](domains/ui-layout/theory/attention.md) → [contract](domains/ui-layout/rules/contract.md) | Layout sheet → [the return plate](domains/ui-layout/operations/layout-sheet/cases/ward-return.md); HUD layout → [roof and breach verbs](domains/ui-layout/operations/hud-layout/cases/spindle-field.md) |
+| [Attention and agency](domains/ui-choreography/theory/attention-and-agency.md) → [budgets](domains/ui-choreography/rules/budgets.md) | Mode shell → [ordinary return vs assessed fine](domains/ui-choreography/operations/mode-shell/cases/checkpoint-receipt.md) |
+| [Evidence grades](domains/evaluation-gates/theory/evidence.md) → [checks](domains/evaluation-gates/rules/checks.md) | Review evidence → [short-wallet death breaks a passing mock](domains/evaluation-gates/operations/review-evidence/cases/ward-settlement.md); measure/project → [frozen bands](practice/x-deep-overhaul-1/contract.md) and [four projections with independent challenges](practice/x-deep-overhaul-1/REVIEW.md) |

@@ -1,0 +1,139 @@
+{
+  "T1": {
+    "offerCount": 1,
+    "field": {
+      "en": "Read the ward · 0/3",
+      "zh": "Read the ward · 0/3"
+    }
+  },
+  "T3": {
+    "well": {
+      "recommended": [
+        82.5,
+        376.5
+      ],
+      "alternative": [
+        78.5,
+        200.5
+      ],
+      "read": 4,
+      "step": 3,
+      "xp": 0,
+      "cash": 0
+    },
+    "arcade": {
+      "recommended": [
+        82.5,
+        376.5
+      ],
+      "alternative": [
+        82.5,
+        376.5
+      ],
+      "read": 2,
+      "step": 3,
+      "xp": 0,
+      "cash": 0
+    }
+  },
+  "partial": {
+    "field": {
+      "en": "Give directions · 0/10",
+      "zh": "Give directions · 0/10"
+    },
+    "wrong": [
+      "resident-1"
+    ],
+    "ruledOut": [
+      "resident-9"
+    ]
+  },
+  "reloaded": {
+    "field": {
+      "en": "Give directions · 0/10",
+      "zh": "Give directions · 0/10"
+    },
+    "wrong": [
+      "resident-1"
+    ],
+    "ruledOut": [
+      "resident-9"
+    ]
+  },
+  "repeat": {
+    "field": {
+      "en": "Give directions · 0/10",
+      "zh": "Give directions · 0/10"
+    },
+    "wrong": [
+      "resident-1"
+    ],
+    "ruledOut": [
+      "resident-9"
+    ]
+  },
+  "all": {
+    "field": {
+      "en": "Give directions · 0/10",
+      "zh": "Give directions · 0/10"
+    },
+    "wrong": [
+      "resident-1"
+    ],
+    "ruledOut": [
+      "resident-9",
+      "resident-6"
+    ]
+  },
+  "afterLoad": {
+    "field": {
+      "en": "Give directions · 0/10",
+      "zh": "Give directions · 0/10"
+    },
+    "wrong": [
+      "resident-1"
+    ],
+    "ruledOut": [
+      "resident-9",
+      "resident-6"
+    ]
+  },
+  "T6": [
+    {
+      "supply": "well",
+      "cue": {
+        "en": "Clear the roof · 0/20",
+        "zh": "Clear the roof · 0/20"
+      },
+      "used": true,
+      "fy": 100,
+      "actualTargetIsLift": false
+    },
+    {
+      "supply": "arcade",
+      "cue": {
+        "en": "Clear the roof · 0/20",
+        "zh": "Clear the roof · 0/20"
+      },
+      "used": false,
+      "fy": 0,
+      "actualTargetIsLift": false
+    }
+  ],
+  "T8": {
+    "before": false,
+    "order": [
+      2,
+      1,
+      0
+    ],
+    "field": {
+      "en": "Break the shell",
+      "zh": "Break the shell"
+    },
+    "first": false,
+    "rearm": false,
+    "second": true,
+    "step": 9
+  }
+}

@@ -18,3 +18,5 @@ Classify the line by what would invalidate it. Track queued, visible and histori
 Chapter order changing while the old radio call survives? Retrieve [D1: skip the radio](../../../evaluation-gates/operations/review-evidence/cases/chapter-probes.md); compare the stale order, the fresh card and the visible prop at the same step transition.
 
 Study trail: t325u comms-delivery; src/ui/hud-modes.js relayHold; test/speakers.test.js. See [source decisions](../../../../provenance/SOURCES.md).
+
+For a worked comparison on the integrated ward, follow [expiry inside one numbered task](cases/spent-survey-order.md).

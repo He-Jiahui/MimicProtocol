@@ -1,0 +1,103 @@
+{
+  "probes": [
+    {
+      "distance": 37.99,
+      "absentScore": false,
+      "scored": true,
+      "blast": 0,
+      "scars": 1,
+      "marked": 0,
+      "teeth": 4,
+      "post": {
+        "shake": [
+          0,
+          0
+        ],
+        "distort": 0,
+        "radial": 0.1
+      },
+      "heard": [
+        "pop"
+      ],
+      "rest": {
+        "casts": 0,
+        "view": null,
+        "activity": false
+      }
+    },
+    {
+      "distance": 38,
+      "absentScore": false,
+      "scored": true,
+      "blast": 0,
+      "scars": 1,
+      "marked": 0,
+      "teeth": 4,
+      "post": {
+        "shake": [
+          0,
+          0
+        ],
+        "distort": 0,
+        "radial": 0.1
+      },
+      "heard": [
+        "pop"
+      ],
+      "rest": {
+        "casts": 0,
+        "view": null,
+        "activity": false
+      }
+    },
+    {
+      "distance": 38.01,
+      "absentScore": false,
+      "scored": false,
+      "blast": 1,
+      "scars": 1,
+      "marked": 0,
+      "teeth": 0,
+      "post": null,
+      "heard": [],
+      "rest": null
+    },
+    {
+      "distance": 3,
+      "absentScore": true,
+      "scored": false,
+      "blast": 1,
+      "scars": 1,
+      "marked": 0,
+      "teeth": 0,
+      "post": null,
+      "heard": [],
+      "rest": null
+    },
+    {
+      "distance": "air contact",
+      "absentScore": false,
+      "scored": true,
+      "blast": 0,
+      "scars": 0,
+      "marked": 1,
+      "teeth": 4,
+      "post": {
+        "shake": [
+          0,
+          0
+        ],
+        "distort": 0,
+        "radial": 0.1
+      },
+      "heard": [
+        "pop"
+      ],
+      "rest": {
+        "casts": 0,
+        "view": null,
+        "activity": false
+      }
+    }
+  ]
+}

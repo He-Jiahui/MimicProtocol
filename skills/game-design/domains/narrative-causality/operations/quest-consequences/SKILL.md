@@ -18,3 +18,5 @@ Ported from the locally authored t325u brief; reading links point to the origina
 Give the choice two values and make an explicit reader table: precondition, write, later read, visible consequence, retry behavior. Walk both values through the same shared successor and erase the fact as a negative control.
 
 Study trail: t325u quest-consequences; gd-narrative-design; GameForge narrative director; ink Writing with ink (gathers and variables). See [source decisions](../../../../provenance/SOURCES.md).
+
+For a worked comparison on the integrated ward, follow [two independent choices at one join](cases/first-record-reader.md).

@@ -1,5 +1,5 @@
 import { BEATS, CLOSE, RETURN, chapterRoofOrder, chapterStep } from '../sim/chapter-track.js';
-import { STREET_COPY } from '../sim/chapter-streets.js';
+import { STREET_COPY, wardSurveyLine } from '../sim/chapter-streets.js';
 import { t } from '../i18n/index.js';
 
 // The same live objective supplies the HUD, paused field notes and both map sizes.
@@ -23,7 +23,8 @@ export function chapterField(chapter) {
     const total = { 1: 3, 2: 3, 3: 5, 4: 10, 8: 3 }[step];
     receipt = total ? `${v.n}/${total}` : t('{n} remaining', { n: v.n });
   }
-  const action = step === 2 && !facts.carrier ? t('Choose a carrier') : beat ? t(beat.title) : t(RETURN);
+  const fallback = step === 2 && !facts.carrier ? 'Choose a carrier' : beat?.title || RETURN;
+  const action = t(chapter.frame.fieldAction || fallback);
   return `<b class="beat" data-field-task>${action}${receipt ? ` · ${receipt}` : ''}</b>`;
 }
 
@@ -32,7 +33,7 @@ export function wardBrief(profile) {
   const step = chapterStep(profile), facts = profile.chapter?.facts || {}, beat = BEATS[step - 1];
   if (!beat) return t('Spindle Ward is secure.');
   const lane = ['well', 'arcade'].includes(facts.carrier) ? t(STREET_COPY[facts.carrier]) : '';
-  if (step === 2 && lane) return t(STREET_COPY.online, { n: facts.beacons?.length ?? 1, lane });
+  if (step <= 2) return t(wardSurveyLine(step, facts));
   if (step === 5) {
     const order = facts.dropWindow?.retry > 0
       ? 'The crate was intercepted. Return to the ward to resume the wait for its replacement.' : beat.order;

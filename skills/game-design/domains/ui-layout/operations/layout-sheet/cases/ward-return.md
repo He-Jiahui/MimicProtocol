@@ -1,0 +1,16 @@
+# Return from Spindle Ward with an unfinished investigation
+
+**Failure:** the generic sector and value/cash stamp owned the first face. Advancing to the correct work in the ward required expanding Field notes, and at 568×320, 150% UI scale one control missed pointer hit testing. Use `showDebrief` with a *returned* chapter result. A launch screen that merely looks like the debrief cannot witness focus or action.
+
+| Class | Decision on return |
+| --- | --- |
+| Must Show | Actual district and trip outcome, saved task and its next action, Return to Hub. The three groups of ticks count the ward’s nine lasting tasks, not tasks cleared on this sortie. The text carries the same progress. |
+| Contextual | Assessed and actually collected amounts only when assessed >0. A missed crate says to resume waiting; a saved clock is not running in the hub. |
+| On Demand | Field notes opens the settlement, cargo disposition and chronological list of completed tasks. Focus its ledger to scroll it, Escape/B back to summary, then Return to Hub. |
+| Hidden | No unexplored task names, exploration tier pairing or generic sector. No invented tenth objective after the Matron. |
+
+**Operation:** choose the current order from the *same* saved-state reader as the lift. Seed Arcade first, Well carrier, only the carrier beacon planted. The next relay should be the Arcade meter; changing the carrier must not erase the lead record. Put Return to Hub and Field notes beside one another near the plate’s top. Treat chronology as an appropriate vertical list behind the disclosure. A T4 death has both a settlement and a decision: `Scan → Give directions to the Shelter · n/10` plus the separate amount. Put the full ten-person release condition in the ledger. T5 has a different need: keep carrier and replacement state on the first face.
+
+**Reproduce:** start a disposable localhost `?god` tab with `node tools/serve.mjs <port>` (select English). Point `CDP_PORT` and `LAYOUT_TAB` at that tab, then run `node tools/content-review/ward-return.mjs candidate <output.json>`; the repeatable fixture and its [paired receipts](../../../../../practice/x-deep-overhaul-1/) use 1280×720, 568×320 and 320×568, scale 1/1.5, motion normal/reduced. Check both controls with `elementFromPoint`, and both order and fine with their complete rects vs. the plate. `node --test test/ward-return.test.js` covers lead/carrier independence, paid zero, and story closure. Also use `tools/content-review/ward-settlement.mjs` to produce a *real* settlement from a seeded checkpoint; the scripted 30/9 T5 receipt did not find the T4 clipping bug. Neither run measures a person's recall or reading speed.
+
+**Evidence boundary.** The launch-tip capture predates the stricter per-paragraph geometry and detached-owner probe. Use its `orderVisible`, `chargesVisible`, `districtCorrect` and hit-test results for comparison; only the candidate receipts support interruption and complete-text containment. On the final card the narrowest measured target is 103 px wide, the shortest 44 px tall. Opening the final 9-task ledger via native keyboard, scrolling down once, and escaping moved 40 layout px and restored the summary. See the [portrait](../../../../../practice/x-deep-overhaul-1/ward-return-320.png) and [desktop](../../../../../practice/x-deep-overhaul-1/ward-return-1280.png) samples.

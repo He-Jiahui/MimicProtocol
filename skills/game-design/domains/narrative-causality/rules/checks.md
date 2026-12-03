@@ -15,3 +15,5 @@ Apply these rules:
 - [Arrange a taught segment and hand it back to exploration](../operations/mainline-pacing/SKILL.md) → [case shelf](../operations/mainline-pacing/cases/worked.md)
 - [Prove a choice survives a join, interrupt or reload](../operations/quest-consequences/SKILL.md) → [case shelf](../operations/quest-consequences/cases/worked.md)
 - [Keep an enduring lesson and expire a stale instruction](../operations/comms-delivery/SKILL.md) → [case shelf](../operations/comms-delivery/cases/worked.md)
+
+When two choices share place names, hold one fixed while changing the other, then repeat with the opposite value. Compare legal interactions, walking metres **and the resulting encounter**. A route that only visits the same errands backwards need not be a tradeoff; measure what the operator receives for the extra walk. If the choice changes inside a task, withdraw the old invitation at the receipt, not at the next task number. See [the opening leads](../operations/quest-consequences/cases/first-record-reader.md) and [the stale invitation](../operations/comms-delivery/cases/spent-survey-order.md).

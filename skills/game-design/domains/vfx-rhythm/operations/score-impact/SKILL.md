@@ -18,3 +18,5 @@ description: "Score a player or monster impact against contact in Mimic Protocol
 5. One cue is only half the question. When several events share a fight, a cue can be correct and still steal the lens or the hold. Continue with [rank-and-release](../rank-and-release/SKILL.md).
 
 Study trail: juicy-motion t436u; [source decisions](../../../../provenance/SOURCES.md). The #1 implementation lives on its own pinned branch; this catalog does not provide an editor or modify a raid.
+
+When an already-authored sheet seems flat, test its world attachment before redesigning timing. Follow [a removed shell, an airborne intercept and a rotated sentry](cases/switchyard-receipts.md) from the real callback to a packed sprite. The editor is a second witness for its image, not the authority on when it exists.

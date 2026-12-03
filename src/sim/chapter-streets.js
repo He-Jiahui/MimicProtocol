@@ -1,21 +1,28 @@
 // The ward is a single sheet for the whole investigation. Use its named public
 // walks, not random spawn rolls: the carrier, people and read posts must survive a return.
 import { message } from '../i18n/index.js';
+import { BEATS } from './chapter-track.js';
 import { SCAN_RANGE } from './data.js';
 import { SURF } from './emit.js';
 import { findRoute } from './route.js';
 
 export const STREET_COPY = {
   well: 'Pilot Well', arcade: 'Vane Arcade', exchange: 'Bobbin Court forecourt',
-  intel: 'Read the records at {place} ({n}/3). Their discrepancies will set the beacon survey.',
+  crosscheck: '{lead} is the lead. Check the record at {place} ({n}/3), then bring both accounts to Bobbin Court.',
+  compare: 'Both records are in. Read the lift log at Bobbin Court ({n}/3) to set the beacon route from the {lead} lead.',
+  selectLead: 'Choose: Well west / Arcade east', readAt: 'Read {place}', wireAt: 'Wire {place}',
+  wellLead: 'Follow arrivals: shorter wiring run, scattered first scan', arcadeLead: 'Follow water use: longer wiring run, packed first scan',
+  relay1: 'Well junction', relay2: 'Arcade meter',
   read: 'Read the ward post',
   wellRead: 'Pilot Well counted 4,100 arrivals. Only 2,900 people are on the register.',
   arcadeRead: 'Vane Arcade is drawing a third less water. Nobody has registered a move.',
   exchangeRead: 'Bobbin Court sent 61 full lifts up last night. Every car returned empty.',
   choose: 'Choose a carrier at the forecourt. Pilot Well: 15 extra seconds, two scouts, roof lift powered. Vane Arcade: shorter deadline, no scouts, stairs to the roof.',
   wellSocket: 'Tune Pilot Well: longer window, two scouts, roof lift', arcadeSocket: 'Tune Vane Arcade: shorter window, no scouts, roof stairs',
-  plant: 'Plant the lasting beacon', online: 'The {lane} carrier is fixed. Plant the remaining relays ({n}/3); all three together can place the crowd.',
+  plant: 'Plant the lasting beacon', online: 'The {lane} carrier is fixed. The {lead} record points to {site}. Plant its relay ({n}/3).',
   trace: 'The three beacons locate a crowd. Scan its knots to identify five disguised Mimics ({n}/5). A trace wakes its target.',
+  outer: 'The Well register points to the outer stop. Start with a scattered group, or scan another stop. A trace wakes its target ({n}/5).',
+  inner: 'The Arcade meter points to the inner stop. A pulse here can wake a packed group at once. You can scan another stop ({n}/5).',
   knot: 'Scan the beacon contact', safe: 'Speak to a resident', direct: 'Give directions to the Shelter',
   evac: 'Send residents to Shelter ({n}/10). Scan first: each misdirection costs 30 Cash. Assessed: {fine}. The tenth resident releases the crate and starts the intercept clock.',
   wrong: 'That was a Mimic. It heard the route. Command has assessed {fine} Cash.',
@@ -105,14 +112,34 @@ export function chapterStreetProps(raid, ctx) {
   return fixedProps(chapterStreetSites(raid.world), ctx.facts, ctx.step);
 }
 
+const leads = ['well', 'arcade'];
+const nextRelay = facts => (facts.intel?.[0] === 'arcade' ? ['relay2', 'relay1'] : ['relay1', 'relay2'])
+  .find(id => !facts.beacons?.includes(id));
+
+// Use the ordered, checkpointed records for both the street and the return brief.
+// Pre-survey saves already followed the Well route; keep their relay order.
+export function wardSurveyLine(step, facts) {
+  const read = facts.intel || [], n = read.length;
+  if (step === 1) {
+    if (!n) return message(BEATS[0].order, { n });
+    if (n < 2) return text('crosscheck', { lead: text(read[0]), place: text(leads.find(id => !read.includes(id))), n });
+    return text('compare', { lead: text(read[0]), n });
+  }
+  if (!facts.carrier) return text('choose');
+  return text('online', { lane: text(facts.carrier), lead: text(read[0] || 'well'), site: text(nextRelay(facts)), n: facts.beacons?.length ?? 1 });
+}
 function survey(raid, ctx, sites, props) {
-  const read = slots(ctx.facts, 'intel'), id = ['well', 'arcade', 'exchange'].find(k => !read.includes(k));
-  const go = offer(raid, ctx, `intel-${id}`, sites.posts[id], text('read'), 2, () => {
-    if (read.includes(id)) return;
+  const read = slots(ctx.facts, 'intel'), n = read.length;
+  const ids = n < 2 ? leads.filter(id => !read.includes(id)) : ['exchange'];
+  const offers = ids.map(id => offer(raid, ctx, `intel-${id}`, sites.posts[id], text(n ? 'read' : id + 'Lead'), 2, () => {
+    if (read.length !== n || read.includes(id)) return;
     read.push(id); raid.relay(text(id + 'Read'), 'chapterPost');
     if (read.length === 3) ctx.advance(); else ctx.save();
-  });
-  return { line: text('intel', { n: read.length, place: text(id) }), target: target(go, text(id)), offers: [go], props };
+  }));
+  // A single route follows whichever open record the operator approaches.
+  const id = ids.reduce((near, id) => d(sites.posts[id], raid.player) < d(sites.posts[near], raid.player) ? id : near);
+  return { line: wardSurveyLine(1, ctx.facts), fieldAction: n ? text('readAt', { place: text(id) }) : text('selectLead'),
+    target: target(sites.posts[id], text(id)), offers, props };
 }
 function plant(raid, ctx, sites, props) {
   const facts = ctx.facts, online = slots(facts, 'beacons');
@@ -121,15 +148,15 @@ function plant(raid, ctx, sites, props) {
       if (facts.carrier) return;
       facts.carrier = lane; online.push('carrier'); ctx.save();
     }));
-    return { line: text('choose'), target: target(sites.posts.exchange, text('exchange')), offers, props };
+    return { line: wardSurveyLine(2, facts), target: target(sites.posts.exchange, text('exchange')), offers, props };
   }
-  const id = online.includes('relay1') ? 'relay2' : 'relay1';
+  const id = nextRelay(facts);
   const go = offer(raid, ctx, id, sites[id], text('plant'), 3, () => {
     if (online.includes(id)) return;
     online.push(id);
     if (online.length === 3) ctx.advance(); else ctx.save();
   });
-  return { line: text('online', { n: online.length, lane: text(facts.carrier) }), target: go, offers: [go], props };
+  return { line: wardSurveyLine(2, facts), fieldAction: text('wireAt', { place: text(id) }), target: go, offers: [go], props };
 }
 
 // Stable cast slots are identities, not transient enemy IDs. Only stage a knot
@@ -162,9 +189,13 @@ function trace(raid, ctx, sites, props) {
   // breaks cover, guide to another knot before inviting the player to return.
   const hidden = cast.filter(c => c.mimic && (!c.body || raid.humanLooking(c.body)));
   const next = hidden.length ? hidden : cast.filter(c => c.mimic);
-  const at = closest(next.map(c => sites.knots[c.knot]), raid.player);
+  const lead = ctx.facts.intel?.[0];
+  const firstKnot = lead === 'well' ? 0 : lead === 'arcade' ? 2 : null;
+  const followLead = !seen.length && hidden.some(c => c.knot === firstKnot);
+  const at = followLead ? sites.knots[firstKnot] : closest(next.map(c => sites.knots[c.knot]), raid.player);
   return {
-    line: text('trace', { n: seen.length }), target: target(at, text('knot')), offers: [], props,
+    fieldAction: 'Scan the contact',
+    line: text(followLead ? (firstKnot === 0 ? 'outer' : 'inner') : 'trace', { n: seen.length }), target: target(at, text('knot')), offers: [], props,
     scan() {
       if (ctx.step !== 3) return;
       let changed = false;
@@ -203,6 +234,9 @@ function evacuate(raid, ctx, sites, props) {
     if (sent.length === 10) ctx.advance(); else ctx.save();
   }));
   return {
+    // Let the first transfer stand unaided. An actual misdirection brings back
+    // the scanner reminder only while another unclassified impostor remains.
+    fieldAction: wrong.length && cast.some(c => c.mimic) ? 'Scan the crowd first' : null,
     line: text('evac', { n: sent.length, fine: wrong.length * 30 }), target: target(sites.queue, text('safe')), offers, props,
     scan() {
       if (ctx.step !== 4) return;

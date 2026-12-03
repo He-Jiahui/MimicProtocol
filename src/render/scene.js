@@ -580,12 +580,16 @@ export class Scene {
         }
         case 'explode': {
           const floor=e.fy ?? this.gy(e.x,e.z), y=e.y ?? floor+.8;
-          this.fieldFx.add('blast',e.x,y,e.z,e.col,e.r);
-          if (e.cast==='ruptureFront' || e.cast==='cinder' || e.cast==='airstrike' || e.cast==='rupture') this.fieldFx.add('release',e.x,e.y??floor+.08,e.z,e.col,e.r,e.angle,e.half||0,e.cast);
+          if (!scored?.has(e)) {
+            this.fieldFx.add('blast',e.x,y,e.z,e.col,e.r);
+            if (e.cast==='ruptureFront' || e.cast==='cinder' || e.cast==='airstrike' || e.cast==='rupture') this.fieldFx.add('release',e.x,e.y??floor+.08,e.z,e.col,e.r,e.angle,e.half||0,e.cast);
+          }
           if((e.y===undefined || Math.abs(y-floor)<.08) && this.world?.surf(e.x,e.z)!==SURF.WATER) this.fieldFx.mark(FX.scorch,e.x,floor,e.z,e.r,e.col);
+          if (scored?.has(e)) break; // The marker stamp owns the burst; retain the ground scar.
           this.flash(e.x,2,e.z,e.col,e.r*4,4,.3); this.kick(e.shake??.25); break;
         }
         case 'ring':
+          if (scored?.has(e)) break;
           if (e.cast) this.fieldFx.add('release',e.x,(e.fy??this.ey)+.10,e.z,e.col,e.r,0,0,e.cast);
           this.shock(e.x,e.z,e.r,e.col,e.life||.4,e.k||2);
           if(e.col===AFFIXES.armored.color) this.fx.shards(e.x,this.ey+1.2,e.z,e.col);
@@ -2405,7 +2409,7 @@ export class Scene {
       this.drawEnemy(g.e, t, smoothstep(0, 1, Math.min(1, g.t / Math.min(0.55, g.life * 0.6))) * (1 + Math.max(0, g.t - g.life * 0.6) * 0.8), g.side);
     }
     const cc = CLASSES[p.classId].color;
-    if (p.classId === 'summoner' && raid.mode !== 'hub' && raid.skillBuild && Number.isFinite(input.aimX + input.aimZ)) {
+    if (!input.hideAim && p.classId === 'summoner' && raid.mode !== 'hub' && raid.skillBuild && Number.isFinite(input.aimX + input.aimZ)) {
       const site = sentrySite(raid,input), wing = activeWing(raid);
       if (site) {
         onFloor(site.x,site.z);
@@ -2666,7 +2670,7 @@ export class Scene {
       else this.ring(A.x, A.z, A.r, [1, 0.3, 0.2], 1.6 + 0.4 * Math.sin(t * 5), 0.985, 0);
     }
     this.by = pY;
-    if (!p.dead && !p.hidden && !raid.driving && !c.shoulder) {
+    if (!input.hideAim && !p.dead && !p.hidden && !raid.driving && !c.shoulder) {
       const dx = input.aimX - p.x, dz = input.aimZ - p.z, l = Math.hypot(dx, dz) || 1;
       const k = Number.isFinite(input.aimY) ? raid.lineOfFire(p.x, p.z, pY + 1.3, null, input).k : 0;
       const end = Math.min(l, 9), start = Math.min(1.2, end);

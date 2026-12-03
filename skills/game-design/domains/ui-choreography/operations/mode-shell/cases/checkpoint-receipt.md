@@ -1,0 +1,9 @@
+# Settle a costly receipt without delaying the next trip
+
+**Two inputs to the same return:** a routine extraction with 2 cargo, or an extraction with 2 cargo, 30 Cash assessed and 9 collected. A visual-only editor preview cannot distinguish them. Exercise `showDebrief`, read its `data-ui-mode`, then read both the `getAnimations({subtree:true})` durations and which DOM element owns each track.
+
+1. Open either result. The player is in Persuade with Return focused; both Return and Field notes work on this paint. A single 160 ms surface entrance makes no input decision. For the costly result attach one 200 ms brightness accent to the *fine only*; no stagger or pulse, and the text stays present after rest. The zero-assessment result has no second track. Zero collected is still a real assessment; keep both quantities distinguishable without motion or color.
+2. Interrupt immediately by activating Return; the detached plate and its children must retain zero tracks. Also let an ordinary result settle normally. With reduced motion both results have zero tracks while the label and both input routes remain. One animation timing declaration without these interruption checks is insufficient.
+3. Complete the ward, reopen, then Tab to notes, Enter, Tab to the ledger, ArrowDown, Escape. The scroll offset must advance and Escape must return focus to the summary. With pad, use the horizontal neighbor or shoulder traversal and activate the same native summary. Never promote a past task as today’s reward simply to animate something.
+
+Inspect the [browser samples](../../../../../practice/x-deep-overhaul-1/ward-return-after.json), [layout operation](../../../../ui-layout/operations/layout-sheet/cases/ward-return.md), and `tools/content-review/ward-return.mjs`. A code-driven `openHub` callback counts fixture invocation; a separate settlement probe follows the real hub transition. No user timing or comfort is inferred.

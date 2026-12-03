@@ -1,0 +1,25 @@
+{
+  "locale": "zh-CN",
+  "scope": "New or newly surfaced field and checkpoint messages absent from the launch Chinese dictionary; fallback is English. This is an explicit lookup of indirect keys, not the npm suite.",
+  "keys": [
+    "{lead} is the lead. Check the record at {place} ({n}/3), then bring both accounts to Bobbin Court.",
+    "Both records are in. Read the lift log at Bobbin Court ({n}/3) to set the beacon route from the {lead} lead.",
+    "Choose: Well west / Arcade east",
+    "Read {place}",
+    "Wire {place}",
+    "Follow arrivals: shorter wiring run, scattered first scan",
+    "Follow water use: longer wiring run, packed first scan",
+    "Well junction",
+    "Arcade meter",
+    "The {lane} carrier is fixed. The {lead} record points to {site}. Plant its relay ({n}/3).",
+    "The Well register points to the outer stop. Start with a scattered group, or scan another stop. A trace wakes its target ({n}/5).",
+    "The Arcade meter points to the inner stop. A pulse here can wake a packed group at once. You can scan another stop ({n}/5).",
+    "Choose which discrepancy to follow first. Pilot Well to the west means a shorter wiring run and a scattered crowd. Vane Arcade to the east means a longer run and a packed first scan.",
+    "Scan the contact",
+    "Scan the crowd first",
+    "Take the roof lift",
+    "Climb the stairs",
+    "Confirm at the gate",
+    "Scan the spindle"
+  ]
+}

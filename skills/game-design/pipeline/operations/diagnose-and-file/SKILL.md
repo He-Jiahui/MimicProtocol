@@ -16,3 +16,5 @@ To practice the full handoff, trace an [ordinary hit, map cover or blind wager](
 When a reference game is the source, ask first which existing leaf owns each finding: [nine findings, two new leaves](cases/theory-versus-reference.md).
 
 Follow the [handoff rules](../../rules/review-handoff.md) when a frozen counterexample is ready for Review. See also the [receipt-binding challenge](../../../domains/evaluation-gates/operations/review-evidence/cases/05-break-an-approval.md).
+
+When catalog coverage looks complete but play still feels generic, [change the witness, not the tuning](cases/ward-owner.md): compare landing, world socket or first visible order instead of counting assets or strings.

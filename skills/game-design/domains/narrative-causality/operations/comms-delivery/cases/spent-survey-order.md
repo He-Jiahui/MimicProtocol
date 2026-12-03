@@ -1,0 +1,7 @@
+# A choice can expire while the task is still active
+
+[Operation](../SKILL.md) · [rule](../../../rules/checks.md) · [street fixture](../../../../../../../test/chapter-survey.test.js)
+
+On the original chapter, every momentary order checked the numerical task only. Adding a second opening lead makes that test too weak: after the first accepted two-second read the task is still 1/9, but a radio line asking which record to follow is false. On resume the same mistake can re-offer the carrier after its socket is already fixed. Keep the radio invitation's task and the number of recorded posts/beacons at dispatch. When either changes, the old actionable line expires. Keep the observed discrepancy as a separate fact. No new banner or control lock is needed for reading one post.
+
+Hold a reference to the first spoken moment, press Use at either ledger, then ask that **same line** if it is still valid; expect false at 1/9 with exactly one record. Save, reload before the next post, and inspect the fresh moment: it names the actual lead and the unread cross-check. Repeat the method after fixing a socket: the resumed order should give a relay and carrier, never invite a new choice. Full map/notes and the next-deployment brief use the same progress reader. This case proves when an instruction is eligible and what the producer issues; it does not prove that a player heard it or that it beat every other line in the queue. For actual queue expiry, use `test/chapter-guidance.test.js` (spotter over a completed brood) as a separate consumer check.

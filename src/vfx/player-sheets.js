@@ -114,16 +114,18 @@ export const playerSheets = {
     shake(5.6),curve('body',0,[[0,1],[7,.49],[13,.73],[20,.19],[27,0]]),
     curve('orbit',0,[[0,.98],[8,.67],[14,.88],[24,.04]]),filament(0,27,.84,9,.47),residue(16,29,.57,19,.19,2.15,'fall'),clip('tailTone',7,19,.23,0),
   ]),
-  markerGrenade: s => sheet(8,24,'Scoop and release the shell. The throw leaves a thin descending spark; a small sight ring closes on its wake.',[
-    curve('animation',0,[[0,0],[3,.59],[8,.17]]),clip('movement',3,5,0,.12),clip('decal',5,3,.08,.41),
-  ],strike(s,-.31,.78,.44), [
-    shake(1.8),stroke(0,6,'cinder',.77),clip('orbit',7,8,.55,.04),filament(1,15,.46,5,.52),residue(12,12,.32,9,.09,2.6,'fall'),
+  markerGrenade: s => sheet(8,24,'Follow the shell to its first surface. Four ink teeth pinch the burst point; flecks settle after the stamp lifts.',[
+    clip('animation',0,5,.36,0),clip('decal',4,4,.12,.3),
+  ],strike(s,0,.92,.18), [
+    shake(.85),curve('body',0,[[0,.92],[3,.72],[9,0]]),
+    filament(2,9,.29,4,.25),residue(9,15,.28,9,.045,1.8,'fall'),
   ]),
-  deploySentry: s => sheet(11,29,'Level the mount, stamp its foot, then lift a small sight above the fading base. The final hum follows the latch.',[
-    clip('decal',0,11,.19,.82),clip('animation',1,7,0,.6),clip('movement',6,5,0,-.09),
-  ],strike(s,.46,.89,.33), [
-    shake(1.5),stroke(0,8,'seal',.85),clip('animation',0,6,.46,0),stroke(8,8,'crown',.44),
-    clip('tailTone',11,11,.19,0),filament(2,8,.3,4,.2),residue(13,16,.24,10,.05,1.35,'ground'),
+  deploySentry: s => sheet(11,29,'Seat the three feet. The head opens from its initial lane to its two sweep stops, then the sight goes dark.',[
+    clip('animation',0,7,0,.46),clip('decal',5,6,.18,.58),
+  ],strike(s,.34,.92,.27), [
+    shake(1.5),stroke(0,5,'sentryFoot',.92),
+    curve('body',5,[[0,0],[3,.74],[7,.65],[14,0]],{shape:'sentryFan'}),
+    clip('tailTone',9,7,.10,0),filament(1,7,.21,4,.19),residue(15,14,.19,9,.04,1.35,'ground'),
   ]),
   tacticalHop: s => sheet(7,20,'Sink, lift, and leave the camera level; the feet settle on a late dust puff and a short radio chirp of light.',[
     curve('animation',0,[[0,0],[3,.74],[7,-.28]]),clip('orbit',4,3,.31,.07),

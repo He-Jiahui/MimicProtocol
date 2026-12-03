@@ -20,3 +20,5 @@ Study trail: t325u mainline-pacing; src/sim/mainline-track.js and src/sim/mainli
 For an optional mainline, compare a **fresh save** with an **interrupted save** before pacing the beats. Can each deploy without reading the three records, and can each choose the next story action later? The [postpone-and-return cases](cases/postpone-training.md) exercise title focus, the Barracks checkpoint, the empty range journal and the two saved carrier histories. They supersede the older T1 exploration lock, not the survey-to-installation dependency.
 
 Use the [three refusal tests](cases/guidance-not-permission.md) to trace an enabled control all the way to movement, damage and exit. Keep the negative control: selecting the Mainline card must still produce a ward order, and only the committed carrier may supply its later crate.
+
+For a worked comparison on the integrated ward, follow [first-scan exposure](cases/first-pulse-density.md).

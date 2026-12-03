@@ -1,5 +1,5 @@
 import { BEATS, CLOSE, RETURN, chapterStep } from './chapter-track.js';
-import { chapterStreetProps, streetFrame } from './chapter-streets.js';
+import { chapterStreetProps, streetFrame, wardSurveyLine } from './chapter-streets.js';
 import { restoreWorks, siegeFrame } from './chapter-siege.js';
 import { setRoute } from './route.js';
 
@@ -16,7 +16,10 @@ export function makeChapter(profile, checkpoint) {
   const say = text => raid.say(text, { key: 'chapter', kind: 'lesson' });
   const order = () => {
     const step = ctx.step;
-    raid.say(BEATS[step - 1].order, { key: 'chapter', kind: 'moment', valid: () => ctx.step === step });
+    const count = () => (step === 1 ? ctx.facts.intel : ctx.facts.beacons)?.length || 0;
+    const initial = count();
+    const text = step <= 2 && initial ? wardSurveyLine(step, ctx.facts) : BEATS[step - 1].order;
+    raid.say(text, { key: 'chapter', kind: 'moment', valid: () => ctx.step === step && (step > 2 || count() === initial) });
   };
   ctx.save = () => checkpoint?.(ctx.step, ctx.facts);
   ctx.advance = () => {

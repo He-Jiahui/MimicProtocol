@@ -1,0 +1,7 @@
+# Measure the investigation at the first pulse, not at task entry
+
+[Operation](../SKILL.md) · [equal-carrier routes and fixture](../../quest-consequences/cases/first-record-reader.md)
+
+T3 asks for five separate identities, whether the lead came from the Well register or the Arcade meter. Before the edit, both hypothetical record orders from the final relay guided to the outer stop and two simultaneously revealing bodies. Looking only at the objective would still produce 0/5 for every operator. Count **distinct actors entering `revealing` on the accepted first scan** as well as traces, before a fight or second pulse can change either number.
+
+Finish both relay routes on the same carrier; follow the route to the first stop and use the real scanner. Well yielded 2/5; Arcade yielded 4/5. Both still require leaving that first stop. Press Scan again immediately: the ordinary cooldown refuses it and the count does not change. Take a second Arcade history and deliberately scan the outer stop first: it yields 2/5 and retires the packed-stop offer. A marker that kept pointing at the spent stop, or a requirement to fight four hostiles in order to progress on Arcade, would break the lesson. The extra 82–84 m of wiring buys faster identification on the recommended route **and** greater simultaneous exposure. Do not turn this window into an assertion about HP lost, optimal completion time or human difficulty.

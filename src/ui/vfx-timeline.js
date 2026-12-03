@@ -72,6 +72,13 @@ export function openTimeline(renderer, scene, raid, audio) {
       frame=transport.casts[0]?.frame??score.end; dirty=true; if(frame===score.end) pause();
     } last=now;
     if(dirty){dirty=false;const state=sample(score,frame), anchor={actor:subject,x:p.x,z:p.z,fy:subject.ay??p.fy,face:p.face};
+      // These sheets belong to the placed object or shell endpoint. Leave the
+      // operator in view as a separate reference when stepping their contact.
+      const placed=score.id==='markerGrenade' || score.id==='deploySentry';
+      if(placed) {
+        anchor.x+=3*Math.cos(anchor.face); anchor.z+=3*Math.sin(anchor.face);
+        anchor.fy=raid.world.floorAt(anchor.x,anchor.z);
+      }
       const cast={score,state,anchor}; scene.scoreView={casts:[cast],focus:cast,poses:new Map([[subject,state.channels]])};
       if(playing)voice.update(audio,cast);
       seek.value=Math.floor(frame);panel.querySelector('output').textContent=`${Math.floor(frame)} / ${score.end}f`;
@@ -79,7 +86,7 @@ export function openTimeline(renderer, scene, raid, audio) {
       const aspect=renderer.canvas.clientWidth/Math.max(1,renderer.canvas.clientHeight), shift=aspect>1?3.8:0, wide=Math.max(1,1.28/aspect);
       scene.cam.free={ex:p.x+shift+2*wide,ey:p.fy+7.2*wide,ez:p.z+13*wide,tx:p.x+shift,ty:p.fy+1,tz:p.z,fov:.74,ext:30};
       scene.time=raid.time=state.visual/60;
-      renderer.render(scene.build(raid,{aimX:p.x+3,aimZ:p.z},0,aspect));
+      renderer.render(scene.build(raid,{aimX:p.x+3,aimZ:p.z,hideAim:placed},0,aspect));
     } requestAnimationFrame(tick);
   }
   load('piercingLine'); requestAnimationFrame(tick);

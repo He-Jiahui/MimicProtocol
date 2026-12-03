@@ -1,0 +1,1013 @@
+{
+  "sheet": {
+    "sheetId": "range-v2:f59be0049a6bb7ffd039690cbbbec1d46c1181dd258bbe17838d7ebe0b75a705",
+    "sourceDigest": "ac56a29b10b789992eefd8dc95b3357a5e285f6e4722b19f23bde6f5fdf4de03",
+    "scope": "Stationary dummy; one target at annex 7, rifleman at the practice chest, no input, 32 Hz, [0,28)s.",
+    "firstCueS": 2,
+    "cueCount": 9,
+    "expiryCount": 9,
+    "gapSpreadS": 2,
+    "shortestGapS": 2,
+    "meanGapS": 3,
+    "longestRestS": 3,
+    "shortestRestS": 1,
+    "maxConcurrent": 1,
+    "pairedCues": 9,
+    "audibleCues": 9,
+    "dangerEvents": 9,
+    "visualCuePct": 100,
+    "effectiveChoices": 1,
+    "targetDamage": 8,
+    "strongDamage": 40,
+    "trace": {
+      "cueTimesS": [
+        2,
+        4,
+        8,
+        10,
+        14,
+        16,
+        20,
+        22,
+        26
+      ],
+      "expiryTimesS": [
+        3,
+        5,
+        9,
+        11,
+        15,
+        17,
+        21,
+        23,
+        27
+      ],
+      "cueGapsS": [
+        2,
+        4,
+        2,
+        4,
+        2,
+        4,
+        2,
+        4
+      ],
+      "postExpiryRestsS": [
+        1,
+        3,
+        1,
+        3,
+        1,
+        3,
+        1,
+        3
+      ],
+      "rings": [
+        {
+          "id": 2,
+          "onsetS": 2,
+          "expiryS": 3
+        },
+        {
+          "id": 3,
+          "onsetS": 4,
+          "expiryS": 5
+        },
+        {
+          "id": 4,
+          "onsetS": 8,
+          "expiryS": 9
+        },
+        {
+          "id": 5,
+          "onsetS": 10,
+          "expiryS": 11
+        },
+        {
+          "id": 6,
+          "onsetS": 14,
+          "expiryS": 15
+        },
+        {
+          "id": 7,
+          "onsetS": 16,
+          "expiryS": 17
+        },
+        {
+          "id": 8,
+          "onsetS": 20,
+          "expiryS": 21
+        },
+        {
+          "id": 9,
+          "onsetS": 22,
+          "expiryS": 23
+        },
+        {
+          "id": 10,
+          "onsetS": 26,
+          "expiryS": 27
+        }
+      ],
+      "signalFrames": [
+        {
+          "at": 2,
+          "source": [
+            89,
+            82
+          ],
+          "target": [
+            100.5,
+            68.5
+          ],
+          "sounds": [
+            [
+              89,
+              82
+            ]
+          ],
+          "ringStarts": [
+            {
+              "id": 2,
+              "x": 100.5,
+              "z": 68.5
+            }
+          ]
+        },
+        {
+          "at": 4,
+          "source": [
+            89,
+            82
+          ],
+          "target": [
+            100.5,
+            68.5
+          ],
+          "sounds": [
+            [
+              89,
+              82
+            ]
+          ],
+          "ringStarts": [
+            {
+              "id": 3,
+              "x": 100.5,
+              "z": 68.5
+            }
+          ]
+        },
+        {
+          "at": 8,
+          "source": [
+            89,
+            82
+          ],
+          "target": [
+            100.5,
+            68.5
+          ],
+          "sounds": [
+            [
+              89,
+              82
+            ]
+          ],
+          "ringStarts": [
+            {
+              "id": 4,
+              "x": 100.5,
+              "z": 68.5
+            }
+          ]
+        },
+        {
+          "at": 10,
+          "source": [
+            89,
+            82
+          ],
+          "target": [
+            100.5,
+            68.5
+          ],
+          "sounds": [
+            [
+              89,
+              82
+            ]
+          ],
+          "ringStarts": [
+            {
+              "id": 5,
+              "x": 100.5,
+              "z": 68.5
+            }
+          ]
+        },
+        {
+          "at": 14,
+          "source": [
+            89,
+            82
+          ],
+          "target": [
+            100.5,
+            68.5
+          ],
+          "sounds": [
+            [
+              89,
+              82
+            ]
+          ],
+          "ringStarts": [
+            {
+              "id": 6,
+              "x": 100.5,
+              "z": 68.5
+            }
+          ]
+        },
+        {
+          "at": 16,
+          "source": [
+            89,
+            82
+          ],
+          "target": [
+            100.5,
+            68.5
+          ],
+          "sounds": [
+            [
+              89,
+              82
+            ]
+          ],
+          "ringStarts": [
+            {
+              "id": 7,
+              "x": 100.5,
+              "z": 68.5
+            }
+          ]
+        },
+        {
+          "at": 20,
+          "source": [
+            89,
+            82
+          ],
+          "target": [
+            100.5,
+            68.5
+          ],
+          "sounds": [
+            [
+              89,
+              82
+            ]
+          ],
+          "ringStarts": [
+            {
+              "id": 8,
+              "x": 100.5,
+              "z": 68.5
+            }
+          ]
+        },
+        {
+          "at": 22,
+          "source": [
+            89,
+            82
+          ],
+          "target": [
+            100.5,
+            68.5
+          ],
+          "sounds": [
+            [
+              89,
+              82
+            ]
+          ],
+          "ringStarts": [
+            {
+              "id": 9,
+              "x": 100.5,
+              "z": 68.5
+            }
+          ]
+        },
+        {
+          "at": 26,
+          "source": [
+            89,
+            82
+          ],
+          "target": [
+            100.5,
+            68.5
+          ],
+          "sounds": [
+            [
+              89,
+              82
+            ]
+          ],
+          "ringStarts": [
+            {
+              "id": 10,
+              "x": 100.5,
+              "z": 68.5
+            }
+          ]
+        }
+      ]
+    },
+    "controls": {
+      "offSignalFrames": [],
+      "offPairedCues": 0,
+      "offDangerEvents": 0,
+      "offCueCount": 0,
+      "offAudibleCues": 0,
+      "offLiveTargets": 1,
+      "onLiveTargets": 1,
+      "blockedUntilS": 7,
+      "restoredSightCueTimesS": [
+        8,
+        10
+      ],
+      "warningRings": [
+        [
+          {
+            "id": 2,
+            "onsetS": 2,
+            "expiryS": 3
+          },
+          {
+            "id": 3,
+            "onsetS": 4,
+            "expiryS": 5
+          },
+          {
+            "id": 4,
+            "onsetS": 8,
+            "expiryS": 9
+          },
+          {
+            "id": 5,
+            "onsetS": 10,
+            "expiryS": 11
+          },
+          {
+            "id": 6,
+            "onsetS": 14,
+            "expiryS": 15
+          },
+          {
+            "id": 7,
+            "onsetS": 16,
+            "expiryS": 17
+          },
+          {
+            "id": 8,
+            "onsetS": 20,
+            "expiryS": 21
+          },
+          {
+            "id": 9,
+            "onsetS": 22,
+            "expiryS": 23
+          },
+          {
+            "id": 10,
+            "onsetS": 26,
+            "expiryS": 27
+          }
+        ],
+        [
+          {
+            "id": 2,
+            "onsetS": 2,
+            "expiryS": 3.375
+          },
+          {
+            "id": 3,
+            "onsetS": 4,
+            "expiryS": 5.375
+          },
+          {
+            "id": 4,
+            "onsetS": 8,
+            "expiryS": 9.375
+          },
+          {
+            "id": 5,
+            "onsetS": 10,
+            "expiryS": 11.375
+          },
+          {
+            "id": 6,
+            "onsetS": 14,
+            "expiryS": 15.375
+          },
+          {
+            "id": 7,
+            "onsetS": 16,
+            "expiryS": 17.375
+          },
+          {
+            "id": 8,
+            "onsetS": 20,
+            "expiryS": 21.375
+          },
+          {
+            "id": 9,
+            "onsetS": 22,
+            "expiryS": 23.375
+          },
+          {
+            "id": 10,
+            "onsetS": 26,
+            "expiryS": 27.375
+          }
+        ],
+        [
+          {
+            "id": 2,
+            "onsetS": 2,
+            "expiryS": 3.8125
+          },
+          {
+            "id": 3,
+            "onsetS": 4,
+            "expiryS": 5.8125
+          },
+          {
+            "id": 4,
+            "onsetS": 8,
+            "expiryS": 9.8125
+          },
+          {
+            "id": 5,
+            "onsetS": 10,
+            "expiryS": 11.8125
+          },
+          {
+            "id": 6,
+            "onsetS": 14,
+            "expiryS": 15.8125
+          },
+          {
+            "id": 7,
+            "onsetS": 16,
+            "expiryS": 17.8125
+          },
+          {
+            "id": 8,
+            "onsetS": 20,
+            "expiryS": 21.8125
+          },
+          {
+            "id": 9,
+            "onsetS": 22,
+            "expiryS": 23.8125
+          },
+          {
+            "id": 10,
+            "onsetS": 26,
+            "expiryS": 27.8125
+          }
+        ]
+      ],
+      "warningDurationsS": [
+        [
+          1
+        ],
+        [
+          1.35
+        ],
+        [
+          1.8
+        ]
+      ],
+      "warningMaxConcurrent": [
+        1,
+        1,
+        1
+      ]
+    }
+  },
+  "personas": [
+    {
+      "name": "Mara",
+      "task": "Longest recovery after a resolved incoming attack",
+      "kind": "hypothesis",
+      "grade": "E2",
+      "sheetId": "range-v2:f59be0049a6bb7ffd039690cbbbec1d46c1181dd258bbe17838d7ebe0b75a705",
+      "profile": "range-v1",
+      "metric": "longestRestS",
+      "unit": "s",
+      "lower": 2.8,
+      "upper": null,
+      "value": 3,
+      "deviation": 0,
+      "deviationUnit": "s",
+      "inBand": true,
+      "unobserved": "Whether a first-time touch operator can notice and use the recovery."
+    },
+    {
+      "name": "Ivo",
+      "task": "Shortest interval between incoming warnings",
+      "kind": "hypothesis",
+      "grade": "E2",
+      "sheetId": "range-v2:f59be0049a6bb7ffd039690cbbbec1d46c1181dd258bbe17838d7ebe0b75a705",
+      "profile": "range-v1",
+      "metric": "shortestGapS",
+      "unit": "s",
+      "lower": 1.8,
+      "upper": 2.4,
+      "value": 2,
+      "deviation": 0,
+      "deviationUnit": "s",
+      "inBand": true,
+      "unobserved": "Whether a keyboard/mouse operator finds the follow-up useful."
+    },
+    {
+      "name": "Tess",
+      "task": "Danger events with concurrent sound and world telegraph",
+      "kind": "hypothesis",
+      "grade": "E2",
+      "sheetId": "range-v2:f59be0049a6bb7ffd039690cbbbec1d46c1181dd258bbe17838d7ebe0b75a705",
+      "profile": "range-v1",
+      "metric": "visualCuePct",
+      "unit": "%",
+      "lower": 100,
+      "upper": 100,
+      "value": 100,
+      "deviation": 0,
+      "deviationUnit": "percentage points",
+      "inBand": true,
+      "unobserved": "Whether the floor ring is visible to a controller player with sound muted."
+    },
+    {
+      "name": "Ren",
+      "task": "Additional incoming warnings with counterfire enabled",
+      "kind": "hypothesis",
+      "grade": "E2",
+      "sheetId": "range-v2:f59be0049a6bb7ffd039690cbbbec1d46c1181dd258bbe17838d7ebe0b75a705",
+      "profile": "range-v1",
+      "metric": "additionalCues",
+      "unit": "cues",
+      "lower": 1,
+      "upper": null,
+      "value": 9,
+      "deviation": 0,
+      "deviationUnit": "cues",
+      "inBand": true,
+      "unobserved": "Whether a keyboard explorer discovers the setting or prefers either drill."
+    }
+  ],
+  "oracle": {
+    "tickSeconds": 0.03125,
+    "low": {
+      "cues": [
+        2,
+        4,
+        8,
+        10,
+        14,
+        16
+      ],
+      "impacts": [
+        {
+          "at": 3,
+          "shake": 0.2
+        },
+        {
+          "at": 5,
+          "shake": 0.2
+        },
+        {
+          "at": 9,
+          "shake": 0.2
+        },
+        {
+          "at": 11,
+          "shake": 0.2
+        },
+        {
+          "at": 15,
+          "shake": 0.2
+        },
+        {
+          "at": 17,
+          "shake": 0.2
+        }
+      ],
+      "hits": [
+        {
+          "at": 3,
+          "damage": 8,
+          "heavy": false,
+          "hold": 0
+        },
+        {
+          "at": 5,
+          "damage": 8,
+          "heavy": false,
+          "hold": 0
+        },
+        {
+          "at": 9,
+          "damage": 8,
+          "heavy": false,
+          "hold": 0
+        },
+        {
+          "at": 11,
+          "damage": 8,
+          "heavy": false,
+          "hold": 0
+        },
+        {
+          "at": 15,
+          "damage": 8,
+          "heavy": false,
+          "hold": 0
+        },
+        {
+          "at": 17,
+          "damage": 8,
+          "heavy": false,
+          "hold": 0
+        }
+      ],
+      "peakRings": 1,
+      "badCues": 0,
+      "signalsAfterDrain": 0,
+      "drainFrames": 16
+    },
+    "high": {
+      "cues": [
+        2
+      ],
+      "impacts": [
+        {
+          "at": 3,
+          "shake": 0.2
+        }
+      ],
+      "hits": [
+        {
+          "at": 3,
+          "damage": 40,
+          "heavy": true,
+          "hold": 0.05
+        }
+      ],
+      "peakRings": 1,
+      "badCues": 0,
+      "signalsAfterDrain": 0,
+      "drainFrames": 16
+    },
+    "off": {
+      "cues": [],
+      "impacts": [],
+      "hits": [],
+      "peakRings": 0,
+      "badCues": 0,
+      "signalsAfterDrain": 0,
+      "drainFrames": 16
+    },
+    "sidestep": {
+      "cues": [
+        2
+      ],
+      "impacts": [
+        {
+          "at": 3,
+          "shake": 0.2
+        }
+      ],
+      "hits": [],
+      "peakRings": 1,
+      "badCues": 0,
+      "signalsAfterDrain": 0,
+      "drainFrames": 16
+    },
+    "visualTail": {
+      "impactS": 3,
+      "throughS": 10.5,
+      "initial": [
+        1,
+        1
+      ],
+      "after2s": [
+        1,
+        1
+      ],
+      "lastBlastS": 2.6875,
+      "lastMarkS": 9.96875,
+      "final": [
+        0,
+        0
+      ]
+    }
+  },
+  "transfers": {
+    "worldSeed": 20261125,
+    "raidSeed": 10,
+    "growth": {
+      "node": "Broad Aperture",
+      "edgeDamage": [
+        0,
+        46
+      ],
+      "axisDamage": [
+        46,
+        46
+      ]
+    },
+    "exploration": {
+      "fixture": "bond",
+      "locked": true,
+      "seconds": [
+        1.8,
+        3.8
+      ],
+      "noise": [
+        18,
+        27
+      ],
+      "awareBefore": 0,
+      "awareDuring": 0.34,
+      "inProgress": true,
+      "opened": true,
+      "prizeBeforeReopen": "gokflzo8",
+      "prizeAfterReopen": "gokflzo8",
+      "searchCount": 1
+    }
+  },
+  "humanSessions": [],
+  "findings": [
+    {
+      "id": "R-RHYTHM",
+      "severity": "advisory",
+      "status": "PASS",
+      "grade": "E2",
+      "claim": "metric",
+      "observation": "One-target gaps 2,4,2,4,2,4,2,4 s, post-expiry rests 1,3,1,3,1,3,1,3 s; three-target gaps 2,4,2,4,2 s and post-blast rests 1,3,1,3,1 s. Require 2/4 and 1/3 throughout.",
+      "evidence": [
+        {
+          "kind": "measurement",
+          "ref": "/sheet/trace"
+        },
+        {
+          "kind": "measurement",
+          "ref": "/oracle/low/cues"
+        },
+        {
+          "kind": "measurement",
+          "ref": "/oracle/low/impacts"
+        }
+      ]
+    },
+    {
+      "id": "R-RATE",
+      "severity": "advisory",
+      "status": "PASS",
+      "grade": "E2",
+      "claim": "metric",
+      "observation": "First cue 2 s, 6 cues in independent 18 s window, 9/9 onsets/expiries before 28 s; mean 3 s.",
+      "evidence": [
+        {
+          "kind": "measurement",
+          "ref": "/oracle/tickSeconds"
+        },
+        {
+          "kind": "measurement",
+          "ref": "/oracle/low/cues"
+        },
+        {
+          "kind": "measurement",
+          "ref": "/sheet/trace"
+        }
+      ]
+    },
+    {
+      "id": "R-SIGNALS",
+      "severity": "advisory",
+      "status": "PASS",
+      "grade": "E2",
+      "claim": "metric",
+      "observation": "9/9 paired; check sound at emitter and new ring at target on every frame. Configured 1/1.35/1.8 s; observed onset-to-expiry widths 1/1.375/1.8125 s; peak rings 1,1,1.",
+      "evidence": [
+        {
+          "kind": "measurement",
+          "ref": "/sheet/trace"
+        },
+        {
+          "kind": "measurement",
+          "ref": "/sheet/controls"
+        },
+        {
+          "kind": "measurement",
+          "ref": "/oracle/low"
+        },
+        {
+          "kind": "measurement",
+          "ref": "/oracle/high"
+        },
+        {
+          "kind": "measurement",
+          "ref": "/oracle/off"
+        }
+      ]
+    },
+    {
+      "id": "R-REST",
+      "severity": "advisory",
+      "status": "PASS",
+      "grade": "E2",
+      "claim": "metric",
+      "observation": "Residual ring, sound event, impact or hold frames: 0,0,0 of 16,16,16 after 1.5 s. First blast: last live field effect/mark 2.6875/9.96875 s after impact; final counts 0,0 at 10.5 s. Headless consumer, not screen pixels.",
+      "evidence": [
+        {
+          "kind": "measurement",
+          "ref": "/oracle/low"
+        },
+        {
+          "kind": "measurement",
+          "ref": "/oracle/high"
+        },
+        {
+          "kind": "measurement",
+          "ref": "/oracle/off"
+        },
+        {
+          "kind": "measurement",
+          "ref": "/oracle/visualTail"
+        }
+      ]
+    },
+    {
+      "id": "R-IMPORTANCE",
+      "severity": "advisory",
+      "status": "PASS",
+      "grade": "E2",
+      "claim": "metric",
+      "observation": "Strength 1/5: first hit 8/40 HP; hold 0/0.05 s. Ordinary hits must remain ordinary on later impacts.",
+      "evidence": [
+        {
+          "kind": "measurement",
+          "ref": "/oracle/low"
+        },
+        {
+          "kind": "measurement",
+          "ref": "/oracle/high"
+        },
+        {
+          "kind": "measurement",
+          "ref": "/sheet/targetDamage"
+        },
+        {
+          "kind": "measurement",
+          "ref": "/sheet/strongDamage"
+        }
+      ]
+    },
+    {
+      "id": "R-CHOICE",
+      "severity": "advisory",
+      "status": "PASS",
+      "grade": "E2",
+      "claim": "metric",
+      "observation": "Off/on viable targets 1/1; off cues/impacts/hits 0/0/0. Sight restored at 7 s: 8,10 s in [0,14).",
+      "evidence": [
+        {
+          "kind": "measurement",
+          "ref": "/sheet/controls"
+        },
+        {
+          "kind": "measurement",
+          "ref": "/oracle/off"
+        },
+        {
+          "kind": "measurement",
+          "ref": "/oracle/low/hits"
+        }
+      ]
+    },
+    {
+      "id": "R-DODGE",
+      "severity": "advisory",
+      "status": "PASS",
+      "grade": "E2",
+      "claim": "metric",
+      "observation": "First blast at 3 s; moving hits 0, stationary first hit at 3 s. Scripted movement, no participant.",
+      "evidence": [
+        {
+          "kind": "measurement",
+          "ref": "/oracle/sidestep"
+        },
+        {
+          "kind": "measurement",
+          "ref": "/oracle/low/hits"
+        }
+      ]
+    },
+    {
+      "id": "R-MODELS",
+      "severity": "advisory",
+      "status": "PASS",
+      "grade": "E2",
+      "claim": "hypothesis",
+      "observation": "Hypotheses: Mara 3 s (deviation 0 s); Ivo 2 s (deviation 0 s); Tess 100 % (deviation 0 percentage points); Ren 9 cues (deviation 0 cues).",
+      "evidence": [
+        {
+          "kind": "simulation",
+          "ref": "/personas"
+        },
+        {
+          "kind": "measurement",
+          "ref": "/oracle/low"
+        },
+        {
+          "kind": "measurement",
+          "ref": "/sheet/trace"
+        },
+        {
+          "kind": "measurement",
+          "ref": "/sheet/controls"
+        },
+        {
+          "kind": "measurement",
+          "ref": "/sheet/pairedCues"
+        },
+        {
+          "kind": "measurement",
+          "ref": "/sheet/dangerEvents"
+        }
+      ]
+    },
+    {
+      "id": "R-HUMAN",
+      "severity": "advisory",
+      "status": "WAIVED",
+      "claim": "human",
+      "grade": "E0",
+      "observation": "No participant or device trial for readability, comfort, dodging or learning.",
+      "evidence": [
+        {
+          "kind": "gap",
+          "ref": "/humanSessions"
+        }
+      ],
+      "waiver": {
+        "scope": "Local X-REV-EVAL-1 implementation handoff only",
+        "authority": "John t445u as retained in t457u",
+        "owner": "Next human playtest lead",
+        "reason": "The brief permits a simulation-only local review.",
+        "impact": "No player-effectiveness claim or release exemption.",
+        "reopen": "Before claiming effectiveness, record build, input, prompts and observed actions with first-time touch, muted controller and keyboard participants."
+      }
+    },
+    {
+      "id": "T-GROWTH",
+      "severity": "advisory",
+      "status": "PASS",
+      "grade": "E2",
+      "claim": "metric",
+      "observation": "Broad Aperture vs legal prerequisite alone: edge damage 0,46, on-axis 46,46 HP. One sampled node.",
+      "evidence": [
+        {
+          "kind": "measurement",
+          "ref": "/transfers/growth"
+        }
+      ]
+    },
+    {
+      "id": "T-EXPLORATION",
+      "severity": "advisory",
+      "status": "PASS",
+      "grade": "E2",
+      "claim": "metric",
+      "observation": "Transit case unlocked/locked 1.8,3.8 s, noise 18,27; 23-unit listener awareness 0→0.34 before opening. Search count after reopen 1. One detour.",
+      "evidence": [
+        {
+          "kind": "measurement",
+          "ref": "/transfers/exploration"
+        }
+      ]
+    }
+  ],
+  "decision": {
+    "status": "WAIVED",
+    "errors": []
+  }
+}

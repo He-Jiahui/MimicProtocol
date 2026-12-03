@@ -1,0 +1,398 @@
+[
+  {
+    "width": 1280,
+    "height": 720,
+    "touch": false,
+    "scale": 1,
+    "reduced": false,
+    "orderVisible": false,
+    "districtCorrect": false,
+    "chargesVisible": false,
+    "firstFocus": true,
+    "actions": [
+      {
+        "w": 179,
+        "h": 34,
+        "hit": true
+      },
+      {
+        "w": 104,
+        "h": 31,
+        "hit": true
+      }
+    ],
+    "durations": [
+      160
+    ],
+    "extraWidth": 0,
+    "notesReached": true,
+    "opened": true,
+    "accounts": true,
+    "restored": true,
+    "rest": 0,
+    "firstFrameReturns": 1,
+    "interruptedTracks": 0
+  },
+  {
+    "width": 1280,
+    "height": 720,
+    "touch": false,
+    "scale": 1,
+    "reduced": true,
+    "orderVisible": false,
+    "districtCorrect": false,
+    "chargesVisible": false,
+    "firstFocus": true,
+    "actions": [
+      {
+        "w": 179,
+        "h": 34,
+        "hit": true
+      },
+      {
+        "w": 104,
+        "h": 31,
+        "hit": true
+      }
+    ],
+    "durations": [],
+    "extraWidth": 0,
+    "notesReached": true,
+    "opened": true,
+    "accounts": true,
+    "restored": true,
+    "rest": 0,
+    "firstFrameReturns": 1,
+    "interruptedTracks": 0
+  },
+  {
+    "width": 1280,
+    "height": 720,
+    "touch": false,
+    "scale": 1.5,
+    "reduced": false,
+    "orderVisible": false,
+    "districtCorrect": false,
+    "chargesVisible": false,
+    "firstFocus": true,
+    "actions": [
+      {
+        "w": 268,
+        "h": 51,
+        "hit": true
+      },
+      {
+        "w": 153,
+        "h": 47,
+        "hit": true
+      }
+    ],
+    "durations": [
+      160
+    ],
+    "extraWidth": 0,
+    "notesReached": true,
+    "opened": true,
+    "accounts": true,
+    "restored": true,
+    "rest": 0,
+    "firstFrameReturns": 1,
+    "interruptedTracks": 0
+  },
+  {
+    "width": 1280,
+    "height": 720,
+    "touch": false,
+    "scale": 1.5,
+    "reduced": true,
+    "orderVisible": false,
+    "districtCorrect": false,
+    "chargesVisible": false,
+    "firstFocus": true,
+    "actions": [
+      {
+        "w": 268,
+        "h": 51,
+        "hit": true
+      },
+      {
+        "w": 153,
+        "h": 47,
+        "hit": true
+      }
+    ],
+    "durations": [],
+    "extraWidth": 0,
+    "notesReached": true,
+    "opened": true,
+    "accounts": true,
+    "restored": true,
+    "rest": 0,
+    "firstFrameReturns": 1,
+    "interruptedTracks": 0
+  },
+  {
+    "width": 568,
+    "height": 320,
+    "touch": true,
+    "scale": 1,
+    "reduced": false,
+    "orderVisible": false,
+    "districtCorrect": false,
+    "chargesVisible": false,
+    "firstFocus": true,
+    "actions": [
+      {
+        "w": 179,
+        "h": 44,
+        "hit": true
+      },
+      {
+        "w": 104,
+        "h": 31,
+        "hit": true
+      }
+    ],
+    "durations": [
+      160
+    ],
+    "extraWidth": 0,
+    "notesReached": true,
+    "opened": true,
+    "accounts": true,
+    "restored": true,
+    "rest": 0,
+    "firstFrameReturns": 1,
+    "interruptedTracks": 0
+  },
+  {
+    "width": 568,
+    "height": 320,
+    "touch": true,
+    "scale": 1,
+    "reduced": true,
+    "orderVisible": false,
+    "districtCorrect": false,
+    "chargesVisible": false,
+    "firstFocus": true,
+    "actions": [
+      {
+        "w": 179,
+        "h": 44,
+        "hit": true
+      },
+      {
+        "w": 104,
+        "h": 31,
+        "hit": true
+      }
+    ],
+    "durations": [],
+    "extraWidth": 0,
+    "notesReached": true,
+    "opened": true,
+    "accounts": true,
+    "restored": true,
+    "rest": 0,
+    "firstFrameReturns": 1,
+    "interruptedTracks": 0
+  },
+  {
+    "width": 568,
+    "height": 320,
+    "touch": true,
+    "scale": 1.5,
+    "reduced": false,
+    "orderVisible": false,
+    "districtCorrect": false,
+    "chargesVisible": false,
+    "firstFocus": true,
+    "actions": [
+      {
+        "w": 268,
+        "h": 66,
+        "hit": true
+      },
+      {
+        "w": 153,
+        "h": 47,
+        "hit": false
+      }
+    ],
+    "durations": [
+      160
+    ],
+    "extraWidth": 0,
+    "notesReached": true,
+    "opened": true,
+    "accounts": true,
+    "restored": true,
+    "rest": 0,
+    "firstFrameReturns": 1,
+    "interruptedTracks": 0
+  },
+  {
+    "width": 568,
+    "height": 320,
+    "touch": true,
+    "scale": 1.5,
+    "reduced": true,
+    "orderVisible": false,
+    "districtCorrect": false,
+    "chargesVisible": false,
+    "firstFocus": true,
+    "actions": [
+      {
+        "w": 268,
+        "h": 66,
+        "hit": true
+      },
+      {
+        "w": 153,
+        "h": 47,
+        "hit": false
+      }
+    ],
+    "durations": [],
+    "extraWidth": 0,
+    "notesReached": true,
+    "opened": true,
+    "accounts": true,
+    "restored": true,
+    "rest": 0,
+    "firstFrameReturns": 1,
+    "interruptedTracks": 0
+  },
+  {
+    "width": 320,
+    "height": 568,
+    "touch": true,
+    "scale": 1,
+    "reduced": false,
+    "orderVisible": false,
+    "districtCorrect": false,
+    "chargesVisible": false,
+    "firstFocus": true,
+    "actions": [
+      {
+        "w": 179,
+        "h": 44,
+        "hit": true
+      },
+      {
+        "w": 104,
+        "h": 31,
+        "hit": true
+      }
+    ],
+    "durations": [
+      160
+    ],
+    "extraWidth": 0,
+    "notesReached": true,
+    "opened": true,
+    "accounts": true,
+    "restored": true,
+    "rest": 0,
+    "firstFrameReturns": 1,
+    "interruptedTracks": 0
+  },
+  {
+    "width": 320,
+    "height": 568,
+    "touch": true,
+    "scale": 1,
+    "reduced": true,
+    "orderVisible": false,
+    "districtCorrect": false,
+    "chargesVisible": false,
+    "firstFocus": true,
+    "actions": [
+      {
+        "w": 179,
+        "h": 44,
+        "hit": true
+      },
+      {
+        "w": 104,
+        "h": 31,
+        "hit": true
+      }
+    ],
+    "durations": [],
+    "extraWidth": 0,
+    "notesReached": true,
+    "opened": true,
+    "accounts": true,
+    "restored": true,
+    "rest": 0,
+    "firstFrameReturns": 1,
+    "interruptedTracks": 0
+  },
+  {
+    "width": 320,
+    "height": 568,
+    "touch": true,
+    "scale": 1.5,
+    "reduced": false,
+    "orderVisible": false,
+    "districtCorrect": false,
+    "chargesVisible": false,
+    "firstFocus": true,
+    "actions": [
+      {
+        "w": 198,
+        "h": 79,
+        "hit": true
+      },
+      {
+        "w": 153,
+        "h": 47,
+        "hit": true
+      }
+    ],
+    "durations": [
+      160
+    ],
+    "extraWidth": 0,
+    "notesReached": true,
+    "opened": true,
+    "accounts": true,
+    "restored": true,
+    "rest": 0,
+    "firstFrameReturns": 1,
+    "interruptedTracks": 0
+  },
+  {
+    "width": 320,
+    "height": 568,
+    "touch": true,
+    "scale": 1.5,
+    "reduced": true,
+    "orderVisible": false,
+    "districtCorrect": false,
+    "chargesVisible": false,
+    "firstFocus": true,
+    "actions": [
+      {
+        "w": 198,
+        "h": 79,
+        "hit": true
+      },
+      {
+        "w": 153,
+        "h": 47,
+        "hit": true
+      }
+    ],
+    "durations": [],
+    "extraWidth": 0,
+    "notesReached": true,
+    "opened": true,
+    "accounts": true,
+    "restored": true,
+    "rest": 0,
+    "firstFrameReturns": 1,
+    "interruptedTracks": 0
+  }
+]

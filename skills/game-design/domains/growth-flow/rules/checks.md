@@ -16,3 +16,5 @@ Apply these rules:
 - [Bind a trigger to an effect without a runaway](../operations/bind-trigger-effect/SKILL.md) → [case shelf](../operations/bind-trigger-effect/cases/worked.md)
 
 For a paid rank, compare below/at/above a cap at equal HP and cooldown. Test a hit between neighboring advertised grants; smaller hits can leave both HP readings identical. Record offer, grant, lifetime and other uses separately. For an optional field event, first compare accept/decline; then change only the button at a fixed roll and history. If misses change the next draw, vary only miss history and inspect both the pre-payment terms and the payout. Inspect the later reader before counting multiple strategies. Use [change-the-verb](../operations/change-the-verb/SKILL.md) for purchases and [replay-choice](../operations/replay-choice/SKILL.md) for optional stakes and rewards.
+
+For a transfer task, distinguish an untutored field cue, a correction after a costly mistake, an irrelevant retry, and an action that actually resolves uncertainty. Do not hide the consequence from the detailed order. [Work the two scanner jobs](../operations/event-onboarding/cases/ward-scanner-transfer.md).

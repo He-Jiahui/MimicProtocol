@@ -1907,3 +1907,39 @@ html:not(.touchUI) #hud:has(#itemRow:not(:empty)) #scanMarkHint { bottom:calc(14
 .chargeCell.saturated .chargeTrack { background:repeating-linear-gradient(45deg,#755836 0 2px,#d4b47e 2px 4px); }
 .chargeTrack b {position:absolute;left:0;bottom:0;background:#191710;color:#ffe0a1;font:700 12px/1 var(--mono);}
 .emptySocket {display:inline-block;width:16px;height:16px;border:1px dashed #708184;flex:none;}
+
+/* The returned ward checkpoint belongs to the player’s next trip. Keep the command pair
+   near the top even at large text; the player can deliberately unfold the older ledger. */
+.wardReturn .modalBox { padding: .75rem 1rem; overflow-wrap: anywhere; }
+.wardStamp, .wardProgress { font: 600 .8rem/1.4 var(--mono); color: var(--edge-hi); }
+.wardProgress, .wardRail, .wardRail span { display: flex; gap: .3rem; align-items: center; }
+.wardProgress { margin-top: .5rem; flex-wrap: wrap; gap: .7rem; }
+.wardRail span { gap: 2px; }
+.wardRail i { width: .55rem; height: .38rem; border: 1px solid var(--faint); }
+.wardRail i.done { background: var(--edge-hi); }
+.wardRail i.current { border: 2px solid var(--amber); height: .65rem; }
+.debrief.wardReturn h1 { font: 750 1.35rem/1.15 var(--sans); letter-spacing: .02em; margin: .15rem 0 .5rem; text-transform: none; }
+.wardRack { display: grid; grid-template-columns: min(55%,9rem) minmax(0,1fr); align-items: stretch; gap: .3rem; }
+.wardRack > button, .wardRack summary { min-height: 44px; padding: .3rem .55rem; font: 650 .8rem/1.15 var(--sans); letter-spacing: .02em; align-content: center; cursor: pointer; }
+.wardRack :is(button,summary) { grid-row: 1; }
+.wardRack summary { grid-column: 2; justify-self: start; border: 1px solid var(--edge); }
+.wardNotes, .wardNotes::details-content { display: contents; }
+.wardNotes:not([open]) .wardLedger { display: none; }
+.wardLedger { grid-column: 1 / -1; padding: .4rem; max-height: min(14rem,calc(32dvh / var(--ui-scale))); overflow: auto; overscroll-behavior: contain; color: var(--dim); }
+.wardLedger ol { padding-inline-start: 1.7em; margin: .4em 0; }
+.wardReturn .wardOrder { margin-top: .7rem; border-inline-start: 2px solid var(--edge-hi); padding-inline-start: .65rem; max-width: 60ch; }
+.wardReturn .wardOrder p { margin: .35rem 0; line-height: 1.35; }
+.wardFine { color: #ffc28f; }
+@media (max-width: 650px), (max-height: 450px) {
+  .wardReturn .modalBox { padding: .4rem .65rem; }
+  .wardStamp, .wardProgress { font-size: .75rem; line-height: 1.25; }
+  .wardProgress { margin: .15rem 0; gap: .35rem; }
+  .wardRail i { width: .38rem; }
+  .debrief.wardReturn h1 { margin: .15rem 0 .3rem; font-size: 1.05rem; }
+  .wardReturn .wardOrder { margin-top: .35rem; padding-inline-start: .4rem; font-size: .875rem; }
+  .wardReturn .wardOrder p { margin: .18rem 0; line-height: 1.2; }
+}
+@media (max-height: 400px) {
+  .wardSignal { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 .6rem; }
+  .wardSignal .wardRail { display: none; }
+}

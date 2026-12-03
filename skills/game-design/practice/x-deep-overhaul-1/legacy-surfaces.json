@@ -1,0 +1,273 @@
+{
+  "sheet": "x-rev-eval-1/measure-surfaces-v1",
+  "scope": "Separate transfer cases. Excluded from the counterfire verdict.",
+  "timingFixture": {
+    "source": "Invented schedule in ms from visible commit; no frame or input capture.",
+    "entrance": {
+      "phase": "enter",
+      "tracks": [
+        [
+          0,
+          120
+        ],
+        [
+          35,
+          120
+        ],
+        [
+          70,
+          120
+        ],
+        [
+          105,
+          120
+        ]
+      ],
+      "highFrequency": false,
+      "stepsMs": [
+        35,
+        35,
+        35
+      ],
+      "lastStartMs": 105,
+      "finishMs": 225,
+      "limitMs": 200,
+      "status": "FAIL"
+    },
+    "exitAtLimit": {
+      "phase": "exit",
+      "tracks": [
+        [
+          0,
+          150
+        ]
+      ],
+      "highFrequency": false,
+      "stepsMs": [],
+      "lastStartMs": 0,
+      "finishMs": 150,
+      "limitMs": 150,
+      "status": "PASS"
+    },
+    "emphasisAtLimit": {
+      "phase": "standard",
+      "tracks": [
+        [
+          0,
+          300
+        ]
+      ],
+      "highFrequency": false,
+      "stepsMs": [],
+      "lastStartMs": 0,
+      "finishMs": 300,
+      "limitMs": 300,
+      "status": "PASS"
+    },
+    "legalStartLateFinish": {
+      "phase": "accents",
+      "tracks": [
+        [
+          0,
+          200
+        ],
+        [
+          40,
+          200
+        ],
+        [
+          80,
+          200
+        ],
+        [
+          120,
+          200
+        ]
+      ],
+      "highFrequency": false,
+      "stepsMs": [
+        40,
+        40,
+        40
+      ],
+      "lastStartMs": 120,
+      "finishMs": 320,
+      "limitMs": 300,
+      "status": "FAIL"
+    },
+    "inBudget": {
+      "phase": "accents",
+      "tracks": [
+        [
+          0,
+          200
+        ],
+        [
+          24,
+          200
+        ],
+        [
+          48,
+          200
+        ],
+        [
+          72,
+          200
+        ]
+      ],
+      "highFrequency": false,
+      "stepsMs": [
+        24,
+        24,
+        24
+      ],
+      "lastStartMs": 72,
+      "finishMs": 272,
+      "limitMs": 300,
+      "status": "PASS"
+    }
+  },
+  "hudFixture": {
+    "source": "Invented settled rectangles (CSS px), 1000×600; no rendered HUD capture.",
+    "clear": {
+      "width": 1000,
+      "height": 600,
+      "footprints": [
+        [
+          0,
+          0,
+          200,
+          300
+        ],
+        [
+          0,
+          200,
+          200,
+          400
+        ]
+      ],
+      "areaPx2": 80000,
+      "centerPx2": 0,
+      "coveragePct": 13.333333333333334,
+      "centerCoveragePct": 0,
+      "budgetBand": "target",
+      "status": "PASS"
+    },
+    "intrusion": {
+      "width": 1000,
+      "height": 600,
+      "footprints": [
+        [
+          0,
+          0,
+          200,
+          300
+        ],
+        [
+          0,
+          200,
+          200,
+          400
+        ],
+        [
+          400,
+          230,
+          500,
+          280
+        ]
+      ],
+      "areaPx2": 85000,
+      "centerPx2": 5000,
+      "coveragePct": 14.166666666666666,
+      "centerCoveragePct": 7.5,
+      "budgetBand": "target",
+      "status": "FAIL"
+    }
+  },
+  "questSimulation": {
+    "source": "Legacy first deployment, district 1/variant 0; position set directly, 1/60 s per attempted verb, no optional second scan. Simulated quest state only.",
+    "verbs": [
+      "approach contact",
+      "scan",
+      "approach terminal",
+      "use terminal"
+    ],
+    "full": {
+      "omit": null,
+      "before": {
+        "approach": "contact",
+        "jobs": [],
+        "gateOpen": false
+      },
+      "after": {
+        "approach": null,
+        "jobs": [
+          "job1"
+        ],
+        "gateOpen": true
+      }
+    },
+    "inverses": [
+      {
+        "omit": "approach contact",
+        "before": {
+          "approach": "contact",
+          "jobs": [],
+          "gateOpen": false
+        },
+        "after": {
+          "approach": "contact",
+          "jobs": [],
+          "gateOpen": false
+        }
+      },
+      {
+        "omit": "scan",
+        "before": {
+          "approach": "contact",
+          "jobs": [],
+          "gateOpen": false
+        },
+        "after": {
+          "approach": "contact",
+          "jobs": [],
+          "gateOpen": false
+        }
+      },
+      {
+        "omit": "approach terminal",
+        "before": {
+          "approach": "contact",
+          "jobs": [],
+          "gateOpen": false
+        },
+        "after": {
+          "approach": "terminal",
+          "jobs": [],
+          "gateOpen": false
+        }
+      },
+      {
+        "omit": "use terminal",
+        "before": {
+          "approach": "contact",
+          "jobs": [],
+          "gateOpen": false
+        },
+        "after": {
+          "approach": "terminal",
+          "jobs": [],
+          "gateOpen": false
+        }
+      }
+    ],
+    "required": [
+      "approach contact",
+      "scan",
+      "approach terminal",
+      "use terminal"
+    ],
+    "landing": "PASS",
+    "segmentLength": "PASS"
+  }
+}

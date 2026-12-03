@@ -49,7 +49,7 @@ export function compose(spec, sheet) {
   return score;
 }
 export const startOf = (s, tr) => s.markers[tr.trigger] + tr.offset;
-const shapes = new Set('shear airstrike ruptureFront cinder rupture rimeNova siphon drag wardBreak chain infection sparkNova downburst laser bolt thrust wake salvo fan frostBolt gate crown storm pool seal orb'.split(' '));
+const shapes = new Set('shear airstrike ruptureFront cinder rupture rimeNova siphon drag wardBreak chain infection sparkNova downburst laser bolt thrust wake salvo fan frostBolt gate crown storm pool seal orb inkStamp sentryFoot sentryFan'.split(' '));
 const drifts = new Set(['rise','fall','wake','inward','ground']);
 // The editor and shipped recipes share this allowlist. Screen optics and clock
 // controls have no score channel; glint denotes light at the contact point.
