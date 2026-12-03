@@ -1,0 +1,7 @@
+# Replay a contact probe after its clock is retired
+
+At `7802ab81`, the [same 60 Hz probe](../../../../../practice/x-esc-vfx-1/measure.mjs) still asks for a Blade M1 voice at 0 ms and dispatches it at 50 ms. But the first held frame is now `null` and repeated pictures are 0. Ten seconds of Blade M1 still put the probe's lens load above .05 for 22% of frames. V1 owns the voice gap; V2 owns the surviving shake. Do not reopen the picture hold on either account: X-TIMELINE-FLASH-1 (`c34faa66`) already removed it.
+
+**Inverse: move the dummy 9 m aside.** All six `whiff` rows say `sameLens: true, sameHold: false`. Does the latter mean the world pauses differently on a hit? No. `Transport.advance()` no longer returns the old `dt` or repeat flag. Both clock sums are `NaN`; comparing them returns false, while serializing a sum gives JSON `null`. An absent repeat flag also yields a count of zero. Preserve these literal outputs in the [new receipt](../../../../../practice/x-esc-vfx-1/receipt-7802ab81.json); neither null nor false measures a duration. Use [the continuous-world draw test](../../../../../../../test/vfx-continuous-world.test.js) to check that each update still draws. Native `HitStop` is a separate clock.
+
+**Replay:** `node --test test/feel-contact.test.js`. The [older receipt](../../../../../practice/x-esc-vfx-1/receipt-c1af95cb.json) retains the former contract. E2 for fixture outputs; no player, display or audio-device verdict.

@@ -1,0 +1,577 @@
+{
+ "press": [
+  {
+   "classId": "blade",
+   "damageMs": 0,
+   "hitMarkMs": 0,
+   "contactTickMs": 0,
+   "attackVoiceAskedMs": 0,
+   "attackVoiceHeardMs": 50,
+   "firstHeldFrameMs": null,
+   "clockLostMs": null,
+   "repeatedPictures": 0,
+   "lensPeak": 0.24,
+   "lensFramesAbove005": 4
+  },
+  {
+   "classId": "seamwright",
+   "damageMs": 0,
+   "hitMarkMs": 0,
+   "contactTickMs": 0,
+   "attackVoiceAskedMs": 0,
+   "attackVoiceHeardMs": 50,
+   "firstHeldFrameMs": null,
+   "clockLostMs": null,
+   "repeatedPictures": 0,
+   "lensPeak": 0.27,
+   "lensFramesAbove005": 4
+  },
+  {
+   "classId": "rifleman",
+   "damageMs": 67,
+   "hitMarkMs": 67,
+   "contactTickMs": 67,
+   "attackVoiceAskedMs": 0,
+   "attackVoiceHeardMs": 0,
+   "firstHeldFrameMs": null,
+   "clockLostMs": null,
+   "repeatedPictures": 0,
+   "lensPeak": 0.22,
+   "lensFramesAbove005": 4
+  },
+  {
+   "classId": "surveyor",
+   "damageMs": 67,
+   "hitMarkMs": 67,
+   "contactTickMs": 67,
+   "attackVoiceAskedMs": 0,
+   "attackVoiceHeardMs": 50,
+   "firstHeldFrameMs": null,
+   "clockLostMs": null,
+   "repeatedPictures": 0,
+   "lensPeak": 0.14,
+   "lensFramesAbove005": 3
+  },
+  {
+   "classId": "summoner",
+   "damageMs": 417,
+   "hitMarkMs": 417,
+   "contactTickMs": null,
+   "attackVoiceAskedMs": 0,
+   "attackVoiceHeardMs": 0,
+   "firstHeldFrameMs": null,
+   "clockLostMs": null,
+   "repeatedPictures": 0,
+   "lensPeak": 0.1,
+   "lensFramesAbove005": 2
+  },
+  {
+   "classId": "toxic",
+   "damageMs": 133,
+   "hitMarkMs": 133,
+   "contactTickMs": 133,
+   "attackVoiceAskedMs": 0,
+   "attackVoiceHeardMs": 50,
+   "firstHeldFrameMs": null,
+   "clockLostMs": null,
+   "repeatedPictures": 0,
+   "lensPeak": 0.14,
+   "lensFramesAbove005": 3
+  }
+ ],
+ "skills": [
+  {
+   "classId": "blade",
+   "slot": "m2",
+   "acted": true,
+   "damageMs": 200,
+   "voiceAskedMs": 200,
+   "scoreCueMs": 200,
+   "clockLostMs": null,
+   "lensPeak": 0.3
+  },
+  {
+   "classId": "blade",
+   "slot": "r",
+   "acted": true,
+   "damageMs": 0,
+   "voiceAskedMs": 0,
+   "scoreCueMs": 50,
+   "clockLostMs": null,
+   "lensPeak": 0.8
+  },
+  {
+   "classId": "seamwright",
+   "slot": "m2",
+   "acted": true,
+   "damageMs": 583,
+   "voiceAskedMs": 0,
+   "scoreCueMs": 50,
+   "clockLostMs": null,
+   "lensPeak": 0.2
+  },
+  {
+   "classId": "seamwright",
+   "slot": "r",
+   "acted": true,
+   "damageMs": 200,
+   "voiceAskedMs": 0,
+   "scoreCueMs": 50,
+   "clockLostMs": null,
+   "lensPeak": 0.66
+  },
+  {
+   "classId": "rifleman",
+   "slot": "m2",
+   "acted": true,
+   "damageMs": 0,
+   "voiceAskedMs": 0,
+   "scoreCueMs": 50,
+   "clockLostMs": null,
+   "lensPeak": 0.6
+  },
+  {
+   "classId": "rifleman",
+   "slot": "r",
+   "acted": true,
+   "damageMs": 67,
+   "voiceAskedMs": 0,
+   "scoreCueMs": 50,
+   "clockLostMs": null,
+   "lensPeak": 0.76
+  },
+  {
+   "classId": "surveyor",
+   "slot": "m2",
+   "acted": true,
+   "damageMs": 500,
+   "voiceAskedMs": 500,
+   "scoreCueMs": 500,
+   "clockLostMs": null,
+   "lensPeak": 0.36
+  },
+  {
+   "classId": "surveyor",
+   "slot": "r",
+   "acted": true,
+   "damageMs": null,
+   "voiceAskedMs": 0,
+   "scoreCueMs": 50,
+   "clockLostMs": null,
+   "lensPeak": 0.64
+  },
+  {
+   "classId": "summoner",
+   "slot": "m2",
+   "acted": true,
+   "damageMs": null,
+   "voiceAskedMs": 0,
+   "scoreCueMs": 50,
+   "clockLostMs": null,
+   "lensPeak": 0.21
+  },
+  {
+   "classId": "summoner",
+   "slot": "r",
+   "acted": false,
+   "damageMs": null,
+   "voiceAskedMs": null,
+   "scoreCueMs": null,
+   "clockLostMs": null,
+   "lensPeak": 0
+  },
+  {
+   "classId": "toxic",
+   "slot": "m2",
+   "acted": true,
+   "damageMs": 133,
+   "voiceAskedMs": 0,
+   "scoreCueMs": 400,
+   "clockLostMs": null,
+   "lensPeak": 0.19
+  },
+  {
+   "classId": "toxic",
+   "slot": "r",
+   "acted": true,
+   "damageMs": 133,
+   "voiceAskedMs": 0,
+   "scoreCueMs": 50,
+   "clockLostMs": null,
+   "lensPeak": 0.7
+  }
+ ],
+ "hold": [
+  {
+   "classId": "blade",
+   "hitsPerS": 2.7,
+   "attackVoicesPerS": 2.8,
+   "clockLostMsPerS": null,
+   "worstClockLostMsIn1s": null,
+   "repeatedPicturesPerS": 0,
+   "lensPeak": 0.86,
+   "lensOnPctOfTime": 22
+  },
+  {
+   "classId": "seamwright",
+   "hitsPerS": 2.8,
+   "attackVoicesPerS": 3.3,
+   "clockLostMsPerS": null,
+   "worstClockLostMsIn1s": null,
+   "repeatedPicturesPerS": 0,
+   "lensPeak": 0.27,
+   "lensOnPctOfTime": 18
+  },
+  {
+   "classId": "rifleman",
+   "hitsPerS": 6.9,
+   "attackVoicesPerS": 7.2,
+   "clockLostMsPerS": null,
+   "worstClockLostMsIn1s": null,
+   "repeatedPicturesPerS": 0,
+   "lensPeak": 0.22,
+   "lensOnPctOfTime": 15
+  },
+  {
+   "classId": "surveyor",
+   "hitsPerS": 2.1,
+   "attackVoicesPerS": 2.1,
+   "clockLostMsPerS": null,
+   "worstClockLostMsIn1s": null,
+   "repeatedPicturesPerS": 0,
+   "lensPeak": 0.14,
+   "lensOnPctOfTime": 11
+  },
+  {
+   "classId": "summoner",
+   "hitsPerS": 1.6,
+   "attackVoicesPerS": 3.2,
+   "clockLostMsPerS": null,
+   "worstClockLostMsIn1s": null,
+   "repeatedPicturesPerS": 0,
+   "lensPeak": 0.1,
+   "lensOnPctOfTime": 5
+  },
+  {
+   "classId": "toxic",
+   "hitsPerS": 6.9,
+   "attackVoicesPerS": 3.2,
+   "clockLostMsPerS": null,
+   "worstClockLostMsIn1s": null,
+   "repeatedPicturesPerS": 0,
+   "lensPeak": 0.14,
+   "lensOnPctOfTime": 16
+  }
+ ],
+ "whiff": [
+  {
+   "classId": "blade",
+   "sameLens": true,
+   "sameHold": false,
+   "onlyOnHit": [
+    "dmg",
+    "hit",
+    "sfx:contact",
+    "hitmark"
+   ]
+  },
+  {
+   "classId": "seamwright",
+   "sameLens": true,
+   "sameHold": false,
+   "onlyOnHit": [
+    "dmg",
+    "hit",
+    "sfx:contact",
+    "hitmark"
+   ]
+  },
+  {
+   "classId": "rifleman",
+   "sameLens": true,
+   "sameHold": false,
+   "onlyOnHit": [
+    "dmg",
+    "hit",
+    "sfx:contact",
+    "hitmark"
+   ]
+  },
+  {
+   "classId": "surveyor",
+   "sameLens": true,
+   "sameHold": false,
+   "onlyOnHit": [
+    "dmg",
+    "hit",
+    "sfx:contact",
+    "hitmark"
+   ]
+  },
+  {
+   "classId": "summoner",
+   "sameLens": true,
+   "sameHold": false,
+   "onlyOnHit": [
+    "dmg",
+    "hit",
+    "hitmark"
+   ]
+  },
+  {
+   "classId": "toxic",
+   "sameLens": true,
+   "sameHold": false,
+   "onlyOnHit": [
+    "dmg",
+    "hit",
+    "sfx:contact",
+    "hitmark"
+   ]
+  }
+ ],
+ "buffer": [
+  {
+   "classId": "blade",
+   "slot": "m1",
+   "actedWhenTappedEarlyBy": {
+    "17ms": false,
+    "50ms": false,
+    "100ms": false,
+    "150ms": false
+   }
+  },
+  {
+   "classId": "seamwright",
+   "slot": "m1",
+   "actedWhenTappedEarlyBy": {
+    "17ms": true,
+    "50ms": false,
+    "100ms": false,
+    "150ms": false
+   }
+  },
+  {
+   "classId": "rifleman",
+   "slot": "m1",
+   "actedWhenTappedEarlyBy": {
+    "17ms": true,
+    "50ms": false,
+    "100ms": false,
+    "150ms": false
+   }
+  },
+  {
+   "classId": "surveyor",
+   "slot": "m1",
+   "actedWhenTappedEarlyBy": {
+    "17ms": true,
+    "50ms": false,
+    "100ms": false,
+    "150ms": false
+   }
+  },
+  {
+   "classId": "summoner",
+   "slot": "m1",
+   "actedWhenTappedEarlyBy": {
+    "17ms": true,
+    "50ms": false,
+    "100ms": false,
+    "150ms": false
+   }
+  },
+  {
+   "classId": "toxic",
+   "slot": "m1",
+   "actedWhenTappedEarlyBy": {
+    "17ms": false,
+    "50ms": false,
+    "100ms": false,
+    "150ms": false
+   }
+  }
+ ],
+ "react": [
+  {
+   "classId": "blade",
+   "kind": "walker",
+   "damagePctOfHp": 59,
+   "pushedM": 0.98,
+   "flashMs": 117,
+   "flinchRad": 0.13,
+   "stunMs": 203,
+   "killed": false
+  },
+  {
+   "classId": "blade",
+   "kind": "mite",
+   "damagePctOfHp": 188,
+   "pushedM": 0,
+   "flashMs": null,
+   "flinchRad": 0.15,
+   "stunMs": 220,
+   "killed": true
+  },
+  {
+   "classId": "blade",
+   "kind": "brute",
+   "damagePctOfHp": 10,
+   "pushedM": 0.05,
+   "flashMs": 117,
+   "flinchRad": 0.13,
+   "stunMs": 0,
+   "killed": false
+  },
+  {
+   "classId": "seamwright",
+   "kind": "walker",
+   "damagePctOfHp": 53,
+   "pushedM": 1.54,
+   "flashMs": 117,
+   "flinchRad": 0.13,
+   "stunMs": 203,
+   "killed": false
+  },
+  {
+   "classId": "seamwright",
+   "kind": "mite",
+   "damagePctOfHp": 171,
+   "pushedM": 0,
+   "flashMs": null,
+   "flinchRad": 0.15,
+   "stunMs": 220,
+   "killed": true
+  },
+  {
+   "classId": "seamwright",
+   "kind": "brute",
+   "damagePctOfHp": 9,
+   "pushedM": 0.14,
+   "flashMs": 117,
+   "flinchRad": 0.13,
+   "stunMs": 0,
+   "killed": false
+  },
+  {
+   "classId": "rifleman",
+   "kind": "walker",
+   "damagePctOfHp": 72,
+   "pushedM": 1.93,
+   "flashMs": 267,
+   "flinchRad": 0.15,
+   "stunMs": 220,
+   "killed": false
+  },
+  {
+   "classId": "rifleman",
+   "kind": "mite",
+   "damagePctOfHp": 154,
+   "pushedM": 0.8,
+   "flashMs": null,
+   "flinchRad": 0.15,
+   "stunMs": 220,
+   "killed": true
+  },
+  {
+   "classId": "rifleman",
+   "kind": "brute",
+   "damagePctOfHp": 7,
+   "pushedM": 0.11,
+   "flashMs": 267,
+   "flinchRad": 0.15,
+   "stunMs": 0,
+   "killed": false
+  },
+  {
+   "classId": "surveyor",
+   "kind": "walker",
+   "damagePctOfHp": 56,
+   "pushedM": 0.98,
+   "flashMs": 133,
+   "flinchRad": 0.15,
+   "stunMs": 220,
+   "killed": false
+  },
+  {
+   "classId": "surveyor",
+   "kind": "mite",
+   "damagePctOfHp": 179,
+   "pushedM": 0,
+   "flashMs": null,
+   "flinchRad": 0.15,
+   "stunMs": 220,
+   "killed": true
+  },
+  {
+   "classId": "surveyor",
+   "kind": "brute",
+   "damagePctOfHp": 10,
+   "pushedM": 0.04,
+   "flashMs": 133,
+   "flinchRad": 0.15,
+   "stunMs": 0,
+   "killed": false
+  },
+  {
+   "classId": "summoner",
+   "kind": "walker",
+   "damagePctOfHp": 69,
+   "pushedM": 0.95,
+   "flashMs": 133,
+   "flinchRad": 0.15,
+   "stunMs": 220,
+   "killed": false
+  },
+  {
+   "classId": "summoner",
+   "kind": "mite",
+   "damagePctOfHp": 222,
+   "pushedM": 0,
+   "flashMs": null,
+   "flinchRad": 0.15,
+   "stunMs": 220,
+   "killed": true
+  },
+  {
+   "classId": "summoner",
+   "kind": "brute",
+   "damagePctOfHp": 12,
+   "pushedM": 0.05,
+   "flashMs": 133,
+   "flinchRad": 0.15,
+   "stunMs": 0,
+   "killed": false
+  },
+  {
+   "classId": "toxic",
+   "kind": "walker",
+   "damagePctOfHp": 31,
+   "pushedM": 0.68,
+   "flashMs": 400,
+   "flinchRad": 0.15,
+   "stunMs": 220,
+   "killed": false
+  },
+  {
+   "classId": "toxic",
+   "kind": "mite",
+   "damagePctOfHp": 91,
+   "pushedM": 1.64,
+   "flashMs": 267,
+   "flinchRad": 0.15,
+   "stunMs": 220,
+   "killed": false
+  },
+  {
+   "classId": "toxic",
+   "kind": "brute",
+   "damagePctOfHp": 2,
+   "pushedM": 0.02,
+   "flashMs": 400,
+   "flinchRad": 0.15,
+   "stunMs": 0,
+   "killed": false
+  }
+ ]
+}

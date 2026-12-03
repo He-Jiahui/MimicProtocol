@@ -20,3 +20,5 @@ description: "Score a player or monster impact against contact in Mimic Protocol
 Study trail: juicy-motion t436u; [source decisions](../../../../provenance/SOURCES.md). The #1 implementation lives on its own pinned branch; this catalog does not provide an editor or modify a raid.
 
 When an already-authored sheet seems flat, test its world attachment before redesigning timing. Follow [a removed shell, an airborne intercept and a rotated sentry](cases/switchyard-receipts.md) from the real callback to a packed sprite. The editor is a second witness for its image, not the authority on when it exists.
+
+When replaying the legacy probe, [distinguish a retired clock from a measured zero](cases/retired-clock.md) before interpreting a hit/miss difference.
