@@ -38,6 +38,7 @@ import {
 import { CLASS_TREES, FIELD_PATTERNS, branchGate } from '../sim/skill-data.js';
 import { OPS, ensureOps, acceptContract, abandonContract, sectorEffects, contractTitle, contractTask, rewardParts, heldCount, securedCount, SECTORS } from '../sim/contracts.js';
 import { describeNode } from '../sim/skill-build.js';
+import { counterForCause } from '../sim/bestiary.js';
 
 const screen = () => document.getElementById('screen');
 // Focus on the panels (G7; hud-layout: one control focused on open, and kept across a redraw).
@@ -375,14 +376,15 @@ export function showLift(game, note = '') {
   }).join('');
   const cards = L.cargo.map((it) => {
     const F = pieceFacts(it), on = game.liftSel.includes(it.uid);
-    return `<button type="button" class="near${on ? ' sel' : ''}" data-act="lift" data-uid="${it.uid}" aria-pressed="${on}" style="--rar:${F.col}"><span>${F.name}<small>${F.facts} · ${F.value}</small></span><b class="${on ? 'up' : 'down'}">${t(on ? 'LIFT' : 'lost')}</b></button>`;
+    return `<button type="button" class="near${on ? ' sel' : ''}" data-act="lift" data-uid="${it.uid}" aria-pressed="${on}" style="--rar:${F.col}"><span>${F.name}<small>${F.facts} · ${F.value}</small></span><b class="${on ? 'up' : 'down'}">${t(on ? 'LIFT' : 'Not in bay')}</b></button>`;
   }).join('');
   const go = message('CONFIRM · LIFT {count}', { count: sel.length });
   game.liftDrawing = true;   // a redraw is not the player moving focus away
   replaceScreen(`<div class="debrief" data-ui-mode="Operate"><div class="modalBox" role="dialog" aria-modal="true" aria-labelledby="liftTitle">
     <h1 class="lose" id="liftTitle">${t('DRONE RECOVERY')}</h1>
     <div class="sub">${t(D.name)} · ${t('Bay {w}x{h} · returns up to {credits} Credits', { w: D.w, h: D.h, credits: D.credits })}</div>
-    <p style="line-height:1.5">${t('Choose whole pieces for the bay. Only what fits comes home, still sealed; the rest is lost with the pack. The drone is spent either way.')}</p>
+    ${resultCause(p.lastDebrief?.cause)}
+    <p>${t('Choose whole pieces for the bay. Confirm to recover your selection. The remaining cargo is lost and the drone is spent.')}</p>
     <div class="lift"><div class="packGrid" style="--w:${D.w};--h:${D.h}">${cells}${pieces}</div><div class="liftList">${cards}</div></div>
     ${note ? `<div class="note" style="margin-top:10px">${t(note)}</div>` : ''}
     ${armed ? `<div class="note liftAsk" role="status" style="margin-top:10px">${t(K.liftRoom, { count: room.length })}</div>` : ''}
@@ -588,7 +590,7 @@ export function closeStation(game) {
   if (game.onHubChange) game.onHubChange();
 }
 
-export function showStation(game, id, note = '') {
+export function showStation(game, id, note = '', initialSelection = null) {
   const p = game.profile, S = PANEL[id] || PANEL.liaison, guided = hubTutorialActive(p), next = guided ? hubChecklist(p).find((s) => !s.done) : null;
   if (!PANEL[id]) id = 'liaison';
   const opening = game.hubPanel !== id, find = (selector) => screen().querySelector?.(selector);
@@ -596,7 +598,7 @@ export function showStation(game, id, note = '') {
   // keeps the focused control.
   const fresh = opening || game.hubView !== 'station', keep = fresh ? null : focusKey(focusedHere());
   const scroll = opening ? 0 : find('.stationBox')?.scrollTop || 0;
-  if (opening) { game.hubPage = 0; game.hubSel = null; }
+  if (opening) { game.hubPage = 0; game.hubSel = initialSelection; }
   game.hubPanel = id; game.hubView = 'station';
   // Past the lift's first step, Escape steps back (escape.js liftBack), so BACK carries the Esc hint.
   const liftStepped = id === 'elevator' && !!game.liftTab && game.liftTab !== 'route';
@@ -938,34 +940,47 @@ export function keepInView(game, uid) {
   if (i >= 0) game.hubPage = Math.floor(i / STASH_PAGE);
 }
 
-function suggestGoals(p, d) {
-  const goals = [];
-  const unid = p.stash.filter((i) => i.unid).length;
-  if (unid) goals.push(t('Process {count} sealed piece{plural} at the Containment Lab.', { count: unid, plural: unid > 1 ? 's' : '' }));
-  const w = p.equipped.weapon;
-  if ((w.enh || 0) < 5) goals.push(t('Enhance your weapon to +{level} ({cost} Cash).', { level: (w.enh || 0) + 1, cost: enhanceCost(w.enh || 0) }));
-  if (p.tierUnlocked < 2) goals.push('Extract from a Tier I raid to unlock Tier II.');
-  if (d.zmax < 2) goals.push('Push into an Elevated zone (Z2): loot weight x1.4.');
-  else if (d.zmax < 3) goals.push('Reach a High zone (Z3) and clear a Nest for guaranteed Mimic gear.');
-  // The pinned contract is the next goal while the lair is dark; after that, the Matron herself.
-  const pin = ensureOps(p).active.find((c) => c.pinned);
-  if (!ensureOps(p).lair && pin) goals.unshift(t('{title}: {have}/{need}. {task}', { title: t(contractTitle(pin)), have: pin.have, need: pin.need, task: t(contractTask(pin)) }));
-  else if (!p.stats.bossKills) goals.push('Find the Matron of Hollows in Z3 (magenta diamond on the map).');
-  if (d.seconds < 300) goals.push('Survive five minutes of pressure and bring down a Titan.');
-  goals.push('Reach level 15 in one raid.');
-  // The mainline's beat transition leads: what this deployment taught and what the next one teaches.
-  const ml = mainlineDebrief(p, d);
-  return [...ml, ...goals.slice(0, Math.max(1, 3 - ml.length))];
+// The saved source is a label, never markup. Translate its constituent names where available.
+function resultCause(cause) {
+  if (typeof cause?.source !== 'string' || !cause.source) return '';
+  const label = cause.source.split(/( · | \+ | \(|\))/).map(part => t(part)).join('');
+  return `<p class="resultCause">${label.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')}</p>`;
 }
 
-// Death or curfew: what was kept, what the drone brought home and what was lost (doc 62).
-function ending(d, line) {
-  const out = [line('Worn kit', t('kept')), line('Cargo lost', d.lost, '#e0453f')];
-  if (d.drone && DRONES[d.drone]) {
-    out.push(line(t('{drone} lifted', { drone: t(DRONES[d.drone].name) }), (d.lifted || []).map((i) => itemName(i)).join(', ') || t('nothing'), '#6fe08a'));
-    out.push(line('Credits recovered by the drone', `${d.droneCredits} → +${Math.floor(d.droneCredits * CREDIT_CASH)}¤`, '#6fe08a'));
-  } else out.push(line('No drone assigned', t('{credits} raid Credits lost', { credits: d.credits }), '#e0453f'));
-  return out.join('');
+// Only what settlement actually counted. In particular, the lift already reduced lost by
+// the chosen pieces. Gross carry value includes things that cannot be lifted or sold.
+function resultCargo(d, line) {
+  const rows = [];
+  const cargo = (count, value) => Number.isFinite(value) ? t('{count} · value {value}', { count, value }) : count;
+  if (Number.isFinite(d.lost)) rows.push(line('Cargo lost', cargo(d.lost, d.lostCargoValue)));
+  if (Number.isFinite(d.kept)) rows.push(line('Cargo kept', cargo(d.kept, d.keptCargoValue)));
+  const win = d.outcome === 'extracted';
+  for (const [label, count] of [['Lab Samples', win ? d.samples : d.lostSamples], ['Boss Cores', win ? d.cores : d.lostCores]]) {
+    if (count > 0) rows.push(line(label, `${count} ${t(win ? 'kept' : 'lost')}`));
+  }
+  if (d.expiredMeds > 0) rows.push(line(t('Unused medkits expired'), d.expiredMeds));
+  if (d.spentDrone && DRONES[d.spentDrone]) rows.push(line(t('Drone spent'), t(DRONES[d.spentDrone].name)));
+  if (d.outcome !== 'extracted') rows.push(line('Worn kit', t('kept')));
+  if (d.packStatus && d.packName) rows.push(line(d.packStatus, itemName({ kind: 'pack', name: d.packName })));
+  if (d.abandonedPack) rows.push(line('Starting pack left behind', itemName({ kind: 'pack', name: d.abandonedPack })));
+  if (d.outcome !== 'extracted' && Number.isFinite(d.credits)) {
+    const saved = d.droneCredits || 0;
+    rows.push(line('Credits', t('{credits} raid Credits lost', { credits: d.credits - saved })));
+    if (saved) rows.push(line('Credits recovered by the drone', `${saved} → +${Math.floor(saved * CREDIT_CASH)}¤`));
+  }
+  return `<div class="resultCargo">${rows.join('')}</div>`;
+}
+
+function nextDebriefAction(p) {
+  for (const slot of SLOTS) {
+    const it = p.equipped[slot];
+    if (!it || it.starter || condition(it) > 25) continue;
+    const cost = repairCost(it);
+    if (p.cash >= cost) return { uid: it.uid, label: t('Review repair: {slot} · {cost} Cash', { slot: t(SLOT_LABEL[slot]), cost }) };
+  }
+  // Dummies are available even with an empty bestiary. Naming a particular enemy here
+  // would promise a target that might not be filed (notably in the ward).
+  return { label: `${t('Practice range')} · ${t('FREE')}` };
 }
 
 // A Margin Clerk loan is repaid apart from the raid's own payout, and shown apart from it.
@@ -1005,27 +1020,26 @@ export function showDebrief(game, d) {
   const p = game.profile;
   const opening = !screen().querySelector?.('[data-act="hub"]');
   const win = d.outcome === 'extracted', tut = d.mode === 'tutorial';
-  const title = tut ? 'TRAINING COMPLETE' : win ? 'EXTRACTED' : d.outcome === 'curfew' ? 'CURFEW' : 'KILLED IN ACTION';
+  const title = tut ? 'TRAINING COMPLETE' : win ? 'EXTRACTED' : d.outcome === 'curfew' ? 'CURFEW' : d.cause?.kind === 'abandon' ? 'Raid abandoned' : 'KILLED IN ACTION';
+  const nextAction = !tut && nextDebriefAction(p), counter = !tut && !win && counterForCause(d.cause);
   const line = (a, b, col = '') => `<div class="statline"><span>${t(a)}</span><span style="${col ? `color:${col}` : ''}">${b}</span></div>`;
   let body;
   if (d.mode === 'chapter') {
-    const next = BEATS[chapterStep(p) - 1];
     const completed = BEATS.slice(0, chapterStep(p) - 1).map(b => `<li>${t(b.title)}</li>`).join('');
-    body = `<p>${wardBrief(p)}</p>${completed ? `<ol>${completed}</ol>` : ''}${win ? line('Cargo kept', d.kept) : ending(d, line)}
+    body = `<p>${wardBrief(p)}</p>${completed ? `<ol>${completed}</ol>` : ''}
       ${d.assessed ? line('Evacuation fine', t('{assessed} Cash assessed · {collected} collected', d)) : ''}`;
   } else if (tut) {
     body = `<p style="line-height:1.55;text-align:center">${t('Relay: "Adequate. You carried out 2 Sealed Data Cases and 1 sealed Rare piece. Report to the hub: sell the cases, process the sealed piece, then gear up for Meridian South."')}</p>`;
   } else {
+    const lessons = mainlineDebrief(p, d);
     body = `
       ${line('Survived', t('{minutes}m {seconds}s · exit {time}', { minutes: Math.floor(d.seconds / 60), seconds: Math.floor(d.seconds % 60), time: fmtClock(d.clock) }))}
       ${line('Deepest zone', t(ZONES[d.zmax].label), ZONES[d.zmax].css)}
       ${line('Kills / elites', `${d.kills} / ${d.elites}`)}
       ${d.accessories===undefined?line('Level / run items', `${d.level} / ${d.items??0}`):line('Level / accessories / links',`${d.level} / ${d.accessories} / ${d.unions}`)}
-      ${line('Carried value', `${d.value}`, '#ffc23d')}
-      ${win ? line(`${t('Extraction Bonus')}  V x (0.05 x ${d.zmax} + 0.25 x ${d.nl.toFixed(2)})`, `+${d.bonus}¤`, '#6fe08a') : ending(d, line)}
-      ${d.packName ? line(d.packStatus, itemName({ kind: 'pack', name: d.packName })) : ''}
-      ${d.abandonedPack ? line('Starting pack left behind', itemName({ kind: 'pack', name: d.abandonedPack }), '#e0453f') : ''}
-      ${win ? line('Cargo kept', d.kept) : ''}
+      ${win ? line('Carried value', `${d.value}`, '#ffc23d') : ''}
+      ${win ? line(`${t('Extraction Bonus')}  V x (0.05 x ${d.zmax} + 0.25 x ${d.nl.toFixed(2)})`, `+${d.bonus}¤`, '#6fe08a') : ''}
+      ${!win && d.lifted?.length && DRONES[d.drone] ? line(t('{drone} lifted', { drone: t(DRONES[d.drone].name) }), d.lifted.map(itemName).join(', ')) : ''}
       ${win ? line(t('Raid Credits converted ({pct}%)', { pct: CREDIT_CASH * 100 }), `${d.credits} → +${d.creditCash}¤`, '#6fe08a') : ''}
       ${d.contracts.map((c) => line(t('Contract: {name}', { name: t(c.label) }), t(c.done ? (win ? 'paid' : 'forfeit') : 'not done'), c.done && win ? '#6fe08a' : '#98adb3')).join('')}
       ${win && d.contractPay ? line('Contract payouts', `+${d.contractPay}¤`, '#6fe08a') : ''}
@@ -1036,23 +1050,36 @@ export function showDebrief(game, d) {
       ${d.penalty ? line(`${t('Civilian penalty')} (${d.civKills})`, `-${d.penalty}¤`, '#e0453f') : ''}
       ${win && (d.samples || d.cores) ? line('Lab Samples / Boss Cores', `+${d.samples}⬢  +${d.cores}◆`) : ''}
       ${clerkLines(d, line)}
-      <div style="margin:10px 0 2px" class="statline"><span>${t('Cash change')}</span><span class="big">${netCash(d) >= 0 ? '+' : ''}${netCash(d)}¤</span></div>
+      ${win ? `<div style="margin:10px 0 2px" class="statline"><span>${t('Cash change')}</span><span class="big">${netCash(d) >= 0 ? '+' : ''}${netCash(d)}¤</span></div>` : ''}
       ${(d.wear || []).map((w) => line(t('Wear: {slot}', { slot: t(SLOT_LABEL[w.slot]) }), `${w.from} → ${w.to}${wearNote({ cond: w.to }) ? ` · ${wearNote({ cond: w.to })}` : ''}`, w.to <= 25 ? '#e0453f' : '')).join('')}
       ${line('Gear Rating', `${d.ratingAfter}${p.stash.some((i) => i.kind === 'gear') ? ` · ${t('new gear is waiting in the stash')}` : ''}`)}
       ${d.operatorXp ? line(t('Operator Lv {level}', d.operatorXp), `+${d.operatorXp.gain} XP${d.operatorXp.newSlot ? ` · ${t('Loadout slot unlocked')}` : ''}`) : ''}
       ${classXpLines(d, line)}
-      <h3>${t('NEXT GOALS')}</h3>
-      <ul class="goals">${suggestGoals(p, d).map((g) => `<li>${t(g)}</li>`).join('')}</ul>`;
+      ${lessons.length ? `<h3>${t('NEXT GOALS')}</h3><ul class="goals">${lessons.map(g => `<li>${t(g)}</li>`).join('')}</ul>` : ''}`;
   }
   replaceScreen(`<div class="debrief" data-ui-mode="Persuade"><div class="modalBox">
     <h1 class="${win ? 'win' : 'lose'}">${t(title)}</h1>
     <div class="sub">${tut ? t('TRAINING ANNEX') : `${t('MERIDIAN SOUTH SECTOR')} · ${t('TIER {tier}', { tier: d.tier })} · ${upper(CLASSES[d.classId].name)}`}</div>
+    ${tut ? '' : `${d.cause?.source === title ? '' : resultCause(d.cause)}${counter ? `<p class="resultCounter">${t(counter)}</p>` : ''}${resultCargo(d, line)}`}
     <div class="resultActions"><button class="primary" data-act="hub">${t('RETURN TO HUB')}</button>
-      ${tut ? '' : `<span>${t('Carried value')} <b>${d.value}</b></span><span>${t('Cash change')} <b>${netCash(d) >= 0 ? '+' : ''}${netCash(d)}¤</b></span>`}</div>
+      ${nextAction ? `<button data-act="next">${nextAction.label}</button>` : ''}</div>
     <details class="resultBrief" data-ui-mode="Read"><summary>${t('Field notes')}</summary>${body}</details>
   </div></div>`);
   if (opening) enterPlate(screen().querySelector?.('.modalBox'));
   // Focused, so a keyboard or pad can leave; a held key cannot (main.js ignores repeats).
   focusFirst('[data-act="hub"]');
-  screen().onclick = (e) => { if (e.target.closest('[data-act="hub"]')) game.openHub(); };
+  screen().onclick = (e) => {
+    const act = e.target.closest('[data-act]')?.dataset.act;
+    if (act === 'hub') game.openHub();
+    if (act !== 'next' || !nextAction) return;
+    game.openHub();
+    if (nextAction.uid) {
+      showStation(game, 'armory', '', nextAction.uid);
+      focusFirst('[data-act="repair"]');
+    } else {
+      showStation(game, 'barracks');
+      focusFirst('[data-act="range"]');
+      game.configureRange();
+    }
+  };
 }

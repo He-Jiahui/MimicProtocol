@@ -1,0 +1,61 @@
+{
+  "engine": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+  "viewport": [
+    1280,
+    720
+  ],
+  "mode": "chapter",
+  "kind": "hit",
+  "cargo": {
+    "lost": 1,
+    "kept": 1
+  },
+  "lift": {
+    "text": "DRONE RECOVERY\nCourier Drone · Bay 2x2 · returns up to 150 Credits\n\nBloat · Spit pool\n\nChoose whole pieces for the bay. Confirm to recover your selection. The remaining cargo is lost and the drone is spent.\n\nPower Cell\n1x1 cells · 1 kg · 250\nNot in bay\nPower Cell\n1x1 cells · 1 kg · 250\nNot in bay\nCONFIRM · LIFT 0",
+    "focus": "lift",
+    "closedNotes": true,
+    "box": [
+      304,
+      186,
+      672,
+      349
+    ],
+    "horizontalOverflow": 0,
+    "verticalOverflow": 0
+  },
+  "armed": true,
+  "final": {
+    "text": "KILLED IN ACTION\nMERIDIAN SOUTH SECTOR · TIER 1 · RIFLEMAN\n\nBloat · Spit pool\n\nLeave the pool at the impact point.\n\nCargo lost\n1 · value 250\nCargo kept\n1 · value 250\nLab Samples\n1 lost\nBoss Cores\n1 lost\nUnused medkits expired\n2\nDrone spent\nCourier Drone\nWorn kit\nkept\nPack lost\nIssue Field Pack\nCredits\n400 raid Credits lost\nCredits recovered by the drone\n150 → +75¤\nRETURN TO HUB\nPractice range · FREE\nField notes",
+    "focus": "hub",
+    "closedNotes": true,
+    "box": [
+      304,
+      166,
+      672,
+      388
+    ],
+    "horizontalOverflow": 0,
+    "verticalOverflow": 0
+  },
+  "range": {
+    "from": "hub",
+    "opened": true,
+    "remainingCash": 75,
+    "heading": "Practice range"
+  },
+  "abandon": {
+    "mode": "raid",
+    "first": {
+      "armed": "Press again to confirm: Abandon raid",
+      "over": false
+    },
+    "cause": "Raid abandoned",
+    "previous": "Survived scratch",
+    "view": "RAID ABANDONED\nMERIDIAN SOUTH SECTOR · TIER 1 · RIFLEMAN\n\nTo bring cargo home, board an open exit instead of abandoning the raid.\n\nCargo lost\n0 · value 0\nCargo kept\n0 · value 0\nUnused medkits expired\n2\nWorn kit\nkept\nPack lost\nIssue Field Pack\nCredits\n0 raid Credits lost\nRETURN TO HUB\nPractice range · FREE\nField notes",
+    "focus": "hub",
+    "afterHub": {
+      "state": "hub",
+      "staleResult": false
+    }
+  }
+}

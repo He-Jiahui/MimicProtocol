@@ -386,7 +386,7 @@ export function damageCar(raid, car, amount, { driverProtected = !!raid.driving,
     if (Math.hypot(s.x - x, s.z - z) > BLAST_RADIUS || !raid.sameLevel(car, s, 2.5)) continue;
     if (s.post) raid.damagePost(s, damage); else raid.removeSummon(s); // temporary summons have no HP
   }
-  if (!driverProtected && Math.hypot(p.x - x, p.z - z) <= BLAST_RADIUS + p.r * 0.5 && raid.sameLevel(car, p, 2.5)) raid.damagePlayer(p.maxHp * OPERATOR_BLAST_SHARE, x, z, { area: true, source: cause });
+  if (!driverProtected && Math.hypot(p.x - x, p.z - z) <= BLAST_RADIUS + p.r * 0.5 && raid.sameLevel(car, p, 2.5)) raid.damagePlayer(p.maxHp * OPERATOR_BLAST_SHARE, x, z, { area: true, source: cause, vehicleBlast: true });
   for (const other of raid.cars) if (other.hp && Math.hypot(other.x - x, other.z - z) <= BLAST_RADIUS) damageCar(raid, other, damage, { driverProtected, playerSource: playerSource && blast, trigger });
 }
 

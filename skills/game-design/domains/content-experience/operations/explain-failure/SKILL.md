@@ -19,3 +19,5 @@ description: "Show cause, counter, loss and next action after failure, and truth
 8. Match tone to importance. A failed drill is one line; a lost run is a card; a lost chapter attempt names the kept facts.
 
 **Checks:** CX-14, CX-15. Kill the operator once per enemy kind and once per environment source; cause coverage must be 100%.
+
+**P5 practice:** Keep the terminal cause separate from recent injuries. For a recovery picker, carry that cause across reload and read the final cargo disposition only after confirmation. [Worked cases](cases/settled-endings.md).

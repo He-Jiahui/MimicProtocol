@@ -13,6 +13,8 @@
 `Lost: 7 items, pack · Kept: worn kit, 1 contract paid`
 `DEPLOY AGAIN` `REPAIR 25%` `RANGE: BLOAT` `HUB`
 
+**P5 correction:** the Bloat counter above was a proposal. Its relocation claim does not hold on the implementation base; see the [attack-specific counter and recovery tests](settled-endings.md).
+
 **Rules:** `RETURN TO HUB` keeps first focus and fresh-press safety; Deploy Again opens the Lift summary with the same loadout and never auto-spends; unknown source prints the source label only; when a drone lift is pending, `showLift` opens before the debrief, so print the cause line at the top of the lift sheet too; curfew and falls have their own sentences.
 **Checks:** one lethal hit per `monsterKinds` entry, plus venom drain, fall, car, drone, curfew and abandon: cause non-empty and correct; `result` stays serialisable; card fits the existing debrief sheet without scrolling at 1280×720; 100% of losses visible with the disclosure closed.
 

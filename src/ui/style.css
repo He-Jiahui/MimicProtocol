@@ -1869,3 +1869,8 @@ body:has(#hud:not(.hidden)):not(:has(.modal:not(.hidden), dialog[open])) #fps[da
     grid-template-columns: minmax(0, 40%) minmax(0, 1fr) var(--field-target) var(--radar-span);
   }
 }
+
+/* The recovery receipt lives on the existing sheet, above its closed field notes. */
+.resultCause { margin: .4em 0; font-weight: 700; overflow-wrap: anywhere; }
+.resultCounter { margin: .3em 0 .75em; }
+.resultCargo { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: .15em 1em; margin: .65em 0 1em; }

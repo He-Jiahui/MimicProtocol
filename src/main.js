@@ -207,7 +207,8 @@ const game = {
     if (how === 'leaveRange') { this.leaveRange(); return; }
     // The Annex and the prologue go back to the title; the prologue's checkpoint stays saved (DESIGN 2.6).
     if (how === 'toTitle') { this.toTitle(); return; }
-    this.raid.finish(this.raid.chapter ? 'extracted' : 'dead');
+    if (this.raid.chapter) this.raid.finish('extracted');
+    else this.raid.finish('dead', 'abandon');
     this.paused = false;
   },
   // The pause sheet is composed per mode (ui/hud-modes.js pause): Resume first, then the mode's

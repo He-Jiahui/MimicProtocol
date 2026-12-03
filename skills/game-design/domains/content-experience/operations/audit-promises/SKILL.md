@@ -18,3 +18,5 @@ description: "Find sentences with no live consumer, then repair, derive or remov
 7. Record what you removed, so that nobody re-adds it from an old document.
 
 **Checks:** CX-18, CX-19. Exit condition: zero orphan, stale or silent rows in the changed surface; others are listed with an owner.
+
+**P5 practice:** Repeat the audit across the boundary where a figure changes owners: selection is provisional; the confirmed receipt is final. Test paid advice at its price and one unit below. [Worked cases](cases/receipt-readers.md).

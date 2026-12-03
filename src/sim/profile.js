@@ -5,7 +5,7 @@ import { knownMonsters } from './bestiary.js';
 import { ensureOps, commitOrders } from './contracts.js';
 import { Rng } from '../core/rng.js';
 import { SLOTS, GEAR_AFFIX_IDS, enhanceCost, REROLL_CASH, REROLL_SAMPLES, PROCESS_SAMPLES, gearRating, CLASS_IDS, PACKS, packAllowed, tierNumeral, DRONES, CREDIT_CASH, WEAR } from './data.js';
-import { starterItem, packItem, droneItem, rollAffix, gearValue, gearStats, worth, publicView, sealedBid, condition, repairCost } from './loot.js';
+import { starterItem, packItem, droneItem, rollAffix, gearValue, gearStats, worth, cargoWorth, publicView, sealedBid, condition, repairCost } from './loot.js';
 import { ITEM_KINDS, medItem, itemQty, stashAdd, medCounts, emptyBags } from './items.js';
 import { MEDS, ISSUED_MEDS, pocketCapacity } from './meds.js';
 import { packAll } from './pack.js';
@@ -485,7 +485,12 @@ export function resolveLift(p, uids = null) {
   if (!packAll(D.w, D.h, pick)) return { ok: false, why: 'Those pieces do not fit the bay' };
   p.stash.push(...pick);
   p.pendingLift = null;
-  if (p.lastDebrief) Object.assign(p.lastDebrief, { lifted: pick.map(publicView), kept: pick.length, lost: L.cargo.length - pick.length });
+  if (p.lastDebrief) {
+    // The frozen cargo is authoritative even for an older pending lift without receipt fields.
+    const keptValue = cargoWorth(pick);
+    Object.assign(p.lastDebrief, { lifted: pick.map(publicView), kept: pick.length, lost: L.cargo.length - pick.length,
+      keptCargoValue: keptValue, lostCargoValue: cargoWorth(L.cargo) - keptValue, spentDrone: L.drone });
+  }
   const last = p.history?.at(-1);
   if (last && (!p.lastDebrief?.deployId || last.deployId === p.lastDebrief.deployId)) Object.assign(last, { lifted: pick.length, lost: L.cargo.length - pick.length });
   return { ok: true, lifted: pick };
@@ -768,7 +773,7 @@ export function applyRaidResult(p, res, { choose = false } = {}) {
   // Class experience is banked on every ending: dying keeps it.
   const classXp = chapter ? null : gainClassXp(p.classes, res);
   // Unspent raid Credits convert to Cash once, on extraction (the raid computed the share).
-  let cashGain = (res.creditCash || 0) + (res.bossCash || 0), droneCredits = 0;
+  let cashGain = (res.creditCash || 0) + (res.bossCash || 0), droneCredits = 0, spentDrone = null;
   if (res.outcome === 'extracted') {
     if (!chapter) p.stats.extractions++;
     p.tutorial.done = true;
@@ -790,6 +795,7 @@ export function applyRaidResult(p, res, { choose = false } = {}) {
     // and is spent even if it lifts nothing; it returns Credits up to its allowance (doc 62).
     if (res.drone && DRONES[res.drone] && deployedDrone(p) === res.drone) {
       spendDrone(p);
+      spentDrone = res.drone;
       droneCredits = Math.min(res.credits || 0, DRONES[res.drone].credits);
       cashGain += Math.floor(droneCredits * CREDIT_CASH);
       if (res.cargo.length) p.pendingLift = { drone: res.drone, cargo: res.cargo };
@@ -810,7 +816,7 @@ export function applyRaidResult(p, res, { choose = false } = {}) {
   const owedCleared = payOwed(p);
   const loan = res.deployId ? settleLoans(p, res.deployId, res.outcome === 'extracted' ? 'extracted' : 'death') : null;
   markSettled(p, res.deployId);
-  p.lastDebrief = { ...res, ...(chapter ? { assessed, collected } : {}), operatorXp, packStatus, inv: undefined, cargo: undefined, kept: res.inv.length, lifted: [], droneCredits, cashGain, owedCleared, loan, wear, classXp, ops, ratingBefore: before, ratingAfter: totalRating(p) };
+  p.lastDebrief = { ...res, ...(chapter ? { assessed, collected } : {}), operatorXp, packStatus, inv: undefined, cargo: undefined, kept: res.inv.length, lifted: [], droneCredits, spentDrone, cashGain, owedCleared, loan, wear, classXp, ops, ratingBefore: before, ratingAfter: totalRating(p) };
   const last = p.history.at(-1);
   if (res.deployId && last?.deployId === res.deployId && last.outcome === 'unreported') {
     Object.assign(last, historyEntry(last.n, { ...p.lastDebrief, at: last.at, route: last.route }));

@@ -16,7 +16,7 @@ import {
   ENEMY_HP, ENEMY_DMG, ELITE_HP, ELITE_DMG, PACK_CHANCE, BROKER_SHARE, CREDIT_CASH, CARRY_FREE_KG, CHEST, LOW_TOP,
   LATENTS, DRONE_FIND, packAllowed, packCells,
 } from './data.js';
-import { gearStats, rollGear, floorGrade, rollSellable, worth, publicView, issuePack, packItem, droneCase } from './loot.js';
+import { gearStats, rollGear, floorGrade, rollSellable, worth, cargoWorth, publicView, issuePack, packItem, droneCase } from './loot.js';
 import { footprint, weight, occupancy, mark, fitsAt, findSpot, denseLayout, planFit, loadKg, speedMul } from './pack.js';
 import { tickBlade, tickFray } from './blade.js';
 import { tickDouble, updateTrapFields } from './field-skills.js';
@@ -64,6 +64,7 @@ import { rollCollision, resolveTrunkStep } from './prologue-squad.js';
 import { updateInteraction, dropWait, scriptOffer } from './interact.js';
 import { speakerLine } from './speaker-line.js';
 
+const monsterKind = id => ENEMIES[id] && !ENEMIES[id].structure ? id : null;
 const hasDestination = (entry) => !!(entry.at || entry.pocket);
 const FIELD = 160;                       // flow field window, cells (1 m)
 export { ELITE_CLIMB };
@@ -103,6 +104,7 @@ export class Raid {
     // The deployment this raid belongs to, and the hub account a Clerk's loan is written to
     // ({ cash(), owed(), drawn(id), commit(record) }); both null outside a hub deployment.
     this.deployId = deployId; this.lender = lender;
+    this.recentLosses = [];  // Last three actual HP losses, independent of the optional meter.
     this.hits = 0;            // damage taken so far, counted: a hit closes the Clerk's counter
     // Sector Intel as committed at the hub (doc 21): fixed for this raid. No profile, no Intel.
     this.sectors = sectors || {};
@@ -671,6 +673,8 @@ export class Raid {
     // The sim merges all stacks into one drain. Retain the parents of its active stacks.
     if (!p.vDrain) p.venomParents = new Set();
     if (p.vDrain < 5) {
+      const monster = monsterKind(origin.src?.kind);
+      p.venomMonster = !p.vDrain || p.venomMonster === monster ? monster : null;
       (p.venomParents ??= new Set()).add(this.hitSource(origin) || 'Venom');
       p.drainSource = `${[...p.venomParents].sort().join(' + ')} · Venom drain`;
     }
@@ -686,9 +690,9 @@ export class Raid {
     if (p.invuln) return;
     if (this.noLethal) amount = Math.min(amount, Math.max(0, p.hp - 1));
     this.hits++;
-    this.meter?.record(this.time, 'taken', source, Math.min(p.hp, amount));
+    const loss = this.recordHealthLoss(amount, 'venom', source || 'Venom drain', { attack: 'Venom drain', monster: p.venomMonster ?? null });
     p.hp -= amount;
-    if (p.hp <= 0) { p.hp = 0; this.finish('dead'); }
+    if (p.hp <= 0) { p.hp = 0; this.finish('dead', loss); }
   }
   healingFactor() { return hasCurse(this, 'brittle') ? 0.6 : 1; }
   heal(n, source) {
@@ -831,16 +835,16 @@ export class Raid {
       * (p.braceUntil > this.time ? 1 - FALL_KIT.braceCut : 1) * (p.air?.reeled ? 1 - FALL_KIT.reelCut : 1);
     this.emit({ t: 'fall', m, base, share, x: p.x, z: p.z });
     if (share >= 1 && !this.noLethal) {
-      this.meter?.record(this.time, 'taken', 'Fall', p.hp);
+      const loss = this.recordHealthLoss(p.hp, 'fall', 'Fall', { meters: m });
       p.hp = 0;
       this.emit({ t: 'hurt', amount: p.maxHp, angle: 0, heavy: true });
       this.toast(message('A {m} m fall: nobody walks away from that', { m: Math.round(m) }), '#ff5a5a', 'warning');
-      this.finish('dead');
+      this.finish('dead', loss);
       return;
     }
     let amount = p.maxHp * share;
     if (this.noLethal) amount = Math.min(amount, Math.max(0, p.hp - 1));
-    this.meter?.record(this.time, 'taken', 'Fall', Math.min(p.hp, amount));
+    const loss = this.recordHealthLoss(amount, 'fall', 'Fall', { meters: m });
     p.hp -= amount;
     this.taken += amount;
     p.hurtT = 0.25;
@@ -848,7 +852,7 @@ export class Raid {
     this.emit({ t: 'shake', amount: share > 0.2 ? 0.6 : 0.35 });
     if (share < base) this.toast(message('Softened landing from {m} m: lost {pct}% max health (normally {base}%)', { m: Math.round(m), pct: Math.round(share * 100), base: Math.round(base * 100) }), '#9fe8ff', 'complete');
     else this.toast(message('Hard landing from {m} m: {pct}% health', { m: Math.round(m), pct: Math.round(share * 100) }), '#ffb86a', 'warning');
-    if (p.hp <= 0) { p.hp = 0; this.finish('dead'); }
+    if (p.hp <= 0) { p.hp = 0; this.finish('dead', loss); }
   }
   hostileCount() { let n = 0; for (const e of this.enemies) if (this.isHostile(e)) n++; return n; }
 
@@ -1139,6 +1143,19 @@ export class Raid {
     return this.driving ? hullDistance(this.driving, x, z) : dist(x, z, p.x, p.z) - p.r * radiusShare;
   }
 
+  // Call after absorption and nonlethal limits. Store primitives only: attackers and casts
+  // can disappear before the drone or debrief opens. An absent warning witness stays unknown.
+  recordHealthLoss(amount, kind, source, details = {}, hpBefore = this.player.hp) {
+    const lost = Math.min(hpBefore, amount);
+    if (!(lost > 0)) return null;
+    this.meter?.record(this.time, 'taken', source, lost);
+    const loss = { kind, source: source || 'Unknown', monster: null, attack: null, telegraphed: null,
+      ...details, amount: lost, hpBefore, t: this.time };
+    if (this.recentLosses.length === 3) this.recentLosses.shift();
+    this.recentLosses.push(loss);
+    return loss;
+  }
+
   hitSource({ src, source }) {
     return src ? `${ENEMIES[src.kind]?.name || src.kind} · ${source || 'Strike'}` : source;
   }
@@ -1177,13 +1194,15 @@ export class Raid {
     }
     if (p.barrier > 0) { const ab = Math.min(p.barrier, amount); p.barrier -= ab; amount -= ab; }
     if (this.noLethal) amount = Math.min(amount, Math.max(0, p.hp - 1));
-    this.meter?.record(this.time, 'taken', this.hitSource(o), Math.min(p.hp, amount));
+    const loss = this.recordHealthLoss(amount, o.vehicleBlast ? 'vehicle' : 'hit', this.hitSource(o), {
+      monster: monsterKind(o.src?.kind), attack: o.source || (o.src ? 'Strike' : null), telegraphed: o.telegraphed ?? null,
+    });
     p.hp -= amount;
     this.taken += amount;
     p.hurtT = 0.25;
     this.emit({ t: 'hurt', amount, angle: Math.atan2(sz - p.z, sx - p.x), heavy: amount >= p.maxHp * 0.15 });
     this.sfx('hurt');
-    if (p.hp <= 0) { p.hp = 0; this.finish('dead'); }
+    if (p.hp <= 0) { p.hp = 0; this.finish('dead', loss); }
     else if(direct)accessories.survived(this,hardlight>0 && p.barrier===0);
     return true;
   }
@@ -1202,7 +1221,7 @@ export class Raid {
       // A blast on one level does not reach a terrace above it or a quay below.
       if (inside && this.world.hasHeight) inside = Math.abs(this.world.floorAt(x, z) - this.bodyY(p)) <= 2;
       this.hitPosts(x,z,r,dmg,gun => !o.half || Math.abs(angleDiff(o.angle,Math.atan2(gun.z-z,gun.x-x))) <= o.half);
-      if (inside) { const hit = this.damagePlayer(dmg, x, z, {...o,hitKind:'blast'}); if (hit && o.onHit) o.onHit(o); }
+      if (inside) { const hit = this.damagePlayer(dmg, x, z, {...o, hitKind:'blast', telegraphed:delay > 0}); if (hit && o.onHit) o.onHit(o); }
       if (o.pool) this.addArea({ kind: 'pool', x, z, r: r * 0.8, life: o.pool, encounter: o.encounter, col: [0.5, 1, 0.2], owner: 'enemy', src: o.src, source: o.source ? `${o.source} pool` : 'Pool', dps: dmg * 0.25, venom: !!o.venom });
       if (o.after) o.after();
     };
@@ -3104,7 +3123,7 @@ export class Raid {
         it.st.used = true;
         const before = p.hp;
         p.hp = Math.max(1, p.hp * 0.75);
-        this.meter?.record(this.time, 'taken', 'Blood Shrine', before - p.hp);
+        this.recordHealthLoss(before - p.hp, 'shrine', 'Blood Shrine', {}, before);
         this.emit({ t: 'hurt', amount: 5, angle: 0 });
         this.draft('Signal Shrine',3,1,this.quality(it.poi.zone));
         this.spawnWave(3, { near: it.poi, rmin: 10, rmax: 18 });
@@ -3274,7 +3293,7 @@ export class Raid {
   }
 
   // ---- end of raid ----
-  finish(outcome) {
+  finish(outcome, ending = null) {
     if (this.over) return;
     this.choice=null;this.rewards.length=0;this.acc.deferred={};
     if (this.mode === 'range') { this.over = true; this.player.dead = true; return; }
@@ -3294,7 +3313,19 @@ export class Raid {
     // freezes the cargo for an assigned drone and loses the pack (doc 62).
     // Contract work is counted here and Command's pieces are taken out of what goes home (doc 21).
     const done = ordersResult(this, p.inv.filter((i) => i.kind !== 'med' && i.kind !== 'resource').map(({ at, ...it }) => it), extracted), cargo = done.cargo;
+    // Only a lethal writer supplies a loss. A debug/legacy forced ending must not blame
+    // an earlier hit the operator survived, and abandonment must not change settlement.
+    const endKind = extracted ? 'extracted' : outcome === 'curfew' ? 'curfew' : ending === 'abandon' ? 'abandon' : 'unknown';
+    const endLabel = { extracted: 'Extraction', curfew: 'Curfew', abandon: 'Raid abandoned', unknown: 'Unknown cause' };
+    const cause = outcome === 'dead' && ending && typeof ending === 'object' ? { ...ending } :
+      { kind: endKind, source: endLabel[endKind], monster: null, attack: null };
+    const eligibleValue = cargoWorth(cargo);
     this.result = {
+      // These counters describe this load only. The lift may split the frozen cargo later.
+      lostCargoValue: extracted ? 0 : eligibleValue, keptCargoValue: extracted ? eligibleValue : 0,
+      lostSamples: extracted ? 0 : this.samples, lostCores: extracted ? 0 : this.cores,
+      expiredMeds: [...p.pockets, ...p.inv].filter(it => it?.kind === 'med').length,
+      cause, recentLosses: this.recentLosses.map(loss => ({ ...loss })),
       mode: this.mode, outcome, tier: this.tier, classId: p.classId,
       value, bonus, contractPay, bossCash: this.bossCash,
       credits: p.credits, creditCash: extracted ? Math.floor(p.credits * CREDIT_CASH) : 0, drone: this.drone, taken: Math.round(this.taken),

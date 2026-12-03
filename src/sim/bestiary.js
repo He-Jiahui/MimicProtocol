@@ -33,6 +33,51 @@ export function guideFor(known, id) {
   return known.includes(id) && monsterKinds.includes(id) ? guides[id] : null;
 }
 
+// The fatal move selects the counter. A Husk's Heelprint punishes the movement
+// that would avoid its slash; an elite trail can come from many different bodies.
+// Reading a receipt does not unlock a journal entry or a practice target.
+export function counterForCause(cause) {
+  switch (cause?.kind) {
+    case 'venom': return message('Avoid fresh venom while the drain wears off.');
+    case 'fall': return message('Take the stairs instead of dropping from the ledge.');
+    case 'vehicle': return message('Keep clear of a damaged vehicle when fighting on foot.');
+    case 'curfew': return message('Leave time to reach and board an open exit before curfew.');
+    case 'abandon': return message('To bring cargo home, board an open exit instead of abandoning the raid.');
+    case 'hit': break;
+    default: return null;
+  }
+  const { attack, monster } = cause;
+  switch (attack) {
+    case 'Heelprint': return message('Stay on the stamped spot until the mark expires.');
+    case 'Ambush': case 'Lurker slash': return message('Back out of reach before the swing lands.');
+    case 'Slash': return ['walker', 'slabback', 'buffer'].includes(monster) ? guides[monster] : null;
+    case 'Pounce': return monster === 'skitter' ? guides.skitter : guides.mite;
+    case 'Spit': return message('Move across the shot as the Bloat spits.');
+    case 'Blazing trail': return message('Move off the burning trail.');
+    case 'Voltaic orb': return message('Put a wall between you and the approaching orb.');
+    case 'Slam': case 'Swipe': return message('Step outside the swing arc before the blow lands.');
+    case 'Rush': case 'Charge': return message('Step sideways out of the charge lane.');
+    case 'Beam': return guides.mote;
+    case 'Cinder shell': return guides.lobber;
+    case 'Shockwave': return guides.titan;
+    case 'Suicide burst': return guides.hollow;
+    case 'Dive': return guides.shrike;
+    case 'Chain arc': return guides.coilwick;
+    case 'Rime shot': return guides.rimepump;
+    case 'Dropped sac': return guides.bellows;
+    case 'Drag field': return guides.spindle;
+    case 'Chain roar': return message('Move across the line of advancing slams.');
+    case 'Downdraft': case 'Spore rain': case 'Swing landing': case 'Spit fan':
+    case 'Falling sac': case 'Cyst burst': case 'Sac burst': case 'Blazing death burst':
+    case 'Falling debris': case 'Training strike': case 'Counterfire':
+      return message('Step outside the marked ring before impact.');
+    case 'Spit pool': case 'Spit fan pool': case 'Spore rain pool': case 'Falling sac pool':
+    case 'Sac burst pool': case 'Pool':
+      return message('Leave the pool at the impact point.');
+    default: return null;
+  }
+}
+
 // Arm only a real outing, with a snapshot of IDs. Replays and simulations have
 // neither a tracker nor a profile reference. Sighting events use the usual frame drain.
 export function watchEncounters(raid, profile, replay) {

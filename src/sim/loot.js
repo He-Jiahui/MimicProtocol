@@ -123,6 +123,7 @@ export function expectedValue(rarity, ilvl) {
 export const sealedBid = (it) => Math.round(SEALED_BID * expectedValue(it.rarity, it.ilvl));
 // What a piece counts for in carry value, toasts and sorting: never the hidden roll.
 export const worth = (it) => (it.kind === 'gear' && it.unid ? sealedBid(it) : it.value || 0);
+export const cargoWorth = (cargo) => cargo.reduce((total, item) => total + worth(item), 0);
 // The only facts a sealed piece discloses (doc 63): quality, Item Power, footprint, weight.
 export function sealedView(it) {
   return { uid: it.uid, kind: 'gear', unid: true, rarity: it.rarity, ilvl: it.ilvl, w: SEALED.w, h: SEALED.h, kg: SEALED.kg, bid: sealedBid(it) };
