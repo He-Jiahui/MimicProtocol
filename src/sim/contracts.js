@@ -269,9 +269,12 @@ function scanMarkInRange(raid, m) {
   return (m.kind === 'survey' || m.kind === 'stack') && !m.done && present(raid.world, m) &&
     dist(m.x, m.z, raid.player.x, raid.player.z) <= OPS.SURVEY_R;
 }
-export function scanMarkHint(raid) {
+export function nearbyScanMark(raid) {
   if (raid.prompt) return null;
-  const mark = raid.ops?.marks.find(m => scanMarkInRange(raid, m));
+  return raid.ops?.marks.find(m => scanMarkInRange(raid, m)) || null;
+}
+export function scanMarkHint(raid) {
+  const mark = nearbyScanMark(raid);
   return mark ? scanHints[mark.kind] : null;
 }
 export function ordersOnScan(raid) {

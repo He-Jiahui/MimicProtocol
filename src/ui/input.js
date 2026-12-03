@@ -28,6 +28,7 @@ export class Input {
     addEventListener('keydown', (e) => {
       // The pad's menu steps reach focused controls as synthetic keys; they are not gameplay.
       if (e.isTrusted === false) return;
+      document.documentElement.classList.toggle('padNav', false);
       // Only the surface on top may forward shortcuts. A map still painted beneath Pause
       // must neither intercept P nor send its route keys to the raid.
       const owner = topSurface();
@@ -51,6 +52,7 @@ export class Input {
     document.addEventListener('visibilitychange', () => { if (document.hidden) interrupt(); });
     addEventListener('pointermove', (e) => {
       if (e.pointerType !== 'mouse') return;
+      document.documentElement.classList.toggle('padNav', false);
       this.setTouchMode(false);
       this.stickLook = false;
       this.mouse.x = e.clientX; this.mouse.y = e.clientY;

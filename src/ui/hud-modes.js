@@ -89,7 +89,7 @@ export const HUD_MODES = {
   // zone chip, threat, credits, deploy strip and range widgets. The bag opens, for the quest items.
   prologue: {
     id: 'prologue', family: 'training', decision: 'Follow the one scripted step; nothing else invites.',
-    objective: 'prologue', show: [...RAID_CORE, 'lessonCard', 'relay'],
+    objective: 'prologue', show: [...RAID_CORE, 'lessonCard', 'relay', 'scanMarkHint'],
     emphasis: ['lessonCard', 'relay'], minimap: 'none',
     relay: { teach: true }, toasts: { quietPickups: true },
     pause: { brief: 'prologue', radio: 'open', range: false, quit: 'Leave prologue', notes: ['Leaving returns to the title. The prologue resumes from your last checkpoint.'] },

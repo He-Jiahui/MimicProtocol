@@ -5,3 +5,5 @@ An operator looking past the HUD has a different task from one fitting an item i
 The scarce resource is simultaneous demand on sight and input, not the number of DOM nodes. Describe event × channel × importance. During survival, losing health changes a spatially stable bar; entering a pickup radius introduces a temporary action; reading yesterday's radio requires opening a record. A paragraph in a permanent corner still costs attention. A screenwide invisible focusable wrapper still costs input. Test both.
 
 Use the [rules](../rules/contract.md) before modifying appearance. The [operation index](../../../TREE.md) routes specific defects to examples.
+
+A nearby operation has a different reference point from a health gauge. A player can choose to glance at a fixed health gauge; on first encountering a station, they do not yet know there is a binding to look up. Put its name and control together where the decision occurs. Preserve one stable place for that instruction across input devices, and clear it when another owner takes input. [Compare hub Talk, conditional Scan and cinematic Hold](../operations/field/cases/operation-at-hand.md).

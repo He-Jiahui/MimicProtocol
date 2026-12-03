@@ -141,13 +141,12 @@ select { border-radius: 0; }
 .bannerRule { height: 1px; margin: 8px auto; width: 56%; background: linear-gradient(90deg, currentColor 0 18px, #ffffff38 18px calc(100% - 18px), currentColor calc(100% - 18px)); color: var(--edge-hi); }
 #bannerTitle { font-family: var(--sans); font-size: 30px; letter-spacing: 0.32em; font-weight: 800; text-transform: uppercase; text-shadow: 0 2px 0 #000; }
 #bannerSub { font-size: 14px; color: var(--text); margin-top: 4px; letter-spacing: 0.08em; }
-:is(#prompt, #scanMarkHint) { position: absolute; left: 50%; top: 60%; transform: translateX(-50%); padding: 7px 14px; width: max-content; max-width: min(calc(92vw / var(--ui-scale)), 680px); white-space: normal; background: var(--panel); border: 1px solid var(--edge); border-left: 3px solid var(--acc); }
+:is(#prompt, #scanMarkHint) { position: absolute; border: 1px solid var(--edge); border-left: 3px solid var(--acc); }
 #scanMarkHint:empty { display: none; }
 #prompt { border-left-color: var(--pickup-colour, var(--acc)); }
-#prompt.instant #promptBar { display: none; }
-#prompt.bad { opacity: 0.6; }
+#prompt:not(.armed,.waiting,.reverse) #promptBar { display: none; }
 .key { display: inline-block; min-width: 22px; padding: 1px 6px; margin-right: 9px; border: 1px solid var(--edge-hi); color: var(--edge-hi); font-family: var(--mono); font-weight: 600; font-size: 12px; text-align: center; background: #0c161b; }
-#promptBar { height: 3px; background: rgba(0, 0, 0, 0.6); margin-top: 6px; }
+#promptBar { position: absolute; inset: auto 0 0; height: 3px; background: rgba(0, 0, 0, 0.6); }
 #promptFill { display: block; height: 100%; width: 0; background: var(--acc); }
 /* E is pressed once (interact.js): an armed confirmation drains its window, a wait out of reach runs back. */
 #prompt.armed { border-left-color: #ffd76a; }
@@ -276,8 +275,6 @@ select { border-radius: 0; }
 .findFlag { color: var(--amber); display: block; }
 #searchList { white-space: normal; font-size: 12px; }
 #searchList:not(:empty) { border-top: 1px solid var(--edge-lo); margin-top: 6px; padding-top: 5px; }
-#prompt:has(#searchList:not(:empty)) { opacity: 1; background: #0d1a21f5; }
-html:not(.touchUI) #prompt:has(#searchList:not(:empty)) { left: 15px; top: 50%; transform: translateY(-50%); white-space: normal; max-width: min(410px, calc(43vw / var(--ui-scale))); }
 #invModal .modalBox { min-width: 0; width: min(930px, calc(94vw / var(--ui-scale))); }
 #searchList ul { margin: 3px 0; padding: 0; list-style: none; }
 #searchList strong { color: var(--acc); } #searchList b, #searchList em { color: var(--amber); }
@@ -592,9 +589,7 @@ canvas#gpu, canvas#overlay { height: 100dvh; }
   .stick > i { display: grid; place-items: center; font: bold 19px var(--display); }
   .stick span { position: absolute; inset: auto 0 7%; font: 600 12px var(--sans); letter-spacing: 0; }
   .stick > * { pointer-events: none; }
-  :is(#prompt, #scanMarkHint) { top: auto; bottom: calc(var(--slot) + max(78px, var(--stick)) + 12px); min-height: 46px; align-content: center;
-    width: max-content; max-width: min(100%, 360px); white-space: normal; }
-  #prompt .key { font: 600 12px var(--sans); }
+  :is(#prompt, #scanMarkHint) { align-content: center; }
   .controlsBlocked :is(#touchControls, #touchMenu, .slotTrigger) { visibility: hidden; }
 }
 @media (orientation: landscape) and (min-width: 550px) {
@@ -610,7 +605,6 @@ canvas#gpu, canvas#overlay { height: 100dvh; }
     #skillBar { grid-column: 3; grid-row: 1 / 4; margin: 0 0 0 4px; align-self: end; width: min(100% - 4px, 340px); justify-self: end; }
     .stick { bottom: 0; }
     #touchFire { right: 4px; bottom: calc(var(--stick) + 6px); }
-    :is(#prompt, #scanMarkHint) { bottom: calc(var(--stick) + 8px); }
     #toasts .toast:nth-child(n+2) { display: none; }
   }
 }
@@ -753,7 +747,6 @@ canvas#gpu, canvas#overlay { height: 100dvh; }
 #navDrive small { display: block; }
 #navDrive[aria-pressed=true] { border-color: var(--cyan); color: var(--cyan); }
 #hud.controlsBlocked #navDrive, #hud.driving #touchFire, #hud.driving #aimGlyph .art { visibility: hidden; }
-html:not(.touchUI) #hud.driving :is(#prompt, #scanMarkHint) { top: auto; bottom: 127px; }
 /* The counter groups five labelled cells per row; the shelf still fits at phone widths. */
 .stock { display: inline-flex; align-items: center; gap: .3em; white-space: nowrap; }
 .stock .art { width: 1.6em; height: 1.6em; }
@@ -1235,7 +1228,6 @@ html:not(.touchUI) #hud:is([data-mode="mainline"], [data-mode="annex"]) #clockRo
 /* Free exploration: the opportunity board is capped and yields to a search plate (P2). */
 html:not(.touchUI) #hud[data-mode="explore"] #questPanel { max-height: calc(40vh / var(--ui-scale)); overflow: hidden; }
 html:not(.touchUI) #hud[data-mode="explore"]:has(#searchList:not(:empty)) #questPanel { max-height: calc(22vh / var(--ui-scale)); }
-html:not(.touchUI) #hud[data-mode="explore"] #prompt:has(#searchList:not(:empty)) { top: auto; bottom: 132px; transform: none; max-height: calc(44vh / var(--ui-scale)); overflow: hidden; }
 #boardMore { padding: 3px 12px; font-size: 12px; color: var(--dim); background: var(--panel); border: 1px solid var(--edge); border-top: 0; }
 #hud[data-mode="explore"] #carry { color: var(--amber); }
 .touchUI #boardMore { display: none; }
@@ -1293,8 +1285,6 @@ html[data-hud-mode="prologue"] #touchMap { display: none; }
 
 /* On a short landscape phone the step strip yields so the instruction stays in view. */
 @media (orientation: landscape) and (max-height: 500px) { .touchUI #lessonCard :is(.beatSteps, .track) { display: none; } }
-/* P3: the scan hint stacks above the interaction prompt instead of painting over it. */
-#scanMarkHint { transform: translate(-50%, calc(-100% - 6px)); }
 
 /* Touch: each mode's cards take the mission lane, the range panel takes the map lane and the
    range bar or the deployment strip the boss lane. */
@@ -1317,13 +1307,13 @@ html[data-hud-mode="prologue"] #touchMap { display: none; }
 html.cinematic canvas#overlay { opacity: 0; }
 html.cinematicIn canvas#overlay { opacity: 0; }
 /* Hold to skip: one flat plate, the key, the label and the hold's progress as a fill line. */
-#skipPlate { position: fixed; right: calc(var(--safe-r) / var(--ui-scale)); bottom: calc(var(--safe-b) / var(--ui-scale)); z-index: 19; zoom: var(--ui-scale); display: grid; grid-template-columns: auto auto; align-items: center; gap: 4px 8px;
-  padding: 6px 10px 5px; background: var(--panel); border: 1px solid var(--edge); color: var(--dim); font: 11px var(--mono); letter-spacing: 0.08em; text-transform: uppercase; pointer-events: auto; touch-action: none; user-select: none; }
+#skipPlate { position: fixed; left: 50%; top: 60%; transform: translateX(-50%); z-index: 19; zoom: var(--ui-scale); display: grid; grid-template-columns: auto auto; align-items: center; gap: 4px 8px;
+  padding: 6px 10px 5px; background: #101c23; border: 1px solid var(--edge); color: #f5fafb; font: 600 max(14px, calc(14px / var(--ui-scale)))/1.2 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; pointer-events: auto; touch-action: none; user-select: none; }
 body:has(#pause:not(.hidden)) #skipPlate { visibility: hidden; }
 .touchUI #skipPlate { min-height: max(2rem, calc(44px / var(--ui-scale))); }
 #skipPlate .k { padding: 0 4px; color: var(--edge-hi); border: 1px solid var(--edge); background: #0a151b; }
 #skipPlate .keyPad, .padNav #skipPlate .keyDesktop, .touchUI #skipPlate .k { display: none; }
-.padNav #skipPlate .keyPad { display: inline; }
+.padNav #skipPlate :is(.k,.keyPad) { display: inline; }
 #skipPlate i { grid-column: 1 / -1; height: 2px; background: var(--edge-lo); }
 #skipPlate b { display: block; height: 100%; width: 0; background: var(--edge-hi); }
 /* A verb not taught yet (DESIGN 2.2): its slot is dimmed and carries a small flat padlock. */
@@ -1434,7 +1424,7 @@ html:not(.touchUI) #hud:has(#itemRow .accGrid) #relay { bottom: 244px; }
 
 #promptArt:empty { display: none; }
 /* The chapter has no curfew, XP award or third Matron phase. */
-#hud[data-chapter] :is(#clockRow, #xpRow, #scanMarkHint), #bossBar.unfinished #bossHp b:last-child { display: none; }
+#hud[data-chapter] :is(#clockRow, #xpRow), #bossBar.unfinished #bossHp b:last-child { display: none; }
 
 /* A deployment offer: the commands share one rail. The brief and the itemized result each
    open deliberately; reading either never gates Begin or Return to Hub. */
@@ -1591,8 +1581,6 @@ html:not(.touchUI) {
   #hud #actionBar .orb.ult { clip-path: none; }
   #hud #statusRow { bottom: calc(100% + var(--field-gap)); }
   #hud #toasts { right: 0; top: 0; bottom: auto; width: min(285px, 30%); }
-  #hud :is(#prompt, #scanMarkHint) { top: auto; bottom: calc(55px + 2 * var(--field-gap)); }
-  #hud #scanMarkHint { bottom: calc(95px + 2 * var(--field-gap)); transform: translateX(-50%); }
   #hud #relay { bottom: calc(110px + 2 * var(--field-gap)); width: max-content; max-width: 50%; }
   #hud #relay.caption { min-width: 0; }
 }
@@ -1772,16 +1760,50 @@ html:not(.touchUI) #hud[data-mode] :is(#questPanel, #routeChip) { width: fit-con
   .touchUI #hud[data-mode] #routeSymbol { display: flex; }
   .touchUI #hud[data-mode] #routeSymbol .siteSymbol { width: 1em; height: 1em; }
 }
-/* A nearby action can stay on screen indefinitely. Give it the left telemetry
-   lane; scan hints and interaction prompts are mutually exclusive in the sim. */
-#hud[data-mode] :is(#prompt, #scanMarkHint),
-html:not(.touchUI) #hud[data-mode] #prompt:has(#searchList:not(:empty)) {
-  inset: 50% auto auto 0; transform: translateY(-50%); width: max-content;
-  max-width: calc(32% - var(--field-gap)); padding: .2em .4em; overflow-wrap: anywhere;
+/* One field action follows the operator (or the shoulder crosshair). Its gap
+   is in screen pixels so changing HUD scale never covers the aiming point. */
+#hud[data-mode] :is(#prompt, #scanMarkHint) {
+  inset: calc(clamp(32%, var(--operation-y, 50%), 60%) + 20px / var(--ui-scale)) auto auto clamp(40%, var(--operation-x, 50%), 60%);
+  transform: translateX(-50%); width: max-content; max-width: min(80%, 27em); max-height: none;
+  padding: .15em .4em; overflow-wrap: anywhere; background: #101c23; color: #f5fafb;
+  font: 600 max(14px, calc(14px / var(--ui-scale)))/1.2 var(--sans);
 }
+#hud[data-mode] :is(#prompt, #scanMarkHint) .key, #skipPlate .k {
+  background: #ffe49a; color: #101c23; text-shadow: none; border: 0; margin-right: .4em;
+  font: 750 max(16px, calc(16px / var(--ui-scale)))/1.2 var(--mono);
+}
+/* A long localized explanation belongs in the existing Pause reader. Keep the
+   action visible, with ellipsis if the remaining terms exceed two lines. */
+#hud[data-mode] #prompt.longTerms { display: flow-root; }
+#prompt.longTerms > :is(.key, #promptArt) { float: left; }
+#prompt.longTerms #promptText { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+#hud[data-mode] #prompt.bad { color: #c9d5d9; opacity: 1; }
+#hud[data-mode] #prompt:is(.bad,.reverse,.waiting) :is(.key,.slotTrigger) { display: none; }
+#hud .keyPad, .padNav #hud :is(#prompt, #scanMarkHint) :is(.keyDesktop,.key .touchOnly) { display: none; }
+.padNav #hud :is(#prompt, #scanMarkHint) .keyPad { display: inline; }
+.touchUI #hud[data-mode] :is(#prompt, #scanMarkHint) { min-height: calc(44px / var(--ui-scale)); min-width: calc(44px / var(--ui-scale)); }
+.touchUI #hud[data-mode] :is(#prompt, #scanMarkHint) .slotTrigger {
+  min-width: calc(44px / var(--ui-scale)); min-height: calc(44px / var(--ui-scale));
+}
+@media (max-width: 360px), (max-height: 350px) {
+  .touchUI #hud[data-mode] :is(#prompt, #scanMarkHint) {
+    padding: .08em .28em; font-size: max(12px, calc(14px / var(--ui-scale))); line-height: 1.12;
+  }
+  .touchUI #hud[data-mode] :is(#prompt, #scanMarkHint) .key {
+    padding: 1px 3px; margin-right: .25em; font-size: max(13px, calc(16px / var(--ui-scale)));
+  }
+}
+@media (orientation: landscape) and (max-height: 350px) {
+  .touchUI #hud[data-mode] #prompt:has(#fieldPrice:not([hidden])) { padding-inline: .08em; }
+  .touchUI #hud[data-mode] #fieldPrice { margin-inline-end: .12em; }
+  /* The status and thumb rows sit directly below aim on a short phone. */
+  .touchUI #hud[data-mode] :is(#prompt, #scanMarkHint) {
+    font-size: max(11px, calc(14px / var(--ui-scale)));
+    top: auto; bottom: calc(100% - clamp(32%, var(--operation-y, 50%), 60%) + 20px / var(--ui-scale));
+  }
+}
+.touchUI #scanMarkHint .slotTrigger { background: transparent; }
 #hud:has(#prompt:not(.hidden), #scanMarkHint:not(:empty)) #meterLive { visibility: hidden; }
-.touchUI #hud[data-mode] #prompt { min-height: calc(44px / var(--ui-scale)); min-width: calc(44px / var(--ui-scale)); }
-.touchUI #hud[data-mode] #prompt .key { position: absolute; clip-path: inset(50%); }
 /* A searched container is inspected in Bag. Keep the entry hint and the live
    action in the field, not a persistent list of item descriptions. */
 #hud #prompt #searchList :is(strong, ul) { display: none; }
@@ -1793,13 +1815,6 @@ html:not(.touchUI) #hud[data-mode] #prompt:has(#searchList:not(:empty)) {
   .touchUI #hud[data-mode] #statusRow { bottom: calc(100% + var(--stick) + 2 * var(--field-gap)); }
 }
 @media (orientation: portrait) and (max-width: 360px) {
-  /* Use the shelf immediately above the aiming box. A terminal's full cost or
-     noisy-action warning fits on fewer lines here than in the narrow side rail. */
-  .touchUI #hud[data-mode] :is(#prompt, #scanMarkHint) {
-    inset: auto auto calc(68% + var(--field-gap)) 0; transform: none;
-    max-width: 50%; padding: .1em .24em; font-size: 12px; line-height: 1.1;
-  }
-  .touchUI #hud[data-mode] #promptBar { margin-top: 2px; }
   .touchUI #hud[data-mode] #statusRow .chip { padding: 0 1px; }
 }
 /* When enabled, the frame rate owns one line of the upper safe edge. Keep full
@@ -1843,12 +1858,6 @@ body:has(#hud:not(.hidden)):not(:has(.modal:not(.hidden), dialog[open])) #fps[da
   /* The price is the active route decision; the drawn path and Map still exist. */
   #hud:has(#prompt:not(.hidden) #fieldPrice:not([hidden])) #routeChip { display: none; }
 }
-@media (orientation: landscape) and (min-width: 550px) and (max-height: 350px) {
-  .touchUI #hud[data-mode] #prompt:has(#fieldPrice:not([hidden])) {
-    inset: 0 auto auto 0; transform: none; max-width: 65%; font-size: 12px; line-height: 1.1;
-  }
-}
-
 .bossAction, .rosterCount { display: none; }
 #hud[data-chapter]:has(#bossBar:not(.hidden)) .mission { display: none; }
 .touchUI #hud[data-mode] #rangeTargets .rosterLabel,

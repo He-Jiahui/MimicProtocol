@@ -27,11 +27,11 @@ try {
   for (const mode of ['mainline','explore','range','annex','prologue','hub']) {
     await run(`const mode=${JSON.stringify(mode)};if(mode==='hub')g.openHub();else if(mode==='annex')g.startTutorial();else if(mode==='prologue')g.startPrologue({stage:2,replay:true});
       else if(mode==='range'){const {PracticeSession}=await import('/src/sim/practice.js');g.state='range';g.range=new PracticeSession(g.profile.bestiary);g.begin(g.range.build(g.annex,g.range.setup,g.settings.warning),g.annex);}
-      else{g.profile.tutorial.done=true;g.profile.tutorial.annex=true;g.profile.tutorial.districtBriefed=false;g.profile.mainline.mode='mainline';g.startRaid();g.raid.noLethal=true;if(mode==='explore'){g.raid.approach=null;g.raid.mainline=null;}}g.tick(performance.now());`);
+      else{g.profile.tutorial.done=true;g.profile.tutorial.annex=true;g.profile.tutorial.districtBriefed=mode==='explore';g.profile.chapter.mode=mode==='explore'?'explore':'mainline';g.startRaid();g.raid.noLethal=true;if(mode==='explore'){g.raid.approach=null;g.raid.mainline=null;}}g.tick(performance.now());`);
     for(const v of settled) await capture('settled',mode,v);
   }
   for(const scenario of ['stress','followed-exit','terminal','boss-fps','wager','guarantee']) {
-    await run(`const scene=${JSON.stringify(scenario)};setLocale('en');g.settings.fps=false;g.settings.damageMeter=true;g.profile.tutorial.done=true;g.profile.tutorial.districtBriefed=true;g.profile.mainline.mode='explore';g.startRaid();g.applySettings();
+    await run(`const scene=${JSON.stringify(scenario)};setLocale('en');g.settings.fps=false;g.settings.damageMeter=true;g.profile.tutorial.done=true;g.profile.tutorial.districtBriefed=true;g.profile.chapter.mode='explore';g.startRaid();g.applySettings();
       const r=g.raid;r.noLethal=true;['Basic attack','Suppressive Fire','Drone attack','Shock'].forEach((s,i)=>r.meter.record(1,'dealt',s,256/(i+1)));r.time=3;
       Object.assign(r.jobs.list[1],{ready:true,state:'done',waitT:6,boardWindow:80});r.links=2;
       if(scene!=='stress'){const {setRoute}=await import('/src/sim/route.js');if(!setRoute(r,{key:'extract:'+r.world.extractions[0].id},true))throw Error('Missing exit');r.player.descentLines=1;r.player.reels=2;}
@@ -51,13 +51,13 @@ try {
         return {field,spoken,full,owner,creditsBefore:credits,creditsAfter:r.player.credits}`);
       const v=readers[scenario];assert.equal(v.owner,'pause');assert.match(v.field,/63/);
       assert.match(v.field,scenario==='wager'?/Blind draw · ambush\?/:/Guaranteed Enhanced/);
-      assert.match(v.spoken,scenario==='wager'?/63 Credits .*blind draw, possible ambush/:/63 Credits .*guaranteed Enhanced pick/);
+      assert.match(v.spoken,scenario==='wager'?/63 Credits .*blind draw, possible ambush/:/63 Credits .*guaranteed accessory pick/);
       assert.ok(v.full.includes(v.spoken));assert.equal(v.creditsBefore,v.creditsAfter);
     }
     // Separately exercise asymmetric safe insets and actual localized label metrics.
     if(scenario==='followed-exit')for(const v of [[844,390,1,1.5],[390,844,1,1.5]]) await capture(scenario,'explore',v,true,'zh-CN',[14,26,20,18]);
   }
-  const failed=rows.filter(r=>r.coverage>25||r.centerPx2||r.collisions.length||r.offscreen.length||r.targets.some(t=>!t.hit)||r.vitalWidths.some(v=>v<40));
+  const failed=rows.filter(r=>r.coverage>25||r.settledCenterPx2||r.centralOperations.length>1||r.collisions.length||r.offscreen.length||r.targets.some(t=>!t.hit)||r.vitalWidths.some(v=>v<40));
   console.log(JSON.stringify({browser,grade:'E2: seeded game, emulated geometry and hit tests',failed:failed.map(r=>[r.scenario,r.mode,r.w,r.h,r.scale,r.locale]),readers,rows}));
   if(failed.length) process.exitCode=1;
 } finally {close();}

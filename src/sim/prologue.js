@@ -26,7 +26,7 @@ import { blowWreck } from './prologue-props.js';
 import { initSquad, followSquad, reviveOffers, landingOffer } from './prologue-squad.js';
 import {
   sayLine, spawnProloguePack, unlockPrologueLine, startPrologueHorde, pollPrologueHorde,
-  prologueCaseInteractables, grantPrologueCase, placePrologueSignal, scanPrologueSignal, prologueHordeDrop, ensureFirstAidKit, CASE_UIDS,
+  prologueCaseInteractables, grantPrologueCase, placePrologueSignal, prologueSignalSubject, scanPrologueSignal, prologueHordeDrop, ensureFirstAidKit, CASE_UIDS,
 } from './prologue-systems.js';
 
 export const PROLOGUE_BEATS = ['P-C1', 'P-C2', 'P-T1', 'P-T2', 'P-T3', 'P-S1', 'P-T4', 'P-T5', 'P-C3', 'P-T6', 'P-T7', 'P-T8', 'P-END'];
@@ -599,6 +599,7 @@ export function makePrologue({ stage = 0, checkpoint = () => {}, play = null, sh
     },
     interactables(raid) { S.askedAt = raid.time; return offers(raid); },
     onMedkitUsed(raid) { fact(raid, 'kitUsed'); },
+    scanSubject(raid) { return S.beat === 'P-T2' ? prologueSignalSubject(raid) : null; },
     onScan(raid) {
       S.scanAskedAt = raid.time;
       return S.beat === 'P-T2' && !raid.cutscene ? scanPrologueSignal(raid) : false;

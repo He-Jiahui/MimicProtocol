@@ -43,5 +43,10 @@ export function measureField(doc=document) {
     return {id:el.id||el.dataset.action||el.dataset.stick,width:r.width,height:r.height,
       hit:el.contains(doc.elementFromPoint((r.left+r.right)/2,(r.top+r.bottom)/2))};
   });
-  return {collisions,targets,mode:doc.querySelector('#hud').dataset.mode,w,h,scale:doc.documentElement.style.getPropertyValue('--ui-scale'),touch:doc.documentElement.classList.contains('touchUI'),coverage:+(100*unionArea(rects)/(w*h)).toFixed(2),centerPx2:+unionArea(rects.map(r=>clip(r,center)).filter(Boolean)).toFixed(2),overlaps,offscreen,rects};
+  // Count the operation in total coverage. Only one world action may share the
+  // middle third with the operator; every settled instrument still fails there.
+  const operations = new Set(['prompt','scanMarkHint']);
+  const centralOperations = overlaps.filter(id => operations.has(id));
+  const settledCenterPx2 = +unionArea(rects.filter(r => !operations.has(r.id)).map(r => clip(r,center)).filter(Boolean)).toFixed(2);
+  return {centralOperations,settledCenterPx2,collisions,targets,mode:doc.querySelector('#hud').dataset.mode,w,h,scale:doc.documentElement.style.getPropertyValue('--ui-scale'),touch:doc.documentElement.classList.contains('touchUI'),coverage:+(100*unionArea(rects)/(w*h)).toFixed(2),centerPx2:+unionArea(rects.map(r=>clip(r,center)).filter(Boolean)).toFixed(2),overlaps,offscreen,rects};
 }

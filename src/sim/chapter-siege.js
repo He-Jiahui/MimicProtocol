@@ -127,9 +127,11 @@ function bearings(raid, ctx) {
   const here = waiting.find(s => ground(raid) && distance(p, s) <= 3);
   // Keep guidance stable away from a site, but permit every station to be read first.
   const target = here || waiting[0];
+  const canScan = () => here && ctx.step === 8 && here.bearing === null && distance(p, here) <= 3 && ground(raid);
   return frame(message('Scan at {site} or another Null Spindle. {n}/3 bearings fixed; all three locate the shell.', { site: message(target.name), n: 3 - waiting.length }), target, {
+    scanSubject: () => canScan() ? here.name : null,
     scan: () => {
-      if (!here || ctx.step !== 8 || here.bearing !== null || distance(p, here) > 3 || !ground(raid)) return false;
+      if (!canScan()) return false;
       here.bearing = Math.atan2(n.gate.z - here.z, n.gate.x - here.x);
       (ctx.facts.bearings ??= []).push(here.id); n.fix = spindleFix(n.sites);
       raid.relay(message('{site}: bearing {deg} degrees. {n}/3 lines received.', { site: message(here.name), deg: (Math.round(here.bearing * 180 / Math.PI) + 450) % 360, n: ctx.facts.bearings.length }), 'chapter');

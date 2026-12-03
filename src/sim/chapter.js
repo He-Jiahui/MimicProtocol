@@ -70,6 +70,7 @@ export function makeChapter(profile, checkpoint) {
         onDone() { if (ctx.step === current && !r.over) { o.act(); if (!r.over) refresh(0); } },
       }));
     },
+    scanSubject(r) { return !r.player.cd.scan && frame.scanSubject?.(); },
     scan() { frame.scan?.(); refresh(0); },
     rememberContainer(id, items) {
       (ctx.facts.containers ??= {})[id] = structuredClone(items || []); ctx.save();

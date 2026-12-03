@@ -1,6 +1,7 @@
 // PR-A4: the public contract across the raid, the authored cameras and the saved profile.
 // The fixture supplies inputs and a clock. All transitions, grants, waits and saves are production code.
 import test from 'node:test';
+import { operationFixture } from './operation-fixture.js';
 import assert from 'node:assert/strict';
 import { generateWorld } from '../src/sim/world.js';
 import { PROLOGUE_SEED } from '../src/sim/prologue-world.js';
@@ -414,4 +415,17 @@ test('fixed wave-B drops exist at the kill before the script polls', () => {
 test('the walk-over horde medkit is ready in an empty pocket', () => {
   const d = start('P-T7'); collectHorde(d);
   assert.equal(d.r.findCargo(drops[0])?.where, 'pocket');
+});
+
+test('P-T2 shows the scan verb only within four metres with the unspent signal in cargo, even during pulse cooldown', () => {
+  const {r,p,place,frame} = start({beat:'P-T2'}), {paint} = operationFixture('prologue');
+  const prompt = () => paint(r).scanMarkHint.html;
+  place({x:D.signal.x-4.01,z:D.signal.z}); frame(); assert.equal(prompt(),'');
+  place({x:D.signal.x-4,z:D.signal.z}); frame(); p.cd.scan = 10;
+  assert.match(prompt(),/Temporary Signal Point/);
+  const i = p.inv.findIndex(item=>item.uid==='prologue-signal'), [device] = p.inv.splice(i,1);
+  assert.ok(device); assert.equal(prompt(),''); p.inv.splice(i,0,device);
+  frame({scan:true}); assert.ok(r.signalActive && p.cd.scan>0); assert.equal(prompt(),'');
+  r.ops={marks:[{kind:'survey',x:p.x,z:p.z}]}; p.cd.scan=0;
+  assert.equal(prompt(),'','a foreign district mark cannot claim prologue input');
 });
