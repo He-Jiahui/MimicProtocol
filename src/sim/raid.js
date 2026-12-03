@@ -1,3 +1,4 @@
+import { launchBurst, advanceBurst, integratePlanar, sweepPlanar } from './planar-motion.js';
 import { value } from './accessory-data.js';
 import { legal, linked, syncReady, openDraft, optionsLeft, cacheTerms } from './accessory-draft.js';
 import * as accessories from './accessory-combat.js';
@@ -14,7 +15,7 @@ import {
   ZONES, TIERS, BANDS, ENEMIES, ELITE_KINDS, SCAN_ELITE_CHANCE, AUTO_CAP, HOSTILE_CAP, AFFIXES, AFFIX_IDS, CLASSES, ITEMS, RARITY, MIMIC_SHARE,
   CLOCK_START, CLOCK_HOURS, RAID_SECONDS, SCAN_RANGE, SCAN_TIME, SCAN_COOLDOWN, PASSIVE_RANGE, EXTRACT_TIME, SUMMON_CAP,
   ENEMY_HP, ENEMY_DMG, ELITE_HP, ELITE_DMG, PACK_CHANCE, BROKER_SHARE, CREDIT_CASH, CARRY_FREE_KG, CHEST, LOW_TOP,
-  LATENTS, DRONE_FIND, packAllowed, packCells,
+  LATENTS, DRONE_FIND, enemyMass, packAllowed, packCells,
 } from './data.js';
 import { gearStats, rollGear, floorGrade, rollSellable, worth, cargoWorth, publicView, issuePack, packItem, droneCase } from './loot.js';
 import { footprint, weight, occupancy, mark, fitsAt, findSpot, denseLayout, planFit, loadKg, speedMul } from './pack.js';
@@ -43,7 +44,7 @@ import { bodyEntry, clampElevation } from './gun.js';
 import { gunRaycast } from './gun-cover.js';
 import { crossesShelter, shelterPursuit, shelterField } from './shelter.js';
 import { flightPass, rosterStrike } from './roster.js';
-import { hunterBrain, assignRole, flierTick, FLY, CHARGE_SPEED, CHARGE_TIME } from './behave.js';
+import { hunterBrain, assignRole, flierTick, FLY, CHARGE_LEN, CHARGE_TIME } from './behave.js';
 import { LURK, SMALL, alertLurker, breakAway, fleeDisguised, frighten, helpRun, followCaller, lurkerTick, escapeLurker, streetHabit, lingerTick, soldierTick, makeSoldier, rollHabit, scanHint } from './lurkers.js';
 import { guideControls } from './vehicle-guide.js';
 import { hullDistance, initCars, updateTraffic, shotCar, damageCar, drive, carInteract, useCar, DRIVER_FIELD } from './cars.js';
@@ -71,6 +72,9 @@ export { ELITE_CLIMB };
 export const DESCENT_REACH = 12;         // a clip-on descent line takes one drop of up to 12 m (doc 32)
 // Melee hostiles that must reach the operator's level before they can strike.
 const MELEE = new Set(['walker', 'mite', 'skitter', 'brute', 'titan', 'hollow', 'slabback', 'buffer']);
+// The old 0.28/0.38 s pounces traveled their entire final 60 Hz tick.
+// Preserve the measured 4.25/8.05 m releases at any simulation cadence.
+const MITE_POUNCE_TIME = 17 / 60, SKITTER_POUNCE_TIME = 23 / 60;
 const BRAWLERS = new Set(['walker', 'slabback', 'buffer']);
 const SHOT_WARNINGS = new Set(['spitter', 'lobber', 'rimepump', 'coilwick', 'bellows', 'spindle']);
 const SPAWN_COST = { walker: 6, spitter: 8, skitter: 7, brute: 20, hollow: 6 };
@@ -267,7 +271,7 @@ export class Raid {
     this.groups = {}; this.route = this.gateGuard = this.scanFx = this.prompt = this.boss = this.bossArena = null;
     this.gateCleared = this.relayHold = this.holding = false;
     this.links = this.passive = 0;
-    p.dash = p.channel = null; this.resetInteract();
+    p.dash = p.chain = p.channel = null; p.breakChain = false; this.resetInteract();
     p.x = next.insertion.x; p.z = next.insertion.z; this.world.place(p);
     this.zone = next.zoneAt(p.x, p.z);
     this.initDistrict(this.rEvent.fork(`district ${next.seed}`));
@@ -1012,7 +1016,7 @@ export class Raid {
     if (amount > 0) this.emit({ t: 'dmg', x: e.x, z: e.z, h: ENEMIES[e.kind].boss ? 4.5 : e.ay !== undefined ? e.ay - this.world.floorAt(e.x, e.z) + 1.2 * (e.scale || 1) : 2 * (e.scale || 1), amount, crit: !!o.crit, dot: !!o.dot, guard: guard > 0 });
     if (!o.dot && e.speed > 0) {
       // Impact: light bodies are shoved back and lose their wind-up; heavy ones barely move.
-      const pl = this.player, mass = e.kind === 'slabback' || e.kind === 'brute' ? 6 : e.kind === 'buffer' ? 3 : e.kind === 'titan' || ENEMIES[e.kind].boss ? 30 : e.kind === 'lobber' ? 3 : e.kind === 'mite' ? 0.6 : e.elite ? 2.2 : e.flier ? 1.6 : 1;
+      const pl = this.player, mass = enemyMass(e);
       // A bumper resolves its own travel direction, wall slide and Shelter boundary.
       if ((!o.accessory || accessories.movable(e)) && !o.ram && !o.carBlast && e.packSlot === undefined) {
         const kx = e.x - (o.fx ?? pl.x), kz = e.z - (o.fz ?? pl.z), kl = Math.hypot(kx, kz) || 1;
@@ -1290,8 +1294,17 @@ export class Raid {
   // Air movement for a Shrike aloft: walls and closed doors stand as high as it flies, nothing
   // lower stops it, the step rule does not apply, and it keeps out of the Shelter's field.
   moveFlier(e, dx, dz, speed, dt) {
+    const x0 = e.x, z0 = e.z;
+    this.stepFlier(e, dx * speed * dt, dz * speed * dt);
+    const moved = Math.hypot(e.x - x0, e.z - z0);
+    e.blocked = moved < speed * dt * 0.35 ? (e.blocked || 0) + dt : 0;
+    e.moving = true;
+    e.animT += dt * speed * 2.2;
+  }
+  // A landing dive may approach its marked floor all the way to contact.
+  stepFlier(e, dx, dz, landingY) {
     const w = this.world, x0 = e.x, z0 = e.z, r = e.r * 0.8;
-    e.x += dx * speed * dt; e.z += dz * speed * dt;
+    e.x += dx; e.z += dz;
     for (let iter = 0; iter < 2; iter++) {
       for (let zi = Math.floor(e.z - r); zi <= Math.floor(e.z + r); zi++) {
         for (let xi = Math.floor(e.x - r); xi <= Math.floor(e.x + r); xi++) {
@@ -1304,13 +1317,10 @@ export class Raid {
       }
     }
     // Ground that stands as high as it flies is a wall to it too; the Shelter's field is out of bounds.
-    if (crossesShelter(this, x0, z0, e.x, e.z) || w.floorAt(e.x, e.z) > e.ay - 0.8) { e.x = x0; e.z = z0; }
-    const moved = Math.hypot(e.x - x0, e.z - z0);
-    e.blocked = moved < speed * dt * 0.35 ? (e.blocked || 0) + dt : 0;
+    if (crossesShelter(this, x0, z0, e.x, e.z) || w.floorAt(e.x, e.z) > Math.max(e.ay - 0.8, Math.min(e.ay, landingY ?? -Infinity))) { e.x = x0; e.z = z0; }
     w.place(e);
     if (e.ay < e.fy) e.ay = e.fy;
-    e.moving = true;
-    e.animT += dt * speed * 2.2;
+    return Math.hypot(e.x - x0 - dx, e.z - z0 - dz) < 1e-6;
   }
   // The first Shrike that takes wing near the operator gets one line on the relay.
   shrikeSeen() {
@@ -1758,46 +1768,62 @@ export class Raid {
   }
 
   movePlayer(dt, input, speed) {
-    const p = this.player, w = this.world, x0 = p.x, z0 = p.z, collision = p.dash?.trunkView ?? w;
-    if (p.dash) {
-      const d = p.dash;
-      const step = Math.min(dt, d.t);
-      p.x += d.vx * step; p.z += d.vz * step;
-      d.t -= dt;
-      if (d.onStep) d.onStep();
-      if (d.t <= 0) { p.dash = null; if (d.onEnd) d.onEnd(); }
-      p.moving = true;
-    } else if (!p.hidden) {
+    const p = this.player, dash = p.dash, collision = dash?.trunkView ?? this.world;
+    let walkLength = 0;
+    if (dash) p.moving = true;
+    else if (!p.hidden) {
       const l = Math.hypot(input.mx, input.mz);
-      if (l > 0.05) {
-        const k = speed * dt / Math.max(1, l);
-        p.x += input.mx * k; p.z += input.mz * k;
+      if (l > 0.05 && !p.chain?.target) {
+        walkLength = Math.max(1, l);
         p.lastMx = input.mx / l; p.lastMz = input.mz / l;
         p.moving = true;
       } else p.moving = false;
-      p.stillT = p.moving || p.dash ? 0 : (p.stillT || 0) + dt;   // Braced Grip reads how long the operator has stood
+      p.stillT = p.moving ? 0 : (p.stillT || 0) + dt;
     }
-    if (p.shove) {
-      const step = Math.min(dt, p.shove.t);
-      p.x += p.shove.vx * step; p.z += p.shove.vz * step;
-      if ((p.shove.t -= step) <= 0) p.shove = null;
-    }
-    const sillCell = p.fc;
-    if (w.prologueData) resolveTrunkStep(w, p, x0, z0, collision); else w.resolveCircle(p, p.r);
-    if (p.fell > 0) {
-      const sx = sillCell % w.size, sz = Math.floor(sillCell / w.size), lx = Math.floor(p.x), lz = Math.floor(p.z);
-      p.air = { m: p.fell, ground: p.fy, speed: 0, reeled: false, release: !!input.interact,
-        hookX: sx + 0.5 + 0.51 * Math.sign(lx - sx), hookZ: sz + 0.5 + 0.51 * Math.sign(lz - sz) };
-      // Clear the lip before descending vertically into the landing cell.
-      p.x = clamp(p.x, lx + p.r, lx + 1 - p.r);
-      p.z = clamp(p.z, lz + p.r, lz + 1 - p.r);
-      p.fy += p.fell; p.dash = null; p.moving = false;
-    }
+    // Resolve simultaneous loads on the same clock. A foot plant halfway
+    // through a long frame must fire before the remaining shove travels.
+    let remaining = dt;
+    do {
+      const active = p.dash, shove = p.shove;
+      const step = Math.min(remaining, active?.t ?? Infinity, shove?.t ?? Infinity);
+      const stride = walkLength ? speed * step / walkLength : 0;
+      let dx = stride ? input.mx * stride : 0, dz = stride ? input.mz * stride : 0;
+      const travel = (x, z) => { dx += x; dz += z; };
+      if (active) advanceBurst(active, step, travel);
+      if (shove) {
+        integratePlanar(shove, step, travel);
+        if ((shove.t -= step) <= 0) p.shove = null;
+      }
+      const n = active ? Math.max(1, Math.ceil(Math.hypot(dx, dz) / p.r)) : 1;
+      for (let i = 0; i < n; i++) {
+        if (!this.stepPlayerGround(dx / n, dz / n, input, active ? collision : this.world)) return;
+        active?.onStep?.();
+        if (this.over) return;
+      }
+      if (active && !active.t) { p.dash = null; active.onEnd?.(); }
+      remaining -= step;
+    } while (remaining > 1e-10);
+  }
+
+  stepPlayerGround(dx, dz, input, collision) {
+    const p = this.player, w = this.world, x = p.x, z = p.z, sillCell = p.fc;
+    p.x += dx; p.z += dz;
+    if (this.bossArena?.sealed) arenaClamp(this.bossArena, p, 0.6);
+    if (w.prologueData) resolveTrunkStep(w, p, x, z, collision); else w.resolveCircle(p, p.r);
+    if (!(p.fell > 0)) return true;
+    const sx = sillCell % w.size, sz = Math.floor(sillCell / w.size), lx = Math.floor(p.x), lz = Math.floor(p.z);
+    p.air = { m: p.fell, ground: p.fy, speed: 0, reeled: false, release: !!input.interact,
+      hookX: sx + 0.5 + 0.51 * Math.sign(lx - sx), hookZ: sz + 0.5 + 0.51 * Math.sign(lz - sz) };
+    // Clear the lip before descending vertically into the landing cell.
+    p.x = clamp(p.x, lx + p.r, lx + 1 - p.r);
+    p.z = clamp(p.z, lz + p.r, lz + 1 - p.r);
+    p.fy += p.fell; p.dash = p.chain = null; p.breakChain = false; p.moving = false;
+    return false;
   }
 
   startDash(dx, dz, distance, time, iframes, onEnd = null, onStep = null) {
-    const p = this.player, l = Math.hypot(dx, dz) || 1;
-    p.dash = { x0: p.x, z0: p.z, fy0: this.bodyY(p), vx: dx / l * distance / time, vz: dz / l * distance / time, t: time, onEnd, onStep };
+    const p = this.player;
+    p.dash = Object.assign(launchBurst(dx, dz, distance, time), { x0: p.x, z0: p.z, fy0: this.bodyY(p), onEnd, onStep });
     p.iframes = Math.max(p.iframes, iframes);
     p.dodgeT = time;
     this.sfx('dash');
@@ -2199,7 +2225,7 @@ export class Raid {
 
     // Knockback slides the body; a stagger cancels the wind-up of anything light.
     if (e.kx || e.kz) {
-      this.stepEnemy(e, e.kx * dt, e.kz * dt);
+      integratePlanar({ vx: e.kx || 0, vz: e.kz || 0 }, dt, (sx, sz) => this.stepEnemy(e, sx, sz));
       const k = Math.max(0, 1 - dt * 9);
       e.kx *= k; e.kz *= k;
       if (Math.abs(e.kx) + Math.abs(e.kz) < 0.2) { e.kx = 0; e.kz = 0; }
@@ -2213,7 +2239,7 @@ export class Raid {
         if (e.pending === 'charge') {
           this.onPresentation?.('brute.charge',e);
           e.pending = null; e.mode = 'charge'; e.modeT = CHARGE_TIME; e.face = e.atkAngle;
-          e.charge = { vx: Math.cos(e.atkAngle) * CHARGE_SPEED, vz: Math.sin(e.atkAngle) * CHARGE_SPEED, hit: false };
+          e.charge = launchBurst(Math.cos(e.face), Math.sin(e.face), CHARGE_LEN, CHARGE_TIME, enemyMass(e));
         } else {
           this.enemyStrike(e, d);
           const rec = ENEMIES[e.kind].recover;
@@ -2225,12 +2251,14 @@ export class Raid {
     if (e.packSlot !== undefined && (!e.packHeld || d > base.range)) { steerProloguePack(this, e, dt); return; }
     if (e.leap) {
       const L = e.leap;
-      if (!this.stepEnemy(e, L.vx * dt, L.vz * dt)) { e.leap = null; return; }
-      e.animT += dt * 30; e.moving = true;
-      L.t -= dt;
-      const body = !L.hit && this.contactBody(e, 0.35);
-      if (body) { L.hit = true; this.strikeContact(e, body, e.dmg, 'Pounce'); }
-      if (L.t <= 0) e.leap = null;
+      const advanced = advanceBurst(L, dt, (dx, dz, step) => sweepPlanar(dx, dz, step, e.r * 0.8, (sx, sz) => {
+        if (!this.stepEnemy(e, sx, sz)) return false;
+        const body = !L.hit && this.contactBody(e, 0.35);
+        if (body) { L.hit = true; this.strikeContact(e, body, e.dmg, 'Pounce'); }
+        return true;
+      }));
+      if (advanced) { e.animT += dt * 30; e.moving = true; }
+      if (!advanced || !L.t) e.leap = null;
       return;
     }
     if (p.dead && !e.postTarget) return;
@@ -2282,7 +2310,7 @@ export class Raid {
     switch (e.kind) {
       case 'mite':
         // Pounce along the line locked at the start of the crouch.
-        e.leap = { vx: Math.cos(e.atkAngle) * 15, vz: Math.sin(e.atkAngle) * 15, t: 0.28, hit: false };
+        e.leap = launchBurst(Math.cos(e.atkAngle), Math.sin(e.atkAngle), 15 * MITE_POUNCE_TIME, MITE_POUNCE_TIME, enemyMass(e));
         e.face = e.atkAngle;
         this.onPresentation?.(strikeScore[e.kind],e);
         break;
@@ -2313,7 +2341,7 @@ export class Raid {
       }
       case 'skitter': {
         const a = e.atkAngle ?? Math.atan2(p.z - e.z, p.x - e.x);
-        e.leap = { vx: Math.cos(a) * 21, vz: Math.sin(a) * 21, t: 0.38, hit: false };
+        e.leap = launchBurst(Math.cos(a), Math.sin(a), 21 * SKITTER_POUNCE_TIME, SKITTER_POUNCE_TIME, enemyMass(e));
         e.face = a;
         this.onPresentation?.(strikeScore[e.kind],e);
         break;
@@ -3298,8 +3326,9 @@ export class Raid {
   finish(outcome, ending = null) {
     if (this.over) return;
     this.choice=null;this.rewards.length=0;this.acc.deferred={};
-    if (this.mode === 'range') { this.over = true; this.player.dead = true; return; }
     const p = this.player;
+    p.dash = p.chain = null; p.breakChain = false;
+    if (this.mode === 'range') { this.over = true; p.dead = true; return; }
     closeStall(this, 'over');
     // Leaving between periodic saves must not rewind the chosen carrier's clock.
     this.chapter?.ctx.save();

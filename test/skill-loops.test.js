@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { generateWorld } from '../src/sim/world.js';
 import { Raid } from '../src/sim/raid.js';
+import { applyImpulse } from '../src/sim/planar-motion.js';
 import { castSkill } from '../src/sim/skills.js';
 import { compileSkills } from '../src/sim/skill-build.js';
 import { activeWing, aircraft, dropReady, grenadePreview, sentrySite, signalLinks } from '../src/sim/switchyard.js';
@@ -263,6 +264,37 @@ test('full Reserve echoes damage without extra hardware or Radio, and ordinary g
 
 // Flat test camera: x and z map to the full bezel, centered on the room's start.
 const latchView = (radius=32) => [1/radius,0,0,0, 0,0,0,0, 0,1/radius,0,0, -100/radius,-100/radius,0,1];
+
+test('Three-Strike integrates a 9 N s step over 70 ms without a dodge cue or protection', () => {
+  const {p,cast,run,r}=room('blade'); p.face=0; cast('m1');
+  const step=p.dash; near(step.px,9); near(step.pz,0); near(p.x,100);
+  assert.equal(p.iframes,0); assert.ok(!r.events.some(ev => ev.name==='dash'));
+  applyImpulse(step,0,2); run(5);
+  near(p.x,100.63); near(p.z,100.14); assert.deepEqual([p.dash,step.t,step.px,step.pz],[null,0,0,0]);
+});
+
+test('Latchcut integrates its committed approach, preserves a side shove, and pays only at actual reach', () => {
+  for (const drift of [1,4]) {
+    const {p,aim,run,dummy}=room('blade'), e=dummy(103); e.face=0; p.momentum=20;
+    run(1,aim(e.x,e.z,{m2:true,vp:latchView()}));
+    const c=p.chain, foot=e.x+e.r+p.r+0.12;
+    near(c.flight.px,(foot-p.x)/0.2); near(c.flight.pz,0); near(p.x,100);
+    run(6); near(p.x,(100+foot)/2);
+    p.shove={vx:0,vz:4,t:0.1}; e.z+=drift;
+    run(6); near(p.x,foot); near(p.z,100.4);
+    assert.equal(c.landings,drift===1 ? 1 : 0); near(e.hp,drift===1 ? 971 : 1000); near(p.momentum,drift===1 ? 0 : 20);
+  }
+});
+
+test('a lost Latchcut cue stops at its last legal step without a return warp or payment', () => {
+  for (const cancel of ['target dies','wall closes']) {
+    const {r,p,aim,run,dummy}=room('blade'), e=dummy(110); e.face=0; p.momentum=20;
+    run(1,aim(e.x,e.z,{m2:true,vp:latchView()})); run(6);
+    const at=p.x; assert.ok(at>100 && at<110);
+    if (cancel==='target dies') e.dead=true; else r.world.fillRect(107,98,108,103,1);
+    run(7); near(p.x,at); near(p.momentum,20); near(e.hp,1000); assert.equal(p.chain,null);
+  }
+});
 
 test('Latchcut starts on the first press for a hostile off the ray but inside the fan',()=>{
   const {p,dummy,aim,run}=room('blade'); p.momentum=20;

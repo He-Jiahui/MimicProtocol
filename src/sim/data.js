@@ -87,6 +87,16 @@ export const ENEMIES = {
   dummy: { name: 'Target Dummy', hp: 120, dmg: 0, speed: 0, r: 0.5, xp: 0, credits: 0, range: 0, windup: 0, cd: 0, structure: true },
 };
 
+// Relative inertial masses established by the hit reaction. The same body mass
+// calibrates self-propelled launches; elites keep their original precedence.
+export function enemyMass(e) {
+  if (e.kind === 'brute' || e.kind === 'slabback') return 6;
+  if (e.kind === 'buffer' || e.kind === 'lobber') return 3;
+  if (e.kind === 'titan' || ENEMIES[e.kind].boss) return 30;
+  if (e.kind === 'mite') return 0.6;
+  return e.elite ? 2.2 : e.flier ? 1.6 : 1;
+}
+
 // Small swarm bodies, suicide forms, Titans and stationary targets do not roll affixes.
 export const ELITE_KINDS = new Set(['walker', 'spitter', 'skitter', 'brute', 'shrike', 'coilwick', 'slabback', 'buffer', 'rimepump', 'bellows', 'spindle']);
 export const SCAN_ELITE_CHANCE = 2 / 3;

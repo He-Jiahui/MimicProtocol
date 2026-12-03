@@ -97,10 +97,11 @@ test('the simulation never reads w.look: raid.nl stays 0 and a Husk has 48 HP, t
     close(deep / hpMul, 1, 'prologue spawns carry no night factor even with raid.nl set');
     const trace = [];
     for (let i = 0; i < 600; i++) {
-      stepRaid(raid, idle(raid), 1 / 60);
+      stepRaid(raid, 1 / 60, idle(raid));
       if (i % 60 === 0) { frame(s, raid); assert.equal(raid.nl, 0, 'raid.nl stays 0 under the deep-night frame'); }
       trace.push(raid.player.x, raid.player.z, raid.player.hp, raid.nl, ...raid.enemies.flatMap((e) => [e.x, e.z, e.hp, e.maxHp]));
     }
+    close(raid.time, 10, 'sampled ten simulation seconds');
     const late = raid.spawnEnemy('walker', 150, 230, { state: 'hunt', flat: true });
     assert.equal(late.maxHp, 48, 'a Husk spawned ten seconds in still has 48 HP');
     close(raid.spawnEnemy('walker', 150, 231, { state: 'hunt' }).maxHp, plain.maxHp, 'and a scaled one the same as at the start');

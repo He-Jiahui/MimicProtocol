@@ -10,6 +10,7 @@ import { angleDiff, dist } from '../core/math.js';
 import { VENOM_DPS } from './skill-data.js';
 import { MELEE_UP, CHEST } from './data.js';
 
+import { launchBurst } from './planar-motion.js';
 import { aimDir, clampAim, landing, dodge } from './skill-movement.js';
 import { latchcut, shearwake } from './blade.js';
 import { markerGrenade, deploySentry, tacticalHop, switchyardFlight } from './switchyard.js';
@@ -243,7 +244,7 @@ function threeStrike(raid, p, _input, params) {
   p.swingT = 0.2;
   p.combo = (step + 1) % 3; p.comboT = params.comboTime;
   p.cd.m1 = step === 2 ? params.finisherInterval : params.interval;
-  if (!p.dash && !p.chain) p.dash = { vx: Math.cos(a) * params.stepSpeed, vz: Math.sin(a) * params.stepSpeed, t: params.stepTime };
+  if (!p.dash && !p.chain) p.dash = launchBurst(Math.cos(a), Math.sin(a), params.stepSpeed * params.stepTime, params.stepTime);
   raid.noise(p.x, p.z, params.noise);
 }
 

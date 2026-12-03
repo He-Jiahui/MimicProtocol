@@ -1,10 +1,13 @@
 import { contact, areaContact } from './accessory-combat.js';
 import { angleDiff, dist, dist2, project } from '../core/math.js';
 import { MELEE_UP, LOW_TOP } from './data.js';
+import { launchBurst, advanceBurst } from './planar-motion.js';
+import { arenaOutside } from './boss.js';
 import { clearRoute } from './skill-movement.js';
 
 const pink = [1, 0.35, 0.5];
 const distance = (a,b) => dist(a.x,a.z,b.x,b.z);
+const slashReach = e => e.r + 1.5;
 const visible = (raid,p,e) => raid.world.raycast(p.x,p.z,e.x,e.z,raid.bodyY(p)+1,raid.aimHeightOf(e),true,LOW_TOP) >= 1;
 function reachable(raid,p,e,k,firstView) {
   if (!raid.isTarget(e) || !raid.inReachY(e,raid.bodyY(p),MELEE_UP)) return false;
@@ -45,7 +48,10 @@ function nextTarget(raid,p,c) {
 function cue(raid,c,target) {
   const p = raid.player;
   c.from = { x:p.x, z:p.z, fy:raid.bodyY(p), r:p.r };
-  c.target = target; c.due = raid.time + c.k.spacing;
+  const site = foothold(raid,p,target);
+  const dx = site.x - p.x, dz = site.z - p.z;
+  c.flight = launchBurst(dx, dz, Math.hypot(dx,dz), c.k.spacing);
+  c.target = target; c.lastStep = raid.time; c.due = raid.time + c.k.spacing;
   raid.emit({t:'ring', x:target.x,z:target.z,r:target.r+0.4,col:pink,life:c.k.spacing,k:3});
 }
 export function latchcut(raid,p,input,k) {
@@ -76,14 +82,14 @@ export function shearwake(raid,p,_input,k) {
   p.storm = { k, next:raid.time + k.beat, end:raid.time + k.duration };
   raid.setCd('r',k.cd); raid.sfx('ult'); pulse(raid,p,k,raid.ticket);
 }
-function landCut(raid,p,c,e,site) {
+function landCut(raid,p,c,e) {
   const sx=c.from.x, sz=c.from.z, base=c.k.damage + c.k.perPoint*p.momentum, exposed=e.st.exposedT>0;
   // The last two leaps are free even if momentum was gained after the cast.
   const payment = c.left > c.k.freeLandings ? Math.min(c.k.cost,p.momentum) : 0;
   p.momentum -= payment; p.momT=raid.time;
-  p.x=site.x; p.z=site.z; raid.world.place(p); p.face=Math.atan2(e.z-p.z,e.x-p.x); p.swingT=0.2;
+  p.face=Math.atan2(e.z-p.z,e.x-p.x); p.swingT=0.2;
   raid.emit({t:'beam',x:sx,z:sz,x2:p.x,z2:p.z,col:pink,life:0.18,w:0.22,k:4});
-  raid.emit({t:'slash',x:p.x,z:p.z,r:e.r+1.5,half:1.2,angle:p.face,col:pink}); const sound=raid.sfx('slash3');
+  raid.emit({t:'slash',x:p.x,z:p.z,r:slashReach(e),half:1.2,angle:p.face,col:pink}); const sound=raid.sfx('slash3');
   if(!c.landings) raid.onPresentation?.('latchcut',p,p,null,[sound],c);
   const crits = c.echo ? new Map() : null;
   raid.castCrits=crits;
@@ -109,19 +115,23 @@ export function tickBlade(raid,p) {
     const next = nextTarget(raid,p,c);
     if (next) cue(raid,c,next); else p.chain = null;
   } else if (c?.target) {
-    const e = c.target, site = reachable(raid,c.from,e,c.landings?c.k:{...c.k,range:c.k.rangeBase??c.k.range},c.landings ? null : c.firstView) && foothold(raid,c.from,e);
-    if (!site) {
-      // An invalid cue returns to its starting footprint without spending momentum or a leap.
-      if (raid.world.circleFree(c.from.x,c.from.z,p.r)) { p.x=c.from.x; p.z=c.from.z; raid.world.place(p); }
-      c.target = null;
-      if (!c.landings) p.chain = null;
-    } else if (now >= c.due) {
-      landCut(raid,p,c,e,site); c.target = null;
-      if (!c.left) p.chain = null;
-    } else {
-      const t = 1 - (c.due - raid.time) / c.k.spacing;
-      p.x = c.from.x + (site.x-c.from.x)*t; p.z = c.from.z + (site.z-c.from.z)*t;
-      raid.world.place(p); p.moving = true;
+    const e = c.target, flight = c.flight;
+    const valid = raid.enemies.includes(e) && reachable(raid,c.from,e,c.landings ? c.k : {...c.k,range:c.k.rangeBase??c.k.range},c.landings ? null : c.firstView);
+    // Commit each leap to its chosen footing; other forces can displace the operator.
+    // Clear the whole swept body before advancing, including terrain changed since takeoff.
+    let blocked = false;
+    if (valid) advanceBurst(flight, raid.time - c.lastStep, (dx, dz) => {
+      const x = p.x + dx, z = p.z + dz, w = raid.world, arena = raid.bossArena;
+      blocked = !clearRoute(w,p,x,z,p.r) || (arena?.sealed && arenaOutside(arena,x,z,-0.6));
+      if (!blocked) { p.x += dx; p.z += dz; w.resolveCircle(p,p.r); p.moving = true; }
+    });
+    c.lastStep = raid.time;
+    if (!valid || blocked || !flight.t) {
+      // A lost cue stops on legal ground. Pay only for a live body still inside the
+      // slash at the resolved footprint; never snap to a fleeing body or back to takeoff.
+      if (valid && !blocked && distance(p,e) <= slashReach(e) && raid.inReachY(e,raid.bodyY(p),MELEE_UP) && visible(raid,p,e)) landCut(raid,p,c,e);
+      c.target = null; c.flight = null;
+      if (!c.landings || !c.left) p.chain = null;
     }
   }
   if (s) {
