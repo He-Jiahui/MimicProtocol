@@ -6,7 +6,7 @@
 // on a cue in the ending.
 //
 // PROLOGUE_SHOTS[id](raid) -> { keys, end?, handoff?, yaw?, handoffTime?, onFrame }. Keys are
-// [{ at, ex, ey, ez, tx, ty, tz, fov, ext, focus, cut, dof, ease, black, white, mist }], in metres
+// [{ at, ex, ey, ez, tx, ty, tz, fov, ext, focus, cut, dof, ease, black, mist }], in metres
 // and radians, times from the start of each camera (7.7). onFrame stages what a shot frames, on the
 // raid, for the renderer: raid.prologueAircraft (drawn by render/prologue-props.js) and
 // raid.prologuePuppets (render/prologue-puppets.js). The puppets of Camera 2 are owned by the
@@ -45,7 +45,7 @@ function track(t0, t1, step, fn) {
 export const C1 = {
   eye0: P(146, 11.2, 94), eye1: P(147, 11.6, 90), fov: 0.55,
   look0: P(146, 40, 94 - 400),   // far north, 40 m up
-  pulse: 3.5,                   // the line of light down the Lantern's bearing; one white frame
+  pulse: 3.5,                   // the line of light down the Lantern's bearing
   ease: [4, 9],                 // the eye eases to eye1
   tail: 5.5, west: 7.0, east: 7.6,   // the sections shear away (tail first, then the two cabins)
   strike: 12.5, black: 0.8,     // into the lens; 0.8 s of black
@@ -124,12 +124,9 @@ function shotC1(raid) {
   const keys = [
     key(0, C1.eye0, C1.look0, base),
     key(C1.pulse - 0.02, C1.eye0, C1.look0, { ...base, ease: 'linear' }),
-    // One white frame as the line touches the aircraft: a hard cut to white and back, 1/30 s long
-    // (one frame of film, so a slow frame cannot step over it).
+    // The world-space Lantern beam meets the aircraft as the camera begins following it.
     key(C1.pulse, C1.eye0, follow(C1.pulse), { ...base, ease: 'linear' }),
-    key(C1.pulse, C1.eye0, follow(C1.pulse), { ...base, white: 1 }),
-    key(C1.pulse + 1 / 30, C1.eye0, follow(C1.pulse + 1 / 30), { ...base, white: 1, ease: 'linear' }),
-    key(C1.pulse + 1 / 30, C1.eye0, follow(C1.pulse + 1 / 30), base),
+    key(C1.pulse + 1 / 30, C1.eye0, follow(C1.pulse + 1 / 30), { ...base, ease: 'linear' }),
     ...track(C1.pulse + 0.1, C1.strike - 0.02, 0.1, (t) => key(t, eyeAt(t), follow(t), base)),
     // It strikes the lens: a hard cut to black, held 0.8 s.
     key(C1.strike, C1.eye1, follow(C1.strike - 0.02), { ...base, black: 1 }),

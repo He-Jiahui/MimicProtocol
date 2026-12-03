@@ -2,6 +2,8 @@
 
 [Theory](../theory/intensity-ladder.md) · [timing rules](checks.md) · [operation](../operations/rank-and-release/SKILL.md)
 
+**t496u takes precedence over an older ladder experiment.** The table below records that experiment's tests and trial values. VL-1/2/3/4/8/12 do not permit a score to grade, invert, flash, freeze, zoom, distort or draw lines on the world today. For scoring, compare local bodies, timing, sounds and bounded recoil; a higher rank may get more of those channels and must still settle. `barrage` went from 3f hold, 1/1 invert/lines, radial .73 to 0f, 0/0 and no radial lane. Its .97 one-frame local glint and 5.3 px recovery remain. The old `flash` wrote no white quad. [Contact and overlap comparisons](../operations/score-impact/cases/unheld-contact.md).
+
 **P** existing project value, **G** published guideline, **T** trial setting from this study. A trial setting finds failures; it is never reported as a proven threshold. Frames are 60 Hz. **Lens load** at a frame = `shake/7 + radial + color + distortion + vignette + blur`. Report `peak / load-ms / frames from release to rest`. The [probe](../../../practice/x-esc-skills-2/measure.mjs) computes it (section `ladder`).
 
 | ID | Check | Fails when |
@@ -23,6 +25,6 @@
 
 **VL-3 and warnings.** In today's code a wind-up preview *can* own the foreground (`LiveScores.draw`). Under this rule a preview carries its score's rank and may not own the lens when its lens load is 0; its floor shape, arrow, icon and voice always play. So the rule can dim a warning's optics and cannot hide its meaning. If a threat is missed, strengthen its shape, voice or bearing (see [behavior-routine](../../behavior-routine/SKILL.md)).
 
-**Conflict recorded with the older rule.** [Timing rule 2](checks.md) asks for a two-frame hold on "ordinary casts". X-M1-FLASH-1 removed it from the player's M1 because of frequency. The measurements in [case D3](../operations/rank-and-release/cases/darksignal.md) show that hostile rank 1 contacts repeat faster than the player's. Until John or the VFX owner amends rule 2, keep both numbers in the receipt.
+**Historical conflict, resolved.** TL froze normal casts and X-M1-FLASH-1 experimented on a separate branch. The t496u rule starts from `c1af95cb` and applies equally to hostile contacts, every player slot, the third Blade swing and boss phases. A frequency guideline cannot grant a rare score one flash. The underlying combat HitStop has a different owner; keep its pacing independent from the VFX picture.
 
 **Reading a failure.** VL-2: change the *lower* event first. Raising the top makes the next inversion. VL-4: count the sequence, not one cast. VL-5: sample one frame before and after the limit; a zero last frame can hide a jump.

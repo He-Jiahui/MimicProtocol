@@ -18,21 +18,18 @@ export class CutsceneView {
     this.doc = doc; this.plate = null; this.hud = 'shown'; this.sig = ''; this.bar = null; this.pressed = false;
     this.fade = null; this.fadeSig = '';
   }
-  // The shot's black or white over the picture (a cut to black, one white frame, a fade; PR-F5),
-  // under the HUD so a banner still reads over it.
+  // Fade to black between shots, beneath the HUD so the banner remains readable.
   showFade(view, root) {
-    const black = view.black || 0, white = view.white || 0, sig = black.toFixed(3) + '/' + white.toFixed(3);
+    const black = view.black || 0, sig = black.toFixed(3);
     if (sig === this.fadeSig) return;
     this.fadeSig = sig;
     if (!this.fade) {
-      if (!black && !white) return;
+      if (!black) return;
       const el = this.fade = this.doc.createElement('div');
       el.id = 'cineFade';
       if (root?.parentNode) root.parentNode.insertBefore(el, root); else this.doc.body.append(el);
     }
-    const st = this.fade.style;
-    st.background = white > black ? '#fff' : '#000';
-    st.opacity = String(Math.max(black, white));
+    this.fade.style.opacity = String(black);
   }
   ensurePlate() {
     if (this.plate) return this.plate;

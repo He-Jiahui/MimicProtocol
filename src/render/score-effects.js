@@ -74,7 +74,7 @@ export function drawScore(s, {score, state, anchor}) {
       card(CAST.fumes,x,.3+u*.4,z,r*.41,gain,u,.4);
     } else if(body==='orb') card(CAST.horizon,x,1.1+u*.35,z,r*.8,1.8*gain,.32*gain);
   }
-  if(v.flash) {s.glow(x,.98,z,.67,col,4*v.flash); for(let j=0;j<7;j++) {const a=j*2.4; s.glow(x+.33*Math.cos(a),1+.32*Math.sin(a),z+.3*Math.sin(a*2),.16,col,3*v.flash);}}
+  if(v.glint) {s.glow(x,.98,z,.67,col,4*v.glint); for(let j=0;j<7;j++) {const a=j*2.4; s.glow(x+.33*Math.cos(a),1+.32*Math.sin(a),z+.3*Math.sin(a*2),.16,col,3*v.glint);}}
   if(v.trail || v.dust) {
     if(v.trail) {
       // Each filament has its own birth and lifetime. The front expands twice
@@ -129,24 +129,25 @@ export function drawScore(s, {score, state, anchor}) {
   s.by=old;
 }
 
-// Lens translation is in CSS pixels, after projection; it never moves the aim ray.
-export function writeScorePost(scene, instance) {
-  const p=scene.r.post; if(p.length < 44) return;
-  p.fill(0,32);
-  if(!instance) return;
-  const {anchor, state:{channels:v,visual}}=instance;
-  const end=anchor.segments?.at(-1);
-  const lensPoint=end || (instance.score.body==='laser' ? {x2:anchor.x+Math.cos(anchor.face)*instance.score.radius,y2:(anchor.fy??0)+1,z2:anchor.z+Math.sin(anchor.face)*instance.score.radius} : null);
-  if(lensPoint) project(scene.cam.vp,lensPoint.x2,lensPoint.y2,lensPoint.z2,scene.tmp);
-  // A distant laser terminus outside the frame cannot be a useful optical centre.
-  if(!lensPoint || scene.tmp[2]<=0 || Math.abs(scene.tmp[0])>1 || Math.abs(scene.tmp[1])>1)
-    project(scene.cam.vp,anchor.x,(anchor.fy??scene.gy(anchor.x,anchor.z))+1,anchor.z,scene.tmp);
-  if(scene.tmp[2]<=0) return;
-  const clamp=x=>Math.max(0,Math.min(1,x));
-  p[32]=clamp(.5+.5*scene.tmp[0]); p[33]=clamp(.5-.5*scene.tmp[1]);
-  p[34]=v.radial||0; p[35]=scene.opts.distort ? v.distortion||0 : 0;
-  p[36]=v.blur||0; p[37]=v.color||0; p[38]=scene.opts.steady ? 0 : v.negativeLines||0; p[39]=v.zoom||0;
-  const shake=(v.shake||0)*(scene.opts.shake??1), a=visual*2.41;
-  p[40]=shake*Math.cos(a)/(scene.r.canvas?.clientWidth||1); p[41]=shake*Math.sin(a)/(scene.r.canvas?.clientHeight||1);
-  p[1]+=v.vignette||0; p[5]+=(v.color||0)*.034;
+// A score may translate the camera by a few CSS pixels. It cannot grade or filter the scene.
+export function writeScoreShake(scene, instance) {
+  const p = scene.r.post;
+  p[12] = p[13] = 0;
+  const shake = (instance?.state.channels.shake || 0) * (scene.opts.shake ?? 1);
+  if (!shake) return;
+  // A laser ending on screen may be visible even when the caster stands behind us.
+  // Otherwise apply the same front-of-camera test as a contact at the caster.
+  const { anchor, score } = instance;
+  const end = anchor.segments?.at(-1) || (score.body === 'laser' ? {
+    x2: anchor.x + Math.cos(anchor.face) * score.radius, y2: (anchor.fy ?? 0) + 1,
+    z2: anchor.z + Math.sin(anchor.face) * score.radius,
+  } : null);
+  const point = scene.tmp;
+  if (end) project(scene.cam.vp, end.x2, end.y2, end.z2, point);
+  if (!end || point[2] <= 0 || Math.abs(point[0]) > 1 || Math.abs(point[1]) > 1)
+    project(scene.cam.vp, anchor.x, (anchor.fy ?? scene.gy(anchor.x,anchor.z)) + 1, anchor.z, point);
+  if (point[2] <= 0) return;
+  const angle = instance.state.visual * 2.41;
+  p[12] = shake * Math.cos(angle) / (scene.r.canvas?.clientWidth || scene.r.width || 1);
+  p[13] = shake * Math.sin(angle) / (scene.r.canvas?.clientHeight || scene.r.height || 1);
 }

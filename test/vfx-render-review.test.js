@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Scene } from '../src/render/scene.js';
-import { drawScore } from '../src/render/score-effects.js';
+import { drawScore, writeScoreShake } from '../src/render/score-effects.js';
 import { Raid } from '../src/sim/raid.js';
 import { generateWorld } from '../src/sim/world.js';
 import { LiveScores } from '../src/ui/live-scores.js';
@@ -10,7 +10,7 @@ import { sample, startOf } from '../src/vfx/score.js';
 
 const world=generateWorld(457,{annex:true});
 const raid=()=>new Raid({world,mode:'range'});
-const renderer=()=>({globals:new Float32Array(8192),post:new Float32Array(64),opts:{},height:720,canvas:{clientWidth:1280,clientHeight:720},render(){}});
+const renderer=()=>({globals:new Float32Array(8192),post:new Float32Array(16),opts:{},height:720,canvas:{clientWidth:1280,clientHeight:720},render(){}});
 
 test('hostile charge, contact and recovery pose keys leave the displayed attack timer at its authoritative value',()=>{
   const r=raid(),p=r.player,e=r.spawnEnemy('walker',p.x+1,p.z,{state:'hunt'}), scene=new Scene(renderer());
@@ -44,27 +44,60 @@ test('a live warning voices its own intake over quiet old dust, and cancellation
   const audio={ctx,play:s=>cues.push(s)};
   const old=scores['threeStrike.finisher'];live.transport.start(old,{x:p.x,z:p.z},old.wind,old.end-2);
   e.windupMax=.5;e.windupT=1/60;
-  const draw=()=>live.draw(scene,gpu,r,{},1/60,1,audio,{hitStop:true});draw();
+  const draw=()=>live.draw(scene,gpu,r,{},1/60,1,audio);draw();
   assert.equal(scene.scoreView.focus.score.id,'spitter.spit');assert.ok(ramps.at(-1)>0);assert.deepEqual(cues,[]);
   e.windupT=0;draw();assert.equal(ramps.at(-1),0);assert.ok(stops.at(-1)<=ctx.currentTime+.07);assert.deepEqual(cues,[]);
 });
 
-test('interrupting a retained finisher clears its submitted post on the first covered build, without replay on uncover',()=>{
+test('finisher contact leaves the optical grade at rest; cover clears recovery shake without replay',()=>{
   const r=raid(),p=r.player,live=new LiveScores(),gpu=renderer(),scene=new Scene(gpu),audio={play(){}};
   const input={aimX:p.x,aimZ:p.z+2};live.bind(r);
-  const cast=()=>r.onPresentation('threeStrike.finisher',p);
-  const draw=dt=>live.draw(scene,gpu,r,input,dt,1,audio,{hitStop:true});
-  const steps=pickupFrames(scores['threeStrike.finisher']);
-  cast();draw(steps/60);assert.equal(gpu.post[38],1);
-  // The raid caller explicitly clears on opening map/bag/pause, then rebuilds
-  // at dt=0. A zero-duration inspection by itself is not an interrupt.
-  draw(0);assert.equal(gpu.post[38],1);
+  const draw=dt=>live.draw(scene,gpu,r,input,dt,1,audio);
+  const grade=()=>[0,1,2,4,5,6,7,9,10,11,14].map(i=>gpu.post[i]);
+  const shake=()=>Math.hypot(gpu.post[12]*1280,gpu.post[13]*720);
+  draw(0); const rest=grade();
+  r.onPresentation('threeStrike.finisher',p);
+  draw(pickupFrames(scores['threeStrike.finisher'])/60);
+  assert.deepEqual(grade(),rest);
+  for(let f=0;f<8 && !shake();f++) {draw(1/60);assert.deepEqual(grade(),rest);}
+  assert.ok(shake()>0,'a readable contact recovery survived');
   live.clear(scene,audio);
-  for(let frame=0;frame<120;frame++){
-    scene.build(r,input,0,1);assert.ok(gpu.post.subarray(32,44).every(v=>v===0));
+  for(let frame=0;frame<12;frame++) {
+    scene.build(r,input,0,1); assert.equal(shake(),0); assert.deepEqual(grade(),rest);
   }
-  draw(1/60);assert.equal(live.transport.casts.length,0);assert.equal(gpu.post[38],0);
-  cast();draw(steps/60);assert.equal(gpu.post[38],1);
+  draw(1/60);assert.equal(live.transport.casts.length,0);assert.equal(shake(),0);
+  r.onPresentation('threeStrike.finisher',p); draw(1/60);
+  assert.equal(live.transport.casts.length,1);assert.deepEqual(grade(),rest);
+});
+
+test('camera shake uses a visible laser endpoint or the caster, and never wakes for a contact behind the camera',()=>{
+  const gpu=renderer(), scene=new Scene(gpu), m=scene.cam.vp;
+  m.fill(0);m[0]=m[5]=m[11]=1; // w=z; visible clip coordinates are x/z,y/z.
+  const anchor={x:0,fy:0,z:-4,face:0}, state={channels:{shake:3},visual:0};
+  const cast=(body,segments)=>writeScoreShake(scene,{state,score:{body,radius:1},anchor:{...anchor,segments}});
+  const px=()=>Math.round(gpu.post[12]*1280);
+  cast('laser',[{x2:0,y2:1,z2:3}]); assert.equal(px(),3);
+  cast('shear'); assert.equal(px(),0);
+  cast('laser',[{x2:10,y2:1,z2:3}]); assert.equal(px(),0,'offscreen far end does not rescue a hidden cast');
+  anchor.z=4;cast('laser',[{x2:0,y2:1,z2:-1}]);assert.equal(px(),3,'visible caster still supplies the contact');
+});
+
+test('overlapping direct hit, kill, blast, hurt, heal and scan effects cannot alter the view grade',()=>{
+  const r=raid(), {x,z}=r.player, gpu=renderer(), scene=new Scene(gpu), control=new Scene(renderer());
+  const input={aimX:x,aimZ:z+2}, col=[1,.35,.5];
+  // Lock only the camera motion to compare the complete post uniform with an idle twin.
+  // Local event bodies and lights must still be present in the exercised scene.
+  scene.opts.shake=control.opts.shake=0;
+  scene.bindRaid(r); control.bindRaid(r);
+  const effects=[{t:'hit',x:x+1,z,big:true},{t:'kill',x:x+1,z,big:true,col},
+    {t:'explode',x:x+1,z,r:3,col},{t:'hurt',amount:60},{t:'heal'}];
+  for(let i=0;i<20;i++) {
+    r.scanFx=null;control.build(r,input,1/60,1);
+    r.scanFx={x,z,t:i/60};scene.handleEvents(effects);scene.build(r,input,1/60,1);
+    assert.deepEqual(gpu.post,control.r.post,`direct contacts on display frame ${i}`);
+    assert.ok(scene.fieldFx.live.some(e=>e.type==='heal') && scene.fieldFx.live.some(e=>e.type==='blast'));
+    assert.ok(scene.rings.length && scene.flashes.length);
+  }
 });
 
 test('filaments expand twice as far as their heads travel, including on a short blocked and sloping laser trace',()=>{

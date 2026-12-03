@@ -97,7 +97,10 @@ function toC3(d) {
 test('every camera is inside 2.1\'s target length; P-C3 keeps 2.5\'s 1.5 / 2.0 / 1.0 / 1.5 s', () => {
   const r = new Raid(prologueRaidOptions({ world: sheet, script: makePrologue({}) }));
   const shots = Object.fromEntries(Object.entries(PROLOGUE_SHOTS).map(([id, f]) => [id, f(r)]));
-  for (const s of Object.values(shots)) checkKeys(s.keys);
+  for (const [id, s] of Object.entries(shots)) {
+    checkKeys(s.keys);
+    assert.ok(s.keys.every(key => !('white' in key)), `${id}: no authored whiteout`);
+  }
   const last = (s) => s.keys[s.keys.length - 1].at;
   // P-C1: 12-15 s to the strike, then 0.8 s of black, held (it chains into P-C2).
   assert.equal(shots['P-C1'].handoff, false);
@@ -122,7 +125,7 @@ test('every camera is inside 2.1\'s target length; P-C3 keeps 2.5\'s 1.5 / 2.0 /
 });
 
 // ---------- P-C1 (7.7) ----------
-test('P-C1: 7.7\'s eye, look and times; the pulse at 3.5 s with one white frame; the strike into the lens at 12.5 s', () => {
+test('P-C1: 7.7\'s eye, look and times; the local pulse at 3.5 s; the strike into the lens at 12.5 s', () => {
   const r = new Raid(prologueRaidOptions({ world: sheet, script: makePrologue({}) }));
   const s = PROLOGUE_SHOTS['P-C1'](r), at = (t) => sampleKeys(s.keys, t, {});
   // 0 s: 146, 11.2, 94; field of view 0.55; looking far north, 40 m up.
@@ -141,14 +144,12 @@ test('P-C1: 7.7\'s eye, look and times; the pulse at 3.5 s with one white frame;
   const a0 = onScreen(k0, ...Object.values(aircraftAt(0).armory).slice(0, 3)), a3 = onScreen(at(3.4), ...Object.values(aircraftAt(3.4).armory).slice(0, 3));
   assert.ok(a0.x > 0.8 && a0.y > 0.5, 'at the right edge, high');
   assert.ok(a3.in && a3.x < a0.x && a3.y > 0.4, 'crossing, still high');
-  // 3.5 s: the line of light comes down the Lantern's bearing and touches it; one white frame.
+  // 3.5 s: the line of light comes down the Lantern's bearing and touches it.
   const pl = pulseAt(C1.pulse);
   assert.equal(pl.reach, 1, 'touching at 3.5 s');
   assert.deepEqual(pl.dir, LANTERN);
   assert.equal(pulseAt(C1.pulse - 0.3), null);
-  const whites = [];
-  for (let t = 0; t <= s.end; t += 1 / 120) if (at(t).white > 0.5) whites.push(t);
-  assert.ok(whites.length > 0 && whites[0] >= C1.pulse - 1e-9 && whites.at(-1) - whites[0] < 1 / 24, 'one white frame at 3.5 s');
+  assert.equal(at(C1.pulse).black, 0, 'the beam remains visible');
   // It lurches and turns toward the hill: from flying west to coming south at the lens.
   const nose = (t) => { const q = aircraftAt(t).armory.q; return qRot(q, [0, 0, -1]); };
   assert.ok(nose(3)[0] < -0.9, 'flying west before the pulse');
@@ -397,7 +398,7 @@ test('Camera 2\'s survivors and pouncers are puppets owned by the cutscene, neve
 });
 
 // ---------- the page and the hooks ----------
-test('the page draws a shot\'s black and white under the HUD; main.js passes the shots; mist and the low-health pulse follow the camera', () => {
+test('the page draws a shot\'s transition to black under the HUD and ignores white flash requests; main.js passes the shots; mist and the low-health pulse follow the camera', () => {
   const made = [];
   const el = () => ({ style: {}, classList: { toggle() {} }, setAttribute() {}, addEventListener() {}, querySelector: () => ({ style: {} }) });
   const root = { classList: { toggle() {} }, querySelector: () => null, parentNode: { insertBefore: (e) => made.push(e) } };
@@ -405,13 +406,13 @@ test('the page draws a shot\'s black and white under the HUD; main.js passes the
   v.update({ active: true, hud: 'out', plate: false, hold: 0, black: 0, white: 0 }, root, null);
   assert.equal(made.length, 0, 'nothing until a shot covers the frame');
   v.update({ active: true, hud: 'out', plate: false, hold: 0, black: 0, white: 1 }, root, null);
-  assert.equal(made.length, 1); assert.equal(made[0].id, 'cineFade');
-  assert.deepEqual([made[0].style.background, made[0].style.opacity], ['#fff', '1']);
+  assert.equal(made.length, 0, 'a legacy white flash request cannot paint the page');
   v.update({ active: true, hud: 'out', plate: false, hold: 0, black: 1, white: 0 }, root, null);
-  assert.deepEqual([made[0].style.background, made[0].style.opacity], ['#000', '1']);
+  assert.equal(made.length, 1); assert.equal(made[0].id, 'cineFade');
+  assert.equal(made[0].style.opacity, '1');
   v.update({ active: false, hud: 'shown', plate: false, hold: 0 }, root, null);
   assert.equal(made[0].style.opacity, '0', 'gone with the camera');
-  assert.match(read('../src/ui/style.css'), /#cineFade \{ position: fixed; inset: 0; pointer-events: none;/);
+  assert.match(read('../src/ui/style.css'), /#cineFade \{ position: fixed; inset: 0; pointer-events: none; background: #000;/);
   assert.match(read('../src/main.js'), /makePrologue\(\{[^\n]*play: \(r, shot\) => this\.cutscene\.play\(r, shot\), shots: PROLOGUE_SHOTS \}\)/);
   const scene = read('../src/render/scene.js');
   assert.match(scene, /this\.r\.fx\[12\] = c\.free && c\.free\.mist < 0\.5 \? 0 : 1/);

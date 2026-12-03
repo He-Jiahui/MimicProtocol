@@ -115,7 +115,7 @@ test('Plague Burst and Pattern Double put their release on the infected host or 
 });
 
 
-test('all three real burst rounds start one voice on their firing ticks even under a competing presentation hold',()=>{
+test('all three real burst rounds start one voice on their firing ticks even during a finisher',()=>{
   for(const overlap of [false,true]){
     const {r,p,live,cast}=room();const input={mx:0,mz:0,aimX:p.x+6,aimZ:p.z};
     const audio=new AudioSys(),starts=[],fired=[];let tick=0;

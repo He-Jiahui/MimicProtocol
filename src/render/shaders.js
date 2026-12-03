@@ -2434,14 +2434,10 @@ ${mistWgsl}
 export const compositeShader = fullscreenVs + /* wgsl */`
 @group(0) @binding(2) var bloomTex: texture_2d<f32>;
 struct Post {
-  a: vec4f,   // bloom, vignette, damage, time
-  b: vec4f,   // exposure, aberration, heal, scan tint
-  c: vec4f,   // focus distance (m), depth of field strength, sharpen, hit pulse
-  d: vec4f,   // ripple count, aspect, bloom threshold, horizontal recovery offset
-  rip: array<vec4f, 4>,   // screen x, screen y, radius (screen heights), strength
-  focusFx: vec4f, // impact UV, radial blur, distortion
-  grade: vec4f, // blur, color, negative/lines, zoom
-  lens: vec4f, // normalized shake offset
+  a: vec4f,   // bloom, vignette, low-health indicator, time
+  b: vec4f,   // exposure, static aberration, unused, unused
+  c: vec4f,   // focus distance (m), depth of field strength, sharpen, unused
+  d: vec4f,   // scored shake XY, bloom threshold, horizontal recovery offset
 }
 @group(0) @binding(3) var<uniform> P: Post;
 @group(0) @binding(4) var blurTex: texture_2d<f32>;
@@ -2450,18 +2446,7 @@ fn aces(x: vec3f) -> vec3f {
   return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), vec3f(0.0), vec3f(1.0));
 }
 @fragment fn fs(in: VOut) -> @location(0) vec4f {
-  var uv = (in.uv - P.focusFx.xy) / (1.0 + P.grade.w) + P.focusFx.xy + P.lens.xy + vec2f(P.d.w, 0.0);
-  let ray = uv - P.focusFx.xy;
-  uv += ray * sin(length(ray)*36.0) * exp(-length(ray)*5.0) * P.focusFx.w*.025;
-  // Shock ripples: a ring of refraction spreading from an impact.
-  let rc = i32(P.d.x);
-  for (var i = 0; i < rc; i++) {
-    let r = P.rip[i];
-    let dv = (uv - r.xy) * vec2f(P.d.y, 1.0);
-    let dl = length(dv);
-    let band = exp(-pow((dl - r.z) / 0.035, 2.0));
-    uv += normalize(dv + vec2f(0.00001)) * band * r.w * 0.022 / vec2f(P.d.y, 1.0);
-  }
+  let uv = in.uv + P.d.xy + vec2f(P.d.w, 0.0);
   let c = uv - 0.5;
   let r2 = dot(c, c);
   let ab = c * r2 * P.b.y;
@@ -2469,12 +2454,6 @@ fn aces(x: vec3f) -> vec3f {
   var col = vec3f(textureSampleLevel(src, smp, uv + ab, 0.0).r, centre.g, textureSampleLevel(src, smp, uv - ab, 0.0).b);
   // Unsharp mask against the blurred copy, then depth of field toward it.
   let blur = textureSampleLevel(blurTex, smp, uv, 0.0).rgb;
-  if (P.focusFx.z > 0.0) {
-    var taps = col;
-    for (var j=1; j<=4; j++) { taps += textureSampleLevel(src,smp,uv-ray*f32(j)*.019*P.focusFx.z,0.).rgb; }
-    col = mix(col,taps*.2,P.focusFx.z);
-  }
-  col = mix(col,blur,P.grade.x);
   col += (col - blur) * P.c.z * 0.5;
   let depth = centre.a * 400.0;
   let coc = clamp(abs(depth - P.c.x) / max(P.c.x, 1.0) - 0.22, 0.0, 1.0) * P.c.y;
@@ -2486,20 +2465,12 @@ fn aces(x: vec3f) -> vec3f {
   col = mix(col, col * vec3f(0.86, 1.0, 1.12), 1.0 - smoothstep(0.0, 0.35, lum));
   col = mix(col, col * vec3f(1.06, 1.0, 0.94), smoothstep(0.5, 2.0, lum));
   col = aces(col);
-  col = mix(vec3f(dot(col, vec3f(0.2126, 0.7152, 0.0722))), col, 1.08+P.grade.y*.42);
+  col = mix(vec3f(dot(col, vec3f(0.2126, 0.7152, 0.0722))), col, 1.08);
   col *= 1.0 - r2 * P.a.y;
   let edge = smoothstep(0.12, 0.5, r2);
   col = mix(col, vec3f(0.8, 0.04, 0.06), edge * min(P.a.z, 0.6));
-  col += vec3f(0.1, 0.5, 0.25) * edge * P.b.z;
-  col += vec3f(0.35, 0.05, 0.25) * edge * P.b.w;
   let g = fract(sin(dot(in.uv * vec2f(1920.0, 1080.0) + P.a.w * 61.0, vec2f(12.9898, 78.233))) * 43758.5453);
   col += (g - 0.5) * 0.014;
-  if (P.grade.z > 0.0) {
-    let dv = ray*vec2f(P.d.y,1.0);
-    let angle = atan2(dv.y,dv.x+.00001);
-    let lines = pow(max(0.,cos(angle*43.+1.6*sin(angle*9.))),14.) * smoothstep(.08,.58,length(dv));
-    col = mix(col,1.-clamp(col,vec3f(0),vec3f(1))+.64*lines,P.grade.z);
-  }
   return vec4f(pow(max(col, vec3f(0.0)), vec3f(1.0 / 2.2)), 1.0);
 }
 `;

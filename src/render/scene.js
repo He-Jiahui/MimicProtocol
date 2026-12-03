@@ -1,4 +1,4 @@
-import { drawScore, writeScorePost } from './score-effects.js';
+import { drawScore, writeScoreShake } from './score-effects.js';
 import { artCell, itemArt } from '../ui/icons.js';
 import { RailContact } from './rail-contact.js';
 import { inKiln } from '../sim/accessory-combat.js';
@@ -195,18 +195,18 @@ export class Scene {
     this.by = 0; this.ey = 0; this.py = 0; this.world = null;
     const F = () => new Float32Array(MAX_PARTICLES);
     this.pool = { n: 0, x: F(), y: F(), z: F(), vx: F(), vy: F(), vz: F(), life: F(), max: F(), size: F(), r: F(), g: F(), b: F(), grav: F(), fl: F() };
-    this.flashes = []; this.rings = []; this.beams = []; this.ghosts = []; this.ripples = [];
+    this.flashes = []; this.rings = []; this.beams = []; this.ghosts = [];
     this.railContact = new RailContact();
     this.fieldFx = new FieldEffects();
     this.coverage = []; this.coverageOrder = []; this.coverageCopy = new Float32Array(0);
     this.fx = new Impacts(this);   // impacts by material, muzzle flashes, tracer ends
     this.openAt = new Map(); this.animRaid = null;
-    this.hitPulse = 0; this.opts = { shake: 1, distort: true, dof: true, rain: 1 };
+    this.opts = { shake: 1, dof: true, rain: 1 };
     this.eye = new Eye(); this.eyeCut = true; this.eyeWorld = null;
     this.lightScratch = []; this.lampScratch = [0, 0, 0, 1]; this.shaftScratch = [0, 0, 0, 1]; this.lampClock = 1;
     this.extra = [];   // moving lights of the frame: train, drone searchlights
     this.tmp = [0, 0, 0];
-    this.damageFlash = 0; this.healFlash = 0; this.recoil = 0; this.dodgeMax = 0.3;
+    this.recoil = 0; this.dodgeMax = 0.3;
     // Character frame: origin, basis (side, up, forward) and its quaternion.
     this.ox = 0; this.oy = 0; this.oz = 0; this.pivot = 0;
     this.S = [1, 0, 0]; this.U = [0, 1, 0]; this.Fw = [0, 0, 1]; this.q = [0, 0, 0, 1];
@@ -515,9 +515,7 @@ export class Scene {
   kick(amount) { this.cam.shake = Math.max(this.cam.shake, amount * this.opts.shake); }
   // A covered raid has no running effect clock; discard the impulse before drawing it.
   settleCamera() { this.cam.shake = 0; }
-  // A refraction ring that spreads from a point in the world (explosions, slams, Overdrive).
-  // Deferred effects from events are placed over the floor at their point (ey, set per event).
-  ripple(x, y, z, radius, strength, life = 0.45) { if (this.opts.distort && this.ripples.length < 4) this.ripples.push({ x, y: y + this.ey, z, radius, strength, t: 0, life }); }
+  // A short-lived point light at the event, measured in world metres.
   flash(x, y, z, col, radius, intensity, life) { if (this.flashes.length < 24) this.flashes.push({ x, y: y + this.ey, z, col, radius, intensity, life, max: life }); }
   shock(x, z, radius, col, life = 0.4, k = 2) { if (this.rings.length < 80) this.rings.push({ x, z, y: this.gy(x, z), radius, col, life, max: life, k }); }
   // The floor height at a point of the world being drawn (0 on flat ground).
@@ -526,7 +524,7 @@ export class Scene {
     this.pool.n = 0; this.openAt.clear(); this.fieldFx.clear();
     this.wakeDash = this.weatherWorld = this.coldDock = null;
     this.shotTrails = new WeakMap();
-    for (const list of [this.flashes, this.rings, this.beams, this.ghosts, this.ripples]) list.length = 0;
+    for (const list of [this.flashes, this.rings, this.beams, this.ghosts]) list.length = 0;
     this.fx = new Impacts(this);
   }
   gy(x, z) { const w = this.world || (this.fx && this.fx.raid && this.fx.raid.world); return w && w.hasHeight ? w.floorAt(x, z) : 0; }
@@ -549,13 +547,13 @@ export class Scene {
       if (e.t === 'prologue') { noteGroundMark(this.raidRef, e); noteSetPiece(this, this.raidRef, e); }   // PR-F3 marks, PR-F4 set pieces
       this.ey = e.x === undefined || e.t === 'muzzle' || e.t === 'tracer' || e.t === 'hit' || e.t === 'wallhit' ? 0 : e.t === 'explode' && e.y !== undefined ? e.y - 0.8 : e.t === 'kill' && e.y !== undefined ? e.y - 0.4 : this.gy(e.x, e.z);
       switch (e.t) {
-        case 'railContact': this.railContact.pending = true; break;
+        case 'railContact': if (!scored) this.railContact.pending = true; break;
         case 'muzzle': this.fx.muzzle(e); this.recoil = 1; break;
         case 'tracer': this.fx.tracer(e); break;
         case 'hit': {
           // What was struck decides the impact (impacts.js); a crit still lands hard.
           this.fx.hit(e);
-          if (e.big) { this.shock(e.x, e.z, 1.4, [1, 0.9, 0.6], 0.18, 3); this.hitPulse = Math.max(this.hitPulse, 0.5); this.kick(0.12); }
+          if (e.big) { this.shock(e.x, e.z, 1.4, [1, 0.9, 0.6], 0.18, 3); this.kick(0.12); }
           break;
         }
         case 'wallhit': this.fx.wallHit(e); break;
@@ -564,7 +562,7 @@ export class Scene {
           const n = kills++ < 6 ? (e.big ? 34 : 10) : 3;
           this.burst(e.x, 1.1, e.z, n, e.big ? 11 : 6, 0.7, 0.24, e.col || [1, 0.15, 0.55]);
           if (kills < 4) this.flash(e.x, 1.5, e.z, e.col || [1, 0.15, 0.55], 10, 2.5, 0.22);
-          if (e.big) { this.ripple(e.x, 1.2, e.z, 5, 0.7); this.kick(0.3); }
+          if (e.big) this.kick(0.3);
           // The body stays for a moment: it buckles and sinks into the street.
           if (e.body && this.ghosts.length < 48 && e.body.kind !== 'cyst' && e.body.kind !== 'dummy' && e.body.kind !== 'matron' && e.body.kind !== 'regent') {
             const b = e.body, civ = b.kind === 'civ';
@@ -578,7 +576,7 @@ export class Scene {
           this.fieldFx.add('blast',e.x,y,e.z,e.col,e.r);
           if (e.cast==='ruptureFront' || e.cast==='cinder' || e.cast==='airstrike' || e.cast==='rupture') this.fieldFx.add('release',e.x,e.y??floor+.08,e.z,e.col,e.r,e.angle,e.half||0,e.cast);
           if((e.y===undefined || Math.abs(y-floor)<.08) && this.world?.surf(e.x,e.z)!==SURF.WATER) this.fieldFx.mark(FX.scorch,e.x,floor,e.z,e.r,e.col);
-          this.flash(e.x,2,e.z,e.col,e.r*4,4,.3); this.kick(e.shake??.25); this.ripple(e.x,1,e.z,e.r*1.6,.5+(e.shake??.25)); break;
+          this.flash(e.x,2,e.z,e.col,e.r*4,4,.3); this.kick(e.shake??.25); break;
         }
         case 'ring':
           if (e.cast) this.fieldFx.add('release',e.x,(e.fy??this.ey)+.10,e.z,e.col,e.r,0,0,e.cast);
@@ -593,7 +591,7 @@ export class Scene {
           break;
         case 'beam': {
           const w=e.w??.12, life=e.life??.15, kind=beamKind(w,life,e.col), floor=this.gy(e.x2,e.z2), y=e.y2??floor+1.3;
-          // A scored beam supplies its own held geometry; retain the contact mark.
+          // A scored beam supplies its own geometry; retain the contact mark.
           if (!scored?.has(e)) this.beam(e.x,e.y??this.ey+1.3,e.z,e.x2,y,e.z2,e.col,life,w,e.k??4,kind,e.cast);
           if (['chain','infection','siphon'].includes(e.cast)) this.fieldFx.add('release',e.x2,y,e.z2,e.col,.78,0,0,e.cast);
           if(kind===FX.rail) {
@@ -605,10 +603,10 @@ export class Scene {
         case 'slash': this.fieldFx.add('slash', e.x, this.ey+1.05, e.z, e.col, e.r, e.angle, e.half); break;
         case 'flare': this.burst(e.x, 1.4, e.z, 26, 9, 0.9, 0.2, [1.0, 0.3, 0.2], -6); this.flash(e.x, 3, e.z, [1.0, 0.3, 0.2], 30, 5, 0.6); break;
         case 'pickup': if (!e.small) this.fieldFx.add('collect',e.x,this.ey+.7,e.z,e.col || [.3,.9,1],.75); this.burst(e.x, 0.6, e.z, e.small ? 3 : 10, 3, 0.6, 0.14, e.col || [0.3, 0.9, 1], -3); break;
-        case 'hurt': this.damageFlash = Math.min(0.6, this.damageFlash + 0.2 + e.amount * 0.012); this.kick(0.22); this.hitPulse = 1; break;
+        case 'hurt': this.kick(0.22); break;
         case 'dodged': this.shock(e.x, e.z, 2.2, [0.6, 0.95, 1], 0.3, 4); break;
         case 'wardBreak': this.fieldFx.add('release',e.x,e.fy+.10,e.z,e.col,.95,0,0,'wardBreak'); break;
-        case 'heal': this.healFlash = 0.2; this.fieldFx.add('heal', 0, 0, 0, [.31,1,.65]); break;
+        case 'heal': this.fieldFx.add('heal', 0, 0, 0, [.31,1,.65]); break;
         case 'shake': this.kick(e.amount); break;
         case 'reveal': this.shock(e.x, e.z, 3, [1, 0.15, 0.6], 0.5, 3); this.burst(e.x, 1.2, e.z, 14, 5, 0.5, 0.18, [1, 0.15, 0.6]); break;
         case 'blink': this.burst(e.x, 1.2, e.z, 12, 4, 0.4, 0.2, [0.85, 0.4, 1]); break;
@@ -2332,11 +2330,10 @@ export class Scene {
     this.eyeCut = true;
   }
 
-  // A null step retains the completed world picture. Input, fixed steps, HUD and sound run outside it.
-  drawRaid(raid, input, dt, aspect, allowHold) {
+  drawRaid(raid, input, dt, aspect, allowRecoil) {
     this.bindRaid(raid);
-    const visualDt = this.railContact.advance(dt, allowHold);
-    if (visualDt !== null) this.r.render(this.build(raid, input, visualDt, aspect));
+    this.railContact.advance(dt, allowRecoil);
+    this.r.render(this.build(raid, input, dt, aspect));
   }
 
   build(raid, input, dt, aspect) {
@@ -2828,42 +2825,27 @@ export class Scene {
     }
     put4(GO.misc, nlights, nblob, annex ? 0 : 1, this.r.texReady && this.r.opts.textures ? 1 : 0);
 
-    this.damageFlash = Math.max(0, this.damageFlash - dt * 1.4);
-    this.healFlash = Math.max(0, this.healFlash - dt * 1.2);
     const post = this.r.post;
     // The low-health pulse is the operator's; a cutscene's camera is not (PR-F5).
     const low = p.maxHp > 0 && p.hp / p.maxHp < 0.3 && !p.dead && !p.hidden && !c.free ? 0.12 + 0.08 * Math.sin(t * 6) : 0;
     // Bloom eases off (doc 43) but still rises as the shops light up through the night.
-    // Context exposure (eye.js): where the operator stands, the lamps round them, the Pulse and
+    // Context exposure (eye.js): where the operator stands, the lamps round them and
     // the lightning. A fixed inspection camera is always settled.
     if (this.eyeWorld !== w) { this.eyeWorld = w; this.eyeCut = true; }
     const tower = !annex && w.towers?.find((tw) => p.x >= tw.foot[0] && p.x < tw.foot[2] && p.z >= tw.foot[1] && p.z < tw.foot[3]);
     const context = annex === 2 ? 'hub' : annex === 1 || (tower && w.stacks?.[tower.id]?.layer > 0) ? 'storey'
       : !dry && shelterAt(coverOf(w), p.x, p.z, pY + 1.6) > 0.5 ? 'cover' : 'street';
-    const eye = this.eye.update(dt, { context, lit, tactical: !c.shoulder, cut: this.eyeCut || !!c.free, steady: this.opts.steady, pulse: sf ? sf.t : null, lightning });
+    const eye = this.eye.update(dt, { context, lit, tactical: !c.shoulder, cut: this.eyeCut || !!c.free, steady: this.opts.steady, lightning });
     this.eyeCut = false;
     this.frame.eye = { context, lit, k: eye.k, dazzle: eye.dazzle };
-    post[0] = N.bloom * (this.opts.bloom ?? 1) * eye.bloom(); post[1] = 1.15; post[2] = this.damageFlash + low; post[3] = t;
-    this.hitPulse = Math.max(0, this.hitPulse - dt * 5);
-    // Chromatic aberration: a hint at rest (it split thin bright glazing bars at 0.012), more on a hit.
-    post[4] = eye.exposure(N.exposure); post[5] = 0.006 + this.hitPulse * 0.05; post[6] = this.healFlash; post[7] = sf && sf.t < 1 ? (1 - sf.t) * 0.18 : 0;
+    post[0] = N.bloom * (this.opts.bloom ?? 1) * eye.bloom(); post[1] = 1.15; post[2] = low; post[3] = t;
+    post[4] = eye.exposure(N.exposure); post[5] = 0.006;
     // Depth of field: focus on the operator from above, on the aim point over the shoulder.
     const fd = F ? Math.hypot(c.ex - F.x, c.ey - (F.y ?? this.gy(F.x, F.z) + 1.2), c.ez - F.z) : c.free ? Math.hypot(c.ex - p.x, c.ey - 1.2 - pY, c.ez - p.z) : c.shoulder ? Math.max(8, Math.hypot(c.ex - input.aimX, c.ey - (Number.isFinite(input.aimY) ? input.aimY : 1.2 + this.gy(input.aimX, input.aimZ)), c.ez - input.aimZ)) : Math.hypot(c.ex - fx, c.ey - 1 - this.py, c.ez - fz);
-    post[8] = fd; post[9] = this.opts.dof ? (c.free ? c.free.dof ?? 1.6 : c.shoulder ? 0.55 + (input.aimHeld ? 0.5 : 0) : 0.5) : 0; post[10] = 0.35; post[11] = this.hitPulse;
-    let nr = 0;
-    for (let i = this.ripples.length - 1; i >= 0; i--) {
-      const r = this.ripples[i];
-      r.t += dt;
-      if (r.t >= r.life) { this.ripples.splice(i, 1); continue; }
-      project(c.vp, r.x, r.y, r.z, this.tmp);
-      if (this.tmp[2] <= 0.5 || nr >= 4) continue;
-      const f = r.t / r.life, o = 16 + nr++ * 4;
-      post[o] = this.tmp[0] * 0.5 + 0.5; post[o + 1] = 1 - (this.tmp[1] * 0.5 + 0.5);
-      post[o + 2] = (r.radius * (0.15 + 0.85 * f)) / (2 * this.tmp[2] * c.tanY); post[o + 3] = r.strength * (1 - f) * (1 - f);
-    }
-    post[12] = nr; post[13] = aspect; post[14] = eye.threshold(); post[15] = this.railContact.offset * this.opts.shake / Math.max(1, this.r.canvas?.clientWidth || this.r.width || 1);
+    post[8] = fd; post[9] = this.opts.dof ? (c.free ? c.free.dof ?? 1.6 : c.shoulder ? 0.55 + (input.aimHeld ? 0.5 : 0) : 0.5) : 0; post[10] = 0.35;
+    post[14] = eye.threshold(); post[15] = this.railContact.offset * this.opts.shake / Math.max(1, this.r.canvas?.clientWidth || this.r.width || 1);
 
-    writeScorePost(this,this.scoreView?.focus);
+    writeScoreShake(this,this.scoreView?.focus);
     this.frame.xrayCount = this.nx;
     this.sortCoverage();
     this.frame.spriteCount = this.ns;

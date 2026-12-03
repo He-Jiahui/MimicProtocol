@@ -200,7 +200,7 @@ test('measured cast boundaries, slash and scan preserve authored geometry; heal 
   raid.doScan();raid.scanFx.t=.12;let f=frame(s,raid,.1);
   assert.equal(cards(f,FX.shimmer).length,1);
   let q=cards(f,FX.sweep)[0];near(q[3],3.7);near(q[10],.2);near(q[11],.8);
-  assert.ok(cards(f,FX.stitch).length>=9 && cards(f,FX.bloom).length===1 && s.healFlash>0);
+  assert.ok(cards(f,FX.stitch).length>=9 && cards(f,FX.bloom).length===1);
   assert.equal(cards(f,FX.collect).length,1);
   near(cards(f,FX.tell)[0][3],12.5);q=cards(f,4)[0];near(q[3],lane.hw);near(q[11],lane.len);
   near(cards(f,FX.scan)[0][3],SCAN_RANGE*.12/.7);

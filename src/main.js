@@ -101,10 +101,10 @@ const game = {
   // ---- graphics settings: presets plus individual controls, kept across sessions ----
   PRESETS: {
     // ao, ssr, haze: screen-space occlusion, mirror reflections and lit haze round lamps (2 = more samples).
-    low: { scale: 0.6, shadows: false, textures: false, bloom: 0.8, dof: false, distort: false, rain: 0.3, reach: 0.6, shake: 1, ao: 0, ssr: 0, haze: 0 },
-    medium: { scale: 0.8, shadows: true, textures: true, bloom: 1, dof: false, distort: true, rain: 0.6, reach: 0.8, shake: 1, ao: 1, ssr: 0, haze: 1 },
-    high: { scale: 1, shadows: true, textures: true, bloom: 1, dof: true, distort: true, rain: 1, reach: 1, shake: 1, ao: 1, ssr: 1, haze: 1 },
-    ultra: { scale: 1, shadows: true, textures: true, bloom: 1.1, dof: true, distort: true, rain: 1.4, reach: 1.4, shake: 1, ao: 2, ssr: 2, haze: 1 },
+    low: { scale: 0.6, shadows: false, textures: false, bloom: 0.8, dof: false, rain: 0.3, reach: 0.6, shake: 1, ao: 0, ssr: 0, haze: 0 },
+    medium: { scale: 0.8, shadows: true, textures: true, bloom: 1, dof: false, rain: 0.6, reach: 0.8, shake: 1, ao: 1, ssr: 0, haze: 1 },
+    high: { scale: 1, shadows: true, textures: true, bloom: 1, dof: true, rain: 1, reach: 1, shake: 1, ao: 1, ssr: 1, haze: 1 },
+    ultra: { scale: 1, shadows: true, textures: true, bloom: 1.1, dof: true, rain: 1.4, reach: 1.4, shake: 1, ao: 2, ssr: 2, haze: 1 },
   },
   settings: null,
   loadSettings() {
@@ -122,7 +122,7 @@ const game = {
     const fx = r.samples > 1 || params.has('fx');
     r.opts.ao = fx ? Number(s.ao) || 0 : 0; r.opts.ssr = fx ? Number(s.ssr) || 0 : 0; r.opts.haze = fx ? Number(s.haze) || 0 : 0;
     r.fxDebug = { ao: 1, ssr: 2, haze: 3 }[params.get('fx')] || 0;
-    Object.assign(sc.opts, { shake: s.shake, distort: s.distort, dof: s.dof, rain: s.rain, bloom: s.bloom, steady: s.steady });
+    Object.assign(sc.opts, { shake: s.shake, dof: s.dof, rain: s.rain, bloom: s.bloom, steady: s.steady });
     this.meterView.bind(this.raid, s.damageMeter);
     this.hud.signalEffects = s.signalEffects !== false;
     this.hitStop.enabled = s.hitStop !== false;
@@ -140,7 +140,7 @@ const game = {
     const check = (k, label) => `<label>${t(label)}<input type="checkbox" data-k="${k}" ${s[k] ? 'checked' : ''}></label>`;
     el.innerHTML = `<div class="presets">${Object.keys(this.PRESETS).map((p) => `<button data-preset="${p}" class="${s.preset === p ? 'on' : ''}">${t(p.toUpperCase())}</button>`).join('')}</div>`
       + slider('scale', 'Render scale', 40, 100) + slider('reach', 'Draw distance', 50, 150) + slider('bloom', 'Bloom', 0, 150) + slider('rain', 'Rain density', 0, 150) + slider('shake', 'Camera shake', 0, 150)
-      + check('shadows', 'Shadows') + check('ao', 'Ambient occlusion') + check('ssr', 'Wet reflections') + check('haze', 'Lamp haze') + check('textures', 'Surface textures') + check('dof', 'Depth of field') + check('distort', 'Shock distortion') + check('fps', 'FPS counter');
+      + check('shadows', 'Shadows') + check('ao', 'Ambient occlusion') + check('ssr', 'Wet reflections') + check('haze', 'Lamp haze') + check('textures', 'Surface textures') + check('dof', 'Depth of field') + check('fps', 'FPS counter');
     el.onclick = (e) => { const p = e.target.dataset.preset; if (!p) return; Object.assign(s, this.PRESETS[p], { preset: p }); this.applySettings(); this.buildSettingsUI(); el.querySelector(`[data-preset="${p}"]`)?.focus({ preventScroll: true }); };
     el.oninput = (e) => {
       const k = e.target.dataset.k;
@@ -725,13 +725,13 @@ const game = {
         this.overlayLock(false, true);
         if (scene.cam.mode === 'shoulder') input.lockWanted = true;
       }
-      // Cover may interrupt a retained contact picture; rebuild once without its score.
+      // Cover clears the live score and its camera offset before the next draw.
       settleCoveredFeedback(frozen || !!raid.choice, scene, this.hud);
       if (this.cutscene.active || frozen) {
         if (frozen) scene.cam.shake=0;
         this.liveScores.clear(scene,this.audio);
         r.render(scene.build(raid, sim, frozen ? 0 : dt, aspect));
-      } else this.liveScores.draw(scene,r,raid,sim,dt,aspect,this.audio,this.settings);
+      } else this.liveScores.draw(scene,r,raid,sim,dt,aspect,this.audio);
       this.hud.update(raid, scene, frozen ? 0 : dt, input);
       this.cutsceneView.update(this.cutscene.view(), this.hud.root, raid);
       this.meterView.draw();

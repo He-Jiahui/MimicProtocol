@@ -17,7 +17,7 @@ export async function init() {
 export function begin(count, reduced = false) {
   active = shot(world, count); scene = new Scene(gpu); submitted = 0;
   scene.bindRaid(active.raid); scene.px = 106; scene.pz = 100;
-  Object.assign(scene.opts, { shake: reduced ? 0 : 1, distort: !reduced, dof: false, steady: reduced });
+  Object.assign(scene.opts, { shake: reduced ? 0 : 1, dof: false, steady: reduced });
   scene.cam.free = { ex: 109, ey: 9, ez: 111, tx: 108, ty: 0.8, tz: 100, fov: 0.88, ext: 35 };
   scene.handleEvents(active.raid.events);
   return { count, hp: active.targets.map(e => [e.id, e.hp]), beam: active.raid.events.filter(e=>e.t==='beam').map(e=>[e.x,e.y,e.z,e.x2,e.y2,e.z2]), cues: active.raid.events.filter(e => e.t === 'sfx').map(e => e.name), cd: active.raid.player.cd.m2 };

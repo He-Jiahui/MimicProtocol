@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { scores, pickupFrames } from '../src/vfx/library.js';
-import { sample, validate } from '../src/vfx/score.js';
+import { scores, readEdit } from '../src/vfx/library.js';
+import { compose, sample, validate } from '../src/vfx/score.js';
 import { Transport } from '../src/vfx/transport.js';
 import { drawScore } from '../src/render/score-effects.js';
 import { SKILL_KITS } from '../src/sim/skill-data.js';
@@ -17,34 +17,45 @@ const clone=structuredClone;
 test('every live kit button and bestiary body has a serializable, validated score',()=>{
   for(const kit of Object.values(SKILL_KITS)) for(const {behavior,key} of kit){
     const s=scores[behavior]; assert.equal(s.template,'A'); assert.equal(s.max,key==='R');
-    assert.ok(new Set(s.tracks.map(t=>t.channel)).size>=10);
+    assert.ok(new Set(s.tracks.map(t=>t.channel)).size>=8);
   }
   for(const kind of monsterKinds) assert.ok(Object.values(scores).some(s=>s.template==='B' && s.actor===kind),kind);
   for(const s of Object.values(scores)) validate(JSON.parse(JSON.stringify(s)));
 });
 
-test('authoring rejects phase leaks, invalid keys, linear residue, a fourth invert frame and stacked monster post',()=>{
+test('authoring rejects phase leaks, invalid keys, linear residue and displaced markers',()=>{
   for(const mutate of [s=>s.tracks[0].length=s.end, s=>s.tracks[0].keys[0][1]=NaN, s=>s.tracks.find(t=>t.channel==='dust').easing='linear',
-    s=>s.tracks.find(t=>t.channel==='negativeLines').length=4, s=>s.markers.impact++, s=>s.tracks.find(t=>t.channel==='dust').trigger='open']){
+    s=>s.markers.impact++, s=>s.tracks.find(t=>t.channel==='dust').trigger='open']){
     const s=clone(scores.barrage); mutate(s); assert.throws(()=>validate(s));
   }
-  const m=clone(scores['mite.pounce']); m.tracks.push({...m.tracks.find(t=>t.channel==='radial'),channel:'color'}); assert.throws(()=>validate(m));
 });
 
-test('the third strike holds three identical pictures and releases into a decaying shake on frame four',()=>{
+test('both editor recipes and saved score edits exclude screen filters and world holds, even at zero gain',()=>{
+  for(const base of [scores.barrage,scores['mite.pounce']]) {
+    const draft=compose({...base,wind:24,tail:40});
+    const forbidden=['GlobalTimeScale','flash','negativeLines','radial','color','blur','distortion','vignette','zoom','invert','concentrationLines','flashHold'];
+    assert.ok(draft.tracks.every(t=>!forbidden.includes(t.channel)));
+    for(const channel of forbidden) {
+      const edit=clone(base);
+      edit.tracks.push({phase:'Impact',channel,trigger:'impact',offset:0,length:1,easing:'step',keys:[[0,0],[1,0]]});
+      assert.throws(()=>readEdit(base,edit),/unknown channel/,channel);
+    }
+  }
+});
+
+test('the third strike keeps a local contact pose as its world clock advances, then releases into its authored shake',()=>{
   const s=scores['threeStrike.finisher'],hit=s.markers.impact;
-  for(let f=0;f<3;f++) {const a=sample(s,hit+f);assert.equal(a.held,true);assert.equal(a.visual,hit);assert.deepEqual(a.channels,sample(s,hit).channels);assert.equal(a.channels.negativeLines,1);}
-  const fourth=sample(s,hit+3);assert.equal(fourth.held,false);assert.equal(fourth.channels.negativeLines,undefined);assert.equal(fourth.channels.shake,6);
+  for(let f=0;f<3;f++){const a=sample(s,hit+f);assert.equal(a.visual,hit+f);assert.equal(a.channels.body,1);assert.equal(a.channels.glint,f===0?1:undefined);}
+  assert.equal(sample(s,hit+3).channels.shake,6);
   assert.ok(Math.abs(sample(s,hit+5.2).channels.shake-6/Math.E)<1e-8);
   assert.equal(sample(s,hit+15).channels.shake,undefined);
 });
 
-test('a late render delivers the impact cue once and freezes another cast until release, including across pause',()=>{
+test('a late render delivers each contact once and advances overlapping casts for the full interval, including across pause',()=>{
   const t=new Transport(), sounds=[];t.start(laser,{});t.advance(10/60);t.start(scores['mite.pounce'],{});
-  // The two-frame windup falls inside a three-frame render interval.
-  t.advance(3/60,c=>sounds.push(c));assert.equal(t.casts[0].frame,12);assert.deepEqual(sounds,['dive']);
-  t.advance(0);assert.equal(t.casts[1].frame,2);assert.equal(t.advance(.5/60,c=>sounds.push(c)).repeat,true);
-  assert.equal(t.casts[0].frame,12);t.advance(1.5/60,c=>sounds.push(c));assert.equal(t.casts[0].frame,13);assert.deepEqual(sounds,['dive']);
+  t.advance(3/60,c=>sounds.push(c));assert.deepEqual(t.casts.map(c=>c.frame),[13,3]);assert.deepEqual(sounds,['dive']);
+  t.advance(0);assert.deepEqual(t.casts.map(c=>c.frame),[13,3]);
+  t.advance(.5/60,c=>sounds.push(c));assert.deepEqual(t.casts.map(c=>c.frame),[13.5,3.5]);
   t.advance(30/60,c=>sounds.push(c));assert.deepEqual(sounds,['dive','rail']);
 });
 
@@ -55,7 +66,7 @@ function geometry(score,frame,extra={}) {
 test('all attack bodies have geometry on their impact frame; a reverse seek reconstructs the same residual',()=>{
   for(const s of Object.values(scores)){
     const hit=s.markers.impact;
-    const isolated={...s,tracks:s.tracks.filter(tr=>['GlobalTimeScale','body'].includes(tr.channel))};
+    const isolated={...s,tracks:s.tracks.filter(tr=>tr.channel==='body')};
     const body=geometry(isolated,hit);assert.ok(body.length,s.id);
     const f=s.phases.Dissipation[0]+3, tail=geometry(s,f);geometry(s,s.end);assert.deepEqual(geometry(s,f),tail);
     for(const [, ...args] of [...body,...tail])assert.ok(args.flat().every(Number.isFinite),s.id);
@@ -84,15 +95,20 @@ test('live warnings borrow the last three prep frames; the release uses the mark
   assert.equal(live.windups(r).length,0); a.t=a.life-2/60;
   const [prep]=live.windups(r);assert.equal(prep.score.id,'titan.wave');assert.equal(prep.state.phase,'Anticipation');assert.equal(prep.state.channels.body,undefined);
   assert.equal(live.transport.casts.length,0);a.end();live.transport.advance(1/60);
-  assert.equal(live.transport.focus.state.held,true);assert.equal(live.transport.focus.anchor.x,target.x);
+  assert.equal(live.transport.focus.state.phase,'Impact');assert.equal(live.transport.focus.anchor.x,target.x);
 });
 
-test('presentation holds retain the submitted raid picture while the caller continues advancing simulation',()=>{
+test('sustained mixed casts submit a fresh world picture on every live frame and drain without presentation debt',()=>{
   const r=new Raid({world,mode:'range'}),live=new LiveScores();live.bind(r);
-  const frames=[],scene={build:()=>r.time}, renderer={render:picture=>frames.push(picture)}, audio={play(){}}, settings={hitStop:true};
-  r.onPresentation('barrage',r.player);
-  const draw=()=>{r.time+=1/60;live.draw(scene,renderer,r,{},1/60,1,audio,settings);};
-  for(let i=0;i<pickupFrames(scores.barrage);i++)draw();
-  const impact=frames.at(-1),n=frames.length;draw();draw();assert.equal(frames.length,n);assert.ok(r.time>impact);draw();
-  assert.equal(frames.length,n+1);assert.equal(live.transport.focus.state.channels.negativeLines,undefined);
+  const frames=[],scene={build:(_r,_i,dt)=>[r.time,dt]}, renderer={render:picture=>frames.push(picture)}, audio={play(){}};
+  const draw=()=>{const dt=1/120;r.time+=dt;live.draw(scene,renderer,r,{},dt,1,audio,{hitStop:true}); assert.deepEqual(frames.at(-1),[r.time,dt]);};
+  for(let tick=0;tick<240;tick++) {
+    if(tick%4===0)r.onPresentation('burstRifle',r.player);
+    if(tick%7===0)r.onPresentation('threeStrike',r.player);
+    if(tick%11===0)r.onPresentation('threeStrike.finisher',r.player);
+    if(tick%17===0)r.onPresentation('barrage',r.player);
+    draw();
+  }
+  for(let tick=0;tick<150;tick++)draw();
+  assert.equal(frames.length,390);assert.deepEqual(live.transport.casts,[]);assert.equal(live.transport.focus,null);
 });

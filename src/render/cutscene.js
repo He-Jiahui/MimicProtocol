@@ -15,8 +15,7 @@
 //                 keep sharp, default the floor + 1.2 m). Without one they follow the operator.
 //       cut, dof  the cut-away and the depth-of-field strength (defaults 0 and 1.6)
 //       ease      how the move into this key runs: 'inOut' (default), 'linear', 'in', 'out'
-//       black, white  how much of the frame is covered by black or by white, 0 to 1 (default 0;
-//                 the page draws them, ui/cutscene-view.js): a cut to black, one white frame, a fade
+//       black     fade to black for a scene transition, 0 to 1 (default 0; ui/cutscene-view.js)
 //       mist      0 switches the prologue's mist banks off for the frame (render/mist-banks.js;
 //                 default 1): a camera over open ground the route never reaches (PR-F5)
 //       rain      scales the rain drawn for the frame (default 1); 0 where it does not read from
@@ -78,7 +77,7 @@ export function sampleKeys(keys, t, out = {}) {
   out.ext = a.ext == null && B.ext == null ? undefined : num('ext', SHADOW_EXT.free);
   out.cut = num('cut', 0);
   out.dof = num('dof', FREE_DOF);
-  out.black = num('black', 0); out.white = num('white', 0); out.mist = num('mist', 1); out.rain = num('rain', 1);
+  out.black = num('black', 0); out.mist = num('mist', 1); out.rain = num('rain', 1);
   const fa = a.focus, fb = B.focus;
   if (fa && fb) {
     const F = out.focus && out.focus !== fa && out.focus !== fb ? out.focus : (out.focus = {});
@@ -173,7 +172,7 @@ export class Cutscene {
     const f = this.free, F = this.from;
     for (const k of POSE) F[k] = f[k];
     F.fov = f.fov; F.cut = f.cut; F.dof = f.dof; F.ext = f.ext ?? SHADOW_EXT.free;
-    f.black = f.white = 0; f.mist = f.rain = 1;   // the handoff is play's own picture
+    f.black = 0; f.mist = f.rain = 1;   // the handoff is play's own picture
     F.focus = f.focus ? { ...f.focus } : this.followPoint({});
     this.state = 'handoff'; this.h = 0;
     this.blendHandoff(0);
@@ -240,8 +239,7 @@ export class Cutscene {
       plate: s === 'playing' && this.shot.skippable && this.t >= SKIP_PLATE_AT,
       hold: s === 'playing' ? clamp01(this.hold / SKIP_HOLD) : 0,
     };
-    // The shot's own black or white over the picture (a key's black and white; PR-F5).
-    if (s === 'playing' || s === 'held') { v.black = this.free.black || 0; v.white = this.free.white || 0; }
+    if (s === 'playing' || s === 'held') v.black = this.free.black || 0;
     return v;
   }
 }

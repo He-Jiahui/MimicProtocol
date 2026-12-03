@@ -80,7 +80,7 @@ const ctx = () => {
   return record;
 };
 
-test('only a real pulse draws an echo and visor static, under the marks, with all HUD comfort gates respected', t => {
+test('a real scan draws only the minimap echo under the marks; the visor stays clear with every setting', t => {
   globalThis.window = { devicePixelRatio:1 }; t.after(() => { delete globalThis.window; });
   const canvas = {clientWidth:800,clientHeight:600,width:800,height:600}, hud = Object.create(Hud.prototype);
   let blocked = false;
@@ -98,11 +98,7 @@ test('only a real pulse draws an echo and visor static, under the marks, with al
   let now = 0; t.mock.method(performance, 'now', () => now);
   raid.scanFx={x:10,z:13,t:SCAN_PAINT_MS / 2000};
   const fx=draw(); assert.equal(fx.arcs.length,1); assert.deepEqual(fx.arcs[0].slice(1,4),[104,103,35*(1-.5**3)]);
-  assert.equal(fx.mini.ops.at(-1)[0],'marks'); assert.ok(fx.tears.length>0);
-  assert.ok(fx.tears.every(([,x,,width]) => x+width <= 96 || x >= 704));
-  assert.ok(fx.visor.ops.some(([key,x,y,w,h])=>key==='rect' && x<792 && x+w>792 && y<300 && y+h>300 && w<800));
-  assert.ok(fx.visor.ops.some(([key,rule])=>key==='clip' && rule==='evenodd'));
-  assert.deepEqual(draw().tears,fx.tears,'same raid time gives the same static');
+  assert.equal(fx.mini.ops.at(-1)[0],'marks'); assert.equal(fx.tears.length,0);
   const quiet=()=>{const f=draw();assert.equal(f.arcs.length,0);assert.equal(f.tears.length,0);};
   hud.reducedMotion.matches=true; quiet();hud.reducedMotion.matches=false;
   hud.signalEffects=false; quiet();hud.signalEffects=true;

@@ -9,11 +9,8 @@
 // crossing a lit plaza does not pump the frame.
 //
 // The bloom threshold follows the eye: where the eye is open a lamp spills a little sooner, as
-// on a real sensor, and where it is closed later. The Lantern Pulse and lightning dazzle it
-// briefly: a capped brightening and spill, then the eye closes on the flash and reopens. The
-// steady setting turns the dazzle off. A dazzle never reaches past DAZZLE_CAP, and the Pulse's is
-// smaller still, so a revealed Mimic's outline is never washed out (glare that hides a Mimic is
-// a bug).
+// on a real sensor, and where it is closed later. Weather lightning may dazzle it
+// briefly; the steady setting turns that off. Skills do not drive the eye.
 export const EYE = {
   // Multipliers on the track's exposure, by where the operator stands.
   target: { street: 1, cover: 1.12, storey: 1.18, hub: 1 },
@@ -27,7 +24,7 @@ export const EYE = {
   threshold: 1.1,                     // the bloom threshold at an eye of 1 (scene-linear)
   thresholdMin: 0.95, thresholdMax: 1.3,
   dazzleCap: 0.1,                     // the most a flash adds to exposure (10 %)
-  pulseDazzle: 0.06, lightningDazzle: 0.55,
+  lightningDazzle: 0.55,
 };
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -44,18 +41,10 @@ export class Eye {
     if (ctx.tactical) k = 1 + (k - 1) * EYE.tactical.damp;
     return clamp(k, EYE.min, EYE.max);
   }
-  // Advance by dt seconds. ctx adds: cut (snap), steady, pulse (seconds since a Pulse, or
-  // null), lightning (the storm flash, 0 to about 0.2). Returns this, with k (the eye),
-  // flash (the dazzle's brightening, 0 to dazzleCap), exposure(base) and threshold().
+  // Weather lightning (0 to about 0.2) is the only dazzle input.
   update(dt, ctx) {
     const want = this.target(ctx);
-    // The flash the eye is looking at: the Pulse's short burst and the lightning.
-    let flash = 0;
-    if (!ctx.steady) {
-      if (ctx.pulse != null && ctx.pulse >= 0 && ctx.pulse < 0.35) flash = Math.max(flash, EYE.pulseDazzle * (1 - ctx.pulse / 0.35));
-      flash = Math.max(flash, (ctx.lightning || 0) * EYE.lightningDazzle);
-    }
-    this.dazzle = Math.min(flash, EYE.dazzleCap);
+    this.dazzle = ctx.steady ? 0 : clamp((ctx.lightning || 0) * EYE.lightningDazzle, 0, EYE.dazzleCap);
     if (ctx.cut || !this.started) { this.k = want; this.started = true; return this; }
     // The eye closes on a flash as it would on a brighter scene, then reopens slowly.
     const goal = want / (1 + this.dazzle * 2.5);

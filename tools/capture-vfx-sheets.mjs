@@ -38,7 +38,7 @@ try {
   await run(`(async()=>{
     const {Scene}=await import('/src/render/scene.js'); const build=Scene.prototype.build;
     Scene.prototype.build=function(...args){const result=build.apply(this,args); const c=this.scoreView?.focus;
-      if(c) {const {frame,phase,held,channels,clips}=c.state; window.lastPicture={frame,phase,held,shake:channels.shake||0,negative:this.r.post[38],radial:this.r.post[34],body:clips.body?.shape|| (channels.body?c.score.body:null),trail:+!!channels.trail,dust:+!!channels.dust,channels:Object.keys(channels).length}; window.deviceQueue=this.r.device.queue;}return result;};
+      if(c) {const {frame,phase,visual,channels,clips}=c.state; window.lastPicture={frame,phase,visual,worldTime:this.time,shake:channels.shake||0,lanes:Object.keys(channels),body:clips.body?.shape|| (channels.body?c.score.body:null),trail:+!!channels.trail,dust:+!!channels.dust,channels:Object.keys(channels).length}; window.deviceQueue=this.r.device.queue;}return result;};
     window.q=name=>document.querySelector('[data-'+name+']'); window.scores=(await import('/src/vfx/library.js')).scores;
     window.choose=id=>{q('score').value=id;q('score').dispatchEvent(new Event('change'));};
     window.seekTo=f=>{q('seek').value=f;q('seek').dispatchEvent(new Event('input'));};
@@ -49,9 +49,11 @@ try {
   const ids=await run(`Array.from(q('score').options,o=>o.value)`), sweep=[];
   for(const id of ids) {
     const row=await run(`(async()=>{const id=${JSON.stringify(id)},s=scores[id];choose(id);const pictures=[];for(const f of [s.wind-1,s.wind,s.phases.Dissipation[0],s.phases.Dissipation[0]+1,s.phases.Dissipation[0]+9,s.end]){seekTo(f);pictures.push(await drawAt(0));}return {id,pictures};})()`);
-    assert.equal(row.pictures[0].phase,'Anticipation',id);assert.equal(row.pictures[1].held,true,id);assert.ok(row.pictures[2].shake>0,id);assert.equal(row.pictures.at(-1).channels,0,id);
-    const [,contact,release,next,late]=row.pictures;
-    if(contact.radial>0){assert.equal(release.radial,contact.radial,id);assert.ok(next.radial>0 && next.radial<release.radial,id);assert.equal(late.radial,0,id);}
+    assert.equal(row.pictures[0].phase,'Anticipation',id);assert.equal(row.pictures[1].phase,'Impact',id);assert.ok(row.pictures[2].shake>0,id);assert.equal(row.pictures.at(-1).channels,0,id);
+    for(const p of row.pictures) {
+      assert.equal(p.visual,p.frame,id); assert.equal(p.worldTime,p.frame/60,id);
+      assert.ok(!p.lanes.some(c=>['negativeLines','GlobalTimeScale','radial','color','zoom','distortion','vignette','blur','flash'].includes(c)),id);
+    }
     sweep.push(row);
   }
   async function shot(name){await run('paint()');const s=await send('Page.captureScreenshot',{format:'webp',quality:90});await writeFile(join(out,name+'.webp'),Buffer.from(s.data,'base64'));}
@@ -59,7 +61,7 @@ try {
   for(const id of ['burstRifle','threeStrike.finisher','matron.egg','regent.draft','matron.frenzy','regent.gale'])for(const hz of [30,120]){
     const take=await run(`(async()=>{const id=${JSON.stringify(id)},hz=${hz},s=scores[id];choose(id);playFrom(0);
       const contact=[];let release,rest;for(let n=1;n<=Math.ceil((s.end+4)*hz/60);n++){const p=await drawAt(n*1000/hz);
-        if(p.held)contact.push({tick:n,...p});if(!release && p.phase==='Dissipation')release={tick:n,...p};if(p.frame===s.end){rest={tick:n,...p};break;}}return {id,hz,contact,release,rest};})()`);
+        if(p.phase==='Impact')contact.push({tick:n,...p});if(!release && p.phase==='Dissipation')release={tick:n,...p};if(p.frame===s.end){rest={tick:n,...p};break;}}return {id,hz,contact,release,rest};})()`);
     assert.ok(take.contact.length && take.release && take.rest?.channels===0,id);takes.push(take);
   }
   for(const [id,positions] of Object.entries({'threeStrike.finisher':[12,13,21],burstRifle:[3,7], 'regent.draft':[3,4,6],'matron.frenzy':[3,9,16],'regent.gale':[4,7,12]})){
@@ -67,11 +69,11 @@ try {
   }
   const pixels=[];
   // Exclude the moving playhead: hash only the world viewport. The lossless
-  // captures must match across the hold and change when the world is released.
+  // captures must change across the finisher contact as the world advances.
   for(const f of [10,11,12,13]){await run(`(async()=>{choose('threeStrike.finisher');seekTo(${f});await drawAt(0);await paint();})()`);
     const shot=await send('Page.captureScreenshot',{format:'png',clip:{x:16,y:16,width:600,height:450,scale:1}});
     pixels.push({f,sha256:createHash('sha256').update(Buffer.from(shot.data,'base64')).digest('hex')});}
-  assert.equal(new Set(pixels.slice(0,3).map(p=>p.sha256)).size,1);assert.notEqual(pixels[2].sha256,pixels[3].sha256);
+  assert.equal(new Set(pixels.map(p=>p.sha256)).size,pixels.length);
   // Exercise the same local draft and full export used to ship an editor change.
   const roundTrip=await run(`(async()=>{choose('burstRifle');const buttons=[...q('tracks').querySelectorAll('button')];buttons.find(b=>b.textContent==='dust').click();
     const base=q('keys').value,k=JSON.parse(base);k[0][1]*=.5;q('keys').value=JSON.stringify(k);q('apply').click();const accepted=q('status').textContent;
@@ -79,12 +81,10 @@ try {
     const json=JSON.parse(await exported.text()),{readEdit}=await import('/src/vfx/library.js');readEdit(scores.burstRifle,json);
     const changed=json.tracks.find(t=>t.channel==='dust').keys[0][1]; q('length').value=999;q('apply').click();const rejected=q('status').textContent;
     q('reset').click();const select=(name,i=0)=>[...q('tracks').querySelectorAll('button')].filter(b=>b.textContent===name)[i].click();
-    select('dust');const restored=q('keys').value===base;select('radial',1);q('offset').value=3;q('apply').click();const delayed=q('status').textContent;
-    select('radial');const keys=JSON.parse(q('keys').value);for(const k of keys)k[1]=.12;q('keys').value=JSON.stringify(keys);q('apply').click();
-    select('radial',1);const coupled=JSON.parse(q('keys').value)[0][1];seekTo(5);const release=(await drawAt(0)).radial;q('reset').click();
-    return {accepted,changed,rejected,restored,delayed,coupled,release};})()`);
+    select('dust');const restored=q('keys').value===base;const hasRemovedLane=buttons.some(b=>['radial','negativeLines','GlobalTimeScale'].includes(b.textContent));
+    return {accepted,changed,rejected,restored,hasRemovedLane};})()`);
   assert.ok(roundTrip.restored && roundTrip.rejected.includes('phase') && roundTrip.accepted==='Curve saved');
-  assert.ok(roundTrip.delayed.includes('decay continuously'));assert.equal(roundTrip.coupled,.12);assert.ok(Math.abs(roundTrip.release-.12)<1e-6);
+  assert.equal(roundTrip.hasRemovedLane,false);
   // Capture in native callback time, separately from the clock-controlled samples.
   const clip=await run(`(async()=>{choose('threeStrike.finisher');seekTo(0);await drawAt(0);await paint();
     const stream=document.querySelector('#gpu').captureStream(60),rec=new MediaRecorder(stream,{mimeType:'video/webm;codecs=vp9'}),chunks=[];
@@ -105,13 +105,13 @@ try {
     p.combo=2;p.comboT=1;g.settings.hitStop=true;g.scene.opts.steady=false;
     castSkill(r,'m1',{aimX:p.x+3,aimZ:p.z});
     const snap=()=>({mode:g.state,casts:g.liveScores.transport.casts.length,score:g.scene.scoreView?.focus?.score.id??null,
-      held:g.liveScores.transport.held,negative:g.renderer.post[38],shake:g.scene.cam.shake,raidTime:r.time});
-    const tick=()=>g.tick(g.last+1000/60);for(let i=0;i<6&&!g.liveScores.transport.held;i++)tick();const contact=snap();
+      phase:g.scene.scoreView?.focus?.state.phase,shake:g.scene.cam.shake,raidTime:r.time});
+    const tick=()=>g.tick(g.last+1000/60);for(let i=0;i<6&&snap().phase!=='Impact';i++)tick();const contact=snap();
     g.scene.kick(.22);g.setPaused(true);tick();const covered=snap();for(let i=0;i<5;i++)tick();
     const later=snap();g.setPaused(false);tick();const resumed=snap();await g.renderer.device.queue.onSubmittedWorkDone();
     return {timeline,contact,covered,later,resumed};})()`);
-  assert.equal(range.timeline,'?timeline');assert.equal(range.contact.score,'threeStrike.finisher');assert.equal(range.contact.negative,1);
-  for(const frame of [range.covered,range.later,range.resumed]){assert.equal(frame.casts,0);assert.equal(frame.negative,0);assert.equal(frame.shake,0);}
+  assert.equal(range.timeline,'?timeline');assert.equal(range.contact.score,'threeStrike.finisher');assert.equal(range.contact.phase,'Impact');
+  for(const frame of [range.covered,range.later,range.resumed]){assert.equal(frame.casts,0);assert.equal(frame.shake,0);}
   assert.deepEqual(errors,[]);
   await writeFile(join(out,'editor.json'),JSON.stringify({browser:(await send('Browser.getVersion')).product,method:'Headless Chrome WebGPU; submitted Scene.build after real editor input; 30/120 Hz are imposed callback clocks, not display measurements.',sweep,takes,pixels,video,roundTrip,storm,range,errors},null,2)+'\n');
   console.log(`${sweep.length} sheets, ${takes.length} playback traces, native canvas recording, draft/export/reset`);

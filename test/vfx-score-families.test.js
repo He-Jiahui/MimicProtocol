@@ -28,15 +28,15 @@ test('each encounter notch selects its own sheet from the live boss, with differ
   }
 });
 
-test('every impact radial falls continuously through release, reaching zero inside nine recovery frames', () => {
+test('every shipped score samples only local geometry, recoil and audio from warning through contact and rest', () => {
+  const allowed=new Set(['animation','movement','body','orbit','trail','dust','glint','rumble','hit','tailTone','voice','shake','decal']);
   for (const s of Object.values(scores)) {
-    const [contact,release]=s.phases.Impact, peak=sample(s,contact).channels.radial;
-    if (!peak) continue;
-    const read=f=>sample(s,release+f).channels.radial??0;
-    assert.equal(read(0),peak,s.id+' should leave the frozen peak continuously');
-    assert.ok(read(1)>0&&read(1)<peak,s.id+' needs an intermediate optical exposure');
-    let last=peak;
-    for(let t=.5;t<=9;t+=.5){ const current=read(t); assert.ok(current<=last,s.id); last=current; }
-    assert.equal(last,0,s.id+' should leave no radial at recovery +9');
+    for(const t of s.tracks) assert.ok(allowed.has(t.channel),`${s.id}: ${t.channel}`);
+    for(let f=0;f<=s.end;f+=.5){
+      const state=sample(s,f);assert.equal(state.visual,f,s.id);
+      assert.ok(Object.keys(state.channels).every(c=>allowed.has(c)),s.id);
+    }
+    const impact=sample(s,s.wind);assert.ok(impact.channels.body>0,s.id);assert.equal(impact.clips.hit.cue,s.sound);
+    assert.deepEqual(sample(s,s.end).channels,{},s.id);
   }
 });

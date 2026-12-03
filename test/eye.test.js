@@ -47,14 +47,15 @@ test('over the tactical camera crossing a lit plaza barely moves the eye', () =>
   assert.ok(swing(true) < 0.02);
 });
 
-test('the Pulse and lightning dazzle briefly and under the cap; steady turns it off', () => {
+test('a scan cannot dazzle the lens; weather retains its bounded response and steady setting', () => {
   const e = run(new Eye(), 3, street), base = e.exposure(1.25), thr = e.threshold();
   e.update(1 / 60, { ...street, pulse: 0 });
-  assert.ok(e.dazzle > 0 && e.dazzle <= EYE.pulseDazzle + 1e-9);
+  assert.equal(e.dazzle, 0); assert.equal(e.exposure(1.25), base); assert.equal(e.threshold(), thr);
+  assert.equal(e.bloom(), 1);
+  e.update(1 / 60, { ...street, lightning: 0.18 });
+  assert.ok(e.dazzle > 0 && e.dazzle <= EYE.dazzleCap);
   assert.ok(e.exposure(1.25) / base <= 1 + EYE.dazzleCap + 1e-9);
   assert.ok(e.threshold() <= thr);
-  e.update(1 / 60, { ...street, lightning: 0.18 });
-  assert.ok(e.dazzle <= EYE.dazzleCap + 1e-9);
   // The eye closes on the flash, then reopens.
   run(e, 0.3, { ...street, lightning: 0.18 });
   const after = e.k;

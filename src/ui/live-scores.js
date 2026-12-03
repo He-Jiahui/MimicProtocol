@@ -41,7 +41,7 @@ export class LiveScores {
       const sound=events?.find(e=>e?.t==='sfx' && e.name===score.sound);
       if(sound) {
         // These three muzzle voices share a 35 ms mixer limiter. Leave every
-        // actual round on its firing tick, even under another score's hold.
+        // actual round on its firing tick, even when another score overlaps.
         if(id==='burstRifle') anchor.nativeCue=sound.name;
         else { this.claimed.add(sound); anchor.soundEvent=sound; }
       }
@@ -71,9 +71,9 @@ export class LiveScores {
     for(const e of raid.enemies) if(!e.dead && e.windupT>0) add(windScore(e),e,e.arcMark??(e.kind==='spindle'?e.dropMark:null)??e,e.windupT);
     return preview;
   }
-  draw(scene,renderer,raid,input,dt,aspect,audio,settings) {
+  draw(scene,renderer,raid,input,dt,aspect,audio) {
     const t=this.transport, distance=a=>Math.hypot(a.x-raid.player.x,a.z-raid.player.z);
-    const {dt:visualDt,repeat}=t.advance(dt,(cue,a)=>{
+    t.advance(dt,(cue,a)=>{
       // Keep spatial cues at their original source, including a relay or a
       // weapon at the caster while the corresponding VFX is at the target.
       if(a.nativeCue===cue) return;
@@ -81,19 +81,15 @@ export class LiveScores {
       const d=event ? (event.x===undefined ? 0 : distance(event)) : distance(a);
       const pan=event && scene.cam ? threatSound(event,raid.player,scene.cam)?.pan : undefined;
       audio.play(cue,d,pan);
-    },settings.hitStop!==false);
-    if(!repeat){
-      const prep=this.windups(raid);
-      let focus=t.focus;
-      for(const warning of prep) if(!focus || focusWeight(warning)>focusWeight(focus)) focus=warning;
-      scene.scoreView=prep.length ? { casts:[...prep,...t.casts],focus,poses:new Map([...prep.map(c=>[c.anchor.actor,c.state.channels]),...t.poses]) } : t;
-    }
-    // The continuous voice follows the same foreground as the lens, including
-    // cancellable warnings. Only the committed transport fires impact cues.
+    });
+    const prep=this.windups(raid);
+    let foreground=t.focus;
+    for(const warning of prep) if(!foreground || focusWeight(warning)>focusWeight(foreground)) foreground=warning;
+    scene.scoreView=prep.length ? { casts:[...prep,...t.casts],focus:foreground,poses:new Map([...prep.map(c=>[c.anchor.actor,c.state.channels]),...t.poses]) } : t;
+    // Cancellable warnings may own the continuous sound; only a committed
+    // score can dispatch its impact cue.
     const focus=scene.scoreView?.focus;
     this.voice.update(audio,dt>0?focus:null,focus?distance(focus.anchor):0);
-    // Keep the submitted impact picture, including actors, camera, weather and
-    // shader clocks. The fixed-step raid, input, HUD and audio continue outside it.
-    if(!repeat) renderer.render(scene.build(raid,input,visualDt,aspect));
+    renderer.render(scene.build(raid,input,dt,aspect));
   }
 }

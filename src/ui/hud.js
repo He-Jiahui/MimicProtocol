@@ -13,7 +13,7 @@ import { nextMedkit, medSpec, medSeconds } from '../sim/meds.js';
 import { itemColour } from '../sim/items.js';
 import { CLASS_TREES, CLASS_RESOURCE } from '../sim/skill-data.js';
 import { drawGroundLoot, focusedGroundPickup } from './ground-loot.js';
-import { drawScanEdges, scanPaintProgress } from './scan-display.js';
+import { scanPaintProgress } from './scan-display.js';
 import { HUD_ATLASES, RELAY_AVATAR, icon, drawSignal, drawArt, itemArt, loadArtImages } from './icons.js';
 import { assetUrl } from '../asset-source.js';
 import { clamp } from '../core/math.js';
@@ -907,7 +907,7 @@ export class Hud {
       if (this.mapOpen) this.minimap.drawFull(this.big, 640, raid);
     }
 
-    this.drawOverlay(raid, scene, dt, input, signalFx);
+    this.drawOverlay(raid, scene, dt, input);
   }
 
   // ---- the Margin Clerk's counter (sim/clerk.js) ----
@@ -1126,7 +1126,7 @@ export class Hud {
   }
 
   // ---- world-space overlay: bars, awareness arcs, numbers, reticle ----
-  drawOverlay(raid, scene, dt, input, signalFx) {
+  drawOverlay(raid, scene, dt, input) {
     const cv = this.overlay, dpr = Math.min(window.devicePixelRatio || 1, 2);
     const W = cv.clientWidth, H = cv.clientHeight;
     if (cv.width !== Math.floor(W * dpr) || cv.height !== Math.floor(H * dpr)) { cv.width = Math.floor(W * dpr); cv.height = Math.floor(H * dpr); }
@@ -1137,18 +1137,6 @@ export class Hud {
 
     // Drawing may cross the blend midpoint after the simulation sampled the plan cursor.
     const rx = cam.shoulder ? W / 2 : (1 + input.ndcX) * W / 2, ry = cam.shoulder ? H / 2 : (1 - input.ndcY) * H / 2;
-    if (signalFx && scanPaintProgress(raid) < 1) {
-      // The tactical reticle can follow the pointer right to either edge. Reserve its
-      // ticks, resource pips and aim label before drawing the visor under the HUD.
-      const margin = Math.min(W * .12, 112) + 60;
-      const nearEdge = rx < margin || rx > W - margin;
-      if (nearEdge) {
-        g.save(); g.beginPath(); g.rect(0, 0, W, H); g.rect(rx - 60, ry - 48, 120, 96); g.clip('evenodd');
-      }
-      drawScanEdges(g, W, H, raid);
-      if (nearEdge) g.restore();
-    }
-
     // Command Hub: each station's name and its staff's post, over the figure, in the
     // station's colour. The one the checklist points to carries a marker.
     if (raid.mode === 'hub') {

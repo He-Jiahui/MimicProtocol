@@ -139,7 +139,7 @@ export class Renderer {
     this.format = navigator.gpu.getPreferredCanvasFormat();
     this.ctx.configure({ device, format: this.format, alphaMode: 'opaque' });
     this.globals = new Float32Array(GLOBALS_SIZE / 4);
-    this.post = new Float32Array(44);
+    this.post = new Float32Array(16);
     // ao, ssr, haze: strengths of the screen-space passes (0 turns one off and skips its work).
     this.opts = { shadows: true, textures: true, reach: 1, ao: 1, ssr: 1, haze: 1 };
     this.fx = new Float32Array(20);

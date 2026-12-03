@@ -22,8 +22,8 @@ export function openTimeline(renderer, scene, raid, audio) {
   const drafts=new Map(), voice=new ScoreAudio(), p=raid.player;
   Object.assign(p,{x:100,z:103,face:.12}); raid.world.place(p); renderer.setWorld(raid.world); scene.bindRaid(raid);
   scene.opts.dof=false; scene.opts.rain=0; scene.opts.steady=matchMedia('(prefers-reduced-motion: reduce)').matches;
-  // Keep the original template drafts intact; they predate the authored sheets.
-  const storage=id=>'vfx-score:2:'+id;
+  // Keep drafts with the old screen tracks intact in their former namespace.
+  const storage=id=>'vfx-score:3:'+id;
   function pause() { playing=false; voice.update(audio,null); el('play').textContent=t('Play'); }
   function go(n) { pause(); frame=Math.max(0,Math.min(score.end,n)); dirty=true; }
   function inspect(i) {
@@ -31,7 +31,6 @@ export function openTimeline(renderer, scene, raid, audio) {
     el('offset').value=tr.offset; el('length').value=tr.length;
     el('keys').value=JSON.stringify(tr.keys); el('ease').value=tr.easing;
     for(const b of el('tracks').querySelectorAll('button')) b.setAttribute('aria-pressed',String(+b.dataset.i===i));
-    el('apply').disabled=tr.channel==='GlobalTimeScale';
   }
   function lanes() {
     const rows=el('tracks'); rows.replaceChildren();
@@ -60,16 +59,6 @@ export function openTimeline(renderer, scene, raid, audio) {
     transport.casts[0].last=frame===0?-1:frame; playing=true;last=performance.now();el('play').textContent=t('Pause');};
   el('apply').onclick=()=>{const i=score.tracks.indexOf(tr);try {
     const edited=structuredClone(score); Object.assign(edited.tracks[i],{offset:el('offset').valueAsNumber,length:el('length').valueAsNumber,keys:JSON.parse(el('keys').value),easing:el('ease').value});
-    // The held lens peak and the first recovery key are one shared boundary.
-    // Keep peak edits possible without requiring two simultaneous lane edits.
-    if(tr.channel==='radial' && (tr.phase==='Impact'||tr.phase==='Dissipation')) {
-      const other=edited.tracks.find(t=>t.channel==='radial' && t.phase===(tr.phase==='Impact'?'Dissipation':'Impact'));
-      const peak=edited.tracks[i].keys[0][1];
-      if(peak!==tr.keys[0][1] && other) {
-        if(other.phase==='Impact') for(const k of other.keys)k[1]=peak;
-        else other.keys[0][1]=peak;
-      }
-    }
     validate(edited);
     localStorage.setItem(storage(score.id),JSON.stringify(edited)); score=edited;drafts.set(score.id,score);lanes();inspect(i);go(frame);el('status').textContent=t('Curve saved');
   }catch(e){el('status').textContent=e.message;}};
@@ -86,7 +75,7 @@ export function openTimeline(renderer, scene, raid, audio) {
       const cast={score,state,anchor}; scene.scoreView={casts:[cast],focus:cast,poses:new Map([[subject,state.channels]])};
       if(playing)voice.update(audio,cast);
       seek.value=Math.floor(frame);panel.querySelector('output').textContent=`${Math.floor(frame)} / ${score.end}f`;
-      el('phase').textContent=state.phase+(state.held?' · ×0':'');panel.style.setProperty('--head',`${100*frame/score.end}%`);
+      el('phase').textContent=state.phase;panel.style.setProperty('--head',`${100*frame/score.end}%`);
       const aspect=renderer.canvas.clientWidth/Math.max(1,renderer.canvas.clientHeight), shift=aspect>1?3.8:0, wide=Math.max(1,1.28/aspect);
       scene.cam.free={ex:p.x+shift+2*wide,ey:p.fy+7.2*wide,ez:p.z+13*wide,tx:p.x+shift,ty:p.fy+1,tz:p.z,fov:.74,ext:30};
       scene.time=raid.time=state.visual/60;

@@ -13,8 +13,6 @@ test('shipped sheets differ in actual clip placement without counting pigment, s
   for(const s of all){
     const sig=s.tracks.map(t=>[t.phase,t.channel,t.offset,t.length].join(':')).sort().join(';');
     assert.ok(!occupied.has(sig),`${s.id} repeats ${occupied.get(sig)}`);occupied.set(sig,s.id);
-    assert.equal(sample(s,s.wind).channels.negativeLines, s.max?1:undefined);
-    assert.equal(sample(s,release(s)).channels.negativeLines,undefined);
     assert.equal(sample(s,release(s)+12).channels.shake,undefined);
     assert.ok(Object.values(sample(s,s.end-1).channels).every(v=>Math.abs(v)<.01),s.id+' returns gradually to rest');
     assert.deepEqual(sample(s,s.end).channels,{});
@@ -23,10 +21,13 @@ test('shipped sheets differ in actual clip placement without counting pigment, s
     assert.ok(kick(scores[soft])<kick(scores[heavy]),soft);
 });
 
-test('120 Hz callback timestamps do not lose a half-frame of contact to floating point roundoff',()=>{
-  for(const s of all){const tr=new Transport(),cues=[];tr.start(s,{});let held=0,prev=0;
-    for(let n=1;n<=s.end*2+2;n++){const now=n*1000/120;tr.advance((now-prev)/1000,c=>cues.push(c));prev=now;if(tr.focus?.state.held)held++;}
-    assert.equal(held,(s.max?3:2)*2,s.id);assert.deepEqual(cues,[s.sound],s.id);assert.equal(tr.casts.length,0);
+test('120 Hz callback timestamps deliver each local contact for its authored duration and never repeat a half-frame',()=>{
+  for(const s of all){const tr=new Transport(),cues=[];tr.start(s,{});let contact=0,prev=0;
+    for(let n=1;n<=s.end*2+2;n++){
+      const now=n*1000/120;tr.advance((now-prev)/1000,c=>cues.push(c));prev=now;
+      if(tr.focus){assert.ok(Math.abs(tr.focus.state.visual-n/2)<1e-8,s.id);if(tr.focus.state.phase==='Impact')contact++;}
+    }
+    assert.equal(contact,(s.max?3:2)*2,s.id);assert.deepEqual(cues,[s.sound],s.id);assert.equal(tr.casts.length,0);
   }
 });
 
@@ -58,7 +59,7 @@ test('editor rejects an overlapping body, a non-settling last note and an invali
 });
 
 test('a hostile editor export cannot place a release in the cancellable warning window',()=>{
-  for(const channel of ['body','flash','hit','shake','trail','dust']){
+  for(const channel of ['body','glint','hit','shake','trail','dust']){
     const s=structuredClone(scores['regent.draft']);
     s.tracks.push({channel,phase:'Anticipation',trigger:'open',offset:0,length:1,keys:[[0,.5],[1,0]],easing:'easeOut'});
     assert.throws(()=>validate(s),/warning cannot release|committed contact|emitter/);

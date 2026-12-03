@@ -9,6 +9,8 @@ description: "Rank every event that can share a fight, give each an intensity bu
 
 **Use when** skills feel equal, a peak feels flat, a fight feels noisy, a press feels ignored, or an effect will not leave. Use [score-impact](../score-impact/SKILL.md) instead for one cue against its own contact.
 
+Before ranking the survivors, remove timeline and native skill requests for full-screen optical effects and picture holds. `barrage`: 3f hold → 0f; invert/lines 1/1 → 0/0; no white-screen fill; local .97 flash → .97 one-frame glint. Rank its local salvo and 5.3 px shake against `burstRifle` at 1.55 px. Read [the advancing-frame overlap](../score-impact/cases/unheld-contact.md) before borrowing an older proposal to budget the lens.
+
 1. **List the fight, not the skill.** One row per event that can occur inside the same ten seconds: your four slots, every body type present, kill, break, wound, phase, death, ready, refusal.
 2. **Give two numbers.** Priority (must I act?) and rank (how much did it matter?). Write why in one clause.
 3. **Fill the channel row.** World shape · body · pose · lens · picture hold · simulation hold · sound · rumble · HUD. Write *none, because …* where empty. Include native effects.

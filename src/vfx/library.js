@@ -31,44 +31,43 @@ for(const [actor,kit] of Object.entries(SKILL_KITS)) for(const {name,key,behavio
   specs.push(spec);
   if(id==='threeStrike')specs.push({...spec,id:'threeStrike.finisher',name:'Three-Strike Combo · Finisher',sound:'slash3',max:true});
 }
-// The post column chooses a single instrument: radial for a directed impact,
-// color for a warning/pulse. Pressure is compressed to two to four wind-up frames.
+// Hostile wind-ups use two to four frames in their authored sheets.
 const enemies={
   walker:[['slash','Slash','shear','rose','slash',2.2]],
-  mite:[['pounce','Pounce','thrust','red','dive',1.6,true]],
-  spitter:[['spit','Spit','orb','moss','spit',1.2,true],['pool','Landing pool','pool','jade','hiss',2.1]],
-  skitter:[['leap','Leap','wake','rose','dive',2.1,true]],
-  brute:[['slam','Slam','ruptureFront','rust','slam',3.4],['charge','Charge','wake','brass','thump',3,true],['wall','Wall crash','rupture','brass','slam',2.5]],
-  mote:[['beam','Beam','laser','ice','rail',4.8,true]],
-  lobber:[['shell','Cinder shell','cinder','brass','thump',2.4,true],['landing','Shell landing','rupture','rust','blast',3.4]],
-  titan:[['slam','Slam','ruptureFront','rust','slam',4],['wave','Shockwave','sparkNova','red','blast',4.2,true],['call','Call Mites','gate','brass','wave',2.4]],
-  hollow:[['burst','Suicide burst','sparkNova','rust','blast',3.5]],shrike:[['dive','Dive','shear','rose','dive',1.7,true]],
-  coilwick:[['arc','Chain arc','chain','violet','rail',2.4,true]],slabback:[['slash','Slash','shear','milk','clank',2.2]],
-  buffer:[['slash','Shoving slash','shear','brass','thump',2.2,true]], rimepump:[['shot','Rime shot','frostBolt','ice','spit',2,true]],
-  bellows:[['drop','Dropped sac','orb','brass','thump',1.3],['landing','Sac landing','cinder','rust','blast',2.6],['skim','Low skim','wake','milk','dive',1.6,true]],
+  mite:[['pounce','Pounce','thrust','red','dive',1.6]],
+  spitter:[['spit','Spit','orb','moss','spit',1.2],['pool','Landing pool','pool','jade','hiss',2.1]],
+  skitter:[['leap','Leap','wake','rose','dive',2.1]],
+  brute:[['slam','Slam','ruptureFront','rust','slam',3.4],['charge','Charge','wake','brass','thump',3],['wall','Wall crash','rupture','brass','slam',2.5]],
+  mote:[['beam','Beam','laser','ice','rail',4.8]],
+  lobber:[['shell','Cinder shell','cinder','brass','thump',2.4],['landing','Shell landing','rupture','rust','blast',3.4]],
+  titan:[['slam','Slam','ruptureFront','rust','slam',4],['wave','Shockwave','sparkNova','red','blast',4.2],['call','Call Mites','gate','brass','wave',2.4]],
+  hollow:[['burst','Suicide burst','sparkNova','rust','blast',3.5]],shrike:[['dive','Dive','shear','rose','dive',1.7]],
+  coilwick:[['arc','Chain arc','chain','violet','rail',2.4]],slabback:[['slash','Slash','shear','milk','clank',2.2]],
+  buffer:[['slash','Shoving slash','shear','brass','thump',2.2]], rimepump:[['shot','Rime shot','frostBolt','ice','spit',2]],
+  bellows:[['drop','Dropped sac','orb','brass','thump',1.3],['landing','Sac landing','cinder','rust','blast',2.6],['skim','Low skim','wake','milk','dive',1.6]],
   spindle:[['field','Drag field','drag','ice','impact',2.4]],
-  matron:[['slam','Brood Slam','ruptureFront','red','slam',4.2],['swipe','Swipe','shear','brass','slash3',3.1,true],
-    ['rain','Spore Rain','pool','moss','spit',2.5],['roar','Chain Roar','rupture','red','blast',3.5,true],
-    ['swing','Swing landing','shear','rose','slam',3.4,true],['portal','Summon portal','gate','moss','reveal',1.7],
+  matron:[['slam','Brood Slam','ruptureFront','red','slam',4.2],['swipe','Swipe','shear','brass','slash3',3.1],
+    ['rain','Spore Rain','pool','moss','spit',2.5],['roar','Chain Roar','rupture','red','blast',3.5],
+    ['swing','Swing landing','shear','rose','slam',3.4],['portal','Summon portal','gate','moss','reveal',1.7],
     ['lastBrood','Last Brood portal','gate','rust','boss',1.8],['intro','Arrival','crown','rose','boss',2.9],['transition','PHASE 2: NEST','crown','violet','break',3.7],['frenzy','PHASE 3: FRENZY','shear','rose','slash3',3.7],
     ['sac','Sac burst','rupture','moss','blast',2.6],['crush','Crush stagger','wardBreak','milk','break',2.5],
-    ['fan','Spit fan','pool','jade','spit',2.25],['rush','Rush','wake','rust','thump',2.6,true],
-    ['web','Silk throw','orb','silk','spit',1.2,true],['snare','Web catch','seal','silk','break',1.2],
+    ['fan','Spit fan','pool','jade','spit',2.25],['rush','Rush','wake','rust','thump',2.6],
+    ['web','Silk throw','orb','silk','spit',1.2],['snare','Web catch','seal','silk','break',1.2],
     ['egg','Bridle egg','orb','moss','deploy',1.2],['hatch','Egg hatch','gate','moss','reveal',1.3],
     ['cyst','Cyst burst','sparkNova','brass','blast',3.2],['fall','Falling sac','cinder','jade','thump',2.6],['surface','Cyst stagger','rupture','rose','slam',2.8],['stagger','Poise break','wardBreak','brass','break',2.4]],
-  regent:[['slam','Slam','ruptureFront','brass','slam',4],['swipe','Swipe','shear','rust','slash3',3,true],
-    ['draft','Downdraft','downburst','ice','dive',3.2,true],['roar','Chain Roar','ruptureFront','rust','blast',3.6,true],
+  regent:[['slam','Slam','ruptureFront','brass','slam',4],['swipe','Swipe','shear','rust','slash3',3],
+    ['draft','Downdraft','downburst','ice','dive',3.2],['roar','Chain Roar','ruptureFront','rust','blast',3.6],
     ['portal','Shrike call','gate','ice','wingbeat',1.9],['intro','Roof arrival','crown','brass','boss',2.9],
-    ['transition','PHASE 2: UPDRAFT','crown','ice','reveal',3.7],['gale','PHASE 3: GALE','crown','brass','wingbeat',3.7,true],['stagger','Poise break','wardBreak','milk','break',2.4]],
-  elite:[['orb','Voltaic seeking orbs','orb','violet','rail',1.9,true],['trail','Blazing trail','pool','rust','thump',1.3],
-    ['death','Blazing death burst','cinder','rust','blast',3.1],['leech','Leech siphon','siphon','moss','hiss',1.7,true],
-    ['hive','Hivebound brood','gate','jade','reveal',2.1],['plate','Armored plate break','wardBreak','milk','break',1.9],['blink','Phasing blink','wardBreak','violet','dash',1.6,true]],
-  lurker:[['direct','Knuckle Wire','shear','rust','clank',2],['ambush','Folded Palm','thrust','rose','thump',2,true],
+    ['transition','PHASE 2: UPDRAFT','crown','ice','reveal',3.7],['gale','PHASE 3: GALE','crown','brass','wingbeat',3.7],['stagger','Poise break','wardBreak','milk','break',2.4]],
+  elite:[['orb','Voltaic seeking orbs','orb','violet','rail',1.9],['trail','Blazing trail','pool','rust','thump',1.3],
+    ['death','Blazing death burst','cinder','rust','blast',3.1],['leech','Leech siphon','siphon','moss','hiss',1.7],
+    ['hive','Hivebound brood','gate','jade','reveal',2.1],['plate','Armored plate break','wardBreak','milk','break',1.9],['blink','Phasing blink','wardBreak','violet','dash',1.6]],
+  lurker:[['direct','Knuckle Wire','shear','rust','clank',2],['ambush','Folded Palm','thrust','rose','thump',2],
     ['escape','Escape wave','gate','rose','wave',2.1],['crowd','Crowd assimilation','crown','violet','reveal',1.5],
-    ['rifle','Escort rifle','bolt','brass','sentry',1.5,true],['heelprint','Heelprint','seal','brass','impact',2.1],['assimilate','Choir Thread','chain','violet','reveal',1.7,true]],
+    ['rifle','Escort rifle','bolt','brass','sentry',1.5],['heelprint','Heelprint','seal','brass','impact',2.1],['assimilate','Choir Thread','chain','violet','reveal',1.7]],
 };
-for(const [actor,rows] of Object.entries(enemies)) for(const [key,name,body,color,sound,radius,directional] of rows){
-  specs.push({id:`${actor}.${key}`,actor,actorKind:['elite','lurker'].includes(actor)?'walker':actor,name,body,ink:pigments[color],sound,radius,post:directional?'radial':'color',template:'B'});
+for(const [actor,rows] of Object.entries(enemies)) for(const [key,name,body,color,sound,radius] of rows){
+  specs.push({id:`${actor}.${key}`,actor,actorKind:['elite','lurker'].includes(actor)?'walker':actor,name,body,ink:pigments[color],sound,radius,template:'B'});
 }
 export const scores = Object.fromEntries(specs.map(spec => {
   if (!shippedSheets[spec.id]) throw new Error(`Missing shipped sheet: ${spec.id}`);
