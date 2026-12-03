@@ -741,3 +741,36 @@ test('published recipes have their approved halves and the first four levels kee
   assert.equal(ITEM_IDS.map(id=>[ITEMS[id].curve,ITEMS[id].extra].filter(Boolean).map(c=>c.join('/')).join('+')).join(';'),
     '12/16/16/20;24/30/36/44;30/36/42/50+2/3/4/5;0.4/0.6/0.8/1;4/6/8/10;8/7/6/5+0.5/0.6/0.7/0.8;2/3/4/5;16/20/24/28+4/3.6/3.2/2.8;2.5/3/3.5/4;5/8/12/15;4/7/10/12;5/8/12/15;2/4/5/7;3/5/8/10;5/8/10/12;16/20/26/32;12/16/20/25;24/21/18/15+20/25/30/35;5/8/11/14;2/4/5/7;2/4/5/7;6/5.5/5/4.5;4/5/7/8;0.4/0.6/0.8/1;18/24/30/38;25/40/55/70+2/4/6/8;8/14/20/25');
 });
+
+test('Drag Hook pulls along the contact line from rest, caps at its anchor, and cancels on transfer to a tether', () => {
+  for (const slices of [[0.06, 0.18], [0.06, 0.04, 0.08, 0.06]]) {
+    const { r, dummy } = room();
+    give(r, 'drag_hook');
+    const anchor = dummy(101), body = r.spawnEnemy('walker', 105, 100, { state: 'static' });
+    const nearBody = r.spawnEnemy('walker', 101, 100.5, { state: 'static' });
+    const caught = r.spawnEnemy('walker', 101, 103, { state: 'static' });
+    land(r, 'm2', anchor);
+    near(body.x, 105); near(nearBody.z, 100.5);
+    caught.readerTether = {};
+    r.updateEnemies(slices[0]);
+    near(body.x, 104.75); near(body.z, 100); near(nearBody.z, 100.4375);
+    for (const dt of slices.slice(1)) r.updateEnemies(dt);
+    near(body.x, 103); near(nearBody.z, 100); near(caught.z, 103);
+    r.updateEnemies(0.4);
+    near(body.x, 103); near(nearBody.z, 100); near(caught.z, 103);
+  }
+});
+
+test('Echo Step and Shatter Veil inject outward impulses with their printed travel and zero late motion', () => {
+  for (const [id, length] of [['echo_step', 1.5], ['shatter_veil', 2]]) {
+    const { r, p, dummy } = room(), anchor = dummy(101);
+    const body = r.spawnEnemy('walker', 102, 100, { state: 'static' });
+    body.hp = body.maxHp = 10000;
+    if (id === 'echo_step') { give(r, id); cleanDodge(r); }
+    else { pair(r, id); p.barrier = 5; direct(r, anchor, 6); land(r, 'm2', anchor); }
+    near(body.x, 102);
+    r.updateEnemies(0.12); near(body.x, 102 + length * 0.75);
+    r.updateEnemies(0.12); near(body.x, 102 + length);
+    r.updateEnemies(0.5); near(body.x, 102 + length);
+  }
+});

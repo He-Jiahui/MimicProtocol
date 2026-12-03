@@ -2,6 +2,7 @@ import { launchBurst, advanceBurst, integratePlanar, sweepPlanar } from './plana
 import { value } from './accessory-data.js';
 import { legal, linked, syncReady, openDraft, optionsLeft, cacheTerms } from './accessory-draft.js';
 import * as accessories from './accessory-combat.js';
+import { advanceContact, contactMotion } from './contact-motion.js';
 import { itemColour } from './items.js';
 import { startApproach, updateApproach, finishApproach } from './first-deployment.js';
 import { planMainline, beginMainline, updateMainline, updateFieldNotes, MAINLINE } from './mainline.js';
@@ -21,6 +22,7 @@ import { gearStats, rollGear, floorGrade, rollSellable, worth, cargoWorth, publi
 import { footprint, weight, occupancy, mark, fitsAt, findSpot, denseLayout, planFit, loadKg, speedMul } from './pack.js';
 import { tickBlade, tickFray } from './blade.js';
 import { tickDouble, updateTrapFields } from './field-skills.js';
+import { moveMagneticPickup, PICKUP_REACH } from './pickup-motion.js';
 import { fieldIncome, tickFlight, gainReserve, sentryFacing } from './switchyard.js';
 import { clearRoute, lobHeight } from './skill-movement.js';
 import { meetMonster } from './bestiary.js';
@@ -87,6 +89,18 @@ const VENOM_DRAIN = 1.5; // health a second per stack of the Matron's venom on t
 // Legacy ground-only inputs settle onto the floor below a terrace. Device aim is a straight ray.
 const HOLD_DIVE = 1.5, STEP_FIRE = 0.25, SNAP_LANE = 0.9;
 const NO_INPUT = { mx: 0, mz: 0, aimX: 0, aimZ: 0, m1: false, m2: false, dodge: false, ult: false, scan: false, interact: false, quick1: false };
+
+// A constant-speed turn integrates lateral acceleration a = speed * turnRate.
+// Rotate only as far as the target bearing and remaining flight time allow.
+function steerRound(pr, target, turnRate, travel) {
+  const speed = Math.hypot(pr.vx, pr.vz), dx = target.x - pr.x, dz = target.z - pr.z;
+  if (dx || dz) {
+    const heading = Math.atan2(pr.vz, pr.vx), limit = turnRate * travel;
+    const next = heading + clamp(angleDiff(heading, Math.atan2(dz, dx)), -limit, limit);
+    pr.vx = Math.cos(next) * speed; pr.vz = Math.sin(next) * speed;
+  }
+  return speed * turnRate;
+}
 
 export class Raid {
   constructor({ world, seed = 1, classId = 'rifleman', tier = 1, gear = null, tree = {}, training = null, mode = 'raid', clockScale = 1, firstBossKill = true, signature = null, script = null, pack = null, paidMeds = [], drone = null, warning = 1, sectors = null, orders = null, lair = true, clerk = null, deployId = null, lender = null, firstDeployment = false, mainline = null, mainlineStage = 0, met = null,
@@ -1705,6 +1719,7 @@ export class Raid {
     let speed = (p.webT > 0 ? 0 : p.speed) * p.loadMul * Math.min(p.slowT > 0 ? 0.6 : 1, p.sapT > 0 ? 0.8 : 1, p.vSlowT > 0 ? 0.7 : 1) * (p.channel ? p.channel.moveMul : 1);
     const x0 = p.x, z0 = p.z;
     let walking = false, onLand = null;
+    if (p.shove && (this.driving || p.air)) p.shove = null; // Ground contact cannot resume after a ride or fall.
     const wasDash = p.dash, shoved=p.shove;
     if (this.driving) drive(this, dt, this.driving.autodrive ? guideControls(this) : input);
     else if (p.air) {
@@ -1778,23 +1793,30 @@ export class Raid {
         p.lastMx = input.mx / l; p.lastMz = input.mz / l;
         p.moving = true;
       } else p.moving = false;
-      p.stillT = p.moving ? 0 : (p.stillT || 0) + dt;
     }
+    if (p.moving || p.dash) p.stillT = 0;
+    else if (!p.hidden) p.stillT = (p.stillT || 0) + dt;
     // Resolve simultaneous loads on the same clock. A foot plant halfway
     // through a long frame must fire before the remaining shove travels.
     let remaining = dt;
     do {
       const active = p.dash, shove = p.shove;
-      const step = Math.min(remaining, active?.t ?? Infinity, shove?.t ?? Infinity);
+      let step = Math.min(remaining, active?.t ?? Infinity);
+      if (shove) for (const m of shove) step = Math.min(step, m.drive || m.left);
       const stride = walkLength ? speed * step / walkLength : 0;
       let dx = stride ? input.mx * stride : 0, dz = stride ? input.mz * stride : 0;
       const travel = (x, z) => { dx += x; dz += z; };
       if (active) advanceBurst(active, step, travel);
       if (shove) {
-        integratePlanar(shove, step, travel);
-        if ((shove.t -= step) <= 0) p.shove = null;
+        for (const m of shove) {
+          const d = advanceContact(m, step);
+          travel(m.ux * d, m.uz * d);
+        }
+        p.shove = shove.filter(m => m.left > 0);
+        if (!p.shove.length) p.shove = null;
       }
-      const n = active ? Math.max(1, Math.ceil(Math.hypot(dx, dz) / p.r)) : 1;
+      const strideLimit = shove ? Math.min(0.25, p.r) : active ? p.r : Infinity;
+      const n = Math.max(1, Math.ceil(Math.hypot(dx, dz) / strideLimit));
       for (let i = 0; i < n; i++) {
         if (!this.stepPlayerGround(dx / n, dz / n, input, active ? collision : this.world)) return;
         active?.onStep?.();
@@ -1817,7 +1839,7 @@ export class Raid {
     // Clear the lip before descending vertically into the landing cell.
     p.x = clamp(p.x, lx + p.r, lx + 1 - p.r);
     p.z = clamp(p.z, lz + p.r, lz + 1 - p.r);
-    p.fy += p.fell; p.dash = p.chain = null; p.breakChain = false; p.moving = false;
+    p.fy += p.fell; p.shove = p.dash = p.chain = null; p.breakChain = false; p.moving = false;
     return false;
   }
 
@@ -2072,6 +2094,7 @@ export class Raid {
       if (st.slowT > 0) st.slowT -= dt;
       if (st.plagueT > 0) st.plagueT -= dt;
       if (e.decoyT !== undefined && (e.decoyT -= dt) <= 0) { e.dead = true; this.emit({ t: 'blink', x: e.x, z: e.z }); continue; }
+      if (e.contactMotions) accessories.stepContacts(this, e, dt);
       const dx = p.x - e.x, dz = p.z - e.z, d = Math.hypot(dx, dz);
 
       if (this.seenMonsters && d <= SCAN_RANGE && this.isHostile(e) && !this.seenMonsters.has(e.kind)
@@ -2319,7 +2342,10 @@ export class Raid {
         this.emit({ t: 'slash', x: e.x, z: e.z, r: 2.2 * e.scale, half: 0.8, angle: e.face, col: [1, 0.2, 0.5] });
         if (d < 2.5 * e.scale + p.r && Math.abs(angleDiff(e.atkAngle ?? e.face, Math.atan2(p.z - e.z, p.x - e.x))) < 0.8) {
           const landed = this.strikeContact(e, p, e.dmg, 'Slash');
-          if (landed && e.kind === 'buffer' && e.decoyT === undefined) p.shove = { vx: Math.cos(e.atkAngle) * 9, vz: Math.sin(e.atkAngle) * 9, t: 0.24 };
+          if (landed && e.kind === 'buffer' && e.decoyT === undefined) {
+            const angle = e.atkAngle ?? e.face;
+            (p.shove ??= []).push(contactMotion(Math.cos(angle), Math.sin(angle), 2.16));
+          }
         }
         break;
       case 'brute': case 'titan': {
@@ -2463,25 +2489,24 @@ export class Raid {
         }
         if (!dead && pr.life <= 0) { dead = true; pr.onLand(pr.x1, pr.z1); }
       } else {
+        const travel = Math.min(dt, pr.life);
+        let climb = (pr.vy || 0) * travel;
         if (pr.seek && !p.dead) {
-          // Seeking orbs turn toward the operator; walls kill them.
-          const sp = Math.hypot(pr.vx, pr.vz), a = Math.atan2(pr.vz, pr.vx);
-          const na = a + clamp(angleDiff(a, Math.atan2(p.z - pr.z, p.x - pr.x)), -pr.seek * dt, pr.seek * dt);
-          pr.vx = Math.cos(na) * sp; pr.vz = Math.sin(na) * sp;
-          if (w.hasHeight) pr.vy = clamp(this.bodyY(p) + 1.4 - pr.y, -3, 3) * 2;
-        }
-        if (pr.home) {
-          // A homing round turns in the plane toward its body; it flies on straight once that body
-          // is gone or no longer a valid target. Its line of fire still sets its height.
-          const e = pr.home;
-          if (!this.isTarget(e)) pr.home = null;
-          else {
-            const sp = Math.hypot(pr.vx, pr.vz), a = Math.atan2(pr.vz, pr.vx);
-            const na = a + clamp(angleDiff(a, Math.atan2(e.z - pr.z, e.x - pr.x)), -pr.turn * dt, pr.turn * dt);
-            pr.vx = Math.cos(na) * sp; pr.vz = Math.sin(na) * sp;
+          const accel = steerRound(pr, p, pr.seek, travel);
+          if (w.hasHeight && accel > 0) {
+            // The altitude controller still requests at most 6 m/s. Apply bounded lift,
+            // preserving vertical momentum even when the operator crosses a ledge.
+            const vy = pr.vy || 0, goal = clamp(this.bodyY(p) + 1.4 - pr.y, -3, 3) * 2;
+            const ramp = Math.min(travel, Math.abs(goal - vy) / accel);
+            pr.vy = vy + Math.sign(goal - vy) * accel * ramp;
+            climb = (vy + pr.vy) * 0.5 * ramp + pr.vy * (travel - ramp);
           }
         }
-        const travel = Math.min(dt, pr.life), nx = pr.x + pr.vx * travel, nz = pr.z + pr.vz * travel;
+        if (pr.home) {
+          if (!this.isTarget(pr.home)) pr.home = null;
+          else steerRound(pr, pr.home, pr.turn, travel);
+        }
+        const nx = pr.x + pr.vx * travel, nz = pr.z + pr.vz * travel;
         // A round carries its height (doc 64 Package 8): the ground and a terrace face stop it.
         // The operator's rounds always do, on flat ground too (a flier is in the air), and a low
         // obstacle stops them below LOW_TOP: a parapet catches a low shot, a level one passes.
@@ -2490,7 +2515,7 @@ export class Raid {
         if (mine) {
           ny = this.stepFire(pr, pr.y, Math.hypot(nx - pr.x, nz - pr.z), nx, nz, pr.x, pr.z);
           pr.vy = (ny - pr.y) / (travel || dt); // drawn as it moves; the line of fire, not this, steers it
-        } else if (H) ny = pr.y + (pr.vy || 0) * travel;
+        } else if (H) ny = pr.y + climb;
         let tWall = mine ? gunRaycast(w, pr.x, pr.z, nx, nz, pr.y, ny) : vert ? w.raycast(pr.x, pr.z, nx, nz, pr.y, ny) : w.raycast(pr.x, pr.z, nx, nz);
         const vehicle = this.mode === 'raid' && shotCar(this, pr, nx, ny, nz, tWall);
         if (vehicle) tWall = vehicle.t;
@@ -2672,15 +2697,19 @@ export class Raid {
       if (k.item && k.kind !== 'med') continue;
       const d = dist(k.x, k.z, p.x, p.z);
       // Nothing is drawn up or down a terrace edge: only what lies on the operator's level.
-      if (k.fy !== undefined && !this.sameLevel(k, p)) continue;
-      // Walking over a floor kit collects it if a pocket or grid cell is free; the magnet does not.
-      if (!k.item && k.kind!=='case' && d < p.magnet * (k.kind === 'xp' ? 1.3 : 1) && k.t > 0.3) {
-        const pull = Math.min(d, dt * (k.kind === 'xp' ? 16 : 9));
-        if (pull > 0 && p.items.salvage_hem) p.magnetPull = true;
-        k.x += (p.x - k.x) / (d || 1) * pull; k.z += (p.z - k.z) / (d || 1) * pull;
-        if (k.fy !== undefined) k.fy = this.world.floorAt(k.x, k.z);
+      if (k.fy !== undefined && !this.sameLevel(k, p)) {
+        if (k.vx || k.vz) k.vx = k.vz = 0;
+        continue;
       }
-      if (d > 1.1 || k.t < 0.3) continue;
+      if (k.t < 0.3) continue;
+      // A kit, cargo or case is collected by hand. Only loose salvage feels the field.
+      const loose = !k.item && k.kind !== 'case';
+      if (d > PICKUP_REACH + (loose ? 1e-10 : 0)) {
+        if (loose) moveMagneticPickup(this.world, k, p, d, Math.min(dt, k.t - 0.3));
+        // Arrival is motion only. Award on a subsequent update that starts in reach,
+        // so drifting XP cannot preempt a case or level choice in this update.
+        continue;
+      }
       if (k.kind === 'med' && !this.stowMedkit(k.item, k.readyMed)) continue;
       list.splice(i, 1);
       if (k.kind === 'xp') { this.fireSkillEvent('shard'); this.addXp(k.amount); this.emit({ t: 'pickup', x: k.x, z: k.z, col: k.col, small: true }); this.sfx('xp'); continue; }

@@ -1,6 +1,7 @@
 import { ITEMS, UNIONS, value, wireTargets } from './accessory-data.js';
 import { ENEMIES } from './data.js';
 import { atShelter } from './shelter.js';
+import { advanceContact, contactMotion } from './contact-motion.js';
 
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const pos = (r, e) => ({ x: e.x, z: e.z, fy: e.ay ?? r.bodyY(e) });
@@ -34,13 +35,31 @@ function shift(r, e, at, length) {
   if (!r.isTarget(e) || !movable(e)) return;
   const d = distance(at, e);
   if (!d) return;
-  const scale = (length > 0 ? Math.min(d, length) : length) / d;
-  const dx = (at.x - e.x) * scale,
-    dz = (at.z - e.z) * scale,
-    steps = Math.ceil(Math.hypot(dx, dz) / 0.25);
-  for (let i = 0; i < steps; i++) {
-    if (!sight(r, e, { x: e.x + dx / steps, z: e.z + dz / steps }) || atShelter(e)) break;
-    r.stepEnemy(e, dx / steps, dz / steps);
+  const pull = length > 0, sign = pull ? 1 : -1;
+  const motion = contactMotion(sign * (at.x - e.x) / d, sign * (at.z - e.z) / d,
+    pull ? Math.min(d, length) : -length, pull);
+  // A tug acts along the line of contact, and cannot push a moving body past
+  // that contact plane. Taking a step or losing eligibility never banks travel.
+  if (pull) motion.focus = { x: at.x, z: at.z };
+  (e.contactMotions ??= []).push(motion);
+}
+export function stepContacts(r, e, dt) {
+  if (!r.isTarget(e) || !movable(e)) { delete e.contactMotions; return; }
+  for (const m of e.contactMotions) {
+    let travel = advanceContact(m, dt);
+    if (m.focus) {
+      const room = (m.focus.x - e.x) * m.ux + (m.focus.z - e.z) * m.uz;
+      if (travel >= room) { travel = Math.max(0, room); m.left = 0; }
+    }
+    const steps = Math.ceil(travel / 0.25), dx = m.ux * travel, dz = m.uz * travel;
+    for (let i = 0; i < steps; i++) {
+      if (!sight(r, e, { x: e.x + dx / steps, z: e.z + dz / steps }) ||
+          !r.stepEnemy(e, dx / steps, dz / steps)) { m.left = 0; break; }
+    }
+  }
+  if (e.contactMotions.some(m => !m.left)) {
+    e.contactMotions = e.contactMotions.filter(m => m.left);
+    if (!e.contactMotions.length) delete e.contactMotions;
   }
 }
 export function combatState() {

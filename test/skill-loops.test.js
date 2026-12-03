@@ -1,3 +1,4 @@
+import { contactMotion } from '../src/sim/contact-motion.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { generateWorld } from '../src/sim/world.js';
@@ -280,8 +281,8 @@ test('Latchcut integrates its committed approach, preserves a side shove, and pa
     const c=p.chain, foot=e.x+e.r+p.r+0.12;
     near(c.flight.px,(foot-p.x)/0.2); near(c.flight.pz,0); near(p.x,100);
     run(6); near(p.x,(100+foot)/2);
-    p.shove={vx:0,vz:4,t:0.1}; e.z+=drift;
-    run(6); near(p.x,foot); near(p.z,100.4);
+    p.shove=[contactMotion(0,1,0.576)]; e.z+=drift;
+    run(6); near(p.x,foot); near(p.z,100.38);
     assert.equal(c.landings,drift===1 ? 1 : 0); near(e.hp,drift===1 ? 971 : 1000); near(p.momentum,drift===1 ? 0 : 20);
   }
 });

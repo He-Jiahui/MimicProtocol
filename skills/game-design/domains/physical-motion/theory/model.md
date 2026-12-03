@@ -15,3 +15,9 @@ An actor can push against the floor for a very short time. Model the integral of
 In this game an operator/double has unit reference mass; hostiles reuse their existing relative inertial masses. The Blade's spendable Momentum meter is a different quantity. A self-launch and an external shove can coexist as two contributions with different lifetimes. Friction on a shove, gravity during a descent, and the end-of-window plant all have distinct owners. Applying the plant to the whole actor would erase unrelated motion.
 
 Use the [measurement rules](../rules/checks.md) before calibrating a new self-propelled burst. A teleport, respawn, cinematic puppet or body hanging on a cable makes a different promise; classify it before replacing its trajectory.
+
+# Who owns the next metre?
+
+For a loose body there is a meaningful counterfactual: remove the source just after contact. Motion follows the velocity already acquired. A magnetic shard should coast briefly; a round can lose its lock without losing its bearing. A cut between storeys answers a different question: the destination is the new active map, and the intervening coordinates are not a route. A correction that keeps a body outside a wall must be immediate, even in a simulation with forces.
+
+Treat input intent, externally imposed motion, and legal position as separate owners. A player can walk against a shove while the collision solver rejects the wall-normal component of the result. Giving the input controller the shove's velocity would spend or erase the player's own movement. Giving the wall a delayed force would permit penetration. Choose the smallest owner that can express the missing history. [Rules](../rules/checks.md) · [source decisions](../../../provenance/physical-motion.md).

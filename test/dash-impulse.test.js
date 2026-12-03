@@ -1,3 +1,4 @@
+import { contactMotion } from '../src/sim/contact-motion.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Raid } from '../src/sim/raid.js';
@@ -52,12 +53,13 @@ test('a second physical impulse changes the live trajectory by J/m; velocity is 
 
 test('a real roll coasts with a perpendicular shove that survives the foot plant', () => {
   const r = setup('rifleman'), p = r.player;
-  p.shove = { vx: 0, vz: 4, t: .4 };
+  p.stillT = 3;
   castSkill(r, 's', input);
-  r.movePlayer(.13, input, 0); near(p.x, 102.5); near(p.z, 100.52);
-  r.movePlayer(.13, input, 0); near(p.x, 105); near(p.z, 101.04);
+  r.movePlayer(.13, input, 0); near(p.x, 102.5); near(p.z, 100); near(p.stillT, 0);
+  p.shove = [contactMotion(0, 1, 1.44)];
+  r.movePlayer(.13, input, 0); near(p.x, 105); near(p.z, 101.1375);
   assert.equal(p.dash, null);
-  r.movePlayer(.2, input, 0); near(p.x, 105); near(p.z, 101.6);
+  r.movePlayer(.2, input, 0); near(p.x, 105); near(p.z, 101.44);
   assert.equal(p.shove, null);
 });
 
@@ -96,7 +98,7 @@ test('Lunge hits a crossed body once and never strikes from beyond the sealed ar
 test('landing samples only the concurrent part of a longer shove', () => {
   const r = setup('rifleman'), p = r.player;
   let at;
-  p.shove = { vx:0, vz:4, t:.4 };
-  r.startDash(1,0,5,.26,0,() => { at = p.z; });
-  r.movePlayer(.4,input,0); near(at,101.04); near(p.z,101.6);
+  p.shove = [contactMotion(0, 1, 1.44), contactMotion(0, -1, .48)];
+  r.startDash(1,0,5,.12,0,() => { at = p.z; });
+  r.movePlayer(.4,input,0); near(at,100.72); near(p.z,100.96);
 });

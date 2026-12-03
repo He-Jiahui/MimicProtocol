@@ -19,3 +19,16 @@ Binding project brief: John t464u (near-future physical mechanisms) and t465u (s
 | `timer-endpoint-skips-contact`: Box2D discrete collision tunneling sweep/time of impact | [Collision / Time of Impact](https://box2d.org/documentation/md_collision.html). Two correct endpoint poses can hide a missed collision between them. | Same rights and ideas-only use. Project's radius-bounded samples on its metre grid are **not** Box2D TOI or a general continuous-collision guarantee. No Box2D runtime dependency. |
 
 The choice of mass = 1 for operators, D/T calibration for a drag-free launch, per-body sampling limits, duration, contact rules and tests are local decisions. Sources supply no Dash balance or human acceptance target. No external skill text was vendored or installed.
+
+# MB-191 technique trail — 2026-12-02
+
+John's t464u, t466u and t467u briefs are internal project directions (no public URL or redistribution license): employ near-future physical reasoning when an inexpensive change has an observable benefit. The local comparisons and parameters in the [case shelf](../domains/physical-motion/operations/audit-motion/cases/worked.md) are original. External equations informed the choice of measurement; no source text, examples, code, illustrations or game systems were imported.
+
+| Failure-led search | Primary reading and rights | Use and limit |
+|---|---|---|
+| Magnet rotates velocity instantly; damping rate per second vs per frame | Erin Catto, [Box2D Simulation: Damping](https://box2d.org/documentation/md_simulation.html), [project and accompanying docs MIT](https://github.com/erincatto/box2d/blob/main/LICENSE) | Integrate linear drag over elapsed time. 16/s belongs to this pickup trial; no Box2D solver or settings used. |
+| Fixed-travel knockback; impulse vs constant force, triangular stopping distance | Moebs, Ling & Sanny, OpenStax *University Physics Vol. 1*, [constant acceleration](https://openstax.org/books/university-physics-volume-1/pages/3-4-motion-with-constant-acceleration) and [impulse](https://openstax.org/books/university-physics-volume-1/pages/9-2-impulse-and-collisions); textbook notices CC BY-NC-SA 4.0 | Integrate the velocity curve; preserve the existing travel budget. Pure mathematical relationships only. |
+| Debris braking without a chute; drop height vs existing warning seconds | Same authors, [Free Fall](https://openstax.org/books/university-physics-volume-1/pages/3-5-free-fall), same rights | Sample constant downward acceleration from the release point. Solve the effective value from the authored deadline only where the deadline is fixed. |
+| Instant lift reversal; angular rate to lateral acceleration | Same authors, [Circular Motion](https://openstax.org/books/university-physics-volume-1/pages/4-4-uniform-and-nonuniform-circular-motion), same rights | Use `speed × angular rate`; distinguish changing a velocity vector from changing its magnitude. Steering budgets derive from the live projectile, not a textbook example. |
+
+Local contrasting cases studied: the existing Datum Stake ramp/leash, a gun round's fixed line of fire, the bumper admission check, and the [covered-camera residual](../domains/feedback-juice/operations/cue-matrix/cases/settle-motion.md). They identify when changing the global movement solver or forcing continued motion would break the contract.
