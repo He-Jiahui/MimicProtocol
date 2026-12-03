@@ -212,7 +212,9 @@ test('an older save keeps exploration access and can start the ward without repl
   assert.ok(acknowledgeMainline(p)); assert.equal(acknowledgeMainline(p), false);
   saveProfile(storage, p); assert.equal(loadProfile(storage).mainline.intro, undefined);
   const novice = newProfile(); novice.tutorial.done = true;
-  assert.match(liftText(novice), /Opens after the ward survey/);
+  assert.match(liftText(novice), /Freely explore the district/);
+  assert.ok(chooseChapterMode(novice, 'mainline').ok);
+  assert.match(liftText(novice), /Read the three street records/);
   assert.equal(cleanMainline({ beat: 4, intro: true }).intro, undefined);
 });
 

@@ -3,13 +3,12 @@
 // panel, the hub's deployment strip, and the brief each mode's pause sheet opens with. Pure HTML
 // from simulation and profile state, so tests can read them without a page.
 import { CLASSES, ENEMIES, tierNumeral } from '../sim/data.js';
-import { MAINLINE_TOTAL, deployMode, currentBeat } from '../sim/mainline-track.js';
+import { MAINLINE_TOTAL, currentBeat } from '../sim/mainline-track.js';
 import { BEATS, chapterMode, chapterStep } from '../sim/chapter-track.js';
 import { bossTactic } from './boss-readout.js';
 import { chapterCard, chapterField } from './chapter-card.js';
 import { mainlineObjective } from '../sim/mainline.js';
 import { EVENT } from '../sim/events.js';
-import { liftOpen } from '../sim/profile.js';
 import { rangeBonuses, rangeSummary, hasDrills, targetNames } from './practice.js';
 import { inputHint } from './map-quests.js';
 import { K } from './pending-keys.js';
@@ -129,9 +128,7 @@ export function deployStripHTML(p) {
   const mode = chapterMode(p), n = chapterStep(p);
   const what = mode === 'explore' ? t('FREE EXPLORATION')
     : `${t('MAINLINE {n}/{total}', { n, total: BEATS.length })} · ${t(BEATS[n - 1].title)}`;
-  const open = liftOpen(p);
-  // The plate beside it says where to go next; the strip only states the lift, with a glyph.
-  const lift = `<span class="lift" data-open="${open}"><b aria-hidden="true">${open ? '▲' : '✕'}</b>${t(open ? K.liftOpen : K.liftShut)}</span>`;
+  const lift = `<span class="lift" data-open="true"><b aria-hidden="true">▲</b>${t(K.liftOpen)}</span>`;
   return `<span class="dsLabel">${t(K.nextDeployment)}</span><b class="dsWhat">${what}</b><span class="dsTier">${t('TIER {tier}', { tier: tierNumeral(mode === 'explore' ? p.tier : 1) })}</span>${lift}`;
 }
 

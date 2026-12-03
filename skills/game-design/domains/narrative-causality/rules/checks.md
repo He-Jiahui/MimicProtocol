@@ -8,6 +8,8 @@
 
 3. Test the spine at three levels: one current task in the ward, a local fork with an advertised cost and a later consumer, and an observable change after each action. For an equal-progress comparison hold task/seed fixed; change only prior carrier. Check the wrong site and the same lift plate. Keep the authored 1–10 pressure scale separate from both the catalog worksheet and measured demands per active minute. See [nine tasks](../operations/quest-consequences/cases/spindle-ward.md), [two histories](../operations/quest-consequences/cases/two-histories.md) and [matched time windows](../operations/mainline-pacing/cases/pressure-curve.md).
 
+4. For each prerequisite name **which consumer** it enables. Test a new profile with zero receipts against deploy, movement, real damage and voluntary departure. Then choose the chapter and prove an actual later reader still needs the fact. At T1 the third post opens installation only; at T5 compare both crate sites and the exact saved clock across an ordinary deployment. An exit need not pay an extraction reward. See [guidance versus permission](../operations/mainline-pacing/cases/guidance-not-permission.md).
+
 Apply these rules:
 
 - [Arrange a taught segment and hand it back to exploration](../operations/mainline-pacing/SKILL.md) → [case shelf](../operations/mainline-pacing/cases/worked.md)

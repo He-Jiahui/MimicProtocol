@@ -967,6 +967,7 @@ html:not(.touchUI) .mission :is(#questPanel, #links, #routeChip) { position: sta
 .liftStep.on { color: #f2feff; border-color: var(--acc); box-shadow: inset 0 -3px 0 var(--acc); background: var(--plate-hi); }
 .liftStep.on .no { color: var(--acc); border-color: var(--acc); }
 .stepRule { flex: 1 1 12px; height: 1px; background: var(--edge); min-width: 8px; }
+.liftLaunch { flex: 1 0 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .liftNav { flex: 1 0 100%; display: flex; justify-content: space-between; gap: 8px; }
 .seg { display: inline-flex; gap: 2px; vertical-align: middle; } .seg i { width: 9px; height: 6px; background: #ffffff14; }
 .seg i.on { background: var(--acc); } .seg.cond i.on { background: var(--green); } .seg.cond.low i.on { background: var(--red); }

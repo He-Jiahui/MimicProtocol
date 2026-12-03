@@ -8,7 +8,7 @@ import { Scene } from './render/scene.js';
 import { Cutscene } from './render/cutscene.js';
 import { PROLOGUE_SHOTS } from './render/prologue-shots.js';
 import { CutsceneView, skipHeld } from './ui/cutscene-view.js';
-import { generateDistrict, generateWorld } from './sim/world.js';
+import { generateWorld } from './sim/world.js';
 import { cleanItinerary, districtPlan } from './sim/districts.js';
 import { Raid, stepRaid } from './sim/raid.js';
 import { jumpStorey } from './sim/stacks.js';
@@ -27,9 +27,9 @@ import { cycleRoute, setRoute } from './sim/route.js';
 import { gearStats, starterItem } from './sim/loot.js';
 import { SLOTS, CLASS_IDS } from './sim/data.js';
 import { opsForRaid } from './sim/contracts.js';
-import { newProfile, loadProfile, saveProfile, applyRaidResult, syncHubTutorial, hubReady, liftOpen, activePack, deployedDrone, deployment, PROFILE_KEY, raidLoadout, commitDeparture, lenderFor, settleAbandoned } from './sim/profile.js';
-import { CHAPTER_WARD, CHAPTER_SEED, chapterMode, recordChapter } from './sim/chapter-track.js';
-import { makeChapter } from './sim/chapter.js';
+import { newProfile, loadProfile, saveProfile, applyRaidResult, syncHubTutorial, activePack, deployedDrone, deployment, PROFILE_KEY, departureProfile, raidLoadout, commitDeparture, lenderFor, settleAbandoned } from './sim/profile.js';
+import { deploymentField } from './sim/deployment-field.js';
+import { chapterMode, chooseChapterMode, recordChapter } from './sim/chapter-track.js';
 import { advanceMainline, teachStage, noteRecognized, noteMet, acknowledgeMainline } from './sim/mainline-track.js';
 import { clampElevation } from './sim/gun.js';
 import { closeStall } from './sim/clerk.js';
@@ -53,7 +53,7 @@ import { Minimap } from './ui/minimap.js';
 import { AudioSys } from './ui/audio.js';
 import { PrologueSound } from './ui/prologue-sound.js';
 import { HitStop } from './ui/hitstop.js';
-import { showTitle, showStation, closeStation, showBarracks, showDebrief, showLift, clearScreen, focusKey, hubBar, nextStation } from './ui/hub.js';
+import { showTitle, focusTitleAction, showStation, closeStation, showBarracks, showDebrief, showLift, clearScreen, focusKey, hubBar, nextStation } from './ui/hub.js';
 import { LANGUAGE_KEY, LANGUAGES, message, selectLanguage, setLanguage, t } from './i18n/index.js';
 
 const STEP = 1 / 60;
@@ -96,7 +96,7 @@ const game = {
   liveScores: new LiveScores(), state: 'boot', profile: null, renderer: null, scene: null, hud: null, input: null, audio, prologueSound: new PrologueSound(audio),
   raid: null, idle: null, city: null, annex: null, prologueWorld: null, minimap: null, paused: false, cutscene: null, cutsceneView: null, modeActs: [], acc: 0, overT: 0, last: 0, fps: 0, hitStop: new HitStop(),
 
-  save() { try { saveProfile(localStorage, this.profile); } catch (e) { console.warn('Profile save failed', e); } },
+  save() { try { saveProfile(localStorage, this.profile); return true; } catch (e) { console.warn('Profile save failed', e); return false; } },
 
   // ---- graphics settings: presets plus individual controls, kept across sessions ----
   PRESETS: {
@@ -294,13 +294,11 @@ const game = {
     this.refreshHub();
   },
   // After a panel closes: the figure in the hall wears what the profile now says, the strip
-  // shows the new stock, and the lift and the next station's beacon follow the checklist.
+  // shows current stock and points to the next station only during optional training.
   refreshHub() {
     const p = this.profile, raid = this.raid;
     if (this.state !== 'hub' || !raid || raid.mode !== 'hub') return;
     if (raid.player.classId !== p.classId) { const q = raid.player; this.enterHub({ x: q.x, z: q.z, face: q.face }); return; }
-    // The tier is chosen on the lift itself, so the lift opens once the steps before it are done.
-    raid.deployBlock = liftOpen(p) ? null : 'Deployment Lift: finish the checklist with Relay first';
     raid.deployLabel = liftLabel(p);
     raid.hubNext = nextStation(p);
     $('hubBar').innerHTML = hubBar(this);
@@ -309,7 +307,7 @@ const game = {
   onHubChange() { this.refreshHub(); },
   // The title's SKIP PROLOGUE and RESTART PROLOGUE, and the end card after a completed prologue
   // (ui/prologue-flow.js, PR-O5). A skip writes the completion's end state and never
-  // p.tutorial.done, so the hub checklist runs as today (risk R10).
+  // p.tutorial.done; the optional hub checklist has its own state.
   skipPrologue() { skipPrologue(this); },
   restartPrologue() { restartPrologue(this); },
   completePrologue() { completePrologue(this); },
@@ -386,32 +384,39 @@ const game = {
     this.state = 'prologue';
     this.begin(raid, this.prologueWorld);
   },
-  startRaid() {
+  startRaid({ explore = false } = {}) {
     const p = this.profile;
-    if (p.pendingLift || !hubReady(p)) { this.openHub(); return; }
-    const serial = p.seq++;
+    if (p.pendingLift) { this.openHub(); return; }
+    const next = departureProfile(p);
+    if (explore && chapterMode(next) !== 'explore') chooseChapterMode(next, 'explore');
+    const serial = next.seq++;
     const seed = (params.has('seed') ? Number(params.get('seed')) : Date.now() ^ (serial * 7919)) >>> 0;
     // The districts named on the Deployment Lift; ?map= and ?far= name them for a test raid.
-    const itinerary = cleanItinerary({ first: params.get('map') ?? p.itinerary.first, far: params.get('far') ?? p.itinerary.far });
-    const chapter = !params.has('mainline') && chapterMode(p) === 'mainline';
-    const world = chapter ? generateDistrict(CHAPTER_SEED, 0, CHAPTER_WARD)
-      : generateDistrict(seed, 0, { heightTest: params.has('heighttest'), itinerary });
-    const deployId = `d${seed.toString(36)}-${p.seq}`;
-    const classId = CLASS_IDS.includes(params.get('class')) ? params.get('class') : p.classId;
+    const itinerary = cleanItinerary({ first: params.get('map') ?? next.itinerary.first, far: params.get('far') ?? next.itinerary.far });
+    // A resumed crate can initialize its clock during Raid construction. Until launch
+    // succeeds, checkpoint only the draft that commitDeparture will write atomically.
+    let launched = false;
+    const field = deploymentField(next, seed, { itinerary, heightTest: params.has('heighttest'),
+      legacyLesson: params.has('mainline'), checkpoint: (step, facts) => {
+        recordChapter(launched ? p : next, step, facts);
+        if (launched) this.save();
+      } });
+    const { world } = field;
+    const deployId = `d${seed.toString(36)}-${next.seq}`;
+    const classId = CLASS_IDS.includes(params.get('class')) ? params.get('class') : next.classId;
     // The class tree leaves as a snapshot of the validated allocation (doc 64, Package 7).
-    const dep = deployment(p, classId);
+    const dep = deployment(next, classId);
     // Deploying answers an older save's one-time mainline notice (commitDeparture saves it).
-    acknowledgeMainline(p);
+    acknowledgeMainline(next);
     const raid = new Raid({
-      world, seed, classId, tier: chapter ? 1 : p.tier, gear: gearStats(p.equipped), tree: dep.tree, training: dep.training, mode: chapter ? 'chapter' : 'raid', ...raidLoadout(p),
-      script: chapter ? makeChapter(p, (step, facts) => { recordChapter(p, step, facts); this.save(); }) : null,
+      ...field, seed, classId, gear: gearStats(next.equipped), tree: dep.tree, training: dep.training, ...raidLoadout(next, field.tier),
       clockScale: Number(params.get('clock')) || 1, firstBossKill: p.stats.bossKills === 0, signature: dep.signature, warning: this.settings.warning,
       // Sector Intel, the lair's gate and the contracts held, as committed at the hub (doc 21). ?lair supplies Command power for testing.
-      firstDeployment: false, ...opsForRaid(p),
+      firstDeployment: false, ...opsForRaid(next),
       // The retired event lessons remain individually accessible as test raids.
       mainline: params.get('mainline'), ...(params.has('lair') ? { lair: true } : {}),
       // How far the lesson's teaching has thickened (?stage=0-2 for a test raid), and the event kinds Relay has noted.
-      mainlineStage: params.has('stage') ? Number(params.get('stage')) : teachStage(p), met: p.mainline.met,
+      mainlineStage: params.has('stage') ? Number(params.get('stage')) : teachStage(next), met: next.mainline.met,
       deployId, lender: lenderFor(p, localStorage, deployId), ...(params.has('clerk') ? { clerk: true } : {}),
     });
     if (params.has('tp')) { const [x, z] = params.get('tp').split(',').map(Number); raid.player.x = x; raid.player.z = z; raid.world.resolveCircle(raid.player, 1); }
@@ -419,13 +424,14 @@ const game = {
     if (params.has('storey')) jumpStorey(raid, Number(params.get('storey')));
     if (params.has('god')) raid.noLethal = true;
     // Both legs as drawn, for the Threat Console's record.
-    raid.itineraryRecord = chapter ? ['city'] : districtPlan(seed, itinerary).map((leg) => leg.preset);
-    try { commitDeparture(p, localStorage, { deployId, classId, tier: raid.tier, route: raid.itineraryRecord, at: Date.now() }); } catch {
+    raid.itineraryRecord = field.mode === 'chapter' ? ['city'] : districtPlan(seed, itinerary).map((leg) => leg.preset);
+    try { commitDeparture(next, localStorage, { deployId, classId, tier: raid.tier, route: raid.itineraryRecord, at: Date.now() }); } catch {
       this.openHub();
       this.liftTab = 'summary';
       showStation(this, 'elevator', 'Could not save departure. Your loadout is still at the hub.');
       return;
     }
+    Object.assign(p, next); launched = true;
     this.state = 'raid';
     this.begin(raid, raid.world);
   },
@@ -561,7 +567,7 @@ const game = {
     this.hud.update(raid, scene, frozen ? 0 : dt, input);
     this.audio.setAmbient(0);
     if (go && go.t === 'station') { scene.cam.mode = 'top'; input.releaseLock(); this.audio.play('item'); showStation(this, go.id); }
-    // The lift opens its deployment steps; DEPLOY on the last one starts the raid.
+    // The lift opens preparation; any tab can start the selected deployment.
     else if (go) { scene.cam.mode = 'top'; input.releaseLock(); this.audio.play('item'); this.liftTab ||= 'route'; showStation(this, 'elevator'); }
   },
   // Back on the Deployment Lift unwinds one step (mode-shell; GAP m2): SUMMARY to MISSIONS to
@@ -872,7 +878,7 @@ async function start(progress) {
   }
   window.__game = game; // handy for debugging from the console
 
-  if (params.has('raid')) { game.profile.tutorial.annex = true; game.profile.tutorial.done = true; game.startRaid(); }
+  if (params.has('raid')) game.startRaid();
   else if (params.has('tutorial')) game.startTutorial();
   // ?prologue plays from the saved checkpoint; ?prologue=<stage> jumps to a stage and saves nothing.
   else if (params.has('prologue')) { const s = params.get('prologue'); game.startPrologue(s ? { stage: /^\d+$/.test(s) ? Number(s) : s, replay: true } : {}); }
@@ -888,5 +894,5 @@ export async function boot() {
   catch (e) { fatal(`${t('Failed to start.')}\n\n${e.stack || e.message}`); }
   finally { progress.finish(); }
   // The title drew while the loader still hid the page, where nothing can take focus; focus it now.
-  if (game.state === 'title' && !document.activeElement?.closest?.('#screen')) document.querySelector('#screen [data-act="begin"]')?.focus({ preventScroll: true });
+  if (game.state === 'title' && !document.activeElement?.closest?.('#screen')) focusTitleAction();
 }

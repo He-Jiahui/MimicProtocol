@@ -6,14 +6,14 @@ import { CLASSES, CARRY_FREE_KG, DRONES, PACKS, RARITY, packAllowed, packCells, 
 import { MEDS, ISSUED_MEDS } from '../sim/meds.js';
 import { gearStats, issuePack } from '../sim/loot.js';
 import { loadKg, speedMul } from '../sim/pack.js';
-import { medCapacity, medStock, raidLoadout, hubTutorialActive, deployment } from '../sim/profile.js';
+import { departureProfile, medCapacity, medStock, raidLoadout, hubTutorialActive, deployment } from '../sim/profile.js';
 import { ownedCount } from '../sim/items.js';
 import { icon, itemArt } from './icons.js';
 import { t, itemName } from '../i18n/index.js';
 import { DISTRICTS, cleanItinerary } from '../sim/districts.js';
 
 export function loadoutSummary(p) {
-  const { pack, paidMeds, drone } = raidLoadout(p), pk = pack || issuePack();
+  const { pack, paidMeds, drone } = raidLoadout(p, chapterMode(p) === 'mainline' ? 1 : p.tier), pk = pack || issuePack();
   const runs = [];
   for (const id of paidMeds) {
     if (runs.at(-1)?.id === id) runs.at(-1).count++;
@@ -33,7 +33,8 @@ export function itineraryLabel(p) {
   const { first, far } = cleanItinerary(p.itinerary), name = (id) => t(id ? DISTRICTS[id].name : 'Meridian South Sector');
   return far ? t('{first}, then {far}', { first: name(first), far: name(far) }) : name(first);
 }
-export function liftLabel(p) {
+export function liftLabel(profile) {
+  const p = hubTutorialActive(profile) ? departureProfile(profile) : profile;
   const { pack, ready, cap, drone } = loadoutSummary(p);
   const story = chapterMode(p) === 'mainline';
   const label = t('{sector} · Tier {tier} · {pack} · Medkits {ready}/{cap} · Drone: {drone}', {
@@ -66,9 +67,13 @@ export function droneWares(p) {
   return Object.entries(DRONES).map(([id, D]) => wareRow('drone_' + id, t(D.name), `${t('Bay {w}x{h} · returns up to {credits} Credits', { w: D.w, h: D.h, credits: D.credits })} · ${t('{count} owned', { count: ownedCount(p, 'drone', id) })}`,
     `<button class="small" data-act="buydrone" data-id="${id}" ${!guided && p.cash >= D.cash ? '' : 'disabled'}>${t('BUY')} ${D.cash}¤</button>`)).join('');
 }
+export function trainingCounterNotice(p) {
+  if (!hubTutorialActive(p)) return '';
+  if (!p.tutorial.workshopEntry) return `<p>${t('Leave training at Relay to use the counter.')}</p>`;
+  return `<p>${t('Leave training to restore your original kit and shop with your own Cash.')}</p><button data-act="endTraining">${t('Leave training checklist')}</button>`;
+}
 export function counterWares(p) {
-  const guided = hubTutorialActive(p);
-  return `${guided ? `<p>${t('Purchases open after the training checklist.')}</p>` : ''}
+  return `${trainingCounterNotice(p)}
     <div class="empty">${t('Every purchase goes to the stash as an item. Fit packs and drones at the Armory.')}</div>
     <h3 class="sub">${t('Field pack')}</h3>${packWares(p)}
     <h3 class="sub">${t('Medical stock')}</h3><p>${t('Two Standards are issued each raid. Bought doses stay here until deployed. All deployed kits expire at raid end, even on extraction; no resale, refund or drone recovery.')}</p>${medWares(p)}
@@ -95,8 +100,8 @@ export function medOrderRows(p) {
 // each ordered paid dose in the pockets, and no run items. Weight and pace
 // use the raid's own carry rules. A preview only: it moves no stock and packs no stash loot.
 export function departureBag(p) {
-  const { pack, paidMeds } = raidLoadout(p), cap = medCapacity(p);
-  const pk = pack && packAllowed(pack.pack, p.tier) ? pack : issuePack();
+  const { pack, paidMeds } = raidLoadout(p, chapterMode(p) === 'mainline' ? 1 : p.tier), cap = medCapacity(p);
+  const pk = pack || issuePack();
   const doses = [...Array(ISSUED_MEDS).fill('standard'), ...paidMeds.slice(0, Math.max(0, cap - ISSUED_MEDS))];
   const pockets = doses.map((id, i) => ({ uid: `departure-med${i}`, kind: 'med', name: MEDS[id].name, quality: id }));
   while (pockets.length < cap) pockets.push(null);

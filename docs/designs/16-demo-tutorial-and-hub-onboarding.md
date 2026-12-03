@@ -34,7 +34,7 @@ The guaranteed items spawn directly into the three containers, cannot be skipped
 
 ## 4. Phase B: Hub guided flow
 
-Every step is forced on the first visit. The exact control is highlighted and the next step stays locked until the action is done. Each screen shows the stock it spends or earns (see [12](12-ui-and-hud.md)).
+On the first visit, Relay offers an optional checklist. It highlights the next station; no step is required to use the Lift or deploy. Each screen shows the stock it spends or earns (see [12](12-ui-and-hud.md)).
 
 | Step | Screen | Action | Teaches (D-06) |
 | --- | --- | --- | --- |
@@ -47,7 +47,7 @@ Every step is forced on the first visit. The exact control is highlighted and th
 | B7 | Threat Console | Select T1; T2 and T3 are shown locked with their multipliers | Raid difficulty |
 | B8 | Briefing | Relay states the raid goals, then deploy | First raid |
 
-Cash, Lab Samples, and Boss Cores are unlimited during the first hub visit. The hub replaces missing supplies required for unfinished steps. Completing the checklist clears all three balances and unlocks deployment with the equipped gear. The tutorial Carapace uses a fixed Rare roll.
+Only the optional workshop subsidizes processing, enhancement and rerolls. The hub replaces missing supplies required for unfinished steps. For a player who enrolls at Relay, finishing restores the entering Cash, Lab Samples and Boss Cores, adds proceeds from sales of personal items, and keeps fitted training gear and its free enhancements (up to +8). Proceeds from issued cases expire. Leaving or deploying early restores the original kit and funds instead. The tutorial Carapace uses a fixed Rare roll.
 
 ## 5. Demo rules for upgrades
 

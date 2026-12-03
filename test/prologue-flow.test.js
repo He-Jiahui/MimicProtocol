@@ -2,7 +2,7 @@
 // and R10; DESIGN 2.2 Skipping, 2.6, 2.8, 2.10 decisions 4, 9, 11 and 12, 7.9). The title rewired to
 // the prologue; the skip that asks once more and writes the completion's end state; the run's
 // checkpoint and replay rules; the end card after the ending shot, dismissed only by a fresh press;
-// the Command Hub with its checklist at the first step; the Annex reachable only through ?tutorial.
+// the Command Hub without an automatic checklist; the Annex reachable only through ?tutorial.
 //
 // The game object here is a stand-in with main.js's own prologue hooks: startPrologue is built from
 // the same helpers and lines as main.js (checked against its source below), and the end-of-frame
@@ -16,13 +16,13 @@ const listeners = new Map();
 const on = (type, fn) => { if (!listeners.has(type)) listeners.set(type, new Set()); listeners.get(type).add(fn); };
 const off = (type, fn) => listeners.get(type)?.delete(fn);
 const fire = (type, e = {}) => { for (const fn of [...(listeners.get(type) || [])]) fn({ preventDefault() {}, ...e }); };
-let skipBtn = null;
+let skipBtn = null, focusedAct = null;
 const makeButton = (act) => {
   const own = new Map();
   return {
     dataset: { act }, textContent: '', armed: false, disabled: false,
     classList: { toggle(c, v) { if (c === 'armed') skipBtn.armed = !!v; } },
-    addEventListener(type, fn) { own.set(type, fn); }, contains: () => false, focus() {},
+    addEventListener(type, fn) { own.set(type, fn); }, contains: () => false, focus() { focusedAct = act; },
     ownerDocument: { addEventListener: on }, closest() { return this; },
     press() { own.get('click')?.(); },
   };
@@ -69,11 +69,12 @@ function makeGame(profile = P.newProfile(), storage = memory()) {
     profile, storage, state: 'title', raid: null, replaying: false, endCard: null, modeActs: [], log: [], saves: 0,
     input: { keys: new Set() }, audio: { start() {}, play() {} }, hud: { tips: {} },
     save() { this.saves++; P.saveProfile(storage, this.profile); },
-    // As main.js: openHub seeds the checklist's cases and Carapace (syncHubTutorial) and saves.
+    // As in main.js: synchronize an active checklist when entering the hall.
     openHub() { this.log.push('openHub'); if (P.syncHubTutorial(this.profile)) this.save(); this.state = 'hub'; this.hubPanel = null; },
     toTitle() { this.log.push('toTitle'); this.state = 'title'; this.backdrop(); showTitle(this); },
     backdrop() { this.raid = null; },
     onHubChange() {},
+    startRaid() { this.log.push('startRaid'); this.state = 'raid'; },
     configureRange() { this.log.push('configureRange'); },
     openSettings() { this.log.push('openSettings'); },
     startTutorial() { this.log.push('startTutorial'); },
@@ -114,12 +115,16 @@ const key = (code, type, repeat = false) => fire(type, { code, repeat });
 const press = (code) => { key(code, 'keydown'); key(code, 'keyup'); };
 
 // ---------- the title ----------
-test('title, fresh profile: BEGIN PROLOGUE, SKIP PROLOGUE, Practice range, SETTINGS; no training button', () => {
+test('fresh title offers free deployment, Command Hub, prologue and practice as separate actions', () => {
   const game = makeGame();
   showTitle(game);
-  assert.deepEqual(buttons(), [['begin', 'BEGIN PROLOGUE'], ['skip', 'SKIP PROLOGUE'], ['range', 'Practice range'], ['settings', 'SETTINGS']]);
+  assert.deepEqual(buttons(), [['deploy', 'DEPLOY · FREE EXPLORATION'], ['hub', 'COMMAND HUB'], ['begin', 'BEGIN PROLOGUE'], ['skip', 'SKIP PROLOGUE'], ['range', 'Practice range'], ['settings', 'SETTINGS']]);
   assert.ok(!/TRAINING/.test(screenEl.innerHTML), 'the Annex is not offered');
-  click('begin');
+  assert.equal(focusedAct, 'deploy');
+  click('deploy');
+  assert.deepEqual(game.log, ['startRaid'], 'one action bypasses both the prologue and the hall');
+  assert.equal(P.prologueFinished(game.profile), false);
+  showTitle(game); click('begin');
   assert.deepEqual(game.log.at(-1), ['startPrologue', { stage: null, replay: false }]);
   assert.equal(game.state, 'prologue');
   assert.equal(game.replaying, false, 'a first run saves its checkpoints');
@@ -131,7 +136,7 @@ test('title, checkpoint saved: CONTINUE PROLOGUE at the saved task, SKIP, RESTAR
   const game = makeGame();
   game.profile.tutorial.prologue = 'P-T4';
   showTitle(game);
-  assert.deepEqual(buttons(), [['begin', 'CONTINUE PROLOGUE'], ['skip', 'SKIP PROLOGUE'], ['restart', 'RESTART PROLOGUE'], ['range', 'Practice range'], ['settings', 'SETTINGS']]);
+  assert.deepEqual(buttons(), [['deploy', 'DEPLOY · FREE EXPLORATION'], ['hub', 'COMMAND HUB'], ['begin', 'CONTINUE PROLOGUE'], ['skip', 'SKIP PROLOGUE'], ['restart', 'RESTART PROLOGUE'], ['range', 'Practice range'], ['settings', 'SETTINGS']]);
   assert.match(text(), /PROLOGUE 4\/8 · Open fire/, 'the saved task is named');
   // P-T8 saves a record; P-T5 resumes as P-T4.
   game.profile.tutorial.prologue = { beat: 'P-T8', x: 150, z: 110, hp: 40, kit: false };
@@ -147,7 +152,7 @@ test('title, checkpoint saved: CONTINUE PROLOGUE at the saved task, SKIP, RESTAR
   assert.equal(game.raid.script.beat, 'P-C1', 'from the first camera');
 });
 
-test('title, finished profile and a save that finished the Annex: CONTINUE and REPLAY PROLOGUE; never sent into the prologue', () => {
+test('finished prologue and older Annex profiles can deploy, visit the hub, or replay explicitly', () => {
   const done = makeGame();
   P.finishPrologue(done.profile);
   const annex = makeGame();
@@ -155,9 +160,9 @@ test('title, finished profile and a save that finished the Annex: CONTINUE and R
   delete annex.profile.tutorial.prologueDone;
   for (const game of [done, annex]) {
     showTitle(game);
-    assert.deepEqual(buttons(), [['begin', 'CONTINUE'], ['replay', 'REPLAY PROLOGUE'], ['range', 'Practice range'], ['settings', 'SETTINGS']]);
-    click('begin');
-    assert.deepEqual(game.log, ['openHub'], 'CONTINUE opens the hub');
+    assert.deepEqual(buttons(), [['deploy', 'DEPLOY · FREE EXPLORATION'], ['hub', 'COMMAND HUB'], ['replay', 'REPLAY PROLOGUE'], ['range', 'Practice range'], ['settings', 'SETTINGS']]);
+    click('hub');
+    assert.deepEqual(game.log, ['openHub']);
     assert.equal(game.state, 'hub');
     showTitle(game); click('replay');
     assert.deepEqual(game.log.at(-1), ['startPrologue', { stage: null, replay: true }]);
@@ -166,6 +171,36 @@ test('title, finished profile and a save that finished the Annex: CONTINUE and R
   // Even a run started without the replay flag (the ?prologue switch) writes nothing on a finished profile.
   assert.equal(prologueReplay(annex.profile, false), true);
   assert.equal(prologueReplay(P.newProfile(), false), false);
+});
+
+test('a detour through the Command Hub keeps an unfinished prologue playable from the Barracks', () => {
+  for (const checkpoint of [null, 'P-T4']) {
+    const game = makeGame();
+    if (checkpoint) game.profile.tutorial.prologue = checkpoint;
+    showTitle(game); click('hub');
+    assert.equal(game.state, 'hub');
+    assert.equal(P.prologueFinished(game.profile), false);
+    assert.equal(game.profile.tutorial.prologue ?? null, checkpoint);
+    showStation(game, 'barracks');
+    assert.match(screenEl.innerHTML, new RegExp(`data-act="prologue">${checkpoint ? 'CONTINUE' : 'BEGIN'} PROLOGUE`));
+    click('prologue'); game.frame();
+    assert.equal(game.replaying, false);
+    if (checkpoint) assert.equal(game.raid.script.beat, checkpoint);
+  }
+});
+
+test('quick deploy identifies a saved mainline selection and defers unresolved drone recovery to the hub', () => {
+  const game = makeGame();
+  game.profile.chapter = { step: 5, mode: 'mainline' };
+  showTitle(game);
+  assert.equal(buttons()[0][1], 'DEPLOY · MAINLINE');
+  click('deploy');
+  assert.deepEqual(game.log, ['startRaid']);
+  game.profile.pendingLift = { drone: 'courier', cargo: [] };
+  showTitle(game);
+  assert.ok(!buttons().some(([act]) => act === 'deploy'));
+  assert.equal(focusedAct, 'hub', 'recovery routes through the hall');
+  click('hub'); assert.equal(game.state, 'hub');
 });
 
 test('SKIP PROLOGUE asks once more by relabelling itself, then writes the completion state and opens the hub', async () => {
@@ -196,7 +231,7 @@ test('quit mid-prologue: the title offers CONTINUE PROLOGUE at the saved task, a
   assert.equal(JSON.parse(saved(game.storage)).tutorial.prologue, 'P-T1', 'the task start is saved');
   // The pause sheet's "Leave prologue" goes to the title and keeps the checkpoint (PR-O1).
   game.toTitle();
-  assert.deepEqual(buttons().map((b) => b[1]), ['CONTINUE PROLOGUE', 'SKIP PROLOGUE', 'RESTART PROLOGUE', 'Practice range', 'SETTINGS']);
+  assert.deepEqual(buttons().map((b) => b[1]), ['DEPLOY · FREE EXPLORATION', 'COMMAND HUB', 'CONTINUE PROLOGUE', 'SKIP PROLOGUE', 'RESTART PROLOGUE', 'Practice range', 'SETTINGS']);
   assert.match(text(), /PROLOGUE 1\/8 · Follow the path/);
   // A later task: the P-T4 checkpoint, saved and reloaded, resumes P-T4.
   game.profile.tutorial.prologue = 'P-T4'; game.save();
@@ -209,7 +244,7 @@ test('quit mid-prologue: the title offers CONTINUE PROLOGUE at the saved task, a
 });
 
 // ---------- completion, the end card and the hub (7.9; R10) ----------
-test('fresh profile: completion writes the end state, shows the end card, and a fresh press opens the hub at checklist step one', () => {
+test('fresh profile: completion writes the end state, shows the end card, and a fresh press opens the hub without enrolling in training', () => {
   const game = makeGame();
   // The run resumed at P-T8 from the record the script saves there.
   game.profile.tutorial.prologue = { beat: 'P-T8', x: D.lz.x, z: D.lz.z + 20, hp: 40, kit: false };
@@ -244,17 +279,16 @@ test('fresh profile: completion writes the end state, shows the end card, and a 
   assert.equal(game.endCard, null);
   press('KeyE');
   assert.deepEqual(game.log.filter((x) => typeof x === 'string'), ['openHub'], 'the card is gone; nothing listens');
-  // The hub: syncHubTutorial seeded the two cases and the Carapace; the checklist is at step one.
+  // The lesson remains available; entering the hall is not consent to start it.
   const p = game.profile, list = P.hubChecklist(p);
-  assert.ok(P.hubTutorialActive(p));
+  assert.equal(P.hubTutorialActive(p), false);
   assert.equal(list.find((s) => !s.done).id, 'sell');
   assert.ok(list.every((s) => !s.done), 'no step done');
-  assert.equal(p.stash.filter((i) => i.tutorial && i.kind === 'loot').length, 2, 'the two Sealed Data Cases');
-  assert.ok(p.stash.some((i) => i.kind === 'gear' && i.unid), 'the sealed Carapace');
+  assert.ok(!p.stash.some((i) => i.tutorial), 'no unrequested lesson items');
   assert.ok(!p.stash.some((i) => /prologue/.test(i.uid)), 'no prologue item');
 });
 
-test('skip and completion leave the same profile: done false, the checklist at step one (R10)', async () => {
+test('skip and completion leave the same profile: no automatic checklist, first optional lesson still available', async () => {
   const a = makeGame(), b = makeGame();
   // Completion.
   a.profile.tutorial.prologue = 'P-T8'; a.save();
@@ -269,6 +303,7 @@ test('skip and completion leave the same profile: done false, the checklist at s
   assert.equal(b.state, 'hub');
   for (const g of [a, b]) {
     assert.equal(g.profile.tutorial.done, false);
+    assert.equal(P.hubTutorialActive(g.profile), false);
     assert.equal(P.hubChecklist(g.profile).find((s) => !s.done).id, 'sell');
   }
   const strip = (p) => ({ ...p, contracts: undefined, sector: undefined, ops: undefined });

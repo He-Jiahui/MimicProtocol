@@ -7,6 +7,7 @@ import { generateWorld } from '../src/sim/world.js';
 import { Raid, stepRaid } from '../src/sim/raid.js';
 import { interactMode } from '../src/sim/interact.js';
 import * as P from '../src/sim/profile.js';
+import { chapterMode } from '../src/sim/chapter-track.js';
 import { droneItem } from '../src/sim/loot.js';
 import { Rng } from '../src/core/rng.js';
 
@@ -23,6 +24,7 @@ const shelfUids = () => { const h = el.innerHTML, a = h.indexOf('class="grid she
 
 function setup() {
   const p = P.newProfile();
+  P.startHubTraining(p);
   P.syncHubTutorial(p);
   p.tutorial.done = true;
   const game = { profile: p, hud: { tips: {} }, audio: { play() {} }, saved: 0, save() { this.saved++; }, onHubChange() {} };
@@ -152,15 +154,37 @@ test('Deployment Lift: the summary draws the loadout and marks every gap as a pi
   assert.ok(!el.innerHTML.includes('data-miss=') && el.innerHTML.includes('class="gapMark ok"'));
 });
 
-test('Deployment Lift: it opens before the checklist tier step, which it takes itself', () => {
-  const p = P.newProfile(); P.syncHubTutorial(p);
-  assert.ok(!P.liftOpen(p), 'shut while the stations still have work');
-  for (const k of ['processed', 'equipped', 'enhanced', 'rerolled', 'classPicked']) p.tutorial[k] = true;
-  p.tutorial.sold = 2;
-  assert.ok(P.liftOpen(p) && !P.hubReady(p));
-  assert.equal(P.hubChecklist(p).find((s) => !s.done).label, 'Deployment Lift: select a Threat Tier');
-  assert.deepEqual(liftGaps(p)[0], { id: 'tier', tab: 'route', level: 'block' });
-  assert.ok(P.setTier(p, 1).ok && P.hubReady(p) && !liftGaps(p).some((g) => g.level === 'block'));
+test('Deployment Lift: a new operator can deploy on every tab without reading a post or ticking a checklist item', () => {
+  for (const tab of Object.keys(LIFT_TABS)) {
+    const { game } = setup(), p = game.profile = P.newProfile();
+    let departed;
+    game.startRaid = () => { departed = chapterMode(p); };
+    game.liftTab = tab;
+    showStation(game, 'elevator');
+    assert.match(el.innerHTML, /data-act="deploy">DEPLOY</, tab);
+    assert.equal(acts().filter(a => a === 'deploy').length, 1, tab);
+    assert.ok(!liftGaps(p).some(g => g.level === 'block'));
+    click('deploy');
+    assert.equal(departed, 'explore', tab);
+    assert.equal(game.hubPanel, null);
+    assert.equal(p.chapter?.facts?.posts?.length || 0, 0);
+    assert.equal(P.hubChecklist(p).filter(s => s.done).length, 0);
+  }
+});
+
+test('Deployment Lift: the first route offers the nine-beat investigation and lets the operator change their mind before T1', () => {
+  const { game } = setup(), p = game.profile = P.newProfile();
+  showStation(game, 'elevator');
+  assert.equal(game.liftTab, 'route');
+  assert.match(text(), /Beat 1\/9 · Read the ward/);
+  assert.match(el.innerHTML, /data-id="explore" aria-pressed="true"[^>]*>/);
+  click('mode', { id: 'mainline' });
+  assert.match(text(), /Read the three street records/);
+  assert.match(el.innerHTML, /data-id="explore" aria-pressed="false"\s*>/);
+  click('mode', { id: 'explore' });
+  assert.equal(chapterMode(p), 'explore');
+  assert.equal(p.chapter.step, 1);
+  assert.match(text(), /investigation waits here/);
 });
 
 test('district sheets: every district has a fixed sheet with its named places and marks; the far bank has no crossing out', () => {

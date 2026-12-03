@@ -460,8 +460,9 @@ test('endings: the street broker pays 80% of a piece\'s bid in raid Credits, not
 
 test('drones: bought at the Quartermaster into the stash as items, one fitted in the bay per deployment (62, 64)', () => {
   const prof = P.newProfile();
-  assert.equal(P.buyItem(prof, 'drone', 'courier').ok, false, 'not during the training checklist');
-  prof.tutorial.done = true; prof.cash = 500;
+  P.startHubTraining(prof);
+  assert.equal(P.buyItem(prof, 'drone', 'courier').ok, false, 'not with training funds');
+  P.endHubTraining(prof); prof.cash = 500;
   assert.ok(P.buyItem(prof, 'drone', 'courier').ok && P.buyItem(prof, 'drone', 'hauler').ok);
   assert.equal(prof.cash, 500 - 120 - 300);
   assert.equal(P.buyItem(prof, 'drone', 'hauler').ok, false, 'needs 300 Cash');

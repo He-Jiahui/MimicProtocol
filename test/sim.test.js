@@ -407,7 +407,7 @@ test('gear: item level, affix counts, and every source is sealed (23 section 2, 
   for (const source of ['container', 'mimic', 'elite']) assert.equal(rollGear(rng, { source }).unid, true, `${source} gear is sealed`);
 });
 
-test('profile: hub checklist gates the first raid; tiers and costs (16-A-03, 16-A-05, 19 section 6)', () => {
+test('profile: optional hub checklist retains its practice costs; tiers and costs (16-A-03, 16-A-05, 19 section 6)', () => {
   const p = P.newProfile();
   assert.equal(P.totalRating(p), 60, 'the six-piece starter kit is Gear Rating 60');
   assert.deepEqual([0, 1, 2, 3, 4].map(enhanceCost), [60, 96, 154, 246, 393]);
@@ -416,7 +416,10 @@ test('profile: hub checklist gates the first raid; tiers and costs (16-A-03, 16-
   raid.finish('extracted');
   P.applyRaidResult(p, raid.result);
   assert.equal(p.stash.length, 3);
-  assert.equal(P.hubReady(p), false);
+  assert.ok(P.buyItem(p, 'drone', 'courier').ok);
+  const courier = p.stash.find(it => it.kind === 'drone');
+  assert.ok(P.startHubTraining(p));
+  assert.equal(P.hubChecklistComplete(p), false);
   p.cash = 0;
   p.samples = 0;
   const cases = p.stash.filter((i) => i.kind === 'loot'), carapace = p.stash.find((i) => i.kind === 'gear');
@@ -433,6 +436,7 @@ test('profile: hub checklist gates the first raid; tiers and costs (16-A-03, 16-
   P.sellItem(p, cases[1].uid);
   assert.equal(P.hubChecklist(p)[0].done, true);
   assert.equal(p.cash, 200);
+  assert.equal(P.sellItem(p, courier.uid).cash, 48);
   assert.equal(P.setTier(p, 2).ok, false, 'T2 is locked before a T1 extraction');
   assert.equal(P.setTier(p, 4).ok, false, 'no T4 in the demo');
   assert.ok(P.setTier(p, 1).ok && P.setClass(p, 'blade').ok);
@@ -441,8 +445,10 @@ test('profile: hub checklist gates the first raid; tiers and costs (16-A-03, 16-
   p.cores = 1;
   assert.equal(P.syncHubTutorial(p), true);
   assert.equal(p.tutorial.done, true);
-  assert.deepEqual([p.cash, p.samples, p.cores], [0, 0, 0]);
-  assert.equal(P.hubReady(p), true);
+  assert.deepEqual([p.cash, p.samples, p.cores], [228, 2, 0], 'the personal drone sale is banked; training case proceeds expire');
+  assert.equal(p.equipped.weapon.enh, 8, 'all eight free enhancements remain on the fitted weapon after finishing');
+  assert.equal(P.hubChecklistComplete(p), true);
+  p.cash = p.samples = 0;
   assert.equal(P.enhanceItem(p, carapace.uid).ok, false, 'normal costs apply after the tutorial');
   assert.equal(P.rerollAffix(p, carapace.uid, 0).ok, false);
   p.cash = 90;
@@ -454,6 +460,7 @@ test('profile: hub checklist gates the first raid; tiers and costs (16-A-03, 16-
 test('profile: first visit restores only missing checklist supplies in an interrupted save', () => {
   const profile = P.newProfile();
   profile.tutorial.annex = true;
+  profile.tutorial.hubTraining = 'active';
   profile.tutorial.sold = 1;
   profile.tutorial.processed = true;
   assert.equal(P.syncHubTutorial(profile), true);

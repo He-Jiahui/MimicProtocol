@@ -16,3 +16,7 @@ Ported from the locally authored t325u brief; reading links point to the origina
 Map 3–7 decisions, annotate pressure and what the district suppresses. Walk both completion and abandonment. Give a later beat a fact to read, not just a different sentence.
 
 Study trail: t325u mainline-pacing; src/sim/mainline-track.js and src/sim/mainline.js; gd-pacing-progression; GameForge; ink; AISkills topic only. See [source decisions](../../../../provenance/SOURCES.md).
+
+For an optional mainline, compare a **fresh save** with an **interrupted save** before pacing the beats. Can each deploy without reading the three records, and can each choose the next story action later? The [postpone-and-return cases](cases/postpone-training.md) exercise title focus, the Barracks checkpoint, the empty range journal and the two saved carrier histories. They supersede the older T1 exploration lock, not the survey-to-installation dependency.
+
+Use the [three refusal tests](cases/guidance-not-permission.md) to trace an enabled control all the way to movement, damage and exit. Keep the negative control: selecting the Mainline card must still produce a ward order, and only the committed carrier may supply its later crate.

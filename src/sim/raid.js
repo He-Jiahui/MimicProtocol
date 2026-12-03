@@ -3299,6 +3299,8 @@ export class Raid {
     if (this.mode === 'range') { this.over = true; this.player.dead = true; return; }
     const p = this.player;
     closeStall(this, 'over');
+    // Leaving between periodic saves must not rewind the chosen carrier's clock.
+    this.chapter?.ctx.save();
     this.over = true;
     p.dead = outcome !== 'extracted';
     const value = this.carryValue();

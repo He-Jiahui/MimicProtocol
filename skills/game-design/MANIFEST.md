@@ -12,6 +12,7 @@
 | Animate one changing HUD element or leave a frequent receipt static | [paint-hud-event](domains/ui-choreography/operations/paint-hud-event/SKILL.md) |
 | Budget the Experience HUD around the aim point | [hud-layout](domains/ui-layout/operations/hud-layout/SKILL.md) |
 | Fit a menu or offer and reach its controls with digital input | [layout-sheet](domains/ui-layout/operations/layout-sheet/SKILL.md) |
+| Remove a quest gate without losing its later consequence | [Mainline pacing: entry, detour and return](domains/narrative-causality/operations/mainline-pacing/cases/guidance-not-permission.md) · [Postpone prologue and practice](domains/narrative-causality/operations/mainline-pacing/cases/postpone-training.md) · [runtime probes](practice/x-quest-flow-1/README.md) |
 | Arrange a taught segment and hand it back to exploration | [mainline-pacing](domains/narrative-causality/operations/mainline-pacing/SKILL.md) |
 | Prove a choice survives a join, interrupt or reload | [quest-consequences](domains/narrative-causality/operations/quest-consequences/SKILL.md) |
 | Keep an enduring lesson and expire a stale instruction | [comms-delivery](domains/narrative-causality/operations/comms-delivery/SKILL.md) |
