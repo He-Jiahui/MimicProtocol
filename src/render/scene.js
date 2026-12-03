@@ -2589,9 +2589,15 @@ export class Scene {
         const gain = 2.2 + last;
         this.sprite(a.x,.085,a.z,a.r,(col[0]+last)*gain,(col[1]+last)*gain,(col[2]+last)*gain,FX.tell,life,0,a.angle || 0,a.half || 0);
         if (steady) this.sprite(a.x,.09,a.z,a.r,2.4,2.4,2.4,FX.tell,life,1,a.angle || 0,a.half || 0);
+      } else if (a.kind === 'seamSpark') {
+        // A local velocity tangent, capped in metres; never draw to a remote pole.
+        const speed = Math.hypot(a.vx, a.vy, a.vz), tail = Math.min(a.t, 0.045, 0.45 / (speed || 1));
+        const fade = clamp((a.life - a.t) / 0.12, 0, 1);
+        this.glow(a.x, 0.22, a.z, a.r, a.col, 4 * fade);
+        if (tail > 0) this.streak(a.x - a.vx * tail, 0.22 - a.vy * tail, a.z - a.vz * tail,
+          a.x, 0.22, a.z, 0.05, a.col, 2 * fade);
       } else if (a.kind === 'trap') {
-        // Dashed and dim while the fuse runs, bright once armed, faint after it fires. The live
-        // lines join every nearby pair at shin height.
+        // The rim shows the blast footprint independently of the flying sparks.
         const col = a.col, fade = Math.max(0, Math.min(1, a.life - a.t)), armed = a.t >= a.delay;
         drawSkillRange(this, a.owner, a, (a.fired ? 0.4 : armed ? 1 : 0.55) * fade, !armed);
         this.reachRing(a.x,a.z,a.r,col,(a.fired ? .6 : armed ? 1.4 : .55)*fade,!armed);

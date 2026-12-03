@@ -39,7 +39,7 @@ export const SKILL_KITS = {
     // knock is extra shove along the thrust, on top of the ordinary impact push.
     slot('M1', 'seamThrust', 'Seam Thrust', 'Aim at a hostile to dash toward it before thrusting. Otherwise thrust in place. The driver shoves bodies ahead of you. A thrust that lands on a hostile adds a combo point; three load a trap charge.',
       { interval: 0.36, range: 3.4, halfArc: 1.0, damage: 20, knock: 5, noise: 8, combo: 1 }),
-    slot('M2', 'fuseTack', 'Fuse Tack', 'Spend a charge to tack a trap at the cursor. It arms after 0.8 s. A hostile within 5.2 m triggers a blast that shoves, slows for 2 s and paralyzes for 1.2 s. Blasts repeat every 2 s. The trap breaks 12 s after triggering, or after 30 s if never triggered. Up to 12 traps send damaging magnetic sparks toward other traps within 20 m. Your traps leave wreckage.',
+    slot('M2', 'fuseTack', 'Fuse Tack', 'Spend a charge to tack a trap at the cursor. It arms after 0.8 s. A hostile within 5.2 m triggers a blast that shoves, slows for 2 s and paralyzes for 1.2 s. Blasts repeat every 2 s. The trap breaks 12 s after triggering, or after 30 s if never triggered. Place up to 12 traps. Each sprays a damaging spark per charge; every other trap pulls on it as it flies. Your traps leave wreckage.',
       { cd: 2, range: 7, radius: 5.2, delay: 0.8, blastInterval: 2, damage: 40, stun: 1.2, slow: 2, linger: 12, life: 30, maxTraps: 12,
         linkDamage: 14, linkCd: 0.6, linkRange: 20, linkWidth: 0.2, wreckLife: 20, pickup: 1.1, quickDelay: 0.3, quickLinger: 6 }),
     slot('S', 'slipStep', 'Slip Step', 'Dash 4 m in your movement direction.',

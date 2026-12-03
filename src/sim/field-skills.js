@@ -2,7 +2,8 @@ import { soundAtRelease } from './presentation-cues.js';
 import { contact, areaContact } from './accessory-combat.js';
 // Field trial kits. All start values are tuning guesses. Device pulses and delayed
 // shots never count as deliberate contact with a human-looking figure.
-import { angleDiff, dist } from '../core/math.js';
+import { launchSpark, advanceSpark } from './seam-sparks.js';
+import { angleDiff, dist, TAU } from '../core/math.js';
 import { CHEST, CLASSES, ENEMIES, MELEE_UP } from './data.js';
 import { CLASS_RESOURCE } from './skill-data.js';
 import { atShelter } from './shelter.js';
@@ -121,44 +122,45 @@ function seamThrust(raid, p, input, m) {
 const traps = (raid) => raid.areas.filter(a => a.kind === 'trap' && a.t < a.life);
 const poleDistance = (a, b) => Math.hypot(b.x - a.x, b.z - a.z, (b.fy ?? 0) - (a.fy ?? 0));
 
-// Sweep only the distance this spark traveled. Even opposing or overlapping streams
-// retain the old per-body field damage budget; the blast has its own impact rules.
-function advanceSpark(raid, spark, dt, m, share) {
-  const { x, z, fy, pole } = spark, dx = pole.x - x, dz = pole.z - z, dy = (pole.fy ?? 0) - fy;
-  const d = Math.hypot(dx, dz, dy), speed = m.linkRange / m.linkCd;
-  const f = d ? Math.min(1, dt * speed / d) : 1;
-  spark.x += dx * f; spark.z += dz * f; spark.fy += dy * f;
+// Sweep the actual substep. Overlapping streams share the same per-hostile damage clock.
+function hitAlongSpark(raid, m, spark, x, fy, z) {
+  const dx = spark.x - x, dy = spark.fy - fy, dz = spark.z - z;
   for (const e of raid.enemies) {
     if (!raid.isTarget(e) || raid.time + 1e-9 < (e.fieldHitUntil ?? -Infinity)) continue;
-    const along = Math.max(0, Math.min(f, ((e.x - x) * dx + (e.z - z) * dz) / (dx * dx + dz * dz || 1)));
+    const along = Math.max(0, Math.min(1, ((e.x - x) * dx + (e.z - z) * dz) / (dx * dx + dz * dz || 1)));
     const cx = x + dx * along, cz = z + dz * along;
-    if (dist(e.x, e.z, cx, cz) > e.r + m.linkWidth || !raid.inReachY(e, fy + dy * along)) continue;
+    if (dist(e.x, e.z, cx, cz) > e.r + spark.r || !raid.inReachY(e, fy + dy * along)) continue;
     e.fieldHitUntil = raid.time + m.linkCd;
-    raid.playerHit(e, m.linkDamage * share, 'skill', { source: 'Fuse Tack link', m2: true, fx: cx, fz: cz });
+    raid.playerHit(e, m.linkDamage * spark.share, 'skill', { source: 'Fuse Tack link', m2: true, fx: cx, fz: cz });
   }
-  return f < 1;
 }
 
 export function updateTrapFields(raid, dt) {
-  const m = raid.skillBuild.slots.m2.params, live = traps(raid);
-  if (!live.length) return;
-  const newest = live.reduce((a, b) => a.id > b.id ? a : b);
-  const double = raid.skillBuild.rules.wireWalker && raid.summons.find(s => s.kind === 'double' && !s.rejoin && s.t > 0);
+  const m = raid.skillBuild.slots.m2.params, live = traps(raid), areas = raid.areas;
+  const newest = live.reduce((a, b) => !a || a.id < b.id ? b : a, null);
+  const double = newest && raid.skillBuild.rules.wireWalker && raid.summons.find(s => s.kind === 'double' && !s.rejoin && s.t > 0);
+  const walkerField = double && raid.sameLevel(newest, double) && poleDistance(newest, double) <= m.linkRange &&
+    raid.world.raycast(newest.x, newest.z, double.x, double.z) >= 1 ? [...live, double] : null;
+  const sweep = (s, x, fy, z) => hitAlongSpark(raid, m, s, x, fy, z);
+  const field = s => walkerField && s.emitterId === newest.id ? walkerField : live;
+  // Sparks belong to the loaded floor. Removing an emitter changes the field but does
+  // not erase the velocity, remaining flight time, or damage share of its last pulse.
+  for (let i = areas.length - 1; i >= 0; i--) {
+    const s = areas[i];
+    if (s.kind === 'seamSpark' && !advanceSpark(s, dt, field(s), sweep)) areas.splice(i, 1);
+    if (areas !== raid.areas) return;
+  }
   for (const a of live) {
-    const walker = a === newest && double && raid.sameLevel(a, double) && poleDistance(a, double) <= m.linkRange &&
-      raid.world.raycast(a.x, a.z, double.x, double.z) >= 1 ? double : null;
-    // An unloaded, spent or replaced pole cannot deliver an in-flight spark.
-    a.sparks = a.sparks.filter(s => (s.pole === walker || live.includes(s.pole)) && advanceSpark(raid, s, dt, m, a.share));
-    if (a.t + 1e-9 < a.fieldDue) continue;
-    const due = a.fieldDue + Math.floor((a.t + 1e-9 - a.fieldDue) / m.linkCd) * m.linkCd;
-    const age = Math.max(0, a.t - due);
-    a.fieldDue = due + m.linkCd;
-    const emit = pole => {
-      const spark = { x: a.x, z: a.z, fy: a.fy ?? 0, pole };
-      if (advanceSpark(raid, spark, age, m, a.share)) a.sparks.push(spark);
-    };
-    for (const b of live) if (b !== a && poleDistance(a, b) <= m.linkRange) emit(b);
-    if (walker) emit(walker);
+    while (a.fieldDue <= a.t + 1e-9) {
+      const age = Math.max(0, a.t - a.fieldDue);
+      a.fieldDue += m.linkCd;
+      for (let i = 0; i < a.fieldCharges; i++) {
+        const s = launchSpark(a, TAU * raid.rSpark.float(), m.linkWidth);
+        const flying = advanceSpark(s, age, field(s), sweep);
+        if (areas !== raid.areas) return; // A lethal contact can close the chapter and clear all hazards.
+        if (flying) raid.addArea(s);
+      }
+    }
   }
 }
 // Spend each remnant immediately on a live double, including those carried into the cast.
@@ -212,7 +214,8 @@ function setTrap(raid, x, z, share = 1, by = 'operator', ticket=null) {
     raid.emit({ t: 'ring', cast: 'sparkNova', x, z, fy: a.fy, r: a.r, col: seam });
     raid.sfx('pop', x, z);
   };
-  const a = raid.addArea({ kind: 'trap', x, z, r: ticket?m.radius:(m.radiusBase??m.radius), life: m.life, col: seam, delay: short ? m.quickDelay : m.delay, fired: false, links: [], sparks: [], sparkWidth: m.linkWidth, fieldDue: m.linkCd, by, share,
+  // Every placement makes one charged device, including a copy or a wreckage-funded trap.
+  const a = raid.addArea({ kind: 'trap', x, z, r: ticket?m.radius:(m.radiusBase??m.radius), life: m.life, col: seam, delay: short ? m.quickDelay : m.delay, fired: false, links: [], fieldCharges: 1, fieldDue: m.linkCd, by, share,
     step: () => {
       if (a.fired) {
         while (a.nextBlast <= a.t + 1e-9 && a.nextBlast < a.life - 1e-9) {
