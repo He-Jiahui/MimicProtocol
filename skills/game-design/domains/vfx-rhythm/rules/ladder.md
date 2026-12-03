@@ -20,6 +20,10 @@
 | **VL-12 flash and comfort** | No more than 3 large light changes in any 1 s (**G**, WCAG 2.3.1, XAG 118). Shake, hold, distortion and tint each have a working reduction; information survives at zero | Reduced motion changes only shake |
 | **VL-13 bounded queue** | Overflow evicts the lowest rank first and never swallows a cue whose native sound was already claimed | Oldest dies first, even an ultimate |
 | **VL-14 no number changes** | Hit, damage, cooldown, warning and `HOLD` values are identical before and after | "Clarity" that delays a hit |
+| **VL-15 one instant** | For an action whose effect is already resolved when its score starts, the attack voice is heard no later than the first damage event of that action, and within one 60 Hz frame of the press (**T**) | The number is shown at 0 ms and the swing is heard at 50 ms |
+| **VL-16 body before lens** | On a rank 1 hit the struck body is the largest visible change and the lens load is 0. Damage over time does not use the hit response | Every basic freezes the picture and the body keeps its colour |
+| **VL-17 one kick, with a direction** | A camera kick exists only for a confirmed event of rank 2 or more (a named rank 1 exception is listed), points along attacker to body, merges by max, and leaves the aim ray alone | White noise for every swing; four kills add four kicks |
+| **VL-18 bright leaves first** | In a tail with a light layer and a body or dust layer, the light layer ends at least 2 frames earlier (**T**) | A glow outlives its smoke |
 
 **VL-3 and warnings.** In today's code a wind-up preview *can* own the foreground (`LiveScores.draw`). Under this rule a preview carries its score's rank and may not own the lens when its lens load is 0; its floor shape, arrow, icon and voice always play. So the rule can dim a warning's optics and cannot hide its meaning. If a threat is missed, strengthen its shape, voice or bearing (see [behavior-routine](../../behavior-routine/SKILL.md)).
 

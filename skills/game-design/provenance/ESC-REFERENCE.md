@@ -60,3 +60,7 @@ Operation index: [content-experience](../domains/content-experience/SKILL.md). R
 ## Addendum, X-ESC-SKILLS-2
 
 X-QUEST-FLOW-1 (`ce7d60e4`), X-UI-PROMPT-1 (`1c2bdfc8`) and X-M1-FLASH-1 (`76f07f55`) have finished on their own branches. None is merged here. Case rows that they solve carry a dated note with the SHA. The reference's presentation and routine rows are **R-E1** only, because no run was made for them. See [presentation and routine](presentation-and-routine.md).
+
+## Addendum, X-ESC-VFX-1
+
+The presentation and hit code was read again, and the game was **run offline** in a headless browser with every network URL blocked. R-E2 covers only one case: a basic swing on a training dummy (press to damage 133 ms, damage with number and body flash together). The dummy skips the enemy damage path, so the voice, spray and knockback of a live hit stay R-E1. Screenshots and the stripped copy stay in a scratch folder outside git. Receipt: [browser figures](../practice/x-esc-vfx-1/browser-receipt.json).

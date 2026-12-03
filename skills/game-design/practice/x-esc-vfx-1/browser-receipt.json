@@ -1,0 +1,673 @@
+{
+ "what": "Offline headless Chrome, display clock stepped 1/60 s at a time, one click per run, 2026-12-03. Both games muted to the network; no person played.",
+ "setup": {
+  "darksignal": "c1af95cb served from a scratch export, 1280x720, open yard, undying walker, crit 0, first blade or rifle press after the fixture settled",
+  "reference": "esc.html SHA-256 a8866f4b851b608c91b1bdddd0275a730112c5054e191098bfeb5eca0f6b45b3 opened from disk with all network URLs blocked, training camp, swordsman, practice dummy"
+ },
+ "limits": [
+  "The reference dummy returns early from the damage function (stripped source line 11997): it shows a number and a body flash but no hit voice, spray or knockback. Those stay R-E1 for live enemies.",
+  "Box luma includes everything drawn in the box. In the DarkSignal rifle box that is the strike sprite as well as the body, so the two boxes are not one measurement of body flash. The montage (not committed) was read by eye: the reference body turns near-white, the DarkSignal body keeps its colour beside a pink puff.",
+  "\"Changed vs first\" also counts the camera following a lunge and thin floor lines. Do not read it as effect coverage.",
+  "No audio device. Sound start counts only."
+ ],
+ "events": {
+  "DarkSignal blade top": "damage, number and hitmark on frame 1 (0 ms); swing voice started on frame 4 (50 ms) with the first held picture; held on frames 4 and 5",
+  "DarkSignal blade, target 9 m aside": "no damage, no number, the same voice and the same two held frames",
+  "DarkSignal rifleman top": "held on frames 1 and 2 (0 ms); first damage on frame 5 (67 ms); second and third on frames 9 and 13",
+  "reference swordsman": "whoosh on frame 1 (0 ms); damage, number and body flash together on frame 9 (133 ms)"
+ },
+ "lumaDeltaInBoxByFrame": {
+  "reference basic swing, training dummy, box around the body": [
+   0,
+   0,
+   0.3,
+   0.2,
+   0.1,
+   0.8,
+   4.7,
+   2.3,
+   47.5,
+   44.9,
+   41.4,
+   37.6,
+   33.4,
+   28.8,
+   23.9,
+   18,
+   11.2,
+   1.9
+  ],
+  "DarkSignal rifleman burst, top view, box around the target": [
+   1.8,
+   1.8,
+   1.9,
+   1.6,
+   43.8,
+   28.8,
+   20.8,
+   14.2,
+   42.6,
+   33.2,
+   24.3,
+   16.2,
+   40.9,
+   35.4,
+   24.7,
+   12.1,
+   8.3,
+   6.5
+  ]
+ },
+ "pixels": {
+  "DarkSignal blade top hit": [
+   {
+    "frame": 0,
+    "changedVsFirstPct": 0,
+    "changedVsPreviousPct": 0
+   },
+   {
+    "frame": 1,
+    "changedVsFirstPct": 0.62,
+    "changedVsPreviousPct": 0.62
+   },
+   {
+    "frame": 2,
+    "changedVsFirstPct": 2.18,
+    "changedVsPreviousPct": 1.84
+   },
+   {
+    "frame": 3,
+    "changedVsFirstPct": 4.36,
+    "changedVsPreviousPct": 2.66
+   },
+   {
+    "frame": 4,
+    "changedVsFirstPct": 5.07,
+    "changedVsPreviousPct": 3.3
+   },
+   {
+    "frame": 5,
+    "changedVsFirstPct": 5.07,
+    "changedVsPreviousPct": 0.04
+   },
+   {
+    "frame": 6,
+    "changedVsFirstPct": 3.99,
+    "changedVsPreviousPct": 2.36
+   },
+   {
+    "frame": 7,
+    "changedVsFirstPct": 4.44,
+    "changedVsPreviousPct": 3.53
+   },
+   {
+    "frame": 8,
+    "changedVsFirstPct": 6.14,
+    "changedVsPreviousPct": 4.33
+   },
+   {
+    "frame": 9,
+    "changedVsFirstPct": 4.06,
+    "changedVsPreviousPct": 4.82
+   },
+   {
+    "frame": 10,
+    "changedVsFirstPct": 6.01,
+    "changedVsPreviousPct": 4.2
+   },
+   {
+    "frame": 11,
+    "changedVsFirstPct": 6.11,
+    "changedVsPreviousPct": 1.82
+   },
+   {
+    "frame": 12,
+    "changedVsFirstPct": 6.08,
+    "changedVsPreviousPct": 2.12
+   },
+   {
+    "frame": 13,
+    "changedVsFirstPct": 6.05,
+    "changedVsPreviousPct": 1.57
+   },
+   {
+    "frame": 14,
+    "changedVsFirstPct": 5.98,
+    "changedVsPreviousPct": 1.25
+   },
+   {
+    "frame": 15,
+    "changedVsFirstPct": 5.91,
+    "changedVsPreviousPct": 1.08
+   },
+   {
+    "frame": 16,
+    "changedVsFirstPct": 5.79,
+    "changedVsPreviousPct": 0.45
+   },
+   {
+    "frame": 17,
+    "changedVsFirstPct": 5.66,
+    "changedVsPreviousPct": 0.33
+   },
+   {
+    "frame": 18,
+    "changedVsFirstPct": 5.64,
+    "changedVsPreviousPct": 0.12
+   },
+   {
+    "frame": 19,
+    "changedVsFirstPct": 5.64,
+    "changedVsPreviousPct": 0.11
+   },
+   {
+    "frame": 20,
+    "changedVsFirstPct": 5.65,
+    "changedVsPreviousPct": 0.11
+   },
+   {
+    "frame": 21,
+    "changedVsFirstPct": 5.53,
+    "changedVsPreviousPct": 0.23
+   },
+   {
+    "frame": 22,
+    "changedVsFirstPct": 5.52,
+    "changedVsPreviousPct": 0.09
+   },
+   {
+    "frame": 23,
+    "changedVsFirstPct": 5.54,
+    "changedVsPreviousPct": 0.1
+   }
+  ],
+  "DarkSignal blade top miss": [
+   {
+    "frame": 0,
+    "changedVsFirstPct": 0,
+    "changedVsPreviousPct": 0
+   },
+   {
+    "frame": 1,
+    "changedVsFirstPct": 0.32,
+    "changedVsPreviousPct": 0.32
+   },
+   {
+    "frame": 2,
+    "changedVsFirstPct": 2.18,
+    "changedVsPreviousPct": 2
+   },
+   {
+    "frame": 3,
+    "changedVsFirstPct": 3.55,
+    "changedVsPreviousPct": 2.65
+   },
+   {
+    "frame": 4,
+    "changedVsFirstPct": 3.77,
+    "changedVsPreviousPct": 3.24
+   },
+   {
+    "frame": 5,
+    "changedVsFirstPct": 3.77,
+    "changedVsPreviousPct": 0.03
+   },
+   {
+    "frame": 6,
+    "changedVsFirstPct": 3.89,
+    "changedVsPreviousPct": 2.31
+   },
+   {
+    "frame": 7,
+    "changedVsFirstPct": 3.87,
+    "changedVsPreviousPct": 3.5
+   },
+   {
+    "frame": 8,
+    "changedVsFirstPct": 5.63,
+    "changedVsPreviousPct": 4.53
+   },
+   {
+    "frame": 9,
+    "changedVsFirstPct": 3.97,
+    "changedVsPreviousPct": 4.2
+   },
+   {
+    "frame": 10,
+    "changedVsFirstPct": 4.99,
+    "changedVsPreviousPct": 3.24
+   },
+   {
+    "frame": 11,
+    "changedVsFirstPct": 4.95,
+    "changedVsPreviousPct": 1.79
+   },
+   {
+    "frame": 12,
+    "changedVsFirstPct": 4.89,
+    "changedVsPreviousPct": 2.04
+   },
+   {
+    "frame": 13,
+    "changedVsFirstPct": 4.98,
+    "changedVsPreviousPct": 1.52
+   },
+   {
+    "frame": 14,
+    "changedVsFirstPct": 4.95,
+    "changedVsPreviousPct": 1.2
+   },
+   {
+    "frame": 15,
+    "changedVsFirstPct": 4.92,
+    "changedVsPreviousPct": 1.04
+   },
+   {
+    "frame": 16,
+    "changedVsFirstPct": 4.79,
+    "changedVsPreviousPct": 0.42
+   },
+   {
+    "frame": 17,
+    "changedVsFirstPct": 4.67,
+    "changedVsPreviousPct": 0.28
+   },
+   {
+    "frame": 18,
+    "changedVsFirstPct": 4.68,
+    "changedVsPreviousPct": 0.09
+   },
+   {
+    "frame": 19,
+    "changedVsFirstPct": 4.69,
+    "changedVsPreviousPct": 0.09
+   },
+   {
+    "frame": 20,
+    "changedVsFirstPct": 4.68,
+    "changedVsPreviousPct": 0.08
+   },
+   {
+    "frame": 21,
+    "changedVsFirstPct": 4.56,
+    "changedVsPreviousPct": 0.21
+   },
+   {
+    "frame": 22,
+    "changedVsFirstPct": 4.57,
+    "changedVsPreviousPct": 0.08
+   },
+   {
+    "frame": 23,
+    "changedVsFirstPct": 4.57,
+    "changedVsPreviousPct": 0.08
+   }
+  ],
+  "DarkSignal blade shoulder hit": [
+   {
+    "frame": 0,
+    "changedVsFirstPct": 0,
+    "changedVsPreviousPct": 0
+   },
+   {
+    "frame": 1,
+    "changedVsFirstPct": 1.1,
+    "changedVsPreviousPct": 1.1
+   },
+   {
+    "frame": 2,
+    "changedVsFirstPct": 2.11,
+    "changedVsPreviousPct": 1.39
+   },
+   {
+    "frame": 3,
+    "changedVsFirstPct": 3,
+    "changedVsPreviousPct": 2.08
+   },
+   {
+    "frame": 4,
+    "changedVsFirstPct": 4.7,
+    "changedVsPreviousPct": 3.69
+   },
+   {
+    "frame": 5,
+    "changedVsFirstPct": 4.7,
+    "changedVsPreviousPct": 0.03
+   },
+   {
+    "frame": 6,
+    "changedVsFirstPct": 4.43,
+    "changedVsPreviousPct": 2.88
+   },
+   {
+    "frame": 7,
+    "changedVsFirstPct": 4.04,
+    "changedVsPreviousPct": 4.01
+   },
+   {
+    "frame": 8,
+    "changedVsFirstPct": 4.24,
+    "changedVsPreviousPct": 2.86
+   },
+   {
+    "frame": 9,
+    "changedVsFirstPct": 3.59,
+    "changedVsPreviousPct": 3.29
+   },
+   {
+    "frame": 10,
+    "changedVsFirstPct": 3.74,
+    "changedVsPreviousPct": 1.61
+   },
+   {
+    "frame": 11,
+    "changedVsFirstPct": 3.79,
+    "changedVsPreviousPct": 1.69
+   },
+   {
+    "frame": 12,
+    "changedVsFirstPct": 4.15,
+    "changedVsPreviousPct": 1.42
+   },
+   {
+    "frame": 13,
+    "changedVsFirstPct": 3.97,
+    "changedVsPreviousPct": 1.34
+   },
+   {
+    "frame": 14,
+    "changedVsFirstPct": 3.82,
+    "changedVsPreviousPct": 1.11
+   },
+   {
+    "frame": 15,
+    "changedVsFirstPct": 3.74,
+    "changedVsPreviousPct": 0.73
+   },
+   {
+    "frame": 16,
+    "changedVsFirstPct": 3.41,
+    "changedVsPreviousPct": 0.57
+   },
+   {
+    "frame": 17,
+    "changedVsFirstPct": 3.36,
+    "changedVsPreviousPct": 0.39
+   },
+   {
+    "frame": 18,
+    "changedVsFirstPct": 3.39,
+    "changedVsPreviousPct": 0.18
+   },
+   {
+    "frame": 19,
+    "changedVsFirstPct": 3.36,
+    "changedVsPreviousPct": 0.17
+   },
+   {
+    "frame": 20,
+    "changedVsFirstPct": 3.38,
+    "changedVsPreviousPct": 0.17
+   },
+   {
+    "frame": 21,
+    "changedVsFirstPct": 3.39,
+    "changedVsPreviousPct": 0.27
+   },
+   {
+    "frame": 22,
+    "changedVsFirstPct": 3.44,
+    "changedVsPreviousPct": 0.17
+   },
+   {
+    "frame": 23,
+    "changedVsFirstPct": 3.42,
+    "changedVsPreviousPct": 0.16
+   }
+  ],
+  "DarkSignal rifle top hit": [
+   {
+    "frame": 0,
+    "changedVsFirstPct": 0,
+    "changedVsPreviousPct": 0
+   },
+   {
+    "frame": 1,
+    "changedVsFirstPct": 2.01,
+    "changedVsPreviousPct": 2.01
+   },
+   {
+    "frame": 2,
+    "changedVsFirstPct": 2.01,
+    "changedVsPreviousPct": 0
+   },
+   {
+    "frame": 3,
+    "changedVsFirstPct": 4.6,
+    "changedVsPreviousPct": 3.04
+   },
+   {
+    "frame": 4,
+    "changedVsFirstPct": 2.09,
+    "changedVsPreviousPct": 4.45
+   },
+   {
+    "frame": 5,
+    "changedVsFirstPct": 2.5,
+    "changedVsPreviousPct": 2.69
+   },
+   {
+    "frame": 6,
+    "changedVsFirstPct": 1.24,
+    "changedVsPreviousPct": 1.54
+   },
+   {
+    "frame": 7,
+    "changedVsFirstPct": 0.57,
+    "changedVsPreviousPct": 1.01
+   },
+   {
+    "frame": 8,
+    "changedVsFirstPct": 0.51,
+    "changedVsPreviousPct": 0.34
+   },
+   {
+    "frame": 9,
+    "changedVsFirstPct": 1.93,
+    "changedVsPreviousPct": 1.77
+   },
+   {
+    "frame": 10,
+    "changedVsFirstPct": 1.07,
+    "changedVsPreviousPct": 0.35
+   },
+   {
+    "frame": 11,
+    "changedVsFirstPct": 0.61,
+    "changedVsPreviousPct": 0.69
+   },
+   {
+    "frame": 12,
+    "changedVsFirstPct": 0.59,
+    "changedVsPreviousPct": 0.4
+   },
+   {
+    "frame": 13,
+    "changedVsFirstPct": 0.6,
+    "changedVsPreviousPct": 0.44
+   },
+   {
+    "frame": 14,
+    "changedVsFirstPct": 0.62,
+    "changedVsPreviousPct": 0.32
+   },
+   {
+    "frame": 15,
+    "changedVsFirstPct": 0.63,
+    "changedVsPreviousPct": 0.33
+   },
+   {
+    "frame": 16,
+    "changedVsFirstPct": 0.62,
+    "changedVsPreviousPct": 0.34
+   },
+   {
+    "frame": 17,
+    "changedVsFirstPct": 0.62,
+    "changedVsPreviousPct": 0.27
+   },
+   {
+    "frame": 18,
+    "changedVsFirstPct": 0.6,
+    "changedVsPreviousPct": 0.24
+   },
+   {
+    "frame": 19,
+    "changedVsFirstPct": 0.61,
+    "changedVsPreviousPct": 0.23
+   },
+   {
+    "frame": 20,
+    "changedVsFirstPct": 0.62,
+    "changedVsPreviousPct": 0.23
+   },
+   {
+    "frame": 21,
+    "changedVsFirstPct": 0.58,
+    "changedVsPreviousPct": 0.21
+   },
+   {
+    "frame": 22,
+    "changedVsFirstPct": 0.58,
+    "changedVsPreviousPct": 0.18
+   },
+   {
+    "frame": 23,
+    "changedVsFirstPct": 0.58,
+    "changedVsPreviousPct": 0.17
+   }
+  ],
+  "reference swordsman dummy hit": [
+   {
+    "frame": 0,
+    "changedVsFirstPct": 0,
+    "changedVsPreviousPct": 0
+   },
+   {
+    "frame": 1,
+    "changedVsFirstPct": 0.35,
+    "changedVsPreviousPct": 0.35
+   },
+   {
+    "frame": 2,
+    "changedVsFirstPct": 0.42,
+    "changedVsPreviousPct": 0.11
+   },
+   {
+    "frame": 3,
+    "changedVsFirstPct": 1.47,
+    "changedVsPreviousPct": 1.07
+   },
+   {
+    "frame": 4,
+    "changedVsFirstPct": 1.59,
+    "changedVsPreviousPct": 0.12
+   },
+   {
+    "frame": 5,
+    "changedVsFirstPct": 1.72,
+    "changedVsPreviousPct": 0.09
+   },
+   {
+    "frame": 6,
+    "changedVsFirstPct": 1.9,
+    "changedVsPreviousPct": 0.12
+   },
+   {
+    "frame": 7,
+    "changedVsFirstPct": 2.14,
+    "changedVsPreviousPct": 0.2
+   },
+   {
+    "frame": 8,
+    "changedVsFirstPct": 2.24,
+    "changedVsPreviousPct": 0.18
+   },
+   {
+    "frame": 9,
+    "changedVsFirstPct": 3.51,
+    "changedVsPreviousPct": 1.46
+   },
+   {
+    "frame": 10,
+    "changedVsFirstPct": 3.64,
+    "changedVsPreviousPct": 0.19
+   },
+   {
+    "frame": 11,
+    "changedVsFirstPct": 3.75,
+    "changedVsPreviousPct": 1.22
+   },
+   {
+    "frame": 12,
+    "changedVsFirstPct": 3.79,
+    "changedVsPreviousPct": 0.11
+   },
+   {
+    "frame": 13,
+    "changedVsFirstPct": 3.85,
+    "changedVsPreviousPct": 0.09
+   },
+   {
+    "frame": 14,
+    "changedVsFirstPct": 3.95,
+    "changedVsPreviousPct": 0.09
+   },
+   {
+    "frame": 15,
+    "changedVsFirstPct": 4.03,
+    "changedVsPreviousPct": 0.11
+   },
+   {
+    "frame": 16,
+    "changedVsFirstPct": 4.05,
+    "changedVsPreviousPct": 0.1
+   },
+   {
+    "frame": 17,
+    "changedVsFirstPct": 3.65,
+    "changedVsPreviousPct": 0.11
+   },
+   {
+    "frame": 18,
+    "changedVsFirstPct": 3.34,
+    "changedVsPreviousPct": 1.4
+   },
+   {
+    "frame": 19,
+    "changedVsFirstPct": 3.59,
+    "changedVsPreviousPct": 0.37
+   },
+   {
+    "frame": 20,
+    "changedVsFirstPct": 3.47,
+    "changedVsPreviousPct": 0.24
+   },
+   {
+    "frame": 21,
+    "changedVsFirstPct": 3.47,
+    "changedVsPreviousPct": 0.08
+   },
+   {
+    "frame": 22,
+    "changedVsFirstPct": 3.51,
+    "changedVsPreviousPct": 0.03
+   },
+   {
+    "frame": 23,
+    "changedVsFirstPct": 3.57,
+    "changedVsPreviousPct": 0.01
+   }
+  ]
+ }
+}
