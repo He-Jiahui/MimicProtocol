@@ -7,3 +7,5 @@ A chapter may resolve by changing knowledge and access without paying power. Mak
 Source trail: t325u mainline-pacing, quest-consequences and comms-delivery; gd-narrative-design; GameForge narrative director; ink weave/gather; AISkills pacing/world topics (ideas only). See [source pins and rights](../../../provenance/SOURCES.md) and [studied primary examples](../../../provenance/FIELDNOTES.md).
 
 Apply: [operational rules](../rules/checks.md).
+
+A fact may explain a later event without granting permission for the rest of the game. Three street reports justify installing beacons in a chosen investigation; they do not justify withholding a live district from an operator who ignores it. Preserve both histories: the operator who chose a carrier and the operator who never accepted the investigation.

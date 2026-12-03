@@ -27,8 +27,65 @@ const drop = (r, type) => r.dropPickup('pack', r.player.x, r.player.z, { item: p
 const take = (r, k) => r.bagTake('f' + k.id, k.item.uid);
 const cargo = (uid) => ({ uid, kind: 'loot', name: 'Power Cell', value: 45 });
 
+test('leaving or deploying from voluntary training restores the incoming kit; a failed departure spends nothing', () => {
+  const p = P.newProfile(), store = storage();
+  p.tierUnlocked = 2; P.setTier(p, 2); p.cash = 800;
+  for (const [kind, type] of [['pack', 'patrol'], ['drone', 'courier'], ['med', 'trauma']]) {
+    assert.ok(P.buyItem(p, kind, type).ok);
+    if (kind === 'med') assert.ok(P.orderMed(p, type, 1).ok);
+    else assert.ok(P.equipItem(p, p.stash.find(it => it.kind === kind).uid).ok);
+  }
+  const entering = structuredClone(p);
+  assert.ok(P.startHubTraining(p));
+  for (let n = 0; n < 8; n++) assert.ok(P.enhanceItem(p, p.equipped.weapon.uid).ok);
+  assert.ok(P.unequipItem(p, p.bags[0].uid).ok && P.unequipItem(p, p.bay.uid).ok);
+  assert.equal(P.sellItem(p, entering.bay.uid).cash, 48);
+  assert.ok(P.orderMed(p, 'trauma', -1).ok);
+  P.setClass(p, 'blade'); p.chapter = { step: 5, mode: 'explore', facts: { carrier: 'well' } };
+  p.tutorial.prologue = 'P-T3';
+  P.saveProfile(store, p);
+  const back = P.loadProfile(store), during = structuredClone(back);
+  const assertRestored = q => {
+    for (const key of ['cash', 'samples', 'cores', 'equipped', 'bags', 'bay', 'stash', 'medOrder']) assert.deepEqual(q[key], entering[key], key);
+    assert.equal(q.classId, 'blade'); assert.equal(q.tier, 2);
+    assert.deepEqual(q.chapter, during.chapter); assert.equal(q.tutorial.prologue, 'P-T3');
+    assert.equal(q.tutorial.done, false); assert.equal(P.hubTutorialActive(q), false);
+  };
+  const quit = structuredClone(back); assert.ok(P.endHubTraining(quit)); assertRestored(quit);
+  const preview = P.departureProfile(back); assertRestored(preview); assert.deepEqual(back, during);
+  const raid = new Raid({ world, tier: preview.tier, classId: preview.classId, gear: P.profileStats(preview), ...P.raidLoadout(preview) });
+  assert.deepEqual(raid.gear, P.profileStats(entering)); assert.equal(raid.packOut, entering.bags[0].uid);
+  assert.equal(raid.drone, 'courier'); assert.equal(raid.player.pockets.filter(Boolean).length, 3);
+  assert.equal(raid.player.pockets[2].quality, 'trauma');
+  const departure = { deployId: 'restored-kit', classId: 'blade', tier: 2 };
+  assert.throws(() => P.commitDeparture(back, { setItem() { throw Error('disk full'); } }, departure));
+  assert.deepEqual(back, during, 'failed writes preserve the entire workshop for retry');
+  P.commitDeparture(back, store, departure);
+  const saved = P.loadProfile(store);
+  assert.deepEqual(saved.equipped, entering.equipped); assert.deepEqual(saved.bay, entering.bay);
+  assert.equal(saved.cash, entering.cash); assert.equal(saved.tutorial.hubTraining, 'closed');
+  assert.equal(saved.bags[0], null); assert.deepEqual(saved.medOrder, []); assert.deepEqual(saved.stash, []);
+  assert.equal(saved.history.at(-1).drone, raid.drone); assert.equal(saved.history.at(-1).pack, entering.bags[0].name);
+  assert.equal(P.startHubTraining(saved), false);
+});
+
+test('the fixed Tier I ward leaves a fitted higher-tier exploration pack at the hub', () => {
+  const p = veteran(2), disk = storage();
+  P.buyItem(p, 'pack', 'patrol'); const patrol = p.stash[0]; P.equipItem(p, patrol.uid);
+  p.chapter = { step: 1, mode: 'mainline' };
+  assert.match(liftLabel(p), /Tier I · Issue Field Pack/);
+  assert.equal(departureBag(p).pack.pack, 'issue');
+  const r = new Raid({ world, tier: 1, ...P.raidLoadout(p, 1) });
+  assert.equal(r.packOut, null);
+  P.commitDeparture(p, disk, { deployId: 'ward-issue', tier: r.tier });
+  assert.equal(p.history.at(-1).pack, r.player.pack.name);
+  assert.equal(P.loadProfile(disk).bags[0].uid, patrol.uid);
+  p.chapter.mode = 'explore';
+  assert.equal(departureBag(p).pack.uid, patrol.uid); assert.equal(p.tier, 2);
+});
+
 test('training and extraction unlock permissions, never free copies or class/job shortcuts', () => {
-  const p = P.newProfile(); p.tierUnlocked = 2;
+  const p = P.newProfile(); P.startHubTraining(p); p.tierUnlocked = 2;
   assert.ok(!P.buyItem(p, 'pack', 'patrol').ok && !P.buyItem(p, 'med', 'standard').ok); assert.equal(p.cash, 300);
   p.tierUnlocked = 1;
   const annex = new Raid({ world, mode: 'tutorial' }); annex.finish('extracted'); P.applyRaidResult(p, annex.result);

@@ -294,8 +294,8 @@ test('G6: every door state has its own shape on both maps and its own legend ent
   assert.match(hud, /doorLegendHTML\(\)/);
 });
 
-test('G6: each Deployment Lift step shows a glyph and says its state; blocker and advisory differ by mark', () => {
-  assert.deepEqual(Object.values(STEP_STATE).map((s) => s.glyph), ['✓', '!', '✕']);
+test('G6: each Deployment Lift step shows a glyph and says its state; a gear advisory does not block deployment', () => {
+  assert.deepEqual(Object.values(STEP_STATE).map((s) => s.glyph), ['✓', '!']);
   const p = P.newProfile(); P.syncHubTutorial(p);
   const game = { profile: p, hud: { tips: {} }, liftTab: 'summary' };
   const body = elevatorBody(game);
@@ -306,7 +306,10 @@ test('G6: each Deployment Lift step shows a glyph and says its state; blocker an
     assert.ok(inner.includes(`<i class="dot" aria-hidden="true">${STEP_STATE[state].glyph}</i>`), 'the dot carries a glyph');
     assert.ok(inner.includes('class="vh"'), 'and the state in words');
   }
-  assert.ok(liftGaps(p).some((g) => g.level === 'block'), 'a fresh profile has a blocker to show');
+  assert.ok(!liftGaps(p).some(g => g.level === 'block'), 'a fresh operator can deploy');
+  P.removeWaist(p, p.equipped.waist.uid);
+  assert.match(elevatorBody(game), /st-gap[^>]*data-state="gap"[^>]*>.*?<i class="dot" aria-hidden="true">!<\/i>/);
+  assert.match(elevatorBody(game), /data-act="deploy">DEPLOY</);
   assert.match(css, /\.manTile\.advisory::after \{ content: "!"/, 'an advisory plate has its own mark beside the blocker ✕');
 });
 
@@ -350,7 +353,7 @@ test('G7: every surface in scope focuses one control when it opens', () => {
   assert.match(hubSrc, /focusFirst\('\[data-act="hub"\]'\)/, 'debrief');
   assert.match(hubSrc, /else if \(fresh\) focus\(`\$\{FIRST_CONTROL\}, \[data-act="leave"\]`\)/, 'Relay, Barracks, Threat Console');
   assert.match(hubSrc, /if \(fresh\) focusFirst\('\.tabs \.tab\.on', '\[data-act="back"\]'\)/, 'Barracks tree');
-  assert.match(hubSrc, /focusFirst\('\[data-act="begin"\]'\)/, 'title');
+  assert.match(hubSrc, /focusFirst\('\[data-act="deploy"\]', '\[data-act="hub"\]'\)/, 'title');
   assert.match(hubSrc, /<button type="button" class="cls/, 'the Barracks class rows are buttons');
   // Focus returns when a screen above closes.
   assert.match(main, /closeSettings\(\) \{[\s\S]*?back\.focus/);

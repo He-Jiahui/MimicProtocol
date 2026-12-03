@@ -26,7 +26,7 @@ import { K } from './pending-keys.js';
 import {
   totalRating, saveLoadout, useLoadout, sellItem, processItem, equipItem, unequipItem, removeWaist, enhanceItem, eligibleAffixes, rerollAffix, setClass, setTier, setItinerary, buyItem, orderMed,
   resolveLift, salePrice, repairItem,
-  hubChecklist, hubReady, hubTutorialActive, syncHubTutorial, setTree, trainingState, trainPoint, resetTraining, deployment, prologueFinished,
+  hubChecklist, canStartHubTraining, startHubTraining, endHubTraining, hubTutorialActive, syncHubTutorial, setTree, trainingState, trainPoint, resetTraining, deployment, prologueFinished,
 } from '../sim/profile.js';
 import { wardBrief } from './chapter-card.js';
 import { BEATS, chapterMode, chapterStep, chooseChapterMode } from '../sim/chapter-track.js';
@@ -143,12 +143,10 @@ function replaceScreen(html) {
 }
 export function clearScreen() { replaceScreen(''); screen().oncontextmenu = null; }
 
-// The title (t390u PR-O5; DESIGN 2.2 Skipping, 2.8 "Where it sits", 2.10 decisions 4 and 12). A
-// fresh profile is offered the prologue: BEGIN, or CONTINUE at its checkpoint (the saved task named
-// under the buttons), SKIP (asks once more by relabelling itself), RESTART with a checkpoint. A
-// finished profile, or a save that finished the Annex before the prologue, continues to the hub and
-// may replay the prologue, which writes nothing. The Annex script is reachable only through
-// ?tutorial; the practice range is unchanged.
+// Deploy with the selected mode and kit, or visit the hall without consuming a prologue
+// checkpoint. A player who explicitly skips the prologue still confirms that permanent choice.
+const prologueAction = p => p.tutorial.prologue == null ? t('BEGIN PROLOGUE') : t('CONTINUE PROLOGUE');
+export const focusTitleAction = () => focusFirst('[data-act="deploy"]', '[data-act="hub"]');
 export function showTitle(game) {
   const p = game.profile, fresh = !prologueFinished(p), saved = fresh && p.tutorial.prologue != null;
   const resumeAt = saved ? prologueResumeLabel(p) : '';
@@ -160,7 +158,9 @@ export function showTitle(game) {
     <div class="rule"></div>
     <details class="titleBrief" data-ui-mode="Read"><summary>${t('Field notes')}</summary><p>${t('An alien vessel hangs in high orbit. Mimics walk among the crowd and only your sense rig can see them. The link works both ways: when you see them, they see you. Search the city, outlast the horde, and extract alive.')}</p></details>
     <div class="titleActions">
-      <button class="primary" data-act="begin">${fresh ? saved ? t('CONTINUE PROLOGUE') : t('BEGIN PROLOGUE') : t('CONTINUE')}</button>
+      ${p.pendingLift ? '' : `<button class="primary" data-act="deploy">${t('DEPLOY')} · ${t(chapterMode(p) === 'explore' ? 'FREE EXPLORATION' : 'MAINLINE')}</button>`}
+      <button data-act="hub">${t('COMMAND HUB')}</button>
+      ${fresh ? `<button data-act="begin">${prologueAction(p)}</button>` : ''}
       ${fresh ? `<button data-act="skip">${t('SKIP PROLOGUE')}</button>` : `<button data-act="replay">${t('REPLAY PROLOGUE')}</button>`}
       ${saved ? `<button data-act="restart">${t('RESTART PROLOGUE')}</button>` : ''}
       <button data-act="range">${t('Practice range')}</button>
@@ -170,7 +170,7 @@ export function showTitle(game) {
     <div class="foot"><span class="touchOnly">${t('Left stick to move · Right stick to aim and fire · Menu for camera, map and bag')}</span><span class="keyDesktop">${t('WASD move · mouse aim · LMB / RMB / Shift / R skills · C scan · E interact · V camera')}</span></div>
   </div>`);
   if (opening) enterPlate(screen().firstElementChild);
-  focusFirst('[data-act="begin"]');
+  focusTitleAction();
   // SKIP PROLOGUE asks once more (mode-shell, ui/confirm.js): the first press relabels it.
   const skip = screen().querySelector?.('[data-act="skip"]');
   if (skip) askOnce(skip, {
@@ -182,7 +182,9 @@ export function showTitle(game) {
     const act = e.target.closest('[data-act]')?.dataset.act;
     if (!act || act === 'skip') return;
     game.audio.start();
-    if (act === 'begin') { if (fresh) game.startPrologue(); else game.openHub(); }
+    if (act === 'deploy') game.startRaid();
+    if (act === 'hub') game.openHub();
+    if (act === 'begin') game.startPrologue();
     if (act === 'restart') game.restartPrologue();
     if (act === 'replay') game.startPrologue({ replay: true });
     if (act === 'range') game.configureRange();
@@ -461,7 +463,7 @@ export function hubBar(game) {
   const p = game.profile, next = hubTutorialActive(p) ? hubChecklist(p).find((s) => !s.done) : null;
   return `<div class="frameTitle">${t('COMMAND HUB')}</div><div class="hubRes">${balances(p)}</div>
     <div class="hubWho">${t('Operator Lv {level}', operatorLevel(p))} · ${upper(CLASSES[p.classId].name)} · ${t('Tier {tier}', { tier: p.tier })} · ${t('Gear Rating')} ${totalRating(p)}</div>
-    <div class="hubNext">${next ? `▶ ${t(next.label)}` : t(hubReady(p) ? 'Ready. The Deployment Lift is in the north wall.' : 'Speak to Relay.')}</div>
+    <div class="hubNext">${next ? `▶ ${t(next.label)}` : t('Ready. The Deployment Lift is in the north wall.')}</div>
     ${!next && chapterMode(p) === 'explore' ? `<div class="hubOp">${pinnedLine(p)}</div>` : ''}${p.wardNotice ? `<div class="hubOp">${t('Evacuation fine')}: ${t(p.wardNotice)}</div>` : ''}${p.loanNotice ? `<div class="hubOp" style="color:#ff9a8f">${t(p.loanNotice)}</div>` : ''}`;
 }
 
@@ -559,24 +561,20 @@ function stationBody(game, id) {
       const c = CLASSES[p.classId];
       return col('CLASS', classes) + col('SELECTED', `<div class="tipName" style="color:${c.css}">${upper(c.name)}</div><div class="tipType">${t(c.role)} · ${t('{hp} health', { hp: c.hp })}</div><div class="tipBody">${t(c.blurb)}</div>
         ${c.skills.map((s) => `<div class="statline"><span><b>${s.key}</b> ${t(s.name)}</span><span>${s.params.cd ? t('{seconds}s', { seconds: s.params.cd }) : ''}</span></div>`).join('')}
-        ${barracksSummary(p)}<div class="acts"><button data-act="bestiary">${t('Monster bestiary')}</button><button data-act="range">${t('Practice range')}</button><button data-act="replay">${t('REPLAY PROLOGUE')}</button></div>`) + col('SERVICE RECORD', servicePanel(p), 'narrow');
+        ${barracksSummary(p)}<div class="acts"><button data-act="bestiary">${t('Monster bestiary')}</button><button data-act="range">${t('Practice range')}</button><button data-act="${prologueFinished(p) ? 'replay' : 'prologue'}">${prologueFinished(p) ? t('REPLAY PROLOGUE') : prologueAction(p)}</button></div>`) + col('SERVICE RECORD', servicePanel(p), 'narrow');
     }
     // The Threat Console is the deployment record only; the lift holds every deployment step.
     case 'dispatch': return historyBody(game);
     case 'elevator': return elevatorBody(game);
     default: {
       const d = p.lastDebrief;
-      const list = guided ? `<div class="empty">${t('Training resources are unlimited and reset to zero when the checklist is complete.')}</div>${checklist.map((s) => `<div class="check${s.done ? ' done' : s === next ? ' next' : ''}">${s.done ? '◆' : s === next ? '▶' : '◇'} ${t(s.label)}</div>`).join('')}`
-        : `<div class="tipBody">${t('Relay: "The hall is yours. Armory and Lab on the west wall, Quartermaster and Barracks on the east. The Threat Console keeps the deployment record; the lift sets your route and takes you up."')}</div>`;
-      if (!guided) return col('OPERATIONS', operationsBoard(p)) + col('SECTOR INTEL', sectorList(p), 'narrow') + col('RECORD', `${statLine('Raids', p.stats.raids)}${statLine('Extractions', p.stats.extractions)}${statLine('Mimics killed', p.stats.kills)}${statLine('Elites killed', p.stats.elites)}
-          ${statLine('Matron kills', p.stats.bossKills)}${statLine('Best haul', p.stats.bestValue)}
-          ${d && d.mode !== 'tutorial' ? statLine('Last raid', t('{outcome} at {time}', { outcome: t(d.outcome), time: fmtClock(d.clock) })) : ''}
-          <div class="acts"><button data-act="settings">${t('SETTINGS')}</button><button class="danger" data-act="reset">${t('RESET PROFILE')}</button></div>`, 'narrow');
-      return col(guided ? 'FIRST VISIT' : 'BRIEFING', `${list}<div class="empty" style="margin-top:8px">${t("Command's contract board opens when the checklist is done.")}</div>`)
-        + col('RECORD', `${statLine('Raids', p.stats.raids)}${statLine('Extractions', p.stats.extractions)}${statLine('Mimics killed', p.stats.kills)}${statLine('Elites killed', p.stats.elites)}
-          ${statLine('Matron kills', p.stats.bossKills)}${statLine('Best haul', p.stats.bestValue)}
-          ${d && d.mode !== 'tutorial' ? statLine('Last raid', t('{outcome} at {time}', { outcome: t(d.outcome), time: fmtClock(d.clock) })) : ''}
-          <div class="acts"><button data-act="settings">${t('SETTINGS')}</button><button class="danger" data-act="reset">${t('RESET PROFILE')}</button></div>`, 'narrow');
+      const record = col('RECORD', `${statLine('Raids', p.stats.raids)}${statLine('Extractions', p.stats.extractions)}${statLine('Mimics killed', p.stats.kills)}${statLine('Elites killed', p.stats.elites)}
+        ${statLine('Matron kills', p.stats.bossKills)}${statLine('Best haul', p.stats.bestValue)}
+        ${d && d.mode !== 'tutorial' ? statLine('Last raid', t('{outcome} at {time}', { outcome: t(d.outcome), time: fmtClock(d.clock) })) : ''}
+        <div class="acts">${canStartHubTraining(p) ? `<button data-act="startTraining">${t('Start training checklist')}</button>` : ''}<button data-act="settings">${t('SETTINGS')}</button><button class="danger" data-act="reset">${t('RESET PROFILE')}</button></div>`, 'narrow');
+      if (!guided) return col('OPERATIONS', operationsBoard(p)) + col('SECTOR INTEL', sectorList(p), 'narrow') + record;
+      const list = checklist.map((s) => `<div class="check${s.done ? ' done' : s === next ? ' next' : ''}">${s.done ? '◆' : s === next ? '▶' : '◇'} ${t(s.label)}</div>`).join('');
+      return col('FIRST VISIT', `<p>${p.tutorial.workshopEntry ? t('Leave or deploy to restore your original kit and funds. Finish the checklist to keep fitted training gear.') : t('Training credit ends when you leave training or deploy.')}</p>${list}<div class="acts"><button data-act="endTraining">${t('Leave training checklist')}</button></div>`) + record;
     }
   }
 }
@@ -617,7 +615,7 @@ export function showStation(game, id, note = '') {
   if (fresh) enterPlate(panel);
   if (panel) panel.scrollTop = scroll;
   const focus = (selector) => find(selector)?.focus({ preventScroll: true });
-  if (fresh && id === 'elevator') focusFirst('.liftNav .primary', '[data-act="deploy"]:not(:disabled)', '[data-act="leave"]');
+  if (fresh && id === 'elevator') focusFirst('[data-act="deploy"]', '[data-act="leave"]');
   else if (fresh && S.lists) focus('[data-act="page"]:enabled, [data-filter], [data-act="leave"]');
   else if (fresh) focus(`${FIRST_CONTROL}, [data-act="leave"]`);
   else focusFirst(keep, FIRST_CONTROL, '[data-act="leave"]');
@@ -643,6 +641,8 @@ export function showStation(game, id, note = '') {
         showStation(game, id);
         (find(`[data-act="page"][data-id="${id2}"]:enabled`) || find('[data-act="page"]:enabled'))?.focus({ preventScroll: true });
         return;
+      case 'startTraining': if (!startHubTraining(p)) return; res = { ok: true }; break;
+      case 'endTraining': if (!endHubTraining(p)) return; res = { ok: true }; break;
       case 'storeLoadout': res = saveLoadout(p, Number(i)); break;
       case 'useLoadout': res = useLoadout(p, Number(i)); break;
       case 'class': res = setClass(p, id2); break;
@@ -669,7 +669,7 @@ export function showStation(game, id, note = '') {
       case 'order': res = orderMed(p, id2, Number(i)); break;
       case 'unequip': res = unequipItem(p, uid); if (res.ok) game.audio.play('item'); break;
       case 'tier':
-        if (chapterMode(p) === 'mainline' && (hubReady(p) || id2 !== '1')) return;
+        if (chapterMode(p) === 'mainline' && (!hubTutorialActive(p) || p.tutorial.tierPicked || id2 !== '1')) return;
         res = setTier(p, Number(id2)); break;
       case 'mode': res = chooseChapterMode(p, id2); break;
       case 'leg': res = setItinerary(p, id2, i || null); break;
@@ -717,6 +717,7 @@ export function showStation(game, id, note = '') {
       case 'barracks': game.barracksClass = p.classId; game.treeDrafts = {}; showBarracks(game); return;
       case 'bestiary': game.openBestiary(); return;
       case 'range': game.configureRange(); return;
+      case 'prologue': closeStation(game); game.startPrologue(); return;
       case 'replay': closeStation(game); game.startPrologue({ replay: true }); return;   // writes nothing (DESIGN 2.2)
       case 'settings': game.openSettings(); return;
       case 'reset': if (confirm(t('Erase this profile and start over?'))) { closeStation(game); game.resetProfile(); } return;
@@ -730,7 +731,8 @@ export function showStation(game, id, note = '') {
     const trimmed = res.trimmed && t('Waist capacity changed. Excess doses stay in stock. {order}', { order: loadoutSummary(p).meds });
     showStation(game, id, !res.ok ? res.reason || res.why : trimmed || (name === 'acceptOffer' ? { source: 'Sold for {cash} Cash.', values: res } : ''));
     if (scroll && !trimmed && res.ok) screen().querySelector('.stationBox').scrollTop = scroll;
-    if (S.lists) focus('[data-act="page"]:enabled, [data-filter], [data-act="leave"]');
+    if (name === 'mode') focusFirst('[data-act="deploy"]');
+    else if (S.lists) focus('[data-act="page"]:enabled, [data-filter], [data-act="leave"]');
   };
   if (S.lists && panel) panel.onkeydown = (e) => {
     if (offer?.open || e.altKey || e.ctrlKey || e.metaKey || !['PageUp', 'PageDown'].includes(e.key)) return;
@@ -1048,11 +1050,16 @@ export function showDebrief(game, d) {
     <h1 class="${win ? 'win' : 'lose'}">${t(title)}</h1>
     <div class="sub">${tut ? t('TRAINING ANNEX') : `${t('MERIDIAN SOUTH SECTOR')} · ${t('TIER {tier}', { tier: d.tier })} · ${upper(CLASSES[d.classId].name)}`}</div>
     <div class="resultActions"><button class="primary" data-act="hub">${t('RETURN TO HUB')}</button>
+      ${p.pendingLift ? '' : `<button data-act="explore">${t('DEPLOY')} · ${t('FREE EXPLORATION')}</button>`}
       ${tut ? '' : `<span>${t('Carried value')} <b>${d.value}</b></span><span>${t('Cash change')} <b>${netCash(d) >= 0 ? '+' : ''}${netCash(d)}¤</b></span>`}</div>
     <details class="resultBrief" data-ui-mode="Read"><summary>${t('Field notes')}</summary>${body}</details>
   </div></div>`);
   if (opening) enterPlate(screen().querySelector?.('.modalBox'));
   // Focused, so a keyboard or pad can leave; a held key cannot (main.js ignores repeats).
   focusFirst('[data-act="hub"]');
-  screen().onclick = (e) => { if (e.target.closest('[data-act="hub"]')) game.openHub(); };
+  screen().onclick = (e) => {
+    const act = e.target.closest('[data-act]')?.dataset.act;
+    if (act === 'hub') game.openHub();
+    if (act === 'explore') game.startRaid({ explore: true });
+  };
 }

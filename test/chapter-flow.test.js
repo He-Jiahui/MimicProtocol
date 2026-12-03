@@ -34,7 +34,8 @@ test('the uninterrupted ward pays no numeric reward, including at the return to 
     assert.equal(routeTargets(r).length, script.frame.target ? 1 : 0);
     if (step <= 9) assert.match(questSummary(r).objective, new RegExp(BEATS[step-1].title));
   };
-  check(1); assert.equal(chooseChapterMode(p, 'explore').ok, false);
+  check(1); assert.ok(chooseChapterMode(p, 'explore').ok, 'no street record is needed to leave the investigation');
+  assert.ok(chooseChapterMode(p, 'mainline').ok);
   const oldOrder = r.events.find(e=>e.text===BEATS[0].order);
   for (let i=0;i<3;i++) use(r,script.frame.offers[0]);
   check(2); assert.equal(lineAlive(oldOrder,e=>e.valid()),false); assert.ok(p.tutorial.districtBriefed);

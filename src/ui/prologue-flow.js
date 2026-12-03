@@ -3,9 +3,9 @@
 // - the run: a replay (asked for, or any run on a finished profile) writes nothing, not even a
 //   checkpoint; otherwise the script's checkpoint callback saves p.tutorial.prologue (2.6);
 // - the skip and the completion write one end state (finishPrologue in sim/profile.js), never
-//   p.tutorial.done, so the hub checklist runs as today (risk R10);
+//   p.tutorial.done; prologue completion and opting in to the hub checklist are separate choices;
 // - the completion: after the ending shot and its fade (PR-F5), the end card (ui/end-card.js), then
-//   the Command Hub, where syncHubTutorial seeds the checklist's cases and Carapace as it does today.
+//   the Command Hub. Neither the skip nor the ending enrolls the player in hub training.
 //   A replay's card goes back to the title, as an Annex replay does, and writes nothing.
 import { finishPrologue, prologueFinished } from '../sim/profile.js';
 import { prologueStage, TASKS } from '../sim/prologue.js';

@@ -30,13 +30,13 @@ export function chapterStep(p) {
   const n = p.chapter?.step;
   return Number.isInteger(n) && n >= 1 && n <= BEATS.length + 1 ? n : 1;
 }
-export const chapterCanExplore = p => chapterStep(p) > 1 || !!(p.tutorial?.districtBriefed ?? (p.stats?.raids > 0));
+// The retired event course defaulted to mainline even before the player chose a mode.
+// Only a saved choice in this chapter selects its authored ward for deployment.
 export function chapterMode(p) {
-  return chapterStep(p) > BEATS.length || (chapterCanExplore(p) && (p.chapter?.mode ?? p.mainline?.mode) === 'explore') ? 'explore' : 'mainline';
+  return chapterStep(p) <= BEATS.length && p.chapter?.mode === 'mainline' ? 'mainline' : 'explore';
 }
 export function chooseChapterMode(p, mode) {
   if (mode !== 'mainline' && mode !== 'explore') return { ok: false, why: 'Unknown mode' };
-  if (mode === 'explore' && !chapterCanExplore(p)) return { ok: false, why: 'Free exploration opens after the first Chapter 1 task.' };
   if (mode === 'mainline' && chapterStep(p) > BEATS.length) return { ok: false, why: 'Spindle Ward is secure.' };
   p.chapter = { ...p.chapter, step: chapterStep(p), mode };
   return { ok: true };

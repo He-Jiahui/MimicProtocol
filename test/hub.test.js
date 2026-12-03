@@ -57,24 +57,21 @@ test('hub: every station and the lift is walked to from the middle of the hall a
   }
 });
 
-test('hub: the lift waits for the checklist and says so', () => {
-  const raid = new Raid({ world: hub, seed: 1, mode: 'hub' }), p = raid.player, gate = hub.pois.find((q) => q.type === 'deploy');
-  p.x = gate.x; p.z = gate.z;
-  raid.deployBlock = 'Deployment Lift: finish the checklist with Relay first';
-  for (let i = 0; i < 180; i++) stepRaid(raid, DT, { ...idle, interact: true });
-  assert.equal(raid.prompt.ok, false);
-  assert.match(raid.prompt.label.source || raid.prompt.label, /checklist/);
-  assert.ok(!raid.events.some((e) => e.t === 'deploy'));
-  raid.deployBlock = null;
-  stepRaid(raid, DT, { ...idle, interact: true });
-  assert.ok(!raid.events.some(e => e.t === 'deploy'), 'unlocking cannot spend the earlier press');
+test('hub: the lift responds to a fresh operator on the first press', () => {
+  const fresh = P.newProfile(), raid = new Raid({ world: hub, seed: 1, mode: 'hub' });
+  const gate = hub.pois.find(q => q.type === 'deploy');
+  Object.assign(raid.player, { x: gate.x, z: gate.z });
+  raid.deployLabel = liftLabel(fresh);
   stepRaid(raid, DT, idle);
-  for (let i = 0; i < 180; i++) stepRaid(raid, DT, { ...idle, interact: true });
-  assert.ok(raid.events.some((e) => e.t === 'deploy'));
+  assert.match(t(raid.prompt.label), /Deploy: Meridian South Sector/);
+  stepRaid(raid, DT, { ...idle, interact: true });
+  assert.equal(raid.events.filter(e => e.t === 'deploy').length, 1);
+  assert.equal(nextStation(fresh), null);
 });
 
-function setup() {
+function setup({ training = true } = {}) {
   const p = P.newProfile();
+  if (training) P.startHubTraining(p);
   P.syncHubTutorial(p);
   const game = { profile: p, hud: { tips: {} }, audio: { play() {} }, saved: 0, save() { this.saved++; }, changed: 0, onHubChange() { this.changed++; } };
   return { p, game };
@@ -102,7 +99,7 @@ test('station panels: each offers its own verbs and names the station that owns 
   assert.ok(acts().includes('enhance') && !acts().includes('sell') && !acts().includes('process'));
 });
 
-test('station panels: the first-visit checklist is walked station by station, then the lift opens', () => {
+test('station panels: an opted-in operator can follow every station lesson while the lift stays open', () => {
   const { p, game } = setup();
   assert.equal(nextStation(p), 'quartermaster');
   assert.ok(hubBar(game).includes('Quartermaster: sell the 2 Sealed Data Cases'));
@@ -125,19 +122,20 @@ test('station panels: the first-visit checklist is walked station by station, th
   assert.equal(p.classId, 'summoner');
   // The tier is the lift's own first step: the lift opens before it, the console never asks for it.
   assert.equal(nextStation(p), 'elevator');
-  assert.ok(P.liftOpen(p) && !P.hubReady(p));
+  assert.ok(P.hubTutorialActive(p));
   assert.ok(hubBar(game).includes('Deployment Lift: select a Threat Tier'));
   showStation(game, 'dispatch');
   assert.ok(!acts().includes('tier') && !acts().includes('deploy'), 'the Threat Console picks no tier and sends no lift');
   game.liftTab = 'route'; showStation(game, 'elevator');
   assert.ok(el.innerHTML.includes('stationBox guide'), 'the lift is where the checklist points');
   click('liftTab', { id: 'summary' });
-  assert.ok(/data-act="deploy" disabled/.test(el.innerHTML), 'no deployment before a tier is chosen');
-  assert.ok(el.innerHTML.includes('data-miss="tier"') && el.innerHTML.includes('class="gapMark block"'), 'the missing tier is drawn, struck through');
+  assert.match(el.innerHTML, /data-act="deploy">DEPLOY</, 'tier confirmation is an optional rehearsal');
+  assert.ok(!el.innerHTML.includes('data-miss="tier"'));
   click('liftTab', { id: 'route' });
+  click('mode', { id: 'mainline' });
   assert.deepEqual([...el.innerHTML.matchAll(/data-act="tier" data-id="(\d)"/g)].map(m => m[1]), ['1']);
   click('tier', { id: '1' });
-  assert.ok(P.hubReady(p) && nextStation(p) === null);
+  assert.ok(!P.hubTutorialActive(p) && nextStation(p) === null);
   click('liftTab', { id: 'summary' });
   assert.ok(!/data-act="deploy" disabled/.test(el.innerHTML) && !el.innerHTML.includes('data-miss="tier"'));
   assert.ok(hubBar(game).includes('Deployment Lift'));
@@ -157,6 +155,36 @@ test('station panels: Relay keeps the record and the profile controls', () => {
   showStation(game, 'liaison');
   assert.ok(text().includes('OPERATIONS') && text().includes('SECTOR INTEL') && text().includes('Extractions'));
   assert.ok(acts().includes('settings') && acts().includes('reset'));
+});
+
+test('Relay offers training without blocking the counter or contracts and can end it before one task', () => {
+  const { game, p } = setup({ training: false });
+  const counter = () => {
+    showStation(game, 'quartermaster');
+    return el.innerHTML.match(/<button[^>]*data-act="buymed" data-id="standard"[^>]*>/)[0];
+  };
+  p.cash = 100;
+  assert.doesNotMatch(counter(), /disabled/);
+  showStation(game, 'liaison');
+  assert.ok(acts().includes('startTraining') && acts().includes('accept'));
+  click('startTraining');
+  assert.ok(acts().includes('endTraining') && !acts().includes('accept'));
+  assert.match(counter(), /disabled/);
+  showStation(game, 'liaison'); click('endTraining');
+  assert.equal(P.hubChecklist(p).filter(s => s.done).length, 0);
+  assert.ok(!P.hubTutorialActive(p) && acts().includes('accept'));
+  assert.doesNotMatch(hubBar(game), /Quartermaster: sell/);
+});
+
+test('the chapter debrief offers a direct exploration detour with no required return through the hall', () => {
+  const { p, game } = setup({ training: false });
+  p.chapter = { mode: 'mainline', step: 1, facts: { intel: ['well'] } };
+  const before = structuredClone(p.chapter), launches = [];
+  game.startRaid = options => launches.push(options);
+  showDebrief(game, { mode: 'chapter', outcome: 'extracted', tier: 1, classId: p.classId, kept: 0 });
+  assert.ok(acts().includes('hub') && acts().includes('explore'));
+  click('explore'); assert.deepEqual(launches, [{ explore: true }]);
+  assert.deepEqual(p.chapter, before, 'the debrief leaves changing mode to a successful launch');
 });
 
 test('debrief shows a completed Operation and its reward alongside partial work lost at curfew', () => {
@@ -188,6 +216,7 @@ test('station panels: Relay\'s board shows what is held and offered; accept and 
   assert.equal(game.saved, 1);
   click('abandon', { id: offer.id });
   assert.ok(!p.ops.active.some((c) => c.id === offer.id));
+  showStation(game, 'elevator'); click('mode', { id: 'mainline' });
   assert.doesNotMatch(hubBar(game), /Power for the Reliquary gate/, 'the hall does not direct the ward operator to a paid contract');
   // The exploration deployment offers the same active contract board as Relay.
   p.tutorial.districtBriefed = true;
@@ -295,7 +324,7 @@ test('COUNTER: the Cash wares are for sale; Issue and Long-Range are listed but 
   showStation(game, 'quartermaster');
   const buttons = (act) => [...el.innerHTML.matchAll(new RegExp(`data-act="${act}" data-id="([a-z]+)"( disabled)?`, 'g'))].map((m) => [m[1], !m[2]]);
   // The checklist keeps the counter shut, even with training's unlimited Cash.
-  assert.ok(text().includes('Purchases open after the training checklist.'));
+  assert.ok(text().includes('Leave training at Relay to use the counter.'));
   for (const act of ['buypack', 'buymed', 'buydrone']) assert.ok(buttons(act).length && buttons(act).every(([, on]) => !on), `${act} shut in training`);
   p.tutorial.done = true; p.cash = 1000;
   showStation(game, 'quartermaster');
@@ -394,6 +423,7 @@ test('warehouse: medkits show their quality colour on the shelf; the Lab opens a
 
 test('Deployment Lift: naming a district is optional, is chosen from map sheets with marks, shows on the prompt, and never repeats a bank', () => {
   const { game, p } = setup(); p.tutorial.done = true;
+  showStation(game, 'elevator'); click('mode', { id: 'mainline' });
   assert.match(liftLabel(p), /^Spindle Ward · Tier I/);
   p.tutorial.districtBriefed = true;
   game.liftTab = 'summary'; showStation(game, 'elevator'); click('mode', {id:'explore'});

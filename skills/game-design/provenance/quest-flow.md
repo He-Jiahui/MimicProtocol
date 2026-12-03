@@ -1,0 +1,11 @@
+# X-QUEST-FLOW-1: search by failure, then choose local units
+
+Study date: December 2, 2026 (America/Los_Angeles). Authority: John t484u, MB-195; launch `756d4bc1`. Project reports `REPORT-X-QUEST-STORY-1.md`, `REPORT-X-REV-QUEST-1.md`, `REPORT-X-CONTENT-FIX-1.md` in the prologue handoff establish the old flow, the two carriers and the early-treatment control. Earlier cases describe their named revisions; their T1 access lock is not the current rule.
+
+| Search tag and units | Primary reading and rights | Local application and limit |
+|---|---|---|
+| Forced entry / menus before play; count activations, required tabs, receipts | [Game Accessibility Guidelines, Basic: Cognitive](https://gameaccessibilityguidelines.com/basic/). Published guidance; no redistribution license relied upon. Ideas only. | Measure from the post-load focused action to a controllable raid. One activation, zero preparatory tabs, seven unchecked tasks and three unread records are our fixtures, not numbers prescribed by the site. |
+| Tutorial postponement / resumable instruction; count checkpoints lost, issued items | [Microsoft XAG 109: Objective clarity](https://learn.microsoft.com/en-us/xbox/accessibility/xbox-accessibility-guidelines/109); [Microsoft Learn terms](https://learn.microsoft.com/en-us/legal/termsofuse). Reference only. | Make progress visible when returning; use a real saved prologue task as negative control for a destructive shortcut. Do not assert measured comprehension from a DOM trace. |
+| Branch and gather / persistent state; count distinct interactable sites after two histories | [inkle, Writing with ink: gathers and conditional choices](https://github.com/inkle/ink/blob/master/Documentation/WritingWithInk.md); [repository license: MIT](https://github.com/inkle/ink/blob/master/LICENSE.txt). Concept only. | Use the existing ward carrier and a fixed seed; perform the incorrect Use action as well as the correct one. Narrative gathering is no justification for a global permission gate. |
+
+All cases, thresholds and probes in this package are project writing. No upstream skill text, third-party game content, art, or implementation was imported. Follow the [worked comparison](../domains/narrative-causality/operations/mainline-pacing/cases/guidance-not-permission.md) and [evidence shelf](../practice/x-quest-flow-1/README.md).

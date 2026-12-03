@@ -46,7 +46,7 @@ export function newProfile() {
     // lists recent deployments whose result has been applied, so none is applied twice.
     loans: [], cashOwed: 0, settled: [],
     stats: { raids: 0, extractions: 0, deaths: 0, kills: 0, elites: 0, bossKills: 0, bestValue: 0 },
-    tutorial: { annex: false, districtBriefed: false, sold: 0, processed: false, equipped: false, enhanced: false, rerolled: false, classPicked: false, tierPicked: false, done: false, prologueDone: false },
+    tutorial: { hubTraining: 'available', annex: false, districtBriefed: false, sold: 0, processed: false, equipped: false, enhanced: false, rerolled: false, classPicked: false, tierPicked: false, done: false, prologueDone: false },
     // Mainline or free exploration for the next deployment, and the next mainline beat (mainline-track.js).
     mainline: cleanMainline(null),
     lastDebrief: null,
@@ -69,6 +69,13 @@ export function loadProfile(storage) {
 
 // Fields added after a record was written default here, so older v2 saves still load.
 function withDefaults(p) {
+  // Older saves entered Relay's training automatically. Keep a started lesson and its
+  // issued kit; an unvisited hub should use the ordinary economy just like a new save.
+  if (p.tutorial && !p.tutorial.done && !p.tutorial.hubTraining) {
+    const started = p.tutorial.sold > 0 || p.tutorial.processed || p.stash.some(it => it.tutorial)
+      || Object.values(p.equipped).some(it => it?.tutorial);
+    p.tutorial.hubTraining = !p.tutorial.done && !p.stats.raids && started ? 'active' : 'available';
+  }
   p.bestiary = knownMonsters(p.bestiary);
   p.itinerary = cleanItinerary(p.itinerary);
   // An older save that has deployed before is told about the mainline once, on the lift.
@@ -213,6 +220,10 @@ export function sellItem(p, uid, quote) {
   p.stash.splice(i, 1);
   if (it.kind === 'pack') delete p.packNotice;
   p.cash += cash;
+  // Only sales of personal stock survive graduation. Cancelling restores the sold item instead.
+  if (hubTutorialActive(p) && p.tutorial.workshopEntry && !it.tutorial) {
+    p.tutorial.personalSales = (p.tutorial.personalSales || 0) + cash;
+  }
   const cleared = payOwed(p);
   if (it.tutorial && it.kind === 'loot') p.tutorial.sold++;
   return cleared ? { ok: true, cash, cleared } : { ok: true, cash };
@@ -353,9 +364,9 @@ export function rerollAffix(p, uid, index) {
 
 // Ownership is per UID. Unlocks permit a purchase; the selected raid tier permits use.
 // The pack in the first bag slot deploys when the selected tier allows it.
-export function activePack(p) {
+export function activePack(p, tier = p.tier) {
   const it = p.bags?.[0];
-  return it && packAllowed(it.pack, p.tier) ? it : null;
+  return it && packAllowed(it.pack, tier) ? it : null;
 }
 const packStaysNotice = (p, it) => message('Tier {tier}: Issue Field Pack. {pack} stays in stash.', {
   tier: tierNumeral(p.tier), pack: message(it.pack === 'ranger' ? 'Long-Range' : 'Patrol'),
@@ -371,7 +382,7 @@ function validatePackSelection(p) {
 }
 function payCounter(p, cash) {
   // Training balances are unlimited, so nothing bought there may outlive the checklist.
-  if (hubTutorialActive(p)) return { ok: false, why: 'Finish the checklist first' };
+  if (hubTutorialActive(p)) return { ok: false, why: 'Leave training at Relay to use the counter.' };
   if (p.cash < cash) return { ok: false, why: message('Needs {cost} Cash', { cost: cash }) };
   p.cash -= cash;
   return { ok: true };
@@ -422,14 +433,22 @@ export function orderMed(p, quality, delta) {
   else return { ok: false, why: 'No available dose or pocket' };
   return { ok: true };
 }
-export function raidLoadout(p) {
-  return { pack: activePack(p), paidMeds: readyMeds(p), drone: deployedDrone(p) };
+export function raidLoadout(p, tier = p.tier) {
+  return { pack: activePack(p, tier), paidMeds: readyMeds(p), drone: deployedDrone(p) };
+}
+// A voluntary workshop is a temporary loadout. Preview its exit without touching the
+// player, including when storage later refuses the departure.
+export function departureProfile(p) {
+  const next = structuredClone(p);
+  endHubTraining(next);
+  return next;
 }
 // Commit only after the raid was prepared. A cancelled launch or failed write keeps the
 // entire order in the stash; a reopened save cannot deploy the same doses or UID twice.
 // The fitted pack leaves with the operator; the drone stays in its bay until the ending.
-export function commitDeparture(p, storage, departure) {
-  const { pack, paidMeds } = raidLoadout(p), take = {};
+export function commitDeparture(profile, storage, departure) {
+  const p = hubTutorialActive(profile) ? departureProfile(profile) : profile;
+  const { pack, paidMeds } = raidLoadout(p, departure?.tier), take = {};
   for (const id of paidMeds) take[id] = (take[id] || 0) + 1;
   const stash = [];
   for (const it of p.stash) {
@@ -443,8 +462,9 @@ export function commitDeparture(p, storage, departure) {
     const n = Math.max(p.stats.raids, p.history.at(-1)?.n || 0) + 1;
     changes.history = [...p.history, historyEntry(n, { ...departure, tier: departure.tier ?? p.tier, packName: pack?.name || 'Issue Field Pack', drone: deployedDrone(p), outcome: 'unreported' })];
   }
-  saveProfile(storage, { ...p, ...changes });
-  Object.assign(p, changes);
+  const next = { ...p, ...changes };
+  saveProfile(storage, next);
+  Object.assign(profile, next);
 }
 // Only the pack in hand can return. The starting UID distinguishes an owned Patrol
 // picked back up in the street from every temporary Patrol, even at the same size.
@@ -646,10 +666,36 @@ export function hubChecklist(p) {
     { id: 'tier', label: 'Deployment Lift: select a Threat Tier', done: t.tierPicked },
   ];
 }
-export const hubReady = (p) => p.tutorial.done || hubChecklist(p).every((s) => s.done);
-// The lift opens once every step before it is done: the tier itself is chosen on the lift.
-export const liftOpen = (p) => hubReady(p) || hubChecklist(p).every((s) => s.done || s.id === 'tier');
-export const hubTutorialActive = (p) => !p.tutorial.done;
+export const hubChecklistComplete = p => hubChecklist(p).every(s => s.done);
+export const hubTutorialActive = p => !p.tutorial.done && p.tutorial.hubTraining === 'active';
+export const canStartHubTraining = p => !p.tutorial.done && p.tutorial.hubTraining === 'available'
+  && p.stats.raids === 0 && !p.history.length;
+export function startHubTraining(p) {
+  if (!canStartHubTraining(p)) return false;
+  p.tutorial.hubTraining = 'active';
+  const { stash, equipped, bags, bay, medOrder, cash, samples, cores, cashOwed, packNotice } = p;
+  p.tutorial.workshopEntry = structuredClone({ stash, equipped, bags, bay, medOrder, cash, samples, cores, cashOwed, packNotice: packNotice ?? null });
+  syncHubTutorial(p);
+  return true;
+}
+export function endHubTraining(p, completed = false) {
+  if (!hubTutorialActive(p)) return false;
+  const entry = p.tutorial.workshopEntry;
+  if (entry && !completed) {
+    // Only kit and balances roll back. Route, class, tier and story choices stay live.
+    Object.assign(p, structuredClone(entry));
+    validatePackSelection(p);
+  } else {
+    // Without a snapshot an older lesson keeps its original inventory and zero-balance exit.
+    p.cash = (entry?.cash ?? 0) + (p.tutorial.personalSales || 0);
+    p.samples = entry?.samples ?? 0; p.cores = entry?.cores ?? 0;
+    p.stash = p.stash.filter(it => !it.tutorial || (it.kind === 'gear' && !it.unid && p.tutorial.equipped));
+  }
+  delete p.tutorial.workshopEntry;
+  delete p.tutorial.personalSales;
+  p.tutorial.hubTraining = 'closed';
+  return true;
+}
 
 // ---- the prologue's record (t390u PR-O5; contract H8; DESIGN 2.2 Skipping, 2.6, 2.10 decisions 4, 9, 11) ----
 // p.tutorial.prologue is the checkpoint (a beat id, or P-T8's { beat, x, z, hp, kit } record),
@@ -670,13 +716,9 @@ export function finishPrologue(p) {
 
 export function syncHubTutorial(p) {
   if (!hubTutorialActive(p)) return false;
-  if (hubReady(p)) {
+  if (hubChecklistComplete(p)) {
+    endHubTraining(p, true);
     p.tutorial.done = true;
-    if (p.stats.raids === 0) {
-      p.cash = 0;
-      p.samples = 0;
-      p.cores = 0;
-    }
     return true;
   }
 
@@ -771,7 +813,6 @@ export function applyRaidResult(p, res, { choose = false } = {}) {
   let cashGain = (res.creditCash || 0) + (res.bossCash || 0), droneCredits = 0;
   if (res.outcome === 'extracted') {
     if (!chapter) p.stats.extractions++;
-    p.tutorial.done = true;
     cashGain += res.bonus + res.contractPay;
     p.samples += res.samples;
     p.cores += res.cores;

@@ -3,7 +3,7 @@
 // threat tier, the districts (each a drawn sheet with its marks) and the class. LOADOUT fits the
 // bag, the worn kit and the insurance drone from the warehouse beside it, with the counter's
 // own wares underneath for a quick buy. MISSIONS takes contracts. SUMMARY draws what leaves on
-// the lift and marks what is missing, then DEPLOY. The Threat Console only keeps the record.
+// the lift and marks what is missing. Any tab can deploy. The Threat Console only keeps the record.
 // Everything here uses the item-8 warehouse: stash items, the bag bar and the drone bay.
 
 import { wardBrief } from './chapter-card.js';
@@ -13,8 +13,8 @@ import { MEDS, ISSUED_MEDS } from '../sim/meds.js';
 import { DISTRICTS, PASSAGE, cleanItinerary } from '../sim/districts.js';
 import { itemColour } from '../sim/items.js';
 import { condition, wearMul, repairCost } from '../sim/loot.js';
-import { hubReady, hubTutorialActive, medCapacity, raidLoadout, deployedDrone, totalRating } from '../sim/profile.js';
-import { BEATS, chapterCanExplore, chapterMode, chapterStep } from '../sim/chapter-track.js';
+import { departureProfile, hubTutorialActive, medCapacity, raidLoadout, deployedDrone, totalRating } from '../sim/profile.js';
+import { BEATS, chapterMode, chapterStep } from '../sim/chapter-track.js';
 import { ensureOps, heldCount, OPS } from '../sim/contracts.js';
 import { classLevel } from '../sim/progress.js';
 import { t, upper, itemName } from '../i18n/index.js';
@@ -42,11 +42,9 @@ const col = (title, html, cls = '') => `<div class="stCol ${cls}"><h3>${t(title)
 // A flat segmented bar: n plates, the first k lit.
 const segs = (k, n, cls = '') => `<span class="seg ${cls}" aria-hidden="true">${Array.from({ length: n }, (_, i) => `<i class="${i < k ? 'on' : ''}"></i>`).join('')}</span>`;
 
-// What the lift would leave without, each with the step that fixes it. 'block' keeps DEPLOY shut;
-// advisories name optional gear risks. Issue supplies are a complete loadout.
+// Optional gear risks point to the tab that can fix them. Issue supplies can deploy as-is.
 export function liftGaps(p) {
   const out = [];
-  if (!hubReady(p)) out.push({ id: 'tier', tab: 'route', level: 'block' });
   if (!p.equipped.waist) out.push({ id: 'waist', tab: 'loadout', sub: 'gear', level: 'advisory' });
   for (const s of SLOTS) {
     const it = p.equipped[s];
@@ -56,16 +54,15 @@ export function liftGaps(p) {
 }
 const tabState = (gaps, id) => {
   const g = id === 'summary' ? gaps : gaps.filter((x) => x.tab === id);
-  return g.some((x) => x.level === 'block') ? 'block' : g.length ? 'gap' : 'ok';
+  return g.length ? 'gap' : 'ok';
 };
 
 // Each step's state carries a mark as well as a colour (G6; hud-layout: never colour alone):
-// a tick when nothing is missing, an exclamation for an advisory, a cross for a blocker. The
+// a tick when nothing is missing and an exclamation for an advisory. The
 // same words are given to assistive technology and as a tooltip.
 export const STEP_STATE = {
   ok: { glyph: '✓', say: 'Nothing missing' },
   gap: { glyph: '!', say: K.stepAdvisory },
-  block: { glyph: '✕', say: 'Needed before deployment' },
 };
 function stepStrip(game, gaps) {
   return `<div class="liftSteps" role="tablist">${TAB_IDS.map((id) => {
@@ -80,9 +77,8 @@ function stepNav(tab) {
 
 // ---- 1 ROUTE: threat tier, departure sheets, class ----
 function tierCards(p) {
-  const picked = p.tutorial.tierPicked || p.tutorial.done;
   return [1, 2, 3].map((tier) => {
-    const T = TIERS[tier], locked = tier > p.tierUnlocked, sel = picked && p.tier === tier;
+    const T = TIERS[tier], locked = tier > p.tierUnlocked, sel = p.tier === tier;
     // Each multiplier as plates: one per 0.1 over x1.0, out of six.
     const bar = (v) => segs(1 + Math.round((v - 1) * 10), 6, 'tierSeg');
     return `<button type="button" class="tierCard${sel ? ' sel' : ''}${locked ? ' locked' : ''}" data-act="tier" data-id="${tier}" aria-pressed="${sel}"${locked ? ' aria-disabled="true"' : ''}>
@@ -118,7 +114,7 @@ function routeTab(game) {
   const story = chapterMode(p) === 'mainline';
   const tierI = t('TIER {tier}', { tier: 'I' });
   const tiers = !story ? `<div class="tierCards">${tierCards(p)}</div><div class="empty">${t('Each tier opens after an extraction on the one before.')}</div>`
-    : !hubReady(p) ? `<button type="button" class="tierCard" data-act="tier" data-id="1">${tierI}</button>` : `<b>${tierI}</b>`;
+    : hubTutorialActive(p) && !p.tutorial.tierPicked ? `<button type="button" class="tierCard" data-act="tier" data-id="1">${tierI}</button>` : `<b>${tierI}</b>`;
   return col('THREAT TIER', `${tiers}
       ${p.packNotice ? `<div class="empty" style="color:var(--amber);margin-top:4px">${t(p.packNotice)}</div>` : ''}
       <h3 class="sub">${t('CLASS')}</h3>${classPicks(p)}`, 'narrow')
@@ -138,7 +134,7 @@ function liftShelf(game, sub) {
 }
 const carrySlot = (game, it, art, label) => `<div class="carrySlot">${it ? cell(game, it, { equipped: true, carry: true }) : `<div class="cell empty">${icon(art)}</div>`}<span class="slotName">${upper(label)}</span></div>`;
 function shop(p, rows) {
-  return `<h3 class="sub">${t('QUICK BUY')}</h3>${hubTutorialActive(p) ? `<p>${t('Purchases open after the training checklist.')}</p>` : ''}<div class="liftShop">${rows}</div>
+  return `<h3 class="sub">${t('QUICK BUY')}</h3>${hubTutorialActive(p) ? `<p>${t('Leave training at Relay to use the counter.')}</p>` : ''}<div class="liftShop">${rows}</div>
     <div class="empty">${t('Every purchase goes to the warehouse as an item, the same as at the COUNTER.')}</div>`;
 }
 function packSub(game) {
@@ -187,7 +183,7 @@ function missionsTab(game) {
     return col('Spindle Ward', `<h3>${t(beat.title)}</h3><p>${wardBrief(p)}</p>`);
   }
   const O = ensureOps(p);
-  const board = hubTutorialActive(p) ? `<div class="empty">${t("Command's contract board opens when the checklist is done.")}</div>` : operationsBoard(p);
+  const board = hubTutorialActive(p) ? `<div class="empty">${t('Leave training at Relay to take contracts.')}</div>` : operationsBoard(p);
   return col('OPERATIONS', board)
     + col('SECTOR INTEL', `${sectorList(p)}${O.lair ? '' : `<div class="empty" style="margin-top:6px">${t('Survey Old Town and collect three Power Cells to speed the Threefold Return. The inner seal still needs fittings or a spindle fix.')}</div>`}`, 'narrow');
 }
@@ -198,15 +194,15 @@ function modePick(p) {
   const card = (id, name, label, selected, locked) => `<button type="button" class="tierCard${selected ? ' sel' : ''}${locked ? ' locked' : ''}" data-act="mode" data-id="${id}" aria-pressed="${selected}" ${locked ? 'disabled' : ''}><b>${t(name)}</b><small>${label}</small></button>`;
   const progress = beat ? t('Beat {n}/{total} · {name}', { n: step, total: BEATS.length, name: t(beat.title) }) : t('Chapter 1 complete');
   const guide = story || !beat ? wardBrief(p) : t('Freely explore the district for equipment and experience. Your ward investigation waits here.');
-  return `<h3 class="sub">${t('MODE')}</h3><div class="tierCards modeCards" role="group" aria-label="${t('MODE')}">${card('mainline', 'MAINLINE', progress, story, !beat)}${card('explore', 'FREE EXPLORATION', chapterCanExplore(p) ? t('Everything live, no lessons') : t('Opens after the ward survey'), !story, !chapterCanExplore(p))}</div><div class="empty modeLines">${story ? `<b>${t('Spindle Ward')} · ${t('TIER {tier}', { tier: 'I' })}</b><br>` : ''}${guide}</div>`;
+  return `<h3 class="sub">${t('MODE')}</h3><div class="tierCards modeCards" role="group" aria-label="${t('MODE')}">${card('mainline', 'MAINLINE', progress, story, !beat)}${card('explore', 'FREE EXPLORATION', t('Everything live, no lessons'), !story, false)}</div><div class="empty modeLines">${story ? `<b>${t('Spindle Ward')} · ${t('TIER {tier}', { tier: 'I' })}</b><br>` : ''}${guide}</div>`;
 }
 
 // ---- 4 SUMMARY: the manifest drawn as plates; a missing piece is drawn struck through ----
 function summaryTab(game) {
-  const p = game.profile, gaps = liftGaps(p), find = (id) => gaps.find((g) => g.id === id);
-  const { pack, paidMeds, drone } = raidLoadout(p), bag = departureBag(p), cap = medCapacity(p), ready = ISSUED_MEDS + paidMeds.length;
+  const p = hubTutorialActive(game.profile) ? departureProfile(game.profile) : game.profile, gaps = liftGaps(p), find = (id) => gaps.find((g) => g.id === id);
+  const { paidMeds, drone } = raidLoadout(p), bag = departureBag(p), cap = medCapacity(p), ready = ISSUED_MEDS + paidMeds.length;
   const it = cleanItinerary(p.itinerary), c = CLASSES[p.classId], O = ensureOps(p);
-  const tile = (id, title, art, value, miss, tab, sub = '') => `<button type="button" class="manTile${miss ? (miss.level === 'block' ? ' miss block' : ' advisory') : ''}" data-act="liftTab" data-id="${tab}" data-i="${sub}" data-tile="${id}"${miss ? ` data-miss="${miss.id}"` : ''} aria-label="${t(title)}${value ? `: ${value}` : ''}">
+  const tile = (id, title, art, value, miss, tab, sub = '') => `<button type="button" class="manTile${miss ? ' advisory' : ''}" data-act="liftTab" data-id="${tab}" data-i="${sub}" data-tile="${id}"${miss ? ` data-miss="${miss.id}"` : ''} aria-label="${t(title)}${value ? `: ${value}` : ''}">
       <span class="manHead">${upper(title)}</span><span class="manArt">${art}</span><span class="manVal">${value}</span></button>`;
   const story = chapterMode(p) === 'mainline';
   const tier = `<span class="tierBadge">${tierNumeral(story ? 1 : p.tier)}</span>`;
@@ -232,14 +228,12 @@ function summaryTab(game) {
   ].join('');
   // The gaps again, as their pictures alone, so the eye finds them first.
   const art = { tier, pack: icon('pack'), meds: icon('medkit'), waist: icon('slot_waist'), drone: icon('drone_case') };
-  const strip = gaps.length ? gaps.map((g) => `<button type="button" class="gapMark ${g.level}" data-act="liftTab" data-id="${g.tab}" data-i="${g.sub || ''}" data-gap="${g.id}" aria-label="${t(g.level === 'block' ? 'Needed before deployment' : g.id === 'waist' ? 'No belt equipped' : 'Worn equipment')}">${g.level === 'advisory' ? t(g.slot ? 'Worn equipment' : 'No belt equipped') : ''}${g.slot ? icon('slot_' + g.slot) : art[g.id]}</button>`).join('')
+  const strip = gaps.length ? gaps.map((g) => `<button type="button" class="gapMark ${g.level}" data-act="liftTab" data-id="${g.tab}" data-i="${g.sub || ''}" data-gap="${g.id}" aria-label="${t(g.id === 'waist' ? 'No belt equipped' : 'Worn equipment')}">${t(g.slot ? 'Worn equipment' : 'No belt equipped')}${g.slot ? icon('slot_' + g.slot) : art[g.id]}</button>`).join('')
     : `<span class="gapMark ok" aria-label="${t('Nothing missing')}">✓</span>`;
-  const go = hubReady(p);
   return `<div class="stCol liftSummary"><h3>${t('DEPLOYMENT')} · ${story ? t('Spindle Ward') : itineraryLabel(p)}</h3><div class="box">
       ${modePick(p)}
       <div class="gapStrip">${strip}</div>
       <div class="manifest">${tiles}</div>
-      <div class="acts"><button class="primary deploy${go ? ' pulse' : ''}" data-act="deploy" ${go ? '' : 'disabled'}>${t('DEPLOY')}</button></div>
     </div></div>`;
 }
 
@@ -248,5 +242,8 @@ export function elevatorBody(game) {
   if (!LIFT_TABS[game.liftTab]) game.liftTab = 'route';
   const tab = game.liftTab, gaps = liftGaps(game.profile);
   const body = tab === 'route' ? routeTab(game) : tab === 'loadout' ? loadoutTab(game) : tab === 'missions' ? missionsTab(game) : summaryTab(game);
-  return `${stepStrip(game, gaps)}${body}${stepNav(tab)}`;
+  const p = game.profile, story = chapterMode(p) === 'mainline';
+  const launch = `<div class="liftLaunch"><b>${t(story ? 'MAINLINE' : 'FREE EXPLORATION')} · ${story ? t('Spindle Ward') : itineraryLabel(p)}</b><button type="button" class="primary" data-act="deploy">${t('DEPLOY')}</button></div>`;
+  const restores = hubTutorialActive(p) && p.tutorial.workshopEntry ? `<small>${t('Deploy now to leave training with the kit and funds you brought in.')}</small>` : '';
+  return `${launch}${restores}${stepStrip(game, gaps)}${body}${stepNav(tab)}`;
 }
