@@ -96,7 +96,7 @@ const game = {
   liveScores: new LiveScores(), state: 'boot', profile: null, renderer: null, scene: null, hud: null, input: null, audio, prologueSound: new PrologueSound(audio),
   raid: null, idle: null, city: null, annex: null, prologueWorld: null, minimap: null, paused: false, cutscene: null, cutsceneView: null, modeActs: [], acc: 0, overT: 0, last: 0, fps: 0, hitStop: new HitStop(),
 
-  save() { try { saveProfile(localStorage, this.profile); } catch (e) { console.warn('Profile save failed', e); } },
+  save() { try { saveProfile(localStorage, this.profile); return true; } catch (e) { console.warn('Profile save failed', e); return false; } },
 
   // ---- graphics settings: presets plus individual controls, kept across sessions ----
   PRESETS: {

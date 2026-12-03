@@ -572,9 +572,10 @@ function stationBody(game, id) {
         ${statLine('Matron kills', p.stats.bossKills)}${statLine('Best haul', p.stats.bestValue)}
         ${d && d.mode !== 'tutorial' ? statLine('Last raid', t('{outcome} at {time}', { outcome: t(d.outcome), time: fmtClock(d.clock) })) : ''}
         <div class="acts">${canStartHubTraining(p) ? `<button data-act="startTraining">${t('Start training checklist')}</button>` : ''}<button data-act="settings">${t('SETTINGS')}</button><button class="danger" data-act="reset">${t('RESET PROFILE')}</button></div>`, 'narrow');
-      if (!guided) return col('OPERATIONS', operationsBoard(p)) + col('SECTOR INTEL', sectorList(p), 'narrow') + record;
+      const services = !guided || p.tutorial.workshopEntry ? col('OPERATIONS', operationsBoard(p)) + col('SECTOR INTEL', sectorList(p), 'narrow') : '';
+      if (!guided) return services + record;
       const list = checklist.map((s) => `<div class="check${s.done ? ' done' : s === next ? ' next' : ''}">${s.done ? '◆' : s === next ? '▶' : '◇'} ${t(s.label)}</div>`).join('');
-      return col('FIRST VISIT', `<p>${p.tutorial.workshopEntry ? t('Leave or deploy to restore your original kit and funds. Finish the checklist to keep fitted training gear.') : t('Training credit ends when you leave training or deploy.')}</p>${list}<div class="acts"><button data-act="endTraining">${t('Leave training checklist')}</button></div>`) + record;
+      return col('FIRST VISIT', `<p>${p.tutorial.workshopEntry ? t('Leave or deploy to restore your original kit and funds. Finishing keeps fitted training gear and returns the funds you brought in. Training sales expire. If you finish, sales of your own items are kept.') : t('Training credit ends when you leave training or deploy.')}</p>${list}<div class="acts"><button data-act="endTraining">${t('Leave training checklist')}</button></div>`) + services + record;
     }
   }
 }
@@ -626,6 +627,7 @@ export function showStation(game, id, note = '') {
     offer.onclose = () => { if (!offer.open) cancelUiMotion(offer); };
   }
   const act = (name, uid, id2, i, from) => {
+    const snapshotLesson = !p.tutorial.done && (p.tutorial.workshopEntry || name === 'startTraining');
     let res = null;
     switch (name) {
       case 'select':
@@ -726,11 +728,15 @@ export function showStation(game, id, note = '') {
     }
     document.getElementById('tooltip').classList.add('hidden');
     if (res.ok) syncHubTutorial(p);
-    game.save();
+    const saved = game.save();
+    const receipt = snapshotLesson && p.tutorial.done && (saved
+      ? message('Training finished. Cash {cash} · Samples {samples}', { cash: p.cash, samples: p.samples })
+      : message('Training finished, but the profile could not be saved.'));
     const scroll = (id === 'quartermaster' || id === 'elevator') && screen().querySelector?.('.stationBox')?.scrollTop;
     const trimmed = res.trimmed && t('Waist capacity changed. Excess doses stay in stock. {order}', { order: loadoutSummary(p).meds });
-    showStation(game, id, !res.ok ? res.reason || res.why : trimmed || (name === 'acceptOffer' ? { source: 'Sold for {cash} Cash.', values: res } : ''));
-    if (scroll && !trimmed && res.ok) screen().querySelector('.stationBox').scrollTop = scroll;
+    showStation(game, id, !res.ok ? res.reason || res.why : receipt || trimmed || (name === 'acceptOffer' ? { source: 'Sold for {cash} Cash.', values: res } : ''));
+    if (receipt && find('.stationBox')) find('.stationBox').scrollTop = 0;
+    else if (scroll && !trimmed && res.ok) screen().querySelector('.stationBox').scrollTop = scroll;
     if (name === 'mode') focusFirst('[data-act="deploy"]');
     else if (S.lists) focus('[data-act="page"]:enabled, [data-filter], [data-act="leave"]');
   };

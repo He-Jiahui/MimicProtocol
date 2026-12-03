@@ -67,9 +67,13 @@ export function droneWares(p) {
   return Object.entries(DRONES).map(([id, D]) => wareRow('drone_' + id, t(D.name), `${t('Bay {w}x{h} · returns up to {credits} Credits', { w: D.w, h: D.h, credits: D.credits })} · ${t('{count} owned', { count: ownedCount(p, 'drone', id) })}`,
     `<button class="small" data-act="buydrone" data-id="${id}" ${!guided && p.cash >= D.cash ? '' : 'disabled'}>${t('BUY')} ${D.cash}¤</button>`)).join('');
 }
+export function trainingCounterNotice(p) {
+  if (!hubTutorialActive(p)) return '';
+  if (!p.tutorial.workshopEntry) return `<p>${t('Leave training at Relay to use the counter.')}</p>`;
+  return `<p>${t('Leave training to restore your original kit and shop with your own Cash.')}</p><button data-act="endTraining">${t('Leave training checklist')}</button>`;
+}
 export function counterWares(p) {
-  const guided = hubTutorialActive(p);
-  return `${guided ? `<p>${t('Leave training at Relay to use the counter.')}</p>` : ''}
+  return `${trainingCounterNotice(p)}
     <div class="empty">${t('Every purchase goes to the stash as an item. Fit packs and drones at the Armory.')}</div>
     <h3 class="sub">${t('Field pack')}</h3>${packWares(p)}
     <h3 class="sub">${t('Medical stock')}</h3><p>${t('Two Standards are issued each raid. Bought doses stay here until deployed. All deployed kits expire at raid end, even on extraction; no resale, refund or drone recovery.')}</p>${medWares(p)}

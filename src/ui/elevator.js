@@ -19,7 +19,7 @@ import { ensureOps, heldCount, OPS } from '../sim/contracts.js';
 import { classLevel } from '../sim/progress.js';
 import { t, upper, itemName } from '../i18n/index.js';
 import { K } from './pending-keys.js';
-import { departureBag, loadoutSummary, itineraryLabel, packWares, medWares, droneWares, medOrderRows } from './loadout.js';
+import { departureBag, loadoutSummary, itineraryLabel, packWares, medWares, droneWares, medOrderRows, trainingCounterNotice } from './loadout.js';
 import { departureBagHtml } from './bag.js';
 import { districtSvg, mapLegend } from './district-map.js';
 import { cell, detail, operationsBoard, sectorList, stashView, STASH_PAGE, levelText, wearNote } from './hub.js';
@@ -134,7 +134,7 @@ function liftShelf(game, sub) {
 }
 const carrySlot = (game, it, art, label) => `<div class="carrySlot">${it ? cell(game, it, { equipped: true, carry: true }) : `<div class="cell empty">${icon(art)}</div>`}<span class="slotName">${upper(label)}</span></div>`;
 function shop(p, rows) {
-  return `<h3 class="sub">${t('QUICK BUY')}</h3>${hubTutorialActive(p) ? `<p>${t('Leave training at Relay to use the counter.')}</p>` : ''}<div class="liftShop">${rows}</div>
+  return `<h3 class="sub">${t('QUICK BUY')}</h3>${trainingCounterNotice(p)}<div class="liftShop">${rows}</div>
     <div class="empty">${t('Every purchase goes to the warehouse as an item, the same as at the COUNTER.')}</div>`;
 }
 function packSub(game) {
@@ -183,7 +183,7 @@ function missionsTab(game) {
     return col('Spindle Ward', `<h3>${t(beat.title)}</h3><p>${wardBrief(p)}</p>`);
   }
   const O = ensureOps(p);
-  const board = hubTutorialActive(p) ? `<div class="empty">${t('Leave training at Relay to take contracts.')}</div>` : operationsBoard(p);
+  const board = hubTutorialActive(p) && !p.tutorial.workshopEntry ? `<div class="empty">${t('Leave training at Relay to take contracts.')}</div>` : operationsBoard(p);
   return col('OPERATIONS', board)
     + col('SECTOR INTEL', `${sectorList(p)}${O.lair ? '' : `<div class="empty" style="margin-top:6px">${t('Survey Old Town and collect three Power Cells to speed the Threefold Return. The inner seal still needs fittings or a spindle fix.')}</div>`}`, 'narrow');
 }

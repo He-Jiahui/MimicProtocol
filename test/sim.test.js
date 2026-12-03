@@ -446,6 +446,7 @@ test('profile: optional hub checklist retains its practice costs; tiers and cost
   assert.equal(P.syncHubTutorial(p), true);
   assert.equal(p.tutorial.done, true);
   assert.deepEqual([p.cash, p.samples, p.cores], [228, 2, 0], 'the personal drone sale is banked; training case proceeds expire');
+  assert.equal(p.equipped.weapon.enh, 8, 'all eight free enhancements remain on the fitted weapon after finishing');
   assert.equal(P.hubChecklistComplete(p), true);
   p.cash = p.samples = 0;
   assert.equal(P.enhanceItem(p, carapace.uid).ok, false, 'normal costs apply after the tutorial');
