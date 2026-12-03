@@ -39,3 +39,5 @@ Later evidence inspected in X-REV-SKILLS-1 (same checkout and REPORT naming conv
 | CONTENT-FIX / VFX-SHEETS | Three CONTENT-FIX localization assertions and the inherited `VFX catalogue` assertion at SHEETS failed in their recorded full runs. Route to X-I18N. | **FAIL**, despite the narrower mechanical passes. |
 
 For a case where both the passing subtest and failing integration are on the *same* revision, see [the compatibility renderer receipt](../domains/evaluation-gates/operations/review-evidence/cases/witness-scope.md).
+
+**X-ESC-SKILLS-1** · `mimic-esc-skills-t486u-20261202` · start `756d4bc1abaf0d6420b77e0ad8486657ed050eda`. Adds the [content-experience](../domains/content-experience/SKILL.md) domain and no game code. Its DarkSignal "before" rows describe that start revision; X-QUEST-FLOW-1 and X-UI-PROMPT-1 were live in parallel, so recheck those rows after integration.

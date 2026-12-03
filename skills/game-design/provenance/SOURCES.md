@@ -67,3 +67,5 @@ Ported from DarkSignal project commit `630d72df1689e6206b0921ae044f68fd62b12b4f`
 **Project brief:** `_handoff/_skills/juicy-motion/SKILL.md` (John t436u, 2026-12-02 PST), SHA-256 `88336d46cb25c0bd425edb748c0f8458f6b355e0486a6e05b55efd1bec8f0201`. It owns the two phase templates; it is not a retrieved third-party skill. t439u sets the UI timings; t442u–t451u set the diagnosis, review and library method. Original X-DESIGN-SKILLS-1 studies use baseline `2e0068373f29a48ac6af8a05b38de5370fe49c71`; proposals need rechecking on a later implementation tip.
 
 For first-party source revisions, report digests, conflicts and package-specific readings see [package evidence](PACKAGES.md). The baseline’s rights decisions and notices above still apply.
+
+**Local reference study (X-ESC-SKILLS-1).** A local game file was studied for ideas only on 2026-12-02 (America/Los_Angeles). Nothing from it is vendored. Path, SHA-256, rights reading and the web techniques used are in [ESC-REFERENCE](ESC-REFERENCE.md).

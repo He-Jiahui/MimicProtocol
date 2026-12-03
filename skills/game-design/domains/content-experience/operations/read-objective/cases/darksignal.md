@@ -1,0 +1,26 @@
+# Answer what, where and how many: DarkSignal cases
+
+[Procedure](../SKILL.md) · [checks](../../../rules/checks.md) · [rights and evidence](../../../../../provenance/ESC-REFERENCE.md)
+
+## A. Chapter 1 opens with lore, then the order
+
+**Before (D-E1 arithmetic; D-E2 partial).** Starting beat 1 queues four briefing lines before `order()`. With the Relay hold formula they take 9.0 + 9.2 + 11.3 + 6.5 = **35.9 s**. In the run, the second line was still on screen after arrival at the post. The card (`Read the ward · 0/3`) and route are up at once.
+**After (E0).** First call: the existing order string ("Read the three street records. Command needs to know where to leave instruments."). The same four lines stay verbatim, re-timed to play between posts and available in Pause radio history. No line is deleted; the chapter text is unchanged.
+**Checks:** order displayed ≤ 5 s after control; a line invalidated by progress remains readable in history; killing or leaving during the briefing never blocks.
+**Losing control:** deleting lore to hit 5 s. The check is order, not omission.
+
+## B. World marks are already the best part (keep)
+
+**Today (D-E2).** Chevrons run along the walkable route, a bearing arrow shows 114 m, and the route chip names place and distance; at the post, a ring and beam mark the exact object. Keep all of it. The weak link is the last metre: after arrival the route chip says `here` while the verb is at the far-left edge. Fix by [offer-interaction](../../offer-interaction/cases/darksignal.md), not by a bigger card.
+
+## C. Free exploration has no line for its own goal
+
+**Before (D-E1).** In explore, `questPanel` shows only the next live deadline, or hides. Field-contract progress (0/2 elites, 0/8 containers) is map-only. Extraction clearance has no persistent state on the HUD.
+**After (E0).** One edge line with the *closest way to clear the exit*: `Exit locked · containers 5/8`; after clearance `Exit clear · Gate 210 m`. It yields to a nearer deadline, and to an active [assist line](../../explain-failure/cases/darksignal.md), and returns. Uses the same slot and footprint.
+**Checks:** 36-configuration layout probe still passes; line text derives from `contracts` and `extractUnlocked`, not a copy; unfollowing a route does not hide it.
+
+## D. Offered, not owed
+
+**After (E0), compatible with X-QUEST-FLOW-1.** The mainline card carries an explicit state: `Offered`, `Following`, `Set aside`. Setting aside removes route and spoken reminders, keeps facts, and leaves one entry in Map. Following again resumes the same fact set.
+**Known conflict (D-E1).** Today T1 cannot be set aside on a new profile: `chooseChapterMode` in `src/sim/chapter-track.js` refuses free exploration until the first task is done, and `src/ui/elevator.js` disables the card with "Opens after the ward survey". X-QUEST-FLOW-1 owns removing that gate. This case depends on it.
+**Checks:** set aside at each of T1 to T9, play free for one raid, return: carrier, crate terms and evacuees unchanged; zero spoken orders while set aside.

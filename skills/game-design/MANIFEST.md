@@ -35,3 +35,25 @@ Retrieve a technique and a contrary case before tuning. File the comparison and 
 **UI choreography package cases.** X-REV-CHOREO-1 also filed game-tested shelves used during that review: [open/close a panel](domains/ui-choreography/operations/panel/cases/open-close.md), [HUD cluster mode edges](domains/ui-choreography/operations/hud-cluster/cases/mode-edges.md), [frequent feedback](domains/ui-choreography/operations/frequent-feedback/cases/frequency-and-importance.md), [focus ownership](domains/ui-choreography/operations/focus-ownership/cases/modal-or-pop.md), and [reward score](domains/ui-choreography/operations/reward/cases/chest-score.md). See the [review loop](pipeline/ui-review.md), [prior routes](pipeline/prior-routes.md), and [choreography provenance](provenance/ui-choreography.md).
 
 **UI layout package cases.** X-REV-LAYOUT-1 also filed game-tested field, browse, offer and read shelves: [field](domains/ui-layout/operations/field/README.md), [browse](domains/ui-layout/operations/browse/README.md), [offer](domains/ui-layout/operations/offer/README.md), [read](domains/ui-layout/operations/read/README.md). See [layout review](pipeline/layout-review.md), [layout practice](pipeline/layout-practice.md), and [layout provenance](provenance/layout.md).
+
+## Content experience (X-ESC-SKILLS-1)
+
+Use this shelf when the player cannot **notice** an option, **choose** with its price in view, or **recover** with a reason. Start at the [domain router](domains/content-experience/SKILL.md), then pass any borrowed idea through the [transfer gate](domains/content-experience/rules/transfer-gate.md). Earlier domains keep their measured contracts.
+
+| When the task says… | Load the decision owner |
+|---|---|
+| Teach a verb by effect, on every device, without a gate | [onboard-by-doing](domains/content-experience/operations/onboard-by-doing/SKILL.md) |
+| Offer a use/E action at the object with its true cost and refusal | [offer-interaction](domains/content-experience/operations/offer-interaction/SKILL.md) |
+| Show verb, place and remaining count for an offered task | [read-objective](domains/content-experience/operations/read-objective/SKILL.md) |
+| Frame extraction, return or continuing with settlement numbers | [leave-with-stakes](domains/content-experience/operations/leave-with-stakes/SKILL.md) |
+| Sell or draft a change and land it on the affected control | [buy-and-specialise](domains/content-experience/operations/buy-and-specialise/SKILL.md) |
+| Write a bestiary, item or boss line a player can act on | [teach-counterplay](domains/content-experience/operations/teach-counterplay/SKILL.md) |
+| Author or retire a contract, job or quest line | [run-contract-line](domains/content-experience/operations/run-contract-line/SKILL.md) |
+| Make a training range compare builds fairly | [rehearse-and-compare](domains/content-experience/operations/rehearse-and-compare/SKILL.md) |
+| Explain a death, a loss or a downed ally | [explain-failure](domains/content-experience/operations/explain-failure/SKILL.md) |
+| Decide whether a message lives in the world, near aim, at the edge or in a sheet | [clear-the-reticle](domains/content-experience/operations/clear-the-reticle/SKILL.md) |
+| Start a boss or siege with consent and a release | [call-the-peak](domains/content-experience/operations/call-the-peak/SKILL.md) |
+| Judge a lock, hack or timing test before building it | [stage-a-skill-check](domains/content-experience/operations/stage-a-skill-check/SKILL.md) |
+| Find text with no live rule, or rules with no text | [audit-promises](domains/content-experience/operations/audit-promises/SKILL.md) |
+
+Evidence, rights and the ideas-only restriction: [ESC-REFERENCE](provenance/ESC-REFERENCE.md). Independent review and open findings: [X-ESC-SKILLS-1](practice/x-esc-skills-1/REVIEW.md).
