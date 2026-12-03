@@ -1,0 +1,301 @@
+{
+ "census": {
+  "scores": 94,
+  "player": 25,
+  "clips": 993,
+  "clipsPerChannel": {
+   "movement": 29,
+   "animation": 213,
+   "decal": 39,
+   "body": 220,
+   "hit": 94,
+   "glint": 45,
+   "shake": 94,
+   "trail": 53,
+   "dust": 94,
+   "orbit": 50,
+   "rumble": 33,
+   "tailTone": 29
+  },
+  "keysPerClip": {
+   "2": 875,
+   "3": 72,
+   "4": 41,
+   "5": 2,
+   "6": 3
+  },
+  "easing": {
+   "easeIn": 199,
+   "easeOut": 700,
+   "exp": 94
+  },
+  "optionalFields": {
+   "cue": 94,
+   "life": 183,
+   "tau": 94,
+   "shape": 52,
+   "moveRate": 53,
+   "scaleRate": 53,
+   "noise": 94,
+   "drift": 93,
+   "axis": 2
+  },
+  "cueChannels": {
+   "hit": 94
+  },
+  "shakeClipsPerScore": {
+   "1": 94
+  },
+  "releaseBodyClipsPerScore": {
+   "1": 66,
+   "2": 25,
+   "3": 2,
+   "4": 1
+  },
+  "movementClips": {
+   "player": 29,
+   "hostile": 0
+  },
+  "glintWithoutLife": [
+   "brute.wall",
+   "mote.beam",
+   "lobber.landing",
+   "hollow.burst",
+   "coilwick.arc",
+   "elite.death",
+   "elite.plate",
+   "lurker.ambush",
+   "lurker.rifle"
+  ],
+  "dustLife": {
+   "A": [
+    6,
+    23
+   ],
+   "B": [
+    3,
+    15
+   ]
+  },
+  "trailLife": {
+   "A": [
+    3,
+    10
+   ],
+   "B": [
+    3,
+    10
+   ]
+  }
+ },
+ "validator": {
+  "overlapSameChannel": "rejected: barrage: overlapping clips on body",
+  "firstShakeMovedOneFrame": "rejected: barrage: recovery shake starts on release",
+  "firstShakePeak7": "rejected: barrage: recovery shake starts on release",
+  "secondShakePeak11": "accepted",
+  "secondShakeTau9": "accepted",
+  "addedBodyPacket": "accepted",
+  "removedBodyPacket": "accepted",
+  "cueOnBodyPacket": "rejected: barrage: cue must match its contact or recorded lead",
+  "dustShorterThanLife": "rejected: barrage: particle lifetime outside emitter",
+  "moveRateWithoutScaleRate": "rejected: barrage: trail expansion and travel",
+  "thirdElementInKeys": "accepted",
+  "unknownClipField": "accepted",
+  "unknownScoreField": "accepted",
+  "changedWind": "rejected: Score identity mismatch: wind",
+  "anticipationShakeOnPlayer12": "accepted"
+ },
+ "live": {
+  "samplerOnOverlap": {
+   "authored": 0.85,
+   "withLaterClip": 0.1
+  },
+  "cueInWindUp": {
+   "castFromFrame0": [
+    "windup-cue",
+    "ult"
+   ],
+   "castFromWindMinus1": [
+    "ult"
+   ]
+  },
+  "thirtyThirdCastDropsOldestCue": true,
+  "playerWindUp": [
+   {
+    "id": "seamThrust",
+    "authored": 5,
+    "live": 4,
+    "warnedByTimer": true
+   },
+   {
+    "id": "fuseTack",
+    "authored": 12,
+    "live": 4,
+    "warnedByTimer": false
+   },
+   {
+    "id": "slipStep",
+    "authored": 4,
+    "live": 4,
+    "warnedByTimer": false
+   },
+   {
+    "id": "patternDouble",
+    "authored": 23,
+    "live": 4,
+    "warnedByTimer": false
+   },
+   {
+    "id": "tracerIndex",
+    "authored": 4,
+    "live": 4,
+    "warnedByTimer": false
+   },
+   {
+    "id": "offsetBreak",
+    "authored": 17,
+    "live": 4,
+    "warnedByTimer": true
+   },
+   {
+    "id": "chainStep",
+    "authored": 6,
+    "live": 4,
+    "warnedByTimer": false
+   },
+   {
+    "id": "datumStake",
+    "authored": 20,
+    "live": 4,
+    "warnedByTimer": false
+   },
+   {
+    "id": "burstRifle",
+    "authored": 3,
+    "live": 1,
+    "warnedByTimer": false
+   },
+   {
+    "id": "piercingLine",
+    "authored": 24,
+    "live": 4,
+    "warnedByTimer": false
+   },
+   {
+    "id": "tacticalRoll",
+    "authored": 5,
+    "live": 4,
+    "warnedByTimer": false
+   },
+   {
+    "id": "barrage",
+    "authored": 16,
+    "live": 4,
+    "warnedByTimer": false
+   },
+   {
+    "id": "threeStrike",
+    "authored": 4,
+    "live": 4,
+    "warnedByTimer": false
+   },
+   {
+    "id": "threeStrike.finisher",
+    "authored": 10,
+    "live": 4,
+    "warnedByTimer": false
+   },
+   {
+    "id": "latchcut",
+    "authored": 8,
+    "live": 4,
+    "warnedByTimer": true
+   },
+   {
+    "id": "lunge",
+    "authored": 3,
+    "live": 3,
+    "warnedByTimer": false
+   },
+   {
+    "id": "shearwake",
+    "authored": 19,
+    "live": 4,
+    "warnedByTimer": false
+   },
+   {
+    "id": "markerGrenade",
+    "authored": 8,
+    "live": 4,
+    "warnedByTimer": false
+   },
+   {
+    "id": "deploySentry",
+    "authored": 11,
+    "live": 4,
+    "warnedByTimer": false
+   },
+   {
+    "id": "tacticalHop",
+    "authored": 7,
+    "live": 4,
+    "warnedByTimer": false
+   },
+   {
+    "id": "switchyardFlight",
+    "authored": 21,
+    "live": 4,
+    "warnedByTimer": false
+   },
+   {
+    "id": "toxicSpit",
+    "authored": 5,
+    "live": 4,
+    "warnedByTimer": false
+   },
+   {
+    "id": "witherCloud",
+    "authored": 14,
+    "live": 4,
+    "warnedByTimer": true
+   },
+   {
+    "id": "acidSlide",
+    "authored": 5,
+    "live": 4,
+    "warnedByTimer": false
+   },
+   {
+    "id": "plagueBurst",
+    "authored": 18,
+    "live": 4,
+    "warnedByTimer": false
+   }
+  ],
+  "expSegmentBeforeAndAtNextKey": [
+   2.1815084954582646,
+   2
+  ],
+  "playerWindUpShortened": 21,
+  "playerWindUpShortenedWithoutTimer": [
+   "fuseTack",
+   "patternDouble",
+   "chainStep",
+   "datumStake",
+   "burstRifle",
+   "piercingLine",
+   "tacticalRoll",
+   "barrage",
+   "threeStrike.finisher",
+   "shearwake",
+   "markerGrenade",
+   "deploySentry",
+   "tacticalHop",
+   "switchyardFlight",
+   "toxicSpit",
+   "acidSlide",
+   "plagueBurst"
+  ],
+  "windUpCueThroughReadEdit": "rejected: barrage: cue must match its contact or recorded lead"
+ }
+}

@@ -100,3 +100,7 @@ Ten additional case files and a frozen measurement receipt extend the operations
 | [Spatial attention](domains/ui-layout/theory/attention.md) → [contract](domains/ui-layout/rules/contract.md) | Layout sheet → [the return plate](domains/ui-layout/operations/layout-sheet/cases/ward-return.md); HUD layout → [roof and breach verbs](domains/ui-layout/operations/hud-layout/cases/spindle-field.md) |
 | [Attention and agency](domains/ui-choreography/theory/attention-and-agency.md) → [budgets](domains/ui-choreography/rules/budgets.md) | Mode shell → [ordinary return vs assessed fine](domains/ui-choreography/operations/mode-shell/cases/checkpoint-receipt.md) |
 | [Evidence grades](domains/evaluation-gates/theory/evidence.md) → [checks](domains/evaluation-gates/rules/checks.md) | Review evidence → [short-wallet death breaks a passing mock](domains/evaluation-gates/operations/review-evidence/cases/ward-settlement.md); measure/project → [frozen bands](practice/x-deep-overhaul-1/contract.md) and [four projections with independent challenges](practice/x-deep-overhaul-1/REVIEW.md) |
+
+## Skill timeline editor (X-TIMELINE-EDITOR-1)
+
+Counted separately from the totals above. One case file with five cases: Score impact → [live wind-up length, a rule that protects a cue, a second shake, an accepted typing error, two owners of spawn](domains/vfx-rhythm/operations/score-impact/cases/editor-authoring.md) [5]. [Probe and receipt](practice/x-timeline-editor-1/README.md).
