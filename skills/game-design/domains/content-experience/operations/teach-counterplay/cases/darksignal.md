@@ -12,8 +12,8 @@
 ## B. Chapter encounters teach nothing to the book
 
 **Before (D-E1, rechecked).** `watchEncounters` arms only for `raid`, and for first-time `tutorial` and `prologue`. `chapter` is not in the list, so the first real enemies and the unfinished Matron never file. The test file does not list chapter as an intended exclusion.
-**After (E0).** Add `chapter` when not a replay. Filing is knowledge, not numeric reward, so the chapter's "pays no numeric reward" rule stands. Confirm with the chapter owner before changing; if exclusion was intended, record why.
-**Checks:** meet → file once → survives reload; re-entering a closed beat files nothing new; `test/chapter-flow.test.js` reward isolation stays green.
+**After: undecided. John's open question 1.** *If* John says that chapter encounters file, add `chapter` when not a replay; filing is knowledge, not numeric reward, so the chapter's "pays no numeric reward" rule stands. *If* he says they do not, change nothing here and record why. No default is adopted.
+**Checks, only if John says yes:** meet → file once → survives reload; re-entering a closed beat files nothing new; `test/chapter-flow.test.js` reward isolation stays green.
 
 ## C. What is this thing for?
 

@@ -57,3 +57,19 @@ Use this shelf when the player cannot **notice** an option, **choose** with its 
 | Find text with no live rule, or rules with no text | [audit-promises](domains/content-experience/operations/audit-promises/SKILL.md) |
 
 Evidence, rights and the ideas-only restriction: [ESC-REFERENCE](provenance/ESC-REFERENCE.md). Independent review and open findings: [X-ESC-SKILLS-1](practice/x-esc-skills-1/REVIEW.md).
+
+## Presentation ladder and routine feel (X-ESC-SKILLS-2)
+
+Use these when the fight itself is hard to read. The first is about *how strong* a moment may be, the second about *what a body decided*. Both change display only; a number or AI change goes to John as its own package.
+
+| When the task says… | Load the decision owner |
+|---|---|
+| Rank events that share a fight, budget the lens and holds, return to rest | [rank-and-release](domains/vfx-rhythm/operations/rank-and-release/SKILL.md) |
+| Make an attack show its tell, lock and opening | [telegraph-intent](domains/behavior-routine/operations/telegraph-intent/SKILL.md) |
+| Show first sight, lost sight and leaving play | [stage-contact](domains/behavior-routine/operations/stage-contact/SKILL.md) |
+| Show whose turn it is in a pack, and off-screen danger | [share-the-attack](domains/behavior-routine/operations/share-the-attack/SKILL.md) |
+| Show what a patient, soldier or follower is doing | [follow-and-support](domains/behavior-routine/operations/follow-and-support/SKILL.md) |
+| Answer a refused press, a ready skill or a cancelled attack | [state-edges](domains/feedback-juice/operations/cue-matrix/cases/state-edges.md) |
+| Decide whether a reference finding needs a new leaf | [theory-versus-reference](pipeline/operations/diagnose-and-file/cases/theory-versus-reference.md) |
+
+Evidence and sources: [presentation and routine](provenance/presentation-and-routine.md). Probe, receipts and review: [x-esc-skills-2](practice/x-esc-skills-2/REVIEW.md).

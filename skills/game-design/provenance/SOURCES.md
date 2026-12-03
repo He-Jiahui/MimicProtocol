@@ -69,3 +69,5 @@ Ported from DarkSignal project commit `630d72df1689e6206b0921ae044f68fd62b12b4f`
 For first-party source revisions, report digests, conflicts and package-specific readings see [package evidence](PACKAGES.md). The baseline’s rights decisions and notices above still apply.
 
 **Local reference study (X-ESC-SKILLS-1).** A local game file was studied for ideas only on 2026-12-02 (America/Los_Angeles). Nothing from it is vendored. Path, SHA-256, rights reading and the web techniques used are in [ESC-REFERENCE](ESC-REFERENCE.md).
+
+**Second reading of the same local reference (X-ESC-SKILLS-2).** Presentation and routine findings were traced statically; nothing was vendored. Rights as in [ESC-REFERENCE](ESC-REFERENCE.md); tags, sources and corrections in [presentation and routine](presentation-and-routine.md).

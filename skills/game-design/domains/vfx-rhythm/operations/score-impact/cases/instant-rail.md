@@ -1,5 +1,7 @@
 # Contact now, release on the unscaled clock
 
+> **Note added 2026-12-02 (X-ESC-SKILLS-2, D-E1).** At `756d4bc1`, `drawRaid`, the only caller of `RailContact`, is reached only from a test and a tool. This case remains a valid worked study, but it does not describe the live game at that revision. Recheck the caller before citing it as runtime behaviour.
+
 X-CONTENT-FIX-1, 2026-12-02. Owner: combat presentation. Retrieve [prior cases 3–4](worked.md) before using this one. The actual motion was captured in Chrome, with fixed **render steps**, not on measured 60/120 Hz displays.
 
 **Decision and diagnosis.** Should an instant rail shot borrow the timeline's anticipation, or enter at contact? At `2e006837`, seed 5, stationary Rifleman at (100,100), firing east: both empty and occupied lanes produced the same 0.22 s beam from x101 to x142 and one rail sound. Targets 1/2 before the cast had 1,000 HP each; the fixtures yielded 0/1/2 hits of 46 on the cast tick, cooldown 5 s, no contact hold. A cast is priority 1; confirmed contact owns one priority-2 world-picture hold, regardless of body count. Only the real bodies get hit marks. A rejected hit, copy or still-human-looking identity must not earn a tell.

@@ -13,4 +13,6 @@ Study trail: Studios, GameForge, gd-skills, agentic; Web Audio §AudioParam; pro
 
 To practice the full handoff, trace an [ordinary hit, map cover or blind wager](cases/field-traces.md), then try [rejecting the flat sheet and breaking the repair](cases/range-review.md). The first asks which consumer diverges. The second asks whether a different witness can reproduce the claimed change.
 
+When a reference game is the source, ask first which existing leaf owns each finding: [nine findings, two new leaves](cases/theory-versus-reference.md).
+
 Follow the [handoff rules](../../rules/review-handoff.md) when a frozen counterexample is ready for Review. See also the [receipt-binding challenge](../../../domains/evaluation-gates/operations/review-evidence/cases/05-break-an-approval.md).

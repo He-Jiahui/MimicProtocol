@@ -27,7 +27,7 @@
 
 ## E. Chapter return is already humane (keep)
 
-**Today (D-E1).** Pause → Return to stronghold keeps cargo and checkpointed beats. It is the model for "a way out that does not punish". The overhaul must not hide it behind beat completion. One unresolved fact to surface: opened ward containers stay opened in saved facts, so cargo lost to death does not respawn. Either say so before the first loss or bring the question to John. Do not change loot silently.
+**Today (D-E1).** Pause → Return to stronghold keeps cargo and checkpointed beats. It is the model for "a way out that does not punish". The overhaul must not hide it behind beat completion. One unresolved fact to surface: opened ward containers stay opened in saved facts, so cargo lost to death does not respawn. Whether that is intended is **John's open question 2**. Until he answers, change neither loot nor text.
 
 ## F. If a "continue" offer is ever added
 

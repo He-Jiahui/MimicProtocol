@@ -5,7 +5,7 @@
 ## A. Chapter 1 opens with lore, then the order
 
 **Before (D-E1 arithmetic; D-E2 partial).** Starting beat 1 queues four briefing lines before `order()`. With the Relay hold formula they take 9.0 + 9.2 + 11.3 + 6.5 = **35.9 s**. In the run, the second line was still on screen after arrival at the post. The card (`Read the ward · 0/3`) and route are up at once.
-**After (E0).** First call: the existing order string ("Read the three street records. Command needs to know where to leave instruments."). The same four lines stay verbatim, re-timed to play between posts and available in Pause radio history. No line is deleted; the chapter text is unchanged.
+**After (E0), conditional on John's open question 3** (may the lore lines play after the first order, with the same words?). Until he answers, change nothing. If yes: first call: the existing order string ("Read the three street records. Command needs to know where to leave instruments."). The same four lines stay verbatim, re-timed to play between posts and available in Pause radio history. No line is deleted; the chapter text is unchanged.
 **Checks:** order displayed ≤ 5 s after control; a line invalidated by progress remains readable in history; killing or leaving during the briefing never blocks.
 **Losing control:** deleting lore to hit 5 s. The check is order, not omission.
 
@@ -22,5 +22,5 @@
 ## D. Offered, not owed
 
 **After (E0), compatible with X-QUEST-FLOW-1.** The mainline card carries an explicit state: `Offered`, `Following`, `Set aside`. Setting aside removes route and spoken reminders, keeps facts, and leaves one entry in Map. Following again resumes the same fact set.
-**Known conflict (D-E1).** Today T1 cannot be set aside on a new profile: `chooseChapterMode` in `src/sim/chapter-track.js` refuses free exploration until the first task is done, and `src/ui/elevator.js` disables the card with "Opens after the ward survey". X-QUEST-FLOW-1 owns removing that gate. This case depends on it.
+**Gate, solved on a sibling branch.** At `756d4bc1` T1 could not be set aside on a new profile (`chooseChapterMode`, and the disabled card "Opens after the ward survey"). **X-QUEST-FLOW-1 (`ce7d60e4`) removed that gate** and the Lift gates. What stays open here is the visible `Offered / Following / Set aside` state.
 **Checks:** set aside at each of T1 to T9, play free for one raid, return: carrier, crate terms and evacuees unchanged; zero spoken orders while set aside.

@@ -56,3 +56,7 @@ Read 2026-12-02 PST through page extraction unless noted. Paraphrased only. Re-o
 Seen only in search snippets and therefore not used: CHI 2019 peripheral notifications, the Minenko thesis, IEEE CoG 2021 consequences paper, the Capcom manual and Marathon pocket coverage. No primary source was found for Deep Rock Galactic extraction, the Hades codex or downed-teammate outlines.
 
 Operation index: [content-experience](../domains/content-experience/SKILL.md). Review: [X-ESC-SKILLS-1](../practice/x-esc-skills-1/REVIEW.md).
+
+## Addendum, X-ESC-SKILLS-2
+
+X-QUEST-FLOW-1 (`ce7d60e4`), X-UI-PROMPT-1 (`1c2bdfc8`) and X-M1-FLASH-1 (`76f07f55`) have finished on their own branches. None is merged here. Case rows that they solve carry a dated note with the SHA. The reference's presentation and routine rows are **R-E1** only, because no run was made for them. See [presentation and routine](presentation-and-routine.md).

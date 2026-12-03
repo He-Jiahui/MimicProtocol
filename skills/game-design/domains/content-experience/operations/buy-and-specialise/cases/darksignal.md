@@ -24,8 +24,8 @@
 ## D. A wallet that empties itself
 
 **Before (D-E2 under a stubbed test dependency, reader's probe).** Selling the two checklist cases raised cash to 500 and then completion set cash and samples to 0. The warning is on one Relay panel.
-**After (E0).** Show the rule on the selling station and on the Lift advisory *before* the sale: `Training stock · balance resets when setup ends`. Whether it should reset at all is an open question for John and may be changed by X-QUEST-FLOW-1. Re-check on the merged tip.
-**Checks:** string present in both states; balance event has one labelled receipt.
+**After: undecided. John's open question 4** (should the hub checklist still reset Cash and samples at the end?). X-QUEST-FLOW-1 (`ce7d60e4`) describes its own training accounting and does not decide it. *If* John keeps the reset, state it before the sale on the selling station and the Lift. *If* he removes it, no text is needed. No default is adopted.
+**Checks, only if a reset stays:** string present in both states; balance event has one labelled receipt.
 
 ## E. Specialisation that steers, stated
 

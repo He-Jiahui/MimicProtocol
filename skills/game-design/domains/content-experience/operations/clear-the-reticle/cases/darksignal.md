@@ -6,7 +6,7 @@
 
 **Before (D-E2).** At the ward post, settled chrome avoids the aim box, the Relay plate sits at y=570, below it, and the world ring is excellent. The only operation text is 734 px from the reticle ([coordinates](../../offer-interaction/cases/darksignal.md)). The layout passed its own rule and failed the task.
 **Reading:** "0 px² in the middle third" was a rule for *settled chrome*. Applying it to a live operation prompt removed the one sentence that belongs near.
-**After (E0; geometry by X-UI-PROMPT-1).** Add the band table above to the layout review. The probe reports two numbers: settled intrusion (must be 0) and near-sentence count (must be ≤ 1, within its size limit).
+**Solved on a sibling branch:** X-UI-PROMPT-1 (`1c2bdfc8`) amended the layout contract and puts one operation at the hand. **What remains (E0):** Add the band table above to the layout review. The probe reports two numbers: settled intrusion (must be 0) and near-sentence count (must be ≤ 1, within its size limit).
 **Checks:** probe fixture with prompt + scan hint + refusal: still one sentence.
 
 ## B. Priority inside the near band

@@ -12,6 +12,8 @@
 
 ## B. Chapter 1 uses Scan but never names it
 
+**Partly solved on a sibling branch.** X-UI-PROMPT-1 (`1c2bdfc8`) puts local Scan prompts at Chapter 1 section 8 and at device targets, and labels them from the active device. Still open: the first-use memory (`taughtVerbs`) and the remaining eligible targets. Recheck on the integrated tip.
+
 **Before (D-E1).** Beats 3, 4 and 8 rely on Scan. The key line "Press C to scan" is sent only in `raid` mode, `scanHint` is skipped in chapter, and the mark hint is hidden. Someone who skipped the prologue has only the title footer, the `C` slot label and Pause → Guide.
 **After (E0).** At the first eligible scan target inside range, put one operation prompt at the reticle: `C · Scan the knot`. Use the active device's glyph. Remove it on first successful scan and store `taughtVerbs.scan`. It is an invitation: shooting, leaving or ignoring stays possible. A kill still does not count as a trace, as today, so the prompt must not imply that it does.
 **Checks:** skipped-prologue profile reaches beat 3 and sees the verb; second target shows no prompt; ignoring it for 60 s locks nothing.
@@ -28,5 +30,5 @@
 
 ## E. Hub checklist: teach at the station, not at the Lift
 
-**Before (D-E1).** Seven checklist steps stand between a new profile and Deploy (the live quest-flow package is relaxing this). **After (E0), written to survive either merge order:** each station teaches its own verb on first approach with a one-line offer, and the Lift lists unfinished errands as *advisories*. Deploy is never disabled by them. The same rule applies to the [exploration gate](../../read-objective/cases/darksignal.md).
+**Before (D-E1, `756d4bc1`).** Seven checklist steps stood between a new profile and Deploy. **Solved on a sibling branch:** X-QUEST-FLOW-1 (`ce7d60e4`) lets every Lift tab deploy and makes the workshop checklist voluntary. Whether finishing that checklist should still reset Cash and samples is **John's open question 4**. **After (E0), what remains:** each station teaches its own verb on first approach with a one-line offer, and the Lift lists unfinished errands as *advisories*. Deploy is never disabled by them. The same rule applies to the [exploration gate](../../read-objective/cases/darksignal.md).
 **Checks:** fresh profile can deploy with zero errands; doing an errand later still completes it once; an advisory disappears from state, not from a visit.

@@ -13,3 +13,5 @@ Studied 2026-12-02 PST. These are links and original transfer exercises; no arti
 The X-DESIGN-SKILLS-1 lookup of Carbon motion durations returned HTTP 403. X-UI-CHOREO-1 separately records the [Carbon v10 reading and transfer limits](../domains/ui-choreography/sources.md); the project caps still come from John. No external article replaces John's project brief. For a future discovery, add the exact source version or access date, rights decision, specific example studied, local case and transfer limit in the same change as the case.
 
 **Content-experience lookups (X-ESC-SKILLS-1).** Prompt length, holds, path guidance, at-risk value, choice load, range rhythm, pacing and eccentric cues are listed with rights and limits in [ESC-REFERENCE](ESC-REFERENCE.md#external-techniques).
+
+**Presentation and routine lookups (X-ESC-SKILLS-2).** Effect hierarchy, hold and shake models, feedback studies, melee turn-taking, attack capacity, and reaction time are listed with rights and limits in [presentation and routine](presentation-and-routine.md).

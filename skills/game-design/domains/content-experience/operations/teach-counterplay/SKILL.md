@@ -17,4 +17,6 @@ description: "Give each threat or item a tell, an answer and an opening, availab
 6. For items: *what it changes · when you would want it · what uses it up*. Separate "sell" from "mission piece" when one name does both.
 7. Check completeness: no permanently unreachable entry, no entry for a retired rule.
 
+This leaf owns the *sentence*. If the body itself does not show the tell, the lock or the opening, use [telegraph-intent](../../../behavior-routine/operations/telegraph-intent/SKILL.md).
+
 **Checks:** CX-11, CX-19. Then give the text to a reader who has not fought it and ask for the first move (**E3 only if a person does it**).
