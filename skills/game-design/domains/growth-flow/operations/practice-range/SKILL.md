@@ -20,3 +20,5 @@ Ported from the locally authored t325u brief; reading links point to the origina
 Freeze the range config, use live combat, then track two ledgers: session loadout and external profile writes. Include retry and leave/reload in the same evidence packet.
 
 Study trail: t325u practice-range; src/sim/practice.js and test/practice.test.js; agentic invariants and first-divergence methods. See [source decisions](../../../../provenance/SOURCES.md).
+
+When the complaint is “the range boss does nothing,” start with [Counterfire, live casts and teardown](cases/boss-skills.md). Identify a concrete `ENCOUNTERS` body, enter through the range selection, and step time with no skill calls. Count the warning, its resolved release, and the time at which the warning or wind-up clears. Compare a quiet dummy and an active ordinary hunter. Reserve phase damage, mixed targets and refresh for separate probes; a valid first cast cannot attest to those paths.

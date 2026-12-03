@@ -1724,7 +1724,7 @@ export class Scene {
       case 'sac': {
         // Brood sac: a low swollen bladder on the paving, veined and slowly pulsing, held by threads.
         const pulse = 1 + Math.sin(t * (e.silk === 'egg' ? 3 + 18 / (1 + e.hatch) : 2.6) + e.id) * 0.08;
-        if (e.silk === 'hanger') this.wseg(e.x, 0.6, e.z, e.x, (this.raidRef.bossArena?.railY || 8) - this.by, e.z, 0.06, P, [0.82, 0.76, 0.65], 0.7, FAB, CYL);
+        if (e.silk === 'hanger') this.wseg(e.x, 0.6, e.z, e.x, (e.encounter?.arena.railY ?? this.raidRef.bossArena?.railY ?? 8) - this.by, e.z, 0.06, P, [0.82, 0.76, 0.65], 0.7, FAB, CYL);
         this.begin(e.x, e.z, e.id);
         if (e.silk === 'egg') for (const side of [-1, 1]) this.blob(side * 0.48, 1.0, 0, 0.52, 1.25 * pulse, 0.52, O, [0.93, 0.72, 0.42], 1.1);
         this.blob(0, 0.45 * pulse, 0, 1.5 * pulse, 0.95 * pulse, 1.3 * pulse, O, col, 1.2 + hf, sd);
@@ -2379,6 +2379,7 @@ export class Scene {
     if (!raid.driving) this.drawPlayer(raid, t, input, storm);
     // Enemies in view get full models; the horde beyond it is skipped.
     const view = c.shoulder ? 110 : 62, view2 = view * view;
+    const bosses = raid.practice?.bosses || (raid.boss ? [raid.boss] : []);
     this.player = p;   // creatures that circle keep their heads on the operator
     for (const e of raid.enemies) {
       if (e.dead) continue;
@@ -2391,12 +2392,13 @@ export class Scene {
       // including zero after release; a recovery key must not re-arm that tell.
       this.drawEnemy(squat ? { ...e, scale:(e.scale||1)*(1-.10*squat) } : e, t);
       drawEnemyCast(this,e,t);
-      const lane=e.mode==='charge'?e.lane:raid.boss?.e===e && raid.boss.rush?.t>raid.boss.rush?.lead?raid.boss.rush.lane:null;
+      const rush = e.encounter?.e === e ? e.encounter.rush : null;
+      const lane = e.mode === 'charge' ? e.lane : rush?.t > rush?.lead ? rush.lane : null;
       if(lane) this.travelWake(e,lane.x,lane.z,[1,.40,.16]);
       if (e.broodLink && !e.broodLink.dead) this.wseg(e.x, 1.1, e.z, e.broodLink.x, 0.9, e.broodLink.z, 0.055, E, [0.95, 0.7, 0.32], 1.6, FAB, CYL);
     }
     this.by = 0;
-    drawEncounterCast(this,raid.boss,t);
+    for (const B of bosses) drawEncounterCast(this, B, t);
     // The freshly dead: they buckle, topple and sink.
     for (let i = this.ghosts.length - 1; i >= 0; i--) {
       const g = this.ghosts[i];
@@ -2653,7 +2655,7 @@ export class Scene {
       }
     }
     this.by = 0;
-    for (const w of raid.boss?.webs || []) {
+    for (const B of bosses) for (const w of B.webs || []) {
       if (!webVisible(w)) continue;
       onFloor(w.x, w.z);
       const col = w.seen > 0 ? [0.25, 0.92, 1] : [0.72, 0.8, 0.85], r = BROOD.webR;

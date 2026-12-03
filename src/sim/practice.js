@@ -1,8 +1,22 @@
 import { legal, offerable, ready, assemblePractice, linked, givePiece } from './accessory-draft.js';
 import { PIECES as ITEMS, ADVANCED } from './accessory-data.js';
 import { Raid } from './raid.js';
-import { CLASS_IDS, ENEMIES, ITEM_IDS } from './data.js';
+import { CLASS_IDS, ITEM_IDS } from './data.js';
 import { knownMonsters } from './bestiary.js';
+import { ENCOUNTERS } from './encounters.js';
+import { equipBoss, updateBoss } from './boss.js';
+
+// The open central bay between the Annex dividers; casts use its floor but never seal it.
+const firingBay = { x: 100, z: 100, hx: 18, hz: 37 };
+const encounterByBody = new Map(Object.values(ENCOUNTERS).filter(enc => enc.body).map(enc => [enc.body, enc]));
+
+// Give duplicate encounters separate nest centers while keeping every scripted landing
+// inside the open bay. Use the same six-metre spacing as the selected target roster.
+function bossSite(slot, count) {
+  const columns = Math.min(count, 4), rows = Math.ceil(count / 4);
+  const dx = (slot % 4 - (columns - 1) / 2) * 6, dz = (Math.floor(slot / 4) - (rows - 1) / 2) * 6;
+  return { x: firingBay.x + dx, z: firingBay.z + dz, hx: firingBay.hx - Math.abs(dx), hz: firingBay.hz - Math.abs(dz) };
+}
 
 export const RANGE_CAP = 8;
 // A second dodge follows the first, then the operator has time to settle and aim.
@@ -44,14 +58,16 @@ export class PracticeSession {
   }
   spawn(raid) {
     this.waveAt = raid.time; this.nextShot = FIRST_CUE; this.followUp = false;
-    this.targets = Array.from({ length: this.setup.count }, (_, i) => {
+    this.bosses = [];
+    const roster = Array.from({ length: this.setup.count }, (_, i) => this.setup.kinds[i % this.setup.kinds.length]);
+    const bossCount = roster.filter(kind => encounterByBody.has(kind)).length;
+    this.targets = roster.map((kind, i) => {
       const x = 89 + (i % 4) * 6, z = 82 + Math.floor(i / 4) * 6;
-      const kind = this.setup.kinds[i % this.setup.kinds.length];
-      // Arena bosses share a single scripted site in the field. On a mixed firing line
-      // their bodies use the existing target drill; ordinary monsters run their live AI.
-      const drill = kind === 'dummy' || ENEMIES[kind].boss;
-      const e = raid.spawnEnemy(kind, x, z, { state: drill ? 'static' : 'hunt', flat: true });
-      if (drill) e.homeX = x;
+      const encounter = encounterByBody.get(kind);
+      const state = encounter ? 'boss' : kind === 'dummy' ? 'static' : 'hunt';
+      const e = raid.spawnEnemy(kind, x, z, { state, flat: true });
+      if (encounter) this.bosses.push(equipBoss(raid, e, encounter, bossSite(this.bosses.length, bossCount), `rangeBoss:${e.id}`));
+      if (kind === 'dummy') e.homeX = x;
       e.practiceImmortal = !this.setup.mortal;
       if (kind === 'dummy') e.hp = e.maxHp = 80 * this.setup.level;
       return e;
@@ -60,6 +76,7 @@ export class PracticeSession {
   tick(raid, dt) {
     const age = raid.time - this.waveAt, alive = this.targets.filter(e => !e.dead);
     if (!alive.length && this.setup.refresh === 'auto') { this.spawn(raid); return; }
+    for (const B of this.bosses) updateBoss(raid, dt, B);
     const drills = alive.filter(e => e.homeX !== undefined);
     if (this.setup.moving) {
       for (const e of drills) raid.moveEnemy(e, Math.sign(e.homeX + 2 * Math.sin(age) - e.x), 0, 2, dt);

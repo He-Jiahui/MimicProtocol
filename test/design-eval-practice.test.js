@@ -19,12 +19,16 @@ function trace(raid) {
 
 const setup = { ...RANGE_DEFAULTS, count: 1, counter: true };
 
-test('both arena bosses use the pair drill; an ordinary known monster never gains scripted fire', () => {
-  for (const kind of ['matron', 'regent', 'walker']) {
+test('only a dummy fires the scripted pair; neither arena bosses nor ordinary enemies borrow it', () => {
+  for (const kind of ['dummy', 'matron', 'regent', 'walker']) {
     const raid = new PracticeSession([kind]).build(yard, { ...setup, kinds: [kind] });
     assert.equal(raid.practice.targets[0].kind, kind);
+    const warnings = [];
+    raid.onVfxWarning = id => { if (/^(matron|regent)\./.test(id)) warnings.push(id); };
     const t = trace(raid); t.until(8.25);
-    assert.deepEqual(t.cues, kind === 'walker' ? [] : [2, 4, 8], kind);
+    assert.deepEqual(t.cues, kind === 'dummy' ? [2, 4, 8] : [], kind);
+    if (kind === 'dummy' || kind === 'walker') assert.deepEqual(warnings, []);
+    else assert.ok(warnings.some(id => id.startsWith(kind + '.')), kind);
   }
 });
 

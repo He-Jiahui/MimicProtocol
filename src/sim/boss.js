@@ -43,17 +43,10 @@ export function startBoss(raid, encounterId = 'works', site = null) {
   for (const o of raid.enemies) if (!o.dead && !raid.humanLooking(o) && !arenaOutside(A, o.x, o.z, 15) && (A.y === undefined || Math.abs(raid.bodyY(o) - A.y) < 3)) {
     o.dead = true; if (raid.groups[o.group]) raid.groups[o.group].alive--;
   }
-  raid.groups.boss = { alive: 0 };
   const e = raid.spawnEnemy(encounter.body, A.x, A.z - az(A) * 0.5, { state: 'boss' });
-  e.invuln = true;
-  e.face = Math.PI / 2;
-  raid.boss = {
-    e, active: true, phase: 1, t: 0, intro: BOSS_INTRO, transT: 0, busy: 0, atkT: 2.0, atkN: 0, addT: 12, rainT: 7,
-    cysts: [], cystsAlive: 0, hatchT: 6, hatchIdx: 0, torn: false, poise: 0, poiseCd: 0, token: 0, lastBrood: false, rage: 1,
-    hint: encounter.opening, webs: [], eggs: [], loomT: 4, loomN: 0, enc: encounter, roof: !!encounter.roof,
-  };
-  raid.bossArena = { x: A.x, z: A.z, r: A.r, hx: A.hx, hz: A.hz, y: A.y, landings: A.landings || [], gate: A.gate || null, railY: A.railY || 8, sealed: false };
-  raid.boss.sacs = [];
+  const B = equipBoss(raid, e, encounter, A, 'boss');
+  raid.boss = B;
+  raid.bossArena = B.arena;
   if (raid.mode === 'chapter' && encounterId === 'works') {
     raid.boss.unfinished = true;
     e.hp = e.maxHp = Math.round(ENEMIES.matron.hp * 0.6);
@@ -66,12 +59,31 @@ export function startBoss(raid, encounterId = 'works', site = null) {
     raid.emit({ t: 'shake', amount: 0.5 });
     return;
   }
-  if (!raid.bossArena.landings.length) raid.bossArena.landings = Array.from({ length: 8 }, (_, k) => arenaSpot(A, k * Math.PI / 4, 0.66)).filter((q) => raid.world.circleFree(q.x, q.z, 1.2));
-  laySacs(raid, raid.boss, SACS);
   raid.banner('MATRON OF HOLLOWS', raid.boss.unfinished ? 'Unfinished' : 'Brood mother of the Reliquary Quarter', '#ff4d9a');
   raid.relay('Relay: Progenitor signature. You can still walk away until it nests.');
   soundAtRelease(raid,'matron.intro',e,e,'boss');
   raid.emit({ t: 'shake', amount: 0.5 });
+}
+
+// Equip an existing body. Site activation, arena commitment and the payout belong to
+// the field; the firing line can run this same combat state once per selected body.
+export function equipBoss(raid, e, encounter, site, group) {
+  const arena = { ...site, landings: site.landings || [], railY: site.railY || 8, sealed: false };
+  raid.groups[group] = { alive: 0 };
+  e.invuln = true;
+  e.face = Math.PI / 2;
+  const B = {
+    e, active: true, phase: 1, t: 0, intro: BOSS_INTRO, transT: 0, busy: 0, atkT: 2.0, atkN: 0, addT: 12, rainT: 7,
+    cysts: [], cystsAlive: 0, hatchT: 6, hatchIdx: 0, torn: false, poise: 0, poiseCd: 0, token: 0, lastBrood: false, rage: 1,
+    hint: encounter.opening, webs: [], eggs: [], loomT: 4, loomN: 0, enc: encounter, roof: !!encounter.roof,
+    arena, group, sacs: [],
+  };
+  e.encounter = B;
+  if (!B.roof) {
+    if (!arena.landings.length) arena.landings = Array.from({ length: 8 }, (_, k) => arenaSpot(arena, k * Math.PI / 4, 0.66)).filter(q => raid.world.circleFree(q.x, q.z, 1.2));
+    laySacs(raid, B, SACS);
+  }
+  return B;
 }
 
 // Brood sacs on the floor (doc 64, Package 3; doc 35): shot, one warns and bursts into a venom
@@ -79,15 +91,17 @@ export function startBoss(raid, encounterId = 'works', site = null) {
 // Four at the start, topped up to four for phase 3 (start).
 const SACS = 4, SAC_COL = [0.55, 1, 0.25];
 function laySacs(raid, B, n) {
-  const A = raid.bossArena;
+  const A = B.arena;
   B.sacs = B.sacs.filter((s) => !s.dead);
   for (let k = B.sacs.length; k < n; k++) {
     const q = arenaSpot(A, k * Math.PI / 2 + Math.PI / 4 + raid.rAi.range(-0.35, 0.35), raid.rAi.range(0.4, 0.62));
-    B.sacs.push(raid.spawnEnemy('sac', q.x, q.z, { state: 'static' }));
+    const sac = raid.spawnEnemy('sac', q.x, q.z, { state: 'static' });
+    sac.encounter = B; B.sacs.push(sac);
   }
 }
 export function sacBurst(raid, s, crushed = false) {
-  broodCast(raid, s.x, s.z, 2.6, crushed ? 0.05 : raid.warn(0.9), s.dmg, SAC_COL, { src: s, source: 'Sac burst', shake: 0.15, pool: BROOD.pool, venom: true });
+  const B = s.encounter || raid.boss;
+  broodCast(raid, B, s.x, s.z, 2.6, crushed ? 0.05 : raid.warn(0.9), s.dmg, SAC_COL, { src: s, source: 'Sac burst', shake: 0.15, pool: BROOD.pool, venom: true });
   raid.sfx(crushed ? 'blast' : 'fuse', s.x, s.z);
 }
 function crushSacs(raid, B, a) {
@@ -107,6 +121,7 @@ function crushSacs(raid, B, a) {
 
 function resetBoss(raid) {
   const B = raid.boss;
+  B.active = false;
   B.e.dead = true; // A return lift can park the Regent on the roof before this reset.
   for (const o of raid.enemies) if (o.group === 'boss' || o === B.e || o.kind === 'cyst' || o.kind === 'sac') o.dead = true;
   for (const poi of raid.world.pois) if (poi.type === 'boss' || poi.type === 'roost') raid.poi[poi.id].used = false;
@@ -115,7 +130,7 @@ function resetBoss(raid) {
   raid.banner('BOSS RESET', B.roof ? 'The Regent settles back onto its roost.' : 'The Matron returns to its lair.', '#aab');
 }
 
-function castToken(raid) { const B = raid.boss, tk = B.token; return () => raid.boss !== B || !B.active || B.token !== tk || B.e.dead; }
+function castToken(B) { const tk = B.token; return () => !B.active || B.token !== tk || B.e.dead; }
 
 export function slam(raid, B) {
   const e = B.e, p = raid.player;
@@ -125,7 +140,7 @@ export function slam(raid, B) {
   e.windupT = e.windupMax = wind; B.busy = wind + 0.5;
   raid.sfx('charge', e.x, e.z);
   // Brood Slam: heavy 120 degree cone, about 30% of max health. A sac under it bursts and staggers her.
-  broodCast(raid, e.x, e.z, 11, wind, e.dmg * 1.1 * B.rage, [1, 0.15, 0.1], { source: 'Slam', cast: 'ruptureFront', half: 1.05, angle: a, shake: 0.5, cancel: castToken(raid), after: () => crushSacs(raid, B, a) });
+  broodCast(raid, B, e.x, e.z, 11, wind, e.dmg * 1.1 * B.rage, [1, 0.15, 0.1], { source: 'Slam', cast: 'ruptureFront', half: 1.05, angle: a, shake: 0.5, cancel: castToken(B), after: () => crushSacs(raid, B, a) });
 }
 function swipe(raid, B) {
   const e = B.e, p = raid.player;
@@ -133,16 +148,16 @@ function swipe(raid, B) {
   e.face = a;
   const wind = raid.warn(0.7);
   e.windupT = e.windupMax = wind; B.busy = wind + 0.3;
-  broodCast(raid, e.x, e.z, 6.5, wind, e.dmg * 0.45 * B.rage, [1, 0.6, 0.15], { source: 'Swipe', cast: 'ruptureFront', half: 0.85, angle: a, shake: 0.2, cancel: castToken(raid) });
+  broodCast(raid, B, e.x, e.z, 6.5, wind, e.dmg * 0.45 * B.rage, [1, 0.6, 0.15], { source: 'Swipe', cast: 'ruptureFront', half: 0.85, angle: a, shake: 0.2, cancel: castToken(B) });
 }
 function sporeRain(raid, B, count, pools, venom = true, col = [0.6, 1, 0.2]) {
-  const p = raid.player, A = raid.bossArena;
+  const p = raid.player, A = B.arena;
   raid.sfx('spit', p.x, p.z);
   for (let i = 0; i < count; i++) {
     let x = p.x, z = p.z;
     if (i > 0) { const an = raid.rAi.range(0, 6.283), d = raid.rAi.range(4, 13); x += Math.cos(an) * d; z += Math.sin(an) * d; }
     const q = arenaClamp(A, { x, z }, 3); x = q.x; z = q.z;
-    broodCast(raid, x, z, 4, raid.warn(1.5) + i * 0.08, B.e.dmg * 0.6 * B.rage, col, { source: venom ? 'Spore rain' : 'Downdraft', cast: venom ? 'sporeFall' : 'downburst', shake: 0.1, pool: pools ? BROOD.pool : 0, venom });
+    broodCast(raid, B, x, z, 4, raid.warn(1.5) + i * 0.08, B.e.dmg * 0.6 * B.rage, col, { source: venom ? 'Spore rain' : 'Downdraft', cast: venom ? 'sporeFall' : 'downburst', shake: 0.1, pool: pools ? BROOD.pool : 0, venom });
   }
 }
 export function chainRoar(raid, B) {
@@ -156,7 +171,7 @@ export function chainRoar(raid, B) {
   // Three slams in a line, 0.9 s apart: dodge on the rhythm.
   for (let i = 0; i < 3; i++) {
     const d = 6 + i * 7.5;
-    broodCast(raid, e.x + Math.cos(a) * d, e.z + Math.sin(a) * d, 5.6, lead + i * 0.9, e.dmg * 0.9 * B.rage, [1, 0.15, 0.1], { source: 'Chain roar', cast: 'ruptureFront', shake: 0.4, cancel: castToken(raid) });
+    broodCast(raid, B, e.x + Math.cos(a) * d, e.z + Math.sin(a) * d, 5.6, lead + i * 0.9, e.dmg * 0.9 * B.rage, [1, 0.15, 0.1], { source: 'Chain roar', cast: 'ruptureFront', shake: 0.4, cancel: castToken(B) });
   }
 }
 // The swing (doc 45): a strand draws taut to the crane rail over a landing, she leaves the
@@ -164,7 +179,7 @@ export function chainRoar(raid, B) {
 // down is marked on the floor from the moment the strand loads, and so is every sac the
 // crossing shakes loose: one in the first phase, two in the frenzy.
 export function swing(raid, B) {
-  const e = B.e, p = raid.player, A = raid.bossArena;
+  const e = B.e, p = raid.player, A = B.arena;
   let L = null, best = Infinity;
   for (const q of A.landings) {
     if (dist(q.x, q.z, e.x, e.z) < SWING.MIN) continue;        // a real crossing, not a hop
@@ -172,7 +187,7 @@ export function swing(raid, B) {
     if (d < best) { best = d; L = q; }
   }
   if (!L) return false;
-  const lead = raid.warn(SWING.LEAD), total = lead + SWING.HANG, cancel = castToken(raid);
+  const lead = raid.warn(SWING.LEAD), total = lead + SWING.HANG, cancel = castToken(B);
   e.face = Math.atan2(L.z - e.z, L.x - e.x);
   e.windupT = e.windupMax = lead; B.busy = total + 0.7;         // she lands heavy: a beat to answer in
   B.swing = { x0: e.x, z0: e.z, x1: L.x, z1: L.z, lead, t: 0, token: B.token };
@@ -180,16 +195,16 @@ export function swing(raid, B) {
   e.strand = { x: (e.x + L.x) / 2, y: A.railY, z: (e.z + L.z) / 2 };
   raid.emit({ t: 'strand', x: e.x, z: e.z, x1: L.x, z1: L.z, ax: e.strand.x, ay: e.strand.y, az: e.strand.z, lead, hang: SWING.HANG });
   raid.sfx('charge', e.x, e.z);
-  broodCast(raid, L.x, L.z, SWING.REACH, total, e.dmg * 0.8 * B.rage, [1, 0.3, 0.55], { source: 'Swing landing', shake: 0.45, cancel });
+  broodCast(raid, B, L.x, L.z, SWING.REACH, total, e.dmg * 0.8 * B.rage, [1, 0.3, 0.55], { source: 'Swing landing', shake: 0.45, cancel });
   const n = B.phase === 3 ? 2 : 1, ux = L.x - e.x, uz = L.z - e.z, len = Math.hypot(ux, uz) || 1;
   for (let i = 0; i < n; i++) {
     const f = (i + 1) / (n + 1), side = (i % 2 ? -1 : 1) * raid.rAi.range(1.5, 3.5);
     const q = arenaClamp(A, { x: e.x + ux * f - uz / len * side, z: e.z + uz * f + ux / len * side }, 2);
     const sac = raid.spawnEnemy('sac', q.x, q.z, { state: 'static' });
-    sac.silk = 'hanger'; sac.noDrop = true; sac.token = B.token; sac.hp = sac.maxHp = 22;
+    sac.encounter = B; sac.silk = 'hanger'; sac.noDrop = true; sac.token = B.token; sac.hp = sac.maxHp = 22;
     sac.ay = raid.bodyY(sac) + SAC_HEIGHT;
     (B.swing.loads ||= []).push(sac);
-    broodCast(raid, q.x, q.z, SWING.SAC, total, e.dmg * 0.4 * B.rage, SAC_COL, { src: sac, source: 'Falling sac', shake: 0.1, pool: BROOD.pool, venom: true, cancel: () => cancel() || sac.dead, after: () => { sac.dead = true; } });
+    broodCast(raid, B, q.x, q.z, SWING.SAC, total, e.dmg * 0.4 * B.rage, SAC_COL, { src: sac, source: 'Falling sac', shake: 0.1, pool: BROOD.pool, venom: true, cancel: () => cancel() || sac.dead, after: () => { sac.dead = true; } });
   }
   return true;
 }
@@ -213,8 +228,8 @@ function swingTick(raid, B, dt) {
 
 const portalScore=B=>B.roof?'regent.portal':B.phase===3?'matron.lastBrood':'matron.portal';
 
-function summon(raid, kinds, around) {
-  const B = raid.boss, A = raid.bossArena;
+function summon(raid, B, kinds, around) {
+  const A = B.arena;
   // One mouth per wave. Its visible centre is also the only place it can release a body.
   const fy = A.y ?? raid.bodyY(around || B.e), w = raid.world;
   const start = raid.rAi.range(0, Math.PI * 2);
@@ -226,7 +241,7 @@ function summon(raid, kinds, around) {
     B.portal = { ...q, fy, face: Math.atan2(A.z - q.z, A.x - q.x), around, kinds, lead, beat,
       t: 0, next: 0, life: lead + (kinds.length - 1) * beat + .5 };
     const g=B.portal;
-    raid.onVfxWarning?.(portalScore(B),B.e,g,g,()=>raid.boss===B && B.active && B.portal===g && !g.around?.dead && g.next<g.kinds.length ? g.lead+g.next*g.beat-g.t : 0);
+    raid.onVfxWarning?.(portalScore(B),B.e,g,g,()=>B.active && !B.e.dead && B.portal===g && !g.around?.dead && g.next<g.kinds.length ? g.lead+g.next*g.beat-g.t : 0);
     return;
   }
 }
@@ -238,36 +253,39 @@ function tickPortal(raid, B, dt) {
   g.t += dt;
   while (g.next < g.kinds.length && g.t >= g.lead + g.next * g.beat) {
     const kind = g.kinds[g.next++];
-    if (raid.groups.boss.alive >= (B.roof ? 4 : 8) || raid.hostileCount() >= AUTO_CAP || !raid.world.circleFree(g.x, g.z, .9, g.fy)) continue;
-    const m = raid.spawnEnemy(kind, g.x, g.z, { state: 'revealing', group: 'boss' });
-    m.revealT = .5; m.xp = 3; m.credits = 2;
+    if (raid.groups[B.group].alive >= (B.roof ? 4 : 8) || raid.hostileCount() >= AUTO_CAP || !raid.world.circleFree(g.x, g.z, .9, g.fy)) continue;
+    const m = raid.spawnEnemy(kind, g.x, g.z, { state: 'revealing', group: B.group });
+    m.encounter = B; m.revealT = .5; m.xp = 3; m.credits = 2;
     if (raid.onPresentation && !g.presented) { raid.onPresentation(portalScore(B),B.e,g); g.presented=true; }
   }
   if (g.t >= g.life) B.portal = null;
 }
 
 function toPhase(raid, B, phase) {
-  const e = B.e, A = raid.bossArena, p = raid.player;
+  const e = B.e, A = B.arena, p = raid.player;
   raid.onPresentation?.(B.roof
     ? (phase === 2 ? 'regent.transition' : 'regent.gale')
     : (phase === 2 ? 'matron.transition' : 'matron.frenzy'), e);
   B.portal = null; B.phase = phase; B.transT = BOSS_TRANSITION; B.token++; B.busy = 0;
   e.invuln = true; e.windupT = 0; e.staggerT = 0;
   // Transition: adds despawn and all player cooldowns drop by 30%.
-  for (const o of raid.enemies) if (o.group === 'boss' && o.kind !== 'cyst') o.dead = true;
-  raid.groups.boss.alive = 0;
+  for (const o of raid.enemies) if (o.group === B.group && o.kind !== 'cyst') o.dead = true;
+  raid.groups[B.group].alive = 0;
   for (const k of ['m2', 's', 'r']) p.cd[k] *= 0.7;
   p.cd.r = Math.max(p.cd.r, (p.ultFloorUntil || 0) - raid.time);
   raid.emit({ t: 'explode', x: e.x, z: e.z, r: 8, col: COL, shake: 0.6 });
   raid.sfx('boss');
   if (B.roof) {
-    A.sealed = true;
-    if (phase === 2) { raid.banner('PHASE 2: UPDRAFT', 'The deck is sealed. Shrikes answer its call.', '#ff9230'); B.hint = 'Shrikes dive where their shadow grows. Keep moving between its slams.'; }
+    A.sealed = !raid.practice;
+    if (phase === 2) {
+      B.hint = 'Shrikes dive where their shadow grows. Keep moving between its slams.';
+      raid.banner('PHASE 2: UPDRAFT', raid.practice ? B.hint : 'The deck is sealed. Shrikes answer its call.', '#ff9230');
+    }
     else { raid.banner('PHASE 3: GALE', 'Three slams in a line: dodge on the rhythm.', '#ff5a3a'); B.hint = 'Three slams in a line. The downdraft rings come faster.'; }
   } else if (phase === 2) {
-    A.sealed = true;
-    raid.banner('PHASE 2: NEST', 'The arena is sealed. Destroy the Brood Cysts.', '#ff4d9a');
+    A.sealed = !raid.practice;
     B.hint = 'She is immune while burrowed. Each cyst killed forces her up, staggered.';
+    raid.banner('PHASE 2: NEST', raid.practice ? B.hint : 'The arena is sealed. Destroy the Brood Cysts.', '#ff4d9a');
   } else {
     raid.banner('PHASE 3: FRENZY', 'Chain Roar: dodge on the rhythm.', '#ff5a3a');
     B.hint = 'Three slams in a line. Acid pools shrink the safe ground.';
@@ -278,7 +296,7 @@ function toPhase(raid, B, phase) {
 }
 
 function endTransition(raid, B) {
-  const e = B.e, A = raid.bossArena;
+  const e = B.e, A = B.arena;
   e.invuln = false;
   if (B.roof) {
     // It stays on the deck through every phase: quicker in the last, with wings called in.
@@ -291,6 +309,7 @@ function endTransition(raid, B) {
     for (let k = 0; k < 4; k++) {
       const q = arenaSpot(A, k * Math.PI / 2 + 0.2, 0.72);
       const c = raid.spawnEnemy('cyst', q.x, q.z, { state: 'static' });
+      c.encounter = B;
       c.hp = c.maxHp = c.maxHp * raid.T.hp;
       B.cysts.push(c);
     }
@@ -305,7 +324,7 @@ function endTransition(raid, B) {
 
 // Called for every hit on the Matron. Returns the damage that goes through.
 export function bossDamaged(raid, e, amount) {
-  const B = raid.boss;
+  const B = e.encounter || raid.boss;
   if (!B || e.burrowed || e.untargetable) return 0;
   // Poise: heavy damage fills the bar; when full she staggers for 4 s (+50% damage taken).
   if (B.poiseCd <= 0 && !(e.staggerT > 0) && B.transT <= 0) {
@@ -322,16 +341,15 @@ export function bossDamaged(raid, e, amount) {
   return amount;
 }
 
-export function updateBoss(raid, dt) {
-  const B = raid.boss;
+export function updateBoss(raid, dt, B = raid.boss) {
   if (!B || !B.active) return;
-  const e = B.e, p = raid.player, A = raid.bossArena;
+  const e = B.e, p = raid.player, A = B.arena;
   if (e.dead || p.dead) return;
   B.t += dt;
   // Before anything that can return early: a stagger or a phase change must cut the strand.
   if (B.swing) swingTick(raid, B, dt);
   // Commit rule: leaving before Phase 2 resets the boss to full health.
-  if (B.phase === 1 && (arenaOutside(A, p.x, p.z, 12) || (A.y !== undefined && raid.bodyY(p) < A.y - 1))) { resetBoss(raid); return; }
+  if (!raid.practice && B.phase === 1 && (arenaOutside(A, p.x, p.z, 12) || (A.y !== undefined && raid.bodyY(p) < A.y - 1))) { resetBoss(raid); return; }
   // Arena commitment still takes precedence. Only an out-of-arena pursuit can wait.
   if (raid.mode === 'raid' && raid.world.zoneAt(A.x, A.z) !== 0 &&
       (arenaOutside(A, p.x, p.z) || atShelter(e)) &&
@@ -366,7 +384,7 @@ export function updateBoss(raid, dt) {
       const next = alive[B.hatchIdx % alive.length];
       B.hatchT -= dt;
       next.glow = Math.max(0, 1 - B.hatchT / 2.5);
-      if (B.hatchT <= 0) { B.hatchT = 9; B.hatchIdx++; if (raid.groups.boss.alive < 8) summon(raid, ['skitter', 'skitter'], next); }
+      if (B.hatchT <= 0) { B.hatchT = 9; B.hatchIdx++; if (raid.groups[B.group].alive < 8) summon(raid, B, ['skitter', 'skitter'], next); }
     }
     B.rainT -= dt;
     if (B.rainT <= 0) { B.rainT = 5.5; sporeRain(raid, B, 3, false); }
@@ -415,13 +433,13 @@ export function updateBoss(raid, dt) {
   }
   if (B.phase === 1) {
     B.addT -= dt;
-    if (B.addT <= 0) { B.addT = 15; summon(raid, ['walker', 'walker'], null); }
+    if (B.addT <= 0) { B.addT = 15; summon(raid, B, ['walker', 'walker'], null); }
   }
   // Last Brood at 15%.
   if (B.phase === 3 && !B.lastBrood && f <= 0.15) {
     B.lastBrood = true;
     raid.banner('LAST BROOD', 'Hollows incoming: kill them before they reach you.', '#ff9a3a');
-    summon(raid, ['hollow', 'hollow', 'hollow', 'hollow', 'hollow', 'hollow'], null);
+    summon(raid, B, ['hollow', 'hollow', 'hollow', 'hollow', 'hollow', 'hollow'], null);
   }
 }
 
@@ -453,7 +471,7 @@ function roofTick(raid, B, dt) {
   // than four at once (start, a tuning guess).
   if (B.phase >= 2) {
     B.addT -= dt;
-    if (B.addT <= 0) { B.addT = 15; if (raid.groups.boss.alive < 4) summon(raid, B.phase === 3 ? ['shrike', 'shrike'] : ['shrike'], null); }
+    if (B.addT <= 0) { B.addT = 15; if (raid.groups[B.group].alive < 4) summon(raid, B, B.phase === 3 ? ['shrike', 'shrike'] : ['shrike'], null); }
   }
 }
 
@@ -485,8 +503,17 @@ function roofKilled(raid, e) {
 
 // Boss drop package (doc 23, section 4).
 export function bossKilled(raid, e) {
-  const B = raid.boss, A = raid.bossArena;
+  const B = e.encounter || raid.boss;
   if (!B) return;
+  if (raid.practice) {
+    // Cancel this target's casts and dependants without paying or clearing its neighbours.
+    B.active = false;
+    clearLoom(raid, B);
+    for (const o of raid.enemies) if (o.encounter === B) o.dead = true;
+    delete raid.groups[B.group];
+    return;
+  }
+  const A = raid.bossArena;
   if (B.roof) { roofKilled(raid, e); return; }
   clearLoom(raid, B);
   B.active = false;
