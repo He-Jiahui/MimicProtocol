@@ -1,50 +1,58 @@
 import { t } from '../i18n/index.js';
-import { ITEMS, UNIONS, REACH, readout } from '../sim/accessory-data.js';
-import { linked, loss } from '../sim/accessory-draft.js';
+import { PIECES, ADVANCED, STOCK, pairCost } from '../sim/accessory-data.js';
+import { loss } from '../sim/accessory-draft.js';
 import { icon } from './icons.js';
+import { K } from './pending-keys.js';
 
-// A link has its own picture; keep the two source pieces visible by name on an offer.
+const spare = { s: 'stock_trickle', e: 'stock_needle' };
+const catalog = { ...STOCK, ...PIECES, ...ADVANCED };
+const name = id => t(catalog[id]?.name);
 export function unionIngredients(id) {
-  const u = UNIONS[id];
-  return u ? [u.weapon, u.armor].map((part) => t(ITEMS[part].name)).join(' + ') : '';
+  const recipe = ADVANCED[id];
+  return recipe ? [recipe.sensor, recipe.effector].map(name).join(' + ') : '';
 }
 
-export function accessoryGrid(p, mode = 'hud') {
-  const inspected = [];
-  const rows = ['weapon', 'armor'].map((cat) => {
-    const ids = p.accessoryRows[cat],
-      count = ids.filter(Boolean).length,
-      label = cat === 'weapon' ? t('Weapon accessories') : t('Armor accessories');
-    const slots = Array.from({ length: 6 }, (_, i) => {
-      const id = ids[i];
-      if (!id) return '<span class="accSlot vacant">·</span>';
-      const link = linked(p, id),
-        ready = p.ready.find((k) => [UNIONS[k].weapon, UNIONS[k].armor].includes(id));
-      const state = link
-        ? t('Linked: {name}', { name: t(UNIONS[link].name) })
-        : ready
-          ? t('Ready: {name}', { name: t(UNIONS[ready].name) })
-          : '';
-      const effect = t(readout(id, p.items[id]));
-      const linkArt = link || ready ? icon(link || ready) + ' ' : '';
-      if (mode === 'bag') inspected.push(`<p><b>${t(ITEMS[id].name)} · ${t('Lv {level}', {level: p.items[id]})}</b><br>${t(ITEMS[id].desc)} · ${effect}${state ? ` · ${state}` : ''}</p>`);
-      return `<span class="accSlot" title="${t(ITEMS[id].name)} · ${t(ITEMS[id].desc)} · ${effect} · ${state}">${icon(id)}<b>${p.items[id]}</b>${mode === 'hud' ? (link ? ' ↔' : ready ? ` ${t('Ready')}` : '') : `<small>${t(ITEMS[id].name)} ${linkArt}${state}</small>`}</span>`;
-    });
-    return `<div class="accRow"><strong>${label} ${count}/6${mode === 'draft' && count === 6 ? ` · ${t('Upgrades only')}` : ''}</strong>${slots.join('')}</div>`;
-  });
-  let recipes = '';
-  if (mode === 'bag')
-    recipes = `<details data-ui-mode="Read"><summary>${t('Union recipes · both halves Lv 4 or higher')}</summary><div class="readScroll" tabindex="0" role="region" aria-label="${t('Union recipes · both halves Lv 4 or higher')}">${Object.entries(UNIONS)
-      .map(
-        ([k, u]) =>
-          `<p>${icon(k)} <b>${t(u.name)}</b> · ${[u.weapon, u.armor].map((id) => `${icon(id)} ${t(ITEMS[id].name)} (${p.items[id] || 0})${linked(p, id) ? ' ↔ ' + t(UNIONS[linked(p, id)].name) : ''}`).join(' + ')}<br>${t(u.desc)}</p>`,
-      )
-      .join('')}<p>${t('Reach Collar')} · ${t(REACH[p.classId])}</p></div></details>`;
-  const reader = inspected.length ? `<details class="accInspect" data-ui-mode="Read"><summary>${t('Accessories')}</summary><div class="readScroll" tabindex="0" role="region" aria-label="${t('Accessories')}">${inspected.join('')}</div></details>` : '';
-  return `<div class="accGrid ${mode}"><small>${t('THIS RAID')}</small>${rows.join('')}${reader}${recipes}</div>`;
+// Highest original cost wins the single strip highlight; a rejected flash is never queued.
+export function highlightPair(events, clock, previous = -Infinity) {
+  if (clock < previous + .5) return null;
+  return events.reduce((best, event) => event.t === 'itemFire' && (!best || event.cost > best.cost) ? event : best, null)?.pair ?? null;
+}
+export function chargeStrip(p, now, highlight = -1) {
+  const rows = p.pairs || [];
+  if (!rows.some(row => row.s || row.e)) return '';
+  return rows.map((row,i) => {
+    const live = !!(row.s || row.e), s = row.s?.id || spare.s, e = row.e?.id || spare.e;
+    const pct = Math.max(0, Math.min(100, Math.floor(row.percent || 0)));
+    const bright = row.lastFires > 0 && now - row.lastFireAt < 1.2;
+    const locked = (row.lockUntil || 0) > now;
+    const count = live ? `×${row.lastFires || 0}` : '·';
+    return `<div class="chargeCell${live ? '' : ' vacant'}${row.adv ? ' advanced' : ''}${row.saturated ? ' saturated' : ''}${highlight === i ? ' highlight' : ''}${bright ? ' recent' : ''}" aria-label="${t(K.bindingRow,{n:i+1})}: ${live ? `${name(s)} → ${name(e)}, ${count}, ${pct}%${row.saturated ? ' · '+t(K.saturatedPool) : ''}` : t(K.emptyBinding)}"><span class="pairGlyphs">${live ? icon(s) + icon(e) : ''}</span><span class="chargeTrack"><i style="width:${pct}%"></i>${locked ? `<b>${Math.ceil(row.lockUntil-now)}s</b>` : row.saturated ? '<b aria-hidden="true">▥</b>' : ''}</span><span class="pairCount">${count}</span><span class="pairPct">${live ? `${pct}%` : '·'}</span></div>`;
+  }).join('');
+}
+
+export function accessoryGrid(p, mode = 'bag', selection = null, range = false) {
+  const bag = mode === 'bag';
+  const rows = (p.pairs || []).map((row, i) => {
+    const occupied = !!(row.s || row.e);
+    const piece = side => {
+      const id = row[side]?.id, supplied = !!id, displayed = id || (occupied ? spare[side] : null);
+      const legal = selection && !row.adv && selection.side === side && selection.row !== i;
+      const selected = selection?.side === side && selection.row === i;
+      const detail = supplied ? `${name(id)} · ${t('Lv {level}',{level:row[side].n})}` : displayed ? name(displayed) : t(side === 's' ? K.emptySensor : K.emptyEffector);
+      const content = `${displayed ? icon(displayed) : '<i class="emptySocket" aria-hidden="true"></i>'}<span>${detail}</span>`;
+      if (!bag) return `<span class="pieceLabel">${content}</span>`;
+      return `<button type="button" data-bind="${side}" data-row="${i}" class="bindPiece${legal ? ' destination' : ''}" aria-pressed="${selected}" aria-disabled="${!!row.adv || (!supplied && !legal) || (!!selection && selection.side !== side)}" aria-label="${t(K.bindingRow,{n:i+1})} · ${detail}">${content}</button>`;
+    };
+    const info = row.adv ? `${icon(row.adv)} <b>${name(row.adv)}</b> · ${t(K.bindingLocked)}` : '';
+    const stats = t(K.bindingStats,{rate:(row.pointsPerSecond || 0).toFixed(1), cost:Math.round(pairCost(row)), fires:Math.round(row.firesPerMinute || 0)});
+    return `<div class="binding${row.adv?' locked':''}">${piece('s')}<i class="wire" aria-hidden="true"></i>${piece('e')}${bag && occupied ? `<small>${info ? info+'<br>' : ''}${stats}</small>` : ''}</div>`;
+  }).join('');
+  const recipes = bag ? `<details data-ui-mode="Read"><summary>${t(K.advancedRecipes)}</summary><div class="readScroll" tabindex="0">${Object.entries(ADVANCED).map(([id,r]) => `<p>${icon(id)} <b>${name(id)}</b><br>${[r.sensor,r.effector].map(piece=>`${icon(piece)} ${name(piece)} · ${p.items?.[piece] || 0}/4`).join(' + ')}<br>${t(r.desc)}</p>`).join('')}</div></details>` : '';
+  const description = bag ? `<p>${t(range ? K.practiceBinding : K.combatBinding)}</p>` : '';
+  const inspect = bag && selection ? `<p role="status"><b>${name(p.pairs[selection.row][selection.side].id)}</b> · ${t(PIECES[p.pairs[selection.row][selection.side].id].desc)}<br>${t(K.placeBinding)}</p>` : '';
+  return `<div class="accGrid ${mode}"><div class="bindingTitles"><strong>${t(K.sensors)}</strong><strong>${t(K.effectors)}</strong></div>${description}${inspect}${rows}${recipes}</div>`;
 }
 export function discardControls(p, ids) {
-  return ids.length
-    ? `<details class="discard" data-ui-mode="Operate"><summary>${t('Discard an accessory')}</summary>${ids.map((id) => `<details><summary>${icon(id)} ${t(ITEMS[id].name)} · ${p.items[id]}</summary><p>${t(loss(p, id))}</p><button data-part="${id}">${t('Confirm discard')}</button><button data-cancel>${t('Cancel')}</button></details>`).join('')}</details>`
-    : '';
+  const entries = ids.filter(id => PIECES[id]);
+  return entries.length ? `<details class="discard" data-ui-mode="Operate"><summary>${t('Discard an accessory')}</summary>${entries.map(id => `<details><summary>${icon(id)} ${name(id)} · ${p.items[id]}</summary><p>${t(loss(p,id))}</p><button data-part="${id}">${t('Confirm discard')}</button><button data-cancel>${t('Cancel')}</button></details>`).join('')}</details>` : '';
 }

@@ -1,0 +1,70 @@
+{
+  "browser": "Chrome/159.0.8154.33",
+  "scope": "E2: settled seeded explore HUD, all six pairs populated, UI scale 1, operator meter off. Input and viewport emulated; not device or perception evidence.",
+  "samples": [
+    {
+      "width": 1920,
+      "height": 1080,
+      "touch": false,
+      "mode": "explore",
+      "coverage": 3.88,
+      "center": 0,
+      "offscreen": [],
+      "collisions": [],
+      "strip": [
+        534,
+        44
+      ],
+      "cells": 6,
+      "lines": 1
+    },
+    {
+      "width": 1280,
+      "height": 720,
+      "touch": false,
+      "mode": "explore",
+      "coverage": 8.72,
+      "center": 0,
+      "offscreen": [],
+      "collisions": [],
+      "strip": [
+        534,
+        44
+      ],
+      "cells": 6,
+      "lines": 1
+    },
+    {
+      "width": 844,
+      "height": 390,
+      "touch": true,
+      "mode": "explore",
+      "coverage": 15.52,
+      "center": 0,
+      "offscreen": [],
+      "collisions": [],
+      "strip": [
+        196,
+        62
+      ],
+      "cells": 6,
+      "lines": 2
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "touch": true,
+      "mode": "explore",
+      "coverage": 15.95,
+      "center": 0,
+      "offscreen": [],
+      "collisions": [],
+      "strip": [
+        196,
+        62
+      ],
+      "cells": 6,
+      "lines": 2
+    }
+  ]
+}

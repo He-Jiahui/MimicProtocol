@@ -15,3 +15,13 @@ The X-DESIGN-SKILLS-1 lookup of Carbon motion durations returned HTTP 403. X-UI-
 **Content-experience lookups (X-ESC-SKILLS-1).** Prompt length, holds, path guidance, at-risk value, choice load, range rhythm, pacing and eccentric cues are listed with rights and limits in [ESC-REFERENCE](ESC-REFERENCE.md#external-techniques).
 
 **Presentation and routine lookups (X-ESC-SKILLS-2).** Effect hierarchy, hold and shake models, feedback studies, melee turn-taking, attack capacity, and reaction time are listed with rights and limits in [presentation and routine](presentation-and-routine.md).
+
+## X-ITEM-RUNES-1: trigger-and-effect items (studied 2026-12-02)
+
+Links and original exercises only. Community pages were read through an extracting fetch tool and are reported, not verified. No text, names, numbers, art or interface from these games is in the project. The full list is in section 12 of [the design](../../../DESIGN-X-ITEM-RUNES-1.md).
+
+| Search question | Examples studied | What transfers, and where it stops |
+|---|---|---|
+| How do other games keep triggered effects from looping? | RoR2 [Proc Coefficient](https://riskofrain2.wiki.gg/wiki/Proc_Coefficient), [Runic Lens](https://riskofrain2.wiki.gg/wiki/Runic_Lens); PoE2 [0.1.1 notes](https://www.pathofexile.com/forum/view-thread/3695606) (official) | Item damage charges nothing by default, with one explicit 20% link. The coefficient values do not transfer. |
+| What makes players dislike trigger systems? | D4 threads on [control](https://us.forums.blizzard.com/en/d4/t/rune-words-are-awful/188755) and [overflow](https://us.forums.blizzard.com/en/d4/t/runes-dont-accumulate-overflow/216769); GW2 [sigil preview](https://www.guildwars2.com/en/news/runes-sigils-and-balance-updates/) (official) | Show cost and income, spend at once, keep the remainder. Opinions from a few players, not a survey. |
+| How many small meters can be read in a fight? | [Crowding](https://www.cns.nyu.edu/~msl/courses/2223/Readings/Pelli-NatNeurosci2008.pdf), [WCAG 2.3.1](https://www.w3.org/WAI/WCAG22/Understanding/three-flashes-or-below-threshold.html), [XAG 101](https://learn.microsoft.com/en-us/gaming/accessibility/xbox-accessibility-guidelines/101) | 3 + 3 grouping, one shared flash budget, 18 px text. No source studies six charge meters in a shooter. |

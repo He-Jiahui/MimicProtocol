@@ -492,3 +492,5 @@ misrepresented as being the original software.
 ## Bestiary portraits
 
 `ui/bestiary.webp` contains 19 stills of DarkSignal’s own procedural bodies: the practice dummy and 18 monsters. `tools/bestiary-portraits.mjs` poses `Scene.drawEnemy` and renders the game’s primitive meshes, colours and emissive parts against transparency at a fixed three-quarter angle. The journal uses the same alpha channel for locked silhouettes.
+
+`ui/raid-bindings.webp` — 56 original sensor, effector, advanced-pair and stock pictograms generated for this project through the Niuma image workflow. The second 8 × 8 atlas adds open brackets, chevrons and double rails for monochrome recognition. The original PNG, prompt, packer and 18 px proof are in `art-x-item-runes/`. The existing bonus atlas retains its supply positions.

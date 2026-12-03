@@ -22,13 +22,13 @@ test('default kit timing and the M2 cooldowns of the class resources (doc 64 Pac
     assert.deepEqual([m1.params.interval, m2.params.cd, s.params.cd, r.params.cd], expected);
     assert.equal(m2.params.cost, ({blade:20,summoner:40})[id]);
   }
-  // Rates divide: gear's cooldown rate stops at +100%, Coolant resolves through stackStat.
+  // Gear's cooldown rate stops at +100%. Owning an unfired effector adds no passive stat.
   const inputs = { gear: { cdr: 120, aspd: 20 }, items: { coolant_spine: 2, cadence_spring: 1 } };
   const blade = compileSkills('blade', inputs);
-  near(blade.slots.m1.params.finisherInterval, 0.5 / 1.25);
-  near(blade.slots.s.params.cd, 4 / (1 + 1 + 0.07));
+  near(blade.slots.m1.params.finisherInterval, 0.5 / 1.20);
+  near(blade.slots.s.params.cd, 4 / (1 + 1));
   blade.slots.s.params.cd = 0;
-  near(compileSkills('blade', inputs).slots.s.params.cd, 4 / (1 + 1 + 0.07));
+  near(compileSkills('blade', inputs).slots.s.params.cd, 4 / (1 + 1));
 });
 
 test('rail nodes: Broad Aperture widens the live shot once, Long Rail adds range a rank (doc 64 Package 7)', () => {
@@ -88,8 +88,8 @@ test('raid skill tooltip uses the same cooldown as the next cast and names no Ch
   raid.giveItem('coolant_spine', true);
   Hud.prototype.buildSkillTips.call(hud);
   raid.castM2({});
-  near(raid.player.cd.m2, 5 / 1.04);
-  assert.ok(hud.tips['skill-m2'].includes('4.81s cooldown'));
+  near(raid.player.cd.m2, 5);
+  assert.ok(hud.tips['skill-m2'].includes('5s cooldown'));
   assert.ok(!hud.tips['skill-m2'].includes('Charge'));
 });
 

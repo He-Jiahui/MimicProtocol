@@ -1043,7 +1043,7 @@ export function showDebrief(game, d) {
       ${line('Survived', t('{minutes}m {seconds}s · exit {time}', { minutes: Math.floor(d.seconds / 60), seconds: Math.floor(d.seconds % 60), time: fmtClock(d.clock) }))}
       ${line('Deepest zone', t(ZONES[d.zmax].label), ZONES[d.zmax].css)}
       ${line('Kills / elites', `${d.kills} / ${d.elites}`)}
-      ${d.accessories===undefined?line('Level / run items', `${d.level} / ${d.items??0}`):line('Level / accessories / links',`${d.level} / ${d.accessories} / ${d.unions}`)}
+      ${d.accessories===undefined?line('Level / run items', `${d.level} / ${d.items??0}`):line(K.bindingSummary,`${d.level} / ${d.accessories} / ${d.unions}`)}
       ${win ? line('Carried value', `${d.value}`, '#ffc23d') : ''}
       ${win ? line(`${t('Extraction Bonus')}  V x (0.05 x ${d.zmax} + 0.25 x ${d.nl.toFixed(2)})`, `+${d.bonus}¤`, '#6fe08a') : ''}
       ${!win && d.lifted?.length && DRONES[d.drone] ? line(t('{drone} lifted', { drone: t(DRONES[d.drone].name) }), d.lifted.map(itemName).join(', ')) : ''}

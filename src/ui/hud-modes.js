@@ -71,7 +71,7 @@ export const HUD_MODES = {
     relay: { teach: false }, toasts: { quietPickups: false },
     pause: { brief: 'range', radio: 'none', range: true, quit: 'Leave range', notes: [K.rangeQuit] },
     // F (and the pad's Back, the sector-map button elsewhere) repeats the same setup.
-    map: false, bag: false, hint: K.hintRange, actions: { KeyF: 'refreshRange' }, pad: { [PAD.BACK]: 'KeyF' },
+    map: false, bag: true, hint: K.bindingRangeHint, actions: { KeyF: 'refreshRange' }, pad: { [PAD.BACK]: 'KeyF' },
   },
   annex: {
     id: 'annex', family: 'training', decision: 'Learn one control at a time with nothing at stake.',

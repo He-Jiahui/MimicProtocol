@@ -1,5 +1,5 @@
 import { soundAtRelease } from './presentation-cues.js';
-import { beginCast, success, contact, areaContact } from './accessory-combat.js';
+import { skillOrigin, delivery, withDelivery } from './skill-origin.js';
 // Combat behaviors for the four-slot kits. Each class has its own resource (doc 64, Package 2):
 // Rifleman cells, Blade momentum, Summoner hardware and radio, Venom on the Handler's hosts.
 // Every new payoff skips figures that are not valid targets and pays nothing for them.
@@ -32,7 +32,7 @@ function markBurst(raid, e, stacks, params, share = 1, m2 = false) {
 
 function burstRifle(raid, p, _input, params) {
   p.cd.m1 = params.interval;
-  const ticket=raid.ticket, contacts = new Map();
+  const contacts = new Map();
   let fired=false;
   for (let i = 0; i < params.shots; i++) {
     raid.after(i * params.spacing, () => {
@@ -42,7 +42,7 @@ function burstRifle(raid, p, _input, params) {
       let landed = false; // a round counts once toward a cell, however many bodies it passes through
       raid.fireBullet(p.x, p.z, dx, dz, {
         barrel: 0.9, flash: true,
-        ticket, source: 'Burst Rifle', dmg: params.damage, range: params.range,
+        source: 'Burst Rifle', dmg: params.damage, range: params.range,
         onHit: (e, valid) => {
           if (valid && raid.isTarget(e) && raid.skillBuild.rules.staple && i === params.shots - 1 && e.st.supp > 0) e.st.slowT = Math.max(e.st.slowT || 0, 1.5);
           else if (raid.isTarget(e)) { e.st.supp = Math.min(params.brandCap, e.st.supp + 1); e.st.suppT = params.brandTime; }
@@ -103,7 +103,6 @@ function piercingLine(raid, p, _input, params) {
   if (stop >= 0) { hits.length = stop + 1; L = Math.min(L, along(hits[stop])); }
   if (stop < 0 && L < range && !raid.copying) shotWindow(raid, p.x + dx * L, p.z + dz * L, tr.ys.at(-1), dx, dz);
   const share = raid.powerMul, line = raid.skillBuild.rules.m2Burst === 'line';
-  const spend=contact(raid,raid.ticket,p,hits,along);
   let bursts = 0, last = null, lastAt = -1, lastStacks = 0, confirmed = false;
   for (const e of hits) {
     // Suppression read at contact is the base term and sizes the burst; the Brand goes once the hit
@@ -111,7 +110,7 @@ function piercingLine(raid, p, _input, params) {
     const stacks = e.st.supp;
     // Snapshot the identity before damage: a revealing contact must not expose a civilian or copy.
     const eligible = !raid.copying && raid.isTarget(e) && !raid.humanLooking(e);
-    const dealt = raid.playerHit(e, params.damage * (1 + params.perStack * stacks) * share, 'skill', { direct:!!raid.ticket, source: PIERCING_LINE, playerSource: 'Piercing Line', m2: true, aimed: true, spend: stacks > 0 ? 'supp' : null });
+    const dealt = raid.playerHit(e, params.damage * (1 + params.perStack * stacks) * share, 'skill', { source: PIERCING_LINE, playerSource: 'Piercing Line', m2: true, aimed: true, spend: stacks > 0 ? 'supp' : null });
     if (eligible && dealt > 0) confirmed = true;
     if (stacks <= 0) continue;
     e.st.supp = 0; raid.consume(e); bursts++;
@@ -119,7 +118,6 @@ function piercingLine(raid, p, _input, params) {
     const at = (e.x - p.x) * dx + (e.z - p.z) * dz;
     if (at > lastAt) { last = e; lastAt = at; lastStacks = stacks; }
   }
-  spend?.();
   if (bursts >= 2 && raid.skillBuild.rules.railRelay && !raid.copying) p.cd.s = 0;
   const discharged = last ? lineDischarge(raid, p, dx, dz, last, lastAt, lastStacks, params, share, tr) : 0;
   // Drawn along its own heights: one straight piece, or a few where it settles onto lower ground.
@@ -158,7 +156,7 @@ function tacticalRoll(raid, p, input, params) {
 
 function barrage(raid, p, _input, params) {
   // Snapshot the bank: later resource income belongs to the next cast.
-  p.channel = { kind: 'barrage', ticket:raid.ticket, t: params.duration, moveMul: params.moveMul, params: params, acc: 0, cells: p.cells };
+  p.channel = { kind: 'barrage', ...delivery(raid), t: params.duration, moveMul: params.moveMul, params: params, acc: 0, cells: p.cells };
   p.cells = 0;
   raid.setCd('r', params.cd);
   raid.sfx('ult');
@@ -183,7 +181,7 @@ export function tickBarrage(raid, p, dt) {
     const paint = !!raid.skillBuild.rules.barragePaint, m1 = raid.skillBuild.slots.m1.params;
     raid.fireBullet(p.x, p.z, dx, dz, {
       barrel: 0.9, flash: true,
-      ticket:c.ticket, source: 'Suppressive Barrage', dmg: params.damage * (1 + (params.perCell || 0) * c.cells), range: params.range, col: [1, 0.7, 0.35], aimed: false, pierce: params.pierce, at: tgt,
+      origin:c.origin, copy:c.copy, source: 'Suppressive Barrage', dmg: params.damage * (1 + (params.perCell || 0) * c.cells), range: params.range, col: [1, 0.7, 0.35], aimed: false, pierce: params.pierce, at: tgt,
       onHit: c.bursts > 0 || paint ? (e, valid) => {
         if (c.bursts > 0 && valid && e.st.supp > 0) { c.bursts--; markBurst(raid, e, e.st.supp, params); }
         if (paint && valid && raid.isTarget(e)) { e.st.supp = Math.min(m1.brandCap, e.st.supp + 1); e.st.suppT = m1.brandTime; }
@@ -206,17 +204,15 @@ function threeStrike(raid, p, _input, params) {
   let built = 0, struck = 0, behind = false; // momentum counts at most two enemies a swing
   const inSwing = (e, d) => d <= params.closeRange || Math.abs(angleDiff(a, Math.atan2(e.z - p.z, e.x - p.x))) <= params.halfArc;
   // The deliberate cut lands on the one body nearest the aim line; only it can wound someone who looks human.
-  const candidates=[];let aimed = null, best = Infinity;
+  let aimed = null, best = Infinity;
   raid.forRadius(p.x, p.z, range, (e) => {
     const d = dist(e.x, e.z, p.x, p.z), off = Math.abs(angleDiff(a, Math.atan2(e.z - p.z, e.x - p.x))) + d * 0.01;
     if (raid.humanLooking(e)) {
       const ex = e.x - p.x, ez = e.z - p.z;
       if (ex * Math.cos(a) + ez * Math.sin(a) <= 0 || Math.abs(ex * Math.sin(a) - ez * Math.cos(a)) > e.r || !raid.world.hasLos(p.x, p.z, e.x, e.z)) return;
     }
-    if(inSwing(e,d))candidates.push(e);
     if (inSwing(e, d) && off < best) { best = off; aimed = e; }
   }, REACH);
-  const spend=contact(raid,raid.ticket,p,candidates,e=>Math.abs((e.x-p.x)*Math.sin(a)-(e.z-p.z)*Math.cos(a)));
   raid.forRadius(p.x, p.z, range, (e) => {
     const d = dist(e.x, e.z, p.x, p.z);
     if (!inSwing(e, d)) return;
@@ -236,7 +232,6 @@ function threeStrike(raid, p, _input, params) {
       else raid.dropFragment(e, d > 0.05 ? e.x - p.x : Math.cos(a), d > 0.05 ? e.z - p.z : Math.sin(a));
     }
   }, REACH);
-  spend?.();
   // Duelist (tree): a swing that struck exactly one enemy pays more.
   if (params.soloGain > 0 && struck === 1) raid.addMomentum(params.soloGain);
   raid.emit({ t: 'slash', x: p.x, z: p.z, r: range, half: params.halfArc, angle: a, col: step === 2 ? [1, 0.8, 0.9] : [1, 0.35, 0.5] });
@@ -244,7 +239,7 @@ function threeStrike(raid, p, _input, params) {
   p.swingT = 0.2;
   p.combo = (step + 1) % 3; p.comboT = params.comboTime;
   p.cd.m1 = step === 2 ? params.finisherInterval : params.interval;
-  if (!p.dash && !p.chain) p.dash = launchBurst(Math.cos(a), Math.sin(a), params.stepSpeed * params.stepTime, params.stepTime);
+  if (!p.dash && !p.chain) p.dash = Object.assign(launchBurst(Math.cos(a), Math.sin(a), params.stepSpeed * params.stepTime, params.stepTime), delivery(raid));
   raid.noise(p.x, p.z, params.noise);
 }
 
@@ -286,7 +281,7 @@ const inPool = (raid, e) => raid.areas.some((a) => a.kind === 'pool' && a.owner 
 export function witherCloudArea(raid, x, z, r, life, dps, params, o = {}) {
   const share = o.share ?? 1, ruptured = new Set();
   return raid.addArea({
-    kind: 'cloud', x, z, r, life, col: [0.6, 0.9, 0.3],
+    kind: 'cloud', ...(o.delivery || delivery(raid)), x, z, r, life, col: [0.6, 0.9, 0.3],
     // Wither: lethal ticks, +20% per Venom stack read at contact.
     onTick: (e) => {
       const stacks = e.st.venom, left = e.st.venomT, rule = raid.skillBuild.rules.cloud;
@@ -323,7 +318,7 @@ function toxicSpit(raid, p, _input, params) {
   const a = p.face + raid.rCombat.range(-params.spread, params.spread), dx = Math.cos(a), dz = Math.sin(a);
   raid.fireBullet(p.x, p.z, dx, dz, {
     barrel: 0.8,
-    ticket:raid.ticket, kind: 'tox', source: 'Toxic Spit', speed: params.speed, range: params.range, dmg: params.damage, r: params.radius, col: TOX, size: 0.55,
+    kind: 'tox', source: 'Toxic Spit', speed: params.speed, range: params.range, dmg: params.damage, r: params.radius, col: TOX, size: 0.55,
     onHit: (e) => {
       if (!raid.isTarget(e)) return;
       if (raid.skillBuild.rules.rinse && e.st.venom > 0) e.st.slowT = Math.max(e.st.slowT || 0, 2);
@@ -340,9 +335,8 @@ function toxicSpit(raid, p, _input, params) {
 function witherCloud(raid, p, input, params) {
   const [ax, az] = clampAim(p, input, params.range);
   const [tx, tz] = landing(raid, p, ax, az);
-  const share = raid.powerMul, ticket=raid.ticket;
+  const share = raid.powerMul;
   const lob=raid.lob(p.x, p.z, tx, tz, params.flight, TOX, (x, z) => {
-    areaContact(raid,ticket,{x,z},params.radius)?.();
     const cloud=witherCloudArea(raid, x, z, params.radius, params.duration, params.dps, params, { share, m2: true });
     const sound=raid.sfx('hiss', x, z);
     raid.onPresentation?.('witherCloud',p,cloud,null,[sound],lob);
@@ -377,10 +371,10 @@ function plagueBurst(raid, p, input, params) {
     if (e !== first && first.st.venom > 0 && !first.dead) {
       const left = first.st.venomT, moved = Math.min(params.moveStacks, first.st.venom);
       if ((first.st.venom -= moved) <= 0) first.st.venomT = 0;
-      e.st.venom = Math.min(params.venomStacks, e.st.venom + moved); e.st.venomT = Math.max(e.st.venomT, left);
+      e.st.venomDelivery = delivery(raid); e.st.venom = Math.min(params.venomStacks, e.st.venom + moved); e.st.venomT = Math.max(e.st.venomT, left);
     }
     e.st.plagueT = params.duration; e.st.plagueDps = params.dps;
-    e.st.plagueParams = params;
+    e.st.plagueParams = params; e.st.plagueDelivery = delivery(raid);
     raid.emit({ t: 'beam', cast: 'infection', x: from.x, y: raid.aimHeightOf(from), z: from.z, x2: e.x, y2: raid.aimHeightOf(e), z2: e.z, col: [0.7, 1, 0.3], life: 0.3, w: 0.14, k: 5 });
     raid.emit({ t: 'ring', x: e.x, z: e.z, r: 2, col: TOX, k: 3 });
     raid.sfx('hiss', e.x, e.z);
@@ -390,7 +384,7 @@ function plagueBurst(raid, p, input, params) {
       if (next) infect(next, e, hops - 1);
     });
   };
-  const spend=contact(raid,raid.ticket,p,[first]);infect(first, p, params.hops);spend?.();
+  infect(first, p, params.hops);
   soundAtRelease(raid,'plagueBurst',p,first,'ult');
   raid.setCd('r', params.cd);
   return true;
@@ -406,15 +400,19 @@ const behaviors = {
   toxicSpit, witherCloud, acidSlide, plagueBurst,
 };
 
-export function castSkill(raid, slot, input) {
+export function castSkill(raid, slot, input, inherited = null) {
   const { behavior, params } = raid.skillBuild.slots[slot];
   const p=raid.player, finisher=behavior==='threeStrike' && p.combo===2;
   const firstEvent=raid.events?.length || 0;
-  const previous=raid.ticket,ticket=beginCast(raid,slot);raid.ticket=ticket;
-  try {
+  const origin=inherited || skillOrigin(raid,slot,behavior);
+  return withDelivery(raid,{origin,copy:!!inherited},() => {
     const result=behaviors[behavior](raid,raid.player,input,params);
     if(result!==false) {
-      success(raid,ticket);
+      if (!inherited) {
+        raid.lastSkillOrigin = origin;
+        if (slot==='s') raid.lastDodgeOrigin=origin;
+        raid.runeEvent('cast',{slot, origin, point:{x:p.x,z:p.z,fy:raid.bodyY(p)},angle:p.face});
+      }
       if (raid.onPresentation && !boundAtRelease.has(behavior)) {
         let at=p;
         if(behavior==='deploySentry') at=result;
@@ -426,5 +424,5 @@ export function castSkill(raid, slot, input) {
       }
     }
     return result;
-  } finally {raid.ticket=previous;}
+  });
 }

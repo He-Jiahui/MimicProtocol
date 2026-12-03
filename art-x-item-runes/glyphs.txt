@@ -1,0 +1,9 @@
+Create an original asset atlas for Mimic Protocol: exactly 8 columns by 8 rows of centered white industrial sensor-module pictograms on a pure black background. Square 1024×1024; imagine equal invisible 128 px cells, each isolated symbol 64–80px wide, centered with margins. Flat stencil silhouettes, simple read at 18px, geometric, bold negative space, crisp edges. NO text, letters, numbers, borders, separators, surface textures, shading, perspective, colours, glows or gradients. Distinct silhouette for EVERY cell. Last row empty black. Draw in exact row-major order left to right:
+1: camera trigger; drilled shaft; hinged relay; charging plug; triangular switch; paired peak electrodes; curved step coil; scan comb.
+2: struck plate; leaking droplet; mended drop; shield meter; dose bottle; evading arrow; boot tread; accelerating rail.
+3: anchor; listening dish; notched tally; salvage loop; thin piercing needle; branching arc; bursting jacket; flaming thread.
+4: fan of pellets; lobbed grenade; concentric pulse; orbiting cutters; triple rocket rack; long pointed lance; chipped plate; broken signal bars.
+5: snow vent; pin clamp; hooked cable; siphon pump; shield cell; thorn shell; cloak folds; winding cadence spring.
+6: lattice prism; cooling fins; electric cage; frozen conduit; shattered screen; towing cable; residual field grid; banked pulse chamber.
+7: split interval jaws; circular cycle arrows; kiln crucible; quiet frequency band; orbital mechanism; emergency bell; hourglass trickle; simple spare needle.
+8: empty. Evenly sized, aligned, clear target instrument style, no collaged objects touching. No branding; original art.

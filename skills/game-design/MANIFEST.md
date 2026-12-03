@@ -23,6 +23,7 @@
 | Measure recognition on a second opportunity | [event-onboarding](domains/growth-flow/operations/event-onboarding/SKILL.md) |
 | Repeat one variable and prove practice cannot settle | [practice-range](domains/growth-flow/operations/practice-range/SKILL.md) |
 | Turn a numerical reward into a decision comparison | [change-the-verb](domains/growth-flow/operations/change-the-verb/SKILL.md) |
+| Bind an in-raid trigger to an effect, price its charge and bound it | [bind-trigger-effect](domains/growth-flow/operations/bind-trigger-effect/SKILL.md) |
 | Separate the price of entering from choices inside a reveal | [replay-choice](domains/growth-flow/operations/replay-choice/SKILL.md) |
 | Score a cue, its rivals and a muted control | [cue-matrix](domains/feedback-juice/operations/cue-matrix/SKILL.md) |
 | Seal a hard sheet with units, clock, denominator and controls | [measure](domains/evaluation-gates/operations/measure/SKILL.md) |
@@ -86,3 +87,5 @@ Evidence and sources: [presentation and routine](provenance/presentation-and-rou
 | A swing feels late, a miss feels like a hit, or held fire is tiring | [one-instant](domains/vfx-rhythm/operations/score-impact/cases/one-instant.md), then [score-impact](domains/vfx-rhythm/operations/score-impact/SKILL.md) |
 | A light hit feels weak, a burst flickers, or an early tap is lost | [light-hit-stack](domains/feedback-juice/operations/cue-matrix/cases/light-hit-stack.md) |
 | Which small package does this? | [DESIGN-X-ESC-VFX-1](../../DESIGN-X-ESC-VFX-1.md) section 6 |
+
+**X-ITEM-RUNES-1 implementation:** [Five live comparisons](domains/growth-flow/operations/bind-trigger-effect/cases/live-bindings.md) cover why a delayed hit, locked row or paid assembly disagreed with the previous system. [Implementation practice](practice/x-item-runes-1/implementation.md) binds the test paths, retuned model, model limits and next human questions.

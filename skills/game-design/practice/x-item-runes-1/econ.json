@@ -1,0 +1,293 @@
+{
+ "weights": {
+  "Burst Rifle": [
+   "m1",
+   0.35
+  ],
+  "Suppression burst": [
+   "m2",
+   0.5
+  ],
+  "Piercing Line": [
+   "m2",
+   1.5
+  ],
+  "Line Discharge": [
+   "m2",
+   0.75
+  ],
+  "Suppressive Barrage": [
+   "r",
+   0.35
+  ],
+  "Three-Strike Combo": [
+   "m1",
+   1
+  ],
+  "Lunge Dash": [
+   "s",
+   1
+  ],
+  "Latchcut": [
+   "m2",
+   0.5
+  ],
+  "Shearwake": [
+   "r",
+   0.5
+  ],
+  "Red Fray": [
+   "r",
+   0.1
+  ],
+  "Marker Grenade": [
+   "m1",
+   0.8
+  ],
+  "Deploy Sentry": [
+   "m2",
+   0.2
+  ],
+  "Switchyard Flight": [
+   "r",
+   1.5
+  ],
+  "Toxic Spit": [
+   "m1",
+   0.65
+  ],
+  "Venom": [
+   "m1",
+   0.08
+  ],
+  "Wither Cloud": [
+   "m2",
+   0.15
+  ],
+  "Venom rupture": [
+   "m2",
+   0.75
+  ],
+  "Plague Burst": [
+   "r",
+   0.12
+  ],
+  "Plague death cloud": [
+   "r",
+   0.1
+  ],
+  "Seam Thrust": [
+   "m1",
+   1
+  ],
+  "Fuse Tack": [
+   "m2",
+   0.75
+  ],
+  "Fuse Tack link": [
+   "m2",
+   0.25
+  ],
+  "Pattern Double thrust": [
+   "r",
+   0.5
+  ],
+  "Pattern Double trap": [
+   "r",
+   0.5
+  ],
+  "Tracer Index": [
+   "m1",
+   1.2
+  ],
+  "Offset Break": [
+   "m2",
+   1
+  ],
+  "Stake pulse": [
+   "r",
+   0.75
+  ],
+  "Datum Stake burn": [
+   "r",
+   0.06
+  ],
+  "Hollow Heart": [
+   "m1",
+   0
+  ],
+  "Rending": [
+   "m1",
+   0
+  ],
+  "Melee strike": [
+   "m1",
+   0
+  ],
+  "melee": [
+   "m1",
+   0
+  ]
+ },
+ "affinity": {
+  "rifleman": {
+   "fire": 1.25,
+   "sense": 1.25,
+   "guard": 0.8
+  },
+  "blade": {
+   "guard": 1.25,
+   "motion": 1.25,
+   "sense": 0.8
+  },
+  "summoner": {
+   "tool": 1.25,
+   "sense": 1.25,
+   "motion": 0.8
+  },
+  "toxic": {
+   "fire": 1.25,
+   "tool": 1.25,
+   "motion": 0.8
+  },
+  "seamwright": {
+   "tool": 1.25,
+   "motion": 1.25,
+   "fire": 0.8
+  },
+  "surveyor": {
+   "apex": 1.25,
+   "tool": 1.25,
+   "guard": 0.8
+  }
+ },
+ "sensors": {
+  "trigger_cam": {
+   "fam": "fire",
+   "gain": 18,
+   "cap": 60,
+   "burst": 60
+  },
+  "bore_tap": {
+   "fam": "fire",
+   "gain": 18,
+   "cap": 60,
+   "burst": 60
+  },
+  "breech_relay": {
+   "fam": "tool",
+   "lo": 40,
+   "hi": 240,
+   "cap": 60,
+   "burst": 240
+  },
+  "charge_tap": {
+   "fam": "tool",
+   "gain": 24,
+   "cap": 60,
+   "burst": 120
+  },
+  "apex_switch": {
+   "fam": "apex",
+   "lo": 300,
+   "hi": 900,
+   "cap": 60,
+   "burst": 900
+  },
+  "apex_tap": {
+   "fam": "apex",
+   "gain": 30,
+   "cap": 70,
+   "burst": 240
+  },
+  "slip_coil": {
+   "fam": "motion",
+   "lo": 60,
+   "hi": 240,
+   "dmg": 20,
+   "cap": 60,
+   "burst": 240
+  },
+  "scan_comb": {
+   "fam": "sense",
+   "gain": 350,
+   "per": 30,
+   "cap": 60,
+   "burst": 600
+  },
+  "strike_plate": {
+   "fam": "guard",
+   "gain": 40,
+   "per": 8,
+   "cap": 60,
+   "burst": 200
+  },
+  "bleed_gauge": {
+   "fam": "guard",
+   "per": 14,
+   "cap": 60,
+   "burst": 200
+  },
+  "mend_gauge": {
+   "fam": "guard",
+   "per": 14,
+   "cap": 60,
+   "burst": 200
+  },
+  "ward_meter": {
+   "fam": "guard",
+   "per": 14,
+   "cap": 60,
+   "burst": 200
+  },
+  "dose_latch": {
+   "fam": "guard",
+   "gain": 900,
+   "cap": 60,
+   "burst": 900
+  },
+  "near_miss": {
+   "fam": "motion",
+   "gain": 260,
+   "cap": 60,
+   "burst": 260
+  },
+  "stride_counter": {
+   "fam": "motion",
+   "per": 6.5,
+   "cap": 45,
+   "burst": 60
+  },
+  "surge_rail": {
+   "fam": "motion",
+   "per": 10,
+   "flat": 40,
+   "cap": 60,
+   "burst": 140
+  },
+  "still_anchor": {
+   "fam": "sense",
+   "gain": 45,
+   "cap": 45,
+   "burst": 45
+  },
+  "quiet_ear": {
+   "fam": "sense",
+   "gain": 30,
+   "cap": 30,
+   "burst": 30
+  },
+  "kill_tally": {
+   "fam": "sense",
+   "gain": 18,
+   "cap": 60,
+   "burst": 150
+  },
+  "salvage_loop": {
+   "fam": "sense",
+   "gain": 24,
+   "cap": 60,
+   "burst": 120
+  }
+ }
+}

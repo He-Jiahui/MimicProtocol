@@ -7,7 +7,7 @@ const LAUNCH_SPEED = 9; // m/s along the emitter's floor
 const LIFE = 1.2; // s; even a spark in empty space must release its visual and damage budget
 
 export function launchSpark(emitter, azimuth, width) {
-  return { kind: 'seamSpark', emitterId: emitter.id, x: emitter.x, fy: emitter.fy ?? 0, z: emitter.z,
+  return { kind: 'seamSpark', emitterId: emitter.id, origin: emitter.origin, copy: emitter.copy, x: emitter.x, fy: emitter.fy ?? 0, z: emitter.z,
     vx: LAUNCH_SPEED * Math.cos(azimuth), vy: 0, vz: LAUNCH_SPEED * Math.sin(azimuth),
     r: width, col: emitter.col, share: emitter.share, t: 0, life: LIFE };
 }

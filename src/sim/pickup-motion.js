@@ -21,5 +21,5 @@ export function moveMagneticPickup(world, k, p, distance, dt) {
   if (k.fy !== undefined) k.fy = world.floorAt(x, z);
   k.vx = vx + (tx - vx) * blend; k.vz = vz + (tz - vz) * blend;
   if (!active && Math.hypot(k.vx, k.vz) < 0.02) k.vx = k.vz = 0; // under 1.25 mm of travel remains
-  if (active && p.items.salvage_hem) p.magnetPull = true;
+  if (active && xp && (dx * f || dz * f) && p.pairs.some(row => row.s?.id === 'salvage_loop')) p.magnetPull = true;
 }

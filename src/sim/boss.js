@@ -1,4 +1,5 @@
 import { fallFromRest } from './drop-motion.js';
+import { slowFactor } from './accessory-combat.js';
 import { soundAtRelease } from './presentation-cues.js';
 // B1 Matron of Hollows (doc 22, section 3): three phases, each adding a mechanic.
 // Shared framework: intro, notched health, poise stagger, commit rule, enrage.
@@ -388,7 +389,8 @@ export function updateBoss(raid, dt) {
   if (B.busy > 0) { B.busy -= dt; return; }
   e.face += angleDiff(e.face, Math.atan2(dz, dx)) * Math.min(1, dt * 3);
   if (d > 5.5) {
-    raid.stepEnemy(e, dx / d * e.speed * dt, dz / d * e.speed * dt, 1.2);
+    const travel = e.speed * dt * slowFactor(raid,e);
+    raid.stepEnemy(e, dx / d * travel, dz / d * travel, 1.2);
     e.moving = true; e.animT += dt * 6;
   }
   B.atkT -= dt;
@@ -434,7 +436,8 @@ function roofTick(raid, B, dt) {
   if (B.busy > 0) { B.busy -= dt; return; }
   e.face += angleDiff(e.face, Math.atan2(dz, dx)) * Math.min(1, dt * 3);
   if (d > 5.5) {
-    raid.stepEnemy(e, dx / d * e.speed * dt, dz / d * e.speed * dt, 1.2);
+    const travel = e.speed * dt * slowFactor(raid,e);
+    raid.stepEnemy(e, dx / d * travel, dz / d * travel, 1.2);
     e.moving = true; e.animT += dt * 6;
   }
   B.atkT -= dt;

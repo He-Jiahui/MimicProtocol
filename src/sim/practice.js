@@ -1,5 +1,5 @@
-import { legal, ready, fuse, linked } from './accessory-draft.js';
-import { ITEMS, UNIONS } from './accessory-data.js';
+import { legal, offerable, ready, assemblePractice, linked, givePiece } from './accessory-draft.js';
+import { PIECES as ITEMS, ADVANCED } from './accessory-data.js';
 import { Raid } from './raid.js';
 import { CLASS_IDS, ENEMIES, ITEM_IDS } from './data.js';
 import { knownMonsters } from './bestiary.js';
@@ -19,7 +19,7 @@ export class PracticeSession {
   constructor(encountered = []) {
     this.known = knownMonsters(encountered);
     this.setup = { ...RANGE_DEFAULTS };
-    this.loadout = {}; this.links=[]; this.chestPage = 0;
+    this.loadout = {}; this.links=[]; this.savedPairs=null; this.chestPage = 0;
   }
   build(world, settings = this.setup, warning = 1) {
     if(this.current)this.save(this.current);
@@ -36,8 +36,7 @@ export class PracticeSession {
     raid.practice = this;
     this.chest = world.annexData.containers[1];
     Object.assign(raid.player, { x: this.chest.x, z: this.chest.z + 2 });
-    for (const [id,n] of Object.entries(this.loadout)) raid.giveItem(id,true,n);
-    for(const k of this.links)fuse(raid,k);
+    restorePracticePairs(raid,this.savedPairs);
     this.current=raid;
     raid.player.hp = raid.player.maxHp;
     this.spawn(raid);
@@ -78,13 +77,16 @@ export class PracticeSession {
       }
     }
   }
-  save(raid){this.loadout={...raid.player.items};this.links=raid.player.links.slice();}
+  save(raid){
+    const p=raid.player; this.loadout=p.items; this.links=p.links;
+    this.savedPairs={version:1,items:this.loadout,links:this.links,order:p.pairs.map(row=>[row.s?.id??null,row.e?.id??null])};
+  }
   openChest(raid) {
-    const p=raid.player, pool=ITEM_IDS.filter(id=>legal(p,id)), start=this.chestPage++*3;
+    const p=raid.player, pool=ITEM_IDS.filter(id=>offerable(raid,id)), start=this.chestPage++*3;
     const cards=Object.fromEntries([0,1,2].map(i=>{const id=pool[(start+i)%pool.length];return [id,ITEMS[id]];}));
-    for(const k of p.ready) cards[k]={...UNIONS[k],tag:'Link'};
-    const pairs = Object.fromEntries(Object.entries(UNIONS).filter(([k, u]) => !ready(p, k)
-      && [u.weapon, u.armor].every(h => legal(p, h) && !linked(p, h))));
+    for(const k of p.ready) cards[k]={...ADVANCED[k],tag:'Assemble'};
+    const pairs = Object.fromEntries(Object.entries(ADVANCED).filter(([k, u]) => !ready(p, k)
+      && [u.sensor, u.effector].every(h => legal(p, h) && !linked(p, h))));
     if (Object.keys(pairs).length) cards.pair={name:'Prepare a pair',desc:'Raise both halves to at least level 4. Leaves them unlinked.'};
     cards.reset={name:'Reset practice accessories',desc:'Clear session accessories and links.'};
     const show=(options,pick)=>raid.offerChoice('Practice chest · session only',Object.keys(options),id=>{pick(id);this.save(raid);},options);
@@ -93,9 +95,30 @@ export class PracticeSession {
       if(id==='reset')return show({keep:{name:'Keep everything'},confirm:{name:'Confirm reset'}},key=>{if(key==='confirm')for(const slug of Object.keys(p.items))raid.removeItem(slug);});
       if(id==='pair'){
         pairs.keep={name:'Keep everything',desc:'Reset practice accessories in the chest to make room.'};
-        return show(pairs,k=>{if(k==='keep')return;for(const h of [UNIONS[k].weapon,UNIONS[k].armor])if(!(p.items[h]>=4))raid.giveItem(h,true,4-(p.items[h]||0));});
+        return show(pairs,k=>{if(k==='keep')return;for(const h of [ADVANCED[k].sensor,ADVANCED[k].effector])if(!(p.items[h]>=4))raid.giveItem(h,true,4-(p.items[h]||0));});
       }
-      if(ready(p,id))fuse(raid,id);else raid.giveItem(id);
+      if(ready(p,id))assemblePractice(raid,id);else raid.giveItem(id);
     });
   }
+}
+
+// This session has no profile write path. Reject the entire old or malformed layout before granting anything.
+export function restorePracticePairs(raid,save) {
+  if(raid.mode!=='range' || raid.player.itemCount || save?.version!==1 || !Array.isArray(save.order) || save.order.length!==6 ||
+      !save.items || !Array.isArray(save.links)) return false;
+  const seen=new Set();
+  for(const row of save.order){
+    if(!Array.isArray(row) || row.length!==2) return false;
+    for(const [col,id] of row.entries()) if(id!==null){
+      if(!Object.hasOwn(ITEMS,id) || ITEMS[id].category!==['sensor','effector'][col] || seen.has(id) ||
+          !Number.isSafeInteger(save.items[id]) || save.items[id]<1) return false;
+      seen.add(id);
+    }
+  }
+  if(seen.size!==Object.keys(save.items).length || new Set(save.links).size!==save.links.length || save.links.some(k=>{
+    const u=ADVANCED[k]; return !u || !save.order.some(([s,e])=>s===u.sensor && e===u.effector && save.items[s]>=4 && save.items[e]>=4);
+  })) return false;
+  for(const [i,row] of save.order.entries()) for(const id of row) if(id) givePiece(raid,id,true,save.items[id],i);
+  for(const k of save.links) assemblePractice(raid,k);
+  return true;
 }

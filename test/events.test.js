@@ -92,7 +92,7 @@ test('siren: three waves inside its leash, then a cache of one item of three', (
   assert.ok(raid.choice.draft.offers.every(o=>o.grade>=1),'Enhanced or better');
   const had = p.itemCount;
   raid.pickChoice(1);
-  assert.equal(p.itemCount, had + 1);
+  assert.equal(p.itemCount, had + 2); // The first card grants one complete pair.
   assert.ok(p.credits > 0);
   assert.equal(raid.evts.done, 1);
 });
@@ -223,15 +223,17 @@ test('wager terminal: the price climbs, three paid draws per terminal, and the o
 test('reprinter: two confirmed replacements preserve category and cost one level', () => {
   const { raid, e, p } = at('reprinter');
   assert.equal(raid.prompt.ok, false, 'nothing to trade');
-  raid.giveItem('plate_reserve',true,8);raid.giveItem('split_filament');
+  raid.giveItem('stride_counter',true,8);raid.giveItem('arc_splitter');
   const hp = p.maxHp;
   run(raid, 0.9, hold);
-  assert.deepEqual([...raid.choice.ids].sort(), ['keep','plate_reserve','split_filament']);
-  raid.pickChoice(raid.choice.ids.indexOf('plate_reserve'));assert.equal(p.items.plate_reserve,8);raid.pickChoice(0);
-  assert.ok(!p.items.plate_reserve && p.itemCount === 2);
-  const got = Object.keys(p.items).find((id) => id !== 'split_filament');
-  assert.ok(got !== 'plate_reserve' && ITEMS[got].category === 'armor' && p.items[got]===7);
-  assert.ok(p.maxHp<hp, 'the old item stops working');
+  assert.deepEqual([...raid.choice.ids].sort(), ['arc_splitter','keep','stride_counter']);
+  raid.pickChoice(raid.choice.ids.indexOf('stride_counter'));assert.equal(p.items.stride_counter,8);raid.pickChoice(0);
+  assert.ok(!p.items.stride_counter && p.itemCount === 2);
+  const got = Object.keys(p.items).find((id) => id !== 'arc_splitter');
+  assert.ok(got !== 'stride_counter' && ITEMS[got].category === 'sensor' && p.items[got]===7);
+  assert.equal(p.maxHp,hp);
+  const row=p.pairs.find(row=>row.s?.id===got);row.tokens=50;raid.acc.gateUntil=raid.time+3;
+  raid.runeEvent('walk',{distance:3});assert.equal(row.tokens,50,'the replaced stride sensor no longer consumes tokens');
   assert.equal(e.state, 'known');
   run(raid, 0.2); run(raid, 0.9, hold);
   raid.pickChoice(0);raid.pickChoice(0);
@@ -241,12 +243,12 @@ test('reprinter: two confirmed replacements preserve category and cost one level
 
 test('compactor: cancel keeps both pieces; Press adds all donor levels minus one above level four',()=>{
   const {raid,e,p}=at('compactor');assert.equal(raid.prompt.ok,false);
-  raid.giveItem('split_filament',true,6);raid.giveItem('follow_charge',true,5);
+  raid.giveItem('arc_splitter',true,6);raid.giveItem('splash_jacket',true,5);
   const pick=id=>raid.pickChoice(raid.choice.ids.indexOf(id));
-  run(raid,.9,hold);pick('split_filament');pick('follow_charge');pick('keep');
-  assert.equal(e.state,'known');assert.equal(p.itemCount,2);assert.equal(p.items.split_filament,6);
-  run(raid,.2);run(raid,.9,hold);pick('split_filament');pick('follow_charge');pick('confirm');
-  assert.equal(e.state,'done');assert.deepEqual(p.items,{follow_charge:10});
+  run(raid,.9,hold);pick('arc_splitter');pick('splash_jacket');pick('keep');
+  assert.equal(e.state,'known');assert.equal(p.itemCount,2);assert.equal(p.items.arc_splitter,6);
+  run(raid,.2);run(raid,.9,hold);pick('arc_splitter');pick('splash_jacket');pick('confirm');
+  assert.equal(e.state,'done');assert.deepEqual(p.items,{splash_jacket:10});
 });
 
 test('static shrine: the horde moves up 20 s, four answer, one item of three', () => {
@@ -288,7 +290,7 @@ test('greed shrine: a Wanted pack with a two-affix leader; the Prototype comes w
   for (const m of pack) raid.killEnemy(m);
   run(raid, 0.1);
   assert.equal(e.state, 'done');
-  assert.ok(raid.choice.draft.offers.every(o=>o.grade===3));raid.pickChoice(0);assert.ok(Object.values(p.items).includes(2));
+  assert.ok(raid.choice.draft.offers.every(o=>o.grade===3));raid.pickChoice(0);assert.deepEqual(Object.values(p.items),[1,1]);
 });
 
 test('supply drop: with a full grid the first kit fills the last pocket and the second waits at the crate', () => {

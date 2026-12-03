@@ -1,18 +1,17 @@
-"""Pack the original provider emblems into an 8x8 full-colour HUD WebP. Requires Pillow, Node.
+"""Pack the original provider emblems into an 8x8 full-colour HUD WebP. Requires Pillow.
 Run from anywhere. Only removal of dark ground, centering, and resampling are applied.
 """
 from pathlib import Path
 from math import ceil, sqrt
 import json
-import subprocess
 from PIL import Image, ImageChops, ImageDraw, ImageFont
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 GROUPS = json.loads((HERE / 'plates.json').read_text())
-IDS = json.loads(subprocess.check_output(['node', '--input-type=module', '-e',
-    "import {BONUS_IDS} from './src/ui/raid-bonus-art.js';console.log(JSON.stringify(BONUS_IDS))"], cwd=ROOT))
-assert IDS == [key for group in GROUPS.values() for key in group]
+# This historic source sheet retains all original cell locations, including pieces
+# that are no longer drawable. The live rune registry now points to a second sheet.
+IDS = [key for group in GROUPS.values() for key in group]
 REVISIONS = json.loads((HERE / 'revisions.json').read_text())
 CELL = 96
 atlas = Image.new('RGBA', (8 * CELL, 8 * CELL))

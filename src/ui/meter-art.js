@@ -1,4 +1,4 @@
-import { ITEMS, UNIONS } from '../sim/accessory-data.js';
+import { PIECES, ADVANCED, STOCK } from '../sim/accessory-data.js';
 import { raidBonusArt } from './raid-bonus-art.js';
 import { MEDS } from '../sim/meds.js';
 import { SKILL_KITS } from '../sim/skill-data.js';
@@ -7,7 +7,7 @@ import { SKILL_KITS } from '../sim/skill-data.js';
 // the events or merging rows that share a picture (e.g. different enemies' slashes).
 const sources = new Map([
   ...Object.values(SKILL_KITS).flat().map(({ name, behavior }) => [name, behavior]),
-  ...Object.entries({ ...ITEMS, ...UNIONS }).map(([key, { name }]) => [name, raidBonusArt(key)]),
+  ...Object.entries({ ...PIECES, ...ADVANCED, ...STOCK }).map(([key, { name }]) => [name, raidBonusArt(key)]),
   ...Object.entries(MEDS).map(([grade, { name }]) => [name, raidBonusArt(`med_${grade}`)]),
   ...Object.entries({
     'Line Discharge': 'piercingLine', 'Suppression burst': 'burstRifle',

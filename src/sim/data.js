@@ -120,7 +120,8 @@ export const RARITY = [
   { name: 'Prototype', css: '#ffc23d', color: [1.0, 0.78, 0.25], q: 1.45 },
   { name: 'Legendary', css: '#ff5e3a', color: [1.0, 0.4, 0.2], q: 1.7 },
 ];
-export { ITEMS, ITEM_IDS } from './accessory-data.js';
+// Legacy consumers use these generic inventory names; both are views of the new catalog.
+export { PIECES as ITEMS, PIECE_IDS as ITEM_IDS } from './accessory-data.js';
 
 // Stat item stacking: e*s / (1 + 0.1(s-1)), limited to 10e (doc 18).
 export const stackStat = (e, s) => (s <= 0 ? 0 : Math.min(10 * e, (e * s) / (1 + 0.1 * (s - 1))));
@@ -180,7 +181,16 @@ export const SLOT_BASE = {
   shoes: { k: 'move', per: 0.12, label: 'Move speed', unit: '%' },
 };
 // Affix pool: value range at item level 10; scales with sqrt(ilvl / 10).
+// These five recovered fittings roll in their original ranges at every item level.
+export const EQUIPMENT_PASSIVES = {
+  reach_collar:   { label: 'Reach Collar', lo: 5, hi: 15, unit: '%' },
+  impact_reserve: { label: 'Impact Reserve', lo: 3, hi: 10, unit: '%' },
+  plate_reserve:  { label: 'Plate Reserve', lo: 5, hi: 14, unit: '%' },
+  stride_oils:    { label: 'Stride Oils', lo: 2, hi: 7, unit: '%' },
+  ablative_film:  { label: 'Ablative Film', lo: 2, hi: 7, unit: '' },
+};
 export const GEAR_AFFIXES = {
+  ...EQUIPMENT_PASSIVES,
   dmg: { label: 'Damage', lo: 4, hi: 9, unit: '%' },
   aspd: { label: 'Attack speed', lo: 3, hi: 8, unit: '%' },
   crit: { label: 'Critical chance', lo: 3, hi: 7, unit: '%' },

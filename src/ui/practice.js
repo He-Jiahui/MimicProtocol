@@ -1,5 +1,6 @@
 import { playUiMotion, cancelUiMotion } from './choreography.js';
-import { CLASS_IDS, CLASSES, ENEMIES, ITEMS } from '../sim/data.js';
+import { CLASS_IDS, CLASSES, ENEMIES } from '../sim/data.js';
+import { PIECES } from '../sim/accessory-data.js';
 import { t } from '../i18n/index.js';
 import { guideFor, knownMonsters, monsterKinds } from '../sim/bestiary.js';
 import { RANGE_CAP } from '../sim/practice.js';
@@ -17,7 +18,7 @@ export function rangeSummary(session) {
 
 export function rangeBonuses(session) {
   const counts=Object.entries(session.current?.player.items ?? session.loadout);
-  return [...counts].map(([id, n]) => `${t(ITEMS[id].name)} ×${n}`).join(', ') || t('none');
+  return [...counts].map(([id, n]) => `${t(PIECES[id].name)} ×${n}`).join(', ') || t('none');
 }
 
 const nameOf = id => t(ENEMIES[id].name);

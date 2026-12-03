@@ -1,8 +1,9 @@
 import { focusables } from './pad.js';
-import { accessoryGrid, discardControls, unionIngredients } from './accessories.js';
+import { accessoryGrid, discardControls, unionIngredients, highlightPair, chargeStrip } from './accessories.js';
 import { raidBonusArt } from './raid-bonus-art.js';
 import { bossTactic } from './boss-readout.js';
-import { discardDraft } from '../sim/accessory-draft.js';
+import { SENSORS, EFFECTORS, STOCK } from '../sim/accessory-data.js';
+import { discardDraft, validRows } from '../sim/accessory-draft.js';
 // Raid HUD (doc 12). Reads simulation state and events; never writes them, except for
 // answering a pending choice through raid.pickChoice and the bag screen's raid.bag* actions.
 
@@ -94,6 +95,19 @@ export function statusChipHtml(name, col, art, readout, named) {
   return `<span class="chip${named ? ' named' : ''}" style="--c:${col}" aria-label="${name}">${icon(art)}${readout && !named ? `<b>${readout}</b>` : ''}<span class="lbl">${name}</span></span>`;
 }
 
+function draftView(choice,p,id) {
+  const k=choice.cards[id]; if (!k?.category || !choice.draft) return null;
+  const side=SENSORS[id]?'s':'e', have=p.pairs.findIndex(row=>row[side]?.id===id);
+  const rows=have>=0 ? [] : validRows(p,id).filter(i=>!k.paired || !p.pairs[i].e);
+  const row=p.pairs[have>=0 ? have : choice.draft.rowById[id] ?? rows[0]];
+  const s=SENSORS[side==='s' ? id : row?.s?.id] || STOCK.stock_trickle;
+  const e=EFFECTORS[side==='e' ? id : k.paired ? k.effector : row?.e?.id] || STOCK.stock_needle;
+  const mate=side==='s'?e:s;
+  const description=`${t(s.desc)}<br>${t(e.desc)}<br><b>${t(K.pointsPairWith,{name:t(mate.name)})}</b>`;
+  const picker=rows.length>1 ? `<label class="draftRowPicker"><select aria-label="${t(K.chooseBinding,{name:t(k.name)})}" data-draft-row="${id}">${rows.map(i=>`<option value="${i}"${row===p.pairs[i]?' selected':''}>${t(K.bindingRow,{n:i+1})}</option>`).join('')}</select></label>` : '';
+  return {description,rows,picker};
+}
+
 export class Hud {
   constructor() {
     this.root = $('hud');
@@ -164,8 +178,9 @@ export class Hud {
     $('stall').onclick = (e) => { const b = e.target.closest('button[data-stall]'); if (b) { this.stallAct(b.dataset.stall); b.blur(); } };
     // The cards: a number key or an arrow moves to a card, Enter, a click or a tap takes it.
     $('choice').addEventListener('keydown', (e) => {
+      if(e.target.matches?.('[data-draft-row]')) return;
       if(e.repeat && ['Space','Enter'].includes(e.code)){e.preventDefault();return;}
-      const controls=e.code.startsWith('Arrow')?focusables($('choice')):[...$('choiceCards').children];
+      const controls=e.code.startsWith('Arrow')?focusables($('choice')):[...$('choiceCards').querySelectorAll('.card')];
       const k=choiceKey(e.code,controls.indexOf(document.activeElement),controls.length);
       if (k === null) return;
       e.preventDefault(); e.stopPropagation();
@@ -219,6 +234,7 @@ export class Hud {
     $('relay').classList.add('hidden');
     $('touchSkills').open = false;
     $('toasts').innerHTML = ''; $('itemRow').innerHTML = '';
+    this.bindingSample = this.lastBindingHighlight = -Infinity; this.highlightedBinding = -1;
     this.baseClass = {};
     this.tips = {};
     const cls = CLASSES[raid.player.classId];
@@ -395,13 +411,19 @@ export class Hud {
 
   handleEvents(events) {
     const now = performance.now();
+    const highlighted = highlightPair(events,now/1000,this.lastBindingHighlight);
+    if (highlighted !== null) { this.lastBindingHighlight=now/1000; this.highlightedBinding=highlighted; }
     for (const e of events) {
       switch (e.t) {
         case 'dmg': {
           // Merge rapid damage-over-time ticks on the same spot into one number.
           const last = this.nums.length ? this.nums[this.nums.length - 1] : null;
-          if (e.dot && last && last.dot && Math.abs(last.x - e.x) < 0.5 && Math.abs(last.z - e.z) < 0.5 && last.t < 0.3) { last.amount += e.amount; break; }
-          this.nums.push({ x: e.x + (Math.random() - 0.5) * 0.6, z: e.z, h: e.h, amount: e.amount, crit: e.crit, dot: e.dot, guard: e.guard, t: 0 });
+          if (e.itemPair != null) {
+            const other = this.nums.find(n => n.itemPair === e.itemPair && n.targetId === e.targetId && n.t < .15);
+            if (other) { other.amount += e.amount; break; }
+          }
+          if (e.itemPair == null && e.dot && last && last.itemPair == null && last.dot && Math.abs(last.x - e.x) < 0.5 && Math.abs(last.z - e.z) < 0.5 && last.t < 0.3) { last.amount += e.amount; break; }
+          this.nums.push({ x: e.x + (Math.random() - 0.5) * 0.6, z: e.z, h: e.h, amount: e.amount, crit: e.crit, dot: e.dot, guard: e.guard, itemPair:e.itemPair, targetId:e.targetId, t: 0 });
           if (this.nums.length > 60) this.nums.shift();
           break;
         }
@@ -453,6 +475,7 @@ export class Hud {
   }
 
   cancelAccessoryAction() {
+    if (this.invOpen && this.bag.cancelBinding()) return true;
     const panel=this.raid.choice?$('choice'):this.invOpen?$('invBody'):null;
     const detail=panel?.querySelector('.discard[open] details[open]') || panel?.querySelector('.discard[open]');
     if(detail){detail.open=false;detail.querySelector('summary').focus();return true;}
@@ -472,7 +495,7 @@ export class Hud {
     else cancelUiAccents(panel.firstElementChild); // The plate stays; only the old glyphs are leaving.
     // The same offer may be repainted in another language. Keep its focused control and
     // expanded discard details; if focus belongs to Settings, leave it there.
-    const controls = () => [...panel.querySelectorAll('button, summary')];
+    const controls = () => [...panel.querySelectorAll('button, summary, select')];
     const focusIndex = refresh ? controls().indexOf(document.activeElement) : -1;
     const expanded = refresh ? [...(discard.querySelectorAll?.('details') || [])].map(el => el.open) : [];
     $('choiceTitle').textContent = t(c.title);
@@ -480,11 +503,23 @@ export class Hud {
       // A curse, a face-down card or a way out: described by the offer itself.
       const k = c.cards && c.cards[id];
       const parts = unionIngredients(id);
-      if (k) return `<button type="button" class="card" data-i="${i}" style="--rar:${k.col || '#a9d3dc'}"><span class="num">${i + 1}</span><span class="g">${icon(raidBonusArt(k.art ?? id)) || k.glyph || ''}</span><span class="t">${t(k.name)}</span><span class="r">${k.category?t(k.category==='weapon'?'Weapon accessories':'Armor accessories')+' · ':''}${t(k.tag || '')}${parts ? `<br>${parts}` : ''}</span><span class="d">${t(k.desc)}${k.amount?`<br><b>${t(k.amount)}</b>`:''}</span></button>`;
+      const offer = c.draft && k?.category ? draftView(c,raid.player,id) : null;
+      if (k) {
+        const art=icon(raidBonusArt(k.art ?? id)) || k.glyph || '';
+        const card=`<button type="button" class="card" data-i="${i}" style="--rar:${k.col || '#a9d3dc'}"><span class="num">${i + 1}</span><span class="g${k.paired ? ' pairArt' : ''}">${art}${k.paired ? icon(k.effector) : ''}</span><span class="t">${t(k.name)}</span><span class="r">${k.category?t(k.category==='sensor'?K.sensors:K.effectors)+' · ':''}${t(k.tag || '')}${parts ? `<br>${parts}` : ''}</span><span class="d">${offer ? offer.description : t(k.desc)}${k.amount?`<br><b>${t(k.amount)}</b>`:''}</span></button>`;
+        return offer?.picker ? `<div class="bindingOffer">${card}${offer.picker}</div>` : card;
+      }
       const d=ITEMS[id];return `<button class="card" data-i="${i}">${icon(id)} ${t(d.name)}<small>${t(d.desc)}</small></button>`;
     }).join('');
     const extra=$('choiceAccessories');
-    extra.innerHTML=c.draft?`${accessoryGrid(raid.player,'draft')}<p>${t('Choose one of {n}',{n:c.ids.length})} · ${t(c.preview)}</p>`:'';
+    extra.innerHTML=c.draft?`<details><summary>${t('Accessories')}</summary>${accessoryGrid(raid.player,'draft')}</details>`:'';
+    box.onchange = event => {
+      const el = event.target.closest('[data-draft-row]'); if (!el || raid.choice !== c) return;
+      const id = el.dataset.draftRow, rows = draftView(c,raid.player,id)?.rows;
+      if (!rows?.includes(Number(el.value))) return;
+      c.draft.rowById[id] = Number(el.value); this.openChoice({redraw:true});
+      box.querySelector(`[data-draft-row="${id}"]`)?.focus();
+    };
     discard.innerHTML=c.draft && !c.draft.discarded?discardControls(raid.player,Object.keys(raid.player.items)):'';
     discard.onclick = e => {
       if (!e.target.hasAttribute('data-cancel')) return;
@@ -496,7 +531,7 @@ export class Hud {
         if (raid.choice === c && discardDraft(raid, button.dataset.part)) this.openChoice();
       });
     }
-    for (const el of box.children) bindChoiceActivation(el, () => { if (raid.choice === c) this.pickCard(Number(el.dataset.i)); });
+    for (const el of box.querySelectorAll('.card')) bindChoiceActivation(el, () => { if (raid.choice === c) this.pickCard(Number(el.dataset.i)); });
     $('choiceHint').textContent = this.touchMode?t(K.choiceTouch):t('Use a number to focus a card, arrows to navigate, and Enter to select.');
     showUiPanel(panel, true, 'reward', { accents: box.querySelectorAll?.('.g:not(:empty), .card > .art') || [] });
     if (refresh) {
@@ -506,7 +541,8 @@ export class Hud {
   }
   // Focus a card (a number key, an arrow, the pad). Focus alone never takes it.
   focusChoice(i) {
-    const card = $('choiceCards').children[i];
+    const entry = $('choiceCards').children[i];
+    const card = entry?.querySelector?.('.card') || entry;
     if (card && !$('choice').classList.contains('hidden')) card.focus({ preventScroll: true });
   }
   // Close immediately. The simulation still owns the grant and any follow-up offer.
@@ -710,6 +746,13 @@ export class Hud {
     if (input.touchMode !== this.touchMode) {
       this.touchMode = input.touchMode;
       for (const el of $('toasts').children) el.innerHTML = this.toastRenderers.get(el)();
+    }
+    // Fixed sample clock: bars and numbers update together without flashing at frame rate.
+    const sample = Math.floor(performance.now()/100);
+    if (sample !== this.bindingSample) {
+      this.bindingSample = sample;
+      this.set('itemRow','html', raid.driving ? '' : chargeStrip(p,raid.time,
+        !this.reducedMotion.matches && performance.now()/1000-this.lastBindingHighlight < .18 ? this.highlightedBinding : -1));
     }
     // ---- DOM ----
     this.root.classList.toggle('driving', !!raid.driving);
@@ -1413,10 +1456,6 @@ export class Hud {
 
     const covered = this.root?.classList.contains('controlsBlocked');
     if (raid.mode !== 'hub' && !p.dead && !p.hidden && !raid.driving && !covered) {
-      for(const q of raid.acc.scans.values())if(q.extended && raid.time>=q.end && raid.time<q.end+3){
-        const xy=[];if(scene.toScreen(q.x,q.fy+1.8,q.z,W,H,xy)){
-          g.save();g.fillStyle='#bbf6ed';g.textAlign='center';g.font='600 12px sans-serif';
-          g.fillText(t(q.mimic?'Last scanned: Mimic':'Last scanned: human'),xy[0],xy[1]);g.restore();}}
       drawGroundLoot(g, raid, scene, W, H, this.touchMode, lootHudBounds);
     }
 

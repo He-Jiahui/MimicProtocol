@@ -1,12 +1,13 @@
 import { accessoryGrid, discardControls } from './accessories.js';
-import { bagDiscard, owned } from '../sim/accessory-draft.js';
+import { bagDiscard, owned, swapPieces } from '../sim/accessory-draft.js';
 // Raid bag screen (docs 38, 61): the field pack as a real grid. Mouse and touch share one
 // model: select a piece, then a cell (dragging is the same move, and a right-click or the
 // Rotate button turns it). Every change goes through the raid's bag actions; the screen
 // otherwise only reads state. A sealed piece shows its own picture (a helmet is drawn as a
 // helmet) in its quality colour; its facts and worth stay the public view.
 
-import { RARITY, ITEMS } from '../sim/data.js';
+import { PIECES } from '../sim/accessory-data.js';
+import { RARITY } from '../sim/data.js';
 import { publicView, worth } from '../sim/loot.js';
 import { itemColour } from '../sim/items.js';
 import { footprint, dims, occupancy, fitsAt } from '../sim/pack.js';
@@ -34,8 +35,9 @@ export function pieceFacts(it) {
   return { name: itemName(v), facts, value, col: colour(v), v };
 }
 
-export function bagHtml(raid, sel = null, note = '', tips = {}) {
+export function bagHtml(raid, sel = null, note = '', tips = {}, binding = null) {
   const p = raid.player, pk = p.pack;
+  if (raid.mode === 'range') return `<div class="rangeBindings">${accessoryGrid(p,'bag',binding,true)}</div>`;
   const piece = (it, src, x, y) => {
     const F = pieceFacts(it), [w, h] = dims(it, it.at?.r || 0);
     tips[`bag-${it.uid}`] = `<div class="tipName" style="color:${F.col}">${F.name}</div><div class="tipType">${F.facts}</div><div class="tipFoot"><span></span><span>${F.value}</span></div>`;
@@ -82,7 +84,7 @@ export function bagHtml(raid, sel = null, note = '', tips = {}) {
     const prize = n.container && raid.cont[n.container.id].prize === n.item.uid;
     return `${heading}<div tabindex="0" class="near${sel?.uid === n.item.uid ? ' sel' : ''}" data-uid="${n.item.uid}" data-src="${n.ref}" style="--rar:${F.col}"><span>${prize ? `<b class="findFlag">${t('High-value find')}</b>` : ''}${glyph(n.item)} ${F.name}<small>${F.facts}${F.value ? ' · ' + F.value : ''}</small><small class="${ok ? 'up' : 'down'}">${preview}</small></span><button class="small" data-bag="${action}" data-ref="${n.ref}" data-uid="${n.item.uid}" ${ok ? '' : 'disabled'}>${btn}</button></div>`;
   }).join('') || `<div class="empty">${t('Nothing within reach. Search a container or stand by cargo on the floor.')}</div>`;
-  const items=accessoryGrid(p,'bag')+(p.bagDiscarded?'':discardControls(p,Object.keys(p.items).filter(id=>owned(p,ITEMS[id].category).length===6)));
+  const items=accessoryGrid(p,'bag',binding)+(p.bagDiscarded?'':discardControls(p,Object.keys(p.items).filter(id=>owned(p,PIECES[id].category).length===6)));
   return `<div class="bagMain">
       <h3>${t('RAID BACKPACK')} <small>${t('{used}/{total} cells', { used: filled, total: pk.w * pk.h })}</small></h3>
       <div class="bagLoad">${glyph(pk)} ${itemName(pk)} · ${load}</div>
@@ -129,7 +131,7 @@ export class BagScreen {
   }
   get raid() { return this.hud.raid; }
   open() {
-    this.sel = null;
+    this.sel = null; this.binding = null;
     this.raid.pendingPackSwap = null;
     this.note = document.documentElement.classList.contains('touchUI')
       ? t('Tap a piece, then a cell to move it there. You can also drag it; Rotate turns it.')
@@ -144,8 +146,8 @@ export class BagScreen {
     const body = $('invBody'), left = resetScroll ? 0 : body.querySelector('.packScroll')?.scrollLeft;
     const active = document.activeElement;
     const restore = !resetScroll && body.contains(active);
-    const keys = ['bag', 'uid', 'pocket', 'cell'].filter(key => key in (active?.dataset || {}));
-    body.innerHTML = bagHtml(this.raid, this.sel, this.note, this.hud.tips);
+    const keys = ['bag', 'uid', 'pocket', 'cell', 'bind', 'row'].filter(key => key in (active?.dataset || {}));
+    body.innerHTML = bagHtml(this.raid, this.sel, this.note, this.hud.tips, this.binding);
     if (restore) {
       const next = keys.length && visibleControls(body).find(el => keys.every(key => el.dataset[key] === active.dataset[key]));
       (next || visibleControls(body)[0] || $('closeInv')).focus();
@@ -200,10 +202,33 @@ export class BagScreen {
     const it = this.item(uid);
     this.sel = it ? { uid, src, r: it.at?.r || 0 } : null;
   }
+  cancelBinding() {
+    if (!this.binding) return false;
+    const {side,row} = this.binding;
+    this.binding = null; this.render(); this.focusBinding(side,row); return true;
+  }
+  focusBinding(side,row) { $('invBody').querySelector(`[data-bind="${side}"][data-row="${row}"]`)?.focus(); }
+  bindPiece(side,row) {
+    const dst = this.raid.player.pairs[row], held = this.binding;
+    if (!dst || dst.adv || !['s','e'].includes(side)) return;
+    if (held) {
+      if (held.side !== side) return;
+      if (row === held.row) { this.cancelBinding(); return; }
+      if (!swapPieces(this.raid,side,held.row,row)) return;
+      this.raid.practice?.save(this.raid); this.binding = null;
+    } else {
+      if (!dst[side]) return;
+      this.sel = null; this.binding = {side,row};
+    }
+    this.note = ''; this.render(); this.focusBinding(side,row);
+  }
   carried(s = this.sel) { return s && (s.src === 'inv' || s.src === 'pocket'); }
   click(e) {
     if (this.dragged) { this.dragged = false; return; }
     if (!this.raid) return;
+    const binding = e.target.closest('[data-bind]');
+    if (binding) { this.bindPiece(binding.dataset.bind, Number(binding.dataset.row)); return; }
+    this.binding = null;
     if(e.target.hasAttribute('data-cancel')){const box=e.target.closest('details');box.open=false;box.querySelector('summary').focus();return;}
     if(e.target.dataset.part){bagDiscard(this.raid,e.target.dataset.part);this.render();return;}
     const btn = e.target.closest('[data-bag]');

@@ -1263,7 +1263,7 @@ html:not(.touchUI) #hud[data-mode="range"] .mission { width: 300px; }
 /* The range bar sits under the setup it repeats or changes. */
 #rangeBar { display: flex; gap: 6px; }
 #rangeBar button { flex: 1 1 auto; white-space: nowrap; pointer-events: auto; font-size: 13px; padding: 6px 10px; }
-html[data-hud-mode="range"] :is(#touchMap, #touchInv) { display: none; }
+html[data-hud-mode="range"] #touchMap { display: none; }
 
 /* Prologue (DESIGN 2.7): the lesson card and the Relay box; no map, so no map button on touch. */
 html:not(.touchUI) #hud[data-mode="prologue"] .mission { width: 310px; }
@@ -1417,15 +1417,6 @@ body:has(#pause:not(.hidden)) #skipPlate { visibility: hidden; }
 /* Loot search uses the desktop meter's corner; the interaction takes priority until it closes. */
 html:not(.touchUI) #hud:has(#prompt:not(.hidden) #searchList:not(:empty)) #meterLive { visibility: hidden; }
 .accGrid { display:grid; gap:4px; font-size:12px; text-align:left; width:100%; }
-.accRow { display:grid; gap:2px; grid-template-columns:minmax(5em,1fr) repeat(6,minmax(0,1fr)); align-items:stretch; }
-.accRow strong { align-self:center; font-size:.85em; }
-.accSlot { min-width:0; background:#132328; border:1px solid #49656d; padding:2px; text-align:center; overflow-wrap:anywhere; }
-.accSlot small { display:block; }
-.accSlot.vacant { opacity:.45; }
-.accSlot .art { width:18px;height:18px; }
-#itemRow .accGrid { width:340px; pointer-events:auto; }
-/* The raid strip has two equipment rows. Put the desktop radio above both while a line is on screen. */
-html:not(.touchUI) #hud:has(#itemRow .accGrid) #relay { bottom: 244px; }
 #choice .modalBox { max-height:calc(90dvh / var(--ui-scale));overflow:auto; }
 #choiceAccessories { max-width: min(100%,700px);margin:.5em auto; }
 #choiceAccessories p,.discard { font-size:.85em; }
@@ -1875,3 +1866,35 @@ body:has(#hud:not(.hidden)):not(:has(.modal:not(.hidden), dialog[open])) #fps[da
 .resultCause { margin: .4em 0; font-weight: 700; overflow-wrap: anywhere; }
 .resultCounter { margin: .3em 0 .75em; }
 .resultCargo { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: .15em 1em; margin: .65em 0 1em; }
+
+/* Accessory bindings: the narrow-end brackets receive events, chevrons spend charge. */
+.art-rune { mask:var(--art-rune) var(--pos) / 800% 800% no-repeat; background:currentColor; }
+#hud #itemRow:not(:empty) { display:grid; grid-template-columns:repeat(3,84px) 6px repeat(3,84px); gap:0 4px; width:max-content; pointer-events:none; }
+#hud #itemRow:empty { display:none; }
+.chargeCell { position:relative; box-sizing:border-box; height:44px; border:1px solid #68878d; background:#0b161bf5; color:#ebf9f8; display:grid; grid-template-columns:24px minmax(0,1fr); grid-template-rows:1fr 1fr; align-items:center; padding:0 3px; column-gap:3px; font:600 18px/1 var(--mono); }
+.chargeCell:nth-child(4){grid-column:5}.chargeCell.advanced { border:3px double #a7e1eb; padding-inline:1px; }.chargeCell.vacant { border-color:#35484c; color:#859799; background:#11191de6; }
+.pairGlyphs { grid-area:1 / 1 / 3 / 2; align-self:stretch; display:grid; justify-items:center; align-content:center; }
+.pairGlyphs .art { width:18px; height:18px; }.pairGlyphs .art + .art { width:24px; height:24px; }
+.pairCount,.pairPct { grid-column:2; text-align:right; position:relative; z-index:1; }.pairCount {color:#b4c8cc}.chargeCell.recent .pairCount {color:#fff}.chargeCell.highlight {outline:1px solid #bcf9ee;outline-offset:-2px;}
+.chargeTrack { position:absolute; left:29px; right:3px; top:calc(50% - 4px); height:8px; border-right:2px solid #c8e4e4; background:#294247; }.chargeTrack i {display:block;height:100%;background:#6bafb6;}
+#hud:has(#itemRow:not(:empty)) #statusRow {bottom:calc(100% + 50px + var(--field-gap));}
+html:not(.touchUI) #hud:has(#itemRow:not(:empty)) #prompt { bottom:calc(105px + 2 * var(--field-gap)); }
+html:not(.touchUI) #hud:has(#itemRow:not(:empty)) #scanMarkHint { bottom:calc(140px + 2 * var(--field-gap)); }
+.binding,.bindingTitles { display:grid; grid-template-columns:minmax(0,1fr) 1.1em minmax(0,1fr); align-items:center; }.bindingTitles strong:last-child {grid-column:3;}
+.binding .wire {display:block;border-top:2px solid #65979b;}.binding.locked .wire {border-top:4px double #99c4bc;}
+.binding small { grid-column:1 / -1; color:#bbccce; }.bindingTitles strong {font:600 14px var(--sans);}
+.bindPiece,.pieceLabel {display:flex;align-items:center;gap:5px;min-width:0;overflow-wrap:anywhere;text-align:left;}
+.bindPiece {min-height:max(30px, calc(24px / var(--ui-scale)));padding:3px 5px;letter-spacing:0;font:600 13px var(--sans);}.binding .art {width:20px;height:20px;}
+.bindPiece[aria-pressed=true] {outline:2px solid #dcfff8;}.bindPiece.destination {border:2px dashed #a7d0ce;}.bindPiece[aria-disabled=true] {color:#afbec1;}
+.rangeBindings { grid-column:1 / -1; width:min(100%,550px); margin-inline:auto; }.bindingOffer {width:210px; min-width:0; display:flex;flex-direction:column;} #choiceCards .bindingOffer .card {width:100%;flex:1 1 auto;} .draftRowPicker select {width:100%;min-height:max(26px,calc(24px / var(--ui-scale)));background:var(--plate);color:var(--text);border:1px solid var(--edge);font:600 13px var(--mono);text-align:center;} .card .pairArt .art {width:clamp(32px,calc(5vw / var(--ui-scale)),68px);height:clamp(32px,calc(5vw / var(--ui-scale)),68px);}.draftRowPicker {width:100%;} @media(max-width:700px){.bindingOffer {flex:1 1 115px;}}
+.touchUI .bindPiece,.touchUI .draftRowPicker select { min-height:max(44px, calc(44px / var(--ui-scale))); }
+@media(max-width:700px) {#hud #itemRow:not(:empty) {grid-template-columns:repeat(3,68px);gap:2px}.chargeCell:nth-child(4){grid-column:1;}.chargeCell {height:32px;font-size:13px}.pairGlyphs .art {height:14px;width:14px}.pairGlyphs .art+.art {height:16px;width:16px}.chargeTrack {height:4px;top:calc(50% - 2px);}}
+.touchUI #hud #itemRow:not(:empty) {grid-template-columns:repeat(3,64px);gap:2px;bottom:calc(100% + 2px);}
+.touchUI .chargeCell:nth-child(4){grid-column:1;}.touchUI .chargeCell {height:30px;font-size:13px;}.touchUI .pairGlyphs .art {height:13px;width:13px}.touchUI .pairGlyphs .art+.art {height:16px;width:16px}.touchUI .chargeTrack {height:4px;top:calc(50% - 2px);}
+@media (orientation:portrait), (max-width:549px) {
+  .touchUI #hud #itemRow:not(:empty) {bottom:calc(100% + var(--stick) + 2 * var(--field-gap));}
+  .touchUI #hud[data-mode]:has(#itemRow:not(:empty)) #statusRow {bottom:calc(100% + var(--stick) + 64px + 2 * var(--field-gap));}
+}
+.chargeCell.saturated .chargeTrack { background:repeating-linear-gradient(45deg,#755836 0 2px,#d4b47e 2px 4px); }
+.chargeTrack b {position:absolute;left:0;bottom:0;background:#191710;color:#ffe0a1;font:700 12px/1 var(--mono);}
+.emptySocket {display:inline-block;width:16px;height:16px;border:1px dashed #708184;flex:none;}

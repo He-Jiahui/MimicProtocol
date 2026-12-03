@@ -2,24 +2,14 @@
 import { Raid } from '../src/sim/raid.js';
 import { generateWorld } from '../src/sim/world.js';
 import { CLASS_IDS } from '../src/sim/data.js';
-import { UNIONS } from '../src/sim/accessory-data.js';
-import { fuse } from '../src/sim/accessory-draft.js';
+import { ADVANCED } from '../src/sim/accessory-data.js';
 import { newProfile, profileStats } from '../src/sim/profile.js';
 const world = generateWorld(192, { annex: true });
 world.fillRect(45, 60, 159, 139, 0);
 const loadouts = {
-  passive: ['impact_reserve', 'cadence_spring', 'coolant_spine', 'crit_lattice', 'scoring_bit', 'reach_collar'],
-  area: [
-    'split_filament',
-    'follow_charge',
-    'aftershock_lattice',
-    'meridian_pulse',
-    'thermite_thread',
-    'impact_reserve',
-    'thorn_mesh',
-    'echo_step',
-  ],
-  guard: ['return_draw', 'plate_reserve', 'hardlight_weave', 'second_skin', 'ablative_film', 'slip_ward', 'quiet_suture'],
+  rapid: ['trigger_cam','needle_driver','bore_tap','arc_splitter','charge_tap','shock_lance'],
+  area: ['scan_comb','splash_jacket','breech_relay','frag_lobber','apex_tap','pulse_ring'],
+  guard: ['strike_plate','thorn_shell','bleed_gauge','ward_cell','quiet_ear','mend_draw'],
 };
 const gear = profileStats(newProfile()),
   dt = 1 / 30;
@@ -36,7 +26,7 @@ function measure(classId, seed, mode, ids, level, link, aspects) {
   r.world.place(p);
   r.recalc();
   for (const id of ids) r.giveItem(id, true, 4);
-  if (link) fuse(r, link);
+  if (link) { r.draft('Budget scenario'); r.pickChoice(r.choice.ids.indexOf(link)); }
   p.hp = p.maxHp;
   p.barrier = p.barrierMax;
   p.radio = 60;
@@ -77,7 +67,7 @@ const avg = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length,
   seeds = [11, 19];
 const worst = {},
   links = {};
-for (const c of CLASS_IDS)
+for (const c of CLASS_IDS.filter(id=>!process.argv[2] || process.argv[2]===id))
   for (const aspect of [false, 'bulwark', 'second_wind'])
     for (const mode of ['solo', 'pack', 'direct', 'mixed']) {
       const sample = (ids, lv, k) => seeds.map((s) => measure(c, s, mode, ids, lv, k, aspect));
@@ -101,8 +91,8 @@ for (const c of CLASS_IDS)
           };
       }
       if (aspect || !['solo', 'pack'].includes(mode)) continue;
-      for (const [k, u] of Object.entries(UNIONS)) {
-        const ids = [u.weapon, u.armor],
+      for (const [k, u] of Object.entries(ADVANCED)) {
+        const ids = [u.sensor, u.effector],
           off = sample(ids, 10),
           on = sample(ids, 10, k),
           ratio = average(on) / average(off);
