@@ -134,3 +134,24 @@ test('all three real burst rounds start one voice on their firing ticks even dur
     assert.deepEqual(fired,[0,4,8]);assert.deepEqual(starts,fired);
   }
 });
+
+test('a resolved Blade M1 dispatches its slash cue no later than the damage frame', () => {
+  const {r, p, live} = room('blade');
+  const target = r.spawnEnemy('dummy', p.x + 2, p.z);
+  const aim = {mx:0, mz:0, aimX:target.x, aimZ:target.z, aimPick:target.id};
+  const damage = [], slash = [];
+  r.events.length = 0;
+  for (let frame = 0; frame < 12; frame++) {
+    stepRaid(r, dt, {...aim, m1:frame === 0});
+    for (const e of r.events.splice(0)) {
+      if (e.t === 'dmg' && e.x === target.x && e.z === target.z) damage.push(frame);
+      if (e.t === 'sfx' && e.name === 'slash') assert.ok(live.claimed.has(e));
+    }
+    live.draw({build(){}}, {render(){}}, r, aim, dt, 1, {
+      play(cue) { if (cue === 'slash') slash.push(frame); }
+    });
+  }
+  assert.deepEqual(damage, [0]);
+  assert.equal(slash.length, 1);
+  assert.ok(slash[0] <= damage[0], `slash frame ${slash[0]}, damage frame ${damage[0]}`);
+});

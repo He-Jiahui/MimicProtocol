@@ -4,11 +4,12 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-// Run the design probe once against this checkout. The receipt is its untouched
-// 7802ab81 JSON, including null clock fields; never regenerate it during tests.
+// Compare one run against the frozen V1 receipt, including retired clock nulls.
 const root = fileURLToPath(new URL('../', import.meta.url));
 const fixture = 'skills/game-design/practice/x-esc-vfx-1/';
-const expected = JSON.parse(readFileSync(new URL(`../${fixture}receipt-7802ab81.json`, import.meta.url), 'utf8'));
+const receipt = name => JSON.parse(readFileSync(new URL(`../${fixture}${name}`, import.meta.url), 'utf8'));
+const expected = receipt('receipt-v1.json');
+const v0 = receipt('receipt-7802ab81.json');
 const actual = JSON.parse(execFileSync(process.execPath, [`${fixture}measure.mjs`, root], { cwd: root, encoding: 'utf8' }));
 
 // A package owns a particular channel, not every number on its row. Damage,
@@ -18,14 +19,14 @@ function owner(section, row) {
   switch (section) {
     case 'press': {
       const voice = row.classId === 'summoner' ? '4acb567e native throw voice' :
-        row.classId === 'rifleman' ? 'V1 preserves native voice' : 'V1 delayed voice';
+        row.classId === 'rifleman' ? 'V1 preserves native voice' : 'V1 resolved voice';
       return `${voice}; ${timeline}; V2 residual shake`;
     }
     case 'skills':
       if (row.classId === 'summoner' && row.slot === 'r') return `unexercised R; ${timeline}`;
       if (row.slot === 'm2') {
         if (['blade', 'surveyor', 'toxic'].includes(row.classId)) return `V1 preserves delayed release; ${timeline}`;
-        if (['seamwright', 'summoner'].includes(row.classId)) return `V1 placement trial; ${timeline}`;
+        if (['seamwright', 'summoner'].includes(row.classId)) return `V1 placement cue; ${timeline}`;
       }
       return `V1 cue timing; ${timeline}; V7/V8 score focus and accents`;
     case 'hold': return `${timeline}; V2 residual shake`;
@@ -37,7 +38,7 @@ function owner(section, row) {
 
 // V5 camera kick, V6 HUD numbers, V10 settings/pad, and the deferred hold
 // ledger need other witnesses. This fixture does not measure their consumers.
-test('feel-contact: probe sections and row counts match 7802ab81', () => {
+test('feel-contact: probe sections and row counts match the V1 receipt', () => {
   assert.deepStrictEqual(Object.keys(actual).sort(), Object.keys(expected).sort());
   for (const [section, rows] of Object.entries(expected)) assert.equal(actual[section].length, rows.length, section);
 });
@@ -50,3 +51,13 @@ for (const [section, rows] of Object.entries(expected)) {
     });
   }
 }
+
+// Event dispatch at 60 Hz is the voice witness. Projectile travel can put the
+// first damage several ticks later, so compare damage with its own V0 control.
+test('feel-contact: every M1 dispatches its voice within 17 ms and preserves V0 damage time', () => {
+  for (const {classId, damageMs} of v0.press) {
+    const press = actual.press.find(row => row.classId === classId);
+    assert.ok(Number.isFinite(press.attackVoiceHeardMs) && press.attackVoiceHeardMs <= 17, classId);
+    assert.equal(press.damageMs, damageMs, classId);
+  }
+});

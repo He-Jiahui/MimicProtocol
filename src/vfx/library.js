@@ -21,13 +21,18 @@ const kits={
   toxicSpit:['orb','moss','spit',1.3], witherCloud:['pool','jade','hiss',2.7],
   acidSlide:['wake','moss','dash',1.6], plagueBurst:['infection','jade','ult',3.3],
 };
+// These player scores acknowledge a committed action on the first live frame.
+// Delayed releases and warnings keep their own pickup; editor timing is unchanged.
+const resolvedPickup=new Set([
+  'threeStrike','seamThrust','tracerIndex','markerGrenade','toxicSpit','burstRifle',
+  'piercingLine','shearwake','patternDouble','barrage','plagueBurst','datumStake',
+  'fuseTack','deploySentry',
+]);
 const specs=[];
 for(const [actor,kit] of Object.entries(SKILL_KITS)) for(const {name,key,behavior:id} of kit){
   const [body,color,sound,radius]=kits[id];
   const spec={id,name,slot:key,actor,body,ink:pigments[color],sound,radius,max:key==='R',template:'A'};
-  // An instant traced shot already owns the contact: keep its live pickup short.
-  if(id==='piercingLine') spec.livePickup=4;
-  if(id==='burstRifle') spec.livePickup=1; // the first muzzle already fired
+  if(resolvedPickup.has(id)) spec.livePickup=1;
   specs.push(spec);
   if(id==='threeStrike')specs.push({...spec,id:'threeStrike.finisher',name:'Three-Strike Combo · Finisher',sound:'slash3',max:true});
 }
