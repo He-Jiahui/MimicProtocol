@@ -12,7 +12,7 @@ function field() {
   const r = new Raid({ world: map, mode: 'sandbox' });
   r.world.fillRect(90, 90, 120, 120, 0); r.world.setFloor(90, 90, 120, 120, 0);
   Object.assign(r.player, { x: 100, z: 100 }); r.world.place(r.player);
-  r.player.items.salvage_hem = 1;
+  assert.equal(r.giveItem('salvage_loop', true), true);
   r.dropXp(105, 100, 1);
   const k = r.pickups.at(-1);
   return { r, p: r.player, k };
@@ -21,7 +21,7 @@ function field() {
 test('XP gains speed along the field, keeps lateral momentum and coasts to rest outside range', () => {
   const { r, p, k } = field(), dt = 1 / 60;
   r.updatePickups(0.3); close(k.x, 105);
-  r.updatePickups(dt); const first = 105 - k.x;
+  r.updatePickups(dt); const first = 105 - k.x; assert.equal(p.magnetPull, true);
   assert.ok(first > 0.03 && first < 0.04, 'first step is under 4 cm, not an instant 26.7 cm');
   r.updatePickups(dt); assert.ok(105 - k.x > 2 * first);
   close(k.z, 100); assert.ok(k.vx < 0 && Math.abs(k.vx) < 16);

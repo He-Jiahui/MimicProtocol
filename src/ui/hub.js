@@ -1031,14 +1031,14 @@ export function showDebrief(game, d) {
   const nextAction = !tut && nextDebriefAction(p), counter = !tut && !win && counterForCause(d.cause);
   const line = (a, b, col = '') => `<div class="statline"><span>${t(a)}</span><span style="${col ? `color:${col}` : ''}">${b}</span></div>`;
   const recovery = `${d.cause?.source === title ? '' : resultCause(d.cause)}${counter ? `<p class="resultCounter">${t(counter)}</p>` : ''}`;
-  const actions = `<div class="resultActions"><button class="primary" data-act="hub">${t('RETURN TO HUB')}</button>
-      ${nextAction ? `<button data-act="next">${nextAction.label}</button>` : ''}
-      ${p.pendingLift ? '' : `<button data-act="explore">${t('DEPLOY')} · ${t('FREE EXPLORATION')}</button>`}</div>`;
+  const followUp = `${nextAction ? `<button data-act="next">${nextAction.label}</button>` : ''}
+      ${p.pendingLift ? '' : `<button data-act="explore">${t('DEPLOY')} · ${t('FREE EXPLORATION')}</button>`}`;
+  const actions = `<div class="resultActions"><button class="primary" data-act="hub">${t('RETURN TO HUB')}</button>${followUp}</div>`;
   let body, ward;
   if (d.mode === 'chapter') {
     const settlement = resultCargo(d, line) + line('Carried value', d.value) + line('Cash change', `${netCash(d) >= 0 ? '+' : ''}${netCash(d)}¤`)
       + (!win && d.lost > 0 ? `<p>${t('Cargo taken in the ward is not replaced if you lose it. What you leave in a container stays there.')}</p>` : '');
-    ward = wardReturnHTML(p, d, title, settlement, recovery, actions);
+    ward = wardReturnHTML(p, d, title, settlement, recovery, followUp);
   } else if (tut) {
     body = `<p style="line-height:1.55;text-align:center">${t('Relay: "Adequate. You carried out 2 Sealed Data Cases and 1 sealed Rare piece. Report to the hub: sell the cases, process the sealed piece, then gear up for Meridian South."')}</p>`;
   } else {

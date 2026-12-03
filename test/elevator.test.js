@@ -179,7 +179,7 @@ test('Deployment Lift: the first route offers the nine-beat investigation and le
   assert.match(text(), /Beat 1\/9 · Read the ward/);
   assert.match(el.innerHTML, /data-id="explore" aria-pressed="true"[^>]*>/);
   click('mode', { id: 'mainline' });
-  assert.match(text(), /Read the three street records/);
+  assert.match(text(), /Choose which discrepancy to follow first/);
   assert.match(el.innerHTML, /data-id="explore" aria-pressed="false"\s*>/);
   click('mode', { id: 'explore' });
   assert.equal(chapterMode(p), 'explore');

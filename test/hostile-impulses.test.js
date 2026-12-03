@@ -59,7 +59,7 @@ test('Shrike: 1.4 m dive over 0.35 s integrates the launch and vertical accelera
 function reelRun() {
   const r = yard(), e = r.spawnEnemy('matron', 93, 100, { state: 'boss' });
   r.bossArena = { x: 100, z: 100, r: 30 }; Object.assign(r.player, { x: 99, z: 100 });
-  const B = r.boss = { active: true, e, token: 1, rage: 1, webs: [], eggs: [], loomT: 99 };
+  const B = r.boss = { active: true, e, arena:r.bossArena, token: 1, rage: 1, webs: [], eggs: [], loomT: 99 };
   assert.ok(castRush(r, B));
   tickBrood(r, B, B.rush.lead); assert.equal(B.rush.motion, undefined); near(e.x, 93);
   return { r, B, e };

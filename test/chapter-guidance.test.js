@@ -25,9 +25,13 @@ test('the four authored lessons precede the survey order while its card, route a
     'Your communicator carries the same scanner at street range', 'Go in quietly',
   ]);
   assert.equal(lines[4].text, BEATS[0].order); assert.equal(r.time, 0);
-  assert.match(fieldLessonHTML(r), /Read the ward · 0\/3/);
-  assert.equal(t(r.route.target.label), 'Pilot Well');
-  assert.ok(questSummary(r).objective.includes('Read the records at Pilot Well (0/3). Their discrepancies will set the beacon survey.'));
+  assert.match(fieldLessonHTML(r), /Choose: Well west \/ Arcade east · 0\/3/);
+  const nearest = ['well', 'arcade'].sort((a,b) => {
+    const distance = id => Math.hypot(sites.posts[id].x-r.player.x, sites.posts[id].z-r.player.z);
+    return distance(a) - distance(b);
+  })[0];
+  assert.equal(t(r.route.target.label), STREET_COPY[nearest]);
+  assert.ok(questSummary(r).objective.includes(BEATS[0].order));
   assert.equal(wardBrief(p), lines[4].text);
 });
 

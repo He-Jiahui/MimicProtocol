@@ -5,7 +5,7 @@ import { t } from '../i18n/index.js';
 
 // Show the saved order, including a suspended countdown. The rail records lifetime progress;
 // an early extraction on an unchanged step must never look like another completed task.
-export function wardReturnHTML(profile, result, outcome, settlement, recovery = '', actions = '') {
+export function wardReturnHTML(profile, result, outcome, settlement, recovery = '', followUp = '') {
   const step = chapterStep(profile), current = BEATS[step - 1];
   const position = current ? t('MAINLINE {n}/{total}', { n: step, total: BEATS.length }) : t('MAINLINE');
   let index = 0;
@@ -23,10 +23,10 @@ export function wardReturnHTML(profile, result, outcome, settlement, recovery = 
     <header class="wardSignal"><div class="wardStamp"><strong>${t('Spindle Ward')}</strong> · ${t(outcome)}</div>
     <div class="wardProgress"><span>${position}</span><span class="wardRail" aria-hidden="true">${rail}</span></div></header>
     <h1 id="wardOrder">${current ? t(current.title) : t('Chapter 1 complete')}</h1>
-    <div class="wardRack">${actions || `<button type="button" class="primary" data-act="hub">${t('RETURN TO HUB')}</button>`}
+    ${recovery}<div class="wardRack"><button type="button" class="primary" data-act="hub">${t('RETURN TO HUB')}</button>
       <details class="wardNotes" data-ui-mode="Read"><summary>${t('Field notes')}</summary>
         <div class="wardLedger readScroll" tabindex="0" role="region" aria-label="${t('Field notes')}">${settlement}${fieldOrder !== fullOrder ? `<p>${fullOrder}</p>` : ''}${past ? `<ol>${past}</ol>` : ''}</div>
       </details></div>
-    <div class="wardOrder"><p>${fieldOrder}</p>${fine}${recovery}</div>
+    <div class="wardOrder"><p>${fieldOrder}</p>${fine}</div>${followUp ? `<div class="resultActions">${followUp}</div>` : ''}
   </div></section>`;
 }

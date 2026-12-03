@@ -28,7 +28,7 @@ Read left to right: theory explains the failure, rules say what to measure, and 
 | [evaluation-gates](domains/evaluation-gates/theory/model.md) → [rules](domains/evaluation-gates/rules/checks.md) | [review-evidence](domains/evaluation-gates/operations/review-evidence/SKILL.md) | [Flat zone, chest input, waived hardware, intermediate save](domains/evaluation-gates/operations/review-evidence/cases/worked.md) [4] · [Reject a flat drill](domains/evaluation-gates/operations/review-evidence/cases/01-blocking-flat-zone.md) [1] · [Defer perception](domains/evaluation-gates/operations/review-evidence/cases/02-waiver.md) [1] · [Growth and exploration inverses](domains/evaluation-gates/operations/review-evidence/cases/03-growth-and-exploration.md) [1] · [Scaled finite holds](domains/evaluation-gates/operations/review-evidence/cases/04-importance-and-rest.md) [1] · [Native, isolated and full compatibility witnesses](domains/evaluation-gates/operations/review-evidence/cases/witness-scope.md) [1] · [Skip radio, leave, attempt to farm](domains/evaluation-gates/operations/review-evidence/cases/chapter-probes.md) [3] · [Break an approval](domains/evaluation-gates/operations/review-evidence/cases/05-break-an-approval.md) [1] |
 | [physical motion](domains/physical-motion/theory/model.md) → [rules](domains/physical-motion/rules/checks.md) | [launch-burst](domains/physical-motion/operations/launch-burst/SKILL.md) | [Roll + shove, crossed body, trunk](domains/physical-motion/operations/launch-burst/cases/operator.md) [3] · [Combo step, Latchcut, Double](domains/physical-motion/operations/launch-burst/cases/footing.md) [3] · [Ground bodies, airborne intercept, boss lane](domains/physical-motion/operations/launch-burst/cases/hostiles.md) [3] |
 
-**23 operation leaves, 176 worked cases** in the pipeline and 8 domains. [92 score windows](domains/vfx-rhythm/operations/score-impact/windows.md) · [Range review and receipts](practice/x-eval-1/REVIEW.md) · [Source revisions, conflicts and pending checks](provenance/PACKAGES.md).
+**23 operation leaves, 176 worked cases** in the table above (65 case files across the pipeline and eight domains). Later shelves below are counted separately. [92 score windows](domains/vfx-rhythm/operations/score-impact/windows.md) · [Range review and receipts](practice/x-eval-1/REVIEW.md) · [Source revisions, conflicts and pending checks](provenance/PACKAGES.md).
 
 [Reviewed evaluation practice and two losing inverses](practice/x-rev-eval-1/REVIEW.md) · [frozen Range evidence](practice/x-rev-eval-1/range.json) · [UI/HUD fixtures and quest trial](practice/x-rev-eval-1/surfaces.json).
 
@@ -83,9 +83,13 @@ Counted separately. **9 worked cases** in two new files, and rules VL-15 to VL-1
 
 [Probe, receipts and limits](practice/x-esc-vfx-1/README.md).
 
-**Local field operations (X-UI-PROMPT-1):** [attention at the decision](domains/ui-layout/theory/attention.md) → [separate operation proximity from settled chrome](domains/ui-layout/rules/contract.md) → [compose the field](domains/ui-layout/operations/field/README.md) → [hub Talk; mainline Use; exploration Take, wager and Scan; range chest; Annex search; prologue revive; clerk Browse; cinematic Hold](domains/ui-layout/operations/field/cases/operation-at-hand.md). [Research and limits](provenance/operation-prompt.md).
+## Local field operations (X-UI-PROMPT-1)
 
-**T480u practice additions to the operations above.** The earlier inventory count describes the original collection. These are additional operations in practice, not new theory branches:
+One worked comparison with nine mode and decision rows: [attention at the decision](domains/ui-layout/theory/attention.md) → [separate operation proximity from settled chrome](domains/ui-layout/rules/contract.md) → [compose the field](domains/ui-layout/operations/field/README.md) → [hub Talk; mainline Use; exploration Take, wager and Scan; range chest; Annex search; prologue revive; clerk Browse; cinematic Hold](domains/ui-layout/operations/field/cases/operation-at-hand.md). [Research and limits](provenance/operation-prompt.md).
+
+## Spindle Ward and Switchyard practice (X-DEEP-OVERHAUL-1)
+
+Ten additional case files and a frozen measurement receipt extend the operations above:
 
 | Theory → rule | Operation → additional case |
 |---|---|

@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import { Raid } from '../src/sim/raid.js';
 import { t } from '../src/i18n/index.js';
 import { generateWorld } from '../src/sim/world.js';
-import { PIECES, SENSORS, EFFECTORS, ADVANCED, FIRST_SENSORS, sensorScale, effectorScale } from '../src/sim/accessory-data.js';
+import { PIECES, SENSORS, EFFECTORS, ADVANCED, FIRST_SENSORS, pairCost, sensorScale, effectorScale } from '../src/sim/accessory-data.js';
 import { givePiece, swapPieces, bagDiscard, discardDraft, stipend, openDraft, station, cacheTerms, baseOffers } from '../src/sim/accessory-draft.js';
+import { grant, flushAccessories } from '../src/sim/accessory-combat.js';
 import { castSkill } from '../src/sim/skills.js';
 import { EQUIPMENT_PASSIVES, GEAR_AFFIX_IDS } from '../src/sim/data.js';
 import { gearStats, affixRange, rollGear } from '../src/sim/loot.js';
@@ -257,28 +258,25 @@ test('Drag Hook pulls along the contact line from rest, caps at its anchor, and 
     const anchor = dummy(101), body = r.spawnEnemy('walker', 105, 100, { state: 'static' });
     const nearBody = r.spawnEnemy('walker', 101, 100.5, { state: 'static' });
     const caught = r.spawnEnemy('walker', 101, 103, { state: 'static' });
-    land(r, 'm2', anchor);
+    const row=r.player.pairs[0];row.tokens=row.cost;grant(r,0,row.cost,{target:anchor});flushAccessories(r);
+    assert.ok(caught.contactMotions?.length);
     near(body.x, 105); near(nearBody.z, 100.5);
     caught.readerTether = {};
     r.updateEnemies(slices[0]);
-    near(body.x, 104.75); near(body.z, 100); near(nearBody.z, 100.4375);
+    near(body.x, 104.5); near(body.z, 100); near(nearBody.z, 100.4375);
     for (const dt of slices.slice(1)) r.updateEnemies(dt);
-    near(body.x, 103); near(nearBody.z, 100); near(caught.z, 103);
+    near(body.x, 101); near(nearBody.z, 100); near(caught.z, 103);
     r.updateEnemies(0.4);
-    near(body.x, 103); near(nearBody.z, 100); near(caught.z, 103);
+    near(body.x, 101); near(nearBody.z, 100); near(caught.z, 103);
   }
 });
 
-test('Echo Step and Shatter Veil inject outward impulses with their printed travel and zero late motion', () => {
-  for (const [id, length] of [['echo_step', 1.5], ['shatter_veil', 2]]) {
-    const { r, p, dummy } = room(), anchor = dummy(101);
-    const body = r.spawnEnemy('walker', 102, 100, { state: 'static' });
-    body.hp = body.maxHp = 10000;
-    if (id === 'echo_step') { give(r, id); cleanDodge(r); }
-    else { pair(r, id); p.barrier = 5; direct(r, anchor, 6); land(r, 'm2', anchor); }
-    near(body.x, 102);
-    r.updateEnemies(0.12); near(body.x, 102 + length * 0.75);
-    r.updateEnemies(0.12); near(body.x, 102 + length);
-    r.updateEnemies(0.5); near(body.x, 102 + length);
-  }
+test('Cage Current spends its outward impulse on the enemy clock and leaves no late motion', () => {
+  const { r, p } = room();
+  const attacker = r.spawnEnemy('dummy',110,100), body = r.spawnEnemy('walker',102,100,{state:'static'});
+  give(r,'arc_splitter'); give(r,'strike_plate');
+  Object.assign(p.pairs[0],{adv:'cage_current',tokens:10000});
+  grant(r,0,pairCost(p.pairs[0]),{attacker}); flushAccessories(r);
+  near(body.x,102); r.updateEnemies(.12); near(body.x,105);
+  r.updateEnemies(.12); near(body.x,106); r.updateEnemies(.5); near(body.x,106);
 });

@@ -102,3 +102,22 @@ test('landing samples only the concurrent part of a longer shove', () => {
   r.startDash(1,0,5,.12,0,() => { at = p.z; });
   r.movePlayer(.4,input,0); near(at,100.72); near(p.z,100.96);
 });
+
+test('a long frame sweeps the combined burst and contact array up to a wall or a descent lip', () => {
+  for (const obstruction of ['wall', 'lip']) {
+    const w = generateWorld(7, { annex: true });
+    w.fillRect(41,61,159,139,0);
+    const r = setup('rifleman', w), p = r.player, world = r.world;
+    if (obstruction === 'lip') {
+      const yard = heightYard(world,100,80); heightYardEdges(world,100,80);
+      p.x = yard.drop.x - 2; p.z = yard.drop.z; world.place(p);
+    } else world.fillRect(102,98,103,103,1);
+    let landed = 0;
+    r.startDash(1,0,1,.18,0,() => landed++);
+    p.shove = [contactMotion(1,0,4), contactMotion(1,0,2)];
+    r.movePlayer(.5,input,0);
+    assert.equal(p.shove,null); assert.equal(p.dash,null);
+    if (obstruction === 'wall') { near(p.x,102-p.r); assert.equal(landed,1); }
+    else { assert.equal(p.air.m,4); assert.equal(landed,0); }
+  }
+});

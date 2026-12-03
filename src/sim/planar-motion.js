@@ -28,7 +28,7 @@ export function launchBurst(dx, dz, distance, duration, mass = 1) {
   return motion;
 }
 
-// Existing velocity sources (including the operator's shove) and momentum
+// Existing velocity sources (such as enemy hit recoil) and momentum
 // sources use the same position integration. The mover owns world contacts.
 export function integratePlanar(motion, dt, move) {
   return move(motion.vx * dt, motion.vz * dt, dt);

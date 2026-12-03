@@ -46,7 +46,7 @@ test('a marker claims only its actual ground or intercepted burst; the gun thump
     assert.equal(s.fieldFx.marks.filter(e=>e.kind===FX.scorch).length,end==='air'?0:1);
     if(end==='distant'){assert.equal(l.transport.casts.length,0);continue;}
     const heard=[];l.transport.advance(1/60,n=>heard.push(n));
-    const c=l.transport.focus,ground=end==='ground';assert.equal(c.score.id,'markerGrenade'); assert.equal(c.state.held,true);
+    const c=l.transport.focus,ground=end==='ground';assert.equal(c.score.id,'markerGrenade'); assert.equal(c.state.visual,c.frame); assert.equal(sample(c.score,c.frame+1).visual,c.state.visual+1);
     near(c.anchor.x,ground?112:106);near(c.anchor.z,100);near(c.anchor.fy,burst.y??w.floorAt(112,100));
     const teeth=cards(s,c,c.frame).filter(row=>row[7]===CAST.facet);assert.equal(teeth.length,4);
     for(const tooth of teeth)near(tooth[1],c.anchor.fy+.11);

@@ -62,7 +62,7 @@ test('only chapter losses left after the drone choice explain ward cargo inside 
     const { p, d, game } = outing(outcome, lift ? 'courier' : null, undefined, mode);
     if (lift) { assert.ok(p.pendingLift); assert.ok(resolveLift(p, lift).ok); }
     assert.equal(d.lost, lost); showDebrief(game, d);
-    const notes = el.innerHTML.match(/<details class="resultBrief" data-ui-mode="Read"><summary>Field notes<\/summary>(.*?)<\/details>/s);
+    const notes = el.innerHTML.match(/<details class="(?:resultBrief|wardNotes)" data-ui-mode="Read"><summary>Field notes<\/summary>(.*?)<\/details>/s);
     assert.ok(notes); assert.equal(notes[1].includes(sentence), expected);
     assert.ok(!front().includes(sentence));
   }
