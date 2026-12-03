@@ -7,8 +7,9 @@
 // teaching hold and LESSON tag go to TEACH_KEYS lines in a teaching mode (relayHold).
 //
 // A speaker line is scripted: it queues with the keyed lines in the order it was said, and a
-// later line never shortens one on screen. Its kind decides delivery (5.9.3):
-//   lesson  the teaching hold in any mode; never withdrawn unread, whatever its validity says.
+// later line normally leaves the current hold intact. Chapter intel can supersede the opening
+// brief. Otherwise its kind decides delivery (5.9.3):
+//   lesson  the teaching hold in any mode; kept in the live queue regardless of validity.
 //   moment  the ordinary hold; dropped from the queue, or taken off the box, once it is stale.
 // Every speaker line is kept in the pause sheet's radio reader with its tag; the static effect
 // is not a line (2.0 s of noise, no speaker, no text) and is not kept.
@@ -80,6 +81,13 @@ export function noteLine(s, e, valid) {
 // A line arrives from the sim.
 export function queueLine(s, e, valid) {
   noteLine(s, e, valid);
+  if (e.key === 'chapterPost') {
+    // Only the opening brief and survey order can precede a post as chapter speech.
+    // Their reader copies are already filed. Leave earlier post reports in FIFO order.
+    const opening = n => n?.key === 'chapter' && n.speaker;
+    s.relayQ = s.relayQ.filter(n => !opening(n));
+    if (opening(s.currentRelay)) s.relayT = 0;
+  }
   if (isChatter(e)) {
     if (s.relayQ.filter(isChatter).length < CHATTER_CAP) s.relayQ.push(e);
     return;

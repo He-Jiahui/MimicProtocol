@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Raid, stepRaid } from '../src/sim/raid.js';
+import { watchEncounters, fileEncounters } from '../src/sim/bestiary.js';
 import { generateDistrict } from '../src/sim/world.js';
 import { makeChapter } from '../src/sim/chapter.js';
 import { BEATS, SEGMENTS, CHAPTER_WARD, CHAPTER_SEED, chooseChapterMode, chapterMode, recordChapter } from '../src/sim/chapter-track.js';
@@ -26,6 +27,7 @@ function use(r, offer) {
 
 test('the uninterrupted ward pays no numeric reward, including at the return to the lift', () => {
   const p = newProfile(), r = ward(p), script = r.chapter, sites = chapterStreetSites(r.world);
+  watchEncounters(r, p, false);
   const start = structuredClone(p.classes), checkpoints = new Set();
   const check = step => {
     assert.equal(script.ctx.step, step); checkpoints.add(step); assert.equal(r.over, false);
@@ -52,6 +54,8 @@ test('the uninterrupted ward pays no numeric reward, including at the return to 
   use(r,script.frame.offers[0]); check(9); position(r,r.nest.gate); r.killEnemy(r.boss.e); tick(r);
   check(10); assert.deepEqual([...checkpoints],Array.from({length:10},(_,i)=>i+1));
   assert.equal(p.chapter.facts.matron,true); assert.equal(chapterMode(p),'explore');
+  fileEncounters(r, r.events, p, () => {});
+  assert.deepEqual(new Set(p.bestiary), new Set(['mite', 'walker']));
   r.finish('extracted'); applyRaidResult(p,r.result); applyRaidResult(p,r.result);
   assert.deepEqual([p.stats.raids,p.stats.extractions,p.stats.bossKills,p.cash,p.samples,p.cores,p.tierUnlocked,p.stash.length],[1,0,0,300,2,0,1,0]);
   assert.deepEqual(p.classes,start); assert.equal(p.lastDebrief.operatorXp.gain,0); assert.deepEqual(p.mainline.proven,[]);
@@ -74,11 +78,14 @@ test('old receipts survive mode switching; interrupted evidence, cash fines and 
   const drawer = structuredClone(r.cont[c.id].items); if (drawer?.length) {
     const taken=r.take(r.cont[c.id].items,null,r.cont[c.id].items[0]); assert.ok(taken);
   }
+  const floor = r.pickups.find(k => k.floorKey);
+  assert.ok(floor); assert.equal(r.take([floor.item], floor), 1);
   r.finish('dead'); let d=applyRaidResult(p,r.result); assert.deepEqual([d.assessed,d.collected,p.cash],[30,12,0]);
   saveProfile(storage,p); const q=loadProfile(storage); assert.deepEqual(q.mainline,legacy); assert.ok(chooseChapterMode(q,'explore').ok);
   assert.equal(chapterMode(q),'explore'); assert.ok(chooseChapterMode(q,'mainline').ok);
   const again=ward(q); assert.equal(again.chapter.ctx.step,4); assert.deepEqual(again.chapter.ctx.facts.wrong,['resident-1']);
   assert.ok(again.cont[c.id].opened); assert.deepEqual(again.cont[c.id].items,r.cont[c.id].items ?? []);
+  assert.ok(!again.pickups.some(k => k.floorKey === floor.floorKey), 'the taken original floor find is not replaced');
   again.deployId='return'; again.finish('extracted'); d=applyRaidResult(q,again.result); assert.equal(d.assessed,0);
 });
 

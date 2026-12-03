@@ -5,9 +5,8 @@
 ## A. Chapter 1 opens with lore, then the order
 
 **Before (D-E1 arithmetic; D-E2 partial).** Starting beat 1 queues four briefing lines before `order()`. With the Relay hold formula they take 9.0 + 9.2 + 11.3 + 6.5 = **35.9 s**. In the run, the second line was still on screen after arrival at the post. The card (`Read the ward · 0/3`) and route are up at once.
-**After (E0), conditional on John's open question 3** (may the lore lines play after the first order, with the same words?). Until he answers, change nothing. If yes: first call: the existing order string ("Read the three street records. Command needs to know where to leave instruments."). The same four lines stay verbatim, re-timed to play between posts and available in Pause radio history. No line is deleted; the chapter text is unchanged.
-**Checks:** order displayed ≤ 5 s after control; a line invalidated by progress remains readable in history; killing or leaving during the briefing never blocks.
-**Losing control:** deleting lore to hit 5 s. The check is order, not omission.
+**Accepted (t492u, D-E2).** Keep the four lines, then the spoken order if the player has not read a post. At time zero the field card supplies the verb and count, the route targets Pilot Well, Pause/Map has the full sentence, and the Lift has the spoken order. This is the named CX-8 timing exception; the one-owner requirement remains unmet.
+**Interrupt check:** Finish the Pilot Well read while the second lesson is showing, then read Vane Arcade. Both reports reach the live box on their read frame at the sampled pace. The opening speech is already in the Pause reader, in authored order. See `test/chapter-guidance.test.js`. These are delivery checks; whether a first-time player notices the route, especially on touch, is pending.
 
 ## B. World marks are already the best part (keep)
 

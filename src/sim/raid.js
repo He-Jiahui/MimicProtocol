@@ -317,7 +317,7 @@ export class Raid {
   // A mainline lesson keeps the radio to its own lines (and the opening scan lesson); what is
   // muted is dropped, not queued, so nothing bursts out at the handoff.
   radioMuted(key) {
-    return (this.mode === 'chapter' && key !== 'chapter') || this.mode === 'range' || (this.approach && key !== 'terminal') || (this.mainline?.gating && key !== 'mainline' && key !== 'lesson');
+    return (this.mode === 'chapter' && key !== 'chapter' && key !== 'chapterPost') || this.mode === 'range' || (this.approach && key !== 'terminal') || (this.mainline?.gating && key !== 'mainline' && key !== 'lesson');
   }
   toast(text, col = '#cfe', icon = '') { this.emit({ t: 'toast', text, col, icon }); }
   sfx(name, x, z) { const event={ t: 'sfx', name, x, z }; this.emit(event); return event; }

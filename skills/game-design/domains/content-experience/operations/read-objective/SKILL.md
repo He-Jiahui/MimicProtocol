@@ -12,7 +12,7 @@ description: "Answer verb, place and remaining count from one owner while keepin
 1. Name the single owner of the task in this mode ([hud-modes contract](../../../ui-layout/operations/hud-layout/SKILL.md)). Others may point, not restate.
 2. Write three answers: **verb** ("read"), **where** (named place + distance), **how many left** ("1/3"). Put them in the owner within two lines.
 3. Give each answer its best channel: where → world marks and bearing; verb → the prompt at arrival; count → owner, updated in place.
-4. Order speech by usefulness: order first, reason second, lore third. **Chapter 1 is exempt until John answers open question 3** (may its lore lines play after the first order, with the same words?); leave its order as it is. An order should be audible or readable within 5 s of control (trial). Lore that is still queued when the player acts gives way.
+4. Order speech by usefulness: order first, reason second, lore third. An order should be audible or readable within 5 s of control (trial). For the named **CX-8 Chapter 1 exception**, keep the four authored lines first: the field card shows verb and count and the route mark supplies the place at time zero. These are two owners. Reading a post supersedes the opening speech in the live box; the four lines remain in Pause.
 5. Mark choice honestly. A route the player may ignore says *offered* or has an unfollow control.
 6. On completion show the world change before the next card.
 7. Idle ladder as in [onboarding](../onboard-by-doing/SKILL.md), for offered tasks only while followed.

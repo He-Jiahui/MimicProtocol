@@ -6,7 +6,7 @@ import { discardDraft } from '../sim/accessory-draft.js';
 // Raid HUD (doc 12). Reads simulation state and events; never writes them, except for
 // answering a pending choice through raid.pickChoice and the bag screen's raid.bag* actions.
 
-import { CLASSES, ZONES, BANDS, ITEMS, RARITY, AFFIXES, TIERS, CHEST, SCAN_COOLDOWN } from '../sim/data.js';
+import { CLASSES, ENEMIES, ZONES, BANDS, ITEMS, RARITY, AFFIXES, TIERS, CHEST, SCAN_COOLDOWN } from '../sim/data.js';
 import { overhead } from '../sim/lurkers.js';
 import { activeWing, signalLinks } from '../sim/switchyard.js';
 import { nextMedkit, medSpec, medSeconds } from '../sim/meds.js';
@@ -46,6 +46,17 @@ import { hudModeOf, applyHudMode, clearHudMode } from './hud-modes.js';
 import { OPERATOR_GLYPH, queueLine, advanceLine, lineHold, paintRelayBox, readerLines, readerRow } from './speakers.js';
 import { fieldLessonHTML, lessonCardHTML, trainingCardHTML, prologueCardHTML, rangeTargetsHTML } from './mode-panels.js';
 import { stallView, stallPick, stallAmount, stallBorrow, stallConfirm, stallBack, closeStall, loanText, clerkClock, CLERK } from '../sim/clerk.js';
+
+// Filing appends one receipt to the sightings in this frame. Keep the names before
+// the frame is drained; translate when painted, including after a language change.
+function toastRenderer(hud, event, events) {
+  let text = event.text;
+  if (text === 'New field guide in the monster bestiary.') {
+    const monsters = events.filter(e => e.t === 'monsterMet').map(e => message(ENEMIES[e.kind].name));
+    if (monsters.length) text = message('Field guide · {monsters}', { monsters });
+  }
+  return () => `${icon(event.icon)} ${inputHint(text, hud.touchMode)}`;
+}
 
 function canvasPoint(canvas, clientX, clientY) {
   const r = canvas.getBoundingClientRect();
@@ -405,7 +416,7 @@ export class Hud {
           break;
         }
         case 'hurt': this.arcs.push({ angle: e.angle, t: 0 }); break;
-        case 'toast': this.toast(e.col, () => `${icon(e.icon)} ${inputHint(e.text, this.touchMode)}`, urgentToast(e)); break;
+        case 'toast': this.toast(e.col, toastRenderer(this, e, events), urgentToast(e)); break;
         // The sim sends only the public view of a sealed piece; show its bid, not a value.
         // A teaching mode draws pickups quiet, so they never compete with the lesson.
         case 'loot': this.toast(e.col, () => `${icon(itemArt(e.item, e.slot))} ${itemName(e.item)}<small>${e.item.kind === 'resource' ? t('Banked on extraction') : e.item.bid ?? e.item.value}</small>`, false, !!this.layout?.toasts.quietPickups); break;

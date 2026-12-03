@@ -2,15 +2,61 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Raid, stepRaid } from '../src/sim/raid.js';
 import { generateDistrict } from '../src/sim/world.js';
-import { CHAPTER_SEED, CHAPTER_WARD } from '../src/sim/chapter-track.js';
+import { BEATS, CHAPTER_SEED, CHAPTER_WARD } from '../src/sim/chapter-track.js';
 import { makeChapter } from '../src/sim/chapter.js';
-import { chapterStreetSites } from '../src/sim/chapter-streets.js';
-import { lessonCardHTML, pauseBriefHTML } from '../src/ui/mode-panels.js';
-import { mapQuestHTML } from '../src/ui/map-quests.js';
+import { chapterStreetSites, STREET_COPY } from '../src/sim/chapter-streets.js';
+import { fieldLessonHTML, lessonCardHTML, pauseBriefHTML } from '../src/ui/mode-panels.js';
+import { mapQuestHTML, questSummary } from '../src/ui/map-quests.js';
+import { newProfile } from '../src/sim/profile.js';
+import { wardBrief } from '../src/ui/chapter-card.js';
+import { t } from '../src/i18n/index.js';
+import { queueLine, advanceLine, lineHold, readerLines } from '../src/ui/speakers.js';
 
 const world = generateDistrict(CHAPTER_SEED, 0, CHAPTER_WARD);
 const sites = chapterStreetSites(world);
 const cards = r => [lessonCardHTML(r), pauseBriefHTML({ pause: {} }, r), mapQuestHTML(r)];
+
+test('the four authored lessons precede the survey order while its card, route and full objective are live at time zero', () => {
+  const p = newProfile(), r = new Raid({ world, mode: 'chapter', script: makeChapter(p) });
+  const lines = r.events.filter(e => e.t === 'relay');
+  assert.deepEqual(lines.map(e => e.kind), ['lesson', 'lesson', 'lesson', 'lesson', 'moment']);
+  assert.deepEqual(lines.slice(0, 4).map(e => e.text.split('.')[0]), [
+    'We studied the creatures that brought your plane down', 'Aether makes their hull resonate',
+    'Your communicator carries the same scanner at street range', 'Go in quietly',
+  ]);
+  assert.equal(lines[4].text, BEATS[0].order); assert.equal(r.time, 0);
+  assert.match(fieldLessonHTML(r), /Read the ward · 0\/3/);
+  assert.equal(t(r.route.target.label), 'Pilot Well');
+  assert.ok(questSummary(r).objective.includes('Read the records at Pilot Well (0/3). Their discrepancies will set the beacon survey.'));
+  assert.equal(wardBrief(p), lines[4].text);
+});
+
+test('Pilot Well and Vane Arcade reports appear on the read frame and leave all four opening lessons in the reader', () => {
+  const r = new Raid({ world, mode: 'chapter', script: makeChapter(newProfile()) });
+  const radio = { relayQ: [], radioNotes: [], relayT: 0 }, valid = e => !e.valid || e.valid();
+  const brief = r.events.filter(e => e.kind === 'lesson').map(e => e.text);
+  function frame(input) {
+    stepRaid(r, 1/60, input);
+    const lines = r.events.splice(0).filter(e => e.t === 'relay');
+    for (const e of lines) queueLine(radio, e, valid);
+    const up = advanceLine(radio, 1/60, valid, e => lineHold(null, e, t(e.text)));
+    return { lines, up };
+  }
+  // Reproduce the research's fast post times; skip only the long walking legs.
+  for (const [id, arrival] of [['well', 14.7], ['arcade', 26.3]]) {
+    while (r.time < arrival) frame();
+    if (id === 'well') {
+      assert.equal(radio.currentRelay.text, brief[1]); assert.ok(radio.relayQ.some(e => e.kind === 'lesson'));
+    }
+    Object.assign(r.player, sites.posts[id]); world.place(r.player);
+    const report = STREET_COPY[id + 'Read'];
+    let step = frame({ interactPressed: true });
+    for (let f = 0; f < 125 && !step.lines.some(e => t(e.text) === report); f++) step = frame();
+    assert.ok(step.lines.some(e => t(e.text) === report), `the ${id} read completed`);
+    assert.equal(t(step.up?.line.text), report, 'the fresh report reached the box on that frame');
+  }
+  assert.deepEqual(readerLines(radio.radioNotes, valid).filter(n => brief.includes(n.text)).map(n => n.text), brief);
+});
 
 test('the ninth evacuation receipt forecasts the crate deadline before the last resident starts it', () => {
   const residents = sites.evacuation.filter(s => !s.mimic);
@@ -34,7 +80,6 @@ test('the ninth evacuation receipt forecasts the crate deadline before the last 
 
 test('only the spotter’s current nest lights the street and the descent call expires when the brood is spent', async () => {
   const { Scene } = await import('../src/render/scene.js');
-  const { queueLine, advanceLine, readerLines } = await import('../src/ui/speakers.js');
   const { rideLift } = await import('../src/sim/stacks.js');
   const script = makeChapter({ chapter: { step: 6, facts: { carrier: 'well', supply: 'well' } } });
   const r = new Raid({ world, mode: 'chapter', script }), nests = world.pois.filter(p => p.type === 'nest');

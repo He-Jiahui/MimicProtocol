@@ -13,7 +13,7 @@ Numbers marked **P** are existing DarkSignal project values. **G** is a publishe
 | **CX-5 commit point** | Cost is taken once, at completion. Cancel costs 0 and is visible. Leave range ≥ enter range + 0.3 m (**T**) | Pays on press; flickers at the boundary | same |
 | **CX-6 semantic step** | A lesson step completes on the *effect* (sprinted, guarded, hit), and every supported device has a route to complete **and** skip it | Counts a key code; counts a cast that missed; a pad cannot finish | [onboard-by-doing](../operations/onboard-by-doing/SKILL.md) |
 | **CX-7 help ladder** | Control named from the first second of a step; repeat at 20 s, highlight at 45 s idle (**P**) | Control text hidden until the player is already stuck | same |
-| **CX-8 three answers** | At any time in a followed task: *verb*, *where*, *how many left*, from one owner, ≤ 2 lines | Lore precedes the order by more than 5 s (**T**, not applied to Chapter 1 until John's open question 3 is answered); count only in a map | [read-objective](../operations/read-objective/SKILL.md) |
+| **CX-8 three answers** | At any time in a followed task: *verb*, *where*, *how many left*, from one owner, ≤ 2 lines | Lore precedes the order by more than 5 s (**T**; see the Chapter 1 exception below); count only in a map | [read-objective](../operations/read-objective/SKILL.md) |
 | **CX-9 stake pair** | Before a run-level commit: *leave now gives X; failing gives Y; this is kept either way*. X, Y come from the settlement function | Excitement copy only; X ≥ Y by so little that the risk is false; no way out after accepting | [leave-with-stakes](../operations/leave-with-stakes/SKILL.md) |
 | **CX-10 delta on the verb** | Every build gain shows `current → next`, its cap, and marks the control it changes | After-value only; no-op sold as a gain; silent cap | [buy-and-specialise](../operations/buy-and-specialise/SKILL.md) |
 | **CX-11 tell, answer, window** | Entry names the cue, the response and the opening. Available before the second meeting | Lore only; unlocks only on victory | [teach-counterplay](../operations/teach-counterplay/SKILL.md) |
@@ -25,6 +25,8 @@ Numbers marked **P** are existing DarkSignal project values. **G** is a publishe
 | **CX-17 consent to peak** | The action that starts a run-level fight names what starts; cancel window exists; the quiet interval afterwards is reported (changing spawn timing is a separate package) | Teleport into a boss from an unlabelled prop | [call-the-peak](../operations/call-the-peak/SKILL.md) |
 | **CX-18 honest clock** | Protection, receipts and teaching holds run on game time or say otherwise | Pausing burns protection or a receipt | [audit-promises](../operations/audit-promises/SKILL.md) |
 | **CX-19 consumer** | Every player-facing claim in the changed surface has a live consumer and one witness test | Any orphan | same |
+
+**CX-8 — Chapter 1 exception (opening survey):** an authored brief may precede the spoken order when the field card shows verb and count, and the route mark shows the place, from the first frame. This exception covers timing only. The card and route are separate owners: Chapter 1 does **not** pass the one-owner check. On small touch layouts the route may be a symbol or minimap mark; player readability is pending.
 
 **Importance scaling.** Routine: CX-2, 4, 5. Build: add CX-10. Run: add CX-9, 14, 17. Chapter: add CX-8 and the [quest owner's](../../narrative-causality/rules/checks.md) re-entry rules.
 

@@ -81,7 +81,7 @@ export function counterForCause(cause) {
 // Arm only a real outing, with a snapshot of IDs. Replays and simulations have
 // neither a tracker nor a profile reference. Sighting events use the usual frame drain.
 export function watchEncounters(raid, profile, replay) {
-  if (raid.mode === 'raid' || (!replay && ['tutorial', 'prologue'].includes(raid.mode))) {
+  if (raid.mode === 'raid' || raid.mode === 'chapter' || (!replay && ['tutorial', 'prologue'].includes(raid.mode))) {
     raid.seenMonsters = new Set(knownMonsters(profile.bestiary));
   }
 }

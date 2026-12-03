@@ -5,15 +5,15 @@
 ## A. Eighteen good answers, rarely at hand
 
 **Today (D-E1, `src/sim/bestiary.js`).** Entries already follow tell → answer, and many add the window: "Step across the charge lane. If it hits a wall, use the recovery to attack…". They unlock on sight, hit or being hit, and unlock range targets. This is *better* than the reference. Keep the text and the rule.
-**Gap.** They can be read only from Barracks or the range. The toast says a guide was filed but not which.
-**After (E0).** Toast names it: `Field guide · Bloat`. Pause gains `Last met` with that one line. The failure card reuses `guideFor` (see [explain-failure](../../explain-failure/cases/darksignal.md)).
+**Gap.** They can be read only from Barracks or the range. The previous toast said a guide was filed but not which.
+**Shipped (D-E2, t492u).** The existing toast names the newly met kinds.
+**Proposed (E0).** Pause gains `Last met` with that one line. The failure card reuses `guideFor` (see [explain-failure](../../explain-failure/cases/darksignal.md)).
 **Checks:** toast uses existing lane and cap; Pause line is read-only; locked kinds remain anonymous.
 
-## B. Chapter encounters teach nothing to the book
+## B. File a chapter sighting even after a replay
 
 **Before (D-E1, rechecked).** `watchEncounters` arms only for `raid`, and for first-time `tutorial` and `prologue`. `chapter` is not in the list, so the first real enemies and the unfinished Matron never file. The test file does not list chapter as an intended exclusion.
-**After: undecided. John's open question 1.** *If* John says that chapter encounters file, add `chapter` when not a replay; filing is knowledge, not numeric reward, so the chapter's "pays no numeric reward" rule stands. *If* he says they do not, change nothing here and record why. No default is adopted.
-**Checks, only if John says yes:** meet → file once → survives reload; re-entering a closed beat files nothing new; `test/chapter-flow.test.js` reward isolation stays green.
+**Accepted (t492u, D-E2).** The chapter has no replay of its own. It files encounters even when an earlier replay left the session flag set. A visible hostile files once; a disguised contact must reveal first. Re-entry with a reloaded profile does not file it twice. The staged nine-task test meets Mite and Husk and still pays no numeric reward. See `test/bestiary.test.js` and `test/chapter-flow.test.js`.
 
 ## C. What is this thing for?
 

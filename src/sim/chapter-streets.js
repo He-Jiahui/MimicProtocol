@@ -109,7 +109,7 @@ function survey(raid, ctx, sites, props) {
   const read = slots(ctx.facts, 'intel'), id = ['well', 'arcade', 'exchange'].find(k => !read.includes(k));
   const go = offer(raid, ctx, `intel-${id}`, sites.posts[id], text('read'), 2, () => {
     if (read.includes(id)) return;
-    read.push(id); tell(raid, id + 'Read');
+    read.push(id); raid.relay(text(id + 'Read'), 'chapterPost');
     if (read.length === 3) ctx.advance(); else ctx.save();
   });
   return { line: text('intel', { n: read.length, place: text(id) }), target: target(go, text(id)), offers: [go], props };

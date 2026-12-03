@@ -7,6 +7,7 @@ import { PracticeSession, RANGE_DEFAULTS } from '../src/sim/practice.js';
 import { Raid, stepRaid } from '../src/sim/raid.js';
 import { generateWorld } from '../src/sim/world.js';
 import { rangeSetupHTML } from '../src/ui/practice.js';
+import { Hud } from '../src/ui/hud.js';
 import { icon } from '../src/ui/icons.js';
 
 const yard = generateWorld(7, { annex: true });
@@ -58,6 +59,36 @@ test('field contact files visible living monsters, never distant spawns, hidden 
   assert.ok(a.p.bestiary.includes('lobber'), 'incoming combat contact also counts');
   const longShot = r.spawnEnemy('mote', 12, 25); r.playerHit(longShot, 9999, 'ballistic', {aimed: true}); a.drain(r);
   assert.ok(longShot.dead); assert.ok(a.p.bestiary.includes('mote'), 'a first hit can arrive before proximity detection');
+});
+
+for (const replay of [false, true]) test(`chapter sightings file once across reload and wait for reveal (replay=${replay})`, () => {
+  const { p, storage } = account();
+  function enter(profile) {
+    const r = new Raid({ world: yard, mode: 'chapter' });
+    watchEncounters(r, profile, replay);
+    Object.assign(r.player, { x: 89, z: 82 });
+    return r;
+  }
+  let writes = 0;
+  const see = (r, profile) => {
+    r.updateEnemies(1/60);
+    fileEncounters(r, r.events, profile, () => { writes++; saveProfile(storage, profile); });
+    const toasts = [];
+    Hud.prototype.handleEvents.call({ toast(_color, render) { toasts.push(render()); } }, r.events);
+    r.events.length = 0;
+    return toasts.join(' ');
+  };
+  const r = enter(p), hidden = r.spawnEnemy('hollow', 92, 82, { state: 'disguised' });
+  assert.doesNotMatch(see(r, p), /Field guide/); assert.equal(writes, 0);
+  r.spawnEnemy('brute', 92, 82); r.spawnEnemy('mite', 93, 82);
+  const receipt = see(r, p);
+  assert.match(receipt, /Field guide · Brute \+ Mite/); assert.equal(writes, 1);
+  assert.deepEqual(p.bestiary, ['brute', 'mite']);
+  r.reveal(hidden, true); assert.match(see(r, p), /Field guide · Hollow/);
+  const q = loadProfile(storage), again = enter(q);
+  assert.deepEqual(new Set(q.bestiary), new Set(['brute', 'mite', 'hollow']));
+  again.spawnEnemy('brute', 92, 82); assert.doesNotMatch(see(again, q), /Field guide/);
+  assert.equal(writes, 2);
 });
 
 test('every monster body has a field guide, and saves keep only actual encountered IDs', () => {

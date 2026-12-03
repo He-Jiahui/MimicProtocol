@@ -978,8 +978,7 @@ function nextDebriefAction(p) {
     const cost = repairCost(it);
     if (p.cash >= cost) return { uid: it.uid, label: t('Review repair: {slot} · {cost} Cash', { slot: t(SLOT_LABEL[slot]), cost }) };
   }
-  // Dummies are available even with an empty bestiary. Naming a particular enemy here
-  // would promise a target that might not be filed (notably in the ward).
+  // The dummy is always available; monster targets require a filed encounter.
   return { label: `${t('Practice range')} · ${t('FREE')}` };
 }
 
@@ -1026,7 +1025,7 @@ export function showDebrief(game, d) {
   let body;
   if (d.mode === 'chapter') {
     const completed = BEATS.slice(0, chapterStep(p) - 1).map(b => `<li>${t(b.title)}</li>`).join('');
-    body = `<p>${wardBrief(p)}</p>${completed ? `<ol>${completed}</ol>` : ''}
+    body = `<p>${wardBrief(p)}</p>${!win && d.lost > 0 ? `<p>${t('Cargo taken in the ward is not replaced if you lose it. What you leave in a container stays there.')}</p>` : ''}${completed ? `<ol>${completed}</ol>` : ''}
       ${d.assessed ? line('Evacuation fine', t('{assessed} Cash assessed · {collected} collected', d)) : ''}`;
   } else if (tut) {
     body = `<p style="line-height:1.55;text-align:center">${t('Relay: "Adequate. You carried out 2 Sealed Data Cases and 1 sealed Rare piece. Report to the hub: sell the cases, process the sealed piece, then gear up for Meridian South."')}</p>`;

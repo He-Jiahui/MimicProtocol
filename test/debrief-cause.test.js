@@ -18,10 +18,10 @@ const click = act => { const target = { dataset: { act }, closest: s => (s === '
 const text = html => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 const front = () => text(el.innerHTML.split('<details')[0]);
 const world = generateWorld(21), fatalLabel = 'Husk · Slash';
-function outing(outcome, drone = null, prepare = () => {}) {
+function outing(outcome, drone = null, prepare = () => {}, mode = 'raid') {
   el.innerHTML = ''; document.activeElement = null;
   const p = newProfile(); p.tutorial.done = true; p.cash = 0;
-  const r = new Raid({ world, seed: 1, drone });
+  const r = new Raid({ world, seed: 1, drone, mode });
   if (drone) p.bay = { kind: 'drone', drone, uid: 'fitted', unid: false };
   r.player.credits = 550;
   r.player.inv = ['a','b'].map(uid => ({ uid, kind: 'loot', name: 'Power Cell', value: 250, w: 1, h: 1 }));
@@ -52,6 +52,21 @@ for (const outcome of ['dead', 'curfew', 'extracted']) for (const drone of [null
     assert.equal(document.activeElement.dataset.act, 'hub');
   });
 }
+
+test('only chapter losses left after the drone choice explain ward cargo inside closed Field notes', () => {
+  const sentence = 'Cargo taken in the ward is not replaced if you lose it. What you leave in a container stays there.';
+  for (const [mode, outcome, lift, lost, expected] of [
+    ['chapter', 'dead', ['a'], 1, true], ['chapter', 'dead', ['a','b'], 0, false],
+    ['chapter', 'extracted', null, 0, false], ['raid', 'dead', null, 2, false],
+  ]) {
+    const { p, d, game } = outing(outcome, lift ? 'courier' : null, undefined, mode);
+    if (lift) { assert.ok(p.pendingLift); assert.ok(resolveLift(p, lift).ok); }
+    assert.equal(d.lost, lost); showDebrief(game, d);
+    const notes = el.innerHTML.match(/<details class="resultBrief" data-ui-mode="Read"><summary>Field notes<\/summary>(.*?)<\/details>/s);
+    assert.ok(notes); assert.equal(notes[1].includes(sentence), expected);
+    assert.ok(!front().includes(sentence));
+  }
+});
 
 test('reloaded lift and closed debrief show the same fatal attack; the lift only previews its selection', () => {
   const { p, game } = outing('dead', 'courier');
