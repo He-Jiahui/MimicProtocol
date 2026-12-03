@@ -28,5 +28,5 @@ export { spawnProloguePack, unlockPrologueLine, startPrologueHorde } from './pro
 export function pollPrologueHorde() {}
 
 // ---- H7 (PR-A2): the case, the signal point and the drop items. ----
-export { prologueCaseInteractables, grantPrologueCase, placePrologueSignal, scanPrologueSignal, prologueHordeDrop, ensureFirstAidKit } from './prologue-items.js';
+export { prologueCaseInteractables, grantPrologueCase, placePrologueSignal, prologueSignalSubject, scanPrologueSignal, prologueHordeDrop, ensureFirstAidKit } from './prologue-items.js';
 export const CASE_UIDS = ['prologue-communicator', 'prologue-signal', 'prologue-medkit', 'prologue-blackbox'];

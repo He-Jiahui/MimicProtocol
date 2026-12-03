@@ -125,6 +125,7 @@ function promptFor(raid, it, live, away = false) {
     key: it.key, results: it.results, label, need: it.need, progress, ok: it.ok !== false, type: it.type, want: it.want || 0,
     uids: it.items ? it.items.map((i) => i.uid) : null, ref: it.st,
     confirmSpill: it.type === 'swap' && it.action === 'confirm',
+    spillCount: it.type === 'swap' ? it.plan?.left.length : 0,
     mode, waiting: mine && live, reverse: mine && !live, armed,
   };
 }

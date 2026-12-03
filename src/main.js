@@ -592,7 +592,7 @@ const game = {
     if (!f) { input.setPadKeys(null); return; }
     // The prologue's end card: any fresh pad press leaves it; the held button waits for release.
     if (this.endCard) { input.blockPad(f); if (f.edges.size) this.endCard.press(); return; }
-    if (f.edges.size || f.nav) document.documentElement.classList.add('padNav');
+    if (f.edges.size || f.nav || f.stickStarted) document.documentElement.classList.add('padNav');
     const playing = isPlayState(this.state);
     const dialog = document.querySelector('dialog[open]');
     // A native dialog owns Start, too. Do not resume the raid or open another sheet behind it.

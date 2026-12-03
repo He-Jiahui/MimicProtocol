@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { operationFixture } from './operation-fixture.js';
 import assert from 'node:assert/strict';
 import { generateWorld } from '../src/sim/world.js';
 import { Raid, stepRaid } from '../src/sim/raid.js';
@@ -102,4 +103,16 @@ test('a ruptured cyst marks a wide blast first; its direct dose follows contact 
     const hp = p.hp; if (!stay) at(r, A); run(r, 1); near(p.hp, hp); assert.equal(p.vDrain, 0);
     run(r, 0.7); assert.equal(p.hp < hp, stay); assert.equal(p.vDrain > 0, stay);
   }
+});
+
+test('a stripped fitting switches from E to the independent scan sweep during pulse cooldown', () => {
+  const r=raid(), site=r.nest.sites[0], {paint}=operationFixture();
+  at(r,site); r.updateInteract(0,{}); assert.equal(r.prompt.type,'fitting');
+  assert.equal(paint(r).scanMarkHint.html,'','collecting the fitting still owns E');
+  press(r); run(r,2.6); assert.ok(site.taken); assert.equal(r.prompt.ok,false);
+  r.player.cd.scan=10; assert.ok(paint(r).scanMarkHint.html.includes(site.name));
+  r.doScan(); assert.ok(site.sweep); assert.equal(r.player.cd.scan,10);
+  const started = paint(r); assert.equal(started.scanMarkHint.html,'');
+  assert.equal(started.prompt.class,'hidden','the spent fitting must not ask for another scan during the sweep');
+  run(r,2.1); assert.ok(Number.isFinite(site.bearing)); assert.equal(paint(r).scanMarkHint.html,'');
 });

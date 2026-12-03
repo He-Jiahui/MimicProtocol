@@ -69,12 +69,21 @@ export function placePrologueSignal(raid) {
   return true;
 }
 
+const inSignalReach = raid => {
+  const { x, z } = raid.world.prologueData.signal;
+  return dist(raid.player.x, raid.player.z, x, z) <= 4;
+};
+export function prologueSignalSubject(raid) {
+  return raid.signalPlaced && !raid.signalActive && inSignalReach(raid) && raid.findCargo(signal)?.where === 'inv'
+    ? 'Temporary Signal Point' : null;
+}
+
 export function scanPrologueSignal(raid) {
   if (!raid.signalPlaced) return false;
   // While the beat still delegates C to the device, a second press cannot trace.
   if (raid.signalActive) return true;
   const { x, z, y } = raid.world.prologueData.signal, p = raid.player;
-  if (dist(p.x, p.z, x, z) > 4) {
+  if (!inSignalReach(raid)) {
     raid.toast('Move closer to the signal point');
     return true;
   }

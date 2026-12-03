@@ -277,7 +277,7 @@ test('the HUD leaves during a camera and comes back at the handoff; the skip pla
   assert.ok(Object.values(slots).every((e) => !e.classList.contains('locked')), 'and no slot keeps a lock glyph');
   assert.deepEqual(LOCK_SLOTS, { fire: 'm1', m2: 'm2', dodge: 's', ult: 'r', scan: 'scan', med: 'med' });
   // Flat technical style: plain plates, a mono label, a drawn padlock; the touch pause button stays.
-  assert.match(css, /#skipPlate \{[^}]*background: var\(--panel\); border: 1px solid var\(--edge\);[^}]*font: 11px var\(--mono\)/);
+  assert.match(css, /#skipPlate \{[^}]*left: 50%; top: 60%;[^}]*border: 1px solid var\(--edge\);[^}]*14px[^}]*var\(--mono\)/);
   assert.match(css, /\.skill\.locked::after/);
   assert.match(css, /#hud\.cinematic > \.raidHeader > :not\(#touchMenu\)/);
   assert.match(css, /html\.cinematic canvas#overlay \{ opacity: 0;/, 'the reticle and world bars leave with the HUD');

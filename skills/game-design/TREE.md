@@ -82,3 +82,5 @@ Counted separately. **9 worked cases** in two new files, and rules VL-15 to VL-1
 | [feedback-juice](domains/feedback-juice/theory/model.md) → [rules](domains/feedback-juice/rules/checks.md) | [cue-matrix](domains/feedback-juice/operations/cue-matrix/SKILL.md) | Light-hit stack, one flag with two meanings, burst flash, early press: [light-hit-stack](domains/feedback-juice/operations/cue-matrix/cases/light-hit-stack.md) [4] |
 
 [Probe, receipts and limits](practice/x-esc-vfx-1/README.md).
+
+**Local field operations (X-UI-PROMPT-1):** [attention at the decision](domains/ui-layout/theory/attention.md) → [separate operation proximity from settled chrome](domains/ui-layout/rules/contract.md) → [compose the field](domains/ui-layout/operations/field/README.md) → [hub Talk; mainline Use; exploration Take, wager and Scan; range chest; Annex search; prologue revive; clerk Browse; cinematic Hold](domains/ui-layout/operations/field/cases/operation-at-hand.md). [Research and limits](provenance/operation-prompt.md).

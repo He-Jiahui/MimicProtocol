@@ -143,7 +143,7 @@ test('prologue HUD: the lesson card and the Relay box; no board, route, map, clo
   for (const id of ['actionBar', 'itemRow', 'lessonCard', 'relay']) assert.ok(s.has(id), `shown: ${id}`);
   for (const id of ['questPanel', 'routeChip', 'mapWrap', 'clockRow', 'nightBar', 'commChip', 'zoneChip', 'threat', 'credits', 'deployStrip', 'rangeCard', 'rangeTargets', 'rangeBar']) assert.ok(!s.has(id), `hidden: ${id}`);
   // Nothing else invites: no XP row, carry or load figures, boss bar, scan-mark hint, stall or hall plate.
-  assert.deepEqual([...s].sort(), ['actionBar', 'camHint', 'itemRow', 'lessonCard', 'relay', 'touchMenu']);
+  assert.deepEqual([...s].sort(), ['actionBar', 'camHint', 'itemRow', 'lessonCard', 'relay', 'scanMarkHint', 'touchMenu']);
   for (const id of [...L.show, ...L.emphasis]) assert.ok(GOVERNED.includes(id), id);
   assert.deepEqual(L.emphasis, ['lessonCard', 'relay']);
   assert.equal(L.objective, 'prologue');

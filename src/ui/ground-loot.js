@@ -43,11 +43,9 @@ export function groundLootLabels(raid, scene, W, H, touch, measure, hudBounds) {
   for (const { k, x, y, focused } of candidates) {
     if (!raid.cargoReachable(k)) continue;
     const { text, colour, art } = caption(k);
-    let cue = '';
-    if (focused) {
-      cue = !raid.prompt.ok ? t('Stays here') : touch ? t('Use') : 'E';
-      if (raid.prompt.confirmSpill) cue += ` · ${t('Confirm spill')}`;
-    }
+    // The field prompt owns the input legend. The leader identifies the exact
+    // drop even among identical names, and preserves refusal and spill terms.
+    const cue = focused && (!raid.prompt.ok ? t('Stays here') : raid.prompt.confirmSpill ? t('Confirm spill') : '');
     const label = cue ? `${cue}  ·  ${text}` : text;
     const w = Math.min(W - 4, measure(label) + 16 + (art ? HEIGHT : 0)), left = Math.max(2, Math.min(W - w - 2, x - w / 2));
     const base = Math.max(2, Math.min(H - HEIGHT - 2, y - HEIGHT - GAP));

@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { operationFixture } from './operation-fixture.js';
 import assert from 'node:assert/strict';
 import { generateDistrict } from '../src/sim/world.js';
 import { Raid, stepRaid } from '../src/sim/raid.js';
@@ -160,4 +161,14 @@ test('a completed ward rebuilt from its receipts retains the spent nest and brea
   assert.equal(r.boss, null); assert.equal(saved.length, 0);
   assert.equal(r.events.filter(e => e.t === 'banner' && e.title === 'MATRON DOWN').length, 0);
   assert.match(t(script.frame.line), /quiet/i);
+});
+
+test('chapter step eight paints only the nearby unread spindle whose authored Scan can take a bearing now', () => {
+  const {r}=run(8,{}), {paint}=operationFixture('mainline'), site=r.nest.sites[2];
+  const prompt=()=>paint(r).scanMarkHint.html;
+  at(r,{x:site.x+3.01,z:site.z}); assert.equal(prompt(),'');
+  at(r,site); assert.ok(prompt().includes(site.name));
+  r.player.cd.scan=5; assert.equal(prompt(),''); assert.equal(r.doScan(),false); assert.equal(site.bearing,null);
+  r.player.cd.scan=0; assert.ok(prompt().includes(site.name)); assert.ok(r.doScan()); assert.ok(Number.isFinite(site.bearing));
+  r.player.cd.scan=0; assert.equal(prompt(),'','the already-read station must not offer another bearing');
 });

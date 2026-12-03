@@ -23,7 +23,8 @@ import { lateStreet, TRACE_SECONDS } from '../sim/pressure.js';
 import { storeyInfo } from '../sim/stacks.js';
 import { exitInfo } from '../sim/jobs.js';
 import { CURSES, wagerCost, wagerGuaranteed } from '../sim/events.js';
-import { orderLines, scanMarkHint } from '../sim/contracts.js';
+import { isLocked } from '../sim/locks.js';
+import { orderLines } from '../sim/contracts.js';
 import { BagScreen } from './bag.js';
 import { itemName, message, t, upper } from '../i18n/index.js';
 import { DISTRICTS } from '../sim/districts.js';
@@ -40,7 +41,7 @@ import { showUiPanel } from './panel-motion.js';
 import { playUiMotion, cancelUiMotion, cancelUiAccents } from './choreography.js';
 import { laneAdd, laneAge, urgentToast } from './toast-lane.js';
 import { K } from './pending-keys.js';
-import { applyFieldSlots, fieldBurstClocks, fieldPressure, nextFieldClock } from './field-layout.js';
+import { applyFieldSlots, fieldBurstClocks, fieldPressure, nextFieldClock, operationFocus, scanSubject } from './field-layout.js';
 import { uiScale } from './ui-scale.js';
 import { doorLegendHTML } from './minimap.js';
 import { hudModeOf, applyHudMode, clearHudMode } from './hud-modes.js';
@@ -736,6 +737,51 @@ export class Hud {
       && (raid.mode === 'raid' || raid.mode === 'tutorial' || raid.mode === 'prologue');
   }
 
+  updateOperation(raid, scene) {
+    const p = raid.player, L = this.layout;
+    // Only the owner that can receive the next field input may advertise it.
+    const fieldOpen = !raid.stall && !raid.choice && !raid.over && !p.dead && !p.hidden && !this.root.classList.contains('controlsBlocked');
+    const offer = fieldOpen && !isLocked(raid, 'use') ? raid.prompt : null;
+    const canShowScan = fieldOpen && !offer?.ok && !raid.driving && !isLocked(raid, 'scan') && L?.show.includes('scanMarkHint');
+    const subject = canShowScan && scanSubject(raid, offer);
+    const sweepStarted = offer?.type === 'fitting' && offer.ref?.taken && offer.ref.sweep;
+    const pr = subject || sweepStarted ? null : offer;
+    this.set('scanMarkHint', 'html', subject ? `<span class="key"><span class="keyDesktop">C</span><span class="keyPad">LB</span><span class="touchOnly">${t('Scan')}</span></span>${t(subject)}<button type="button" class="slotTrigger touchOnly" data-action="scan" aria-label="${t('Scan')}"></button>` : '');
+    if (pr || subject) {
+      const rect = this.root.getBoundingClientRect();
+      if (rect.width && rect.height) {
+        const focus = operationFocus(scene, p, this.overlay.clientWidth, this.overlay.clientHeight, rect);
+        const id = pr ? 'prompt' : 'scanMarkHint';
+        this.set(id, '--operation-x', `${focus.x.toFixed(2)}%`);
+        this.set(id, '--operation-y', `${focus.y.toFixed(2)}%`);
+      }
+    }
+    if (!pr) { this.set('prompt', 'class', 'hidden'); return; }
+    const full = t(pr.label), wager = pr.type === 'event' && pr.ref?.kind === 'wager' && pr.ok;
+    // Keep every item name in the reader, and the consequence of pressing here.
+    const label = pr.ok && pr.spillCount ? t('{preview} · Leave here: {pieces}', {
+      preview: t(pr.confirmSpill ? 'Confirm spill' : 'SWAP PACK'), pieces: pr.spillCount,
+    }) : wager ? t(wagerGuaranteed(pr.ref) ? 'Guaranteed Enhanced' : 'Blind draw · ambush?') : full;
+    this.set('prompt', 'class', [pr.ok ? '' : 'bad', pr.mode === 'instant' ? 'instant' : '', pr.armed ? 'armed' : '', pr.waiting ? 'waiting' : '', pr.reverse ? 'reverse' : '', label.length > 64 ? 'longTerms' : ''].filter(Boolean).join(' '));
+    const floor = focusedGroundPickup(raid);
+    this.set('prompt', '--pickup-colour', floor ? itemColour(floor.item) : 'var(--acc)');
+    const supply = floor && (floor.item.kind === 'med' || floor.item.kind === 'pack') ? itemArt(floor.item)
+      : pr.type === 'deployReel' ? 'spindle_reel' : pr.supply;
+    this.set('promptArt', 'html', supply ? icon(supply) : '');
+    $('fieldPrice').hidden = !wager;
+    if (wager) this.set('fieldCost', 'text', String(wagerCost(pr.ref)));
+    this.set('promptText', 'text', label);
+    if ($('promptText').title !== full) {
+      $('promptText').setAttribute('aria-label', full);
+      $('promptText').title = full;
+    }
+    this.set('promptFill', 'width', `${(pr.progress * 100).toFixed(0)}%`);
+    this.set('searchList', 'html', searchListHtml(pr.results, this.touchMode));
+    const ex = pr.type === 'extract' && raid.world.extractions.find((e) => e && raid.poi[e.id] === pr.ref);
+    const van = pr.type === 'job' && pr.ref?.ready && pr.ref;
+    this.set('promptClocks', 'html', ex ? clocksHTML(siteTimers(raid, 'extract', ex.id)) : van ? clocksHTML(siteTimers(raid, 'job', van.id)) : '');
+  }
+
   update(raid, scene, dt, input) {
     const p = raid.player;
     // The world state picks the composition: a mainline raid turns into free exploration on the
@@ -865,30 +911,7 @@ export class Hud {
       if (ready !== s.ready) { s.ready = ready; s.el.classList.toggle('ready', ready); }
     }
     this.renderStall(raid);
-    // Prompt.
-    this.set('scanMarkHint', 'text', inputHint(scanMarkHint(raid), this.touchMode));
-    const pr = raid.prompt;
-    this.set('prompt', 'class', pr ? [pr.ok ? '' : 'bad', pr.mode === 'instant' ? 'instant' : '', pr.armed ? 'armed' : '', pr.waiting ? 'waiting' : '', pr.reverse ? 'reverse' : ''].filter(Boolean).join(' ') : 'hidden');
-    if (pr) {
-      const floor = focusedGroundPickup(raid);
-      this.set('prompt', '--pickup-colour', floor ? itemColour(floor.item) : 'var(--acc)');
-      const supply = floor && (floor.item.kind === 'med' || floor.item.kind === 'pack') ? itemArt(floor.item)
-        : pr.type === 'deployReel' ? 'spindle_reel' : pr.supply;
-      this.set('promptArt', 'html', supply ? icon(supply) : '');
-      const full = t(pr.label), wager = pr.type === 'event' && pr.ref?.kind === 'wager' && pr.ok;
-      $('fieldPrice').hidden = !wager;
-      if (wager) this.set('fieldCost', 'text', String(wagerCost(pr.ref)));
-      this.set('promptText', 'text', wager ? t(wagerGuaranteed(pr.ref) ? 'Guaranteed Enhanced' : 'Blind draw · ambush?') : full);
-      if ($('promptText').title !== full) {
-        $('promptText').setAttribute('aria-label', full);
-        $('promptText').title = full;
-      }
-      this.set('promptFill', 'width', `${(pr.progress * 100).toFixed(0)}%`);
-      this.set('searchList', 'html', searchListHtml(pr.results, this.touchMode));
-      const ex = pr.type === 'extract' && raid.world.extractions.find((e) => e && raid.poi[e.id] === pr.ref);
-      const van = pr.type === 'job' && pr.ref?.ready && pr.ref;
-      this.set('promptClocks', 'html', ex ? clocksHTML(siteTimers(raid, 'extract', ex.id)) : van ? clocksHTML(siteTimers(raid, 'job', van.id)) : '');
-    }
+    this.updateOperation(raid, scene);
     // Anchor to the occupied edge, not to the old minimap size. While the counter
     // owns the right column, incoming warnings use the left rail under the brief.
     if (!this.touchMode && (this.toastLane.length || raid.stall)) {

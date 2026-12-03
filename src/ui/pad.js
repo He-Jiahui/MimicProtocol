@@ -54,7 +54,10 @@ export function padFrame(state, pad, dt) {
   let nav = null;
   if (dir !== state.dir) { state.dir = dir; state.t = PAD_REPEAT_DELAY; nav = dir; }
   else if (dir && (state.t -= dt) <= 0) { state.t += PAD_REPEAT_RATE; nav = dir; }
-  return { held, edges, nav };
+  const stickActive = pad?.axes?.some(v => Math.abs(v) > 0.16) || false;
+  const stickStarted = stickActive && !state.stickActive;
+  state.stickActive = stickActive;
+  return { held, edges, nav, stickStarted };
 }
 
 // The next control in reading order; the ends stop rather than wrap.

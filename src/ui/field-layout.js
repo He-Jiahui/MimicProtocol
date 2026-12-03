@@ -1,5 +1,6 @@
 // Screen placement is independent of which world rules permit a widget (hud-modes.js).
 // The sheet slot has no field footprint; its information is reachable through Map, Bag or Pause.
+import { nearbyScanMark } from '../sim/contracts.js';
 import { t } from '../i18n/index.js';
 import { commTarget } from '../sim/route.js';
 import { siteTimers } from './site-timers.js';
@@ -23,6 +24,27 @@ export function applyFieldSlots(doc, layout) {
       el.dataset.fieldIa = el.hasAttribute?.('data-mode-off') || !layout ? 'hidden' : priority;
     }
   }
+}
+
+// The reticle is centered in shoulder view. In tactical view the cursor is free,
+// so follow the operator instead. Convert viewport pixels to the zoomed safe HUD.
+export function operationFocus(scene, player, width, height, hudRect) {
+  const point = [];
+  if (scene.cam.shoulder || !scene.toScreen(player.x, (player.fy || 0) + 1.2, player.z, width, height, point)) {
+    point[0] = width / 2; point[1] = height / 2;
+  }
+  return { x: 100 * (point[0] - hudRect.left) / hudRect.width, y: 100 * (point[1] - hudRect.top) / hudRect.height };
+}
+
+// Combat scans stay on the skill rail. Only a device that Scan can operate
+// now may borrow the field cue. A sweep on a stripped fitting ignores pulse cooldown.
+export function scanSubject(raid, offer) {
+  const scripted = raid.script?.scanSubject?.(raid);
+  if (scripted) return scripted;
+  if (offer?.type === 'fitting' && offer.ref?.taken && !offer.ref.sweep && offer.ref.bearing === null && !raid.chapter) return offer.ref.name;
+  if (raid.chapter || raid.mode === 'prologue' || raid.player.cd.scan) return null;
+  const mark = nearbyScanMark(raid);
+  return mark && (mark.kind === 'stack' ? 'Stack mark' : 'Survey mark');
 }
 
 // One live task clock, not a scrolling catalogue. A selected route already owns its own clocks.

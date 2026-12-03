@@ -89,3 +89,5 @@ Evidence and sources: [presentation and routine](provenance/presentation-and-rou
 | Which small package does this? | [DESIGN-X-ESC-VFX-1](../../DESIGN-X-ESC-VFX-1.md) section 6 |
 
 **X-ITEM-RUNES-1 implementation:** [Five live comparisons](domains/growth-flow/operations/bind-trigger-effect/cases/live-bindings.md) cover why a delayed hit, locked row or paid assembly disagreed with the previous system. [Implementation practice](practice/x-item-runes-1/implementation.md) binds the test paths, retuned model, model limits and next human questions.
+
+**Players do not see the E / Use prompt:** [place the available operation beside the operator or reticle](domains/ui-layout/operations/field/cases/operation-at-hand.md). Includes the left-lane failure, seven named world/owner cases, scan priority and cinematic Hold. Start here before moving any settled HUD instruments.

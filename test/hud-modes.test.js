@@ -301,8 +301,9 @@ test('G1-G7 are kept in every mode: ask-once way out, Resume first, translated q
   for (const line of block.split('\n').filter((l) => /\dd?v[hw]/.test(l))) assert.ok(!/\d(d?vh|vw)(?! \/ var\(--ui-scale\))/.test(line), line);
   // Never colour alone: tracks, steps, switches, targets and the lift carry a glyph.
   assert.match(trackHTML(1, 3, 'x'), /<i class="done"><\/i><i class="now">▶<\/i><i><\/i>/);
-  // P3: the scan hint no longer shares the prompt's anchor.
-  assert.match(css, /#scanMarkHint \{ transform: translate\(-50%, calc\(-100% - 6px\)\); \}/);
+  // P3: a nearby use owns the shared location before the alternative scan.
+  assert.match(hudSrc, /this\.updateOperation\(raid, scene\)/);
+  assert.match(css, /#hud\[data-mode\] :is\(#prompt, #scanMarkHint\)[^{]*\{[^}]*--operation-y[^}]*--operation-x/);
 });
 
 test('new per-mode strings are English keys awaiting translation', () => {
