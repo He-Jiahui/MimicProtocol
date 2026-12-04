@@ -92,7 +92,7 @@ test('siren: three waves inside its leash, then a cache of one item of three', (
   assert.ok(raid.choice.draft.offers.every(o=>o.grade>=1),'Enhanced or better');
   const had = p.itemCount;
   raid.pickChoice(1);
-  assert.equal(p.itemCount, had + 2); // The first card grants one complete pair.
+  assert.equal(p.itemCount, had + 2); // The selected piece and the random starter each occupy a socket.
   assert.ok(p.credits > 0);
   assert.equal(raid.evts.done, 1);
 });
@@ -290,7 +290,9 @@ test('greed shrine: a Wanted pack with a two-affix leader; the Prototype comes w
   for (const m of pack) raid.killEnemy(m);
   run(raid, 0.1);
   assert.equal(e.state, 'done');
-  assert.ok(raid.choice.draft.offers.every(o=>o.grade===3));raid.pickChoice(0);assert.deepEqual(Object.values(p.items),[1,1]);
+  assert.ok(raid.choice.draft.offers.every(o=>o.grade===3));
+  const chosen=raid.choice.ids[0]; raid.pickChoice(0);
+  assert.equal(p.items[chosen],2); assert.deepEqual(Object.values(p.items).sort(),[1,2]);
 });
 
 test('supply drop: with a full grid the first kit fills the last pocket and the second waits at the crate', () => {
