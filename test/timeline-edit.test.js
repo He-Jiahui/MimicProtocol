@@ -247,14 +247,16 @@ test('optional hostile glint and recorded voice remain locked even when removal 
 });
 
 test('copy and repeat cannot propagate future format fields from a permissive import', () => {
-  for (const extend of [t => { t.births = [0]; }, t => { t.keys[0].push('easeIn'); }]) {
-    const imported = structuredClone(b);
-    extend(imported.tracks[last]);
-    validate(imported);
-    refuses(/cannot copy/, copyClipFrom, w, imported, last, 4);
-    refuses(/cannot copy/, copyClip, imported, last);
-    refuses(/cannot copy/, repeatClip, imported, last, 1, 4, 1);
-  }
+  const misplacedBirths = structuredClone(b);
+  misplacedBirths.tracks[last].births = [0];
+  assert.throws(() => validate(misplacedBirths), {message: 'barrage: births require a trail or dust clip'});
+
+  const imported = structuredClone(b);
+  imported.tracks[last].keys[0].push('easeIn');
+  validate(imported);
+  refuses(/cannot copy/, copyClipFrom, w, imported, last, 4);
+  refuses(/cannot copy/, copyClip, imported, last);
+  refuses(/cannot copy/, repeatClip, imported, last, 1, 4, 1);
 });
 
 test('typed fields follow the channel, release phase and presence of glint life', () => {
