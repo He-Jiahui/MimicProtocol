@@ -1984,3 +1984,7 @@ html:not(.touchUI) #hud:has(#itemRow:not(:empty)) #scanMarkHint { bottom:calc(14
 .vfxTimeline [data-typed-fields] label {gap:.5em;flex-wrap:wrap}
 .vfxTimeline [data-emission-span],.vfxTimeline [data-cutoffs] {color:#b4d4ce}
 .vfxTimeline [data-cutoffs] ul {margin:.25em 0;padding-inline-start:1.4em}
+
+.tlPreview {display:flex;flex-wrap:wrap;gap:4px 10px}
+.tlPreview label {display:grid;gap:2px;color:#b4d4ce;font-size:12px}
+.tlLiveWind {margin-inline-start:.75em;color:#b4d4ce;font-weight:400}

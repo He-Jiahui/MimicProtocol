@@ -67,5 +67,9 @@ export const K = {
   glintContactLife: 'Locked: the contact glint lasts one frame.', makeConstant: 'Make constant',
   emissionSpan: 'Birth span: {birth}f · Last particle fade: {fade}f',
   cutoffAdvice: 'Dissipation advice', cutoffGain: '{channel} at {frame}f cuts off at gain {gain}',
+  // TODO(codex): translate. TE8 timeline preview controls.
+  previewMode: 'Preview mode', previewAuthored: 'Authored', previewLive: 'Live', previewWarned: 'Warned',
+  previewLoop: 'Loop', previewOnce: 'No loop', previewAll: 'Loop all', previewPhase: 'Loop phase',
+  previewSpeed: 'Playback speed', liveWindup: 'live: {live}f of {wind}f',
 };
 export const PENDING_KEYS = Object.values(K);
