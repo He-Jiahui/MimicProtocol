@@ -1,4 +1,4 @@
-import { inspectorFields, makeConstant, setField, setKey } from '../vfx/score-edit.js';
+import { emissionLimit, setBirths, inspectorFields, makeConstant, setField, setKey } from '../vfx/score-edit.js';
 import { startOf } from '../vfx/score.js';
 import { t } from '../i18n/index.js';
 import { K } from './pending-keys.js';
@@ -23,6 +23,17 @@ export function createTimelineInspector(el, commit) {
   const fields = el('typed-fields'), span = el('emission-span'), constant = el('make-constant');
   const advice = el('cutoffs'), list = advice.querySelector('ul');
   let score, index;
+  const birthLabel = document.createElement('label'), births = document.createElement('input');
+  const birthControl = document.createElement('div'), hint = document.createElement('small');
+  hint.id = 'tl-birth-hint'; births.setAttribute('aria-describedby', hint.id);
+  births.dataset.field = 'births';
+  birthLabel.append(t(K.birthFrames), births);
+  birthControl.append(birthLabel, hint); span.after(birthControl);
+  births.onchange = () => {
+    const text = births.value.trim();
+    const frames = text ? text.split(',').map(part => /^\d+$/.test(part.trim()) ? Number(part) : NaN) : undefined;
+    commit(setBirths(score, index, frames));
+  };
   constant.textContent = t(K.makeConstant);
   constant.onclick = () => commit(makeConstant(score, index));
   fields.onchange = ({target}) => {
@@ -60,8 +71,14 @@ export function createTimelineInspector(el, commit) {
       input.value = field.value ?? ''; input.disabled = blocked || !!field.lockedReason;
     });
     constant.hidden = timingLocked; constant.disabled = blocked;
-    span.hidden = !['dust','trail'].includes(clip.channel);
-    span.textContent = span.hidden ? '' : t(K.emissionSpan, {birth:clip.length - clip.life, fade:clip.life});
+    const count = emissionLimit(next, clip);
+    birthControl.hidden = span.hidden = !count;
+    births.disabled = blocked;
+    births.value = clip.births?.join(', ') ?? '';
+    hint.textContent = count ? t(K.birthHint, {count, last:clip.length - clip.life}) : '';
+    const last = clip.births?.at(-1);
+    span.textContent = !count ? '' : last === undefined ? t(K.emissionSpan, {birth:clip.length - clip.life, fade:clip.life})
+      : t(K.birthEnd, {last, end:last + clip.life});
   }
   function showCutoffs(next) {
     const items = dissipationCutoffs(next).map(row => {

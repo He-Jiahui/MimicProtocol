@@ -87,6 +87,17 @@ export function validate(s) {
     if(t.drift!==undefined) need(t.channel==='dust' && drifts.has(t.drift), 'unknown dust drift');
     if(t.channel==='glint') need(t.phase===I && t.length===1, 'glint is one frame at contact');
     if(t.channel==='trail' || t.channel==='dust') need(t.phase===D && t.trigger==='impact' && Number.isInteger(t.life) && t.life>0 && t.life<=t.length, 'particle lifetime outside emitter');
+    if (Object.hasOwn(t, 'births')) {
+      need(t.channel === 'trail' || t.channel === 'dust', 'births require a trail or dust clip');
+      const limit = t.channel === 'trail' ? 10 : s.template === 'A' ? 8 : 4;
+      need(Array.isArray(t.births) && t.births.length >= 1 && t.births.length <= limit, `births require 1 to ${limit} entries`);
+      let previous = 0;
+      for (const frame of t.births) {
+        need(Number.isInteger(frame) && frame >= 0 && frame <= t.length - t.life, `birth frames must be whole frames from 0 to ${t.length - t.life}`);
+        need(frame >= previous, 'birth frames must be in non-decreasing order');
+        previous = frame;
+      }
+    }
     if(t.channel==='trail') need(t.moveRate>0 && t.scaleRate===2*t.moveRate, 'trail expansion and travel');
     if(t.phase===D && at+t.length===s.end) need(t.keys.at(-1)[1]===0 && Math.abs(curve(t,t.length-1))<.01, 'final release must return to rest before cutoff');
     need(['easeIn','easeOut','step','exp'].includes(t.easing), 'unknown easing');

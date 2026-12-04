@@ -9,11 +9,10 @@ const families = new Map(Object.entries({
   hit: marker, voice: marker, glint: lane('Contact', 'Instant', 'gain'),
   shake: lane('Camera', 'Duration, locked', 'peak'),
   body: lane('Body packets', 'Duration', 'move', 'trim', 'add', 'copy', 'repeat', 'remove', 'release shape', 'edges'),
-  trail: lane('Emission', 'Duration with births', 'window', 'life', 'speed', 'axis'),
-  dust: lane('Emission', 'Duration with births', 'window', 'life', 'wobble', 'drift'),
+  trail: lane('Emission', 'Duration with births', 'window', 'life', 'speed', 'axis', 'births'),
+  dust: lane('Emission', 'Duration with births', 'window', 'life', 'wobble', 'drift', 'births'),
   movement: curves, animation: curves, orbit: curves, decal: curves, rumble: curves, tailTone: curves,
 }));
-// Capabilities offered in TE1; emission birth frames are reserved for TE5.
 export const family = channel => families.get(channel);
 
 function need(ok, message) { if (!ok) throw new Error(message); }
@@ -111,6 +110,23 @@ const shapes = 'shear airstrike ruptureFront cinder rupture rimeNova siphon drag
 const numeric = (name, value, min, max, step = 'any') => ({name, value, min, max, step});
 const choice = (name, clip, options) => ({name, value:clip[name], options});
 
+// The lane shows the renderer's fractional defaults. Only explicit whole frames are saved.
+export function emissionLimit(score, clip) {
+  return clip.channel === 'trail' ? 10 : clip.channel === 'dust' ? (score.template === 'A' ? 8 : 4) : 0;
+}
+export function emissionFrames(score, clip) {
+  const n = emissionLimit(score, clip);
+  return clip.births ?? Array.from({length:n}, (_, j) => j * (clip.length - clip.life) / (n - 1));
+}
+export function setBirths(score, i, frames) {
+  return edit(score, s => {
+    const clip = track(s, i);
+    need(emissionLimit(s, clip), 'births require a trail or dust clip');
+    if (frames === undefined) delete clip.births;
+    else clip.births = structuredClone(frames);
+  });
+}
+
 export function inspectorFields(score, i) {
   const clip = track(score, i);
   switch (clip.channel) {
@@ -193,11 +209,10 @@ export function addClip(score, channel, phase, offset) {
   });
 }
 
-// Imported drafts may contain fields that today's reader ignores. Do not
-// propagate future birth timing or per-key easing through an ordinary copy.
+// Keep emitter timing on copies, but never propagate misplaced births or extended keys.
 function copyable(t) {
-  need(!Object.hasOwn(t, 'births') && t.keys.every(k => k.length === 2),
-    'cannot copy birth frames or extended keys');
+  need((!Object.hasOwn(t, 'births') || ['trail','dust'].includes(t.channel)) && t.keys.every(k => k.length === 2),
+    'cannot copy misplaced birth frames or extended keys');
 }
 // Same-score copies default to directly after the original. Cross-score copies
 // retain their phase-local onset unless given a target offset (and optionally phase).

@@ -71,5 +71,8 @@ export const K = {
   previewMode: 'Preview mode', previewAuthored: 'Authored', previewLive: 'Live', previewWarned: 'Warned',
   previewLoop: 'Loop', previewOnce: 'No loop', previewAll: 'Loop all', previewPhase: 'Loop phase',
   previewSpeed: 'Playback speed', liveWindup: 'live: {live}f of {wind}f',
+  // TODO(codex): translate. TE5 particle emission timing.
+  birthFrames: 'Birth frames (comma-separated)', birthEnd: 'Last birth: {last}f · Last particle ends: {end}f',
+  birthHint: '1–{count} entries from 0 to {last}f. Repeat a frame for a burst; leave blank for even spacing.',
 };
 export const PENDING_KEYS = Object.values(K);

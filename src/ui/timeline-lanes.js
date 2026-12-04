@@ -1,5 +1,5 @@
 import { PHASES, curve, startOf } from '../vfx/score.js';
-import { family, addClip, copyClipFrom, removeClip, repeatClip, moveClip, trimClip,
+import { emissionFrames, family, addClip, copyClipFrom, removeClip, repeatClip, moveClip, trimClip,
   addKey, removeKey, setKey, setEdge, stretchClip } from '../vfx/score-edit.js';
 import { t } from '../i18n/index.js';
 
@@ -101,7 +101,13 @@ export function createTimelineLanes(el, {select, commit, report, pause, isBlocke
     const y = v => 100 * (hi - v) / (hi - lo);
     bar.style.left = percent(startOf(score,c),score.end);
     bar.style.width = percent(c.length,score.end);
-    if (c.channel === 'trail' || c.channel === 'dust') bar.style.setProperty('--birth-span',percent(c.length-c.life,c.length));
+    if (row.ticks) {
+      bar.style.setProperty('--birth-span',percent(c.length-c.life,c.length));
+      const cohorts = new Map();
+      for (const frame of emissionFrames(score,c)) cohorts.set(frame, (cohorts.get(frame) ?? 0) + 1);
+      // Coincident births share a tick; its height shows how many start together.
+      row.ticks.setAttribute('d', [...cohorts].map(([f,n]) => `M${100*f/c.length} 0v${14+6*(n-1)}`).join(' '));
+    }
     line.setAttribute('points',Array.from({length:31},(_,j) => `${100*j/30},${y(curve(c,c.length*j/30))}`).join(' '));
     if (row.locked) return;
     while (dots.children.length > c.keys.length) dots.lastChild.remove();
@@ -116,7 +122,12 @@ export function createTimelineLanes(el, {select, commit, report, pause, isBlocke
     const graph = svg('svg'), line = svg('polyline'), dots = make('span','tlDots');
     const locked = lockReason(c);
     row.dataset.row = i; button.dataset.i = i; button.textContent = c.channel; button.onclick = () => select(i);
-    if (c.channel === 'trail' || c.channel === 'dust') bar.classList.add('tlEmitter');
+    let ticks;
+    if (c.channel === 'trail' || c.channel === 'dust') {
+      bar.classList.add('tlEmitter'); ticks = svg('path');
+      ticks.setAttribute('stroke','#ffc77c'); ticks.setAttribute('vector-effect','non-scaling-stroke');
+      graph.append(ticks);
+    }
     graph.setAttribute('viewBox','0 0 100 100'); graph.setAttribute('preserveAspectRatio','none'); graph.append(line);
     bar.dataset.part = 'move'; bar.append(graph,dots); lane.append(bar); row.append(button,lane);
     if (locked) {
@@ -126,7 +137,7 @@ export function createTimelineLanes(el, {select, commit, report, pause, isBlocke
       for (const edge of ['start','end']) { const handle = make('i','tlEdge'); handle.dataset.part = edge; bar.append(handle); }
     }
     if (c.channel === 'movement') { const note = make('small','tlLaneNote'); note.textContent = t('movement, metres along facing, drawn only'); row.append(note); }
-    return {row,button,lane,bar,line,dots,locked,i};
+    return {row,button,lane,bar,line,dots,ticks,locked,i};
   }
   function render(next) {
     cancel();

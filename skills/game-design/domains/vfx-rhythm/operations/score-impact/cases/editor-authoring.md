@@ -33,3 +33,9 @@ Now import `brute.wall` with `life: 7` on its contact glint. That input passes t
 Keep the authored frames, clip data and elapsed seconds fixed; vary only the pickup the shipped library supplies. On TE4 parent `d0ce01a`, Barrage still has 16 authored frames, but its explicit pickup is **1**. A test copy without that override takes **4** frames, as in the earlier design measurement. From frame 7 of Marker Grenade, the corresponding intervals to contact are **1/8** and **1/2** of a reference frame. A test that checks only the fallback can pass while the editor misrepresents the shipped attack.
 
 For a warned attack, compare a fractional frame against `LiveScores.windups` *before* the warning expires. Then step through expiry: the cast begins at `wind - 1`, and only the committed cast can sound the hit. Run `node --test test/timeline-preview.test.js` for both controls and the handoff. These are E2 timing measurements; whether a person can distinguish the handoff at normal speed is pending.
+
+## Count births and survivors separately (TE5)
+
+Keep Barrage's 24-frame trail and its 8-frame life. In an editor draft, enter `0, 0, 0, 6, 6`. At local frame 6 only **two** filaments are born, but **five** draw: the first three are still alive. At frame 8 only two remain; at frame 14 none do. The legal birth window still runs through frame 16. The two lane ticks mark actual onsets, and the height distinguishes the three births from the two. Clear the field to restore ten evenly spaced starts, including fractional frames; do not round those into a saved list.
+
+Check the draw arguments as well as the counts. With a traced laser, a shorter list can have the right timing but still put every filament on the first segment if indexing assumes ten. Compare each endpoint with the assigned segment, including a very short one. Reproduce with `node --test test/timeline-births.test.js` (E2). Whether a person can read the multiplicity or likes the burst is pending.
