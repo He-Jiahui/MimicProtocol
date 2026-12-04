@@ -154,10 +154,10 @@ export function showTitle(game) {
   const opening = !screen().querySelector?.('.title');
   replaceScreen(`
   <div class="title" data-ui-mode="Persuade">
-    <h1>${t('MIMIC PROTOCOL')}</h1>
+    <div class="titleIntro"><h1>${t('MIMIC PROTOCOL')}</h1>
     <div class="tag">${t('EXTRACTION · SURVIVAL · ROGUELITE')}</div>
     <div class="rule"></div>
-    <details class="titleBrief" data-ui-mode="Read"><summary>${t('Field notes')}</summary><p>${t('An alien vessel hangs in high orbit. Mimics walk among the crowd and only your sense rig can see them. The link works both ways: when you see them, they see you. Search the city, outlast the horde, and extract alive.')}</p></details>
+    <details class="titleBrief" data-ui-mode="Read"><summary>${t('Field notes')}</summary><p>${t('An alien vessel hangs in high orbit. Mimics walk among the crowd and only your sense rig can see them. The link works both ways: when you see them, they see you. Search the city, outlast the horde, and extract alive.')}</p></details></div>
     <div class="titleActions">
       ${p.pendingLift ? '' : `<button class="primary" data-act="deploy">${t('DEPLOY')} · ${t(chapterMode(p) === 'explore' ? 'FREE EXPLORATION' : 'MAINLINE')}</button>`}
       <button data-act="hub">${t('COMMAND HUB')}</button>
@@ -168,7 +168,7 @@ export function showTitle(game) {
       <button data-act="settings">${t('SETTINGS')}</button>
     </div>
     ${resumeAt ? `<div class="resumeAt">${resumeAt}</div>` : ''}
-    <div class="foot"><span class="touchOnly">${t('Left stick to move · Right stick to aim and fire · Menu for camera, map and bag')}</span><span class="keyDesktop">${t('WASD move · mouse aim · LMB / RMB / Shift / R skills · C scan · E interact · V camera')}</span></div>
+    <div class="foot"><span class="touchOnly">${t(K.touchTitleHelp)}</span><span class="keyDesktop">${t('WASD move · mouse aim · LMB / RMB / Shift / R skills · C scan · E interact · V camera')}</span></div>
   </div>`);
   if (opening) enterPlate(screen().firstElementChild);
   focusTitleAction();
@@ -550,8 +550,8 @@ function stationBody(game, id) {
   switch (id) {
     case 'armory': return col('OPERATOR', operatorSheet(game), 'narrow') + col('IDENTIFIED GEAR', shelf(game, id), 'gearShelf') + col('WORKBENCH', detail(game, id), 'narrow');
     case 'lab': return col('SEALED', shelf(game, id)) + col('ANALYSIS', detail(game, id), 'narrow');
-    // The selected stash piece is inspected and sold under the shelf, so the tabs stay the shop.
-    case 'quartermaster': return col('STASH', `${shelf(game, id)}<div class="stashDetail">${detail(game, id)}</div>`, 'qmStash') + quartermasterTabs(game);
+    // Keep the sale detail with its shelf; the other tabs belong to the shop.
+    case 'quartermaster': return col('STASH', `<div class="qmBrowse">${shelf(game, id)}</div><div class="stashDetail">${detail(game, id)}</div>`, 'qmStash') + quartermasterTabs(game);
     case 'barracks': {
       game.hud.tips = game.hud.tips || {};
       const classes = CLASS_IDS.map((cid) => {

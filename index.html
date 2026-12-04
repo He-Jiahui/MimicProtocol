@@ -112,7 +112,7 @@
   <div id="touchNav" class="touchOnly">
     <button id="touchView" data-i18n="Toggle camera">Toggle camera</button>
     <button id="touchMap" data-i18n="Map">Map</button><button id="touchInv" data-i18n="Bag">Bag</button>
-    <small data-i18n="Left stick to move, right stick to aim. Tap Fire to shoot. In shoulder view, double-tap the center of the right stick to recenter.">Left stick to move, right stick to aim. Tap Fire to shoot. In shoulder view, double-tap the center of the right stick to recenter.</small>
+    <small id="touchControlsHint"></small>
   </div>
   <div class="pauseRack">
   <details name="pause-options" class="inputReference" data-ui-mode="Read"><summary><span aria-hidden="true">⌨ </span><span data-i18n="Guide">Guide</span></summary><div class="optionPane">
@@ -151,18 +151,18 @@
   <div class="row pauseQuit"><small id="quitNote"></small><button id="abandonBtn" class="danger">Abandon raid</button></div>
 </div></div>
 <div id="mapModal" class="modal hidden" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="mapDistrict" data-ui-mode="Operate"><div class="modalBox wide">
-  <h2><span id="mapDistrict" data-i18n="MERIDIAN SOUTH SECTOR">MERIDIAN SOUTH SECTOR</span><button id="closeMap" data-i18n="Close">Close</button></h2>
-  <fieldset class="mapFilterBar"><legend id="mapFilterTitle">Map info filters</legend><div id="markerFilters"></div></fieldset>
+  <h2><span id="mapDistrict" data-i18n="MERIDIAN SOUTH SECTOR">MERIDIAN SOUTH SECTOR</span><span class="mapTabs"><label><input id="mapToolsTab" type="radio" name="mapPane" aria-controls="mapFilters mapZoom mapFocusLinks mapLegend" checked><span data-i18n="Map info filters">Map info filters</span></label><label><input id="mapQuestsTab" type="radio" name="mapPane" aria-controls="mapQuestPane"><span data-i18n="Quest list">Quest list</span></label></span><button id="closeMap" data-i18n="Close">Close</button></h2>
+  <div class="mapWork"><fieldset class="mapFilterBar" id="mapFilters"><legend id="mapFilterTitle">Map info filters</legend><div id="markerFilters"></div></fieldset>
   <div class="mapSheet">
     <div class="mapPlot"><div class="mapViewport" id="mapViewport"><canvas id="bigMap" width="640" height="640"></canvas></div><button id="mapZoom" aria-pressed="false">Zoom map</button><button id="mapFocusLinks" aria-pressed="false" disabled>Only followed links</button><div id="mapTip"></div><div id="mapWalk" role="status"></div><div id="mapZoneDetail"></div>
       <details data-ui-mode="Read"><summary id="legendTitle">Map legend</summary><div id="mapLegend" class="readScroll" tabindex="0" role="region" aria-labelledby="legendTitle"></div></details>
     </div>
-    <aside class="mapSidebar" aria-labelledby="questHeading"><h3 id="questHeading">Quest list</h3>
+    <aside class="mapSidebar" id="mapQuestPane" aria-labelledby="questHeading"><h3 id="questHeading">Quest list</h3>
       <section id="mapQuests"></section><section id="mapConnections"></section>
       <section id="chapterMapContracts" class="mapContracts" aria-labelledby="heldHeading"><h3 id="heldHeading" data-i18n="CONTRACTS HELD">CONTRACTS HELD</h3><div id="mapOrders"></div></section>
       <details><summary data-i18n="FOLLOW A ROUTE">FOLLOW A ROUTE</summary><div id="mapRoutes"></div></details>
     </aside>
-  </div>
+  </div></div>
 </div></div>
 <div id="invModal" data-ui-mode="Operate" class="modal hidden" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="bagTitle"><div class="modalBox wide"><h2><span id="bagTitle" data-i18n="CARRIED">CARRIED</span><button class="modalClose" id="closeInv" data-i18n="Close">Close</button></h2><div id="invBody"></div></div></div>
 

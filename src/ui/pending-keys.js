@@ -19,6 +19,12 @@ export const K = {
   portraitLockHint: 'If it does not turn, switch off Portrait Orientation Lock',
   fullScreen: 'Full screen', playFullScreen: 'Play full screen',
 
+  // TODO(codex): translate. MC8 touch instructions for the floating sticks.
+  touchFieldHelp: 'Drag on the left to move and on the right to aim. Hold Fire to shoot. In shoulder view, double-tap the same spot on the right to recenter.',
+  touchTitleHelp: 'Drag on the left to move · Drag on the right to aim · Hold Fire to shoot · Menu for camera, map and bag',
+  touchAnnexHelp: 'Relay: Drag on the left to move and on the right to aim. Hold Fire to shoot. Reach three markers, then open the menu and toggle camera.',
+  touchPrologueHelp: 'Drag on the left to move and on the right to look',
+
   // G2: the level-up and cache cards.
   choiceKeys: 'Click a card, or press 1-3 or the arrows to pick one, then Enter to take it',
   choiceTouch: 'Tap a card to take it',

@@ -12,3 +12,5 @@ On deliberate open, write the four information classes and identify the active s
 For a returned checkpoint with one next action and a cumulative log, use the [ward decision/ledger case](cases/ward-return.md). Include a real death settlement and an interrupted clock, not only a successful trip.
 
 For a short touch sheet, [check whether a swipe can expose a full target](cases/short-touch-sheet.md), including under a pinned heading and at the smallest saved text size.
+
+For a landscape shop, map, or result with pinned commands, [test the decision and its consequence together](cases/landscape-decisions.md). Check the price or status as well as the command and any live controls behind the sheet.

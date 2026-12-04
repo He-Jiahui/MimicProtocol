@@ -53,7 +53,7 @@ const visible = el => {
   const r = el.getBoundingClientRect();
   return r.width > 0 && r.height > 0;
 };
-const commands = 'button,summary,input,select,textarea,a[href],[role="button"],[data-act],.near[data-uid]';
+const commands = 'button,summary,input,select,textarea,a[href],[role="button"],[data-act],.near[data-uid],#skipPlate';
 // Only unoccupied cells are placement commands, and only while carrying a piece.
 // A piece over a cell owns the tap; departure previews have no data-cell at all.
 function placementCells(root) {
@@ -78,7 +78,9 @@ function alignInOwners(el, owners, band) {
 export function measureSheet(root, safe) {
   if (!root || !visible(root)) throw Error('Expected a visible sheet');
   const doc = root.ownerDocument, els = [root, ...root.querySelectorAll('*')].filter(visible), ancestors = [];
-  for (let p = root.parentElement; p; p = p.parentElement) ancestors.push(p);
+  // A native modal lives in the top layer; its station behind the backdrop is inert.
+  const modal=root.closest(':modal');
+  for (let p = root.parentElement; p && (!modal || modal.contains(p)); p = p.parentElement) ancestors.push(p);
   const candidates = [...els].reverse().concat(ancestors), owners = candidates.filter(el => {
     const s = getComputedStyle(el);
     return verticalOwner(s.overflowY, el.scrollHeight, el.clientHeight) ||
@@ -118,4 +120,60 @@ export function measureSheet(root, safe) {
   const sample = {box, safe, pageOverflow:doc.scrollingElement.scrollWidth - innerWidth, horizontal, scrollers, controls, text};
   return {box, safe, scrollers, controlCount:controls.length, placementCount:cells.size, textCount:text.length, minTarget:Math.min(...controls.map(c=>Math.min(c.w,c.h))),
     minFont:Math.min(...text.map(t=>t.px)), failures:sheetViolations(sample)};
+}
+
+// A scroll-to-reveal check answers a different question: a primary command must
+// be usable without scrolling to it, including at the two ends and in between.
+export function pinnedViolations(samples) {
+  return samples.flatMap(({box:[l,t,r,b], safe:[x,y,X,Y], hit}, i) =>
+    !hit || l < x-1 || t < y-1 || r > X+1 || b > Y+1 ? [i] : []);
+}
+export function measurePinned(root, safe, selectors) {
+  const owners=[root,...root.querySelectorAll('*')].filter(el=>visible(el) && verticalOwner(getComputedStyle(el).overflowY,el.scrollHeight,el.clientHeight));
+  const saved=owners.map(el=>el.scrollTop), out={};
+  try {
+    for (const sel of selectors) {
+      const el=root.querySelector(sel);
+      if (!el || !visible(el)) { out[sel]='missing'; continue; }
+      const samples=[0,.5,1].map(f=>{
+        for (const o of owners) o.scrollTop=(o.scrollHeight-o.clientHeight)*f;
+        const r=el.getBoundingClientRect(), hit=el.ownerDocument.elementFromPoint((r.left+r.right)/2,(r.top+r.bottom)/2);
+        return {box:[r.left,r.top,r.right,r.bottom],safe,hit:!!hit && el.contains(hit)};
+      });
+      const bad=pinnedViolations(samples);
+      if (bad.length) out[sel]=bad.map(i=>({position:[0,.5,1][i],...samples[i]}));
+    }
+  } finally { owners.forEach((el,i)=>el.scrollTop=saved[i]); }
+  return out;
+}
+
+// Two distinct columns have horizontal separation and share some vertical space.
+// Measuring only an x offset would also accept two indented, stacked panels.
+export function beside(a,b) {
+  return a.width>0 && b.width>0 && Math.min(a.bottom,b.bottom)>Math.max(a.top,b.top) &&
+    (a.right<=b.left+1 || b.right<=a.left+1);
+}
+
+// A sticky footer can leave buttons usable but cover the price or warning.
+// Exercise each rendered line through the same scroll owners a swipe can move.
+export function unreadableLines(root, selector) {
+  const el=root.querySelector(selector);
+  if (!el || !visible(el)) return ['missing'];
+  const doc=root.ownerDocument, range=doc.createRange(); range.selectNodeContents(el);
+  const owners=[];
+  for (let a=el.parentElement; a; a=a.parentElement)
+    if (verticalOwner(getComputedStyle(a).overflowY,a.scrollHeight,a.clientHeight)) owners.push([a,a.scrollTop]);
+  const rects=()=>[...range.getClientRects()].filter(r=>r.width>0 && r.height>0);
+  try {
+    return rects().flatMap((_,i)=>{
+      const shown=[.5,.2,.8].some(f=>{
+        for (const [a] of owners) {
+          const b=rects()[i], frame=a.getBoundingClientRect();
+          a.scrollTop+=((b.top+b.bottom)/2-frame.top-f*frame.height)/(a.currentCSSZoom||1);
+        }
+        const b=rects()[i]; return [.15,.5,.85].every(x=>el.contains(doc.elementFromPoint(b.left+x*b.width,(b.top+b.bottom)/2)));
+      });
+      return shown ? [] : [i];
+    });
+  } finally { owners.forEach(([el,top])=>el.scrollTop=top); }
 }

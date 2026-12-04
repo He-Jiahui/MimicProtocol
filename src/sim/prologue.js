@@ -19,6 +19,7 @@
 // Teammates, the roll-through tree, the revive wait and the landing-zone wait are PR-A3's: the script
 // only offers the revive and the landing zone (H7) and acts on their completion.
 import { dist } from '../core/math.js';
+import { K } from '../ui/pending-keys.js';
 import { controlHint, message } from '../i18n/index.js';
 import { LOCK_KEYS, openLocks } from './locks.js';
 import { openMistGate, breakBoulder } from './prologue-world.js';
@@ -80,7 +81,7 @@ export const TASKS = {
 };
 const CARD_OF = { 'P-S1': 'P-T3', 'P-C3': 'P-T5', 'P-END': 'P-T8' };
 export const HINTS = {
-  move: controlHint('WASD to move, mouse to look', 'Left stick to move, right stick to look'),
+  move: controlHint('WASD to move, mouse to look', K.touchPrologueHelp),
   roll: controlHint('Shift: roll through the gap under the tree', 'Tap Dodge: roll through the gap under the tree'),
   take: controlHint('Press E to take the case', 'Tap Use to take the case'),
   signal: controlHint('Press C to activate the signal point', 'Tap Scan to activate the signal point'),

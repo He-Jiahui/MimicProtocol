@@ -2126,3 +2126,140 @@ html:not(.touchUI) #hud:has(#itemRow:not(:empty)) #scanMarkHint { bottom:calc(14
 @media (orientation: landscape) and (max-width: 630px) {
   .touchUI #hud[data-mode]:not([data-mode="hub"]) #skillCancel { left: -24px; }
 }
+
+/* Map controls and title grouping have no layout boxes on the desktop. */
+.mapTabs { display: none; }
+.mapWork, .titleIntro, .qmBrowse { display: contents; }
+@media (orientation: landscape) {
+  .touchUI {
+    /* Keep the actual command in the scrollport. Retain DOM and focus order. */
+    :is(#pause .pauseResume, #invModal h2, .stationBox > .row,
+        #rangeSetup .rangeActions, [aria-labelledby="liftTitle"] > .row, .saleOffer .acts) {
+      position: sticky; z-index: 6; background: #101b22; margin-block: 0; padding-block: 3px;
+    }
+    #pause .pauseResume, #invModal h2 { top: 0; }
+    :is(.stationBox > .row, #rangeSetup .rangeActions, [aria-labelledby="liftTitle"] > .row, .saleOffer .acts) { bottom: 0; }
+
+    .title[data-ui-mode] { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+      gap: .4rem 1rem; padding: .6rem; align-content: start; }
+    .titleIntro { display: block; }
+    .title .titleActions { grid-area: 1 / 2 / span 3; display: grid; align-self: stretch; align-content: start; }
+    .titleActions button { overflow-wrap: anywhere; }
+    .titleActions button:first-child { position: sticky; z-index: 1; top: 0; background-color: #183132; }
+    .title[data-ui-mode] :is(.tag, .rule, .foot, .titleBrief) { margin-block: .4rem; }
+
+    #mapModal .modalBox { width: min(100%, 72rem); height: 100%; display: grid; overflow: clip;
+      grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr); gap: .3rem .6rem; padding: .4rem; }
+    #mapModal h2 { grid-column: 1 / -1; align-items: center; margin: 0; padding: 0 0 .25rem; gap: .3rem; }
+    #mapDistrict { flex: 1; overflow-wrap: anywhere; }
+    .mapTabs { display: flex; gap: .2rem; }
+    .mapTabs label { position: relative; display: grid; place-items: center; min-width: var(--sheet-target);
+      min-height: var(--sheet-target); padding: .25em; border: 1px solid var(--edge); cursor: pointer;
+      font: 600 max(12px, var(--sheet-text-min))/1.15 var(--sans); text-align: center; letter-spacing: normal; }
+    .mapTabs label:has(:checked) { background: var(--plate-hi); border-color: var(--edge-hi); }
+    .mapTabs input { position: absolute; inset: 0; width: 100%; height: 100%; appearance: none; margin: 0; cursor: pointer; }
+    .mapWork { display: flex; flex-direction: column; grid-area: 2 / 2; overflow: auto; overscroll-behavior: contain; min-width: 0; }
+    #mapModal :is(.mapSheet, .mapPlot) { display: contents; }
+    .mapWork :is(.mapFilterBar,.mapSidebar,.mapPlot > *) { flex-shrink: 0; }
+    #mapModal #mapTip { order: -1; position: sticky; top: 0; z-index: 2; margin: 0; padding: .25em;
+      background: #101b22; overflow-wrap: anywhere; }
+    #mapModal #mapTip:empty { display: none; }
+    #mapModal #mapViewport { grid-area: 2 / 1 / 3 / 2; position: absolute; inset: 0; display: grid;
+      place-items: center; container-type: size; }
+    #mapModal .mapViewport #bigMap { width: min(100cqi, 100cqb); height: auto; }
+    #mapModal .mapSidebar { padding: 0; border: 0; }
+    #mapModal:not(:has(#mapQuestsTab:checked)) .mapSidebar,
+    #mapModal:has(#mapQuestsTab:checked) :is(.mapFilterBar, .mapPlot > :not(#mapViewport,#mapTip)) { display: none; }
+    #mapModal #questHeading { position: static; }
+
+    #pause .optionPane :is(.slider, .language, #gfx label, #combatOpts label) {
+      display: grid; grid-template-columns: minmax(0, 1fr) minmax(var(--sheet-target), 1fr); align-items: center; gap: .3rem;
+    }
+    #pause .optionPane :is(input[type=range], select) { width: 100%; min-width: var(--sheet-target); }
+    #pause .optionPane input[type=checkbox] { justify-self: end; }
+    #invBody { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: .5rem; }
+    #invBody .near { flex-wrap: wrap; overflow-wrap: anywhere; }
+    @container (max-width: 30rem) {
+      #invBody .bindPiece { flex-direction: column; align-items: start; padding: .25em; }
+    }
+    #invBody .pockets { flex-wrap: wrap; }
+    #choice .modalBox { width: min(100%, 65rem); }
+    #choiceCards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(29%, 12rem), 1fr));
+      gap: .4rem; max-width: 100%; padding-block-start: .6rem; }
+    #choiceCards :is(.bindingOffer, .card) { width: 100%; min-width: 0; overflow-wrap: anywhere; }
+    #choiceCards .card { padding-inline: .5rem; }
+
+    #rangeSetup :is(.rangePair, .rangeJournal) { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+    #rangeSetup .rangeActions { justify-content: flex-end; }
+    #rangeSetup :is(.rangeActions, .rangeNav, .rangeChoices) { flex-wrap: wrap; }
+
+    .station { padding: 0; }
+    .stationBox { padding: .5rem; overflow-wrap: anywhere; }
+    .stationBox:not([data-station="elevator"]) .stCols { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .6rem; }
+    .stationBox:is([data-station="armory"], [data-station="dispatch"]) .stCol:first-child { order: 1; grid-column: 1 / -1; }
+    .stationBox .stCol { min-width: 0; }
+    .stationBox :is(.qmStash,.qmTabs) { grid-column: 1 / -1; }
+    .qmStash > .box { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .6rem; align-items: start; }
+    .qmBrowse { display: block; }
+    .qmStash .stashDetail { border-top: 0; margin: 0; padding: 0; }
+    .stationBox .box { padding: .45rem; }
+    .stationBox :is(.cls, .opRow, .acts, .tabs, .drone, .pager, .supplyRow) { flex-wrap: wrap; }
+    .stationBox .shelfGrid { grid-template-columns: repeat(auto-fill, minmax(var(--sheet-target),1fr)); }
+    .stationBox .filters { grid-template-columns: repeat(auto-fit, minmax(min(100%, 7em),1fr)); }
+    .stationBox .filters select { max-width: 100%; }
+    .stationBox .histRow { display: flex; flex-wrap: wrap; }
+    .stationBox :is(.op, .statline span:last-child) { white-space: normal; }
+    .stationBox[data-station="elevator"] { display: flex; flex-wrap: wrap; align-items: start; gap: .35rem; }
+    .stationBox[data-station="elevator"] .stCols { display: contents; }
+    .stationBox[data-station="elevator"] :is(h2,.note,.check,.stCols > *) { flex: 1 0 100%; max-width: 100%; }
+    .stationBox[data-station="elevator"] .liftLaunch { flex: 1 1 0; order: 1; align-self: end;
+      position: sticky; bottom: 0; z-index: 5; margin: 0; padding-block: 3px; background: #101b22; }
+    .stationBox[data-station="elevator"] > .row { flex: none; order: 2; align-self: end; }
+    .stationBox .liftSteps { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); }
+    .stationBox .liftStep { padding: .25rem; gap: .25rem; flex-wrap: wrap; justify-content: center; letter-spacing: normal; }
+    .stationBox .stepRule { display: none; }
+    .liftLaunch button { flex: none; white-space: nowrap; }
+
+    /* The counter remains in the live field. Only its first line pins: the stock
+       and clock can move without taking the last full offer row with them. */
+    #hud[data-mode] #stall { width: min(46rem,100%); }
+    #stall .sHead { display: contents; }
+    #stall .sTop { position: sticky; top: -10px; z-index: 2; padding-block: 1px; background: #0b141a; }
+    #stall .sRows { grid-template-columns: repeat(2,minmax(0,1fr)); }
+    #stall :is(.sh,.sLoan,.sBtns) { flex-wrap: wrap; }
+    #stall:has(.sConfirm) :is(.sTerms,.sRows,.sFoot) { display: none; }
+    #stall .sConfirm { display: contents; }
+    /* Put the quote immediately below one row of commands. Two pinned rows
+       would leave only four pixels of readable price on the shortest phone. */
+    #stall:has(.sConfirm) { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: start; }
+    #stall:has(.sConfirm) > *, #stall:has(.sConfirm) :is(.sConfirm, .sTop) > * { grid-column: 1 / -1; }
+    #stall:has(.sConfirm) .sTop { display: contents; }
+    #stall:has(.sConfirm) :is(.sBtns, .sX) { position: sticky; top: -10px; z-index: 2; margin: 0; background: #0b141a; }
+    #stall:has(.sConfirm) .sBtns { grid-area: 1 / 1; }
+    #stall:has(.sConfirm) .sX { grid-area: 1 / 2; }
+    #stall .sConfirm > :first-child { grid-row: 2; padding-block: .3em; }
+
+    /* The ward ledger and ordinary receipt share a decision row even when the
+       ledger opens. Optional repair or practice stays with the scrollable report. */
+    .debrief:has(.resultActions) .modalBox { display: grid; grid-template-columns: minmax(0,.85fr) minmax(0,1.15fr);
+      align-content: start; column-gap: .3rem; }
+    .debrief:has(.resultActions) :is(.modalBox > *, .resultActions > *, .wardNotes > *) { grid-column: 1 / -1; }
+    .debrief:has(.resultActions) :is(.resultActions, .wardRack) { display: contents; }
+    .debrief:has(.resultActions) .wardNotes summary { grid-row: auto; }
+    .debrief:has(.resultActions) :is([data-act=hub],[data-act=explore]) { position: sticky; top: 0; z-index: 2;
+      padding-inline: .4rem; grid-row: 1; grid-column: 1; background: #152931; }
+    .debrief:has(.resultActions) [data-act=explore] { grid-column: 2; }
+
+    .barracks { display: grid; grid-template-columns: 1fr auto auto; align-content: start; align-items: start; gap: .25rem; }
+    .barracks > *, .barracks > :is(.hubHead,.treeBar) > * { grid-column: 1 / -1; }
+    .barracks > :is(.hubHead,.treeBar) { display: contents; }
+    .barracks :is([data-act=back],[data-act=apply],[data-act=cancel]) { position: sticky; top: 0; z-index: 2; background-color: #14232a; }
+    .barracks [data-act=back] { grid-area: 1 / 1; }
+    .barracks [data-act=apply] { grid-area: 1 / 2; }
+    .barracks [data-act=cancel] { grid-area: 1 / 3; }
+  }
+}
+@media (orientation: landscape) and (max-width: 630px) {
+  /* The counter is live. Its right edge stops before the unchanged skill fan. */
+  .touchUI #hud[data-mode] #stall { left: 0; right: calc((var(--fan-width) + 4px) / var(--ui-scale)); width: auto; }
+}
