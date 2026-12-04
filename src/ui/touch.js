@@ -1,77 +1,212 @@
-// Each thumb owns its element until release, even when dragged outside the pad.
+import { canStartMove, canStartAim, spawnBase, sampleMove } from './touch-zones.js';
+
+import { armSkill, sampleSkill, overCancel } from './skill-drag.js';
+import { skillSlots } from './skill-families.js';
+
+function placeRing(ring, base, axes) {
+  for (const [key, px] of [['base-x', base.x], ['base-y', base.y], ['radius', base.radius],
+    ['dx', axes.x * base.radius], ['dy', axes.y * base.radius]]) ring.style.setProperty(`--${key}`, `${px}px`);
+}
+
+// Each thumb keeps its original owner until release, even across the midline.
 export class TouchControls {
   constructor(root) {
-    this.blocked = false;
-    this.owners = new Map();
+    this._blocked = false;
+    this.owners = new Map(); // HUD action buttons only. The field captures two independent pointer IDs.
     this.held = new Set();
     this.taps = new Set();
+    this.skillReleases = [];
     this.move = { x: 0, y: 0 };
     this.aim = { x: 0, y: 0 };
     this.direction = { x: 0, y: -1, reach: 0.5 };
+    this.lookX = this.lookY = 0;
+    this.aimMode = 'tactical';
     root.addEventListener('pointerdown', (e) => {
-      const el = e.target.closest('[data-stick], [data-action]');
+      const el = e.target.closest('[data-action]');
       if (this.blocked || e.pointerType === 'mouse' || !el || this.owners.has(el) || e.button !== 0) return;
+      const skill = el.dataset.label && Object.hasOwn(skillSlots, el.dataset.action)
+        && root.dataset.mode !== 'hub' && !root.classList.contains('driving');
+      if (skill && this.skillDrag) return;
       e.preventDefault();
       el.setPointerCapture(e.pointerId);
       this.owners.set(el, e.pointerId);
       el.classList.add('held');
-      if (el.dataset.stick) this.updateStick(el, e);
-      if (el.dataset.action) {
-        this.held.add(el.dataset.action);
-        this.taps.add(el.dataset.action);
+      if (skill) {
+        this.skillButton = el;
+        this.skillDrag = armSkill(el.dataset.action, el.getBoundingClientRect(), e.clientX, e.clientY, e.timeStamp, this.lastAuto);
+        this.lastAuto = null;
+        this.freshAuto = true; // Even a complete cancel between frames breaks trigger grace.
+        return;
       }
+      this.held.add(el.dataset.action);
+      this.taps.add(el.dataset.action);
     });
-    root.addEventListener('pointermove', (e) => {
-      const el = e.target;
-      if (el.dataset.stick && this.owners.get(el) === e.pointerId) this.updateStick(el, e);
-    });
+    // A pending capture can be transferred before its first move or lift. Route by ID
+    // even when the browser delivers that event to a different element.
+    const routeSkill = e => {
+      const el = this.skillButton;
+      if (!el || this.owners.get(el) !== e.pointerId) return;
+      if (!el.hasPointerCapture(e.pointerId) || e.type === 'pointercancel') return this.release(el, true);
+      let g = this.skillDrag;
+      for (const p of e.getCoalescedEvents?.() || []) g = sampleSkill(g,p.clientX,p.clientY,p.timeStamp ?? e.timeStamp);
+      this.skillDrag = sampleSkill(g,e.clientX,e.clientY,e.timeStamp);
+      if (e.type === 'pointerup') {
+        const box = root.ownerDocument.getElementById('skillCancel')?.getBoundingClientRect();
+        this.release(el, overCancel(this.skillDrag, box));
+      }
+    };
+    for (const type of ['pointermove','pointerup','pointercancel']) addEventListener(type, routeSkill, true);
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) root.addEventListener(type, (e) => {
-      if (this.owners.get(e.target) === e.pointerId) this.release(e.target, type !== 'pointerup', e);
+      if (this.owners.get(e.target) === e.pointerId) this.release(e.target, type !== 'pointerup');
     });
+    const layer = root.ownerDocument?.getElementById('fieldTouchLayer');
+    if (layer) this.bindField(root, layer);
+    addEventListener('orientationchange', () => this.reset());
+    globalThis.screen?.orientation?.addEventListener('change', () => this.reset());
     addEventListener('blur', () => this.reset());
     addEventListener('resize', () => this.reset());
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.reset(); });
   }
 
-  updateStick(el, e) {
-    const r = el.getBoundingClientRect(), radius = r.width * 0.34;
-    const dx = (e.clientX - r.left - r.width / 2) / radius;
-    const dy = (e.clientY - r.top - r.height / 2) / radius;
-    const len = Math.hypot(dx, dy), v = this[el.dataset.stick];
-    v.x = len < 0.12 ? 0 : dx / Math.max(1, len);
-    v.y = len < 0.12 ? 0 : dy / Math.max(1, len);
-    el.style.setProperty('--dx', `${v.x * radius}px`);
-    el.style.setProperty('--dy', `${v.y * radius}px`);
-    if (el.dataset.stick === 'aim') {
-      // The recenter target is a finger-sized 44 px across, independent of the analog dead zone.
-      if (e.type === 'pointerdown') this.aimTap = len * radius <= 22 ? {x:e.clientX, y:e.clientY, t:e.timeStamp} : null;
-      if (this.aimTap && Math.hypot(e.clientX - this.aimTap.x, e.clientY - this.aimTap.y) > 8) this.aimTap = null;
-      if (len >= 0.12) this.direction = { x: dx / len, y: dy / len, reach: Math.min(1, len) };
-    }
+  get aimFinger() { return this.fieldFingers?.aim; }
+  get blocked() { return this._blocked; }
+  set blocked(value) {
+    if (value && !this._blocked) this.reset();
+    this._blocked = value;
   }
-  release(el, cancelled, e) {
+
+  setAimMode(mode) {
+    if (mode === this.aimMode) return;
+    this.endField?.('aim');
+    this.clearLook();
+    this.aimMode = mode;
+    if (this.hud) this.hud.dataset.aimMode = mode;
+  }
+
+  clearLook() {
+    this.lookX = this.lookY = 0;
+    this.centerTap = false;
+    this.lastAimTap = null;
+  }
+
+  bindField(hud, layer) {
+    this.hud = hud;
+    const controls = hud.querySelector('#touchControls'), mission = hud.querySelector('.mission');
+    const map = hud.querySelector('#mapWrap'), menu = hud.querySelector('#touchMenu'), skills = hud.querySelector('#skillBar');
+    const moveRing = hud.querySelector('#moveBase'), aimRing = hud.querySelector('#aimBase'), aimGhost = hud.querySelector('#aimGhost');
+    const fingers = { move: null, aim: null };
+    this.fieldFingers = fingers;
+    const sample = (zone, e, follow) => {
+      const f = fingers[zone], x = e.clientX, y = e.clientY;
+      if (zone === 'move') {
+        const v = sampleMove(f.base, x, y, follow);
+        f.base = v.base; this.move.x = v.x; this.move.y = v.y;
+        placeRing(moveRing, f.base, this.move);
+      } else if (this.aimMode === 'shoulder') {
+        this.lookX += x - f.x; this.lookY += y - f.y;
+        // A browser may batch an entire out-and-back motion into one pointermove.
+        // Its endpoint gives the camera delta; every sample counts toward tap slop.
+        if (f.tap && (Math.hypot(x - f.startX, y - f.startY) > 8 || e.getCoalescedEvents?.().some(
+          p => Math.hypot(p.clientX - f.startX, p.clientY - f.startY) > 8))) f.tap = false;
+        f.x = x; f.y = y;
+      } else {
+        // Clamping the painted ring at an edge must not change the gesture's origin.
+        const dx = x - f.startX, dy = y - f.startY, distance = Math.hypot(dx, dy);
+        const length = distance / f.throwPx;
+        if (length >= .12) {
+          const reach = Math.min(1, length);
+          this.direction = { x: dx / distance, y: dy / distance, reach };
+          this.aim.x = this.direction.x * reach; this.aim.y = this.direction.y * reach;
+        } else this.aim.x = this.aim.y = 0;
+        placeRing(aimRing, f.base, this.aim);
+      }
+    };
+    // HUD controls are siblings above this layer and retain their native hit targets.
+    layer.addEventListener('pointerdown', e => {
+      if (e.pointerType === 'mouse' || e.button !== 0 || this.blocked || !hud.dataset.mode
+          || !controls.getClientRects().length || getComputedStyle(controls).visibility !== 'visible') return;
+      const s = getComputedStyle(layer), x = e.clientX, y = e.clientY;
+      const v = { width: innerWidth, height: innerHeight, left: parseFloat(s.paddingLeft), right: parseFloat(s.paddingRight),
+        top: parseFloat(s.paddingTop), bottom: parseFloat(s.paddingBottom) };
+      const zone = x < v.width / 2 ? 'move' : 'aim';
+      if (fingers[zone]) return;
+      if (zone === 'move') {
+        v.missionBottom = mission.getBoundingClientRect().bottom;
+        if (!canStartMove(v, x, y)) return;
+      } else {
+        if (this.aimMode === 'inactive' || hud.classList.contains('driving')) return;
+        v.aimTop = Math.max(map.getBoundingClientRect().bottom, menu.getBoundingClientRect().bottom);
+        if (!canStartAim(v, x, y, skills.getBoundingClientRect())) return;
+      }
+      e.preventDefault(); layer.setPointerCapture(e.pointerId);
+      const f = fingers[zone] = { id: e.pointerId, startX: x, startY: y, x, y, time: e.timeStamp, tap: true };
+      if (zone === 'move' || this.aimMode === 'tactical') {
+        f.base = spawnBase(v, x, y);
+        // The old button's rendered width set the tactical throw, independent of the new artwork.
+        if (zone === 'aim') f.throwPx = aimGhost.getBoundingClientRect().width * .34;
+        sample(zone, e, false);
+        hud.classList.add(`${zone}Owned`);
+      }
+    });
+    this.endField = (zone, up) => {
+      const f = fingers[zone];
+      if (!f) return;
+      if (zone === 'aim' && this.aimMode === 'shoulder') {
+        if (up) {
+          sample(zone, up); // A lift can carry motion since the last pointermove.
+          const prev = this.lastAimTap;
+          if (f.tap && up.timeStamp - f.time <= 250) {
+            if (prev && f.time - prev.time <= 300 && Math.hypot(f.startX - prev.x, f.startY - prev.y) <= 8) {
+              this.centerTap = true; this.lastAimTap = null;
+            } else this.lastAimTap = { x: f.startX, y: f.startY, time: up.timeStamp };
+          } else this.lastAimTap = null;
+        } else this.clearLook();
+      }
+      fingers[zone] = null;
+      this[zone].x = this[zone].y = 0;
+      hud.classList.remove(`${zone}Owned`);
+      if (layer.hasPointerCapture(f.id)) layer.releasePointerCapture(f.id);
+    };
+    const owner = id => fingers.move?.id === id ? 'move' : fingers.aim?.id === id ? 'aim' : null;
+    // Pending capture can transfer before its first move. Its lift may then target a HUD button.
+    const route = e => {
+      const zone = owner(e.pointerId);
+      if (!zone) return;
+      const captured = layer.hasPointerCapture(e.pointerId);
+      if (captured && e.type === 'pointermove') sample(zone, e, true);
+      else this.endField(zone, captured && e.type === 'pointerup' ? e : null);
+    };
+    for (const type of ['pointermove', 'pointerup', 'pointercancel']) addEventListener(type, route, true);
+    layer.addEventListener('lostpointercapture', e => { if (e.target === layer) route(e); });
+  }
+
+  release(el, cancelled) {
     const id = this.owners.get(el);
     this.owners.delete(el);
-    if (el.dataset.stick === 'aim') {
-      const a = this.aimTap;
-      const tap = !cancelled && a && e.timeStamp - a.t <= 250 && Math.hypot(e.clientX - a.x, e.clientY - a.y) <= 8;
-      if (tap && a.t - (this.lastAimTap ?? -Infinity) <= 300) { this.centerTap = true; this.lastAimTap = null; }
-      else this.lastAimTap = tap ? e.timeStamp : null;
-      this.aimTap = null;
+    if (el === this.skillButton) {
+      if (!cancelled) {
+        const g = this.skillDrag;
+        // The aim thumb can lift after this event but before the next fixed step.
+        const target = g.held?.finger === this.aimFinger ? g.held?.target : null;
+        this.skillReleases.push({ ...g, target });
+      }
+      this.skillDrag = this.skillButton = null;
     }
     if (el.hasPointerCapture(id)) el.releasePointerCapture(id);
     el.classList.remove('held');
-    if (el.dataset.stick) {
-      this[el.dataset.stick].x = this[el.dataset.stick].y = 0;
-      el.style.removeProperty('--dx'); el.style.removeProperty('--dy');
-    }
     this.held.delete(el.dataset.action);
     if (cancelled) this.taps.delete(el.dataset.action);
   }
+  discardSkills() {
+    if (this.skillButton) this.release(this.skillButton, true);
+    this.skillReleases.length = 0;
+    this.lastAuto = null;
+  }
   reset() {
+    this.discardSkills();
+    this.endField?.('move'); this.endField?.('aim');
     for (const el of this.owners.keys()) this.release(el, true);
-    this.taps.clear();
-    this.centerTap = false; this.lastAimTap = null;
+    this.taps.clear(); this.clearLook();
   }
   active(action) { return this.held.has(action) || this.taps.has(action); }
   // A quick press between fixed simulation steps must still reach one step.

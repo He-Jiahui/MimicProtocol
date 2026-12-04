@@ -2,6 +2,7 @@ import { threatSound } from './ui/threat-sound.js';
 // Entry point: boot WebGPU, generate the worlds, run the fixed-step loop and
 // switch between title, training annex, hub, raid and debrief.
 
+import { installOrientation } from './ui/orientation.js';
 import { bootProgress } from './ui/boot-progress.js';
 import { Renderer } from './render/gpu.js';
 import { Scene } from './render/scene.js';
@@ -68,6 +69,11 @@ function updateLanguage(locale) {
   for (const el of document.querySelectorAll('[data-i18n]')) el.textContent = t(el.dataset.i18n);
   for (const el of document.querySelectorAll('[data-i18n-aria]')) el.setAttribute('aria-label', t(el.dataset.i18nAria));
   for (const el of document.querySelectorAll('[data-i18n-title]')) el.title = t(el.dataset.i18nTitle);
+  $('touchControlsHint').textContent = t(K.touchFieldHelp);
+  $('orientationTitle').textContent = t(K.turnSideways);
+  $('orientationHint').textContent = t(K.portraitLockHint);
+  $('orientationRetry').textContent = t(K.playFullScreen);
+  $('fullscreenLabel').textContent = t(K.fullScreen);
   $('language').value = language;
 }
 
@@ -335,6 +341,7 @@ const game = {
     this.hitStop.reset();
     showUiPanel($('pause'), false);
     this.audio.start();
+    if (this.orientation?.visible) this.orientation.sync();
   },
   openBestiary() { showBestiary(this.profile.bestiary); },
   configureRange() {
@@ -631,6 +638,10 @@ const game = {
     this.last = now;
     this.fps += (1 / Math.max(dt, 1e-4) - this.fps) * 0.05;
     const r = this.renderer, scene = this.scene, input = this.input;
+    if (this.orientation?.visible) {
+      input.blockPad(input.pollPad(dt)); input.endFrame();
+      return; // The plate owns input and the clock, including cutscene time.
+    }
     this.padInput(input.pollPad(dt));
     const aspect = r.canvas.clientWidth / Math.max(1, r.canvas.clientHeight);
     // A camera belongs to the raid it started on: leaving play or that raid drops it (H4).
@@ -793,6 +804,7 @@ async function start(progress) {
   game.renderer.device.addEventListener('uncapturederror', (e) => console.error('WebGPU error:', e.error.message));
   if (params.has('timeline')) {
     const world=generateWorld(CITY_SEED,{annex:true});
+    game.state = 'timeline';
     openTimeline(game.renderer,new Scene(game.renderer),new Raid({world,mode:'range',classId:'rifleman'}),audio);
     return;
   }
@@ -898,4 +910,5 @@ export async function boot() {
   finally { progress.finish(); }
   // The title drew while the loader still hid the page, where nothing can take focus; focus it now.
   if (game.state === 'title' && !document.activeElement?.closest?.('#screen')) focusTitleAction();
+  game.orientation = installOrientation(game);
 }

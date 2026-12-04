@@ -28,7 +28,7 @@ Rules:
 - Projectiles leave the muzzle and converge on the aim ray after a parallax correction, so the reticle is honest in both modes.
 - Reticle: a spread ring that tightens when standing still and aiming and widens when moving or firing. Hit marker variants for hit, kill and weak-spot (the prototype already shows hit and kill markers).
 - A damage direction ring around the operator shows where hits come from.
-- Skill targeting uses the same reticle. Drag-to-cast preview and cancel follow StormBound doc 49-6. The auto-targeting normal attack of StormBound doc 49-6-2 is not carried over, because this genre needs deliberate shots. An optional accessibility aim assist is an open question.
+- Skill targeting uses the same reticle. Drag-to-cast preview and cancel follow StormBound doc 49-6. The player sets the bearing. On touch only, holding the aim finger down presses the basic-attack trigger while an eligible, visible hostile is inside the weapon’s aim shape, with up to 150 ms of grace after it leaves. Auto-fire never steers the sight. Releasing the finger stops automatic fire immediately. Fire remains available for deliberate shots into a gap or at an object.
 
 ## 3. Controls (Proposal, keyboard and mouse first)
 

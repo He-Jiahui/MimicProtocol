@@ -1,0 +1,9 @@
+# A landscape skill cluster has three different bounds
+
+At 844×390 and 100% on MC3, a 44 px slot had a 42 px button inside its border. Medkit crossed the midline, and both vitals were centered at x=302 instead of x=422. Moving or enlarging the common row would not fix all three problems. Start by measuring the element that receives the press.
+
+- **Button bounds:** read the rendered button, hit-test it, then press it. MC5 uses the original Fire at the safe corner, with Dodge, Skill and Ultimate in increasing reach order. At 844×390 their centers are 79, 86 and 98 px from Fire's center; measured from the safe corner they are 114, 131 and 133 px away. State which point was used. Scan and Medkit must independently clear 67% of the viewport width, including the left edge of each target.
+- **Painted bounds:** count the individual faces in the field coverage union. On the shortest phone the utilities run up the inside of the fan. The empty space between them and Fire is not a painted panel. Check both vitals and the optional status chips; moving their common parent previously put the chips over the movement hint even when there were no item bindings.
+- **Aim exclusion:** the whole cluster, including gaps, is reserved against a new aim press. An input test must try a gap *and* an eligible point just outside the cluster. On the compact phone the idle Aim label is shorter than its old circle; its width still calibrates the tactical throw, so test a partial drag as well as a full drag.
+
+Use `tools/layout-field-check.mjs --cluster` against a seeded disposable raid, then run the full field check for populated scenarios. At 568×320 the measured leftmost button is x=418; at 844×390 the top-left limits are x=674 and y=220. A portrait gate is a different owner: test the gate instead of pressing controls behind it. These are machine checks of geometry and routing. How often a thumb finds Dodge under pressure still needs a player on a device.

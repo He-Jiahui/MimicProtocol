@@ -809,8 +809,8 @@ export class Raid {
   }
   // A beam's line of fire marched to the first wall, floor or low obstacle in its way: its length
   // and the heights along it (every STEP_FIRE metres from the muzzle).
-  traceFire(x, z, y0, dx, dz, range, at = null) {
-    const f = this.lineOfFire(x, z, y0, at), w = this.world, ys = [y0];
+  traceFire(x, z, y0, dx, dz, range, at = null, sight) {
+    const f = this.lineOfFire(x, z, y0, at, sight), w = this.world, ys = [y0];
     range /= Math.hypot(1, f.k); // steps below measure horizontal distance
     let y = y0, s = 0;
     while (s < range) {

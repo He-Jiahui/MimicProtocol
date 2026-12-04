@@ -80,11 +80,11 @@ function lineDischarge(raid, p, dx, dz, from, at, stacks, params, share, tr) {
   return n;
 }
 
-function piercingLine(raid, p, _input, params) {
-  const [dx, dz] = aimDir(p), range = params.range;
+export function piercingContacts(raid, p, dx, dz, params, sight) {
+  const range = params.range;
   // The beam keeps the line of fire the aim holds (doc 64 Package 9): it meets only what is at
   // its height along the bearing, and the first wall, floor or low obstacle in its way ends it.
-  const tr = raid.traceFire(p.x, p.z, raid.bodyY(p) + CHEST, dx, dz, range);
+  const tr = raid.traceFire(p.x, p.z, raid.bodyY(p) + CHEST, dx, dz, range, null, sight);
   let L = tr.L;
   const hits = [];
   for (const e of raid.enemies) {
@@ -101,6 +101,11 @@ function piercingLine(raid, p, _input, params) {
   hits.sort((a, b) => along(a) - along(b) || a.id-b.id);
   const stop = hits.findIndex((e) => raid.humanLooking(e));
   if (stop >= 0) { hits.length = stop + 1; L = Math.min(L, along(hits[stop])); }
+  return { tr, hits, L, stop };
+}
+function piercingLine(raid, p, _input, params) {
+  const [dx, dz] = aimDir(p), range = params.range;
+  const { tr, hits, L, stop } = piercingContacts(raid,p,dx,dz,params);
   if (stop < 0 && L < range && !raid.copying) shotWindow(raid, p.x + dx * L, p.z + dz * L, tr.ys.at(-1), dx, dz);
   const share = raid.powerMul, line = raid.skillBuild.rules.m2Burst === 'line';
   let bursts = 0, last = null, lastAt = -1, lastStacks = 0, confirmed = false;
@@ -154,9 +159,12 @@ function tacticalRoll(raid, p, input, params) {
   }
 }
 
-function barrage(raid, p, _input, params) {
+function barrage(raid, p, input, params) {
   // Snapshot the bank: later resource income belongs to the next cast.
   p.channel = { kind: 'barrage', ...delivery(raid), t: params.duration, moveMul: params.moveMul, params: params, acc: 0, cells: p.cells };
+  // The release step opens the channel; its first round runs on a later step.
+  // Retain just the launch bearing, then let the live sight steer every later round.
+  if (input.skillBarrageBearing != null) p.channel.launchBearing = input.skillBarrageBearing;
   p.cells = 0;
   raid.setCd('r', params.cd);
   raid.sfx('ult');
@@ -171,9 +179,11 @@ export function tickBarrage(raid, p, dt) {
   c.acc -= Math.min(dt,c.t); c.t -= dt;
   while (c.acc < -1e-9) {
     c.acc += params.interval;
+    const bearing = c.launchBearing ?? p.face;
+    if (c.launchBearing != null) delete c.launchBearing;
     // Nearest enemy inside the cone, re-targeting after each kill.
-    const tgt = raid.nearestTarget(p.x, p.z, params.seekRange, (e) => Math.abs(angleDiff(p.face, Math.atan2(e.z - p.z, e.x - p.x))) < params.halfArc, true);
-    const a = tgt ? Math.atan2(tgt.z - p.z, tgt.x - p.x) : p.face + raid.rCombat.range(-params.spread, params.spread);
+    const tgt = raid.nearestTarget(p.x, p.z, params.seekRange, (e) => Math.abs(angleDiff(bearing, Math.atan2(e.z - p.z, e.x - p.x))) < params.halfArc, true);
+    const a = tgt ? Math.atan2(tgt.z - p.z, tgt.x - p.x) : bearing + raid.rCombat.range(-params.spread, params.spread);
     const dx = Math.cos(a), dz = Math.sin(a);
     // Barrage rounds never load cells; while cells were spent on it, they burst on Suppressed bodies.
     // Barrage aims itself, so its rounds pass by anyone who looks human. Painting Barrage (tree)

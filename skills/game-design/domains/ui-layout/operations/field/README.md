@@ -5,3 +5,13 @@ Take a mode and a world snapshot. List the actions needed in the next few second
 Stress the same operation with the [t457u counterexample](cases/occupied-edges.md).
 
 **When the available verb itself is missed:** diagnose the owner before assigning a slot. The [station, chest, teammate, scan, clerk and skip trials](cases/operation-at-hand.md) compare the old edge lane with a single operation at the current subject. This changes the handling of one contextual cue; the [occupied-edge](cases/occupied-edges.md) union and settled-instrument budget remain relevant.
+
+For a stick created at the press, [compare actual movement starts](cases/movement-at-press.md) with canvas hit tests and painted coverage. Test crossing the midline separately from starting on its far side.
+
+For the right thumb, [test a press-born sight in both cameras](cases/aim-at-press.md). Keep the tactical drag calibration separate from the drawn ring, and distinguish an actual tap from a drag that returns to its start.
+
+For landscape actions, [measure the button, the painted cluster and the aim exclusion separately](cases/landscape-skill-cluster.md). Check a populated status row as well as an empty raid.
+
+When a held sight can press Fire, [separate the bracket, trigger deadline and bearing](cases/touch-trigger.md). A sticky bracket can remain visible after the trigger has stopped.
+
+For a skill joystick, [follow the release through the first two simulation steps](cases/touch-skill-release.md): measure the preview, button edge and actual recipient separately.

@@ -30,10 +30,12 @@
     <div class="boot-line" id="boot-stream" hidden><span id="boot-stream-stage"></span><span class="boot-count" id="boot-stream-count"></span></div>
   </div>
 </div>
-<canvas id="gpu"></canvas>
+<div id="fieldTouchLayer"><canvas id="gpu"></canvas></div>
 <canvas id="overlay"></canvas>
 
 <div id="hud" class="hidden" data-ui-mode="Experience">
+  <div id="moveBase" class="touchOnly" aria-hidden="true"><i id="moveKnob"></i></div>
+  <div id="aimBase" class="touchOnly" aria-hidden="true"><i id="aimKnob"></i></div>
   <div class="raidHeader">
     <section id="meterLive" class="frame" data-i18n-aria="Operator damage meter" aria-label="Operator damage meter" hidden>
       <button id="meterCycle" type="button" data-i18n-title="Switch category" title="Switch category"><span id="meterLabel" data-i18n="Damage dealt">Damage dealt</span><span aria-hidden="true"> ↻</span></button>
@@ -94,9 +96,9 @@
     <div class="orb ult" id="ultOrb"><div class="orbFill" id="ultFill"></div><div class="orbGlass"></div><div class="orbText" id="ultText"></div><div class="orbCap" id="ultCap"></div><div class="orbPips" id="ultPips"></div></div>
   </div>
   <div id="touchControls" class="touchOnly">
-    <button class="stick" data-stick="move" aria-labelledby="moveStickLabel"><i></i><span id="moveStickLabel">Move</span></button>
+    <div id="moveGhost"><span id="moveStickLabel">Move</span></div>
     <button id="touchFire" data-action="m1" aria-labelledby="fireLabel"><i id="aimGlyph"></i><span id="fireLabel" data-i18n="Fire">Fire</span></button>
-    <button class="stick" data-stick="aim" aria-labelledby="lookStickLabel"><i></i><span id="lookStickLabel">Aim</span></button>
+    <div id="aimGhost" aria-hidden="true"><span id="lookStickLabel">Aim</span></div>
   </div>
   <div id="camHint"></div>
 </div>
@@ -110,7 +112,7 @@
   <div id="touchNav" class="touchOnly">
     <button id="touchView" data-i18n="Toggle camera">Toggle camera</button>
     <button id="touchMap" data-i18n="Map">Map</button><button id="touchInv" data-i18n="Bag">Bag</button>
-    <small data-i18n="Left stick to move, right stick to aim. Tap Fire to shoot. In shoulder view, double-tap the center of the right stick to recenter.">Left stick to move, right stick to aim. Tap Fire to shoot. In shoulder view, double-tap the center of the right stick to recenter.</small>
+    <small id="touchControlsHint"></small>
   </div>
   <div class="pauseRack">
   <details name="pause-options" class="inputReference" data-ui-mode="Read"><summary><span aria-hidden="true">⌨ </span><span data-i18n="Guide">Guide</span></summary><div class="optionPane">
@@ -129,6 +131,7 @@
   <details name="pause-options"><summary data-i18n="SETTINGS">SETTINGS</summary><div class="optionPane">
   <label class="language"><span data-i18n="Language">Language</span><select id="language"></select></label>
   <label class="slider"><span data-i18n="Volume">Volume</span><input id="volume" type="range" min="0" max="100" value="60"></label>
+  <label id="fullscreenOption" hidden><span id="fullscreenLabel"></span><input type="checkbox" role="switch" id="fullscreenSwitch"></label>
   <div id="uiOpts"></div>
   </div></details>
   <details name="pause-options"><summary data-i18n="GRAPHICS">GRAPHICS</summary><div class="optionPane">
@@ -148,22 +151,26 @@
   <div class="row pauseQuit"><small id="quitNote"></small><button id="abandonBtn" class="danger">Abandon raid</button></div>
 </div></div>
 <div id="mapModal" class="modal hidden" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="mapDistrict" data-ui-mode="Operate"><div class="modalBox wide">
-  <h2><span id="mapDistrict" data-i18n="MERIDIAN SOUTH SECTOR">MERIDIAN SOUTH SECTOR</span><button id="closeMap" data-i18n="Close">Close</button></h2>
-  <fieldset class="mapFilterBar"><legend id="mapFilterTitle">Map info filters</legend><div id="markerFilters"></div></fieldset>
+  <h2><span id="mapDistrict" data-i18n="MERIDIAN SOUTH SECTOR">MERIDIAN SOUTH SECTOR</span><span class="mapTabs"><label><input id="mapToolsTab" type="radio" name="mapPane" aria-controls="mapFilters mapZoom mapFocusLinks mapLegend" checked><span data-i18n="Map info filters">Map info filters</span></label><label><input id="mapQuestsTab" type="radio" name="mapPane" aria-controls="mapQuestPane"><span data-i18n="Quest list">Quest list</span></label></span><button id="closeMap" data-i18n="Close">Close</button></h2>
+  <div class="mapWork"><fieldset class="mapFilterBar" id="mapFilters"><legend id="mapFilterTitle">Map info filters</legend><div id="markerFilters"></div></fieldset>
   <div class="mapSheet">
     <div class="mapPlot"><div class="mapViewport" id="mapViewport"><canvas id="bigMap" width="640" height="640"></canvas></div><button id="mapZoom" aria-pressed="false">Zoom map</button><button id="mapFocusLinks" aria-pressed="false" disabled>Only followed links</button><div id="mapTip"></div><div id="mapWalk" role="status"></div><div id="mapZoneDetail"></div>
       <details data-ui-mode="Read"><summary id="legendTitle">Map legend</summary><div id="mapLegend" class="readScroll" tabindex="0" role="region" aria-labelledby="legendTitle"></div></details>
     </div>
-    <aside class="mapSidebar" aria-labelledby="questHeading"><h3 id="questHeading">Quest list</h3>
+    <aside class="mapSidebar" id="mapQuestPane" aria-labelledby="questHeading"><h3 id="questHeading">Quest list</h3>
       <section id="mapQuests"></section><section id="mapConnections"></section>
       <section id="chapterMapContracts" class="mapContracts" aria-labelledby="heldHeading"><h3 id="heldHeading" data-i18n="CONTRACTS HELD">CONTRACTS HELD</h3><div id="mapOrders"></div></section>
       <details><summary data-i18n="FOLLOW A ROUTE">FOLLOW A ROUTE</summary><div id="mapRoutes"></div></details>
     </aside>
-  </div>
+  </div></div>
 </div></div>
 <div id="invModal" data-ui-mode="Operate" class="modal hidden" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="bagTitle"><div class="modalBox wide"><h2><span id="bagTitle" data-i18n="CARRIED">CARRIED</span><button class="modalClose" id="closeInv" data-i18n="Close">Close</button></h2><div id="invBody"></div></div></div>
 
 <div id="screen"></div>
+<dialog id="orientationGate" aria-labelledby="orientationTitle">
+  <div><span class="turnGlyph" aria-hidden="true">↻</span><h2 id="orientationTitle" tabindex="-1" autofocus></h2>
+    <p id="orientationHint" hidden></p><button id="orientationRetry" type="button" hidden></button></div>
+</dialog>
 <div id="fatal" class="hidden" data-ui-mode="Read"></div>
 <template id="boot-style"><link rel="stylesheet" href="src/ui/style.css"></template>
 <!-- boot asset manifest -->

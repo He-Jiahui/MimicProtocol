@@ -1,0 +1,263 @@
+// X-MOBILE-CONTROLS-1 probe. Opens a disposable local game in headless Chrome at phone and
+// tablet viewports with touch emulation, and prints JSON about each player-facing surface.
+// Usage: node tools/mobile-probe.mjs [checkout root] [server port] > receipt.json
+// Requires local npm dependencies, Node with WebSocket, and Chrome (override with CHROME).
+// It starts tools/serve.mjs and a throwaway Chrome profile, and stops both. It writes no file in
+// the checkout; the game profile it changes lives in the throwaway Chrome profile.
+import { spawn, execFileSync } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { readFile } from 'node:fs/promises';
+import { once } from 'node:events';
+import { createInterface } from 'node:readline';
+
+const root = resolve(process.argv[2] || fileURLToPath(new URL('..', import.meta.url)));
+const revision = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
+const port = Number(process.argv[3] || 5197);
+if (!Number.isInteger(port) || port < 1 || port > 65535) throw Error('Invalid server port');
+const chrome = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const profile = mkdtempSync(join(tmpdir(), 'mobile-probe-'));
+const children = [];
+function start(exe, args, options) {
+  const child = spawn(exe, args, options);
+  const closed = once(child, 'close').catch(() => {});
+  children.push({ child, closed });
+  return child;
+}
+async function launch() {
+  // Wait for *this* server to bind. A busy port must never serve a sibling checkout.
+  const server = start(process.execPath, ['tools/serve.mjs', String(port)], {
+    cwd: root, env: { ...process.env, PORT: String(port) }, stdio: ['ignore', 'pipe', 'inherit'],
+  });
+  const lines = createInterface({ input: server.stdout });
+  let ready = false;
+  for await (const line of lines) { if (line === `Mimic Protocol demo: http://localhost:${port}`) { ready = true; break; } }
+  if (!ready) throw Error('Local game server did not start');
+  const browser = start(chrome, ['--headless=new', '--enable-unsafe-webgpu', '--enable-gpu', '--use-angle=metal', '--ignore-gpu-blocklist',
+    '--remote-debugging-port=0', '--user-data-dir=' + profile, '--no-first-run', 'about:blank'], { stdio: 'ignore' });
+  // Only the Chrome instance using our temporary profile can publish this endpoint.
+  for (let i = 0; i < 60 && browser.pid && browser.exitCode === null && browser.signalCode === null; i++) {
+    try {
+      const [portLine] = (await readFile(join(profile, 'DevToolsActivePort'), 'utf8')).split('\n');
+      if (Number(portLine) > 0) return Number(portLine);
+    } catch (e) { if (e.code !== 'ENOENT') throw e; }
+    await sleep(500);
+  }
+  throw Error('Chrome did not publish a debugging port');
+}
+async function stop() {
+  for (const { child } of children) child.kill();
+  await Promise.all(children.map(({ closed }) => closed));
+  rmSync(profile, { recursive: true, force: true, maxRetries: 3 });
+}
+
+// The URL forces a Margin Clerk visit so the stall can be opened. Phone landscape (common, short, smallest), tablet landscape, and phone portrait as the pre-lock case.
+const VIEWPORTS = [
+  ['phone-land-844x390', 844, 390], ['phone-land-667x375', 667, 375], ['phone-land-740x360', 740, 360],
+  ['phone-land-568x320', 568, 320], ['tablet-land-1180x820', 1180, 820], ['tablet-land-1024x768', 1024, 768],
+  ['phone-portrait-390x844', 390, 844],
+];
+const SCALES = [1, 1.5];
+
+let socket, seq = 0;
+const pending = new Map();
+function cmd(method, params = {}) {
+  if (socket?.readyState !== WebSocket.OPEN) throw Error('Chrome connection is closed');
+  const id = ++seq;
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => { pending.delete(id); reject(Error('Chrome timed out: ' + method)); }, 30000);
+    pending.set(id, (result, error) => {
+      clearTimeout(timer); pending.delete(id);
+      if (error) reject(Error(error.message)); else resolve(result);
+    });
+    socket.send(JSON.stringify({ id, method, params }));
+  });
+}
+async function run(body) {
+  const res = await cmd('Runtime.evaluate', { expression: '(async()=>{' + body + '})()', returnByValue: true, awaitPromise: true });
+  if (res.exceptionDetails) throw Error(res.exceptionDetails.exception?.description || res.exceptionDetails.text);
+  return res.result.value;
+}
+
+// Page-side helpers. audit(root) reports whether a surface fits, what scrolls, and which
+// controls are unreachable, under 44 CSS px, cut off, or set in text under 11.5 px.
+const HELPERS = `
+window.g = window.__game;
+const vis = el => el.checkVisibility({opacityProperty:true, visibilityProperty:true});
+const nm = el => el.id ? '#' + el.id : el.tagName.toLowerCase() + (el.classList.length ? '.' + [...el.classList].slice(0,2).join('.') : '')
+  + (el.dataset?.action ? '[data-action=' + el.dataset.action + ']' : '') + (el.dataset?.stick ? '[data-stick=' + el.dataset.stick + ']' : '');
+const scrolls = el => { const s = getComputedStyle(el); return /(auto|scroll)/.test(s.overflowY + ' ' + s.overflowX) && (el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1); };
+const inside = (b, W, H) => b.left >= -1 && b.top >= -1 && b.right <= W + 1 && b.bottom <= H + 1;
+window.audit = (sel) => {
+  const W = innerWidth, H = innerHeight, rootEl = typeof sel === 'string' ? document.querySelector(sel) : sel;
+  if (!rootEl || !vis(rootEl)) return { visible: false };
+  const r = rootEl.getBoundingClientRect(), all = [rootEl, ...rootEl.querySelectorAll('*')].filter(vis);
+  const scrollers = all.filter(scrolls).map(el => ({ el: nm(el), sh: el.scrollHeight, ch: el.clientHeight, sw: el.scrollWidth, cw: el.clientWidth }));
+  const reach = el => { const b = el.getBoundingClientRect(); if (inside(b, W, H)) return 'in';
+    for (let a = el.parentElement; a; a = a.parentElement) if (scrolls(a) && inside(a.getBoundingClientRect(), W, H)) return 'scroll';
+    return 'out'; };
+  const interactive = all.filter(el => el.matches('button,summary,select,input,a[href],[role=button],label.slider'));
+  const sized = interactive.map(el => [el, el.getBoundingClientRect()]).filter(([,b]) => b.width > 0 && b.height > 0);
+  const out = sized.filter(([el]) => reach(el) === 'out').map(([el]) => nm(el));
+  const small = sized.filter(([,b]) => Math.min(b.width, b.height) < 44).map(([el,b]) => nm(el) + ' ' + Math.round(b.width) + 'x' + Math.round(b.height));
+  const cut = [...new Set(all.filter(el => { const s = getComputedStyle(el); return (s.overflowX === 'hidden' || s.overflowX === 'clip' || s.textOverflow === 'ellipsis')
+    && el.scrollWidth > el.clientWidth + 1 && el.clientWidth > 0 && el.textContent.trim(); }).map(nm))];
+  const tiny = new Set();
+  for (const el of all) { if (![...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())) continue;
+    const px = parseFloat(getComputedStyle(el).fontSize) * (el.currentCSSZoom || 1); if (px < 11.5) tiny.add(nm(el) + ' ' + px.toFixed(1) + 'px'); }
+  const doc = document.scrollingElement;
+  return { visible: true, box: [r.left, r.top, r.right, r.bottom].map(v => Math.round(v)), fits: inside(r, W, H),
+    pageScrolls: doc.scrollHeight > H + 1 || doc.scrollWidth > W + 1, scrollers, unreachable: out,
+    interactive: sized.length, under44: small.length, under44List: small.slice(0, 14), cut: cut.slice(0, 10), tinyText: tiny.size, tinyList: [...tiny].slice(0, 10) };
+};
+// Where a press lands on the field: sample each half and name what takes it. A press that
+// reaches a canvas is free for a stick created under the finger.
+window.halves = () => {
+  const W = innerWidth, H = innerHeight, res = {};
+  for (const [side, x0] of [['left', 0], ['right', W / 2]]) {
+    let free = 0, n = 0; const takers = {};
+    for (let i = 0; i < 24; i++) for (let j = 0; j < 16; j++) {
+      const x = x0 + (i + 0.5) * W / 48, y = (j + 0.5) * H / 16, el = document.elementFromPoint(x, y); n++;
+      if (!el || el.tagName === 'CANVAS') { free++; continue; }
+      const k = nm(el.closest('button,[data-stick],[data-action],summary,.frame,#questPanel,#mapWrap,#actionBar') || el); takers[k] = (takers[k] || 0) + 1;
+    }
+    res[side] = { freePct: +(100 * free / n).toFixed(1), takers: Object.fromEntries(Object.entries(takers).sort((a, b) => b[1] - a[1]).slice(0, 8)) };
+  }
+  return res;
+};
+window.touchGeometry = () => {
+  const pick = s => [...document.querySelectorAll(s)].filter(vis).map(el => { const b = el.getBoundingClientRect(); return { el: nm(el), x: Math.round(b.left), y: Math.round(b.top), w: Math.round(b.width), h: Math.round(b.height) }; });
+  return { sticks: pick('.stick'), fire: pick('#touchFire'), skills: pick('#skillBar .skill'), menu: pick('#touchMenu'), map: pick('#openMap'), prompt: pick('#prompt .slotTrigger') };
+};
+`;
+
+const out = { checkout: root, revision, at: new Date().toISOString(), viewports: VIEWPORTS, scales: SCALES, browser: null, rows: [], errors: [] };
+try {
+  const cdpPort = await launch();
+  out.browser = (await (await fetch('http://127.0.0.1:' + cdpPort + '/json/version')).json()).Browser;
+  const tab = await (await fetch('http://127.0.0.1:' + cdpPort + '/json/new?about:blank', { method: 'PUT' })).json();
+  socket = new WebSocket(tab.webSocketDebuggerUrl);
+  await new Promise((ok, fail) => { socket.onopen = ok; socket.onerror = fail; });
+  socket.onmessage = e => { const { id, result, error } = JSON.parse(e.data); pending.get(id)?.(result, error); };
+  socket.onclose = () => { for (const finish of pending.values()) finish(null, { message: 'Chrome disconnected' }); };
+  await cmd('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+  await cmd('Emulation.setDeviceMetricsOverride', { width: 844, height: 390, deviceScaleFactor: 1, mobile: true });
+  await cmd('Page.addScriptToEvaluateOnNewDocument', {
+    source: `if (location.origin === 'http://localhost:${port}') localStorage.setItem('mimicprotocol.language.v1','en');`,
+  });
+  await cmd('Page.navigate', { url: 'http://localhost:' + port + '/?raid&god&seed=12&clerk' });
+  for (let i = 0; i < 90; i++) { await sleep(1000); try { if (await run('return !!(window.__game && __game.raid && __game.state === "raid")')) break; } catch {} }
+  await sleep(3000);
+  if (await run('return document.documentElement.lang') !== 'en') throw Error('Expected the English inventory');
+  await run(HELPERS + 'g.frame=()=>{}; g.settings.fps=false; g.applySettings(); return true;');
+  out.coarse = await run('return matchMedia("(pointer: coarse)").matches');
+
+  const setView = async (w, h, z) => {
+    await cmd('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: true });
+    await run('g.input.setTouchMode(true); g.settings.uiScale=' + z + '; g.applySettings(); await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))); return true;');
+  };
+  const settle = 'g.tick(performance.now()); await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));';
+  const surface = async (name, open, sel, close, ready = settle) => {
+    try { const v = await run(open + ready + 'return audit(' + JSON.stringify(sel) + ');'); return { name, ...v }; }
+    catch (e) { return { name, error: String(e.message).split('\n')[0] }; }
+    finally { if (close) try { await run(close); } catch {} }
+  };
+
+  for (const [label, w, h] of VIEWPORTS) for (const z of SCALES) {
+    await setView(w, h, z);
+    const row = { label, w, h, scale: z, surfaces: [] };
+    // MC1 makes portrait a different surface. Measure what actually owns the screen;
+    // driving walk-ups or pressing Resume behind a modal is not a player interaction.
+    if (h > w && await run('return !!document.querySelector("#orientationGate")')) {
+      row.orientationGate = await run(`const plate=document.querySelector('#orientationGate');
+        if (!plate.open || g.state !== 'raid' || !g.paused) throw Error('Expected a gated, paused portrait raid');
+        let owned=0;
+        for (let x=0; x<48; x++) for (let y=0; y<16; y++)
+          if (plate.contains(document.elementFromPoint((x+.5)*innerWidth/48, (y+.5)*innerHeight/16))) owned++;
+        const gate=audit(plate);
+        if (owned!==768 || !gate.visible || !gate.fits) throw Error('Portrait gate does not cover the viewport');
+        return {...gate, owned, total:768, paused:g.paused, halves:halves()};`);
+      out.rows.push(row);
+      continue;
+    }
+    // Field: restart a settled raid in this viewport.
+    try {
+      await run('if (g.state !== "raid" || !g.raid || g.raid.over) { g.startRaid(); g.raid.noLethal = true; }' + settle + 'return true;');
+      row.field = await run(settle + 'const m = (await import("/tools/layout-probe.js")).measureField(); return { mode:m.mode, coverage:m.coverage, centerPx2:m.centerPx2, offscreen:m.offscreen, collisions:m.collisions, smallTargets:m.targets.filter(t=>Math.min(t.width,t.height)<44).map(t=>t.id+" "+Math.round(t.width)+"x"+Math.round(t.height)), blockedTargets:m.targets.filter(t=>!t.hit).map(t=>t.id), halves: halves(), geometry: touchGeometry() };');
+    } catch (e) { row.field = { error: String(e.message).split('\n')[0] }; }
+    // Pause and each of its panes.
+    for (const pane of ['', 'Guide', 'SETTINGS', 'GRAPHICS', 'COMBAT']) {
+      const open = 'g.setPaused(true);' + (pane ? `const d=document.querySelector('#pause .pauseRack [data-i18n="${pane}"]')?.closest('details');
+        if(!d) throw Error('Missing pause pane: ${pane}'); if(!d.open) d.querySelector('summary').click();
+        if(!d.open) throw Error('Closed pause pane: ${pane}');` : '');
+      row.surfaces.push(await surface('pause' + (pane ? ':' + pane : ''), open, '#pause .modalBox',
+        'document.querySelectorAll("#pause details[open]").forEach(d=>d.open=false); g.setPaused(false);'));
+    }
+    row.surfaces.push(await surface('map', 'g.toggleMap();', '#mapModal .modalBox', 'if (g.hud.mapOpen) g.toggleMap();'));
+    row.surfaces.push(await surface('bag', 'g.toggleBag();', '#invModal .modalBox', 'if (g.hud.invOpen) g.toggleBag();'));
+    row.surfaces.push(await surface('offer', 'const c=n=>({name:"Long offered accessory name "+n, desc:"A sentence of rules text that a player must read before choosing; it names a trigger, an effect and a duration in seconds.", tag:"Enhanced · Lv 1 → 2", col:"#8fe9ff", glyph:"◆"});'
+      + 'g.raid.offerChoice("Choose one: three offered pieces", ["a","b","c"], ()=>{}, {a:c(1),b:c(2),c:c(3)});',
+      '#choice .modalBox', 'if (g.raid.choice) { g.raid.choice = null; g.hud.closeModals?.(); }'));
+    row.surfaces.push(await surface('stall', 'const {openStall,updateClerk}=await import("/src/sim/clerk.js"); const C=g.raid.clerk; if(C?.on&&!C.cur){const {clerkPool}=await import("/src/sim/clerk.js"), q=clerkPool(g.raid)[0]; g.raid.player.x=q.x; g.raid.player.z=q.z; g.raid.zone=1; g.raid.bannerAt=-Infinity; C.dueAt=g.raid.time; for(let i=0;i<600&&!C.cur;i++){C.nextTry=0; updateClerk(g.raid,1/60,g.input.sim);} if(!C.cur) throw Error("Clerk deferred: "+C.why);} const e=C?.cur; if(!e) throw Error("No Margin Clerk visit in this raid"); g.raid.player.x=e.x+1.2; g.raid.player.z=e.z; openStall(g.raid,e); g.hud.update(g.raid,g.scene,0,g.input);',
+      '#stall', 'const {closeStall}=await import("/src/sim/clerk.js"); closeStall(g.raid);'));
+    // Hub and its stations, then the title and a debrief. Each starts its own state.
+    row.surfaces.push(await surface('hub-field', 'g.openHub();', '#hud'));
+    try { row.hubField = await run(settle + 'const m=(await import("/tools/layout-probe.js")).measureField(); return {mode:m.mode, offscreen:m.offscreen, collisions:m.collisions, halves:halves()};'); } catch (e) { row.hubField = { error: String(e.message) }; }
+    for (const id of ['barracks', 'armory', 'lab', 'quartermaster', 'elevator', 'liaison', 'dispatch']) {
+      row.surfaces.push(await surface('station:' + id, 'if (g.state !== "hub") g.openHub(); const {showStation}=await import("/src/ui/hub.js"); showStation(g, ' + JSON.stringify(id) + ');', '#screen > *',
+        'const {closeStation}=await import("/src/ui/hub.js"); closeStation(g);'));
+    }
+    row.surfaces.push(await surface('range-setup', 'g.configureRange();', '#rangeSetup', 'document.querySelector("#rangeSetup").close?.();'));
+    row.surfaces.push(await surface('title', 'g.toTitle();', '#screen > *'));
+    row.surfaces.push(await surface('debrief', 'g.startRaid(); g.raid.finish("extracted"); g.endRaid();', '#screen > *'));
+    await run('g.startRaid(); g.raid.noLethal=true; return true;');
+    out.rows.push(row);
+  }
+
+  // Section 3's previously unmeasured screens. Keep fixture state out of the historical rows.
+  // These samples measure resting geometry after each finite panel entrance has finished.
+  for (const row of out.rows) {
+    if (row.orientationGate) continue;
+    await setView(row.w, row.h, row.scale);
+    await run('const {newProfile}=await import("/src/sim/profile.js"); g.profile=newProfile(); g.openHub();');
+    const extra = row.additionalSurfaces = [];
+    const sample = async (name, open, selector, close) => {
+      const rest = settle + `const root=document.querySelector(${JSON.stringify(selector)});
+        if (root) await Promise.allSettled(root.getAnimations({subtree:true})
+          .filter(a=>Number.isFinite(a.effect.getComputedTiming().endTime)).map(a=>a.finished));`;
+      extra.push(await surface(name, open, selector, close, rest));
+    };
+    // Resolve a real offer at the counter and let the hub consume its station/deploy event.
+    for (const id of ['liaison', 'dispatch', 'armory', 'lab', 'quartermaster', 'elevator', 'barracks']) {
+      await sample('walk-up:' + id, `const {stations,gate}=g.hubWorld.hubData;
+        const poi=${JSON.stringify(id)}==='elevator' ? gate : stations.find(p=>p.station===${JSON.stringify(id)});
+        Object.assign(g.raid.player,{x:poi.x,z:poi.z});
+        const offer=g.raid.findInteract(); if(offer?.poi!==poi) throw Error('Expected hub offer');
+        g.raid.completeInteract(offer); g.tick(performance.now());`,
+        `.stationBox[data-station="${id}"]`, id === 'barracks' ? '' : 'document.querySelector("[data-act=leave]").click();');
+    }
+    await sample('barracks-tree', 'document.querySelector("[data-act=barracks]").click();', '#screen .barracks');
+    await sample('bestiary', 'g.openBestiary();', '#rangeSetup[open]:has(.rangeLibrary)', 'document.querySelector("#rangeSetup").close();');
+    await sample('cutscene-skip', `g.startPrologue({stage:'P-C1',replay:true}); g.tick(performance.now());
+      g.cutscene.update(2.2);`, '#skipPlate');
+    await sample('prologue-card', `g.startPrologue({stage:'P-T1',replay:true});`, '#lessonCard:has(.frameTitle)');
+    await sample('end-card', 'g.completePrologue();', '#screen .endCard', 'g.endCard.press();');
+    await sample('chapter-card', `const {chooseChapterMode}=await import('/src/sim/chapter-track.js');
+      chooseChapterMode(g.profile,'mainline'); g.startRaid();`, '#lessonCard:has([data-field-task])');
+    // Suspended ward order and one fitting, unselected piece exercise both recovery plates.
+    await sample('ward-return', `g.state='debrief'; g.backdrop();
+      g.profile.chapter={step:5,mode:'mainline',facts:{carrier:'arcade',dropWindow:{retry:15}}};
+      const {showDebrief}=await import('/src/ui/hub.js'); showDebrief(g,{mode:'chapter',outcome:'extracted',
+        tier:1,classId:g.profile.classId,value:100,cashGain:9,kept:2,assessed:30,collected:9});`, '#screen .wardReturn');
+    await sample('lift-choice', `g.profile.pendingLift={drone:'courier',cargo:[{uid:'probe',kind:'loot',name:'Power Cell',value:45}]};
+      g.liftSel=[]; g.liftAsk=null; g.openHub();`, '#screen [aria-labelledby=liftTitle]');
+    await sample('lift-confirm', 'document.querySelector("[data-act=confirm]").click();', '#screen [aria-labelledby=liftTitle]:has(.liftAsk)');
+  }
+} catch (e) { out.errors.push(String(e.stack || e)); }
+finally { try { socket?.close(); } catch {} await stop(); }
+console.log(JSON.stringify(out, null, 1));
+if (out.errors.length || !out.coarse || out.rows.length !== VIEWPORTS.length * SCALES.length ||
+    out.rows.some(r => !r.orientationGate && (r.field.error || r.hubField.error || [...r.surfaces, ...r.additionalSurfaces].some(s => s.error || !s.visible)))) process.exitCode = 1;

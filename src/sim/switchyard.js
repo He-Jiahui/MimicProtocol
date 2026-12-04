@@ -111,11 +111,14 @@ function explode(raid, x, z, radius, damage, targets = bombTargets(raid,x,z,radi
 function buyPass(raid, price) {
   raid.player.radio = Math.max(0, raid.player.radio - price); gainReserve(raid.player, R.refund); raid.payoff('bomb');
 }
-export function switchyardFlight(raid, p, input, k) {
+export function openingTargets(raid, p, input, k) {
   const x = input.aimX, z = input.aimZ, w = raid.world;
   if (activeWing(raid) || p.cd.r > 0 || raid.time + 1e-9 < p.ultFloorUntil || p.radio + 1e-9 < k.launch || !Number.isFinite(x + z) || dist(x,z,p.x,p.z) > k.range + 1e-9 || w.cell(x,z) !== 0 ||
-      w.raycast(p.x,p.z,x,z,raid.bodyY(p) + CHEST,w.floorAt(x,z) + 0.1,true,LOW_TOP) < 1) return false;
-  const targets = bombTargets(raid,x,z,k.openingRadius);
+      w.raycast(p.x,p.z,x,z,raid.bodyY(p) + CHEST,w.floorAt(x,z) + 0.1,true,LOW_TOP) < 1) return [];
+  return bombTargets(raid,x,z,k.openingRadius);
+}
+export function switchyardFlight(raid, p, input, k) {
+  const x = input.aimX, z = input.aimZ, targets = openingTargets(raid,p,input,k);
   if (!targets.length) return false;
   buyPass(raid, k.launch);
   raid.wing = { ...delivery(raid), x, z, k, start: raid.time, end: raid.time + k.duration, last: raid.time, passes: 1, cueUntil: -Infinity,

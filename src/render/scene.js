@@ -2553,18 +2553,29 @@ export class Scene {
       this.drawEnemy(g.e, t, smoothstep(0, 1, Math.min(1, g.t / Math.min(0.55, g.life * 0.6))) * (1 + Math.max(0, g.t - g.life * 0.6) * 0.8), g.side, true);
     }
     const cc = CLASSES[p.classId].color;
+    const preview = !input.hideAim && input.skillPreview;
+    if (preview?.shape) {
+      this.by = pY;
+      drawSkillRange(this, 'player', preview.ring, .65, true);
+      const shape = preview.shape;
+      if (preview.family === 'ground' || preview.family === 'pick' && !shape.half) onFloor(shape.x,shape.z);
+      drawSkillRange(this, preview.empty ? 'enemy' : 'player', shape,
+        preview.family === 'direction' && !preview.lit ? .55 : 1, preview.dashed);
+    }
     if (!input.hideAim && p.classId === 'summoner' && raid.mode !== 'hub' && raid.skillBuild && Number.isFinite(input.aimX + input.aimZ)) {
       const site = sentrySite(raid,input), wing = activeWing(raid);
-      if (site) {
+      if (!preview && site) {
         onFloor(site.x,site.z);
         drawSkillRange(this, 'player', { x: site.x, z: site.z, r: 0.65 });
         this.reachRing(site.x,site.z,.65,cc,1.6);
         if (site.outgoing) { const g=site.outgoing; onFloor(g.x,g.z); this.ring(g.x,g.z,1.4,[1,0.42,0.17],2.8,0.8); }
       }
-      const { x, z, paid, radius } = grenadePreview(raid,input);
-      onFloor(x,z);
-      drawSkillRange(this, 'player', { x, z, r: radius }, paid ? 1 : 0.65, !paid);
-      this.reachRing(x,z,radius,cc,paid?1.8:1.2,!paid);
+      if (!preview) {
+        const { x, z, paid, radius } = grenadePreview(raid,input);
+        onFloor(x,z);
+        drawSkillRange(this, 'player', { x, z, r: radius }, paid ? 1 : 0.65, !paid);
+        this.reachRing(x,z,radius,cc,paid?1.8:1.2,!paid);
+      }
       if (wing) {
         onFloor(wing.x,wing.z);
         for (let i=0;i<wing.k.count;i++) {

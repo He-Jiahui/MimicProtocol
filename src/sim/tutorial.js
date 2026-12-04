@@ -2,6 +2,7 @@
 // Lines fire on objective state, never on a timer; an idle player gets a repeat.
 
 import { dist } from '../core/math.js';
+import { K } from '../ui/pending-keys.js';
 import { controlHint, message } from '../i18n/index.js';
 
 const CASE = () => ({ kind: 'loot', name: 'Sealed Data Case', value: 100, tutorial: true });
@@ -25,7 +26,7 @@ export function makeTutorial({ stage = 0, checkpoint = () => {} } = {}) {
   const STAGES = [
     { id: 'A1', title: 'Move and aim', line: controlHint(
       'Relay: Comms check. WASD to move, mouse to aim. Reach the three markers, then press V to change camera.',
-      'Relay: Left stick to move, right stick to aim. Press Fire to shoot. Reach three markers, then open the menu and toggle camera.') },
+      K.touchAnnexHelp) },
     { id: 'A2', title: 'Search', line: controlHint(
       'Relay: Search a container with E. Press E again on Take to pack the find. Bring back all three.',
       'Relay: Tap Use to search, then Use on Take to pack the find. Bring back all three.') },

@@ -3,7 +3,7 @@
 // (such as #actionBar, or a display:contents touch bar) are not painted rectangles.
 // Proximity prompts and scan hints can remain painted as long as the operator stands still.
 // Measure them when present; a finite toast or world-space reticle is a separate channel.
-const instruments = '#prompt,#scanMarkHint,#questPanel,#lessonCard,#rangeCard,#rangeBar,#rangeTargets,#mapWrap,#hubBar,#deployStrip,#touchMenu,#meterLive,#links,#routeChip,#bossBar,#boardMore,#camHint,#hpOrb,#ultOrb,#barMid,#skillBar,#xpRow,#stats,#itemRow,#statusRow,#touchFire,.stick,#fps,#frameDiagnostics';
+const instruments = '#prompt,#scanMarkHint,#questPanel,#lessonCard,#rangeCard,#rangeBar,#rangeTargets,#mapWrap,#hubBar,#deployStrip,#touchMenu,#meterLive,#links,#routeChip,#bossBar,#boardMore,#camHint,#hpOrb,#ultOrb,#barMid,#skillBar,#xpRow,#stats,#itemRow,#statusRow,#touchFire,#aimGhost,#aimBase,#aimKnob,#moveGhost,#moveBase,#moveKnob,#fps,#frameDiagnostics';
 export function unionArea(rects) {
   const xs = [...new Set(rects.flatMap(r => [r.left,r.right]))].sort((a,b) => a-b);
   let area = 0;
@@ -22,9 +22,15 @@ export function measureField(doc=document) {
   const {innerWidth:w,innerHeight:h}=doc.defaultView;
   const bounds={left:0,right:w,top:0,bottom:h}, center={left:w/3,right:2*w/3,top:h/3,bottom:2*h/3};
   const rects=[], offscreen=[], overlaps=[];
-  for(const el of doc.querySelectorAll(instruments)) {
+  // The landscape skill bar reserves a rectangle for thumb ownership, but only
+  // the individual faces are painted. Include the holstered vehicle replacement.
+  const nodes = [...doc.querySelectorAll(instruments)].flatMap(el => el.id === 'skillBar' && el.contains(doc.getElementById('touchFire'))
+    ? [...el.querySelectorAll('.skill, #navDrive')] : [el]);
+  const owners = new Map();
+  for(const el of nodes) {
     if(!el.checkVisibility({opacityProperty:true,visibilityProperty:true})) continue;
-    const r=el.getBoundingClientRect(), id=el.id||el.dataset.stick;
+    const r=el.getBoundingClientRect(), id=el.id||el.dataset.slot||'medkit';
+    owners.set(id, el);
     if(!r.width || !r.height) continue;
     const clipped=clip(r,bounds);
     if(!clipped || ['top','left','right','bottom'].some(k=>Math.abs(r[k]-clipped[k])>1)) offscreen.push(id);
@@ -33,7 +39,7 @@ export function measureField(doc=document) {
   // A clear center is insufficient: a joystick can still cover a menu target in a corner.
   // Do not count an instrument's own children as collisions.
   const collisions=[];
-  const owner = id => doc.getElementById(id) || doc.querySelector(`[data-stick="${id}"]`);
+  const owner = id => owners.get(id);
   for (const [i,a] of rects.entries()) for (const b of rects.slice(i+1)) {
     if (owner(a.id).contains(owner(b.id)) || owner(b.id).contains(owner(a.id))) continue;
     const both=clip(a,b); if (both) collisions.push([a.id,b.id,+unionArea([both]).toFixed(2)]);

@@ -399,7 +399,7 @@ function offsetBreak(raid, p, _input, m) {
 }
 function chainStep(raid, p, input, m) {
   const [dx, dz] = aimDir(p);
-  dodge(raid, raid.skillBuild.rules.backsight ? { mx: -dx, mz: -dz } : input, m);
+  dodge(raid, raid.skillBuild.rules.backsight ? { mx: -dx, mz: -dz } : input.skillDodgeDir || input, m);
 }
 // Reserve marks until there is a distinct target for each. Re-scan from the planted stake,
 // so unspent marks can catch later arrivals and new marks can join an ongoing pull.

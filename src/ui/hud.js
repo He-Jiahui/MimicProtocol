@@ -117,6 +117,7 @@ function draftView(choice,p,id) {
 export class Hud {
   constructor() {
     this.root = $('hud');
+    this.landscape = window.matchMedia('(orientation: landscape)');
     this.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     $('relayAvatar').src = assetUrl(RELAY_AVATAR);
     $('relayGlyph').innerHTML = OPERATOR_GLYPH;
@@ -248,11 +249,14 @@ export class Hud {
     this.skillDefs = cls.skills.map((skill, i) => ({ k: SLOT_KEYS[i], n: skill.name, art: skill.behavior, slot: SLOT_IDS[i] }));
     this.skillDefs.push({ k: 'C', n: 'Scan Pulse', art: 'scan', slot: 'scan' });
     const bar = $('skillBar');
+    // Keep the single Fire button (and its input binding) across raid rebuilds.
+    this.arrangeTouchCluster(false);
     // A transparent touch target uses the same visible slot and simulation state as the desktop key.
     const touchTarget = (action, label) => `<button class="slotTrigger touchOnly" data-action="${action}" data-label="${label}"><span></span></button>`;
     const actions = { m2: ['m2', 'Skill'], s: ['dodge', 'Dodge'], r: ['ult', 'Ultimate'], scan: ['scan', 'Scan'] };
     bar.innerHTML = this.skillDefs.map((d) => `<div class="skill" data-slot="${d.slot}" data-tip="skill-${d.slot}"><span class="g">${icon(d.art)}</span><div class="cdm"></div><div class="cdt"></div><span class="k">${d.k}</span>${actions[d.slot] ? touchTarget(...actions[d.slot]) : ''}</div>`).join('')
       + `<div class="skill potion" role="group" data-tip="skill-med"><span class="g" id="medArt"></span><div class="cdm"></div><span id="medCount"></span><span id="medQuality"></span><span class="k">1</span>${touchTarget('quick1', 'Medkit')}</div>`
+      + `<span id="skillCancel" aria-hidden="true">${t('Cancel')}</span>`
       + `<button id="navDrive" type="button" aria-pressed="false"><span class="keyDesktop">R · </span><span data-i18n="Nav autodrive">${t('Nav autodrive')}</span><small id="navDriveState"></small></button>`;
     $('navDrive').onclick = e => {
       if (!this.root.classList.contains('controlsBlocked')) toggleAutodrive(this.raid);
@@ -269,8 +273,22 @@ export class Hud {
     this.closeModals();
     if (nextBanner) this.handleEvents([nextBanner]);
   }
+  arrangeTouchCluster(on) {
+    if (!!this.clusterMounted === on) return;
+    const bar = $('skillBar'), skill = bar.querySelector('[data-slot=m2]'), dodge = bar.querySelector('[data-slot=s]');
+    if (on) {
+      // After the hidden desktop M1: Fire, Dodge, Skill, Ultimate, Scan, Medkit.
+      bar.insertBefore($('touchFire'), skill);
+      bar.insertBefore(dodge, skill);
+    } else {
+      $('touchControls').insertBefore($('touchFire'), $('aimGhost'));
+      bar.insertBefore(skill, dodge);
+    }
+    this.clusterMounted = on;
+  }
   updateTouchLabels() {
-    for (const button of $('skillBar').querySelectorAll('button[data-action]')) {
+    if ($('skillCancel')) $('skillCancel').textContent = t('Cancel');
+    for (const button of $('skillBar').querySelectorAll('button[data-label]')) {
       const slot = button.parentElement.dataset.slot;
       button.setAttribute('aria-label', t(this.skillDefs.find((d) => d.slot === slot)?.n || 'Medkit'));
       button.firstElementChild.textContent = t(button.dataset.label);
@@ -811,6 +829,7 @@ export class Hud {
       this.touchMode = input.touchMode;
       for (const el of $('toasts').children) el.innerHTML = this.toastRenderers.get(el)();
     }
+    this.arrangeTouchCluster(!!input.touchMode && this.landscape.matches && mode !== 'hub');
     // Fixed sample clock: bars and numbers update together without flashing at frame rate.
     const sample = Math.floor(performance.now()/100);
     if (sample !== this.bindingSample) {
@@ -820,6 +839,8 @@ export class Hud {
     }
     // ---- DOM ----
     this.root.classList.toggle('driving', !!raid.driving);
+    this.root.classList.toggle('skillAimed', !!input.sim?.skillPreview);
+    this.root.classList.toggle('autoFiring', !!input.autoFire?.pressed);
     this.set('moveStickLabel', 'text', t(raid.driving ? 'Drive' : 'Move'));
     this.set('lookStickLabel', 'text', t(raid.driving ? 'Look' : 'Aim'));
     this.set('clockTime', 'text', raid.mode === 'raid' ? fmtClock(raid.clock) : t('TRAINING'));
@@ -1107,6 +1128,10 @@ export class Hud {
       // The well fills with the infection out in the room: five hosts is a full orb.
       cap = 'INFECTED'; text = String(n); ready = n > 0; fill = n / 5;
     }
+    if (this.clusterMounted) {
+      const resource = p.classId === 'summoner' ? p.radio / R.radioMax : fill;
+      this.set('skillBar', '--ult-resource', `${(clamp(resource, 0, 1) * 100).toFixed(1)}%`);
+    }
     this.set('ultFill', '--fill', `${(clamp(fill, 0, 1) * 100).toFixed(1)}%`);
     this.set('ultOrb', 'class', `orb ult res-${p.classId}${ready ? ' ready' : ''}`);
     this.set('ultText', 'text', text);
@@ -1218,6 +1243,16 @@ export class Hud {
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, W, H);
     g.textAlign = 'center'; g.textBaseline = 'middle';
+
+    const held = input.sim?.skillPreview?.target ?? input.autoFire?.target;
+    if (held && raid.isTarget(held) && scene.toScreen(held.x, raid.aimHeightOf(held), held.z, W, H, s)) {
+      const [x,y] = s;
+      g.save(); g.strokeStyle = CLASSES[p.classId].css; g.lineWidth = 1; g.beginPath();
+      for (const side of [-1,1]) {
+        g.moveTo(x+side*6,y-7); g.lineTo(x+side*10,y-7); g.lineTo(x+side*10,y+7); g.lineTo(x+side*6,y+7);
+      }
+      g.stroke(); g.restore();
+    }
 
     // Drawing may cross the blend midpoint after the simulation sampled the plan cursor.
     const rx = cam.shoulder ? W / 2 : (1 + input.ndcX) * W / 2, ry = cam.shoulder ? H / 2 : (1 - input.ndcY) * H / 2;

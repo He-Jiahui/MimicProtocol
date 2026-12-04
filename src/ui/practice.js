@@ -67,7 +67,7 @@ export function rangeSetupHTML(session) {
     <section data-panel="settings">${settingsHTML(s)}</section><section data-panel="journal" hidden>${journalHTML(session.known, s)}</section>
     <footer><div class="rangeManifest"><label>${t('Group size')}<input name="count" type="number" inputmode="numeric" required min="1" max="${RANGE_CAP}" step="1" value="${s.count}"></label>
     <div><small>${t('Spawn targets')}</small><output data-roster aria-live="polite"></output></div></div>
-    <p data-note aria-live="polite"></p><div class="rangeActions"><button type="button" data-back>${t('BACK')}</button><button type="submit" class="primary">${t('Start / refresh')}</button></div></footer></form>`;
+    <p data-note aria-live="polite"></p></footer><div class="rangeActions"><button type="button" data-back>${t('BACK')}</button><button type="submit" class="primary">${t('Start / refresh')}</button></div></form>`;
 }
 
 function readGuide(dialog, known, button) {
