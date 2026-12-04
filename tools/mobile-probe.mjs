@@ -169,6 +169,20 @@ try {
   for (const [label, w, h] of VIEWPORTS) for (const z of SCALES) {
     await setView(w, h, z);
     const row = { label, w, h, scale: z, surfaces: [] };
+    // MC1 makes portrait a different surface. Measure what actually owns the screen;
+    // driving walk-ups or pressing Resume behind a modal is not a player interaction.
+    if (h > w && await run('return !!document.querySelector("#orientationGate")')) {
+      row.orientationGate = await run(`const plate=document.querySelector('#orientationGate');
+        if (!plate.open || g.state !== 'raid' || !g.paused) throw Error('Expected a gated, paused portrait raid');
+        let owned=0;
+        for (let x=0; x<48; x++) for (let y=0; y<16; y++)
+          if (plate.contains(document.elementFromPoint((x+.5)*innerWidth/48, (y+.5)*innerHeight/16))) owned++;
+        const gate=audit(plate);
+        if (owned!==768 || !gate.visible || !gate.fits) throw Error('Portrait gate does not cover the viewport');
+        return {...gate, owned, total:768, paused:g.paused, halves:halves()};`);
+      out.rows.push(row);
+      continue;
+    }
     // Field: restart a settled raid in this viewport.
     try {
       await run('if (g.state !== "raid" || !g.raid || g.raid.over) { g.startRaid(); g.raid.noLethal = true; }' + settle + 'return true;');
@@ -206,6 +220,7 @@ try {
   // Section 3's previously unmeasured screens. Keep fixture state out of the historical rows.
   // These samples measure resting geometry after each finite panel entrance has finished.
   for (const row of out.rows) {
+    if (row.orientationGate) continue;
     await setView(row.w, row.h, row.scale);
     await run('const {newProfile}=await import("/src/sim/profile.js"); g.profile=newProfile(); g.openHub();');
     const extra = row.additionalSurfaces = [];
@@ -245,4 +260,4 @@ try {
 finally { try { socket?.close(); } catch {} await stop(); }
 console.log(JSON.stringify(out, null, 1));
 if (out.errors.length || !out.coarse || out.rows.length !== VIEWPORTS.length * SCALES.length ||
-    out.rows.some(r => r.field.error || r.hubField.error || [...r.surfaces, ...r.additionalSurfaces].some(s => s.error || !s.visible))) process.exitCode = 1;
+    out.rows.some(r => !r.orientationGate && (r.field.error || r.hubField.error || [...r.surfaces, ...r.additionalSurfaces].some(s => s.error || !s.visible)))) process.exitCode = 1;

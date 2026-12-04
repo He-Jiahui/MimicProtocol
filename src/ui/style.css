@@ -1978,3 +1978,12 @@ html:not(.touchUI) #hud:has(#itemRow:not(:empty)) #scanMarkHint { bottom:calc(14
 .vfxTimeline [data-lane-controls] summary {cursor:pointer;color:#a7dfd2;padding:2px 0}
 .vfxTimeline [data-lock] {color:#ffc77c}
 .vfxTimeline [data-score],.vfxTimeline fieldset select {max-width:100%}
+
+/* A native modal also covers an already-open practice or merchant dialog. */
+#orientationGate[open] { position: fixed; inset: 0; margin: 0; width: 100%; height: 100%;
+  max-width: none; max-height: none; display: grid; place-items: center; padding: 1.5rem;
+  border: 0; background: var(--bg); color: var(--text); text-align: center; }
+#orientationGate::backdrop { background: var(--bg); }
+#orientationGate h2 { margin: .5em 0; font-size: 1.4rem; }
+#orientationGate .turnGlyph { color: var(--cyan); font-size: 2.5rem; }
+#fullscreenOption[hidden] { display: none; }

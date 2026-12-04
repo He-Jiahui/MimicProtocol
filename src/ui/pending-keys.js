@@ -14,6 +14,11 @@ export const K = {
   bindingRangeHint: '[F] refresh group · [Tab] bindings · [Esc] setup and leave',
   procEffects: 'Proc effects', bindingSummary: 'Level / pieces / advanced pairs',
 
+  // TODO(codex): translate. X-MOBILE-CONTROLS-1 MC1 portrait gate and Settings.
+  turnSideways: 'Turn your device sideways to play',
+  portraitLockHint: 'If it does not turn, switch off Portrait Orientation Lock',
+  fullScreen: 'Full screen', playFullScreen: 'Play full screen',
+
   // G2: the level-up and cache cards.
   choiceKeys: 'Click a card, or press 1-3 or the arrows to pick one, then Enter to take it',
   choiceTouch: 'Tap a card to take it',
