@@ -92,18 +92,18 @@
   "overlapSameChannel": "rejected: barrage: overlapping clips on body",
   "firstShakeMovedOneFrame": "rejected: barrage: recovery shake starts on release",
   "firstShakePeak7": "rejected: barrage: recovery shake starts on release",
-  "secondShakePeak11": "accepted",
-  "secondShakeTau9": "accepted",
+  "secondShakePeak11": "rejected: barrage: only one release shake is allowed",
+  "secondShakeTau9": "rejected: barrage: only one release shake is allowed",
   "addedBodyPacket": "accepted",
   "removedBodyPacket": "accepted",
   "cueOnBodyPacket": "rejected: barrage: cue must match its contact or recorded lead",
   "dustShorterThanLife": "rejected: barrage: particle lifetime outside emitter",
   "moveRateWithoutScaleRate": "rejected: barrage: trail expansion and travel",
-  "thirdElementInKeys": "accepted",
-  "unknownClipField": "accepted",
-  "unknownScoreField": "accepted",
+  "thirdElementInKeys": "rejected: barrage: curve keys must be [frame, value] pairs",
+  "unknownClipField": "rejected: barrage: unknown clip field: nonsense",
+  "unknownScoreField": "rejected: barrage: unknown score field: events",
   "changedWind": "rejected: Score identity mismatch: wind",
-  "anticipationShakeOnPlayer12": "accepted"
+  "anticipationShakeOnPlayer12": "rejected: barrage: shake must be in the release phase"
  },
  "live": {
   "samplerOnOverlap": {

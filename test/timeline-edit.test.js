@@ -233,17 +233,24 @@ test('invalid clip and key indices cannot select another track by accident', () 
 
 test('optional hostile glint and recorded voice remain locked even when removal validates', () => {
   const hostile = scores['brute.wall'];
+  validate(hostile);
+  const glint = index(hostile, 'glint', I), stripped = structuredClone(hostile);
+  stripped.tracks.splice(glint, 1);
+  validate(stripped);
+  refuses(/^glint is locked$/, removeClip, hostile, glint);
+
   const voiced = structuredClone(b);
   voiced.voice = 'recorded lead';
   voiced.tracks.push({phase: A, channel: 'voice', trigger: 'open', offset: voiced.wind - 3,
     length: 1, keys: [[0,1],[1,1]], easing: 'easeIn', cue: voiced.voice});
-  for (const [s, ch, phase] of [[hostile,'glint',I],[voiced,'voice',A]]) {
-    validate(s);
-    const i = index(s, ch, phase), stripped = structuredClone(s);
-    stripped.tracks.splice(i, 1);
-    validate(stripped);
-    refuses(new RegExp(`^${ch} is locked$`), removeClip, s, i);
-  }
+  assert.throws(() => validate(voiced), {message: 'barrage: unknown score field: voice'});
+  const i = index(voiced, 'voice', A);
+  refuses(/^barrage: unknown score field: voice$/, removeClip, voiced, i);
+
+  // Removing the clip leaves a valid Barrage only when the score-level field is absent.
+  const clipOnly = structuredClone(voiced);
+  delete clipOnly.voice;
+  refuses(/^voice is locked$/, removeClip, clipOnly, i);
 });
 
 test('copy and repeat cannot propagate future format fields from a permissive import', () => {
@@ -253,7 +260,7 @@ test('copy and repeat cannot propagate future format fields from a permissive im
 
   const imported = structuredClone(b);
   imported.tracks[last].keys[0].push('easeIn');
-  validate(imported);
+  assert.throws(() => validate(imported), {message: 'barrage: curve keys must be [frame, value] pairs'});
   refuses(/cannot copy/, copyClipFrom, w, imported, last, 4);
   refuses(/cannot copy/, copyClip, imported, last);
   refuses(/cannot copy/, repeatClip, imported, last, 1, 4, 1);

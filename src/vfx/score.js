@@ -60,6 +60,11 @@ const drifts = new Set(['rise','fall','wake','inward','ground']);
 const instruments = new Set('animation movement body orbit trail dust glint rumble hit tailTone voice shake decal'.split(' '));
 export function validate(s) {
   function need(ok, rule) { if (!ok) throw new Error(`${s.id}: ${rule}`); }
+  const scoreFields = new Set(['id', 'name', 'slot', 'actor', 'actorKind', 'body', 'ink', 'sound', 'radius',
+    'max', 'template', 'local', 'livePickup', 'wind', 'tail', 'phrases', 'profile', 'fps', 'phases', 'markers', 'end', 'tracks']);
+  const clipFields = new Set(['phase', 'channel', 'trigger', 'offset', 'length', 'easing', 'keys', 'cue',
+    'life', 'tau', 'shape', 'axis', 'drift', 'moveRate', 'scaleRate', 'noise', 'births']);
+  for (const field of Object.keys(s)) need(scoreFields.has(field), `unknown score field: ${field}`);
   const p = s.phases, h = impactFrames(s);
   need(s.profile === 'skillVfx' && ['A','B'].includes(s.template) && s.fps === 60, 'unknown score format');
   need(Object.keys(p).length === 3 && PHASES.every(k => Array.isArray(p[k]) && p[k].every(Number.isInteger)), 'three phase windows required');
@@ -68,6 +73,7 @@ export function validate(s) {
   need(s.wind === p[I][0] && s.tail === s.end-p[D][0], 'transport and phase lengths disagree');
   const lanes = new Map();
   for (const t of s.tracks) {
+    for (const field of Object.keys(t)) need(clipFields.has(field), `unknown clip field: ${field}`);
     const at = startOf(s,t), w = p[t.phase];
     need(w && Number.isInteger(at) && t.offset >= 0 && Number.isInteger(t.length) && t.length > 0 && at >= w[0] && at+t.length <= w[1], 'clip outside its phase');
     need(!s.local || !lens.has(t.channel), 'local score cannot use a lens channel');
@@ -99,6 +105,7 @@ export function validate(s) {
       }
     }
     if(t.channel==='trail') need(t.moveRate>0 && t.scaleRate===2*t.moveRate, 'trail expansion and travel');
+    need(Array.isArray(t.keys) && t.keys.every(key => Array.isArray(key) && key.length === 2), 'curve keys must be [frame, value] pairs');
     if(t.phase===D && at+t.length===s.end) need(t.keys.at(-1)[1]===0 && Math.abs(curve(t,t.length-1))<.01, 'final release must return to rest before cutoff');
     need(['easeIn','easeOut','step','exp'].includes(t.easing), 'unknown easing');
     need(t.keys.length >= 2 && t.keys[0][0] === 0 && t.keys.at(-1)[0] === t.length && t.keys.every(([f,v],i) => Number.isInteger(f) && Number.isFinite(v) && (!i || f > t.keys[i-1][0])), 'invalid curve keys');
@@ -107,7 +114,11 @@ export function validate(s) {
     need(t.keys.every(([,v])=>Math.abs(v)<=limit && (v>=0 || ['animation','movement'].includes(t.channel))), 'value outside channel range');
     if(t.easing==='exp') need(Number.isFinite(t.tau) && t.tau>0,'exponential curves require a time constant');
     if (t.channel === 'dust') need(t.noise?.amp > 0 && t.noise.hz > 0 && t.noise.hz < 5 && t.easing === 'easeOut', 'residual requires slow wobble');
-    if (t.channel === 'shake') need(t.easing === 'exp' && t.tau > 0 && t.length === 12, 'shake envelope');
+    if (t.channel === 'shake') {
+      need(t.phase === D, 'shake must be in the release phase');
+      need(lane.length === 1, 'only one release shake is allowed');
+      need(t.easing === 'exp' && t.tau > 0 && t.length === 12, 'shake envelope');
+    }
   }
   const track=(channel,phase)=>s.tracks.find(t=>t.channel===channel && t.phase===phase);
   const shake=track('shake',D), dust=track('dust',D), impulse=track('hit',I);
