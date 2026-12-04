@@ -875,7 +875,7 @@ test('levels: each level-up in a raid offers three distinct run items', () => {
   stepRaid(raid, DT, idle);
   assert.equal(raid.time, time, 'paused until a card is picked');
   raid.pickChoice(1);
-  assert.equal(raid.player.itemCount, 2); // One first-draft card grants both halves.
+  assert.equal(raid.player.itemCount, 2); // The chosen piece arrives with a separate L1 starter.
   stepRaid(raid, DT, idle);
   assert.ok(raid.time > time);
 });

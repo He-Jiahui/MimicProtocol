@@ -9,7 +9,16 @@ const side = id => Object.hasOwn(SENSORS, id) ? 's' : Object.hasOwn(EFFECTORS, i
 const at = (p,id) => p.pairs.findIndex(row => row[side(id)]?.id === id);
 export const owned = (p,category) => p.pairs.map(row => row[category === 'sensor' ? 's' : 'e']?.id).filter(Boolean);
 export const validRows = (p,id) => side(id) ? p.pairs.flatMap((row,i) => !row.adv && !row[side(id)] ? [i] : []) : [];
-export const legal = (p,id) => !!side(id) && (at(p,id) >= 0 || validRows(p,id).length > 0);
+const recipeMate = new Map(Object.values(ADVANCED).flatMap(({sensor,effector}) => [[sensor,effector],[effector,sensor]]));
+export function landing(p,id) {
+  const col=side(id); if(!col) return null;
+  const current=at(p,id); if(current>=0) return {row:current,levels:'up'};
+  const open=validRows(p,id), opposite=col==='s'?'e':'s', mate=recipeMate.get(id);
+  const row=(mate ? open.find(i=>p.pairs[i][opposite]?.id===mate) : undefined)
+    ?? open.find(i=>p.pairs[i][opposite]) ?? open[0];
+  return row===undefined ? null : {row,levels:'new'};
+}
+export const legal = (p,id) => !!landing(p,id);
 export const linked = (p,id) => p.pairs[at(p,id)]?.adv || null;
 export function ready(p,id) {
   const u = ADVANCED[id];
@@ -31,17 +40,17 @@ export function initPairs(p) {
 function refreshCost(row) {
   row.cost=pairCost(row); row.percent=Math.min(99,Math.floor(100*row.meter/row.cost));
 }
-export function givePiece(r,id,silent=false,levels=1,destination) {
-  const p=r.player, col=side(id);
-  if (!legal(p,id) || !Number.isSafeInteger(levels) || levels<1) return false;
-  const current=at(p,id), row=current>=0 ? current : destination ?? validRows(p,id)[0];
-  if (current<0 && !validRows(p,id).includes(row)) return false;
+export function givePiece(r,id,silent=false,levels=1,destination,starter) {
+  const p=r.player, col=side(id), site=landing(p,id);
+  if (!site || !Number.isSafeInteger(levels) || levels<1) return false;
+  const fresh=site.levels==='new', row=fresh ? destination ?? site.row : site.row;
+  if (fresh && destination!=null && !validRows(p,id).includes(destination)) return false;
   const n=(p.pairs[row][col]?.n || 0) + levels;
   if (!Number.isSafeInteger(n)) return false;
   // Completing a stock half is a free acquisition, not a paid rebind. Preserve its charge.
-  if(current<0 && col==='s') p.pairs[row].elapsedStart=Math.max(r.time,p.pairs[row].lockUntil);
+  if(fresh && col==='s') p.pairs[row].elapsedStart=Math.max(r.time,p.pairs[row].lockUntil);
   p.pairs[row][col]={id,n}; refreshCost(p.pairs[row]); p.receivedPiece=true; p.accessoryRevision++;
-  if (!silent) { r.emit({t:'item',id,...PIECES[id],col:'#9ad9eb',count:n}); r.sfx('item'); }
+  if (!silent) { r.emit({t:'item',id,...PIECES[id],col:'#9ad9eb',count:n,...(starter && {starter})}); r.sfx('item'); }
   return true;
 }
 export function removePiece(r,id) {
@@ -103,16 +112,29 @@ function gain(r,g) {
   const base=g===3?2:1, total=Object.values(r.player.items).reduce((a,b)=>a+b,0);
   return base + Number(r.mode==='raid' && !r.chapter && !r.prologue && total+base < CATCH_UP_LINE*referencePicks(r.time));
 }
+const damageEffectors=Object.keys(EFFECTORS).filter(id=>EFFECTORS[id].kind==='damage');
+function openingOffers(r,d) {
+  const sensors=r.rLoot.shuffle([...FIRST_SENSORS[r.player.classId]]);
+  const effectors=r.rLoot.shuffle([...damageEffectors]);
+  const offers=[];
+  while(offers.length<d.width && (sensors.length || effectors.length)) {
+    let pool;
+    if(d.width>=2 && offers.length<2) pool=offers.length===0?sensors:effectors;
+    else pool=!effectors.length || (sensors.length && r.rLoot.chance(.5)) ? sensors : effectors;
+    offers.push({id:pool.pop(),grade:grade(r.rLoot,d.q,d.floor)});
+  }
+  return offers;
+}
+function grantStarter(r,side) {
+  const pool=side==='sensor' ? FIRST_SENSORS[r.player.classId] : damageEffectors;
+  givePiece(r,r.rLoot.pick(pool),false,1,undefined,side);
+}
 export function openDraft(r,d) {
   const p=r.player, first=p.receivedPiece===false && (r.mode==='raid' || r.mode==='sandbox');
   const less=owned(p,'sensor').length<=owned(p,'effector').length?'sensor':'effector', more=less==='sensor'?'effector':'sensor';
-  let offers;
-  if(first) {
-    const ss=r.rLoot.shuffle([...FIRST_SENSORS[p.classId]]), es=r.rLoot.shuffle(Object.keys(EFFECTORS).filter(k=>EFFECTORS[k].kind==='damage'));
-    offers=Array.from({length:Math.min(d.width,es.length)},(_,i)=>({id:ss[i%ss.length],effector:es[i],grade:grade(r.rLoot,d.q,d.floor)}));
-  } else offers=baseOffers(r,d,Array.from({length:d.width},(_,i)=>i===0?less:i===1?more:r.rLoot.chance(.5)?less:more));
+  const offers=first ? openingOffers(r,d) : baseOffers(r,d,Array.from({length:d.width},(_,i)=>i===0?less:i===1?more:r.rLoot.chance(.5)?less:more));
   const eligible=p.ready, cursor=eligible.length?p.assemblyCursor%eligible.length:0;
-  const draft={...d,offers,links:d.width?[...eligible.slice(cursor),...eligible.slice(0,cursor)]:[],rowById:{}};
+  const draft={...d,first,offers,links:d.width?[...eligible.slice(cursor),...eligible.slice(0,cursor)]:[]};
   // A Compactor reservation is redeemed only by selecting its card in a real reward.
   if(p.reservedAssembly && draft.links.includes(p.reservedAssembly)) {
     // A reservation occupies an ordinary offer position. It cannot create an extra draw.
@@ -128,11 +150,8 @@ function showDraft(r,d) {
   d.offers=d.offers.filter(o=>legal(p,o.id));
   for(const o of d.offers){
     const {id,grade:g}=o, def=PIECES[id], from=p.items[id]||0;
-    const i=at(p,id)>=0?at(p,id):d.rowById[id]??validRows(p,id)[0], row=p.pairs[i];
-    const sensor=side(id)==='s'?id:row?.s?.id, effector=o.effector||(side(id)==='e'?id:row?.e?.id);
-    const n=o.effector?1:gain(r,g);
-    cards[id]={name:o.effector?message('{sensor} + {effector}',{sensor:message(def.name),effector:message(EFFECTORS[o.effector].name)}):def.name,
-      sensor,effector,slug:id,category:def.category,col:RARITY[g].css,paired:!!o.effector,
+    const n=gain(r,g);
+    cards[id]={name:def.name,slug:id,category:def.category,col:RARITY[g].css,gain:n,
       tag:message('{grade} · Lv {from} → {to}',{grade:message(g===0?'Standard':RARITY[g].name),from,to:from+n}),
       desc:def.desc};
   }
@@ -143,10 +162,8 @@ function showDraft(r,d) {
     if(id==='stipend') p.credits+=stipend(d);
     else if(Object.hasOwn(ADVANCED,id)){if(!assemble(r,id)) return showDraft(r,d);}
     else {
-      const o=d.offers.find(o=>o.id===id), i=d.rowById[id]??validRows(p,id)[0];
-      if(o.effector && (!validRows(p,id).includes(i) || !validRows(p,o.effector).includes(i))) return showDraft(r,d);
-      if(!givePiece(r,id,false,o.effector?1:gain(r,o.grade),i)) return showDraft(r,d);
-      if(o.effector) givePiece(r,o.effector,true,1,i);
+      if(!givePiece(r,id,false,cards[id].gain)) return showDraft(r,d);
+      if(d.first) grantStarter(r,side(id)==='s'?'effector':'sensor');
     }
     p.reservedAssembly=null; p.assemblyCursor+=d.links.length;
   },cards);

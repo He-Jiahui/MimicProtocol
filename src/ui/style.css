@@ -1895,8 +1895,8 @@ html:not(.touchUI) #hud:has(#itemRow:not(:empty)) #scanMarkHint { bottom:calc(14
 .bindPiece,.pieceLabel {display:flex;align-items:center;gap:5px;min-width:0;overflow-wrap:anywhere;text-align:left;}
 .bindPiece {min-height:max(30px, calc(24px / var(--ui-scale)));padding:3px 5px;letter-spacing:0;font:600 13px var(--sans);}.binding .art {width:20px;height:20px;}
 .bindPiece[aria-pressed=true] {outline:2px solid #dcfff8;}.bindPiece.destination {border:2px dashed #a7d0ce;}.bindPiece[aria-disabled=true] {color:#afbec1;}
-.rangeBindings { grid-column:1 / -1; width:min(100%,550px); margin-inline:auto; }.bindingOffer {width:210px; min-width:0; display:flex;flex-direction:column;} #choiceCards .bindingOffer .card {width:100%;flex:1 1 auto;} .draftRowPicker select {width:100%;min-height:max(26px,calc(24px / var(--ui-scale)));background:var(--plate);color:var(--text);border:1px solid var(--edge);font:600 13px var(--mono);text-align:center;} .card .pairArt .art {width:clamp(32px,calc(5vw / var(--ui-scale)),68px);height:clamp(32px,calc(5vw / var(--ui-scale)),68px);}.draftRowPicker {width:100%;} @media(max-width:700px){.bindingOffer {flex:1 1 115px;}}
-.touchUI .bindPiece,.touchUI .draftRowPicker select { min-height:max(44px, calc(44px / var(--ui-scale))); }
+.rangeBindings { grid-column:1 / -1; width:min(100%,550px); margin-inline:auto; }
+.touchUI .bindPiece { min-height:max(44px, calc(44px / var(--ui-scale))); }
 @media(max-width:700px) {#hud #itemRow:not(:empty) {grid-template-columns:repeat(3,68px);gap:2px}.chargeCell:nth-child(4){grid-column:1;}.chargeCell {height:32px;font-size:13px}.pairGlyphs .art {height:14px;width:14px}.pairGlyphs .art+.art {height:16px;width:16px}.chargeTrack {height:4px;top:calc(50% - 2px);}}
 .touchUI #hud #itemRow:not(:empty) {grid-template-columns:repeat(3,64px);gap:2px;bottom:calc(100% + 2px);}
 .touchUI .chargeCell:nth-child(4){grid-column:1;}.touchUI .chargeCell {height:30px;font-size:13px;}.touchUI .pairGlyphs .art {height:13px;width:13px}.touchUI .pairGlyphs .art+.art {height:16px;width:16px}.touchUI .chargeTrack {height:4px;top:calc(50% - 2px);}
