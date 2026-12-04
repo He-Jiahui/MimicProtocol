@@ -1,5 +1,5 @@
 import { focusables } from './pad.js';
-import { accessoryGrid, discardControls, removableIds, unionIngredients, highlightPair, chargeStrip } from './accessories.js';
+import { accessoryGrid, draftCapLines, discardControls, removableIds, unionIngredients, highlightPair, chargeStrip } from './accessories.js';
 import { raidBonusArt } from './raid-bonus-art.js';
 import { bossTactic } from './boss-readout.js';
 import { SENSORS, EFFECTORS, STOCK, ADVANCED } from '../sim/accessory-data.js';
@@ -550,7 +550,7 @@ export class Hud {
       const d=ITEMS[id];return `<button class="card" data-i="${i}">${icon(id)} ${t(d.name)}<small>${t(d.desc)}</small></button>`;
     }).join('');
     const extra=$('choiceAccessories');
-    extra.innerHTML=c.draft?`<details><summary>${t('Accessories')}</summary>${accessoryGrid(raid.player,'draft')}</details>`:'';
+    extra.innerHTML=c.draft?`<details><summary>${t('Accessories')}</summary>${accessoryGrid(raid.player,'draft')}</details>${draftCapLines(raid.player)}`:'';
     discard.innerHTML=c.draft && !c.draft.discarded && allowsRemoval(raid) ? discardControls(raid.player,removableIds(raid.player),true) : '';
     discard.onclick = e => {
       if (!e.target.hasAttribute('data-cancel')) return;
