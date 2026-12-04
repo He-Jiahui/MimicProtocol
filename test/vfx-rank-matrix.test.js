@@ -5,18 +5,11 @@ import { measure, orderChecks, overlapSheet } from '../skills/game-design/practi
 
 const measured=Object.values(scores).map(measure);
 
-test('VL-2: only the inherited same-owner boss inversions remain in the peak and load-ms census',()=>{
-  // V8 owns choreography. Compare unrounded measurements, also checking each member of an
-  // exception: improving one phase must never exempt a different move or the other phase.
-  const inherited=new Set([
-    'matron.slam > matron.transition','matron.slam > matron.frenzy',
-    'matron.swing > matron.transition','matron.swing > matron.frenzy','matron.cyst > matron.transition',
-    'regent.slam > regent.transition','regent.slam > regent.gale',
-  ]);
+test('VL-2: every higher rank beats its own lower events on peak and load-ms',()=>{
   const checks=orderChecks(measured);
   assert.ok(checks.some(c=>c.high==='datumStake' && c.low==='offsetBreak'));
   assert.ok(checks.some(c=>c.high==='regent.gale' && c.low==='regent.slam'));
-  for(const c of checks) if(!c.peak || !c.loadMs) assert.ok(inherited.has(`${c.low} > ${c.high}`),JSON.stringify(c));
+  assert.deepEqual(checks.filter(c=>!c.peak || !c.loadMs),[]);
 });
 
 test('VL-5: exact lens rest respects each rank cap outside the eight inherited 12-frame light tails',()=>{

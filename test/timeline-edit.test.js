@@ -77,7 +77,7 @@ test('move uses phase-local frames and preserves the rest of the packet', () => 
   const t = ok(moveClip, b, last, 17).tracks[last];
   assert.deepEqual(t, {...b.tracks[last], offset: 20});
   refuses(/overlapping clips on body/, moveClip, b, last, 11);
-  refuses(/clip outside its phase/, moveClip, b, last, 42);
+  refuses(/clip outside its phase/, moveClip, b, last, b.tail-1);
 });
 
 test('trim keeps inner frames and the old last value on either handle', () => {
@@ -156,13 +156,13 @@ test('copying across scores carries keys and rebuilds the offset for the target 
   assert.equal(startOf(b, t), b.phases[D][0] + 1);
   const windup = ok(copyClipFrom, b, enriched, i, 0, A).tracks.at(-1);
   assert.deepEqual(windup, {...t, phase: A, trigger: 'open', offset: 0});
-  refuses(/clip outside its phase/, copyClipFrom, b, enriched, i, 99);
+  refuses(/clip outside its phase/, copyClipFrom, b, enriched, i, b.tail + 1);
   refuses(/enemies do not read movement/, copyClipFrom, w, b, index(b, 'movement', A));
   refuses(/locked/, copyClipFrom, w, b, index(b, 'shake'), 12);
 });
 
-test('copy then remove round-trips or reports the validator refusal on all 94 scores', () => {
-  assert.equal(Object.keys(scores).length, 94);
+test('copy then remove round-trips or reports the validator refusal on all 97 scores', () => {
+  assert.equal(Object.keys(scores).length, 97);
   let accepted = 0, refused = 0;
   for (const s of Object.values(scores)) {
     const i = index(s, 'body');
@@ -202,8 +202,9 @@ test('repeat writes ordinary packets and compounds gain at successive onsets', (
 
 test('Barrage repeat is atomic on overlap or when only a later copy crosses the phase', () => {
   refuses(/^barrage: overlapping clips on body$/, repeatClip, b, last, 3, 2, .8);
-  ok(repeatClip, b, last, 1, 15, 1);
-  refuses(/^barrage: clip outside its phase$/, repeatClip, b, last, 2, 15, 1);
+  const gap=Math.ceil(b.tail/2);
+  ok(repeatClip, b, last, 1, gap, 1);
+  refuses(/^barrage: clip outside its phase$/, repeatClip, b, last, 2, gap, 1);
   for (const n of [0, 6, 1.5]) refuses(/1 to 5/, repeatClip, b, last, n, 3, 1);
   for (const gain of [.49, 1.01]) refuses(/gain/, repeatClip, b, last, 1, 3, gain);
   refuses(/whole frame/, repeatClip, b, last, 1, 3.2, 1);

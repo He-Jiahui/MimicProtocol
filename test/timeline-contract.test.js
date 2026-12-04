@@ -12,12 +12,12 @@ function runJson(script) {
 const { census, validator } = runJson(`${practice}measure.mjs`);
 const receipt = JSON.parse(readFileSync(new URL(`${practice}receipt-7802ab81.json`, root), 'utf8'));
 
-test('the shipped library contains 94 scores', () => {
-  assert.equal(census.scores, 94);
+test('the shipped library contains 97 scores', () => {
+  assert.equal(census.scores, 97);
 });
 
-test('seven local scores have no shake clip; the other 87 have one', () => {
-  assert.deepEqual(census.shakeClipsPerScore, { 0: 7, 1: 87 });
+test('only the six encounter endings or phases continue the recovery into a second segment', () => {
+  assert.deepEqual(census.shakeClipsPerScore, { 0: 7, 1: 84, 2: 6 });
 });
 
 test('template B scores contain no movement clips', () => {
@@ -60,9 +60,9 @@ for (const edit of edits) {
   });
 }
 
-test('shipped score cadence and layout match the V2 local contact windows', () => {
+test('shipped score cadence and layout match the V8 sheets', () => {
   const { rows } = runJson('tools/audit-vfx-cadence.mjs');
   const text = rows.map(({ id, cadence, layout }) => `${id} ${cadence} ${layout}\n`).join('');
   assert.equal(createHash('sha256').update(text).digest('hex'),
-    'b22eb0691383115197c899f5b15c8164504edd4d55c3c4b41b8fc4b1410fc08d');
+    '15f2019b5b547c699d93d3533f91dcc87216bca14f41571c57ba11170202d3df');
 });

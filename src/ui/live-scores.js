@@ -97,8 +97,14 @@ export class LiveScores {
     };
     raid.onPresentation=(id,actor,point=actor,segments,events,warning=point)=>{
       const score=scores[id];
-      if(!score || !point || Math.hypot(raid.player.x-point.x,raid.player.z-point.z)>38) return;
+      if(raid.choice || !score || !point || Math.hypot(raid.player.x-point.x,raid.player.z-point.z)>38) return;
       const anchor=scoreAnchor(raid,actor,point,segments);
+      if(id==='boss.defeat' || id==='elite.defeat' || id==='operator.fall') {
+        // Death is already confirmed. Its native voice must survive a same-frame draft.
+        anchor.nativeCue=score.sound;
+        this.transport.start(score,anchor,score.wind,score.wind);
+        return;
+      }
       if(id==='deploySentry') {
         anchor.halfArc=point.shot.halfArc;
         const ring=events?.find(e=>e.t==='ring' && e.x===point.x && e.z===point.z);
@@ -157,6 +163,14 @@ export class LiveScores {
       const pan=event && scene.cam ? threatSound(event,raid.player,scene.cam)?.pan : undefined;
       audio.play(cue,d,pan);
     };
+    // A reward can open during the simulation step, before the HUD shows its panel.
+    // Give unheard native cues back to their dispatch path before dropping the picture.
+    if(raid.choice) {
+      for(const c of t.casts) if(c.anchor.soundEvent && !c.playedClaim) t.onMissedCue(c.anchor.soundEvent.name,c.anchor);
+      this.clear(scene,audio);
+      renderer.render(scene.build(raid,input,dt,aspect));
+      return;
+    }
     t.advance(dt,this.playCue);
     const prep=this.windups(raid);
     if(prep.length) {

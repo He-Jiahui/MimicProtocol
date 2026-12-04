@@ -18,7 +18,7 @@ for (const hz of [30, 60, 120]) test(`${hz} Hz: overlapping fire and finishers r
   }};
   const renderer = {render(frame) { assert.equal(frame, ++draws, 'a fresh world frame per draw'); }};
   const audio = {play() { ++cues; }};
-  for (tick = 1; tick <= hz * 5; ++tick) {
+  for (tick = 1; tick <= hz * 9; ++tick) {
     if (tick <= 4 * hz && (tick - 1) % (hz / 10) === 0) {
       for (let n = 0; n < 2; n++) raid.onPresentation(sequence[event++ % sequence.length], actor);
     }
@@ -26,7 +26,7 @@ for (const hz of [30, 60, 120]) test(`${hz} Hz: overlapping fire and finishers r
   }
   assert.equal(event, 80);
   assert.equal(cues, event, 'every nearby impact sounds once');
-  assert.equal(draws, 5 * hz);
+  assert.equal(draws, 9 * hz);
   assert.equal(scene.scoreView.casts.length, 0);
   assert.equal(scene.scoreView.focus, null);
   assert.equal(scene.scoreView.poses.size, 0);

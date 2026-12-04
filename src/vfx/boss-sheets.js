@@ -11,6 +11,10 @@ const bentTrail = (at, life, rate, ...keys) => {
 };
 const onBearing = clip => [...clip.slice(0,5), {...clip[5],axis:'bearing'}];
 const shake = amp => row('shake',0,12,amp,0,{easing:'exp',tau:2.5});
+// One continuous decay in the score format's 12-frame segments. The second
+// starts at the envelope's value at the join; it never adds a second kick.
+const longRecovery = (amp,tau=2.5) => [0,12].map(at=>
+  row('shake',at,12,amp*Math.exp(-at/tau),0,{easing:'exp',tau}));
 const glint = level => row('glint',0,1,level,0,{life:1});
 // Contact poses and bodies share the existing sound marker.
 const contact = (spec, pose, body) => [
@@ -20,10 +24,15 @@ const contact = (spec, pose, body) => [
 const sheet = (wind,tail,phrases,Anticipation,Impact,Dissipation) => ({wind,tail,phrases,tracks:{Anticipation,Impact,Dissipation}});
 
 export const bossSheets = {
+  'boss.defeat': s => sheet(1,42,'The crown folds to the floor. A broken rim and falling grit mark the vacant ground.',
+    [line('animation',0,1,0,.18)], [...contact(s,.96,1),glint(.52)],
+    [...longRecovery(6.2),bend('body',0,[0,1],[4,.79],[10,.25],[17,0]),
+      asShape('wardBreak',line('body',17,8,.34,0)),line('tailTone',2,16,.18,0),dust(5,37,.43,11,.08,1.3,'fall')]),
+
   'matron.slam': s => sheet(4,33,'Load the forelegs, stamp the cone, let the shell stay down while the last grit settles.',
     [bend('animation',0,[0,0],[2,.25],[4,.98]),line('rumble',1,3,.02,.24)],
     [...contact(s,.85,1),glint(.5)],
-    [shake(6.5),bend('body',0,[0,.98],[3,.66],[10,0]),bend('animation',0,[0,.85],[6,.85],[14,0]),dust(6,27,.68,13,.10,1.5,'ground')]),
+    [shake(4.85),bend('body',0,[0,.98],[3,.66],[10,0]),bend('animation',0,[0,.85],[6,.85],[14,0]),dust(6,27,.68,13,.10,1.5,'ground')]),
 
   'matron.swipe': s => sheet(3,17,'A tucked wrist flicks out; the short arc vanishes before the fine scratches do.',
     [line('animation',0,3,0,.62)],
@@ -38,12 +47,12 @@ export const bossSheets = {
   'matron.roar': s => sheet(3,24,'The throat closes on one committed roar step; a short pressure wave leaves a low ringing tail.',
     [line('rumble',0,3,.07,.4),bend('animation',0,[0,.12],[1,.6],[3,.7])],
     [...contact(s,-.7,1),line('orbit',0,2,.42,.42)],
-    [shake(4.9),line('body',0,7,.94,0),bend('tailTone',0,[0,.31],[5,.12],[16,0]),dust(7,17,.34,9,.12,1.5,'ground')]),
+    [shake(4.8),line('body',0,7,.94,0),bend('tailTone',0,[0,.31],[5,.12],[16,0]),dust(7,17,.34,9,.12,1.5,'ground')]),
 
   'matron.swing': s => sheet(4,36,'Silk tightens high, the landing flattens the body, then trailing strands slacken over the floor.',
     [line('orbit',0,3,.55,.12),bend('animation',1,[0,-.3],[2,-.3],[3,.76])],
     [...contact(s,.96,1),glint(.59)],
-    [shake(6.8),bend('animation',0,[0,.96],[3,.58],[9,-.12],[15,0]),line('body',0,8,.97,0),trail(2,21,.61,9,.35),dust(10,26,.46,14,.20,1.4,'fall')]),
+    [shake(5.1),bend('animation',0,[0,.96],[3,.58],[9,-.12],[15,0]),line('body',0,8,.97,0),trail(2,21,.61,9,.35),dust(10,26,.46,14,.20,1.4,'fall')]),
 
   'matron.portal': s => sheet(3,28,'A quiet mouth opens on the summon point; the lip stays visible while a single breath escapes.',
     [line('decal',0,3,.13,.57),line('animation',1,2,0,.33)],
@@ -63,12 +72,12 @@ export const bossSheets = {
   'matron.transition': s => sheet(4,34,'The old crown contracts to a pin, breaks, and leaves a widening empty rim.',
     [line('orbit',0,4,.91,.07),bend('animation',0,[0,0],[2,.7],[4,.72])],
     [...contact(s,.67,.97),glint(.69)],
-    [shake(5.4),line('body',0,5,.96,0),asShape('wardBreak',line('body',5,6,.63,0)),bend('decal',1,[0,.24],[7,.81],[18,0]),dust(5,29,.71,15,.15,2.1,'inward')]),
+    [...longRecovery(5.4),line('body',0,5,.96,0),asShape('wardBreak',line('body',5,6,.63,0)),bend('decal',1,[0,.24],[7,.81],[18,0]),dust(5,29,.71,15,.15,2.1,'inward')]),
 
   'matron.frenzy': s => sheet(3,32,'The shell flinches open. Two smaller ribs peel away on unequal beats; loose fragments fall after the second cut.',
     [bend('animation',0,[0,.16],[1,.64],[3,.71]),line('decal',2,1,.28,.28)],
     [...contact(s,-.82,1),glint(.53)],
-    [shake(5.65),line('body',0,3,.98,0),asShape('shear',line('body',4,4,.67,0)),asShape('wardBreak',line('body',11,6,.45,0)),
+    [...longRecovery(5.65),line('body',0,3,.98,0),asShape('shear',line('body',4,4,.67,0)),asShape('wardBreak',line('body',11,6,.45,0)),
       trail(5,13,.57,5,.65),bend('animation',0,[0,-.82],[4,-.22],[8,.32],[14,0]),dust(13,19,.56,11,.17,2.65,'fall')]),
 
   'matron.sac': s => sheet(3,21,'A tight membrane pops; the core disappears at once and the wet residue spreads at ground level.',
@@ -114,7 +123,7 @@ export const bossSheets = {
   'matron.cyst': s => sheet(3,34,'The loaded cyst bursts in a broad nova and sheds a long, hollow skirt of particles.',
     [line('rumble',0,3,.12,.36),line('decal',0,3,.6,.88),line('animation',1,2,.21,.81)],
     [...contact(s,-.72,1),glint(.66)],
-    [shake(5.6),bend('body',0,[0,1],[3,.7],[11,0]),trail(1,15,.63,7,.57),dust(8,26,.77,13,.22,1.8,'ground')]),
+    [shake(4.95),bend('body',0,[0,1],[3,.7],[11,0]),trail(1,15,.63,7,.57),dust(8,26,.77,13,.22,1.8,'ground')]),
 
   'matron.fall': s => sheet(2,23,'The falling load makes one dull splat, followed by a delayed stain and a small plume.',
     [line('animation',0,2,-.33,.38),line('decal',0,2,.32,.57)],
@@ -134,7 +143,7 @@ export const bossSheets = {
   'regent.slam': s => sheet(4,32,'The Regent rises against the wind, drives a sharp front down, then throws clear of the dust.',
     [bend('animation',0,[0,.15],[2,-.53],[4,-.58]),line('orbit',2,2,.34,.12)],
     [...contact(s,.94,1),glint(.61)],
-    [shake(6.4),bend('body',0,[0,.99],[2,.52],[8,0]),bend('animation',0,[0,.94],[4,-.39],[10,0]),trail(3,12,.55,6,.57),dust(8,24,.56,11,.20,1.8,'rise')]),
+    [shake(5),bend('body',0,[0,.99],[2,.52],[8,0]),bend('animation',0,[0,.94],[4,-.39],[10,0]),trail(3,12,.55,6,.57),dust(8,24,.56,11,.20,1.8,'rise')]),
 
   'regent.swipe': s => sheet(3,19,'A wing rises and rakes across the roof; the bright cut stops while displaced air keeps turning.',
     [line('animation',0,3,.18,-.57),line('orbit',1,2,.14,.46)],
@@ -149,7 +158,7 @@ export const bossSheets = {
   'regent.roar': s => sheet(4,23,'A clipped cry pushes one front along the roof; its short whistle leaves space before the next real step.',
     [bend('rumble',0,[0,.05],[2,.29],[4,.14]),line('animation',1,3,0,.69)],
     [...contact(s,-.71,.98),glint(.37)],
-    [shake(4.7),line('body',0,6,.95,0),trail(0,13,.64,6,.62),line('tailTone',2,7,.23,0),dust(10,13,.31,7,.14,2.8,'wake')]),
+    [shake(4.6),line('body',0,6,.95,0),trail(0,13,.64,6,.62),line('tailTone',2,7,.23,0),dust(10,13,.31,7,.14,2.8,'wake')]),
 
   'regent.portal': s => sheet(3,27,'Wingbeats lift the mouth open; a ring of air outlasts the gate without announcing a spawn.',
     [line('animation',0,3,.13,-.44),line('rumble',1,2,.02,.14)],
@@ -164,12 +173,12 @@ export const bossSheets = {
   'regent.transition': s => sheet(4,39,'The crown lifts in a gust, holds open after the shift, then unwinds into long air filaments.',
     [line('rumble',0,4,.05,.31),line('animation',0,4,.48,-.57),line('orbit',2,2,.21,.54)],
     contact(s,-.69,1),
-    [shake(5.2),bend('body',0,[0,.98],[7,.94],[17,0]),asShape('downburst',line('body',17,10,.62,0)),trail(5,24,.72,10,.44),dust(18,21,.39,11,.24,1.7,'rise')]),
+    [...longRecovery(5.2),bend('body',0,[0,.98],[7,.94],[17,0]),asShape('downburst',line('body',17,10,.62,0)),trail(5,24,.72,10,.44),dust(18,21,.39,11,.24,1.7,'rise')]),
 
   'regent.gale': s => sheet(4,37,'Hold the raised wing, snap the crown outwards, then let a low comb of wind run off the roof on the bearing.',
     [line('decal',0,2,.34,.08),bend('animation',0,[0,0],[2,-.74],[4,-.74]),line('rumble',3,1,.17,.17)],
     contact(s,.89,1),
-    [shake(5.95),line('body',0,4,.97,0),
+    [...longRecovery(5.95),line('body',0,4,.97,0),
       asShape('fan',bend('body',6,[0,.51],[4,.71],[9,0])),onBearing(trail(7,20,.73,8,.88)),
       bend('tailTone',1,[0,.22],[4,.08],[8,.14],[15,0]),dust(15,22,.35,12,.13,2.5,'wake')]),
 

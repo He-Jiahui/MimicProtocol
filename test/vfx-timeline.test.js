@@ -110,8 +110,9 @@ test('sustained mixed casts submit a fresh world picture on every live frame and
     if(tick%17===0)r.onPresentation('barrage',r.player);
     draw();
   }
-  for(let tick=0;tick<150;tick++)draw();
-  assert.equal(frames.length,390);assert.deepEqual(live.transport.casts,[]);assert.equal(live.transport.focus,null);
+  const drain=2*scores.barrage.end;
+  for(let tick=0;tick<drain;tick++)draw();
+  assert.equal(frames.length,240+drain);assert.deepEqual(live.transport.casts,[]);assert.equal(live.transport.focus,null);
 });
 
 const basics=['threeStrike','threeStrike.finisher','seamThrust','burstRifle','tracerIndex','markerGrenade','toxicSpit'];
