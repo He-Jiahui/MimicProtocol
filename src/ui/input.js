@@ -4,6 +4,7 @@
 import { angleDiff, clamp } from '../core/math.js';
 import { clampElevation } from '../sim/gun.js';
 import { TouchControls } from './touch.js';
+import { flierAimY, sampleAutoFire } from './auto-fire.js';
 import { padFrame } from './pad.js';
 
 const TOUCH_LOOK_PER_PX = .0045;
@@ -265,7 +266,17 @@ export class Input {
     s.interactPressed = this.usePending;
     if (!s.ult) this.releaseUlt = false;
     else if (raid.driving || this.releaseUlt) { this.releaseUlt = true; s.ult = false; }
-    // The look stick doubles as Fire on foot. Dismounting while looking must not shoot
+    const finger = this.touchMode && lookActive && !s.interact && !this.touch.skillDrag && this.touch.aimFinger;
+    this.autoFire = finger ? sampleAutoFire(raid, s, finger, this.autoFire, performance.now(), e => {
+      const point = this.playerScreen;
+      return scene.toScreen(e.x, raid.aimHeightOf(e), e.z, innerWidth, innerHeight, point)
+        && point[0] >= 0 && point[0] < innerWidth && point[1] >= 0 && point[1] < innerHeight;
+    }) : null;
+    if (this.autoFire) {
+      s.m1 ||= this.autoFire.pressed;
+      s.aimY = flierAimY(raid, s, this.autoFire.target);
+    }
+    // Dismounting with a manual trigger held must not shoot
     // a bystander: require a fresh press after the driver releases that stick or button.
     if (!s.m1) this.releaseFire = false;
     else if (raid.driving || this.releaseFire) { this.releaseFire = true; s.m1 = false; }

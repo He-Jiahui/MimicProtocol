@@ -11,3 +11,5 @@ For a stick created at the press, [compare actual movement starts](cases/movemen
 For the right thumb, [test a press-born sight in both cameras](cases/aim-at-press.md). Keep the tactical drag calibration separate from the drawn ring, and distinguish an actual tap from a drag that returns to its start.
 
 For landscape actions, [measure the button, the painted cluster and the aim exclusion separately](cases/landscape-skill-cluster.md). Check a populated status row as well as an empty raid.
+
+When a held sight can press Fire, [separate the bracket, trigger deadline and bearing](cases/touch-trigger.md). A sticky bracket can remain visible after the trigger has stopped.

@@ -39,6 +39,7 @@ export class TouchControls {
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.reset(); });
   }
 
+  get aimFinger() { return this.fieldFingers?.aim; }
   get blocked() { return this._blocked; }
   set blocked(value) {
     if (value && !this._blocked) this.reset();
@@ -65,6 +66,7 @@ export class TouchControls {
     const map = hud.querySelector('#mapWrap'), menu = hud.querySelector('#touchMenu'), skills = hud.querySelector('#skillBar');
     const moveRing = hud.querySelector('#moveBase'), aimRing = hud.querySelector('#aimBase'), aimGhost = hud.querySelector('#aimGhost');
     const fingers = { move: null, aim: null };
+    this.fieldFingers = fingers;
     const sample = (zone, e, follow) => {
       const f = fingers[zone], x = e.clientX, y = e.clientY;
       if (zone === 'move') {

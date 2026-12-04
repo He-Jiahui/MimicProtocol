@@ -819,6 +819,7 @@ export class Hud {
     }
     // ---- DOM ----
     this.root.classList.toggle('driving', !!raid.driving);
+    this.root.classList.toggle('autoFiring', !!input.autoFire?.pressed);
     this.set('moveStickLabel', 'text', t(raid.driving ? 'Drive' : 'Move'));
     this.set('lookStickLabel', 'text', t(raid.driving ? 'Look' : 'Aim'));
     this.set('clockTime', 'text', raid.mode === 'raid' ? fmtClock(raid.clock) : t('TRAINING'));
@@ -1221,6 +1222,16 @@ export class Hud {
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, W, H);
     g.textAlign = 'center'; g.textBaseline = 'middle';
+
+    const held = input.autoFire?.target;
+    if (held && raid.isTarget(held) && scene.toScreen(held.x, raid.aimHeightOf(held), held.z, W, H, s)) {
+      const [x,y] = s;
+      g.save(); g.strokeStyle = CLASSES[p.classId].css; g.lineWidth = 1; g.beginPath();
+      for (const side of [-1,1]) {
+        g.moveTo(x+side*6,y-7); g.lineTo(x+side*10,y-7); g.lineTo(x+side*10,y+7); g.lineTo(x+side*6,y+7);
+      }
+      g.stroke(); g.restore();
+    }
 
     // Drawing may cross the blend midpoint after the simulation sampled the plan cursor.
     const rx = cam.shoulder ? W / 2 : (1 + input.ndcX) * W / 2, ry = cam.shoulder ? H / 2 : (1 - input.ndcY) * H / 2;

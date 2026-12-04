@@ -598,6 +598,7 @@ canvas#gpu, canvas#overlay { height: 100dvh; }
     opacity: 0; transition: opacity 120ms linear; }
   :is(#moveBase, #aimBase) > i { position: absolute; left: 50%; top: 50%; width: calc(.9 * var(--radius)); height: calc(.9 * var(--radius));
     transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))); border-radius: 50%; border: 1px solid var(--edge-hi); background: #36515ba8; }
+  #hud.autoFiring #aimKnob { border-color: var(--kit); }
   #hud.moveOwned #moveBase, #hud.aimOwned #aimBase { opacity: 1; transition-duration: 0s; }
   #hud.controlsBlocked :is(#moveBase, #aimBase) { visibility: hidden; }
   #touchFire { position: absolute; right: calc(var(--stick) + 8px); bottom: calc(var(--slot) + 8px);
