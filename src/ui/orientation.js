@@ -5,6 +5,11 @@ export function gateState({ coarse, portrait, state, platform }) {
     retry: visible && platform === 'android', iphoneHint: visible && platform === 'iphone' };
 }
 
+// Begin and Continue share the title's `begin` action. Entering the hub is navigation.
+export function isFirstPlayAction(state, action) {
+  return (state === 'title' && (action === 'begin' || action === 'deploy')) || (state === 'hub' && action === 'deploy');
+}
+
 export function orientationController({ read, doc, orientation, setPaused }) {
   let tried = false;
   function canFullscreen() {
@@ -51,6 +56,8 @@ export function installOrientation(game) {
   function sync() {
     const gate = controller.sync();
     hint.hidden = !gate.iphoneHint;
+    if (gate.iphoneHint) plate.setAttribute('aria-describedby', hint.id);
+    else plate.removeAttribute('aria-describedby');
     retry.hidden = !gate.retry;
     toggle.parentElement.hidden = !controller.canFullscreen();
     toggle.checked = !!doc.fullscreenElement;
@@ -71,8 +78,7 @@ export function installOrientation(game) {
   el('screen').addEventListener('click', e => {
     if (!e.isTrusted || e.detail === 0 || e.pointerType === 'mouse') return;
     const action = e.target.closest('[data-act]')?.dataset.act;
-    if ((game.state === 'title' && ['begin', 'deploy', 'hub', 'replay', 'restart'].includes(action)) ||
-        (game.state === 'hub' && action === 'deploy')) controller.firstPlay();
+    if (isFirstPlayAction(game.state, action)) controller.firstPlay();
   }, true);
   window.addEventListener('resize', sync);
   screen.orientation?.addEventListener('change', sync);

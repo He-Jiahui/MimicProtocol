@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { gateState, orientationController } from '../src/ui/orientation.js';
+import { gateState, orientationController, isFirstPlayAction } from '../src/ui/orientation.js';
 
 const phone = { coarse: true, portrait: true, platform: 'android' };
 
@@ -82,5 +82,15 @@ test('unsupported fullscreen, iPhone, unverified iPad and desktop never request 
     assert.equal(controller.canFullscreen(), false);
     await controller.firstPlay(); await controller.enterFullscreen();
     assert.deepEqual(calls, []);
+  }
+});
+
+
+test('entering the Command Hub does not spend the first play gesture before lift Deploy', () => {
+  for (const [state, action] of [['title', 'hub'], ['title', 'settings'], ['title', 'range'], ['hub', 'mode']]) {
+    assert.equal(isFirstPlayAction(state, action), false);
+  }
+  for (const [state, action] of [['title', 'begin'], ['title', 'deploy'], ['hub', 'deploy']]) {
+    assert.equal(isFirstPlayAction(state, action), true);
   }
 });
