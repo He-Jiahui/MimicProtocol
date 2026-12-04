@@ -74,7 +74,7 @@ test('queued cargo prompts translate rolled names in the language used to read t
 
 test('the Chinese catalogue covers static controls and gameplay descriptions', () => {
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  const keys = [...html.matchAll(/data-i18n(?:-aria)?="([^"]+)"/g)].map((match) => match[1]);
+  const keys = [...html.matchAll(/data-i18n(?:-aria|-title)?="([^"]+)"/g)].map((match) => match[1]);
   const records = [
     ...Object.values(CLASSES).flatMap((record) => [record, ...record.skills]),
     ...Object.values(PLANNED_VARIANTS).flatMap(Object.values),
@@ -139,7 +139,7 @@ test('indirect prompts, map labels, encounter hints and startup help have Chines
     'Relay: Press E to search. Open all three containers. Locked ones take longer.',
     'Relay: Tap Use to search all three containers.', 'Clearance granted', 'Vehicle HP', 'On', 'Off',
     'On standby: Command switches it on after the lesson',
-    'You have finished the mainline. Free exploration is always open.', 'Directional attack captions', 'Leave range',
+    'You have finished the mainline. Free exploration is always open.', 'Directional attack captions', 'Operator damage meter', 'Leave range',
     'Gear', 'Unknown mode', 'Free exploration opens after the first deployment.', 'Passage guard', 'Locked stair',
     'Stair guard', 'Load sac', 'Brood cyst', 'Practice chest · session only', 'Deployment Lift: select a Threat Tier',
     'Open practice chest · temporary bonus', 'Street contact', 'Repeat one cell shot',

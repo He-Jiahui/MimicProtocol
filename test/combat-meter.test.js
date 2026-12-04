@@ -7,6 +7,7 @@ import { castSkill } from '../src/sim/skills.js';
 import { enableCombatMeter } from '../src/sim/combat-meter.js';
 import { artCell, icon } from '../src/ui/icons.js';
 import { meterArt } from '../src/ui/meter-art.js';
+import { setLanguage, t } from '../src/i18n/index.js';
 import { MeterView } from '../src/ui/combat-meter.js';
 
 const annex = generateAnnex(19);
@@ -66,7 +67,8 @@ test('zero changes and allied hits do not refresh a segment; overkill cannot cou
 function meterHUD() {
   const nodes = new Map();
   const node = () => ({
-    children: [], style: {}, setAttribute() {},
+    children: [], style: {}, attributes: {},
+    setAttribute(key, value) { this.attributes[key] = value; },
     append(...children) { this.children.push(...children); },
     replaceChildren(...children) { this.children = children; },
   });
@@ -172,13 +174,15 @@ test('only operator-triggered vehicle chains contribute outgoing damage; enemy-t
   }
 });
 
-test('both views paint project art beside skill, bleed, healing, hazard and unknown sources', () => {
+test('both views paint project art beside localized skill, bleed, healing, hazard and unknown sources', ctx => {
+  setLanguage('zh-CN');
+  ctx.after(() => setLanguage('en'));
   const { view, nodes, raid } = meterHUD();
   view.bind(raid, true);
   for (const [category, examples] of Object.entries({
     dealt: [['Shearwake', 'shearwake'], ['Burn Thread', 'burn_thread'], ['Red Fray', 'fray'], ['Three-Strike Combo', 'threeStrike']],
     healing: [['Standard Medkit', 'med_standard'], ['Healing drone', 'medicalDrone'], ['Second Wind', 'secondWind']],
-    taken: [['Target Dummy · Counterfire', 'returnFire'], ['Husk · Slash', 'clawCut'], ['Unclassified hazard', 'unknown']],
+    taken: [['Target Dummy · Counterfire', 'returnFire', '训练靶 · 反击射击'], ['Husk · Slash', 'clawCut', '躯壳 · 挥砍'], ['Unclassified hazard', 'unknown']],
   })) {
     examples.forEach(([source], i) => raid.meter.record(0, category, source, 10 - i));
     view.choose(category);
@@ -186,9 +190,9 @@ test('both views paint project art beside skill, bleed, healing, hazard and unkn
       const visible = id === 'meterTop' ? examples.slice(0, 3) : examples;
       const labels = nodes.get(id).children.map(row => row.children[1].children);
       assert.equal(labels.length, visible.length);
-      visible.forEach(([source, key], i) => {
+      visible.forEach(([source, key, label], i) => {
         const [badge, name] = labels[i];
-        assert.equal(name.textContent, source);
+        assert.equal(name.textContent, label ?? t(source));
         assert.ok(artCell(key));
         assert.equal(badge.innerHTML, icon(key, key === 'fray' ? '#ff859b' : ''));
       });
@@ -205,4 +209,39 @@ test('derived and composed labels keep their parent or effect picture without ch
   ]) {
     assert.equal(meterArt(source, category), key); assert.ok(artCell(key));
   }
+});
+
+test('switching languages repaints the same meter segment, including compound sources and accessible totals', ctx => {
+  const { view, nodes, raid } = meterHUD();
+  ctx.after(() => setLanguage('en'));
+  setLanguage('zh-CN');
+  view.bind(raid, true);
+  const text = id => nodes.get(id).textContent;
+  assert.equal(text('meterHint'), '等待战斗数据');
+  const drain = 'Brood Sac · Sac burst pool + Bloat · Spit · Venom drain';
+  const blast = 'Vehicle explosion (Bloat · Spit)';
+  for (const [source, amount] of [[drain, 20], [blast, 10], [null, 6], ['Fall', 4]]) {
+    raid.meter.record(0, 'taken', source, amount);
+  }
+  raid.time = 2;
+  view.choose('taken');
+  const names = id => nodes.get(id).children.map(row => row.children[1].children[1].textContent);
+  const top = ['育巢毒囊 · 毒囊爆裂留下的酸液池、膨胀体 · 喷吐 · 毒素流失', '车辆爆炸（膨胀体 · 喷吐）', '未知'];
+  assert.deepEqual(names('meterTop'), top);
+  assert.deepEqual(names('meterRows'), [...top, t('Fall')]);
+  assert.equal(text('meterLabel'), '承受的伤害');
+  assert.equal(nodes.get('meterCycle').attributes['aria-label'], '承受的伤害。切换统计类别');
+  assert.equal(text('meterHint'), '暂停界面还有 1 项');
+  assert.equal(text('meterPeriod'), '当前段 · 2 秒');
+  assert.equal(text('meterTotal'), '总计 40');
+  assert.equal(text('meterRate'), '20 DTPS');
+  assert.equal(text('meterRateUnit'), 'DTPS');
+  assert.equal(text('meterSummary'), '总计 40 · 20 DTPS');
+  assert.equal(nodes.get('meterRows').children[0].attributes['aria-label'], `${top[0]}：总计 20，占比 50%，10 DTPS`);
+  raid.time = 30; view.draw(true);
+  assert.equal(text('meterPeriod'), '上一段 · 8 秒');
+  setLanguage('en'); view.draw(true);
+  assert.equal(text('meterPeriod'), 'Last segment · 8 s');
+  assert.equal(text('meterSummary'), '40 total · 5 DTPS');
+  assert.deepEqual(names('meterRows'), [drain, blast, 'Unknown', 'Fall']);
 });
