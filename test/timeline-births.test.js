@@ -17,7 +17,7 @@ function draw(score, frame, where = anchor, channel) {
   return calls;
 }
 
-test('all 94 shipped scores retain the parent draw arguments at every quarter frame', () => {
+test('all 97 shipped scores retain the V8 draw arguments at every quarter frame', () => {
   const hash = createHash('sha256');
   let frames = 0, commands = 0;
   for (const s of Object.values(scores)) {
@@ -28,9 +28,9 @@ test('all 94 shipped scores retain the parent draw arguments at every quarter fr
       frames++; commands += calls.length;
     }
   }
-  assert.deepEqual([Object.keys(scores).length, frames, commands], [94,12454,72746]);
-  // Parent f6dad804, inclusive of the silent end frame; method, order and all arguments.
-  assert.equal(hash.digest('hex'), 'a81b363560d82aacab2efe2813f0037aca650f5b3184f53e1ed65b086bc64651');
+  assert.deepEqual([Object.keys(scores).length, frames, commands], [97,14693,74890]);
+  // V8 parent 1d594e44, inclusive of the silent end frame; method, order and all arguments.
+  assert.equal(hash.digest('hex'), '731236249c54e14846a1494a935d4a0b3765139789ef04bec00ae74e7a4a2e08');
 });
 
 const emitter = (s, channel) => s.tracks.findIndex(t => t.channel === channel);

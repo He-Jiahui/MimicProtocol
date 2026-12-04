@@ -329,6 +329,25 @@ test('shake peak spans a positive value to 6 on A and 7 on B without changing re
   }
 });
 
+test('editing either ending peak refreshes the other bound without changing the neighboring key', () => {
+  const base = scores['boss.defeat'], first = index(base,'shake');
+  const second = base.tracks.findLastIndex(t => t.channel === 'shake');
+  // This legal small continuation rounds down when its required first peak is divided out.
+  const tail = .0000111, lowered = ok(setKey,base,second,0,0,tail);
+  const [opening] = inspectorFields(lowered,first);
+  assert.ok(opening.min > .001 && opening.min < .002);
+  const edited = ok(setKey,lowered,first,0,0,opening.min);
+  assert.deepEqual(edited.tracks[second],lowered.tracks[second]);
+  refuses(/continuation/, setKey,edited,first,0,0,.001);
+
+  const [closing] = inspectorFields(edited,second);
+  assert.ok(closing.min > 0 && closing.min <= tail && tail <= closing.max && closing.max < .001);
+  for (const value of [closing.min, closing.max]) {
+    assert.deepEqual(ok(setKey,edited,second,0,0,value).tracks[first],edited.tracks[first]);
+  }
+  refuses(/continuation/, setKey,edited,second,0,0,.001);
+});
+
 test('life bounds follow the current coupled emitters, but not a later independent emitter', () => {
   const trail = index(b,'trail'), dust = index(b,'dust');
   const updated = ok(setField,b,trail,'life',3);
