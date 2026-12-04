@@ -1918,14 +1918,31 @@ body:has(#hud:not(.hidden)):not(:has(.modal:not(.hidden), dialog[open])) #fps[da
 #hud:has(#itemRow:not(:empty)) #statusRow {bottom:calc(100% + 50px + var(--field-gap));}
 html:not(.touchUI) #hud:has(#itemRow:not(:empty)) #prompt { bottom:calc(105px + 2 * var(--field-gap)); }
 html:not(.touchUI) #hud:has(#itemRow:not(:empty)) #scanMarkHint { bottom:calc(140px + 2 * var(--field-gap)); }
-.binding,.bindingTitles { display:grid; grid-template-columns:minmax(0,1fr) 1.1em minmax(0,1fr); align-items:center; }.bindingTitles strong:last-child {grid-column:3;}
-.binding .wire {display:block;border-top:2px solid #65979b;}.binding.locked .wire {border-top:4px double #99c4bc;}
-.binding small { grid-column:1 / -1; color:#bbccce; }.bindingTitles strong {font:600 max(14px, var(--sheet-text-min, 0px)) var(--sans);}
-.bindPiece,.pieceLabel {display:flex;align-items:center;gap:5px;min-width:0;overflow-wrap:anywhere;text-align:left;}
-.bindPiece {min-height:max(30px, calc(24px / var(--ui-scale)));padding:3px 5px;letter-spacing:0;font:600 max(13px, var(--sheet-text-min, 0px)) var(--sans);}.binding .art {width:20px;height:20px;}
-.bindPiece[aria-pressed=true] {outline:2px solid #dcfff8;}.bindPiece.destination {border:2px dashed #a7d0ce;}.bindPiece[aria-disabled=true] {color:#afbec1;}
+.rigHeading { display:flex; align-items:baseline; justify-content:space-between; gap:6px; flex-wrap:wrap; margin-top:8px; }
+.rigHeading strong { color:var(--edge-hi); font:600 max(13px, var(--sheet-text-min, 0px)) var(--display); }
+.rigHeading span,.rigNumber { color:var(--dim); font:max(11px, var(--sheet-text-min, 0px)) var(--mono); }
+.rigLinks { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:3px; }
+.binding { min-width:0; display:grid; grid-template-rows:20px 1fr 6px 1fr; text-align:center; }
+.rigNumber,.rigLock { display:flex; align-items:center; justify-content:center; gap:2px; }
+.binding .wire { display:block; height:100%; justify-self:center; border-left:2px solid var(--edge); }
+.binding.open .wire { border-left-style:dashed; }
+.binding.locked { outline:3px double var(--edge-hi); outline-offset:-1px; background:var(--plate); }
+.binding.locked .bindPiece,.binding.locked .pieceLabel { border-color:transparent; background:none; }
+.bindPiece,.pieceLabel { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px; min-width:0;
+  min-height:max(28px,calc(24px / var(--ui-scale))); padding:2px; border:1px solid var(--edge-lo); background:rgba(255,255,255,.035);
+  font:max(12px, var(--sheet-text-min, 0px))/1.1 var(--sans); color:var(--text); text-align:center; text-transform:none; letter-spacing:0; overflow-wrap:anywhere; }
+.bindPiece { touch-action:none; user-select:none; }
+.binding .art { width:18px; height:18px; }
+.bindPiece[aria-pressed=true] { outline:2px solid var(--edge-hi); }
+.bindPiece.destination { border:2px dashed var(--edge-hi); }
+.bindPiece:focus-visible { outline:2px solid white; outline-offset:-3px; }
+.rigStatus { line-height:1.25; }
 .rangeBindings { grid-column:1 / -1; width:min(100%,550px); margin-inline:auto; }
-.touchUI .bindPiece { min-height:max(44px, calc(44px / var(--ui-scale))); }
+.touchUI .bindPiece { min-height:max(44px,calc(44px / var(--ui-scale))); }
+.touchUI .rigLinks { grid-template-columns:repeat(6,minmax(calc(44px / var(--ui-scale)),1fr)); }
+.bagMain .bagInfo:empty { display:none; }
+.backpackRig .rigHeading { margin-top:0; }
+.backpackRig .discard { margin-top:4px; }
 @media(max-width:700px) {#hud #itemRow:not(:empty) {grid-template-columns:repeat(3,68px);gap:2px}.chargeCell:nth-child(4){grid-column:1;}.chargeCell {height:32px;font-size:13px}.pairGlyphs .art {height:14px;width:14px}.pairGlyphs .art+.art {height:16px;width:16px}.chargeTrack {height:4px;top:calc(50% - 2px);}}
 .touchUI #hud #itemRow:not(:empty) {grid-template-columns:repeat(3,64px);gap:2px;bottom:calc(100% + 2px);}
 .touchUI .chargeCell:nth-child(4){grid-column:1;}.touchUI .chargeCell {height:30px;font-size:13px;}.touchUI .pairGlyphs .art {height:13px;width:13px}.touchUI .pairGlyphs .art+.art {height:16px;width:16px}.touchUI .chargeTrack {height:4px;top:calc(50% - 2px);}
