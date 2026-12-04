@@ -25,13 +25,84 @@ try {
   const bag=await run(`const r=g.raid,p=r.player,pair=p.pairs[0];
     const initial=[pair.s.id,pair.e.id],count=p.itemCount,closed=!r.choice;
     r.giveItem('quiet_ear',true);g.toggleBag();
-    const key=(side,row)=>document.querySelector('[data-bind="'+side+'"][data-row="'+row+'"]'),pad=(n)=>g.padInput({edges:new Set([n]),held:new Set([n]),nav:null});
-    key('s',0).focus();pad(0);const lifted=key('s',0).getAttribute('aria-pressed')==='true',destinations=document.querySelectorAll('.bindPiece.destination').length;
-    pad(1);g.tick(performance.now());const cancelled=g.hud.invOpen&&!g.hud.bag.binding&&document.activeElement===key('s',0);
-    key('s',0).focus();pad(0);key('s',1).focus();pad(0);const moved=p.pairs[1].s.id===initial[0]&&p.pairs[0].s.id==='quiet_ear'&&document.activeElement===key('s',1);
-    return {initial,count,closed,lifted,destinations,cancelled,moved,pauses:[0,1].map(i=>p.pairs[i].lockUntil-r.time),numbers:document.querySelectorAll('.binding small').length};`);
+    window.socket=(side,row)=>document.querySelector('#invBody [data-bind="'+side+'"][data-row="'+row+'"]');
+    window.pad=(n,nav=null)=>g.padInput({edges:new Set(n===null?[]:[n]),held:new Set(n===null?[]:[n]),nav});
+    window.statusText=()=>document.querySelector('#invBody .rigStatus').innerText;
+    window.rigResult=()=>({ids:p.pairs.slice(0,2).map(r=>r.s?.id),pauses:p.pairs.slice(0,2).map(r=>r.lockUntil-g.raid.time),focused:document.activeElement===socket('s',1)});
+    window.fixture=structuredClone(p.pairs);
+    window.resetFixture=()=>{if(g.hud.invOpen)g.toggleBag();p.pairs=structuredClone(fixture);g.toggleBag();};
+    return {initial,count,closed};`);
   assert.equal(bag.count,2);assert.ok(bag.closed);assert.equal(bag.initial[draft.categories[1]==='sensor'?0:1],draft.ids[1]);
-  assert.ok(bag.lifted&&bag.cancelled&&bag.moved);assert.equal(bag.destinations,5);assert.deepEqual(bag.pauses,[8,8]);assert.equal(bag.numbers,2);
+  const center=async (side,row)=>run(`const el=socket('${side}',${row});el.scrollIntoView({block:'nearest'});const b=el.getBoundingClientRect();
+    if(!el.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2)))throw Error('Socket is covered');return {x:b.x+b.width/2,y:b.y+b.height/2};`);
+  const mouse=(type,point,buttons=0)=>cmd('Input.dispatchMouseEvent',{type,...point,button:type==='mouseMoved'?'none':'left',buttons,clickCount:type==='mouseMoved'?0:1});
+  const click=async (side,row)=>{const p=await center(side,row);await mouse('mouseMoved',p);await mouse('mousePressed',p,1);await mouse('mouseReleased',p);};
+  const touch=(type,point)=>cmd('Input.dispatchTouchEvent',{type,touchPoints:point?[point]:[]});
+  const enter=()=>press('Enter','Enter',13);
+  const expected={ids:['quiet_ear',bag.initial[0]],pauses:[8,8],focused:true};
+  const checkPreview=async()=>{
+    const text=await run('return statusText();');assert.match(text,/Bindings 1 and 2 lose their charge and pause for 8 s/);
+    assert.equal((text.match(/points\/s/g)||[]).length,2,'Both links have a readout before commit');
+    assert.deepEqual(await run('return g.raid.player.pairs.slice(0,2).map(r=>r.s?.id);'),[bag.initial[0],'quiet_ear']);
+    return text;
+  };
+  bag.routes={};
+  for(const mode of ['mouse','drag','keyboard','gamepad','hover-enter','hover-pad','touch']){
+    await run('resetFixture();');
+    if(mode==='mouse'){
+      await click('s',0);await mouse('mouseMoved',await center('s',1));await checkPreview();await click('s',1);
+    } else if(mode==='drag'){
+      const from=await center('s',0);await mouse('mouseMoved',from);await mouse('mousePressed',from,1);
+      await mouse('mouseMoved',{x:from.x+8,y:from.y},1);const to=await center('s',1);
+      await mouse('mouseMoved',to,1);await checkPreview();await mouse('mouseReleased',to);
+    } else if(mode==='keyboard'){
+      await run("socket('s',0).focus();");await enter();await press('ArrowRight','ArrowRight',39);await checkPreview();await enter();
+    } else if(mode==='gamepad'){
+      await run("socket('s',0).focus();pad(0);pad(null,'right');");await checkPreview();await run('pad(0);');
+    } else if(mode.startsWith('hover-')){
+      await click('s',0);await mouse('mouseMoved',await center('s',1));await checkPreview();
+      assert.ok(await run("return document.activeElement===socket('s',1);"));
+      if(mode==='hover-enter')await enter();else await run('pad(0);');
+    } else {
+      await cmd('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
+      await cmd('Emulation.setTouchEmulationEnabled',{enabled:true});await run('g.input.setTouchMode(true);');
+      await touch('touchStart',await center('s',0));await touch('touchEnd');
+      await touch('touchStart',await center('s',1));await checkPreview();await touch('touchEnd');
+    }
+    bag.routes[mode]=await run('return rigResult();');assert.deepEqual(bag.routes[mode],expected,mode);
+  }
+  await cmd('Emulation.setTouchEmulationEnabled',{enabled:false});
+  await cmd('Emulation.setDeviceMetricsOverride',{width:1280,height:720,deviceScaleFactor:1,mobile:false});await run('g.input.setTouchMode(false);resetFixture();');
+  await click('s',0);await click('e',0);
+  assert.match(await run('return statusText();'),/Sensors go in sensor sockets/);
+  for(const back of ['Escape','B']){
+    if(back==='B')await run("resetFixture();socket('s',0).focus();pad(0);");
+    for(const first of [true,false]){
+      if(back==='Escape')await press('Escape','Escape',27);else await run('pad(1);');
+      await run('g.tick(performance.now());');assert.equal(await run('return g.hud.invOpen;'),first);
+      if(first)assert.ok(await run("return !g.hud.bag.binding&&document.activeElement===socket('s',0);"));
+    }
+  }
+  bag.range=await run(`const {PracticeSession}=await import('/src/sim/practice.js');
+    const {assemblePractice}=await import('/src/sim/accessory-draft.js');
+    g.range=new PracticeSession();g.state='range';g.refreshRange();const r=g.raid;
+    r.giveItem('bore_tap',true,1,0);r.giveItem('strike_plate',true,4,3);r.giveItem('arc_splitter',true,5,3);
+    if(!assemblePractice(r,'cage_current'))throw Error('Practice recipe did not assemble');g.toggleBag();
+    return {range:!!document.querySelector('.rangeBindings .accGrid'),cargo:!!document.querySelector('#invBody .packGrid')};`);
+  assert.deepEqual(bag.range,{range:true,cargo:false});
+  await click('s',3);assert.match(await run('return statusText();'),/Locked: this pair cannot be swapped/);
+  await run("socket('e',3).focus();pad(0);");assert.match(await run('return statusText();'),/Locked: this pair cannot be swapped/);
+  await click('s',0);
+  assert.deepEqual(await run(`return [...document.querySelectorAll('.bindPiece.destination')].map(b=>[b.dataset.bind,+b.dataset.row]);`),[['s',1],['s',2],['s',4],['s',5]]);
+  await click('s',3);assert.match(await run('return statusText();'),/Locked: this pair cannot be swapped/);
+  // A lift is already active. A drag that starts on a locked socket must not transport it.
+  const blocked=await center('s',3),empty=await center('s',1);
+  await mouse('mouseMoved',blocked);await mouse('mousePressed',blocked,1);await mouse('mouseMoved',empty,1);await mouse('mouseReleased',empty);
+  assert.match(await run('return statusText();'),/Locked: this pair cannot be swapped/);
+  assert.ok(await run(`return g.raid.player.pairs[0].s?.id==='bore_tap'&&!g.raid.player.pairs[1].s&&g.hud.bag.binding?.row===0;`));
+  await mouse('mouseMoved',await center('s',0));await mouse('mouseMoved',await center('s',1));assert.match(await run('return statusText();'),/No pause in practice/);
+  await click('s',1);assert.ok(await run(`const r=g.raid;return !r.player.pairs[0].s&&r.player.pairs[1].s.id==='bore_tap'&&
+    [0,1].every(i=>r.player.pairs[i].lockUntil===r.time)&&r.player.pairs[3].adv==='cage_current'&&document.activeElement===socket('s',1);`));
   await writeFile(new URL('../art-x-item-runes/first-draft.webp',import.meta.url),Buffer.from(png.data,'base64'));
-  console.log(JSON.stringify({browser,evidence:'E2: seeded game, browser keyboard input and synthetic pad edges.',draft,bag},null,2));
+  console.log(JSON.stringify({browser,evidence:'E2: seeded game, browser mouse, drag, keyboard and emulated touch; synthetic pad edges. No physical-device session.',draft,bag},null,2));
 } finally {close();}

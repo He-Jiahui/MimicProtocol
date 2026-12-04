@@ -21,6 +21,13 @@ export const K = {
   bindingRangeHint: '[F] refresh group · [Tab] bindings · [Esc] setup and leave',
   procEffects: 'Proc effects', bindingSummary: 'Level / pieces / advanced pairs',
 
+  // TODO(codex): translate. X-ITEM-RUNES-2 backpack rig.
+  signalRig: 'Signal rig', backpackRig: 'Backpack · Signal rig', rigSides: 'Sensors above · Effectors below', rigLift: 'Select a piece, then a socket on the same side.',
+  rigPartner: 'Bind to {name} in Binding {n}.', rigPause: 'Bindings {from} and {to} lose their charge and pause for 8 s.',
+  rigPractice: 'Bindings {from} and {to} lose their charge. No pause in practice.',
+  rigSensorSide: 'Sensors go in sensor sockets.', rigEffectorSide: 'Effectors go in effector sockets.',
+  rigEmpty: 'No piece to move from this socket.',
+
   // G2: the level-up and cache cards.
   choiceKeys: 'Click a card, or press 1-3 or the arrows to pick one, then Enter to take it',
   choiceTouch: 'Tap a card to take it',

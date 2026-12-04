@@ -1,4 +1,4 @@
-import { accessoryGrid, discardControls } from './accessories.js';
+import { accessoryGrid, discardControls, rigLinks, rigStatus } from './accessories.js';
 import { bagDiscard, owned, swapPieces } from '../sim/accessory-draft.js';
 // Raid bag screen (docs 38, 61): the field pack as a real grid. Mouse and touch share one
 // model: select a piece, then a cell (dragging is the same move, and a right-click or the
@@ -6,6 +6,7 @@ import { bagDiscard, owned, swapPieces } from '../sim/accessory-draft.js';
 // otherwise only reads state. A sealed piece shows its own picture (a helmet is drawn as a
 // helmet) in its quality colour; its facts and worth stay the public view.
 
+import { K } from './pending-keys.js';
 import { PIECES } from '../sim/accessory-data.js';
 import { RARITY } from '../sim/data.js';
 import { publicView, worth } from '../sim/loot.js';
@@ -35,9 +36,9 @@ export function pieceFacts(it) {
   return { name: itemName(v), facts, value, col: colour(v), v };
 }
 
-export function bagHtml(raid, sel = null, note = '', tips = {}, binding = null) {
+export function bagHtml(raid, sel = null, note = '', tips = {}, binding = null, rigNotice = '') {
   const p = raid.player, pk = p.pack;
-  if (raid.mode === 'range') return `<div class="rangeBindings">${accessoryGrid(p,'bag',binding,true)}</div>`;
+  if (raid.mode === 'range') return `<div class="rangeBindings">${accessoryGrid(p,'bag',binding,true,rigNotice)}</div>`;
   const piece = (it, src, x, y) => {
     const F = pieceFacts(it), [w, h] = dims(it, it.at?.r || 0);
     tips[`bag-${it.uid}`] = `<div class="tipName" style="color:${F.col}">${F.name}</div><div class="tipType">${F.facts}</div><div class="tipFoot"><span></span><span>${F.value}</span></div>`;
@@ -84,7 +85,7 @@ export function bagHtml(raid, sel = null, note = '', tips = {}, binding = null) 
     const prize = n.container && raid.cont[n.container.id].prize === n.item.uid;
     return `${heading}<div tabindex="0" class="near${sel?.uid === n.item.uid ? ' sel' : ''}" data-uid="${n.item.uid}" data-src="${n.ref}" style="--rar:${F.col}"><span>${prize ? `<b class="findFlag">${t('High-value find')}</b>` : ''}${glyph(n.item)} ${F.name}<small>${F.facts}${F.value ? ' · ' + F.value : ''}</small><small class="${ok ? 'up' : 'down'}">${preview}</small></span><button class="small" data-bag="${action}" data-ref="${n.ref}" data-uid="${n.item.uid}" ${ok ? '' : 'disabled'}>${btn}</button></div>`;
   }).join('') || `<div class="empty">${t('Nothing within reach. Search a container or stand by cargo on the floor.')}</div>`;
-  const items=accessoryGrid(p,'bag',binding)+(p.bagDiscarded?'':discardControls(p,Object.keys(p.items).filter(id=>owned(p,PIECES[id].category).length===6)));
+  const items=accessoryGrid(p,'bag',binding,false,rigNotice)+(p.bagDiscarded?'':discardControls(p,Object.keys(p.items).filter(id=>owned(p,PIECES[id].category).length===6)));
   return `<div class="bagMain">
       <h3>${t('RAID BACKPACK')} <small>${t('{used}/{total} cells', { used: filled, total: pk.w * pk.h })}</small></h3>
       <div class="bagLoad">${glyph(pk)} ${itemName(pk)} · ${load}</div>
@@ -94,7 +95,7 @@ export function bagHtml(raid, sel = null, note = '', tips = {}, binding = null) 
       <div class="bagInfo">${info}</div>
       <div class="bagNote" role="status">${note}</div>
     </div>
-    <div class="bagSide"><h3>${t('WITHIN REACH')}</h3>${near}${items}</div>`;
+    <div class="bagSide"><section class="backpackRig">${items}</section><h3>${t('WITHIN REACH')}</h3>${near}</div>`;
 }
 
 // The bag as it leaves the lift (loadout.js departureBag), drawn with the raid screen's own
@@ -117,21 +118,40 @@ export function departureBagHtml(bag, tips = {}) {
     </div>`;
 }
 
+function socketRefusal(row,side,held,lifting) {
+  if (row.adv) return K.bindingLocked;
+  if (held && held.side !== side) return held.side === 's' ? K.rigSensorSide : K.rigEffectorSide;
+  return lifting && !row[side] ? K.rigEmpty : null;
+}
+
+// Update only the live line while aiming; replacing a focused or pressed socket loses input.
+function paintRigStatus(screen) {
+  const line = screen.body?.querySelector('.rigStatus');
+  if (line) line.innerHTML = rigStatus(screen.raid.player,screen.binding,screen.raid.mode === 'range',screen.rigNotice);
+}
+
 export class BagScreen {
   constructor(hud) {
     this.hud = hud; this.sel = null; this.note = ''; this.drag = null; this.dragged = false;
     const body = $('invBody');
+    this.body = body;
+    body.addEventListener('focusin', e => {
+      const socket = e.target.closest('[data-bind]');
+      if (socket && !this.rigDrag?.on) this.showBindingTarget(socket.dataset.bind,Number(socket.dataset.row));
+      else if (!socket && this.binding) this.clearRig();
+    });
     body.addEventListener('keydown', e => this.key(e));
     body.addEventListener('click', (e) => this.click(e));
     body.addEventListener('pointerdown', (e) => this.down(e));
     body.addEventListener('pointermove', (e) => this.move(e));
     body.addEventListener('pointerup', (e) => this.up(e));
-    body.addEventListener('pointercancel', () => { if (this.drag) { this.drag = null; this.render(); } });
+    body.addEventListener('pointercancel', () => { if (this.rigDrag) { this.rigDrag = null; this.cancelBinding(); }
+      else if (this.drag) { this.drag = null; this.render(); } });
     body.addEventListener('contextmenu', (e) => { const el = e.target.closest('.piece[data-uid]'); if (!el) return; e.preventDefault(); this.select(el.dataset.uid, el.dataset.src); this.action('rotate'); });
   }
   get raid() { return this.hud.raid; }
   open() {
-    this.sel = null; this.binding = null;
+    this.sel = null; this.binding = null; this.rigDrag = null; this.rigNotice = ''; this.dragged = false;
     this.raid.pendingPackSwap = null;
     this.note = document.documentElement.classList.contains('touchUI')
       ? t('Tap a piece, then a cell to move it there. You can also drag it; Rotate turns it.')
@@ -147,7 +167,7 @@ export class BagScreen {
     const active = document.activeElement;
     const restore = !resetScroll && body.contains(active);
     const keys = ['bag', 'uid', 'pocket', 'cell', 'bind', 'row'].filter(key => key in (active?.dataset || {}));
-    body.innerHTML = bagHtml(this.raid, this.sel, this.note, this.hud.tips, this.binding);
+    body.innerHTML = bagHtml(this.raid, this.sel, this.note, this.hud.tips, this.binding, this.rigNotice);
     if (restore) {
       const next = keys.length && visibleControls(body).find(el => keys.every(key => el.dataset[key] === active.dataset[key]));
       (next || visibleControls(body)[0] || $('closeInv')).focus();
@@ -199,36 +219,55 @@ export class BagScreen {
   }
   item(uid) { return this.raid.findCargo(uid)?.item || this.raid.nearby().find((n) => n.item.uid === uid)?.item || null; }
   select(uid, src) {
+    if (this.binding || this.rigNotice) this.clearRig();
     const it = this.item(uid);
     this.sel = it ? { uid, src, r: it.at?.r || 0 } : null;
+  }
+  clearRig() {
+    this.binding = null; this.rigNotice = ''; this.rigDrag = null;
+    // Keep the newly focused cargo control or native details summary connected.
+    const links = this.body?.querySelector('.rigLinks');
+    if (links) links.innerHTML = rigLinks(this.raid.player,true);
+    paintRigStatus(this);
   }
   cancelBinding() {
     if (!this.binding) return false;
     const {side,row} = this.binding;
-    this.binding = null; this.render(); this.focusBinding(side,row); return true;
+    this.binding = null; this.rigDrag = null; this.rigNotice = ''; this.render(); this.focusBinding(side,row); return true;
   }
   focusBinding(side,row) { $('invBody').querySelector(`[data-bind="${side}"][data-row="${row}"]`)?.focus(); }
+  showBindingTarget(side,row) {
+    const held = this.binding;
+    if (!held) return;
+    const dst = this.raid.player.pairs[row];
+    const target = dst && !dst.adv && held.side === side && held.row !== row ? row : null;
+    if (held.target === target && !this.rigNotice) return;
+    held.target = target;
+    this.rigNotice = '';
+    paintRigStatus(this);
+  }
   bindPiece(side,row) {
     const dst = this.raid.player.pairs[row], held = this.binding;
-    if (!dst || dst.adv || !['s','e'].includes(side)) return;
+    if (!dst || !['s','e'].includes(side)) return;
+    const refusal = socketRefusal(dst,side,held,!held);
+    if (refusal) { this.rigNotice = t(refusal); paintRigStatus(this); return; }
+    this.rigNotice = '';
     if (held) {
-      if (held.side !== side) return;
       if (row === held.row) { this.cancelBinding(); return; }
       if (!swapPieces(this.raid,side,held.row,row)) return;
       this.raid.practice?.save(this.raid); this.binding = null;
     } else {
-      if (!dst[side]) return;
       this.sel = null; this.binding = {side,row};
     }
     this.note = ''; this.render(); this.focusBinding(side,row);
   }
   carried(s = this.sel) { return s && (s.src === 'inv' || s.src === 'pocket'); }
   click(e) {
-    if (this.dragged) { this.dragged = false; return; }
+    if (this.dragged && e.detail > 0) { this.dragged = false; return; }
     if (!this.raid) return;
     const binding = e.target.closest('[data-bind]');
     if (binding) { this.bindPiece(binding.dataset.bind, Number(binding.dataset.row)); return; }
-    this.binding = null;
+    if (this.binding || this.rigNotice) this.clearRig();
     if(e.target.hasAttribute('data-cancel')){const box=e.target.closest('details');box.open=false;box.querySelector('summary').focus();return;}
     if(e.target.dataset.part){bagDiscard(this.raid,e.target.dataset.part);this.render();return;}
     const btn = e.target.closest('[data-bag]');
@@ -298,6 +337,14 @@ export class BagScreen {
     return { x: Math.floor((px - rect.left) / st) - d.ox, y: Math.floor((py - rect.top) / st) - d.oy };
   }
   down(e) {
+    this.dragged = false;
+    const socket = e.target.closest('[data-bind]');
+    if (socket && e.button === 0) {
+      const side = socket.dataset.bind, row = Number(socket.dataset.row);
+      this.showBindingTarget(side,row);
+      this.rigDrag = {side,row,id:e.pointerId,x:e.clientX,y:e.clientY,on:false};
+      return;
+    }
     const el = e.target.closest('.piece[data-uid], .near[data-uid]');
     if (!el || e.button > 0 || e.target.closest('button')) return;
     const rect = el.getBoundingClientRect(), g = this.grid(), st = g ? this.step(g) : 46, isPiece = !!el.closest('.packGrid');
@@ -306,6 +353,36 @@ export class BagScreen {
     el.setPointerCapture?.(e.pointerId);
   }
   move(e) {
+    const rig = this.rigDrag;
+    if (rig && rig.id === e.pointerId) {
+      if (!rig.on && Math.hypot(e.clientX-rig.x,e.clientY-rig.y) > 6) {
+        rig.on = true;
+        // Capture on the stable bag body: lifting a piece replaces the socket buttons.
+        this.body?.setPointerCapture?.(e.pointerId);
+        const source = this.raid.player.pairs[rig.row], held = this.binding;
+        const reason = socketRefusal(source,rig.side,held,true);
+        if (reason) { rig.refused = true; this.rigNotice = t(reason); paintRigStatus(this); }
+        else if (!held || held.row !== rig.row) {
+          this.binding = null;
+          this.bindPiece(rig.side,rig.row);
+        }
+
+      }
+      if (rig.on && !rig.refused) {
+        const dst = document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-bind]');
+        if (dst) this.showBindingTarget(dst.dataset.bind,Number(dst.dataset.row));
+        else this.showBindingTarget(null,null);
+      }
+      return;
+    }
+    if (this.binding && e.pointerType === 'mouse' && !e.buttons) {
+      const socket = e.target.closest('[data-bind]');
+      if (socket) {
+        // Keep the button that Enter/A will activate in step with the visible preview.
+        socket.focus({preventScroll:true});
+        this.showBindingTarget(socket.dataset.bind,Number(socket.dataset.row));
+      }
+    }
     const d = this.drag;
     if (d && d.id === e.pointerId) {
       if (!d.on && Math.hypot(e.clientX - d.x0, e.clientY - d.y0) > 6) {
@@ -328,6 +405,18 @@ export class BagScreen {
     } else if (this.sel && e.pointerType === 'mouse') this.preview(e.clientX, e.clientY, { ox: 0, oy: 0 });
   }
   up(e) {
+    const rig = this.rigDrag;
+    if (rig && rig.id === e.pointerId) {
+      this.rigDrag = null;
+      if (rig.on) {
+        this.dragged = true; setTimeout(() => { this.dragged = false; },0);
+        if (rig.refused) return;
+        const dst = document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-bind]');
+        if (this.binding && dst) this.bindPiece(dst.dataset.bind,Number(dst.dataset.row));
+        else if (this.binding) this.cancelBinding();
+      }
+      return;
+    }
     const d = this.drag;
     this.drag = null;
     if (!d || d.id !== e.pointerId || !d.on) return;
@@ -339,7 +428,7 @@ export class BagScreen {
     if (target && this.sel?.src === 'inv' && this.sel.uid !== target.dataset.uid) this.swap(target.dataset.uid);
     else if (c) this.place(c.x, c.y);
     else if (pocket) this.pocket(Number(pocket.dataset.pocket));
-    else if (under?.closest('.bagSide') && this.carried()) { this.raid.bagDrop(d.uid); this.sel = null; this.note = ''; this.render(); }
+    else if (under?.closest('.bagSide') && !under.closest('.backpackRig') && this.carried()) { this.raid.bagDrop(d.uid); this.sel = null; this.note = ''; this.render(); }
     else this.render();
   }
   // Light the cells the selected piece would cover: green where it fits, red where it does not.
