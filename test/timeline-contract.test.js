@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { scores } from '../src/vfx/library.js';
-import { validate } from '../src/vfx/score.js';
+import { sample, startOf, validate } from '../src/vfx/score.js';
 
 const root = new URL('../', import.meta.url);
 const practice = 'skills/game-design/practice/x-timeline-editor-1/';
@@ -40,6 +40,57 @@ test('a second release shake is refused even with the authored peak and tau', ()
 
 test('only the six encounter endings or phases continue the recovery into a second segment', () => {
   assert.deepEqual(census.shakeClipsPerScore, { 0: 7, 1: 84, 2: 6 });
+});
+
+const longEndings = ['matron.transition', 'matron.frenzy', 'regent.transition', 'regent.gale', 'boss.defeat', 'operator.fall'];
+const shakes = score => score.tracks.filter(t => t.channel === 'shake');
+
+test('the six rank-4 endings decay continuously across +12 and rest at +24', () => {
+  for (const id of longEndings) {
+    const score = scores[id], release = score.phases.Dissipation[0];
+    assert.equal(score.rank, 4, id);
+    assert.deepEqual(shakes(score).map(t => [startOf(score, t) - release, t.length]), [[0, 12], [12, 12]], id);
+    const load = f => sample(score, release + f).channels.shake ?? 0;
+    assert.ok(load(12) > 0 && load(12) <= load(11.999999), id);
+    assert.ok(load(23.99) > 0, id);
+    assert.equal(load(24), 0, id);
+  }
+});
+
+test('every other nonlocal score refuses even a seamless second shake', () => {
+  for (const original of Object.values(scores).filter(s => !s.local && !longEndings.includes(s.id))) {
+    const score = structuredClone(original), [first] = shakes(score);
+    // Give short sheets room so that the count rule alone refuses the edit.
+    score.tail = Math.max(score.tail, 24);
+    score.end = score.phases.Dissipation[1] = score.phases.Dissipation[0] + score.tail;
+    validate(score);
+    const next = structuredClone(first);
+    next.offset += first.length;
+    next.keys[0][1] *= Math.exp(-first.length / first.tau);
+    score.tracks.push(next);
+    assert.throws(() => validate(score), /only one release shake/, score.id);
+  }
+});
+
+test('an ending continuation requires rank 4, an adjacent 12-frame decay, and no new kick', () => {
+  const refusals = [
+    [s => { s.rank = 3; }, /only one release shake/],
+    [s => { s.id = 'other.ending'; }, /only one release shake/],
+    [s => { for (const t of shakes(s)) t.offset++; }, /recovery shake starts on release/],
+    [(s, t) => { t.offset++; }, /continuation/],
+    [(s, t) => { t.offset--; }, /overlapping clips/],
+    [(s, t) => { t.offset += s.tail; }, /clip outside its phase/],
+    [(s, t) => { t.length = t.keys[1][0] = 11; }, /shake envelope/],
+    [(s, t) => { t.keys[0][1] *= 1.01; }, /continuation/],
+    [(s, t) => { t.keys.splice(1, 0, [6, 1]); }, /continuation/],
+    [(s, t) => { t.keys[1][1] = 1; }, /continuation/],
+    [(s, t) => { s.tracks.push({ ...t, offset: t.offset + 12 }); }, /only one release shake/],
+  ];
+  for (const [edit, refusal] of refusals) {
+    const score = structuredClone(scores['boss.defeat']);
+    edit(score, shakes(score)[1]);
+    assert.throws(() => validate(score), refusal);
+  }
 });
 
 test('template B scores contain no movement clips', () => {
@@ -82,9 +133,16 @@ for (const edit of edits) {
   });
 }
 
-test('shipped score cadence and layout match the V2 local contact windows', () => {
+test('V8 changes only the reviewed cadence and layout rows on official main', () => {
   const { rows } = runJson('tools/audit-vfx-cadence.mjs');
-  const text = rows.map(({ id, cadence, layout }) => `${id} ${cadence} ${layout}\n`).join('');
-  assert.equal(createHash('sha256').update(text).digest('hex'),
+  const digest = subset => createHash('sha256').update(subset.map(({ id, cadence, layout }) =>
+    `${id} ${cadence} ${layout}\n`).join('')).digest('hex');
+  // Only the fields V8 replaced are restored for the 94-score official-main check.
+  // Its pin still protects every other row, the original ordering, and unchanged fields.
+  const before = JSON.parse(readFileSync(new URL('skills/game-design/practice/x-esc-vfx-1/cadence-main-before-v8.json', root)));
+  assert.deepEqual(rows.slice(94).map(r => r.id), ['boss.defeat', 'elite.defeat', 'operator.fall']);
+  assert.equal(digest(rows.slice(0, 94).map(r => ({ ...r, ...before[r.id] }))),
     'b22eb0691383115197c899f5b15c8164504edd4d55c3c4b41b8fc4b1410fc08d');
+  assert.equal(digest(rows.filter((r, index) => Object.hasOwn(before, r.id) || index >= 94)),
+    'f8f15eace2631ac2a36077e3a78042336565d540556563d42075a58d7a0fb694');
 });

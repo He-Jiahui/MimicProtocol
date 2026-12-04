@@ -1,0 +1,26 @@
+{
+  "barrage": {
+    "cadence": "8c70222d62f34a5fdaba0d0fb9bcda7b92222bf59fa7b90a7abeb6ed6a42e05f",
+    "layout": "5902568ecdc7600d2af3786d70c82d892ec0bcd01a25a2e081b15035074338f5"
+  },
+  "lunge": {
+    "cadence": "f524d249ef7edcf854a2147bfced437095ebad56bffcaee6242221bea5d2174f",
+    "layout": "3101f244d8b9084b0552116e5bda7d90241b877814948037dcd132b205d405cb"
+  },
+  "shearwake": {
+    "cadence": "70e26a658f4e900fc01fa2b4b0d3342cff9e176e69d27bdb292a1cf456c06403",
+    "layout": "8822d923231598cac68c712eb591c0389deeeb361c2a9e833a13109e6a2f73dd"
+  },
+  "matron.transition": {
+    "layout": "7a369d01f2cc9488148942e8be2e4d30d826d908488beddffc740d41cd784e5e"
+  },
+  "matron.frenzy": {
+    "layout": "c225f96344f66c094f8baa2c24acc0a4bbe49de5f5ee9a5292252fe9fcab338b"
+  },
+  "regent.transition": {
+    "layout": "970fd43f3ddd1eab99aa899ad08e85f00917b7ed341f52ee9358ca50db8a59e6"
+  },
+  "regent.gale": {
+    "layout": "41c2019e9b21e9e88b0140527b6440cd221c93fef5a113f55b30bc2e110db11c"
+  }
+}
