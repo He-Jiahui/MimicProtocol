@@ -48,17 +48,18 @@ export function rigStatus(p, selection, range, notice = '') {
 export function rigLinks(p, bag, selection = null) {
   return (p.pairs || []).map((row, i) => {
     const occupied = !!(row.s || row.e), open = !!row.s !== !!row.e;
+    const locked = row.adv ? `${name(row.adv)} · ${t(K.bindingLocked)} ${t(K.synthSummary)}` : '';
     const socket = side => {
       const piece = row[side], displayed = piece?.id || (occupied && spare[side]);
       const legal = selection?.side === side && selection.row !== i && !row.adv;
       const selected = selection?.side === side && selection.row === i;
       const detail = piece ? `${name(piece.id)} · ${t('Lv {level}',{level:piece.n})}` : displayed ? name(displayed) : emptyLabel(side);
-      const label = `${rowName(i)} · ${t(side === 's' ? K.sensors : K.effectors)} · ${detail}${row.adv ? ` · ${name(row.adv)} · ${t(K.bindingLocked)}` : ''}`;
+      const label = `${rowName(i)} · ${t(side === 's' ? K.sensors : K.effectors)} · ${detail}${locked ? ` · ${locked}` : ''}`;
       const content = `${displayed ? icon(displayed) : '<i class="emptySocket" aria-hidden="true"></i>'}${displayed ? `<span>${name(displayed)}</span>` : ''}`;
       if (!bag) return `<span class="pieceLabel" aria-label="${label}" title="${label}">${content}${piece ? `<small>${t('Lv {level}',{level:piece.n})}</small>` : ''}</span>`;
       return `<button type="button" data-bind="${side}" data-row="${i}" class="bindPiece${legal ? ' destination' : ''}" aria-pressed="${selected}" aria-disabled="${!!row.adv || (!piece && !legal) || (!!selection && selection.side !== side)}" title="${label}" aria-label="${label}">${content}${row.adv ? `<small>${t('Lv {level}',{level:piece.n})}</small>` : ''}</button>`;
     };
-    const recipe = row.adv ? `<span class="rigLock" aria-label="${name(row.adv)}" title="${name(row.adv)} · ${t(K.bindingLocked)}">${icon(row.adv)}<span aria-hidden="true">🔒</span></span>` : '';
+    const recipe = row.adv ? `<span class="rigLock" aria-label="${locked}" title="${locked}">${icon(row.adv)}<span aria-hidden="true">🔒</span></span>` : '';
     return `<div class="binding${row.adv ? ' locked' : open ? ' open' : ''}" role="group" aria-label="${rowName(i)}"><b class="rigNumber">${i+1}${recipe}</b>${socket('s')}<i class="wire" aria-hidden="true"></i>${socket('e')}</div>`;
   }).join('');
 }
@@ -81,7 +82,7 @@ function recipeLedger(p, struck) {
     const blocked = missing ? `<br><strong class="recipeStruck">${t(K.recipeStruck,{name:name(missing)})}</strong>` : '';
     return `<p>${icon(id)} <b>${name(id)}</b><br>${ingredients}${blocked}<br>${t(recipe.desc)}</p>`;
   });
-  return `<details data-ui-mode="Read"><summary>${t(K.advancedRecipes)}</summary><div class="readScroll" tabindex="0">${rows.join('')}</div></details>`;
+  return `<details data-ui-mode="Read"><summary>${t(K.advancedRecipes)}</summary><div class="readScroll" tabindex="0"><p>${t(K.synthSummary)}</p>${rows.join('')}</div></details>`;
 }
 export function accessoryGrid(p, mode = 'bag', selection = null, range = false, notice = '') {
   const bag = mode === 'bag', title = bag && !range ? K.backpackRig : K.signalRig;

@@ -190,12 +190,12 @@ test('reserving Compactor Assemble spends a real card, displaces the other half 
   station(r,site);pick(r,'kiln_shell');pick(r,'confirm');assert.equal(site.uses,1);assert.equal(r.choice,null);
   assert.deepEqual(p.links,[]);assert.equal(p.pairs[3].e.id,'burn_thread');
   const before=p.items;r.draft('Actual reward',3,3,1);assert.equal(r.choice.ids.length,3);assert.equal(r.choice.draft.offers.length,2);pick(r,'kiln_shell');assert.equal(r.choice,null);
-  assert.deepEqual(p.items,before);assert.deepEqual(p.links,['kiln_shell']);assert.equal(p.pairs[3].e.id,'needle_driver');
+  assert.deepEqual(p.items,{...before,bore_tap:before.bore_tap+1,burn_thread:before.burn_thread+1});assert.deepEqual(p.links,['kiln_shell']);assert.equal(p.pairs[3].e.id,'needle_driver');
   assert.equal(p.pairs[1].lockUntil-r.time,8);assert.equal(p.pairs[3].lockUntil-r.time,8);
   for(const col of ['s','e'])assert.equal(swapPieces(r,col,1,0),false);
   assert.equal(swapPieces(r,'e',3,1),false);
   station(r,{kind:'reprinter',state:'known'});assert.deepEqual(r.choice.ids,['needle_driver','keep']);pick(r,'keep');
-  give(r,'burn_thread',1);assert.equal(p.pairs[1].e.n,5);r.removeItem('burn_thread');assert.deepEqual(p.items,{needle_driver:2});
+  give(r,'burn_thread',1);assert.equal(p.pairs[1].e.n,6);r.removeItem('burn_thread');assert.deepEqual(p.items,{needle_driver:2});
 });
 test('restoring practice copies only ordered pieces and validated links; stale inventories cannot load',()=>{
   const session=new PracticeSession();const r=session.build(world);givePiece(r,'scan_comb',true,4,3);givePiece(r,'frost_vent',true,4,3);

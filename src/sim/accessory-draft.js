@@ -1,6 +1,6 @@
 import { message } from '../i18n/index.js';
 import { RARITY } from './data.js';
-import { SENSORS, EFFECTORS, PIECES, PIECE_IDS, ADVANCED, FIRST_SENSORS, emptyPair, pairCost } from './accessory-data.js';
+import { SENSORS, EFFECTORS, PIECES, PIECE_IDS, ADVANCED, SYNTH_STEP, FIRST_SENSORS, emptyPair, pairCost } from './accessory-data.js';
 import { resetPair } from './accessory-combat.js';
 import { CATCH_UP_LINE, referencePicks } from './accessory-growth.js';
 
@@ -20,10 +20,11 @@ export function landing(p,id) {
 }
 export const legal = (p,id) => !!landing(p,id);
 export const linked = (p,id) => p.pairs[at(p,id)]?.adv || null;
-export function ready(p,id) {
+export function ready(p,id,step = SYNTH_STEP) {
   const u = ADVANCED[id];
-  return !!u && [u.sensor,u.effector].every(k => {
-    const row = p.pairs[at(p,k)]; return row && !row.adv && row[side(k)].n >= 4;
+  return !!u && Number.isSafeInteger(step) && step>=0 && [u.sensor,u.effector].every(k => {
+    const row = p.pairs[at(p,k)], n = row?.[side(k)].n;
+    return row && !row.adv && n >= 4 && Number.isSafeInteger(n+step);
   });
 }
 export function initPairs(p) {
@@ -69,14 +70,20 @@ export function swapPieces(r,col,from,to) {
   refreshCost(p.pairs[from]); refreshCost(p.pairs[to]); p.accessoryRevision++; return true;
 }
 // Only draft settlement may call this in the field; the range uses its own chest card.
-function assemble(r,k) {
-  const p=r.player; if(!ready(p,k)) return false;
+function assemble(r,k,step = SYNTH_STEP) {
+  const p=r.player; if(!ready(p,k,step)) return false;
   const u=ADVANCED[k], i=at(p,u.sensor), j=at(p,u.effector);
   if(i!==j && !swapPieces(r,'e',j,i)) return false;
-  p.pairs[i].adv=k; refreshCost(p.pairs[i]); p.accessoryRevision++;
+  const row=p.pairs[i];
+  row.s.n+=step; row.e.n+=step;
+  row.adv=k; refreshCost(row); p.accessoryRevision++;
   r.toast(message('Linked: {name}',{name:message(u.name)}),'#a9ffdb',k); return true;
 }
-export const assemblePractice = (r,k) => r.mode==='range' && assemble(r,k);
+export const assemblePractice = (r,k,step) => r.mode==='range' && assemble(r,k,step);
+export function assembleCard(p,k,tag) {
+  const recipe=ADVANCED[k], levels=p.items;
+  return {...recipe,slug:k,union:k,tag,step:SYNTH_STEP,from:{s:levels[recipe.sensor],e:levels[recipe.effector]}};
+}
 export function grade(rng,q,floor) {
   return [0,1,3][rng.weighted([floor<1?70:0,floor<3?25*q:0,5*q**1.5])];
 }
@@ -157,7 +164,7 @@ function showDraft(r,d) {
       desc:def.desc};
   }
   d.links=d.links.filter(k=>ready(p,k));
-  for(const k of d.links) cards[k]={...ADVANCED[k],slug:k,union:k,tag:'Assemble · spends this pick'};
+  for(const k of d.links) cards[k]=assembleCard(p,k,'Assemble · spends this pick');
   if(Object.keys(cards).length<d.width) cards.stipend={name:'Field Stipend',desc:message('{n} Credits',{n:stipend(d)})};
   r.offerChoice(d.title,Object.keys(cards),id=>{
     if(id==='stipend') p.credits+=stipend(d);

@@ -50,6 +50,7 @@ export const EFFECTORS = Object.fromEntries([
 ]);
 export const STOCK={stock_needle:{...EFFECTORS.needle_driver,id:'stock_needle',name:'Stock Needle',desc:'A sensor without an effector fires a half-strength needle.'}, stock_trickle:{id:'stock_trickle',name:'Stock Trickle',desc:'An effector without a sensor receives 10 points per engaged second.'}};
 export const PIECES = {...SENSORS,...EFFECTORS};
+export const SYNTH_STEP = 1;
 export const ADVANCED = Object.fromEntries([
   ["cage_current","Cage Current","strike_plate","arc_splitter","The arc starts at the attacker and returns to the player, with 4 m of knockback to movable bodies at the end"],
   ["cold_bus","Cold Bus","scan_comb","frost_vent","Every scanned body vents its own frost"],
