@@ -2049,3 +2049,62 @@ html:not(.touchUI) #hud:has(#itemRow:not(:empty)) #scanMarkHint { bottom:calc(14
 .touchUI #invModal .pockets { --cell: max(46px, var(--sheet-target)); }
 .touchUI #pause kbd { font-size: max(1em, var(--sheet-text-min)); }
 .touchUI .liftSteps { flex-wrap: wrap; }
+
+/* Touch landscape: the safe corner is Fire's resting position. Offsets are
+   measured from its lower-right corner in viewport CSS pixels, independent of
+   sheet zoom. Keep the bar's real bounds for presses in gaps (MC3). */
+@media (orientation: landscape) {
+  .touchUI #hud[data-mode]:not([data-mode="hub"]) {
+    --fan-width: 160px; --fan-height: 160px;
+    --dodge-x: 83px; --skill-x: 72px; --skill-y: 56px; --ult-y: 100px;
+    --scan-x: 64px; --scan-y: 112px; --med-x: 112px; --med-y: 112px;
+    #actionBar { inset: auto 0 0; width: auto; transform: none; justify-content: center;
+      grid-template: auto auto / max-content; gap: 2px; }
+    #hpOrb, #ultOrb { grid-column: 1; justify-self: center; pointer-events: none; }
+    #statusRow { left: calc(var(--stick) + var(--field-gap)); }
+    #hpOrb { grid-row: 1; } #ultOrb { grid-row: 2; }
+    #skillBar { position: absolute; right: 0; bottom: 0; margin: 0; display: block;
+      zoom: calc(1 / var(--ui-scale)); width: var(--fan-width); height: var(--fan-height); }
+    #skillBar .skill { position: absolute; margin: 0; width: var(--face); height: var(--face);
+      border-width: 0; outline: 1px solid var(--edge); outline-offset: -2px; border-radius: 8px; }
+    #skillBar .skill.ready { outline-color: var(--edge-hi); }
+    #skillBar .slotTrigger { border-radius: inherit; }
+    #skillBar .slotTrigger:hover:not(:disabled), #skillBar .slotTrigger:active:not(:disabled) { background: transparent; }
+    #touchFire { right: 0; bottom: 0; width: 64px; height: 64px; border-radius: 50%; align-content: center; }
+    [data-slot=s] { --face: 56px; right: var(--dodge-x); bottom: 0; }
+    [data-slot=m2] { --face: 56px; right: var(--skill-x); bottom: var(--skill-y); }
+    [data-slot=r] { --face: 60px; right: 0; bottom: var(--ult-y); }
+    [data-slot=r] .g::before { content: ''; position: absolute; width: 36px; height: 36px; border-radius: 50%;
+      background: conic-gradient(var(--kit) var(--ult-resource, 0%), var(--edge) 0);
+      mask: radial-gradient(transparent 59%, black 62%); }
+    [data-slot=scan] { --face: 48px; right: var(--scan-x); bottom: var(--scan-y); }
+    .skill.potion { --face: 48px; right: var(--med-x); bottom: var(--med-y); }
+    #navDrive { position: absolute; right: 0; bottom: 0; width: 84px; }
+    #aimGhost { right: calc((var(--fan-width) + 6px) / var(--ui-scale)); bottom: 0; }
+    &.controlsBlocked #touchFire { visibility: hidden; }
+  }
+}
+/* Beside a populated phone rail, the idle Aim hint needs its label and the
+   same width for tactical throw, but not the footprint of a second thumb pad. */
+@media (orientation: landscape) and (max-width: 899px) {
+  .touchUI #hud[data-mode]:not([data-mode="hub"]) #aimGhost {
+    height: min(var(--stick), calc(44px / var(--ui-scale))); border-radius: 999px;
+  }
+}
+/* The shortest phone has a narrower safe column. Put utilities in a column
+   inward of the arc so the thumb can still press every full-size face. */
+@media (orientation: landscape) and (max-width: 630px) {
+  .touchUI #hud[data-mode]:not([data-mode="hub"]) {
+    --fan-width: 140px; --fan-height: 194px;
+    --dodge-x: 75px; --skill-x: 34px; --skill-y: 76px; --ult-y: 134px;
+    --scan-x: 92px; --scan-y: 112px; --med-x: 92px; --med-y: 60px;
+    #aimGhost { height: min(var(--stick), calc(30px / var(--ui-scale))); }
+  }
+}
+@media (orientation: landscape) and (min-width: 900px) {
+  .touchUI #hud[data-mode]:not([data-mode="hub"]) {
+    --fan-width: 218px; --fan-height: 190px;
+    --dodge-x: 114px; --skill-x: 94px; --skill-y: 88px; --ult-y: 130px;
+    --scan-x: 170px; --scan-y: 116px; --med-x: 170px; --med-y: 60px;
+  }
+}

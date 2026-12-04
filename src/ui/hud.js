@@ -112,6 +112,7 @@ function draftView(choice,p,id) {
 export class Hud {
   constructor() {
     this.root = $('hud');
+    this.landscape = window.matchMedia('(orientation: landscape)');
     this.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     $('relayAvatar').src = assetUrl(RELAY_AVATAR);
     $('relayGlyph').innerHTML = OPERATOR_GLYPH;
@@ -243,6 +244,8 @@ export class Hud {
     this.skillDefs = cls.skills.map((skill, i) => ({ k: SLOT_KEYS[i], n: skill.name, art: skill.behavior, slot: SLOT_IDS[i] }));
     this.skillDefs.push({ k: 'C', n: 'Scan Pulse', art: 'scan', slot: 'scan' });
     const bar = $('skillBar');
+    // Keep the single Fire button (and its input binding) across raid rebuilds.
+    this.arrangeTouchCluster(false);
     // A transparent touch target uses the same visible slot and simulation state as the desktop key.
     const touchTarget = (action, label) => `<button class="slotTrigger touchOnly" data-action="${action}" data-label="${label}"><span></span></button>`;
     const actions = { m2: ['m2', 'Skill'], s: ['dodge', 'Dodge'], r: ['ult', 'Ultimate'], scan: ['scan', 'Scan'] };
@@ -264,8 +267,21 @@ export class Hud {
     this.closeModals();
     if (nextBanner) this.handleEvents([nextBanner]);
   }
+  arrangeTouchCluster(on) {
+    if (!!this.clusterMounted === on) return;
+    const bar = $('skillBar'), skill = bar.querySelector('[data-slot=m2]'), dodge = bar.querySelector('[data-slot=s]');
+    if (on) {
+      // After the hidden desktop M1: Fire, Dodge, Skill, Ultimate, Scan, Medkit.
+      bar.insertBefore($('touchFire'), skill);
+      bar.insertBefore(dodge, skill);
+    } else {
+      $('touchControls').insertBefore($('touchFire'), $('aimGhost'));
+      bar.insertBefore(skill, dodge);
+    }
+    this.clusterMounted = on;
+  }
   updateTouchLabels() {
-    for (const button of $('skillBar').querySelectorAll('button[data-action]')) {
+    for (const button of $('skillBar').querySelectorAll('button[data-label]')) {
       const slot = button.parentElement.dataset.slot;
       button.setAttribute('aria-label', t(this.skillDefs.find((d) => d.slot === slot)?.n || 'Medkit'));
       button.firstElementChild.textContent = t(button.dataset.label);
@@ -793,6 +809,7 @@ export class Hud {
       this.touchMode = input.touchMode;
       for (const el of $('toasts').children) el.innerHTML = this.toastRenderers.get(el)();
     }
+    this.arrangeTouchCluster(!!input.touchMode && this.landscape.matches && mode !== 'hub');
     // Fixed sample clock: bars and numbers update together without flashing at frame rate.
     const sample = Math.floor(performance.now()/100);
     if (sample !== this.bindingSample) {
@@ -1088,6 +1105,10 @@ export class Hud {
       for (const e of raid.enemies) if (e.st.venom > 0 && raid.isTarget(e)) n++;
       // The well fills with the infection out in the room: five hosts is a full orb.
       cap = 'INFECTED'; text = String(n); ready = n > 0; fill = n / 5;
+    }
+    if (this.clusterMounted) {
+      const resource = p.classId === 'summoner' ? p.radio / R.radioMax : fill;
+      this.set('skillBar', '--ult-resource', `${(clamp(resource, 0, 1) * 100).toFixed(1)}%`);
     }
     this.set('ultFill', '--fill', `${(clamp(fill, 0, 1) * 100).toFixed(1)}%`);
     this.set('ultOrb', 'class', `orb ult res-${p.classId}${ready ? ' ready' : ''}`);
