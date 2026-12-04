@@ -30,10 +30,11 @@
     <div class="boot-line" id="boot-stream" hidden><span id="boot-stream-stage"></span><span class="boot-count" id="boot-stream-count"></span></div>
   </div>
 </div>
-<canvas id="gpu"></canvas>
+<div id="fieldTouchLayer"><canvas id="gpu"></canvas></div>
 <canvas id="overlay"></canvas>
 
 <div id="hud" class="hidden" data-ui-mode="Experience">
+  <div id="moveBase" class="touchOnly" aria-hidden="true"><i id="moveKnob"></i></div>
   <div class="raidHeader">
     <section id="meterLive" class="frame" data-i18n-aria="Operator damage meter" aria-label="Operator damage meter" hidden>
       <button id="meterCycle" type="button" data-i18n-title="Switch category" title="Switch category"><span id="meterLabel" data-i18n="Damage dealt">Damage dealt</span><span aria-hidden="true"> ↻</span></button>
@@ -94,7 +95,7 @@
     <div class="orb ult" id="ultOrb"><div class="orbFill" id="ultFill"></div><div class="orbGlass"></div><div class="orbText" id="ultText"></div><div class="orbCap" id="ultCap"></div><div class="orbPips" id="ultPips"></div></div>
   </div>
   <div id="touchControls" class="touchOnly">
-    <button class="stick" data-stick="move" aria-labelledby="moveStickLabel"><i></i><span id="moveStickLabel">Move</span></button>
+    <div id="moveGhost"><span id="moveStickLabel">Move</span></div>
     <button id="touchFire" data-action="m1" aria-labelledby="fireLabel"><i id="aimGlyph"></i><span id="fireLabel" data-i18n="Fire">Fire</span></button>
     <button class="stick" data-stick="aim" aria-labelledby="lookStickLabel"><i></i><span id="lookStickLabel">Aim</span></button>
   </div>

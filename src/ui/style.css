@@ -15,6 +15,8 @@
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: var(--sans); overflow: hidden; user-select: none; -webkit-user-select: none; }
 canvas#gpu, canvas#overlay { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
 canvas#overlay { pointer-events: none; }
+/* Below the HUD, the canvas remains the hit target for both mouse and touch. */
+#fieldTouchLayer { position: fixed; inset: 0; padding: var(--safe-t) var(--safe-r) var(--safe-b) var(--safe-l); }
 #gpu.shoulderLook { cursor: none; }
 .hidden { display: none !important; }
 
@@ -581,9 +583,21 @@ canvas#gpu, canvas#overlay { height: 100dvh; }
   #prompt .slotTrigger { background: transparent; } /* Keep the label visible after a touch leaves the button hovered. */
   .slotTrigger span { position: absolute; inset: auto 0 2px; font: 600 12px var(--sans); letter-spacing: 0; }
   #hud button.held { box-shadow: inset 0 0 0 2px var(--cyan); }
-  .stick { position: absolute; bottom: calc(var(--slot) + 6px); width: var(--stick); height: var(--stick); border-radius: 50%; padding: 0;
+  :is(.stick, #moveGhost) { position: absolute; bottom: calc(var(--slot) + 6px); width: var(--stick); height: var(--stick); border-radius: 50%; padding: 0;
     background: #0c171bcc; border-color: var(--edge); }
-  .stick[data-stick=move] { left: 0; } .stick[data-stick=aim] { right: 0; }
+  .stick[data-stick=aim] { right: 0; }
+  #moveGhost { left: 0; display: grid; place-items: center; border: 1px solid var(--edge-hi);
+    background: transparent; opacity: .4; pointer-events: none; font-size: 12px; }
+  #hud.moveOwned #moveGhost { visibility: hidden; }
+  /* The ring uses client coordinates even when the surrounding HUD uses UI zoom. */
+  #moveBase { position: fixed; zoom: calc(1 / var(--ui-scale)); left: var(--base-x); top: var(--base-y);
+    width: calc(2 * var(--radius)); height: calc(2 * var(--radius)); transform: translate(-50%, -50%);
+    border: 1px solid var(--edge-hi); border-radius: 50%; background: #0c171b66; pointer-events: none;
+    opacity: 0; transition: opacity 120ms linear; }
+  #moveBase > i { position: absolute; left: 50%; top: 50%; width: calc(.9 * var(--radius)); height: calc(.9 * var(--radius));
+    transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))); border-radius: 50%; border: 1px solid var(--edge-hi); background: #36515ba8; }
+  #hud.moveOwned #moveBase { opacity: 1; transition-duration: 0s; }
+  #hud.controlsBlocked #moveBase { visibility: hidden; }
   #touchFire { position: absolute; right: calc(var(--stick) + 8px); bottom: calc(var(--slot) + 8px);
     width: 48px; height: 48px; padding: 2px; display: grid; justify-items: center; background: var(--panel); }
   #touchFire i { width: 26px; height: 24px; } #touchFire span { font: 600 12px var(--sans); }
@@ -606,7 +620,7 @@ canvas#gpu, canvas#overlay { height: 100dvh; }
     .orb { grid-column: 1 / 3; }
     #xpRow { grid-column: 1; } #stats { grid-column: 2; }
     #skillBar { grid-column: 3; grid-row: 1 / 4; margin: 0 0 0 4px; align-self: end; width: min(100% - 4px, 340px); justify-self: end; }
-    .stick { bottom: 0; }
+    :is(.stick, #moveGhost) { bottom: 0; }
     #touchFire { right: 4px; bottom: calc(var(--stick) + 6px); }
     #toasts .toast:nth-child(n+2) { display: none; }
   }
@@ -1617,7 +1631,7 @@ html:not(.touchUI) {
     #actionBar { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto var(--slot); width: 100%; gap: var(--field-gap); }
     #hpOrb, #ultOrb { grid-row: 1; grid-column: auto; }
     #skillBar { grid-row: 2; grid-column: 1 / -1; margin: 0; gap: 2px; }
-    .stick { bottom: calc(var(--slot) + 24px + 2 * var(--field-gap)); }
+    :is(.stick, #moveGhost) { bottom: calc(var(--slot) + 24px + 2 * var(--field-gap)); }
     #touchFire { bottom: calc(var(--slot) + 24px + 2 * var(--field-gap)); right: calc(var(--stick) + var(--field-gap)); }
     #statusRow { inset: auto auto calc(100% + var(--stick) + var(--field-gap)) 0; }
     #deployStrip { grid-column: 1 / -1; }
@@ -1706,7 +1720,7 @@ html:not(.touchUI) #hud:has(#stall:not(.hidden)) #toasts { inset-inline: 0 auto;
   #questPanel { width: fit-content; max-width: 100%; }
 }
 @media (orientation: portrait), (max-width: 549px) {
-  .touchUI #hud[data-mode] :is(.stick, #touchFire) { bottom: calc(var(--slot) + var(--field-vital-height) + 2 * var(--field-gap)); }
+  .touchUI #hud[data-mode] :is(.stick, #moveGhost, #touchFire) { bottom: calc(var(--slot) + var(--field-vital-height) + 2 * var(--field-gap)); }
 }
 @media (orientation: landscape) and (min-width: 550px) {
   .touchUI #hud[data-mode] .raidHeader, .touchUI #hud[data-mode] .raidHeader:has(#meterLive:not([hidden])) { grid-template-columns: minmax(0, 32%) minmax(0, 1fr) var(--field-target) var(--radar-span); }

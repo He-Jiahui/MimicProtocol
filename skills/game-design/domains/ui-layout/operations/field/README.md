@@ -5,3 +5,5 @@ Take a mode and a world snapshot. List the actions needed in the next few second
 Stress the same operation with the [t457u counterexample](cases/occupied-edges.md).
 
 **When the available verb itself is missed:** diagnose the owner before assigning a slot. The [station, chest, teammate, scan, clerk and skip trials](cases/operation-at-hand.md) compare the old edge lane with a single operation at the current subject. This changes the handling of one contextual cue; the [occupied-edge](cases/occupied-edges.md) union and settled-instrument budget remain relevant.
+
+For a stick created at the press, [compare actual movement starts](cases/movement-at-press.md) with canvas hit tests and painted coverage. Test crossing the midline separately from starting on its far side.

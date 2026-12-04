@@ -3,7 +3,7 @@
 // (such as #actionBar, or a display:contents touch bar) are not painted rectangles.
 // Proximity prompts and scan hints can remain painted as long as the operator stands still.
 // Measure them when present; a finite toast or world-space reticle is a separate channel.
-const instruments = '#prompt,#scanMarkHint,#questPanel,#lessonCard,#rangeCard,#rangeBar,#rangeTargets,#mapWrap,#hubBar,#deployStrip,#touchMenu,#meterLive,#links,#routeChip,#bossBar,#boardMore,#camHint,#hpOrb,#ultOrb,#barMid,#skillBar,#xpRow,#stats,#itemRow,#statusRow,#touchFire,.stick,#fps,#frameDiagnostics';
+const instruments = '#prompt,#scanMarkHint,#questPanel,#lessonCard,#rangeCard,#rangeBar,#rangeTargets,#mapWrap,#hubBar,#deployStrip,#touchMenu,#meterLive,#links,#routeChip,#bossBar,#boardMore,#camHint,#hpOrb,#ultOrb,#barMid,#skillBar,#xpRow,#stats,#itemRow,#statusRow,#touchFire,.stick,#moveGhost,#moveBase,#moveKnob,#fps,#frameDiagnostics';
 export function unionArea(rects) {
   const xs = [...new Set(rects.flatMap(r => [r.left,r.right]))].sort((a,b) => a-b);
   let area = 0;

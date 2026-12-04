@@ -1,7 +1,9 @@
-// Each thumb owns its element until release, even when dragged outside the pad.
+import { canStartMove, spawnBase, sampleMove } from './touch-zones.js';
+
+// Each thumb keeps its original owner until release, even across the midline.
 export class TouchControls {
   constructor(root) {
-    this.blocked = false;
+    this._blocked = false;
     this.owners = new Map();
     this.held = new Set();
     this.taps = new Set();
@@ -28,9 +30,68 @@ export class TouchControls {
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) root.addEventListener(type, (e) => {
       if (this.owners.get(e.target) === e.pointerId) this.release(e.target, type !== 'pointerup', e);
     });
+    const layer = root.ownerDocument?.getElementById('fieldTouchLayer');
+    if (layer) this.bindMovement(root, layer);
+    addEventListener('orientationchange', () => this.reset());
+    globalThis.screen?.orientation?.addEventListener('change', () => this.reset());
     addEventListener('blur', () => this.reset());
     addEventListener('resize', () => this.reset());
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.reset(); });
+  }
+
+  get blocked() { return this._blocked; }
+  set blocked(value) {
+    if (value && !this._blocked) this.reset();
+    this._blocked = value;
+  }
+
+  bindMovement(hud, layer) {
+    const ghost = hud.querySelector('#moveGhost'), ring = hud.querySelector('#moveBase');
+    const mission = hud.querySelector('.mission');
+    const paint = (e, follow) => {
+      const { base, x, y } = sampleMove(this.base, e.clientX, e.clientY, follow);
+      this.base = base;
+      this.move.x = x; this.move.y = y;
+      ring.style.setProperty('--base-x', `${base.x}px`);
+      ring.style.setProperty('--base-y', `${base.y}px`);
+      ring.style.setProperty('--dx', `${x * base.radius}px`);
+      ring.style.setProperty('--dy', `${y * base.radius}px`);
+    };
+    // HUD controls are siblings above this layer: their presses never bubble here.
+    // Keeping the canvas inside it also preserves the original desktop mouse target.
+    layer.addEventListener('pointerdown', e => {
+      if (e.pointerType === 'mouse' || e.button !== 0 || this.blocked || this.owners.has(layer) || !hud.dataset.mode
+          || !ghost.getClientRects().length || getComputedStyle(ghost).visibility !== 'visible') return;
+      const s = getComputedStyle(layer);
+      const v = { width: innerWidth, height: innerHeight, missionBottom: mission.getBoundingClientRect().bottom,
+        left: parseFloat(s.paddingLeft), right: parseFloat(s.paddingRight), top: parseFloat(s.paddingTop), bottom: parseFloat(s.paddingBottom) };
+      if (!canStartMove(v, e.clientX, e.clientY)) return;
+      e.preventDefault();
+      layer.setPointerCapture(e.pointerId);
+      this.owners.set(layer, e.pointerId);
+      this.base = spawnBase(v, e.clientX, e.clientY);
+      ring.style.setProperty('--radius', `${this.base.radius}px`);
+      paint(e, false);
+      hud.classList.add('moveOwned');
+    });
+    this.endMovement = () => {
+      const id = this.owners.get(layer);
+      if (id == null) return;
+      this.owners.delete(layer); this.base = null;
+      this.move.x = this.move.y = 0;
+      hud.classList.remove('moveOwned');
+      if (layer.hasPointerCapture(id)) layer.releasePointerCapture(id);
+    };
+    const finish = e => { if (this.owners.get(layer) === e.pointerId) this.endMovement(); };
+    layer.addEventListener('lostpointercapture', e => { if (e.target === layer) finish(e); });
+    // Capture may be transferred before its first move. In that case no loss event is
+    // owed to the layer, and the next motion or lift can arrive on a different target.
+    addEventListener('pointermove', e => {
+      if (this.owners.get(layer) !== e.pointerId) return;
+      if (layer.hasPointerCapture(e.pointerId)) paint(e, true);
+      else this.endMovement();
+    }, true);
+    for (const type of ['pointerup', 'pointercancel']) addEventListener(type, finish, true);
   }
 
   updateStick(el, e) {
@@ -69,6 +130,7 @@ export class TouchControls {
     if (cancelled) this.taps.delete(el.dataset.action);
   }
   reset() {
+    this.endMovement?.();
     for (const el of this.owners.keys()) this.release(el, true);
     this.taps.clear();
     this.centerTap = false; this.lastAimTap = null;
