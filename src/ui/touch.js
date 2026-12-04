@@ -1,5 +1,8 @@
 import { canStartMove, canStartAim, spawnBase, sampleMove } from './touch-zones.js';
 
+import { armSkill, sampleSkill, overCancel } from './skill-drag.js';
+import { skillSlots } from './skill-families.js';
+
 function placeRing(ring, base, axes) {
   for (const [key, px] of [['base-x', base.x], ['base-y', base.y], ['radius', base.radius],
     ['dx', axes.x * base.radius], ['dy', axes.y * base.radius]]) ring.style.setProperty(`--${key}`, `${px}px`);
@@ -12,6 +15,7 @@ export class TouchControls {
     this.owners = new Map(); // HUD action buttons only. The field captures two independent pointer IDs.
     this.held = new Set();
     this.taps = new Set();
+    this.skillReleases = [];
     this.move = { x: 0, y: 0 };
     this.aim = { x: 0, y: 0 };
     this.direction = { x: 0, y: -1, reach: 0.5 };
@@ -20,13 +24,38 @@ export class TouchControls {
     root.addEventListener('pointerdown', (e) => {
       const el = e.target.closest('[data-action]');
       if (this.blocked || e.pointerType === 'mouse' || !el || this.owners.has(el) || e.button !== 0) return;
+      const skill = el.dataset.label && Object.hasOwn(skillSlots, el.dataset.action)
+        && root.dataset.mode !== 'hub' && !root.classList.contains('driving');
+      if (skill && this.skillDrag) return;
       e.preventDefault();
       el.setPointerCapture(e.pointerId);
       this.owners.set(el, e.pointerId);
       el.classList.add('held');
+      if (skill) {
+        this.skillButton = el;
+        this.skillDrag = armSkill(el.dataset.action, el.getBoundingClientRect(), e.clientX, e.clientY, e.timeStamp, this.lastAuto);
+        this.lastAuto = null;
+        this.freshAuto = true; // Even a complete cancel between frames breaks trigger grace.
+        return;
+      }
       this.held.add(el.dataset.action);
       this.taps.add(el.dataset.action);
     });
+    // A pending capture can be transferred before its first move or lift. Route by ID
+    // even when the browser delivers that event to a different element.
+    const routeSkill = e => {
+      const el = this.skillButton;
+      if (!el || this.owners.get(el) !== e.pointerId) return;
+      if (!el.hasPointerCapture(e.pointerId) || e.type === 'pointercancel') return this.release(el, true);
+      let g = this.skillDrag;
+      for (const p of e.getCoalescedEvents?.() || []) g = sampleSkill(g,p.clientX,p.clientY,p.timeStamp ?? e.timeStamp);
+      this.skillDrag = sampleSkill(g,e.clientX,e.clientY,e.timeStamp);
+      if (e.type === 'pointerup') {
+        const box = root.ownerDocument.getElementById('skillCancel')?.getBoundingClientRect();
+        this.release(el, overCancel(this.skillDrag, box));
+      }
+    };
+    for (const type of ['pointermove','pointerup','pointercancel']) addEventListener(type, routeSkill, true);
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) root.addEventListener(type, (e) => {
       if (this.owners.get(e.target) === e.pointerId) this.release(e.target, type !== 'pointerup');
     });
@@ -154,12 +183,27 @@ export class TouchControls {
   release(el, cancelled) {
     const id = this.owners.get(el);
     this.owners.delete(el);
+    if (el === this.skillButton) {
+      if (!cancelled) {
+        const g = this.skillDrag;
+        // The aim thumb can lift after this event but before the next fixed step.
+        const target = g.held?.finger === this.aimFinger ? g.held?.target : null;
+        this.skillReleases.push({ ...g, target });
+      }
+      this.skillDrag = this.skillButton = null;
+    }
     if (el.hasPointerCapture(id)) el.releasePointerCapture(id);
     el.classList.remove('held');
     this.held.delete(el.dataset.action);
     if (cancelled) this.taps.delete(el.dataset.action);
   }
+  discardSkills() {
+    if (this.skillButton) this.release(this.skillButton, true);
+    this.skillReleases.length = 0;
+    this.lastAuto = null;
+  }
   reset() {
+    this.discardSkills();
     this.endField?.('move'); this.endField?.('aim');
     for (const el of this.owners.keys()) this.release(el, true);
     this.taps.clear(); this.clearLook();

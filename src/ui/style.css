@@ -2109,3 +2109,20 @@ html:not(.touchUI) #hud:has(#itemRow:not(:empty)) #scanMarkHint { bottom:calc(14
     --scan-x: 170px; --scan-y: 116px; --med-x: 170px; --med-y: 60px;
   }
 }
+
+/* A captured skill finger releases by position. Keep geometry measurable even
+   for a move and lift between frames; other fingers keep their normal owners. */
+#skillCancel { display: none; }
+@media (orientation: landscape) {
+  .touchUI #hud[data-mode]:not([data-mode="hub"]) #skillCancel {
+    position: absolute; display: grid; place-items: center; box-sizing: border-box;
+    left: 0; bottom: calc(100% + 4px); width: 64px; height: 64px;
+    visibility: hidden; pointer-events: none; border: 2px dashed var(--edge-hi);
+    border-radius: 10px; background: var(--bg, #162026); color: var(--text, #fff);
+    font: 600 13px var(--sans); z-index: 2;
+  }
+  .touchUI #hud.skillAimed:not(.controlsBlocked):not(.driving)[data-mode]:not([data-mode="hub"]) #skillCancel { visibility: visible; }
+}
+@media (orientation: landscape) and (max-width: 630px) {
+  .touchUI #hud[data-mode]:not([data-mode="hub"]) #skillCancel { left: -24px; }
+}

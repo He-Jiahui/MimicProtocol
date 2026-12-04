@@ -27,7 +27,7 @@ function foothold(raid,p,e) {
   }
   return null;
 }
-function firstTarget(raid,p,input,k) {
+export function latchcutTarget(raid,p,input,k) {
   const dx = input.aimX-p.x, dz = input.aimZ-p.z, l = Math.hypot(dx,dz);
   if (!l) return null;
   const bearing = Math.atan2(dz,dx);
@@ -56,7 +56,7 @@ function cue(raid,c,target) {
 }
 export function latchcut(raid,p,input,k) {
   if (p.chain || p.momentum < k.cost) return false;
-  const target = firstTarget(raid,p,input,k);
+  const target = latchcutTarget(raid,p,input,k);
   if (!target) return false;
   const c = p.chain = { k,...delivery(raid), left: Math.floor(p.momentum/k.cost) + k.freeLandings, visits:new Map(), landings:0, echo:raid.asp.has('twinned') && p.momentum >= 100 };
   // Keep the cast frame for the first cue as the camera follows the leap.

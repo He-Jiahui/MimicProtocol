@@ -13,3 +13,5 @@ For the right thumb, [test a press-born sight in both cameras](cases/aim-at-pres
 For landscape actions, [measure the button, the painted cluster and the aim exclusion separately](cases/landscape-skill-cluster.md). Check a populated status row as well as an empty raid.
 
 When a held sight can press Fire, [separate the bracket, trigger deadline and bearing](cases/touch-trigger.md). A sticky bracket can remain visible after the trigger has stopped.
+
+For a skill joystick, [follow the release through the first two simulation steps](cases/touch-skill-release.md): measure the preview, button edge and actual recipient separately.

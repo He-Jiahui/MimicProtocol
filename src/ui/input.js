@@ -5,6 +5,7 @@ import { angleDiff, clamp } from '../core/math.js';
 import { clampElevation } from '../sim/gun.js';
 import { TouchControls } from './touch.js';
 import { flierAimY, sampleAutoFire } from './auto-fire.js';
+import { resolveSkill, sampleSkill } from './skill-drag.js';
 import { padFrame } from './pad.js';
 
 const TOUCH_LOOK_PER_PX = .0045;
@@ -147,6 +148,12 @@ export class Input {
     for (const b of frame?.held || []) this.padBlock.add(b);
   }
   consumedStep() {
+    this.lastSkillPulse = this.skillStep?.action;
+    if (this.skillStep) {
+      this.touch.skillReleases.shift();
+      Object.assign(this.sim, this.skillStep.restore);
+      this.skillStep = null;
+    }
     this.touch.consumed();
     this.usePending = this.sim.interactPressed = false;
   }
@@ -163,6 +170,13 @@ export class Input {
 
   // Build the per-frame simulation input from device state and the camera.
   build(scene, raid, dt) {
+    // Another render can arrive before a fixed step. Rebuild from the normal sight;
+    // leave the queued release intact until the simulation actually consumes it.
+    if (this.skillStep) {
+      this.touch.taps.delete(this.skillStep.action);
+      Object.assign(this.sim,this.skillStep.restore);
+      this.skillStep = null;
+    }
     const s = this.sim, k = this.padHeld?.size ? new Set([...this.keys, ...this.padHeld]) : this.keys, c = scene.cam;
     const lookActive = !this.touch.blocked && !c.free && !raid.stall;
     this.lookBlocked = !lookActive;
@@ -266,7 +280,9 @@ export class Input {
     s.interactPressed = this.usePending;
     if (!s.ult) this.releaseUlt = false;
     else if (raid.driving || this.releaseUlt) { this.releaseUlt = true; s.ult = false; }
-    const finger = this.touchMode && lookActive && !s.interact && !this.touch.skillDrag && this.touch.aimFinger;
+    if (this.touch.freshAuto) { this.autoFire = null; this.touch.freshAuto = false; }
+    const release = this.touch.skillReleases?.[0];
+    const finger = !release && this.touchMode && lookActive && !s.interact && !this.touch.skillDrag && this.touch.aimFinger;
     this.autoFire = finger ? sampleAutoFire(raid, s, finger, this.autoFire, performance.now(), e => {
       const point = this.playerScreen;
       return scene.toScreen(e.x, raid.aimHeightOf(e), e.z, innerWidth, innerHeight, point)
@@ -276,6 +292,27 @@ export class Input {
       s.m1 ||= this.autoFire.pressed;
       s.aimY = flierAimY(raid, s, this.autoFire.target);
     }
+    this.touch.lastAuto = this.autoFire;
+    s.skillPreview = null;
+    const drag = this.touch.skillDrag;
+    if (this.touchMode && lookActive && !raid.driving && raid.mode !== 'hub') {
+      if (drag?.action) {
+        const g = sampleSkill(drag,drag.x,drag.y,performance.now());
+        if (g.aimed) s.skillPreview = resolveSkill(g,raid,scene,s,innerWidth,innerHeight,null);
+      }
+      // Consecutive same-slot releases need a neutral simulation step between edges.
+      if (release && release.action !== this.lastSkillPulse) {
+        const result = resolveSkill(release,raid,scene,s,innerWidth,innerHeight,release.target);
+        const action = release.action, restore = { [action]:s[action] };
+        if (result && !result.empty) {
+          for (const key of Object.keys(result.aim || {})) restore[key] = s[key];
+          Object.assign(s,result.aim);
+          this.touch.taps.add(action);
+          s[action] ||= this.touch.active(action);
+        }
+        this.skillStep = { action, restore };
+      }
+    } else if (release || drag?.action) this.touch.discardSkills();
     // Dismounting with a manual trigger held must not shoot
     // a bystander: require a fresh press after the driver releases that stick or button.
     if (!s.m1) this.releaseFire = false;

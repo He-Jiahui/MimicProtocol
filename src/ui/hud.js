@@ -251,6 +251,7 @@ export class Hud {
     const actions = { m2: ['m2', 'Skill'], s: ['dodge', 'Dodge'], r: ['ult', 'Ultimate'], scan: ['scan', 'Scan'] };
     bar.innerHTML = this.skillDefs.map((d) => `<div class="skill" data-slot="${d.slot}" data-tip="skill-${d.slot}"><span class="g">${icon(d.art)}</span><div class="cdm"></div><div class="cdt"></div><span class="k">${d.k}</span>${actions[d.slot] ? touchTarget(...actions[d.slot]) : ''}</div>`).join('')
       + `<div class="skill potion" role="group" data-tip="skill-med"><span class="g" id="medArt"></span><div class="cdm"></div><span id="medCount"></span><span id="medQuality"></span><span class="k">1</span>${touchTarget('quick1', 'Medkit')}</div>`
+      + `<span id="skillCancel" aria-hidden="true">${t('Cancel')}</span>`
       + `<button id="navDrive" type="button" aria-pressed="false"><span class="keyDesktop">R · </span><span data-i18n="Nav autodrive">${t('Nav autodrive')}</span><small id="navDriveState"></small></button>`;
     $('navDrive').onclick = e => {
       if (!this.root.classList.contains('controlsBlocked')) toggleAutodrive(this.raid);
@@ -281,6 +282,7 @@ export class Hud {
     this.clusterMounted = on;
   }
   updateTouchLabels() {
+    if ($('skillCancel')) $('skillCancel').textContent = t('Cancel');
     for (const button of $('skillBar').querySelectorAll('button[data-label]')) {
       const slot = button.parentElement.dataset.slot;
       button.setAttribute('aria-label', t(this.skillDefs.find((d) => d.slot === slot)?.n || 'Medkit'));
@@ -819,6 +821,7 @@ export class Hud {
     }
     // ---- DOM ----
     this.root.classList.toggle('driving', !!raid.driving);
+    this.root.classList.toggle('skillAimed', !!input.sim?.skillPreview);
     this.root.classList.toggle('autoFiring', !!input.autoFire?.pressed);
     this.set('moveStickLabel', 'text', t(raid.driving ? 'Drive' : 'Move'));
     this.set('lookStickLabel', 'text', t(raid.driving ? 'Look' : 'Aim'));
@@ -1223,7 +1226,7 @@ export class Hud {
     g.clearRect(0, 0, W, H);
     g.textAlign = 'center'; g.textBaseline = 'middle';
 
-    const held = input.autoFire?.target;
+    const held = input.sim?.skillPreview?.target ?? input.autoFire?.target;
     if (held && raid.isTarget(held) && scene.toScreen(held.x, raid.aimHeightOf(held), held.z, W, H, s)) {
       const [x,y] = s;
       g.save(); g.strokeStyle = CLASSES[p.classId].css; g.lineWidth = 1; g.beginPath();
