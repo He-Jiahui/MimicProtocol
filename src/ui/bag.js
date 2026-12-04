@@ -1,5 +1,5 @@
-import { accessoryGrid, discardControls, rigLinks, rigStatus } from './accessories.js';
-import { bagDiscard, owned, swapPieces } from '../sim/accessory-draft.js';
+import { accessoryGrid, discardControls, removableIds, rigLinks, rigStatus } from './accessories.js';
+import { allowsRemoval, bagDiscard, swapPieces } from '../sim/accessory-draft.js';
 // Raid bag screen (docs 38, 61): the field pack as a real grid. Mouse and touch share one
 // model: select a piece, then a cell (dragging is the same move, and a right-click or the
 // Rotate button turns it). Every change goes through the raid's bag actions; the screen
@@ -7,7 +7,6 @@ import { bagDiscard, owned, swapPieces } from '../sim/accessory-draft.js';
 // helmet) in its quality colour; its facts and worth stay the public view.
 
 import { K } from './pending-keys.js';
-import { PIECES } from '../sim/accessory-data.js';
 import { RARITY } from '../sim/data.js';
 import { publicView, worth } from '../sim/loot.js';
 import { itemColour } from '../sim/items.js';
@@ -85,7 +84,7 @@ export function bagHtml(raid, sel = null, note = '', tips = {}, binding = null, 
     const prize = n.container && raid.cont[n.container.id].prize === n.item.uid;
     return `${heading}<div tabindex="0" class="near${sel?.uid === n.item.uid ? ' sel' : ''}" data-uid="${n.item.uid}" data-src="${n.ref}" style="--rar:${F.col}"><span>${prize ? `<b class="findFlag">${t('High-value find')}</b>` : ''}${glyph(n.item)} ${F.name}<small>${F.facts}${F.value ? ' · ' + F.value : ''}</small><small class="${ok ? 'up' : 'down'}">${preview}</small></span><button class="small" data-bag="${action}" data-ref="${n.ref}" data-uid="${n.item.uid}" ${ok ? '' : 'disabled'}>${btn}</button></div>`;
   }).join('') || `<div class="empty">${t('Nothing within reach. Search a container or stand by cargo on the floor.')}</div>`;
-  const items=accessoryGrid(p,'bag',binding,false,rigNotice)+(p.bagDiscarded?'':discardControls(p,Object.keys(p.items).filter(id=>owned(p,PIECES[id].category).length===6)));
+  const items=accessoryGrid(p,'bag',binding,false,rigNotice)+(!raid.choice && !p.bagDiscarded && allowsRemoval(raid) ? discardControls(p,removableIds(p)) : '');
   return `<div class="bagMain">
       <h3>${t('RAID BACKPACK')} <small>${t('{used}/{total} cells', { used: filled, total: pk.w * pk.h })}</small></h3>
       <div class="bagLoad">${glyph(pk)} ${itemName(pk)} · ${load}</div>

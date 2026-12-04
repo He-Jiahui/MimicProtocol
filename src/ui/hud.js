@@ -1,9 +1,9 @@
 import { focusables } from './pad.js';
-import { accessoryGrid, discardControls, unionIngredients, highlightPair, chargeStrip } from './accessories.js';
+import { accessoryGrid, discardControls, removableIds, unionIngredients, highlightPair, chargeStrip } from './accessories.js';
 import { raidBonusArt } from './raid-bonus-art.js';
 import { bossTactic } from './boss-readout.js';
-import { SENSORS, EFFECTORS, STOCK } from '../sim/accessory-data.js';
-import { discardDraft, landing } from '../sim/accessory-draft.js';
+import { SENSORS, EFFECTORS, STOCK, ADVANCED } from '../sim/accessory-data.js';
+import { allowsRemoval, discardDraft, landing } from '../sim/accessory-draft.js';
 // Raid HUD (doc 12). Reads simulation state and events; never writes them, except for
 // answering a pending choice through raid.pickChoice and the bag screen's raid.bag* actions.
 
@@ -544,13 +544,14 @@ export class Hud {
       const offer = c.draft && k?.category ? draftView(c,raid.player,id) : null;
       if (k) {
         const art=icon(raidBonusArt(k.art ?? id)) || k.glyph || '';
-        return `<button type="button" class="card" data-i="${i}" style="--rar:${k.col || '#a9d3dc'}"><span class="num">${i + 1}</span><span class="g">${art}</span><span class="t">${t(k.name)}</span><span class="r">${k.category?t(k.category==='sensor'?K.sensors:K.effectors)+' · ':''}${t(k.tag || '')}${parts ? `<br>${parts}` : ''}</span><span class="d">${offer ?? t(k.desc)}${k.amount?`<br><b>${t(k.amount)}</b>`:''}</span></button>`;
+        const strike=k.strike?.length ? `<br>${t(K.donorStruck)}${k.reserved ? `<br>${t(K.reservedEnds,{recipe:t(ADVANCED[k.reserved].name)})}` : ''}` : '';
+        return `<button type="button" class="card" data-i="${i}" style="--rar:${k.col || '#a9d3dc'}"><span class="num">${i + 1}</span><span class="g">${art}</span><span class="t">${t(k.name)}</span><span class="r">${k.category?t(k.category==='sensor'?K.sensors:K.effectors)+' · ':''}${t(k.tag || '')}${parts ? `<br>${parts}` : ''}</span><span class="d">${offer ?? t(k.desc)}${strike}${k.amount?`<br><b>${t(k.amount)}</b>`:''}</span></button>`;
       }
       const d=ITEMS[id];return `<button class="card" data-i="${i}">${icon(id)} ${t(d.name)}<small>${t(d.desc)}</small></button>`;
     }).join('');
     const extra=$('choiceAccessories');
     extra.innerHTML=c.draft?`<details><summary>${t('Accessories')}</summary>${accessoryGrid(raid.player,'draft')}</details>`:'';
-    discard.innerHTML=c.draft && !c.draft.discarded?discardControls(raid.player,Object.keys(raid.player.items)):'';
+    discard.innerHTML=c.draft && !c.draft.discarded && allowsRemoval(raid) ? discardControls(raid.player,removableIds(raid.player),true) : '';
     discard.onclick = e => {
       if (!e.target.hasAttribute('data-cancel')) return;
       const detail = e.target.closest('details');

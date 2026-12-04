@@ -1,6 +1,6 @@
 import { t } from '../i18n/index.js';
 import { PIECES, ADVANCED, STOCK, pairCost } from '../sim/accessory-data.js';
-import { loss } from '../sim/accessory-draft.js';
+import { removal } from '../sim/accessory-draft.js';
 import { icon } from './icons.js';
 import { K } from './pending-keys.js';
 
@@ -68,7 +68,20 @@ export function accessoryGrid(p, mode = 'bag', selection = null, range = false, 
   const recipes = bag ? `<details data-ui-mode="Read"><summary>${t(K.advancedRecipes)}</summary><div class="readScroll" tabindex="0">${Object.entries(ADVANCED).map(([id,r]) => `<p>${icon(id)} <b>${name(id)}</b><br>${[r.sensor,r.effector].map(piece=>`${icon(piece)} ${name(piece)} · ${p.items?.[piece] || 0}/4`).join(' + ')}<br>${t(r.desc)}</p>`).join('')}</div></details>` : '';
   return `<div class="accGrid ${mode}"><div class="rigHeading"><strong>${t(title)}</strong><span>${t(K.rigSides)}</span></div><div class="rigLinks">${rigLinks(p,bag,selection)}</div>${bag ? `<div class="rigStatus" role="status">${rigStatus(p,selection,range,notice)}</div>` : ''}${recipes}</div>`;
 }
-export function discardControls(p, ids) {
-  const entries = ids.filter(id => PIECES[id]);
-  return entries.length ? `<details class="discard" data-ui-mode="Operate"><summary>${t('Discard an accessory')}</summary>${entries.map(id => `<details><summary>${icon(id)} ${name(id)} · ${p.items[id]}</summary><p>${t(loss(p,id))}</p><button data-part="${id}">${t('Confirm discard')}</button><button data-cancel>${t('Cancel')}</button></details>`).join('')}</details>` : '';
+export function removableIds(p) {
+  return p.pairs.flatMap(row => (row.adv ? [row.s] : [row.s,row.e])
+    .filter(piece => piece && removal(p,piece.id).eligible).map(piece => piece.id));
+}
+export function discardControls(p, ids, draft = false) {
+  const entries = ids.filter(id => PIECES[id]).map(id => {
+    const info = removal(p,id), {pair,level,ready,reserved} = info;
+    const title = pair ? name(pair) : `${name(id)} · ${level}`;
+    const lines = pair ? [t(K.removePair,{name:name(pair),sensor:name(info.ids[0]),effector:name(info.ids[1])})] :
+      [t(K.removeEntry,{name:name(id),level}),t(K.struckNotice,{name:name(id)})];
+    if (ready) lines.push(t(K.removeEndsReady,{recipe:name(ready)}));
+    if (reserved) lines.push(t(K.reservedEnds,{recipe:name(reserved)}));
+    if (draft) lines.push(`${t(K.removeRedraw)}: ${info.ids.map(k => t(PIECES[k].category==='sensor' ? K.sensors : K.effectors)).join(' + ')}`);
+    return `<details><summary>${icon(pair || id)} ${title}</summary><p>${lines.join('<br>')}</p><button data-part="${id}">${t(K.confirmRemove)}</button><button data-cancel>${t('Cancel')}</button></details>`;
+  });
+  return entries.length ? `<details class="discard" data-ui-mode="Operate"><summary>${t(draft ? K.removeRedraw : K.removeAccessory)}</summary><p>${t(K.removeLimit)}</p>${entries.join('')}</details>` : '';
 }

@@ -28,6 +28,7 @@ export function ready(p,id) {
 }
 export function initPairs(p) {
   p.pairs = Array.from({length: ROW_SIZE}, () => emptyPair());
+  p.struck = [];
   p.accessoryRevision = 0; p.receivedPiece = false; p.assemblyCursor = 0;
   // Only pairs own inventory. The flat views also provide the session save format.
   Object.defineProperties(p, {
@@ -84,7 +85,7 @@ function partner(p,id) {
     .map(u=>u.sensor===id?u.effector:u.sensor).find(k=>at(p,k)>=0 && !linked(p,k) && !linked(p,id));
 }
 const wardSource = r => r.player.classId==='blade' || r.asp?.has('bulwark') || at(r.player,'ward_cell')>=0;
-export const offerable = (r,id) => legal(r.player,id) && (id!=='ward_meter' || wardSource(r));
+export const offerable = (r,id) => legal(r.player,id) && (id!=='ward_meter' || wardSource(r)) && !r.player.struck?.includes(id);
 function roll(r,pool,cat) {
   const eligible=cat?pool.filter(id=>PIECES[id].category===cat):pool;
   if(!eligible.length) return null;
@@ -107,7 +108,7 @@ export function cacheTerms(credits,cost,count) {
     message('Supply Cache: {cost} Credits · one accessory or {refund} Credits',{cost,refund:stipend({price:cost})}):
     message('Supply Cache: {cost} Credits · choose one of two accessories',{cost})};
 }
-export const optionsLeft = p=>PIECE_IDS.filter(id=>legal(p,id)).length+p.ready.length;
+export const optionsLeft = p=>PIECE_IDS.filter(id=>legal(p,id) && !p.struck?.includes(id)).length+p.ready.length;
 function gain(r,g) {
   const base=g===3?2:1, total=Object.values(r.player.items).reduce((a,b)=>a+b,0);
   return base + Number(r.mode==='raid' && !r.chapter && !r.prologue && total+base < CATCH_UP_LINE*referencePicks(r.time));
@@ -147,7 +148,7 @@ export function openDraft(r,d) {
 }
 function showDraft(r,d) {
   const p=r.player,cards={};
-  d.offers=d.offers.filter(o=>legal(p,o.id));
+  d.offers=d.offers.filter(o=>offerable(r,o.id));
   for(const o of d.offers){
     const {id,grade:g}=o, def=PIECES[id], from=p.items[id]||0;
     const n=gain(r,g);
@@ -169,17 +170,41 @@ function showDraft(r,d) {
   },cards);
   Object.assign(r.choice,{draft:d});
 }
+export const allowsRemoval = r => (r.mode==='raid' || r.mode==='sandbox') && r.allowsFieldDrafts();
+export function strike(p,id) {
+  if (!p.struck?.includes(id)) (p.struck ??= []).push(id);
+}
+export function removal(p,id) {
+  const col=side(id), row=col ? p.pairs[at(p,id)] : null, pair=row?.adv ?? null;
+  const ids=pair ? [row.s.id,row.e.id] : row ? [id] : [];
+  const recipe=Object.keys(ADVANCED).find(k=>ids.includes(ADVANCED[k].sensor) || ids.includes(ADVANCED[k].effector));
+  return {ids, pair, level:row?.[col]?.n ?? 0, ready:ready(p,recipe) ? recipe : null,
+    reserved:recipe && p.reservedAssembly===recipe ? recipe : null,
+    eligible:ids.some(k=>owned(p,PIECES[k].category).length===ROW_SIZE)};
+}
+// A deliberate surrender owns the strike. Practice and scripted inventory edits stay raw.
+function surrender(r,info) {
+  for (const id of info.ids) strike(r.player,id);
+  if (info.reserved) r.player.reservedAssembly=null;
+  r.removeItem(info.ids[0]);
+}
 export function discardDraft(r,id) {
   const d=r.choice?.draft,p=r.player;
-  if(!d || d.discarded || !p.items[id]) return false;
-  const cat=PIECES[id].category; r.removeItem(id); d.discarded=id;
-  const keep=d.offers.filter(o=>PIECES[o.id].category!==cat);
-  d.offers=[...keep,...baseOffers(r,d,Array(Math.max(1,d.offers.length-keep.length)).fill(cat),[id,...keep.map(o=>o.id)])];
+  if(!d || d.discarded || !allowsRemoval(r)) return false;
+  const info=removal(p,id); if (!info.eligible) return false;
+  surrender(r,info); d.discarded=id;
+  const sides=info.ids.map(k=>PIECES[k].category);
+  const keep=d.offers.filter(o=>!sides.includes(PIECES[o.id].category));
+  const redraw=d.offers.map(o=>PIECES[o.id].category).filter(cat=>sides.includes(cat));
+  // A reserved Assemble can displace the only ordinary offer on a touched side.
+  for (const cat of sides) if (!redraw.includes(cat)) redraw.push(cat);
+  d.offers=[...keep,...baseOffers(r,d,redraw,keep.map(o=>o.id))];
   r.choice=null; showDraft(r,d); return true;
 }
 export function bagDiscard(r,id) {
-  const p=r.player;if(r.choice||p.bagDiscarded||!p.items[id]||owned(p,PIECES[id].category).length!==ROW_SIZE) return false;
-  p.bagDiscarded=true; return r.removeItem(id);
+  const p=r.player; if(r.choice || p.bagDiscarded || !allowsRemoval(r)) return false;
+  const info=removal(p,id); if (!info.eligible) return false;
+  surrender(r,info); p.bagDiscarded=true; return true;
 }
 export function loss(p,id) {
   const k=linked(p,id);
@@ -212,8 +237,9 @@ export function station(r, e) {
       r.emit({ t: 'event', id: e.id, state: 'done' });
     }
   };
-  const confirm = (art, desc, commit) =>
-    page('Confirm station transaction', [['confirm', { name: 'Confirm', art, desc }]], () => {
+  const confirm = (art, desc, commit, donor) =>
+    page('Confirm station transaction', [['confirm', { name: 'Confirm', art, desc,
+      ...(donor && {strike:[donor], reserved:removal(p,donor).reserved}) }]], () => {
       if (e.state === 'known' && commit()) charge();
     });
   const donors = stationDonors(p, reprint);
@@ -228,17 +254,18 @@ export function station(r, e) {
     const cat = PIECES[id].category,
       level = p.items[id];
     if (reprint) {
-      const pool = PIECE_IDS.filter((k) => PIECES[k].category === cat && !p.items[k] && (k!=='ward_meter' || wardSource(r)));
+      const replacement = k => PIECES[k].category===cat && !p.items[k] && !p.struck?.includes(k) && (k!=='ward_meter' || wardSource(r));
+      const pool = PIECE_IDS.filter(replacement);
       if (!pool.length) return;
       confirm(
         id, message('{loss} Receive a different unowned accessory at Lv {level}.', { loss: loss(p, id), level: Math.max(1, level - 1) }),
         () => {
           if (linked(p,id) || p.items[id] !== level) return false;
-          const candidates = pool.filter((k) => !p.items[k]);
+          const candidates = pool.filter(replacement);
           if (!candidates.length) return false;
-          const slot=at(p,id); r.removeItem(id, true);
+          const slot=at(p,id); surrender(r,removal(p,id));
           return givePiece(r,r.rLoot.pick(candidates),false,Math.max(1,level-1),slot);
-        },
+        }, id,
       );
     } else
       page(
@@ -249,9 +276,10 @@ export function station(r, e) {
         (k) =>
           confirm(k, message('{loss} Add {n} levels to {name}.', { loss: loss(p, id), n: level - 1, name: message(PIECES[k].name) }), () => {
             if (linked(p,id) || linked(p,k) || p.items[id] !== level || level < 2 || !p.items[k]) return false;
-            r.removeItem(id, true);
+            if (!Number.isSafeInteger(p.items[k]+(level-1))) return false;
+            surrender(r,removal(p,id));
             return r.giveItem(k, false, level - 1);
-          }),
+          }, id),
       );
   });
 }

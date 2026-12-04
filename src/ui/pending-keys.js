@@ -39,6 +39,18 @@ export const K = {
   rigSensorSide: 'Sensors go in sensor sockets.', rigEffectorSide: 'Effectors go in effector sockets.',
   rigEmpty: 'No piece to move from this socket.',
 
+  // TODO(codex): translate. X-ITEM-RUNES-2 t531u
+  removeAccessory: 'Remove an accessory',
+  confirmRemove: 'Confirm removal',
+  removeRedraw: 'Remove an accessory and redraw its side',
+  struckNotice: 'Struck for this raid: {name} will not be offered again.',
+  removePair: 'Remove {name} whole: {sensor} and {effector} are both lost and struck for this raid. A synthesized pair cannot be split.',
+  removeEntry: 'Remove {name} (Lv {level}).',
+  removeEndsReady: 'It ends readiness for {recipe}.',
+  reservedEnds: 'It ends the reserved Assemble for {recipe}.',
+  removeLimit: "Remove works only when a side holds all 6 types; removing a synthesized pair also removes its other half. One removal in the bag between rewards, and one in each reward. Removal empties that binding's charge but adds no pause.",
+  donorStruck: 'The donor is struck for this raid.',
+
   // G2: the level-up and cache cards.
   choiceKeys: 'Click a card, or press 1-3 or the arrows to pick one, then Enter to take it',
   choiceTouch: 'Tap a card to take it',
