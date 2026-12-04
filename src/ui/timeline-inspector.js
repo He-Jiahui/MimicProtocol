@@ -27,7 +27,7 @@ export function createTimelineInspector(el, commit) {
   easeLabel.append(t(K.outgoingEase), ease);
   el('key-tools').append(easeLabel);
   ease.add(new Option(t(K.clipEase), ''));
-  for (const name of ['easeIn','easeOut','step']) ease.add(new Option(name, name));
+  for (const name of ['easeIn','easeOut','step']) ease.add(new Option(t(name), name));
   ease.onchange = () => commit(setKeyEasing(score, index, keyIndex, ease.value || undefined), index, keyIndex);
   const birthLabel = document.createElement('label'), births = document.createElement('input');
   const birthControl = document.createElement('div'), hint = document.createElement('small');
@@ -56,7 +56,7 @@ export function createTimelineInspector(el, commit) {
     label.append(t(labels[field.name]), input);
     if (field.options) {
       input.add(new Option(t(K.scoreDefault), ''));
-      for (const option of field.options) input.add(new Option(option, option));
+      for (const option of field.options) input.add(new Option(t(option), option));
     } else input.type = 'number';
     input.dataset.field = field.name;
     if (field.lockedReason) label.append(t(K[field.lockedReason]));
@@ -93,7 +93,7 @@ export function createTimelineInspector(el, commit) {
   }
   function showCutoffs(next) {
     const items = dissipationCutoffs(next).map(row => {
-      const li = document.createElement('li'); li.textContent = t(K.cutoffGain, row); return li;
+      const li = document.createElement('li'); li.textContent = t(K.cutoffGain, {...row, channel:t(row.channel)}); return li;
     });
     list.replaceChildren(...items); advice.hidden = !items.length;
   }

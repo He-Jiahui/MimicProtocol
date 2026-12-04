@@ -234,11 +234,12 @@ function checkedCalls(source, file) {
   }
   return calls;
 }
-test('B6 copy stays pending; checked message calls and sim toasts introduce no new literals', () => {
+test('B6 removal copy has Chinese entries and consumers keep using the shared English keys', () => {
   const keys = ['removeAccessory','confirmRemove','removeRedraw','struckNotice','removePair','removeEntry','removeEndsReady','reservedEnds','removeLimit','donorStruck'];
   const pending = new Set(keys.map(key=>K[key]));
   for (const key of keys) {
-    assert.ok(typeof K[key]==='string' && K[key].length>0,key); assert.equal(Object.hasOwn(zhCN,K[key]),false,key);
+    assert.ok(typeof K[key]==='string' && K[key].length>0,key); assert.ok(zhCN[K[key]],key);
+    assert.notEqual(zhCN[K[key]],K[key],key);
   }
   const root=new URL('../src/',import.meta.url), base=process.env.B6_BASELINE_SRC;
   if (base) assert.ok(existsSync(join(base,'sim/accessory-draft.js')),'expected the baseline src directory');

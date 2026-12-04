@@ -24,7 +24,7 @@ test('map and right quest rail occupy two columns across viewport sizes', () => 
   const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
   const html = read('../index.html');
   assert.match(html, /<fieldset[^>]*>[^]*?id="mapFilterTitle"[^]*?id="markerFilters"[^]*?<\/fieldset>\s*<div class="mapSheet">/);
-  assert.match(html, /class="mapPlot">[^]*?<aside class="mapSidebar"[^>]*><h3 id="questHeading">Quest list<\/h3>\s*<section id="mapQuests">/);
+  assert.match(html, /class="mapPlot">[^]*?<aside class="mapSidebar"[^>]*><h3 id="questHeading" data-i18n="Quest list">Quest list<\/h3>\s*<section id="mapQuests">/);
   assert.doesNotMatch(html, /<details[^>]*>(?:(?!<\/details>)[^])*id="(?:mapQuests|markerFilters)"/);
   const rules = [...read('../src/ui/style.css').matchAll(/\.mapSheet\s*\{([^}]+)\}/g)];
   assert.equal(rules.length, 1);

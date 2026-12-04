@@ -58,8 +58,8 @@ export function createTimelineLanes(el, {select, commit, report, pause, isBlocke
       <div>${t('Appear')} <button data-cut-in>${t('Cut')}</button><button data-rise>${t('Rise')}</button></div>
       <div>${t('Disappear')} <button data-cut-out>${t('Cut')}</button><button data-fade>${t('Fade')}</button></div>
     </details>`;
-  for (const ch of channels) el('channel').add(new Option(ch,ch));
-  for (const phase of PHASES) el('target-phase').add(new Option(phase,phase));
+  for (const ch of channels) el('channel').add(new Option(t(ch),ch));
+  for (const phase of PHASES) el('target-phase').add(new Option(t(phase),phase));
   const groups = new Map([['Contact',t('Contact')],['Camera',t('Camera')],['Body packets',t('Body packets')],['Emission',t('Emission')],['Curves',t('Curves')]]);
   let score, index, key, rows = [], drag;
   const num = name => el(name).valueAsNumber;
@@ -97,7 +97,7 @@ export function createTimelineLanes(el, {select, commit, report, pause, isBlocke
 
   function draw(row, c) {
     const {bar, line, dots} = row, [lo,hi] = valueRange(c.channel);
-    row.button.setAttribute('aria-label',`${c.phase} · ${family(c.channel).family} · ${c.channel} · ${startOf(score,c)}f`);
+    row.button.setAttribute('aria-label',`${t(c.phase)} · ${t(family(c.channel).family)} · ${t(c.channel)} · ${startOf(score,c)}f`);
     const y = v => 100 * (hi - v) / (hi - lo);
     bar.style.left = percent(startOf(score,c),score.end);
     bar.style.width = percent(c.length,score.end);
@@ -121,7 +121,7 @@ export function createTimelineLanes(el, {select, commit, report, pause, isBlocke
     const row = make('div','tlRow'), button = make('button',''), lane = make('div','tlLane'), bar = make('div','tlBar');
     const graph = svg('svg'), line = svg('polyline'), dots = make('span','tlDots');
     const locked = lockReason(c);
-    row.dataset.row = i; button.dataset.i = i; button.textContent = c.channel; button.onclick = () => select(i);
+    row.dataset.row = i; button.dataset.i = i; button.textContent = t(c.channel); button.onclick = () => select(i);
     let ticks;
     if (c.channel === 'trail' || c.channel === 'dust') {
       bar.classList.add('tlEmitter'); ticks = svg('path');
@@ -149,7 +149,7 @@ export function createTimelineLanes(el, {select, commit, report, pause, isBlocke
       // groups the rows visually, including newly appended clips in old phases.
       let order = 0;
       for (const phase of PHASES) {
-        const h = make('h2',''); h.textContent = `${phase}   ${score.phases[phase].join('–')}f`; h.style.order = order++; tracks.append(h);
+        const h = make('h2',''); h.textContent = `${t(phase)}   ${score.phases[phase].join('–')}f`; h.style.order = order++; tracks.append(h);
         for (const [name,label] of groups) {
           const members = rows.filter(({i}) => next.tracks[i].phase === phase && family(next.tracks[i].channel).family === name);
           if (!members.length) continue;

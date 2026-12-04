@@ -403,9 +403,17 @@ test('G7: a pad button that closed a sheet is not also a held gameplay key', asy
   assert.ok(input.padHeld.has('KeyE') && input.pressed.has('KeyE'), 'a fresh press interacts');
 });
 
-test('new interface text is English-only and falls back to English until translated', () => {
+test('shared interface keys render in the selected language with their supplied values', () => {
   try {
-    setLanguage('zh-CN');
-    for (const key of PENDING_KEYS) assert.equal(t(key, { count: 2 }), key.replace('{count}', '2'));
+    for (const locale of ['en', 'zh-CN']) {
+      setLanguage(locale);
+      for (const key of PENDING_KEYS) {
+        const template = locale === 'en' ? key : zhCN[key];
+        assert.ok(template, key);
+        if (locale === 'zh-CN') assert.notEqual(template, key);
+        const values = Object.fromEntries([...key.matchAll(/\{(\w+)\}/g)].map(([, name], i) => [name, i + 2]));
+        assert.equal(t(key, values), template.replace(/\{(\w+)\}/g, (_, name) => values[name]), key);
+      }
+    }
   } finally { setLanguage('en'); }
 });

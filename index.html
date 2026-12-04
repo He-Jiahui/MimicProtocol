@@ -63,7 +63,7 @@
     <div id="mapWrap">
       <div id="mapRing"><canvas id="minimap" width="208" height="208"></canvas><span class="north">N</span><button class="slotTrigger touchOnly" id="openMap" aria-label="Open sector map" data-i18n-aria="Open sector map"></button></div>
       <div id="miniTip" class="hidden" role="status"></div>
-      <div id="clockRow"><span id="clockTime">18:30</span><span id="clockBand">DUSK</span></div>
+      <div id="clockRow"><span id="clockTime">18:30</span><span id="clockBand" data-i18n="DUSK">DUSK</span></div>
       <div id="nightBar"><i id="nightFill"></i><b style="left:26.7%"></b><b style="left:53.3%"></b><b style="left:80%"></b></div>
       <div id="commChip"></div>
       <div id="zoneChip"></div>
@@ -96,9 +96,9 @@
     <div class="orb ult" id="ultOrb"><div class="orbFill" id="ultFill"></div><div class="orbGlass"></div><div class="orbText" id="ultText"></div><div class="orbCap" id="ultCap"></div><div class="orbPips" id="ultPips"></div></div>
   </div>
   <div id="touchControls" class="touchOnly">
-    <div id="moveGhost"><span id="moveStickLabel">Move</span></div>
+    <div id="moveGhost"><span id="moveStickLabel" data-i18n="Move">Move</span></div>
     <button id="touchFire" data-action="m1" aria-labelledby="fireLabel"><i id="aimGlyph"></i><span id="fireLabel" data-i18n="Fire">Fire</span></button>
-    <div id="aimGhost" aria-hidden="true"><span id="lookStickLabel">Aim</span></div>
+    <div id="aimGhost" aria-hidden="true"><span id="lookStickLabel" data-i18n="Aim">Aim</span></div>
   </div>
   <div id="camHint"></div>
 </div>
@@ -108,7 +108,7 @@
 <div id="choice" class="modal hidden" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="choiceTitle" data-ui-mode="Persuade"><div class="modalBox"><h2 id="choiceTitle"></h2><div id="choiceAccessories"></div><div id="choiceCards"></div><div id="choiceDiscard"></div><div class="hint" id="choiceHint"></div></div></div>
 <dialog id="rangeSetup" aria-labelledby="rangeTitle" data-ui-mode="Operate"></dialog>
 <div id="pause" data-ui-mode="Operate" class="modal hidden" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="pauseTitle"><div class="modalBox">
-  <h2 id="pauseTitle">PAUSED</h2><div class="row pauseResume"><button id="resumeBtn" class="primary">Resume</button></div><div id="modeBrief"></div><div id="rangeControls" class="row" hidden><button id="rangeAgain"></button><button id="rangeConfig"></button></div><details id="radioReader" class="readPanel" data-ui-mode="Read" hidden><summary id="radioTitle" data-i18n="Relay">Relay</summary><div class="readScroll" tabindex="0" role="region" aria-labelledby="radioTitle"></div></details>
+  <h2 id="pauseTitle" data-i18n="PAUSED">PAUSED</h2><div class="row pauseResume"><button id="resumeBtn" data-i18n="Resume" class="primary">Resume</button></div><div id="modeBrief"></div><div id="rangeControls" class="row" hidden><button id="rangeAgain"></button><button id="rangeConfig"></button></div><details id="radioReader" class="readPanel" data-ui-mode="Read" hidden><summary id="radioTitle" data-i18n="Relay">Relay</summary><div class="readScroll" tabindex="0" role="region" aria-labelledby="radioTitle"></div></details>
   <div id="touchNav" class="touchOnly">
     <button id="touchView" data-i18n="Toggle camera">Toggle camera</button>
     <button id="touchMap" data-i18n="Map">Map</button><button id="touchInv" data-i18n="Bag">Bag</button>
@@ -148,16 +148,16 @@
     <small data-i18n="A new segment starts after 8 seconds without damage or healing.">A new segment starts after 8 seconds without damage or healing.</small>
   </section>
   </div></details></div>
-  <div class="row pauseQuit"><small id="quitNote"></small><button id="abandonBtn" class="danger">Abandon raid</button></div>
+  <div class="row pauseQuit"><small id="quitNote"></small><button id="abandonBtn" data-i18n="Abandon raid" class="danger">Abandon raid</button></div>
 </div></div>
 <div id="mapModal" class="modal hidden" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="mapDistrict" data-ui-mode="Operate"><div class="modalBox wide">
   <h2><span id="mapDistrict" data-i18n="MERIDIAN SOUTH SECTOR">MERIDIAN SOUTH SECTOR</span><span class="mapTabs"><label><input id="mapToolsTab" type="radio" name="mapPane" aria-controls="mapFilters mapZoom mapFocusLinks mapLegend" checked><span data-i18n="Map info filters">Map info filters</span></label><label><input id="mapQuestsTab" type="radio" name="mapPane" aria-controls="mapQuestPane"><span data-i18n="Quest list">Quest list</span></label></span><button id="closeMap" data-i18n="Close">Close</button></h2>
-  <div class="mapWork"><fieldset class="mapFilterBar" id="mapFilters"><legend id="mapFilterTitle">Map info filters</legend><div id="markerFilters"></div></fieldset>
+  <div class="mapWork"><fieldset class="mapFilterBar" id="mapFilters"><legend id="mapFilterTitle" data-i18n="Map info filters">Map info filters</legend><div id="markerFilters"></div></fieldset>
   <div class="mapSheet">
-    <div class="mapPlot"><div class="mapViewport" id="mapViewport"><canvas id="bigMap" width="640" height="640"></canvas></div><button id="mapZoom" aria-pressed="false">Zoom map</button><button id="mapFocusLinks" aria-pressed="false" disabled>Only followed links</button><div id="mapTip"></div><div id="mapWalk" role="status"></div><div id="mapZoneDetail"></div>
-      <details data-ui-mode="Read"><summary id="legendTitle">Map legend</summary><div id="mapLegend" class="readScroll" tabindex="0" role="region" aria-labelledby="legendTitle"></div></details>
+    <div class="mapPlot"><div class="mapViewport" id="mapViewport"><canvas id="bigMap" width="640" height="640"></canvas></div><button id="mapZoom" data-i18n="Zoom map" aria-pressed="false">Zoom map</button><button id="mapFocusLinks" data-i18n="Only followed links" aria-pressed="false" disabled>Only followed links</button><div id="mapTip"></div><div id="mapWalk" role="status"></div><div id="mapZoneDetail"></div>
+      <details data-ui-mode="Read"><summary id="legendTitle" data-i18n="Map legend">Map legend</summary><div id="mapLegend" class="readScroll" tabindex="0" role="region" aria-labelledby="legendTitle"></div></details>
     </div>
-    <aside class="mapSidebar" id="mapQuestPane" aria-labelledby="questHeading"><h3 id="questHeading">Quest list</h3>
+    <aside class="mapSidebar" id="mapQuestPane" aria-labelledby="questHeading"><h3 id="questHeading" data-i18n="Quest list">Quest list</h3>
       <section id="mapQuests"></section><section id="mapConnections"></section>
       <section id="chapterMapContracts" class="mapContracts" aria-labelledby="heldHeading"><h3 id="heldHeading" data-i18n="CONTRACTS HELD">CONTRACTS HELD</h3><div id="mapOrders"></div></section>
       <details><summary data-i18n="FOLLOW A ROUTE">FOLLOW A ROUTE</summary><div id="mapRoutes"></div></details>

@@ -243,6 +243,7 @@ const game = {
     $('abandonBtn').classList.toggle('hidden', this.settingsOnly);
   },
   refreshLanguage() {
+    this.renderer?.refreshSignAtlas();
     this.updatePauseLabels();
     this.buildSettingsUI();
     $('tooltip').classList.add('hidden');
@@ -781,7 +782,7 @@ const game = {
         fps: this.fps.toFixed(0), ms: (1000 / Math.max(1, this.fps)).toFixed(1), instances: r.stats.inst, width: r.width, height: r.height,
       });
     }
-    if (this.debugEl) this.debugEl.textContent = `${this.fps.toFixed(0)} fps · ${r.stats.draws} draws · ${r.stats.inst} instances · ${r.stats.sprites} sprites`;
+    if (this.debugEl) this.debugEl.textContent = t('{fps} fps · {draws} draws · {instances} instances · {sprites} sprites', { fps: this.fps.toFixed(0), draws: r.stats.draws, instances: r.stats.inst, sprites: r.stats.sprites });
     input.endFrame();
   },
 };
