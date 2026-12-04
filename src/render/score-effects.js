@@ -98,18 +98,19 @@ export function drawScore(s, {score, state, anchor}) {
       // Each filament has its own birth and lifetime. The front expands twice
       // as fast as its centre travels; late cohorts keep the whole tail legible.
       const tr=clips.trail, run=state.frame-startOf(score,tr), lane=tr.axis==='bearing' || directed.has(score.body);
-      for(let j=0;j<10;j++) {
-        const birth=j*(tr.length-tr.life)/9, age=(run-birth)/tr.life;
+      const n=tr.births?.length ?? 10;
+      for(let j=0;j<n;j++) {
+        const birth=tr.births ? tr.births[j] : j*(tr.length-tr.life)/9, age=(run-birth)/tr.life;
         if(age<0 || age>=1)continue;
         const u=1-(1-age)**3, a=lane ? face+(j%3-1)*.095 : face+j*2.4;
         const travel=.48*tr.moveRate, growth=.48*tr.scaleRate;
         if(score.body==='laser' && anchor.segments?.length) {
-          const e=anchor.segments[Math.floor(j*anchor.segments.length/10)];
+          const e=anchor.segments[Math.floor(j*anchor.segments.length/n)];
           const vx=e.x2-e.x, vy=e.y2-e.y, vz=e.z2-e.z, len=Math.hypot(vx,vy,vz);
           if(!len) continue;
           // Grow along the real clipped ray, even when its floor or bearing
           // differs from the actor. Reserve room for both ends before moving.
-          const birth=len*(.12+.75*j/10), core=Math.min(.08,birth/2);
+          const birth=len*(.12+.75*j/n), core=Math.min(.08,birth/2);
           const space=Math.min(1,(birth-core)/(growth-travel),(len-birth)/travel);
           const head=(birth+u*travel*space)/len, tail=head-(core+u*growth*space)/len;
           s.streak(e.x+vx*tail,e.y-y+vy*tail,e.z+vz*tail,e.x+vx*head,e.y-y+vy*head,e.z+vz*head,
@@ -125,9 +126,9 @@ export function drawScore(s, {score, state, anchor}) {
       }
     }
     if(v.dust) {
-      const tr=clips.dust, run=state.frame-startOf(score,tr), n=score.template==='A'?8:4;
+      const tr=clips.dust, run=state.frame-startOf(score,tr), n=tr.births?.length ?? (score.template==='A'?8:4);
       for(let j=0;j<n;j++) {
-        const birth=j*(tr.length-tr.life)/(n-1), age=(run-birth)/tr.life;
+        const birth=tr.births ? tr.births[j] : j*(tr.length-tr.life)/(n-1), age=(run-birth)/tr.life;
         if(age<0 || age>=1)continue;
         const a=j*2.4,u=1-(1-age)**3,wobble=tr.noise.amp*Math.sin(a+TAU*visual/60*tr.noise.hz);
         const reach=r*(tr.drift==='inward' ? .64-.51*u : .18+.38*u);

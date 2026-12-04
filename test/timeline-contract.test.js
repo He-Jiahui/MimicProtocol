@@ -3,6 +3,8 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { scores } from '../src/vfx/library.js';
+import { validate } from '../src/vfx/score.js';
 
 const root = new URL('../', import.meta.url);
 const practice = 'skills/game-design/practice/x-timeline-editor-1/';
@@ -14,6 +16,26 @@ const receipt = JSON.parse(readFileSync(new URL(`${practice}receipt-7802ab81.jso
 
 test('the shipped library contains 94 scores', () => {
   assert.equal(census.scores, 94);
+});
+
+test('all 94 shipped scores validate', () => {
+  assert.equal(Object.keys(scores).length, 94);
+  for (const score of Object.values(scores)) assert.equal(validate(score), score);
+});
+
+test('all 94 shipped scores validate after a JSON round trip', () => {
+  assert.equal(Object.keys(scores).length, 94);
+  for (const score of Object.values(scores)) {
+    const copy = JSON.parse(JSON.stringify(score));
+    assert.equal(validate(copy), copy);
+  }
+});
+
+test('a second release shake is refused even with the authored peak and tau', () => {
+  const score = structuredClone(scores.barrage);
+  const shake = score.tracks.find(t => t.channel === 'shake');
+  score.tracks.push({ ...shake, offset: shake.offset + shake.length });
+  assert.throws(() => validate(score), /only one release shake/);
 });
 
 test('seven local scores have no shake clip; the other 87 have one', () => {

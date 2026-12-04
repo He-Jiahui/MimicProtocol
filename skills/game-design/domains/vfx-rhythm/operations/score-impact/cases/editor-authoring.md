@@ -21,3 +21,21 @@ X-TIMELINE-EDITOR-1, revision `7802ab8151df85da1b0e632d59f2fb75b0f14a8a`. Machin
 ## Generation and disappearance have two owners
 
 **Trace (E1).** A particle is born inside a `trail` or `dust` clip and ends at its `life`. A sentry, pool or summoned body is created and removed by the simulation; a score only draws an accent on that event ([Switchyard receipts](switchyard-receipts.md)). A cast cannot be stopped on its own; it plays out. All casts vanish together when play stops or the view is covered, and a warning vanishes when its timer returns 0. **Decision.** Ask which owner is wrong before editing a clip. A score that "does not disappear" may be a simulation object that still exists.
+
+## A lifetime field can disagree with the picture (TE4)
+
+On the TE4 branch from `1e08deca`, use two controls. On Barrage, shorten trail life from 8 to 6 in the 24-frame clip. Births then span 18 frames instead of 16; the right-hand shade contracts by exactly two frames and the clip still ends at the same time. Check the lane and stored `life` before playing. This is an emitter edit, not a change to the score clock.
+
+Now import `brute.wall` with `life: 7` on its contact glint. That input passes the existing reader, yet a glint only draws during its one-frame clip; its renderer does not use the imported number. An early inspector showed a locked 7 next to a one-frame explanation. The control now shows the effective 1, leaves the imported value untouched, and stays absent when the optional field is missing. Reproduce with `node --test test/timeline-edit.test.js` (the permissive hostile glint case). **Rule:** for a locked readout, check what the consumer uses as well as what the importer accepts. E2 for the machine checks; whether an author understands the two shades without explanation still needs a person.
+
+## Compare a live pickup to its fallback (TE8)
+
+Keep the authored frames, clip data and elapsed seconds fixed; vary only the pickup the shipped library supplies. On TE4 parent `d0ce01a`, Barrage still has 16 authored frames, but its explicit pickup is **1**. A test copy without that override takes **4** frames, as in the earlier design measurement. From frame 7 of Marker Grenade, the corresponding intervals to contact are **1/8** and **1/2** of a reference frame. A test that checks only the fallback can pass while the editor misrepresents the shipped attack.
+
+For a warned attack, compare a fractional frame against `LiveScores.windups` *before* the warning expires. Then step through expiry: the cast begins at `wind - 1`, and only the committed cast can sound the hit. Run `node --test test/timeline-preview.test.js` for both controls and the handoff. These are E2 timing measurements; whether a person can distinguish the handoff at normal speed is pending.
+
+## Count births and survivors separately (TE5)
+
+Keep Barrage's 24-frame trail and its 8-frame life. In an editor draft, enter `0, 0, 0, 6, 6`. At local frame 6 only **two** filaments are born, but **five** draw: the first three are still alive. At frame 8 only two remain; at frame 14 none do. The legal birth window still runs through frame 16. The two lane ticks mark actual onsets, and the height distinguishes the three births from the two. Clear the field to restore ten evenly spaced starts, including fractional frames; do not round those into a saved list.
+
+Check the draw arguments as well as the counts. With a traced laser, a shorter list can have the right timing but still put every filament on the first segment if indexing assumes ten. Compare each endpoint with the assigned segment, including a very short one. Reproduce with `node --test test/timeline-births.test.js` (E2). Whether a person can read the multiplicity or likes the burst is pending.

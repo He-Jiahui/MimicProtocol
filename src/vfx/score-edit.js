@@ -9,11 +9,10 @@ const families = new Map(Object.entries({
   hit: marker, voice: marker, glint: lane('Contact', 'Instant', 'gain'),
   shake: lane('Camera', 'Duration, locked', 'peak'),
   body: lane('Body packets', 'Duration', 'move', 'trim', 'add', 'copy', 'repeat', 'remove', 'release shape', 'edges'),
-  trail: lane('Emission', 'Duration with births', 'window', 'life', 'speed', 'axis'),
-  dust: lane('Emission', 'Duration with births', 'window', 'life', 'wobble', 'drift'),
+  trail: lane('Emission', 'Duration with births', 'window', 'life', 'speed', 'axis', 'births'),
+  dust: lane('Emission', 'Duration with births', 'window', 'life', 'wobble', 'drift', 'births'),
   movement: curves, animation: curves, orbit: curves, decal: curves, rumble: curves, tailTone: curves,
 }));
-// Capabilities offered in TE1; emission birth frames are reserved for TE5.
 export const family = channel => families.get(channel);
 
 function need(ok, message) { if (!ok) throw new Error(message); }
@@ -106,6 +105,53 @@ export function makeConstant(score, i) {
   });
 }
 
+// These are the controls an author is offered, not new import constraints.
+const shapes = 'shear airstrike ruptureFront cinder rupture rimeNova siphon drag wardBreak chain infection sparkNova downburst laser bolt thrust wake salvo fan frostBolt gate crown storm pool seal orb inkStamp sentryFoot sentryFan'.split(' ');
+const numeric = (name, value, min, max, step = 'any') => ({name, value, min, max, step});
+const choice = (name, clip, options) => ({name, value:clip[name], options});
+
+// The lane shows the renderer's fractional defaults. Only explicit whole frames are saved.
+export function emissionLimit(score, clip) {
+  return clip.channel === 'trail' ? 10 : clip.channel === 'dust' ? (score.template === 'A' ? 8 : 4) : 0;
+}
+export function emissionFrames(score, clip) {
+  const n = emissionLimit(score, clip);
+  return clip.births ?? Array.from({length:n}, (_, j) => j * (clip.length - clip.life) / (n - 1));
+}
+export function setBirths(score, i, frames) {
+  return edit(score, s => {
+    const clip = track(s, i);
+    need(emissionLimit(s, clip), 'births require a trail or dust clip');
+    if (frames === undefined) delete clip.births;
+    else clip.births = structuredClone(frames);
+  });
+}
+
+export function inspectorFields(score, i) {
+  const clip = track(score, i);
+  switch (clip.channel) {
+    case 'shake': return [numeric('peak', clip.keys[0][1], .001, score.template === 'A' ? 6 : 7)];
+    case 'glint': return clip.life === undefined ? [] :
+      [{...numeric('life', clip.length, 1, 1, 1), lockedReason:'glintContactLife'}];
+    case 'body': return clip.phase === 'Dissipation' ? [choice('shape', clip, shapes)] : [];
+    case 'trail': case 'dust': {
+      let min = 1, max = clip.length;
+      // The hierarchy couples only the first release emitter of each kind.
+      if (score.template === 'A') {
+        const first = channel => score.tracks.find(t => t.channel === channel && t.phase === 'Dissipation');
+        if (clip === first('trail')) { min = 2; max = Math.min(max, first('dust').life - 1); }
+        if (clip === first('dust')) min = first('trail').life + 1;
+      }
+      const life = numeric('life', clip.life, min, max, 1);
+      return clip.channel === 'trail'
+        ? [life, numeric('moveRate', clip.moveRate, .001, 2), choice('axis', clip, ['bearing'])]
+        : [life, numeric('noise.amp', clip.noise.amp, .001, 1), numeric('noise.hz', clip.noise.hz, .001, 4.999),
+          choice('drift', clip, ['rise','fall','wake','inward','ground'])];
+    }
+    default: return [];
+  }
+}
+
 // Only scalar authoring fields belong here; timing, keys and markers have their
 // own commands. Never take a caller-supplied object path into the draft.
 export function setField(score, i, field, value) {
@@ -126,7 +172,15 @@ export function setField(score, i, field, value) {
         need(['dust', 'trail'].includes(t.channel), 'life is editable on emitters');
         t.life = value;
         break;
-      case 'drift': case 'axis': case 'shape': case 'easing':
+      case 'drift': case 'axis': case 'shape':
+        // No override means the renderer uses its normal score behaviour.
+        if (value === undefined) {
+          const owner = {axis:'trail', drift:'dust', shape:'body'}[field];
+          need(t.channel === owner && (field !== 'shape' || t.phase === 'Dissipation'), `cannot clear ${field} on this clip`);
+          delete t[field]; break;
+        }
+        // fall through
+      case 'easing':
         need(typeof value === 'string', `${field} requires a name`);
         t[field] = value;
         break;
@@ -155,11 +209,10 @@ export function addClip(score, channel, phase, offset) {
   });
 }
 
-// Imported drafts may contain fields that today's reader ignores. Do not
-// propagate future birth timing or per-key easing through an ordinary copy.
+// Keep emitter timing on copies, but never propagate misplaced births or extended keys.
 function copyable(t) {
-  need(!Object.hasOwn(t, 'births') && t.keys.every(k => k.length === 2),
-    'cannot copy birth frames or extended keys');
+  need((!Object.hasOwn(t, 'births') || ['trail','dust'].includes(t.channel)) && t.keys.every(k => k.length === 2),
+    'cannot copy misplaced birth frames or extended keys');
 }
 // Same-score copies default to directly after the original. Cross-score copies
 // retain their phase-local onset unless given a target offset (and optionally phase).

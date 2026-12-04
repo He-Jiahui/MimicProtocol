@@ -60,5 +60,19 @@ export const K = {
   nextDeployment: 'NEXT DEPLOYMENT',
   liftOpen: 'Lift open · north wall',
   liftShut: 'Lift locked · finish the checklist',
+  // TODO(codex): translate. TE4 clip inspector.
+  shakePeak: 'Shake peak (px)', particleLife: 'Particle life (frames)', trailSpeed: 'Travel speed',
+  wobbleAmp: 'Wobble amplitude', wobbleHz: 'Wobble frequency (Hz)', dustDrift: 'Dust drift',
+  trailAxis: 'Trail axis', bodyShape: 'Release shape', scoreDefault: 'Use score default',
+  glintContactLife: 'Locked: the contact glint lasts one frame.', makeConstant: 'Make constant',
+  emissionSpan: 'Birth span: {birth}f · Last particle fade: {fade}f',
+  cutoffAdvice: 'Dissipation advice', cutoffGain: '{channel} at {frame}f cuts off at gain {gain}',
+  // TODO(codex): translate. TE8 timeline preview controls.
+  previewMode: 'Preview mode', previewAuthored: 'Authored', previewLive: 'Live', previewWarned: 'Warned',
+  previewLoop: 'Loop', previewOnce: 'No loop', previewAll: 'Loop all', previewPhase: 'Loop phase',
+  previewSpeed: 'Playback speed', liveWindup: 'live: {live}f of {wind}f',
+  // TODO(codex): translate. TE5 particle emission timing.
+  birthFrames: 'Birth frames (comma-separated)', birthEnd: 'Last birth: {last}f · Last particle ends: {end}f',
+  birthHint: '1–{count} entries from 0 to {last}f. Repeat a frame for a burst; leave blank for even spacing.',
 };
 export const PENDING_KEYS = Object.values(K);
