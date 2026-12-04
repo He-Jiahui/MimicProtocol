@@ -1978,3 +1978,9 @@ html:not(.touchUI) #hud:has(#itemRow:not(:empty)) #scanMarkHint { bottom:calc(14
 .vfxTimeline [data-lane-controls] summary {cursor:pointer;color:#a7dfd2;padding:2px 0}
 .vfxTimeline [data-lock] {color:#ffc77c}
 .vfxTimeline [data-score],.vfxTimeline fieldset select {max-width:100%}
+
+.tlBar.tlEmitter {background:linear-gradient(to right,#467975 var(--birth-span),#294846 var(--birth-span))}
+.vfxTimeline [data-typed-fields] input {width:6em}
+.vfxTimeline [data-typed-fields] label {gap:.5em;flex-wrap:wrap}
+.vfxTimeline [data-emission-span],.vfxTimeline [data-cutoffs] {color:#b4d4ce}
+.vfxTimeline [data-cutoffs] ul {margin:.25em 0;padding-inline-start:1.4em}

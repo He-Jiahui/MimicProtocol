@@ -21,3 +21,9 @@ X-TIMELINE-EDITOR-1, revision `7802ab8151df85da1b0e632d59f2fb75b0f14a8a`. Machin
 ## Generation and disappearance have two owners
 
 **Trace (E1).** A particle is born inside a `trail` or `dust` clip and ends at its `life`. A sentry, pool or summoned body is created and removed by the simulation; a score only draws an accent on that event ([Switchyard receipts](switchyard-receipts.md)). A cast cannot be stopped on its own; it plays out. All casts vanish together when play stops or the view is covered, and a warning vanishes when its timer returns 0. **Decision.** Ask which owner is wrong before editing a clip. A score that "does not disappear" may be a simulation object that still exists.
+
+## A lifetime field can disagree with the picture (TE4)
+
+On the TE4 branch from `1e08deca`, use two controls. On Barrage, shorten trail life from 8 to 6 in the 24-frame clip. Births then span 18 frames instead of 16; the right-hand shade contracts by exactly two frames and the clip still ends at the same time. Check the lane and stored `life` before playing. This is an emitter edit, not a change to the score clock.
+
+Now import `brute.wall` with `life: 7` on its contact glint. That input passes the existing reader, yet a glint only draws during its one-frame clip; its renderer does not use the imported number. An early inspector showed a locked 7 next to a one-frame explanation. The control now shows the effective 1, leaves the imported value untouched, and stays absent when the optional field is missing. Reproduce with `node --test test/timeline-edit.test.js` (the permissive hostile glint case). **Rule:** for a locked readout, check what the consumer uses as well as what the importer accepts. E2 for the machine checks; whether an author understands the two shades without explanation still needs a person.

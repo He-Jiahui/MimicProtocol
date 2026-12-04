@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {scores} from '../src/vfx/library.js';
+import {scores, readEdit} from '../src/vfx/library.js';
 import {startOf, validate} from '../src/vfx/score.js';
-import {family, moveClip, trimClip, stretchClip, setKey, addKey, removeKey, makeConstant,
+import {dissipationCutoffs} from '../src/ui/timeline-inspector.js';
+import {createTimelineDraft} from '../src/ui/timeline-drafts.js';
+import {inspectorFields, family, moveClip, trimClip, stretchClip, setKey, addKey, removeKey, makeConstant,
   setField, addClip, copyClip, copyClipFrom, removeClip, repeatClip, setEdge} from '../src/vfx/score-edit.js';
 
 const b = scores.barrage, w = scores['walker.slash'];
@@ -253,4 +255,94 @@ test('copy and repeat cannot propagate future format fields from a permissive im
     refuses(/cannot copy/, copyClip, imported, last);
     refuses(/cannot copy/, repeatClip, imported, last, 1, 4, 1);
   }
+});
+
+test('typed fields follow the channel, release phase and presence of glint life', () => {
+  const expected = {trail:['life','moveRate','axis'], dust:['life','noise.amp','noise.hz','drift'], shake:['peak']};
+  for (const s of Object.values(scores)) for (const [i,c] of s.tracks.entries()) {
+    const fields = inspectorFields(s, i);
+    if (c.channel === 'glint' && c.life !== undefined) {
+      assert.deepEqual(fields.map(f => [f.name,f.min,f.max,f.value]), [['life',1,1,1]]);
+      assert.ok(fields[0].lockedReason);
+    } else {
+      assert.deepEqual(fields.map(f => f.name), c.channel === 'body' && c.phase === D ? ['shape'] : expected[c.channel] ?? []);
+      assert.ok(fields.every(f => !f.lockedReason));
+    }
+  }
+  // Voice has no shipped clip; a recorded line gets no extra control.
+  assert.deepEqual(inspectorFields({tracks:[{channel:'voice'}]}, 0), []);
+});
+
+test('a permissive hostile glint import shows the effective one-frame lifetime without rewriting it', () => {
+  const base = scores['brute.wall'], i = index(base,'glint',I), imported = structuredClone(base);
+  imported.tracks[i].life = 7;
+  readEdit(base,imported);
+  const [life] = inspectorFields(imported,i);
+  assert.deepEqual([life.value,life.min,life.max], [1,1,1]); assert.ok(life.lockedReason);
+  assert.equal(imported.tracks[i].life,7);
+});
+
+test('every offered numeric endpoint and optional choice validates on shipped clips', () => {
+  const seen = new Set();
+  for (const s of Object.values(scores)) for (const [i,c] of s.tracks.entries()) {
+    for (const f of inspectorFields(s,i)) {
+      if (f.lockedReason) continue;
+      seen.add(f.name);
+      for (const value of f.options ? [undefined,...f.options] : [f.min,f.max]) {
+        const result = f.name === 'peak' ? setKey(s,i,0,0,value) : setField(s,i,f.name,value);
+        assert.ok(result.score, `${s.id}/${c.channel}/${f.name}=${value}: ${result.error}`);
+        const changed = validate(result.score).tracks[i];
+        const actual = f.name === 'peak' ? changed.keys[0][1] : f.name.split('.').reduce((o,k) => o[k],changed);
+        assert.equal(actual, value);
+        if (value === undefined) assert.equal(Object.hasOwn(changed,f.name), false);
+        if (f.name === 'moveRate') assert.equal(changed.scaleRate, 2 * value);
+      }
+    }
+  }
+  assert.deepEqual([...seen].sort(), ['axis','drift','life','moveRate','noise.amp','noise.hz','peak','shape']);
+});
+
+test('shake peak spans a positive value to 6 on A and 7 on B without changing recovery', () => {
+  for (const [s,cap] of [[b,6],[w,7]]) {
+    const i = index(s,'shake'), c = s.tracks[i], [peak] = inspectorFields(s,i);
+    assert.ok(peak.min > 0 && peak.min < cap); assert.equal(peak.max,cap);
+    assert.deepEqual(ok(setKey,s,i,0,0,cap).tracks[i], {...c,keys:[[0,cap],...c.keys.slice(1)]});
+    for (const v of [0,cap + .01]) refuses(/recovery shake/, setKey,s,i,0,0,v);
+  }
+});
+
+test('life bounds follow the current coupled emitters, but not a later independent emitter', () => {
+  const trail = index(b,'trail'), dust = index(b,'dust');
+  const updated = ok(setField,b,trail,'life',3);
+  assert.equal(inspectorFields(updated,dust)[0].min,4);
+  const shorter = ok(setField,updated,dust,'life',6);
+  assert.equal(inspectorFields(shorter,trail)[0].max,5);
+  const extra = ok(addClip,shorter,'trail',D,0), i = extra.tracks.length-1;
+  assert.deepEqual(inspectorFields(extra,i).slice(0,1).map(f => [f.min,f.max]), [[1,2]]);
+  const hz = inspectorFields(b,dust).find(f => f.name === 'noise.hz');
+  assert.ok(hz.min > 0 && hz.max < 5);
+});
+
+test('making a multi-key curve constant takes one undo and one redo', () => {
+  let stored = null;
+  const draft = createTimelineDraft(b, {getItem:()=>stored, setItem:(_,s)=>{stored=s;}});
+  draft.load();
+  const original = draft.score.tracks[tone].keys;
+  assert.ok(new Set(original.map(k=>k[1])).size > 1);
+  draft.store(ok(makeConstant,draft.score,tone));
+  const flat = original.map(([f]) => [f,original[0][1]]);
+  assert.deepEqual(JSON.parse(stored).tracks[tone].keys,flat);
+  draft.undo(); assert.deepEqual(JSON.parse(stored),b); assert.equal(draft.canUndo,false);
+  draft.redo(); assert.deepEqual(draft.score.tracks[tone].keys,flat);
+});
+
+test('cut-off advice uses the last release clip in time, strictly above 0.05', () => {
+  assert.deepEqual(dissipationCutoffs(scores.fuseTack), [{channel:'orbit',frame:24,gain:.06}]);
+  const s = structuredClone(b), packets = s.tracks.filter(c=>c.channel==='body' && c.phase===D);
+  for (const c of s.tracks) if (c.phase !== D) c.keys.at(-1)[1] = .9;
+  packets[0].keys.at(-1)[1] = .8; packets.at(-1).keys.at(-1)[1] = .05;
+  s.tracks.reverse(); assert.deepEqual(dissipationCutoffs(s), []);
+  packets.at(-1).keys.at(-1)[1] = .051;
+  const end = startOf(s,packets.at(-1)) + packets.at(-1).length;
+  assert.deepEqual(dissipationCutoffs(s), [{channel:'body',frame:end,gain:.051}]);
 });

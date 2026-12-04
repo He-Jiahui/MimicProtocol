@@ -106,6 +106,36 @@ export function makeConstant(score, i) {
   });
 }
 
+// These are the controls an author is offered, not new import constraints.
+const shapes = 'shear airstrike ruptureFront cinder rupture rimeNova siphon drag wardBreak chain infection sparkNova downburst laser bolt thrust wake salvo fan frostBolt gate crown storm pool seal orb inkStamp sentryFoot sentryFan'.split(' ');
+const numeric = (name, value, min, max, step = 'any') => ({name, value, min, max, step});
+const choice = (name, clip, options) => ({name, value:clip[name], options});
+
+export function inspectorFields(score, i) {
+  const clip = track(score, i);
+  switch (clip.channel) {
+    case 'shake': return [numeric('peak', clip.keys[0][1], .001, score.template === 'A' ? 6 : 7)];
+    case 'glint': return clip.life === undefined ? [] :
+      [{...numeric('life', clip.length, 1, 1, 1), lockedReason:'glintContactLife'}];
+    case 'body': return clip.phase === 'Dissipation' ? [choice('shape', clip, shapes)] : [];
+    case 'trail': case 'dust': {
+      let min = 1, max = clip.length;
+      // The hierarchy couples only the first release emitter of each kind.
+      if (score.template === 'A') {
+        const first = channel => score.tracks.find(t => t.channel === channel && t.phase === 'Dissipation');
+        if (clip === first('trail')) { min = 2; max = Math.min(max, first('dust').life - 1); }
+        if (clip === first('dust')) min = first('trail').life + 1;
+      }
+      const life = numeric('life', clip.life, min, max, 1);
+      return clip.channel === 'trail'
+        ? [life, numeric('moveRate', clip.moveRate, .001, 2), choice('axis', clip, ['bearing'])]
+        : [life, numeric('noise.amp', clip.noise.amp, .001, 1), numeric('noise.hz', clip.noise.hz, .001, 4.999),
+          choice('drift', clip, ['rise','fall','wake','inward','ground'])];
+    }
+    default: return [];
+  }
+}
+
 // Only scalar authoring fields belong here; timing, keys and markers have their
 // own commands. Never take a caller-supplied object path into the draft.
 export function setField(score, i, field, value) {
@@ -126,7 +156,15 @@ export function setField(score, i, field, value) {
         need(['dust', 'trail'].includes(t.channel), 'life is editable on emitters');
         t.life = value;
         break;
-      case 'drift': case 'axis': case 'shape': case 'easing':
+      case 'drift': case 'axis': case 'shape':
+        // No override means the renderer uses its normal score behaviour.
+        if (value === undefined) {
+          const owner = {axis:'trail', drift:'dust', shape:'body'}[field];
+          need(t.channel === owner && (field !== 'shape' || t.phase === 'Dissipation'), `cannot clear ${field} on this clip`);
+          delete t[field]; break;
+        }
+        // fall through
+      case 'easing':
         need(typeof value === 'string', `${field} requires a name`);
         t[field] = value;
         break;

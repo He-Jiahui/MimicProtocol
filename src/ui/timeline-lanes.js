@@ -101,6 +101,7 @@ export function createTimelineLanes(el, {select, commit, report, pause, isBlocke
     const y = v => 100 * (hi - v) / (hi - lo);
     bar.style.left = percent(startOf(score,c),score.end);
     bar.style.width = percent(c.length,score.end);
+    if (c.channel === 'trail' || c.channel === 'dust') bar.style.setProperty('--birth-span',percent(c.length-c.life,c.length));
     line.setAttribute('points',Array.from({length:31},(_,j) => `${100*j/30},${y(curve(c,c.length*j/30))}`).join(' '));
     if (row.locked) return;
     while (dots.children.length > c.keys.length) dots.lastChild.remove();
@@ -115,6 +116,7 @@ export function createTimelineLanes(el, {select, commit, report, pause, isBlocke
     const graph = svg('svg'), line = svg('polyline'), dots = make('span','tlDots');
     const locked = lockReason(c);
     row.dataset.row = i; button.dataset.i = i; button.textContent = c.channel; button.onclick = () => select(i);
+    if (c.channel === 'trail' || c.channel === 'dust') bar.classList.add('tlEmitter');
     graph.setAttribute('viewBox','0 0 100 100'); graph.setAttribute('preserveAspectRatio','none'); graph.append(line);
     bar.dataset.part = 'move'; bar.append(graph,dots); lane.append(bar); row.append(button,lane);
     if (locked) {

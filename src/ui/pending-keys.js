@@ -60,5 +60,12 @@ export const K = {
   nextDeployment: 'NEXT DEPLOYMENT',
   liftOpen: 'Lift open · north wall',
   liftShut: 'Lift locked · finish the checklist',
+  // TODO(codex): translate. TE4 clip inspector.
+  shakePeak: 'Shake peak (px)', particleLife: 'Particle life (frames)', trailSpeed: 'Travel speed',
+  wobbleAmp: 'Wobble amplitude', wobbleHz: 'Wobble frequency (Hz)', dustDrift: 'Dust drift',
+  trailAxis: 'Trail axis', bodyShape: 'Release shape', scoreDefault: 'Use score default',
+  glintContactLife: 'Locked: the contact glint lasts one frame.', makeConstant: 'Make constant',
+  emissionSpan: 'Birth span: {birth}f · Last particle fade: {fade}f',
+  cutoffAdvice: 'Dissipation advice', cutoffGain: '{channel} at {frame}f cuts off at gain {gain}',
 };
 export const PENDING_KEYS = Object.values(K);

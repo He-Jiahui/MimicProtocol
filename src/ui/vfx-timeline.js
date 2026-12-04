@@ -2,6 +2,8 @@ import { scores } from '../vfx/library.js';
 import { sample, startOf } from '../vfx/score.js';
 import { moveClip, setField, trimClip } from '../vfx/score-edit.js';
 import { createTimelineLanes, lockReason } from './timeline-lanes.js';
+import { createTimelineInspector } from './timeline-inspector.js';
+import { K } from './pending-keys.js';
 import { Transport } from '../vfx/transport.js';
 import { createTimelineDraft } from './timeline-drafts.js';
 import { ScoreAudio } from './score-audio.js';
@@ -18,8 +20,8 @@ export function openTimeline(renderer, scene, raid, audio) {
     <div class="tlHistory"><button data-undo>${t('Undo')}</button><button data-redo>${t('Redo')}</button></div>
     <details data-import><summary>${t('Import JSON')}</summary><label>${t('Paste JSON')}<textarea data-paste rows="3"></textarea></label>
     <button data-import-paste>${t('Import JSON')}</button><label>${t('Import file')} <input data-file type="file" accept=".json,application/json"></label></details>
-    <fieldset data-inspector><legend data-clip></legend><p data-lock></p><fieldset data-lane-controls></fieldset><div class="tlTiming"><label>${t('Offset (frames)')} <input data-offset type="number" min="0" step="1"></label><label>${t('Length (frames)')} <input data-length type="number" min="1" step="1"></label></div><label>${t('Keyframes')} (JSON) <input data-keys></label><label>${t('Easing')} <select data-ease></select></label>
-    <button data-apply>${t('Apply curve')}</button><button data-reset>${t('Reset score')}</button><button data-export>${t('Export JSON')}</button></fieldset>`;
+    <fieldset data-inspector><legend data-clip></legend><p data-lock></p><div data-typed-fields></div><p data-emission-span></p><fieldset data-lane-controls></fieldset><div class="tlTiming"><label>${t('Offset (frames)')} <input data-offset type="number" min="0" step="1"></label><label>${t('Length (frames)')} <input data-length type="number" min="1" step="1"></label></div><label>${t('Keyframes')} (JSON) <input data-keys></label><label>${t('Easing')} <select data-ease></select></label>
+    <button data-make-constant></button><button data-apply>${t('Apply curve')}</button><button data-reset>${t('Reset score')}</button><button data-export>${t('Export JSON')}</button><section data-cutoffs hidden><h3>${t(K.cutoffAdvice)}</h3><ul></ul></section></fieldset>`;
   document.body.append(panel);
   const el=name=>panel.querySelector(`[data-${name}]`), seek=el('seek'), list=el('score');
   for(const s of Object.values(scores)) list.add(new Option(`${s.template} · ${s.actor} / ${t(s.name)}`,s.id));
@@ -34,6 +36,7 @@ export function openTimeline(renderer, scene, raid, audio) {
   function pause() { playing=false; voice.update(audio,null); el('play').textContent=t('Play'); }
   function go(n) { pause(); frame=Math.max(0,Math.min(score.end,n)); dirty=true; }
   const lanes=createTimelineLanes(el,{select:inspect, commit, report:show, pause, isBlocked:()=>!!draft.refusal});
+  const inspector=createTimelineInspector(el,commit);
   function inspect(i,key=null) {
     selected=i; const tr=score.tracks[i], reason=lockReason(tr);
     el('clip').textContent=`${tr.channel} · ${tr.trigger} + ${tr.offset}f`;
@@ -41,7 +44,7 @@ export function openTimeline(renderer, scene, raid, audio) {
     el('offset').value=tr.offset; el('length').value=tr.length;
     el('keys').value=JSON.stringify(tr.keys); el('ease').value=tr.easing;
     for(const name of ['offset','length','keys','ease','apply']) el(name).disabled=!!draft.refusal || !!reason;
-    lanes.inspect(i,key);
+    lanes.inspect(i,key); inspector.inspect(score,i,!!reason,!!draft.refusal);
   }
   function show(message) {
     el('status').textContent=message;
@@ -51,7 +54,7 @@ export function openTimeline(renderer, scene, raid, audio) {
   }
   function refresh(i, at, key=null) {
     score=draft.score; seek.max=score.end;
-    lanes.render(score); inspect(Math.min(i,score.tracks.length-1),key); go(at);
+    lanes.render(score); inspector.showCutoffs(score); inspect(Math.min(i,score.tracks.length-1),key); go(at);
   }
   function load(id) {
     ++revision;
