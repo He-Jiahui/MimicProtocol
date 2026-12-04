@@ -928,14 +928,15 @@ export class Raid {
       if (crit) d *= CRIT_MUL;
     }
     const source = o.playerSource || o.source || type;
-    const dealt = this.damageEnemy(e, d, { ...o, crit, dot, aimed, origin:carrier.origin, playerSource:source });
+    const dealt = this.damageEnemy(e, d, { ...o, type, crit, dot, aimed, origin:carrier.origin, playerSource:source });
     if (legal && dealt > 0 && carrier.origin) this.runeEvent('skillDamage',{
       ...carrier, legal, slot:carrier.origin.slot, source:o.runeSource || source, target:e,
       amount:Math.min(dealt,hpBefore), point:{x:e.x,z:e.z,fy:this.bodyY(e)}, angle:Math.atan2(e.z-p.z,e.x-p.x),
     });
     // Hollow Heart (doc 23): a deliberate weapon kill may burst the body. Its own kills never do.
     if (e.dead && weapon && procs && this.latent.has('hollow_heart') && this.rCombat.chance(LATENTS.hollow_heart.chance)) this.hollowBurst(e);
-    if (dealt > 0 && !dot && !o.accessory) this.emit({ t: 'hitmark', kill: e.dead, crit });
+    if (dealt > 0 && !dot && !o.accessory) this.emit({ t: 'hitmark', kill: e.dead, crit, id: e.id, type,
+      m2: !!o.m2, proc: !!o.noProc, source: o.source, finisher: !!o.finisher });
     return dealt;
   }
 
@@ -1042,22 +1043,21 @@ export class Raid {
     e.hp -= amount;
     if (!o.accessory) e.hitFlash = 0.12;
     if (amount > 0) this.emit({ t: 'dmg', x: e.x, z: e.z, h: ENEMIES[e.kind].boss ? 4.5 : e.ay !== undefined ? e.ay - this.world.floorAt(e.x, e.z) + 1.2 * (e.scale || 1) : 2 * (e.scale || 1), amount, crit: !!o.crit, dot: !!o.dot, guard: guard > 0, ...(o.origin?.kind==='item' && {itemPair:o.origin.pair,targetId:e.id}) });
-    if (!o.dot && e.speed > 0) {
-      // Impact: light bodies are shoved back and lose their wind-up; heavy ones barely move.
-      const pl = this.player, mass = enemyMass(e);
-      // A bumper resolves its own travel direction, wall slide and Shelter boundary.
-      if ((!o.accessory || accessories.movable(e)) && !o.ram && !o.carBlast && e.packSlot === undefined) {
-        const kx = e.x - (o.fx ?? pl.x), kz = e.z - (o.fz ?? pl.z), kl = Math.hypot(kx, kz) || 1;
-        // o.knock: a shove the attack itself adds (the Seamwright's thrust), on the same path.
-        const impact = Math.min(9, 2 + (amount / e.maxHp) * 16) * (o.impactMul ?? 1);
-        const push = (impact + (o.knock || 0)) / mass * (o.crit ? 1.4 : 1);
-        e.kx = (e.kx || 0) + kx / kl * push; e.kz = (e.kz || 0) + kz / kl * push;
-      }
-      if (mass <= 1 && e.state === 'hunt' && !e.leap && impact > e.maxHp * 0.18) { e.stunT = 0.22; if (e.windupT > 0 && e.kind !== 'hollow') { e.windupT = 0; e.atkCd = Math.max(e.atkCd, 0.6); this.cancelTele(e); } }
-    }
     if (!o.dot) {
+      const mass = enemyMass(e), kx = e.x - (o.fx ?? this.player.x), kz = e.z - (o.fz ?? this.player.z);
+      const kl = Math.hypot(kx, kz) || 1, dx = kx / kl, dz = kz / kl;
+      if (e.speed > 0) {
+        // A bumper resolves its own travel direction, wall slide and Shelter boundary.
+        if ((!o.accessory || accessories.movable(e)) && !o.ram && !o.carBlast && e.packSlot === undefined) {
+          const impulse = Math.min(9, 2 + (amount / e.maxHp) * 16) * (o.impactMul ?? 1);
+          const push = (impulse + (o.knock || 0)) / mass * (o.crit ? 1.4 : 1);
+          e.kx = (e.kx || 0) + dx * push; e.kz = (e.kz || 0) + dz * push;
+        }
+        if (mass <= 1 && e.state === 'hunt' && !e.leap && impact > e.maxHp * 0.18) { e.stunT = 0.22; if (e.windupT > 0 && e.kind !== 'hollow') { e.windupT = 0; e.atkCd = Math.max(e.atkCd, 0.6); this.cancelTele(e); } }
+      }
       // The pair owns its bounded impact cue; do not add a weapon impact per victim.
-      if (!o.accessory) this.emit({ t: 'hit', x: e.x, z: e.z, col: [1, 0.3, 0.6], big: !!o.crit });
+      if (!o.accessory) this.emit({ t: 'hit', x: e.x, z: e.z, col: [1, 0.3, 0.6], big: !!o.crit,
+        id: e.id, dx, dz, frac: impact / e.maxHp, heavy: mass > 1, type: o.type, m2: !!o.m2, proc: !!o.noProc });
       // Phasing: blink after three hits and leave a decoy.
       if (e.elite && e.elite.includes('phasing') && ++e.phaseHits >= 3 && e.hp > 0) this.phaseBlink(e);
     }

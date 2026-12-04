@@ -100,7 +100,33 @@ test('sim: same seed and scripted inputs give the same state hash (13-A-01, 13-A
     for (let i = 0; i < 60 * 90; i++) { stepRaid(raid, DT, bot(raid, DT)); raid.events.length = 0; if (i % 600 === 599) out.push(hash(raid)); }
     return out;
   };
-  assert.deepEqual(play(), play());
+  const actual = play();
+  assert.deepEqual(actual, play());
+  // Nine ten-second checkpoints from e86d7a93, before contact metadata existed.
+  assert.deepEqual(actual, [2041161330, 1998266951, 2902556651, 2216543445, 2540151355,
+    2322153285, 2715655301, 2773781470, 1725830893]);
+});
+
+test('C1 describes guarded contact before the HP floor and leaves damage numbers unkeyed', () => {
+  const r = sandbox(), e = r.spawnEnemy('brute', r.player.x + 3, r.player.z, { state: 'hunt' });
+  e.face = 0; e.hp = e.maxHp = 1000; e.hpFloor = 999;
+  r.playerHit(e, 20, 'skill', { source: 'test', fx: e.x + 3, fz: e.z + 4, m2: true, noProc: true });
+  const hit = r.events.find(v => v.t === 'hit'), mark = r.events.find(v => v.t === 'hitmark');
+  assert.equal(hit.id, e.id); near(hit.dx, -.6); near(hit.dz, -.8); near(hit.frac, .006);
+  assert.equal(hit.heavy, true); assert.equal(hit.type, 'skill'); assert.equal(hit.m2, true); assert.equal(hit.proc, true);
+  assert.deepEqual(mark, { t: 'hitmark', kill: false, crit: false, id: e.id, type: 'skill', m2: true, proc: true, source: 'test', finisher: false });
+  const dmg = r.events.find(v => v.t === 'dmg'); assert.equal(dmg.amount, 1); assert.equal('id' in dmg, false);
+  r.events.length = 0; e.hpFloor = 0; r.playerHit(e, 2, 'dot');
+  assert.ok(r.events.some(v => v.t === 'dmg' && v.dot)); assert.ok(!r.events.some(v => v.t === 'hit' || v.t === 'hitmark'));
+});
+
+test('only the third Three-Strike contact marks a finisher', () => {
+  const r = sandbox({ classId: 'blade' }), p = r.player, e = bag(r, 1); p.face = 0;
+  for (const finisher of [false, false, true]) {
+    r.events.length = 0; castSkill(r, 'm1', { ...idle, aimX: e.x, aimZ: e.z });
+    const mark = r.events.find(v => v.t === 'hitmark' && v.id === e.id);
+    assert.equal(mark?.source, 'Three-Strike Combo'); assert.equal(mark.finisher, finisher);
+  }
 });
 
 test('clock: curfew at 02:00 after 30 minutes of raid clock (17-A-02)', () => {

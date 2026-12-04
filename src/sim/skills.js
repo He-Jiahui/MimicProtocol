@@ -218,7 +218,7 @@ function threeStrike(raid, p, _input, params) {
     if (!inSwing(e, d)) return;
     // Judge the body before the cut can reveal it: a disguise pays no momentum and drops no fragment.
     const valid = raid.isTarget(e), fresh = e.st.exposedT <= 0;
-    raid.playerHit(e, dmg, 'melee', { source: 'Three-Strike Combo', direct:true, aimed: e === aimed });
+    raid.playerHit(e, dmg, 'melee', { source: 'Three-Strike Combo', direct:true, aimed: e === aimed, finisher: step === 2 });
     if (valid) struck++;
     if (valid && built++ < params.builderTargets) raid.addMomentum(params.gain);
     // The third strike applies Exposed for 6 s; a fresh opening knocks a plate fragment beyond the body.
