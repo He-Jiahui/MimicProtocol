@@ -15,9 +15,11 @@ export function applyUiScale(root, v) {
   root?.style?.setProperty('--ui-scale', String(s));
   return s;
 }
-// The scale in force, read back from the root; positions written into a zoomed layer from
-// viewport coordinates are divided by it.
+// Pointer coordinates use the rendered layer scale, including the short-touch ceiling.
 export function uiScale(doc = globalThis.document) {
+  const layer = doc?.getElementById?.('hud');
+  const zoom = layer && Number(doc.defaultView?.getComputedStyle(layer).zoom);
+  if (zoom > 0) return zoom;
   const v = doc?.documentElement?.style?.getPropertyValue?.('--ui-scale');
   return v ? clampUiScale(v) : 1;
 }
