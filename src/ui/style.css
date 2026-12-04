@@ -1066,7 +1066,7 @@ html:not(.touchUI) .mission :is(#questPanel, #links, #routeChip) { position: sta
 .vfxTimeline {position:fixed;z-index:60;inset:12px 12px 12px auto;width:min(37vw,440px);display:flex;flex-direction:column;gap:6px;padding:14px;background:#101921f5;color:#dbe8ef;border:1px solid #48616d;border-radius:8px;font:13px system-ui;overflow:auto}
 .vfxTimeline h1,.vfxTimeline h2,.vfxTimeline p {margin:0}.vfxTimeline header small,.vfxTimeline [data-phase]{color:#8de5d4;letter-spacing:.09em}.vfxTimeline h1{font-size:21px}.vfxTimeline h2{font:600 12px system-ui;color:#ffc77c;margin:8px 0 3px}.vfxTimeline button,.vfxTimeline select,.vfxTimeline input{font:inherit;color:inherit;background:#1d2c37;border:1px solid #47616d;padding:3px 6px}.vfxTimeline [data-tracks]{overflow:auto;flex:1;min-height:90px}.vfxTimeline [data-tracks] button{width:100%;display:grid;grid-template-columns:38% 1fr;text-align:left;align-items:center;border:0;background:transparent}.vfxTimeline [aria-pressed=true]{outline:1px solid #ffce8c;outline-offset:-1px}.tlLane{height:15px;background:#20313c;position:relative}.tlLane:after{content:'';position:absolute;left:var(--head);height:100%;border-left:1px solid white}.tlLane svg{position:absolute;height:100%;background:#305451}.tlLane polyline{fill:none;stroke:#99efd1;stroke-width:1.5;vector-effect:non-scaling-stroke}.tlTransport{display:flex;gap:6px;align-items:center}.tlTransport output{margin-left:auto;font-variant-numeric:tabular-nums}.vfxTimeline fieldset{margin:0;min-width:0}.vfxTimeline fieldset label{display:flex;align-items:center;justify-content:space-between;margin:3px}.vfxTimeline [data-keys]{width:65%}.vfxTimeline [data-seek]{accent-color:#86e4d1;width:100%}
 @media (max-aspect-ratio:1/1){.vfxTimeline{inset:auto 4px 4px;width:auto;height:46vh;padding:7px}.vfxTimeline header small{display:none}.vfxTimeline h1{font-size:16px}body:has(.vfxTimeline) canvas#gpu{height:54vh}}
-.vfxTimeline,.vfxTimeline *{box-sizing:border-box}.vfxTimeline fieldset button{margin:2px}.tlTiming{display:flex;flex-wrap:wrap;gap:6px}.tlTiming input{width:4em;margin-left:4px}.vfxTimeline [data-status]:empty{display:none}
+.vfxTimeline,.vfxTimeline *{box-sizing:border-box}.vfxTimeline fieldset button{margin:2px}.tlTiming{display:flex;flex-wrap:wrap;gap:6px}.tlTiming input{width:4em;margin-left:4px}
 .vfxEntry { color: #9eece0; align-self: center; padding: 6px 10px; }
 
 #rangeSetup { width: min(48rem, 96vw); max-width: 96vw; padding: 0; max-height: 90dvh; overflow: auto; color: var(--text); background: #0b151c; border: 1px solid var(--edge-hi); border-top: 3px solid var(--acc); }
@@ -1943,3 +1943,9 @@ html:not(.touchUI) #hud:has(#itemRow:not(:empty)) #scanMarkHint { bottom:calc(14
   .wardSignal { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 .6rem; }
   .wardSignal .wardRail { display: none; }
 }
+.vfxTimeline [data-import] summary {cursor:pointer}
+.vfxTimeline [data-import] label,.vfxTimeline [data-paste] {display:block;width:100%;margin:4px 0}
+.vfxTimeline [data-file] {max-width:100%}
+/* Keep lane targets still when a field loses focus and publishes its status. */
+.vfxTimeline [data-status] {height:2lh;overflow:auto;overflow-wrap:anywhere}
+.vfxTimeline button:disabled {opacity:.55}
