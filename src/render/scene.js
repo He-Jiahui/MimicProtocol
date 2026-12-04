@@ -172,6 +172,15 @@ function drawSeamDouble(sc, d, cc, t) {
   sc.ring(d.x, d.z, 0.7, cc, 0.9 * on, 0.85);
 }
 
+const HIT_REFRESH = .12, HIT_LIFE = .18;
+
+// Preserve the authored differences between the dummy, the braced bodies and the horde.
+function bodyPitch(kind, flash) {
+  if (kind === 'dummy') return Math.min(.25, flash * .3);
+  const pitch = Math.min(.3, flash * .25);
+  return kind === 'brute' || kind === 'titan' || kind === 'lobber' ? pitch * .5 : pitch;
+}
+
 export class Scene {
   constructor(renderer) {
     this.r = renderer;
@@ -198,6 +207,7 @@ export class Scene {
     const F = () => new Float32Array(MAX_PARTICLES);
     this.pool = { n: 0, x: F(), y: F(), z: F(), vx: F(), vy: F(), vz: F(), life: F(), max: F(), size: F(), r: F(), g: F(), b: F(), grav: F(), fl: F() };
     this.flashes = []; this.rings = []; this.beams = []; this.ghosts = [];
+    this.hits = new Map(); this.pendingHits = []; this.bodyMix = 0; this.bodyRoll = 0;
     this.railContact = new RailContact();
     this.fieldFx = new FieldEffects();
     this.coverage = []; this.coverageOrder = []; this.coverageCopy = new Float32Array(0);
@@ -228,6 +238,11 @@ export class Scene {
     d[o + 4] = sx; d[o + 5] = sy; d[o + 6] = sz; d[o + 7] = emis;
     d[o + 8] = qx; d[o + 9] = qy; d[o + 10] = qz; d[o + 11] = qw;
     d[o + 12] = col[0]; d[o + 13] = col[1]; d[o + 14] = col[2]; d[o + 15] = 1;
+    if (this.bodyMix) {
+      d[o + 12] = lerp(col[0], .92, this.bodyMix);
+      d[o + 13] = lerp(col[1], .90, this.bodyMix);
+      d[o + 14] = lerp(col[2], .86, this.bodyMix);
+    }
     d[o + 16] = p0; d[o + 17] = p1; d[o + 18] = p2; d[o + 19] = p3;
   }
   // Axis-aligned or yawed world-space primitive.
@@ -264,6 +279,7 @@ export class Scene {
       const c = Math.cos(pitch), s = Math.sin(pitch);
       for (let k = 0; k < 3; k++) { const f = F[k], u = U[k]; F[k] = f * c - u * s; U[k] = u * c + f * s; }
     }
+    roll += this.bodyRoll;
     if (roll) {
       const c = Math.cos(roll), s = Math.sin(roll);
       for (let k = 0; k < 3; k++) { const a = S[k], u = U[k]; S[k] = a * c + u * s; U[k] = u * c - a * s; }
@@ -522,6 +538,7 @@ export class Scene {
   shock(x, z, radius, col, life = 0.4, k = 2) { if (this.rings.length < 80) this.rings.push({ x, z, y: this.gy(x, z), radius, col, life, max: life, k }); }
   // The floor height at a point of the world being drawn (0 on flat ground).
   clearDistrictEffects() {
+    this.hits.clear(); this.pendingHits.length = 0;
     this.railContact.clear();
     this.bindingCues = [];
     this.pool.n = 0; this.openAt.clear(); this.fieldFx.clear();
@@ -543,6 +560,22 @@ export class Scene {
   }
   beam(x0, y0, z0, x1, y1, z1, col, life = 0.12, width = 0.12, k = 4, kind = FX.tracer, cast) { if (this.beams.length < 160) this.beams.push({ x0, y0, z0, x1, y1, z1, col, life, max: life, width, k, kind, cast }); }
 
+  advanceHits(dt) {
+    for (const [id, hit] of this.hits) {
+      hit.t += dt;
+      if (hit.t >= HIT_LIFE - 1e-9) this.hits.delete(id);
+    }
+    // Events arrive after the simulation step, before this frame is drawn. The
+    // elapsed interval belongs to previously visible hits, not the new contact.
+    for (const e of this.pendingHits) {
+      const peak = !e.proc && e.type !== 'summon' && (e.type === 'skill' || e.m2 || e.big) ? .70 : .55;
+      const old = this.hits.get(e.id);
+      const level = old && old.t <= HIT_REFRESH + 1e-9 ? Math.min(old.level, peak) : peak;
+      this.hits.set(e.id, { t: 0, level, dx: e.dx, dz: e.dz, heavy: e.heavy });
+    }
+    this.pendingHits.length = 0;
+  }
+
   handleEvents(events, scored = null) {
     let kills = 0;
     for (const e of events) {
@@ -556,6 +589,7 @@ export class Scene {
         case 'tracer': this.fx.tracer(e); break;
         case 'hit': {
           // What was struck decides the impact (impacts.js); a crit still lands hard.
+          if (e.id != null && e.type !== 'dot') this.pendingHits.push(e);
           this.fx.hit(e);
           if (e.big) { this.shock(e.x, e.z, 1.4, [1, 0.9, 0.6], 0.18, 3); this.kick(0.12); }
           break;
@@ -1338,12 +1372,51 @@ export class Scene {
   }
 
   // ---- Mimics ----
-  drawEnemy(e, t, fall = 0, side = 1) {
+  drawEnemy(e, t, fall = 0, side = 1, ghost = false) {
     const hf = e.hitFlash > 0 ? e.hitFlash * 5 : 0;
     const disguised = e.state === 'civ' || e.state === 'disguised' || e.state === 'suspicious' || e.state === 'flee' || e.state === 'patient';
     let showCiv = disguised;
     if (e.state === 'revealing' && e.wasDisguised) showCiv = hash2(e.id, Math.floor(t * 18)) > 0.5;
     if (showCiv) { this.drawCivilian(e, t, hf, fall); return; }
+    const original = ghost || fall > 0 || e.state === 'revealing';
+    const hit = !original && this.hits.get(e.id);
+    // A tick also sets hitFlash. Only a real contact opens the hostile material
+    // response, and a later tick cannot extend the old emission envelope.
+    const decay = hit ? Math.max(0, HIT_REFRESH - hit.t) * 5 : 0;
+    const materialFlash = original ? hf : Math.min(hf, decay);
+    const lockedPose = original || ENEMIES[e.kind]?.boss || e.packSlot !== undefined;
+    let pitch = bodyPitch(e.kind, lockedPose ? hf : decay);
+    if (hit) {
+      // Hold the starting color across the burst window, then fade to rest.
+      this.bodyMix = hit.level * Math.min(1, (HIT_LIFE - hit.t) / (HIT_LIFE - HIT_REFRESH)) * (this.opts.steady ? .5 : 1);
+      if (!lockedPose) {
+        const flank = hit.dz * Math.cos(e.face) - hit.dx * Math.sin(e.face);
+        const sign = Math.abs(flank) < 1e-9 ? 0 : Math.sign(flank);
+        pitch = Math.min(pitch, (hit.heavy ? .07 : .2) / Math.hypot(1, sign));
+        // The roster helper already pitches its model by .08 per flash unit.
+        if (!this.opts.steady) this.bodyRoll = sign * (rosterTop[e.kind] ? materialFlash * .08 : pitch);
+      }
+    }
+    try {
+      this.drawHostileBody(e, t, fall, side, materialFlash, pitch, lockedPose ? 0 : pitch);
+    } finally {
+      this.bodyMix = 0; this.bodyRoll = 0;
+    }
+    const sc = e.scale || 1;
+    if (e.corpseAffixes) {
+      for (let i = 0; i < e.corpseAffixes.length; i++) this.ring(e.x, e.z, 1.3 + 0.28 * i, AFFIXES[e.corpseAffixes[i]].color, 0.75, 0.94);
+    }
+    if (e.elite && !fall) {
+      for (let k = 0; k < e.elite.length; k++) {
+        const ac = AFFIXES[e.elite[k]].color, a = t * 2 + k * Math.PI * 2 / e.elite.length;
+        this.ring(e.x, e.z, e.r * 1.9 + 0.5 + k * 0.4, ac, 0.75, 0.93);
+        this.box(e.x + Math.cos(a) * 0.5, e.flier ? Math.max(0, (e.ay ?? this.by) - this.by) + 1.95 * sc : 2.6 * sc + (e.kind === 'brute' ? 1.2 : 0), e.z + Math.sin(a) * 0.5, 0.2, 0.3, 0.2, a, E, ac, 6, 0, CONE);
+      }
+      if (e.plate > 0) this.ring(e.x, e.z, e.r * 1.5, [0.45, 0.65, 1], 0.5, 0.82, 0.04);
+    }
+  }
+
+  drawHostileBody(e, t, fall, side, hf, flinch, addedPitch) {
     const O = SHELLED.has(e.kind) ? MAT.SHELL : MAT.ORGANIC;
     const col = MIMIC_COL[e.kind] || MIMIC_COL.walker, sc = e.scale || 1, sd = (e.id % 97) / 97;
     // Wind-up progress from the simulation's own timing: 0 as it commits, 1 at the strike.
@@ -1357,7 +1430,6 @@ export class Scene {
     const dark = [col[0] * 0.45, col[1] * 0.45, col[2] * 0.45], bone = [0.32, 0.28, 0.25];
     // Things that crawl out of the ground rise; hits rock them back; the dead topple and sink.
     const rise = e.state === 'revealing' && !e.wasDisguised ? -clamp(e.revealT / 0.6, 0, 1) * 1.3 * sc : 0;
-    const flinch = Math.min(0.3, hf * 0.25);
     switch (e.kind) {
       case 'walker': {
         // Husk: what is left of a person, bent over a bone blade grown out of the right
@@ -1513,7 +1585,7 @@ export class Scene {
         const blown = e.mode === 'recover' && e.pending !== 'slam' ? 1 : 0, planted = e.mode === 'recover' && e.pending === 'slam' ? rec : 0;
         const plant = Math.sin(a), heave = Math.sin(t * 1.6 + e.id) * 0.015;
         const face = e.pending === 'charge' && e.windupT > 0 && e.atkAngle !== undefined ? e.atkAngle : e.face;
-        this.begin(e.x, e.z, face, rise - fall * fall * 0.5 * s, -flinch * 0.5 - fall * 1.2, plant * 0.06 * mv * (1 - squared) + Math.sin(t * 5) * 0.02 * blown, 0);
+        this.begin(e.x, e.z, face, rise - fall * fall * 0.5 * s, -flinch - fall * 1.2, plant * 0.06 * mv * (1 - squared) + Math.sin(t * 5) * 0.02 * blown, 0);
         const up = titan ? 0.28 : 0;
         let lean = 0.8 - up * 1.2 + squared * 0.35 - rear * (0.7 - up) + slamDown * 0.6 + planted * 0.2 + blown * 0.1 + (charging ? 0.25 : 0);
         let crouch = 0.1 + heave + Math.abs(plant) * 0.035 * mv + squared * 0.1 - rear * 0.06 + planted * 0.06 + (charging ? 0.08 : 0);
@@ -1640,7 +1712,7 @@ export class Scene {
         // and the tube kicks at the shot.
         const s = sc * 1.2, a = e.animT, mv = e.moving ? 1 : 0, brace = smoothstep(0, 0.7, wind), kick = rec;
         const by = (0.78 - brace * 0.12) * s * (1 - fall * 0.6) + Math.abs(Math.sin(a * 1.5)) * 0.05 * s * mv;
-        this.begin(e.x, e.z, e.face, rise - fall * 0.1, -flinch * 0.5 - brace * 0.18 - kick * 0.08, fall * 0.5 * side + Math.sin(a * 1.5) * 0.05 * mv, by);
+        this.begin(e.x, e.z, e.face, rise - fall * 0.1, -flinch - brace * 0.18 - kick * 0.08, fall * 0.5 * side + Math.sin(a * 1.5) * 0.05 * mv, by);
         this.blob(0, by, 0, 0.95 * s, 0.6 * s, 1.0 * s, O, dark, veins, sd);
         for (let k = 0; k < 5; k++) {
           const z = (0.46 - k * 0.21) * s, w = (0.96 - Math.abs(k - 1.5) * 0.08) * s, tone = 0.85 + 0.15 * ((k + e.id) % 2);
@@ -1669,7 +1741,7 @@ export class Scene {
       }
       case 'coilwick': case 'slabback': case 'buffer': case 'rimepump': case 'bellows': case 'spindle':
         drawRoster(this, e, t, rise, fall, side, wind, hf); break;
-      case 'shrike': this.drawShrike(e, t, fall, side, col, dark, bone, O, hf, veins, sd, wind); break;
+      case 'shrike': this.drawShrike(e, t, fall, side, col, dark, bone, O, hf, veins, sd, wind, addedPitch); break;
       // The Finial Regent wears the same frame in its own colours until it has a body of its own.
       case 'matron': case 'regent': {
         // On the strand (doc 45): the line to the crane rail draws taut while she gathers, then
@@ -1714,7 +1786,7 @@ export class Scene {
       }
       case 'cyst': {
         const g = e.glow || 0, pulse = 1 + Math.sin(t * 4 + e.id) * 0.06 + g * 0.15;
-        this.begin(e.x, e.z, 0);
+        this.begin(e.x, e.z, 0, 0, -addedPitch);
         this.blob(0, 1.1 * pulse, 0, 2.2 * pulse, 2.4 * pulse, 2.2 * pulse, O, col, 1.5 + g * 3 + hf, sd);
         this.blob(0, 1.1 * pulse, 0, 1.4 * pulse, 1.6 * pulse, 1.4 * pulse, E, col, 0.8 + g * 4);
         for (let k = 0; k < 5; k++) this.seg(Math.cos(k * 1.26) * 0.7, 0.5, Math.sin(k * 1.26) * 0.7, Math.cos(k * 1.26) * 1.7, 0, Math.sin(k * 1.26) * 1.7, 0.2, O, dark, 1 + g * 2, sd + k * 0.1, CAPSULE, 0.05);
@@ -1725,7 +1797,7 @@ export class Scene {
         // Brood sac: a low swollen bladder on the paving, veined and slowly pulsing, held by threads.
         const pulse = 1 + Math.sin(t * (e.silk === 'egg' ? 3 + 18 / (1 + e.hatch) : 2.6) + e.id) * 0.08;
         if (e.silk === 'hanger') this.wseg(e.x, 0.6, e.z, e.x, (e.encounter?.arena.railY ?? this.raidRef.bossArena?.railY ?? 8) - this.by, e.z, 0.06, P, [0.82, 0.76, 0.65], 0.7, FAB, CYL);
-        this.begin(e.x, e.z, e.id);
+        this.begin(e.x, e.z, e.id, 0, -addedPitch);
         if (e.silk === 'egg') for (const side of [-1, 1]) this.blob(side * 0.48, 1.0, 0, 0.52, 1.25 * pulse, 0.52, O, [0.93, 0.72, 0.42], 1.1);
         this.blob(0, 0.45 * pulse, 0, 1.5 * pulse, 0.95 * pulse, 1.3 * pulse, O, col, 1.2 + hf, sd);
         this.blob(0, 0.5 * pulse, 0, 0.9 * pulse, 0.6 * pulse, 0.8 * pulse, E, col, 1.4 + Math.sin(t * 2.6 + e.id) * 0.6);
@@ -1734,7 +1806,7 @@ export class Scene {
         break;
       }
       case 'dummy': {
-        this.begin(e.x, e.z, e.face, 0, -Math.min(0.25, hf * 0.3));
+        this.begin(e.x, e.z, e.face, 0, -flinch);
         this.blob(0, 0.04, 0, 0.6, 0.08, 0.6, P, [0.1, 0.1, 0.12], 0, ARM, CYL);
         this.seg(0, 0, 0, 0, 1.2, 0, 0.05, P, [0.12, 0.12, 0.14], 0, ARM, CYL);
         this.part(CAPSULE, 0, 1.3, 0, 0.44, 0.7, 0.24, 0, 1, 0, P, [0.22, 0.25, 0.29], hf * 1.5, ARM, 0.7, 1);
@@ -1744,17 +1816,6 @@ export class Scene {
         break;
       }
       default: break;
-    }
-    if (e.corpseAffixes) {
-      for (let i = 0; i < e.corpseAffixes.length; i++) this.ring(e.x, e.z, 1.3 + 0.28 * i, AFFIXES[e.corpseAffixes[i]].color, 0.75, 0.94);
-    }
-    if (e.elite && !fall) {
-      for (let k = 0; k < e.elite.length; k++) {
-        const ac = AFFIXES[e.elite[k]].color, a = t * 2 + k * Math.PI * 2 / e.elite.length;
-        this.ring(e.x, e.z, e.r * 1.9 + 0.5 + k * 0.4, ac, 0.75, 0.93);
-        this.box(e.x + Math.cos(a) * 0.5, e.flier ? Math.max(0, (e.ay ?? this.by) - this.by) + 1.95 * sc : 2.6 * sc + (e.kind === 'brute' ? 1.2 : 0), e.z + Math.sin(a) * 0.5, 0.2, 0.3, 0.2, a, E, ac, 6, 0, CONE);
-      }
-      if (e.plate > 0) this.ring(e.x, e.z, e.r * 1.5, [0.45, 0.65, 1], 0.5, 0.82, 0.04);
     }
   }
 
@@ -1766,7 +1827,7 @@ export class Scene {
   // wings swept back; and after the landing it lies sprawled with the wings flat on the paving
   // (its opening). Killed aloft, it drops. this.by is the ground under it; its body is drawn at
   // its own height over that.
-  drawShrike(e, t, fall, side, col, dark, bone, O, hf, veins, sd, wind) {
+  drawShrike(e, t, fall, side, col, dark, bone, O, hf, veins, sd, wind, flinch) {
     const s = 1.05 * (e.scale || 1), mode = e.mode;
     const alt = Math.max(0, (e.ay ?? this.by) - this.by);
     const hang = mode === 'perch' && e.perch && e.perch.hang, crouch = mode === 'perch' && !hang;
@@ -1783,7 +1844,7 @@ export class Scene {
     else if (flare) { spread = 1 + 0.15 * flare; lift = 0.85 * flare + 0.05; flap = Math.sin(t * 15) * 0.1 * flare + Math.sin(ph) * 0.55 * (1 - flare); pitch = 0.08 - 0.6 * flare; }
     if (fall && !grounded) { spread = 0.7; flap = Math.sin(t * 13) * 0.5; roll = fall * 1.4 * side; }
     if (!hang && !crouch && !grounded && !diving && e.moving) roll += Math.sin(ph * 0.25) * 0.12;
-    this.begin(e.x, e.z, e.face, y, pitch, roll, 0.6 * s);
+    this.begin(e.x, e.z, e.face, y, pitch - flinch, roll, 0.6 * s);
     const glow = [1, 0.45, 0.88], skin = [0.035, 0.018, 0.04], spar = [0.12, 0.07, 0.11];
     const lit = (0.9 + wind * 3.5 + hf * 2) * (1 - fall * 0.8), open = flare * 0.75 + (grounded ? 0.25 : 0) + (diving ? 0.4 : 0);
     // Body: a lean keeled torso along its length, the neck forward, a long jaw that opens to flare.
@@ -2353,6 +2414,7 @@ export class Scene {
     this.time += dt;
     this.bindRaid(raid);
     this.raidRef = raid;
+    this.advanceHits(dt);
     this.recoil = Math.max(0, this.recoil - dt * 9);
     const t = this.time, w = raid.world, p = raid.player, c = this.cam;
     this.world = w; this.by = 0;
@@ -2408,7 +2470,7 @@ export class Scene {
       // Toppling changes the pose; elapsed time under gravity changes the altitude.
       if (g.releaseY !== undefined) g.e.ay = Math.max(floor, g.releaseY - fallDistance(g.t, FALL_KIT.gravity));
       this.by = g.e.flier ? floor : g.e.ay ?? floor;
-      this.drawEnemy(g.e, t, smoothstep(0, 1, Math.min(1, g.t / Math.min(0.55, g.life * 0.6))) * (1 + Math.max(0, g.t - g.life * 0.6) * 0.8), g.side);
+      this.drawEnemy(g.e, t, smoothstep(0, 1, Math.min(1, g.t / Math.min(0.55, g.life * 0.6))) * (1 + Math.max(0, g.t - g.life * 0.6) * 0.8), g.side, true);
     }
     const cc = CLASSES[p.classId].color;
     if (!input.hideAim && p.classId === 'summoner' && raid.mode !== 'hub' && raid.skillBuild && Number.isFinite(input.aimX + input.aimZ)) {
