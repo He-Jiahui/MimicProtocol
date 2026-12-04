@@ -1042,7 +1042,7 @@ export class Raid {
     if (o.playerSource) this.meter?.record(this.time, 'dealt', o.playerSource, Math.min(e.hp, amount));
     e.hp -= amount;
     if (!o.accessory) e.hitFlash = 0.12;
-    if (amount > 0) this.emit({ t: 'dmg', x: e.x, z: e.z, h: ENEMIES[e.kind].boss ? 4.5 : e.ay !== undefined ? e.ay - this.world.floorAt(e.x, e.z) + 1.2 * (e.scale || 1) : 2 * (e.scale || 1), amount, crit: !!o.crit, dot: !!o.dot, guard: guard > 0, ...(o.origin?.kind==='item' && {itemPair:o.origin.pair,targetId:e.id}) });
+    if (amount > 0) this.emit({ t: 'dmg', id: e.id, x: e.x, z: e.z, h: ENEMIES[e.kind].boss ? 4.5 : e.ay !== undefined ? e.ay - this.world.floorAt(e.x, e.z) + 1.2 * (e.scale || 1) : 2 * (e.scale || 1), amount, crit: !!o.crit, dot: !!o.dot, guard: guard > 0, ...(o.origin?.kind==='item' && {itemPair:o.origin.pair,targetId:e.id}) });
     if (!o.dot) {
       const mass = enemyMass(e), kx = e.x - (o.fx ?? this.player.x), kz = e.z - (o.fz ?? this.player.z);
       const kl = Math.hypot(kx, kz) || 1, dx = kx / kl, dz = kz / kl;
