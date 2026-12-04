@@ -17,7 +17,8 @@ const clone=structuredClone;
 test('every live kit button and bestiary body has a serializable, validated score',()=>{
   for(const kit of Object.values(SKILL_KITS)) for(const {behavior,key} of kit){
     const s=scores[behavior]; assert.equal(s.template,'A'); assert.equal(s.max,key==='R');
-    assert.ok(new Set(s.tracks.map(t=>t.channel)).size>=8);
+    assert.equal(!!s.local,key==='M1');
+    assert.ok(new Set(s.tracks.map(t=>t.channel)).size >= (s.local?5:8));
   }
   for(const kind of monsterKinds) assert.ok(Object.values(scores).some(s=>s.template==='B' && s.actor===kind),kind);
   for(const s of Object.values(scores)) validate(JSON.parse(JSON.stringify(s)));
@@ -43,11 +44,11 @@ test('both editor recipes and saved score edits exclude screen filters and world
   }
 });
 
-test('the third strike keeps a local contact pose as its world clock advances, then releases into its authored shake',()=>{
-  const s=scores['threeStrike.finisher'],hit=s.markers.impact;
-  for(let f=0;f<3;f++){const a=sample(s,hit+f);assert.equal(a.visual,hit+f);assert.equal(a.channels.body,1);assert.equal(a.channels.glint,f===0?1:undefined);}
-  assert.equal(sample(s,hit+3).channels.shake,6);
-  assert.ok(Math.abs(sample(s,hit+5.2).channels.shake-6/Math.E)<1e-8);
+test('Barrage keeps its three-frame contact pose as its world clock advances, then releases into its authored shake',()=>{
+  const s=scores.barrage,hit=s.markers.impact;
+  for(let f=0;f<3;f++){const a=sample(s,hit+f);assert.equal(a.visual,hit+f);assert.equal(a.channels.body,1);assert.equal(a.channels.glint,f===0?.97:undefined);}
+  assert.equal(sample(s,hit+3).channels.shake,5.3);
+  assert.ok(Math.abs(sample(s,hit+5.2).channels.shake-5.3/Math.E)<1e-8);
   assert.equal(sample(s,hit+15).channels.shake,undefined);
 });
 
@@ -111,4 +112,43 @@ test('sustained mixed casts submit a fresh world picture on every live frame and
   }
   for(let tick=0;tick<150;tick++)draw();
   assert.equal(frames.length,390);assert.deepEqual(live.transport.casts,[]);assert.equal(live.transport.focus,null);
+});
+
+const basics=['threeStrike','threeStrike.finisher','seamThrust','burstRifle','tracerIndex','markerGrenade','toxicSpit'];
+const lens=['radial','color','distortion','vignette','blur','zoom','negativeLines','shake'];
+
+test('local identity survives import; composing a local recipe drops lens rows and importing one rejects them',()=>{
+  assert.deepEqual(Object.values(scores).filter(s=>s.local).map(s=>s.id).sort(),[...basics].sort());
+  const s=scores['threeStrike.finisher'];
+  assert.equal(s.max,false);assert.equal(s.sound,'slash3');
+  assert.throws(()=>readEdit(s,{...s,local:false}),/identity mismatch: local/);
+  const draft=compose({...s,wind:12,tail:36});
+  assert.deepEqual(draft.phases.Impact,[12,13]);
+  assert.ok(draft.tracks.every(t=>!lens.includes(t.channel)));
+  for(const channel of lens){
+    const t={...scores.barrage.tracks.find(t=>t.channel==='shake'),offset:1,channel};
+    assert.throws(()=>readEdit(s,{...s,tracks:[...s.tracks,t]}),/channel|lens/,channel);
+  }
+});
+
+// The historical probe asks for a retired clock. Observe the dt actually sent
+// to the scene and the picture actually submitted, including overlapping tails.
+for(const id of basics) test(`10 s of ${id}: every picture advances at 60 Hz with zero score lens load`,()=>{
+  const r=new Raid({world,mode:'range'}),live=new LiveScores(),dt=1/60;
+  live.bind(r);let tick=0,draws=0,contacts=0;
+  const scene={build(_r,_input,seconds){
+    assert.equal(seconds,dt,'no world time lost');
+    for(const {state} of this.scoreView.casts){
+      assert.equal(state.visual,state.frame);assert.ok(!('held' in state));
+      for(const ch of lens)assert.equal(state.channels[ch],undefined,ch);
+      if(state.phase==='Impact'){assert.ok(state.channels.body>0);contacts++;}
+    }
+    return tick;
+  }};
+  const renderer={render(picture){assert.equal(picture,++draws);}};
+  for(tick=1;tick<=600;tick++){
+    if((tick-1)%15===0)r.onPresentation(id,r.player);
+    live.draw(scene,renderer,r,{},dt,1,{play(){}});
+  }
+  assert.equal(draws,600);assert.equal(contacts,40,'one moving contact frame per cast');
 });

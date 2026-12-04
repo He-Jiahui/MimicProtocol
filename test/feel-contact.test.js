@@ -4,11 +4,11 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-// Compare one run against the frozen V1 receipt, including retired clock nulls.
+// Compare one run against the V2 receipt, including retired clock nulls.
 const root = fileURLToPath(new URL('../', import.meta.url));
 const fixture = 'skills/game-design/practice/x-esc-vfx-1/';
 const receipt = name => JSON.parse(readFileSync(new URL(`../${fixture}${name}`, import.meta.url), 'utf8'));
-const expected = receipt('receipt-v1.json');
+const expected = receipt('receipt-v2.json');
 const v0 = receipt('receipt-7802ab81.json');
 const actual = JSON.parse(execFileSync(process.execPath, [`${fixture}measure.mjs`, root], { cwd: root, encoding: 'utf8' }));
 
@@ -38,7 +38,7 @@ function owner(section, row) {
 
 // V5 camera kick, V6 HUD numbers, V10 settings/pad, and the deferred hold
 // ledger need other witnesses. This fixture does not measure their consumers.
-test('feel-contact: probe sections and row counts match the V1 receipt', () => {
+test('feel-contact: probe sections and row counts match the V2 receipt', () => {
   assert.deepStrictEqual(Object.keys(actual).sort(), Object.keys(expected).sort());
   for (const [section, rows] of Object.entries(expected)) assert.equal(actual[section].length, rows.length, section);
 });

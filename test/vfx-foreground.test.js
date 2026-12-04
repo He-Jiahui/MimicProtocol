@@ -5,7 +5,7 @@ import { Transport } from '../src/vfx/transport.js';
 
 // Both casts still draw their local geometry. Exercise both insertion orders
 // so neither recency nor the old R/player bonus can decide foreground ownership.
-test('a finisher has contact priority but yields the foreground when only its dust remains',()=>{
+test('Barrage has max contact priority but yields the foreground when only its dust remains',()=>{
   const max=scores.barrage, wall=scores['brute.wall'];
   for(const [mf,wf,winner] of [[max.wind,wall.wind,max], [max.end-5,wall.phases.Dissipation[0],wall]]) {
     for(const order of [[[max,mf],[wall,wf]],[[wall,wf],[max,mf]]]) {
@@ -17,7 +17,7 @@ test('a finisher has contact priority but yields the foreground when only its du
 
 test('editor rejects displaced contact, audio on a warning, and a last-frame cliff',()=>{
   const check=(base,mutate,reason)=>{const edit=structuredClone(base);mutate(edit);assert.throws(()=>readEdit(base,edit),reason);};
-  check(scores.burstRifle,s=>s.tracks.find(t=>t.channel==='glint').offset=1,/start on contact/);
+  check(scores.barrage,s=>s.tracks.find(t=>t.channel==='glint').offset=1,/start on contact/);
   check(scores['regent.draft'],s=>s.tracks[0].cue='boss',/cue must match/);
   check(scores.burstRifle,s=>{const t=s.tracks.find(t=>t.channel==='dust');t.keys.splice(-1,0,[t.length-1,.9]);},/rest before cutoff/);
 });

@@ -17,17 +17,17 @@ test('shipped sheets differ in actual clip placement without counting pigment, s
     assert.ok(Object.values(sample(s,s.end-1).channels).every(v=>Math.abs(v)<.01),s.id+' returns gradually to rest');
     assert.deepEqual(sample(s,s.end).channels,{});
   }
-  for(const [soft,heavy] of [['tacticalRoll','piercingLine'],['threeStrike','threeStrike.finisher'],['matron.egg','matron.swing'],['bellows.skim','brute.wall']])
+  for(const [soft,heavy] of [['tacticalRoll','piercingLine'],['piercingLine','barrage'],['matron.egg','matron.swing'],['bellows.skim','brute.wall']])
     assert.ok(kick(scores[soft])<kick(scores[heavy]),soft);
 });
 
-test('120 Hz callback timestamps deliver each local contact for its authored duration and never repeat a half-frame',()=>{
+test('120 Hz callback timestamps deliver one moving frame for M1 and the full authored contact for other scores and never repeat a half-frame',()=>{
   for(const s of all){const tr=new Transport(),cues=[];tr.start(s,{});let contact=0,prev=0;
     for(let n=1;n<=s.end*2+2;n++){
       const now=n*1000/120;tr.advance((now-prev)/1000,c=>cues.push(c));prev=now;
       if(tr.focus){assert.ok(Math.abs(tr.focus.state.visual-n/2)<1e-8,s.id);if(tr.focus.state.phase==='Impact')contact++;}
     }
-    assert.equal(contact,(s.max?3:2)*2,s.id);assert.deepEqual(cues,[s.sound],s.id);assert.equal(tr.casts.length,0);
+    assert.equal(contact,(s.local?1:s.max?3:2)*2,s.id);assert.deepEqual(cues,[s.sound],s.id);assert.equal(tr.casts.length,0);
   }
 });
 

@@ -155,3 +155,24 @@ test('a resolved Blade M1 dispatches its slash cue no later than the damage fram
   assert.equal(slash.length, 1);
   assert.ok(slash[0] <= damage[0], `slash frame ${slash[0]}, damage frame ${damage[0]}`);
 });
+
+test('Blade hit and whiff share the cast body and slash voice; only a hit marks the target and dispatches contact, and neither owns the lens',()=>{
+  for(const hit of [false,true]){
+    const {r,p,live}=room('blade'),target=r.spawnEnemy('dummy',p.x+2.2,p.z+(hit?0:9));
+    const aim={mx:0,mz:0,aimX:p.x+2.2,aimZ:p.z,aimPick:hit?target.id:0};
+    p.crit=0;r.events.length=0;
+    const voices=[],castBody=[];let targetFlash=0;
+    for(let f=0;f<60;f++){
+      stepRaid(r,dt,{...aim,m1:f===0});targetFlash=Math.max(targetFlash,target.hitFlash);
+      for(const e of r.events.splice(0))if(e.t==='sfx' && !live.claimed.has(e))voices.push(e.name);
+      live.draw({build(){}},{render(){}},r,aim,dt,1,{play:cue=>voices.push(cue)});
+      for(const {score,state} of live.transport.casts){
+        assert.equal(score.id,'threeStrike');
+        if(state.phase==='Impact')castBody.push([score.body,state.channels.body]);
+        for(const ch of ['radial','color','distortion','vignette','blur','zoom','negativeLines','shake'])assert.equal(state.channels[ch],undefined,ch);
+      }
+    }
+    assert.deepEqual(castBody,[['shear',.83]]);assert.equal(targetFlash>0,hit);
+    assert.deepEqual(voices.filter(v=>v==='slash' || v==='contact').sort(),hit?['contact','slash']:['slash']);
+  }
+});

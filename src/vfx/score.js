@@ -25,13 +25,17 @@ export const TEMPLATES={
     [D]: spec=>decay(spec,false),
   },
 };
+// Local contacts occupy one advancing picture and never borrow the camera.
+export const impactFrames = s => s.local ? 1 : s.max ? 3 : 2;
+const lens = new Set(['radial','color','distortion','vignette','blur','zoom','negativeLines','shake']);
 export function compose(spec, sheet) {
   if (sheet) spec = {...spec, wind:sheet.wind, tail:sheet.tail, phrases:sheet.phrases};
-  const player = spec.template === 'A', hit = spec.wind, contact = spec.max ? 3 : 2;
+  const player = spec.template === 'A', hit = spec.wind, contact = impactFrames(spec);
   const release = hit + contact, end = release + spec.tail;
   const phases = { [A]: [0, hit], [I]: [hit, release], [D]: [release, end] };
   const tracks = [];
   function clip(phase, channel, offset, length, from, to, extra = {}) {
+    if (spec.local && lens.has(channel)) return;
     const trigger = phase === A ? 'open' : 'impact';
     const start = phases[phase][0] + offset;
     tracks.push({ phase, channel, trigger, offset: start - (trigger === 'impact' ? hit : 0), length,
@@ -56,7 +60,7 @@ const drifts = new Set(['rise','fall','wake','inward','ground']);
 const instruments = new Set('animation movement body orbit trail dust glint rumble hit tailTone voice shake decal'.split(' '));
 export function validate(s) {
   function need(ok, rule) { if (!ok) throw new Error(`${s.id}: ${rule}`); }
-  const p = s.phases, h = s.max ? 3 : 2;
+  const p = s.phases, h = impactFrames(s);
   need(s.profile === 'skillVfx' && ['A','B'].includes(s.template) && s.fps === 60, 'unknown score format');
   need(Object.keys(p).length === 3 && PHASES.every(k => Array.isArray(p[k]) && p[k].every(Number.isInteger)), 'three phase windows required');
   need(p[A][0] === 0 && p[A][1] > 0 && p[A][1] === p[I][0] && p[I][1] === p[D][0] && p[D][1] === s.end && p[D][1]-p[D][0] >= h*3, 'phase boundaries');
@@ -66,6 +70,7 @@ export function validate(s) {
   for (const t of s.tracks) {
     const at = startOf(s,t), w = p[t.phase];
     need(w && Number.isInteger(at) && t.offset >= 0 && Number.isInteger(t.length) && t.length > 0 && at >= w[0] && at+t.length <= w[1], 'clip outside its phase');
+    need(!s.local || !lens.has(t.channel), 'local score cannot use a lens channel');
     need(instruments.has(t.channel), 'unknown channel');
     need(t.trigger===(t.phase===A?'open':'impact'), 'clip must follow its phase marker');
     // An impact note starts on the committed contact, including its sound.
@@ -95,7 +100,7 @@ export function validate(s) {
   }
   const track=(channel,phase)=>s.tracks.find(t=>t.channel===channel && t.phase===phase);
   const shake=track('shake',D), dust=track('dust',D), impulse=track('hit',I);
-  need(shake && shake.keys.length===2 && shake.keys[1][1]===0 && shake.trigger==='impact' && startOf(s,shake)===p[D][0] && shake.keys[0][1]>0 && shake.keys[0][1]<=(s.template==='A'?6:7) && shake.tau===(s.template==='A'?2.2:2.5), 'recovery shake starts on release');
+  if (!s.local) need(shake && shake.keys.length===2 && shake.keys[1][1]===0 && shake.trigger==='impact' && startOf(s,shake)===p[D][0] && shake.keys[0][1]>0 && shake.keys[0][1]<=(s.template==='A'?6:7) && shake.tau===(s.template==='A'?2.2:2.5), 'recovery shake starts on release');
   need(dust?.trigger==='impact' && dust.life>0 && impulse?.cue && startOf(s,impulse)===p[I][0], 'impact marker and residual');
   for(const channel of ['animation','body']) {
     const t=track(channel,I);
@@ -106,7 +111,7 @@ export function validate(s) {
     need(trail?.trigger==='impact' && trail.scaleRate===2*trail.moveRate && glint?.life===1 && trail.life>glint.life && dust.life>trail.life, 'particle hierarchy');
   }
   const channels = new Set(s.tracks.map(t => t.channel));
-  need(channels.size >= (s.template === 'A' ? 8 : 5), 'local channel count');
+  need(channels.size >= (s.template === 'A' && !s.local ? 8 : 5), 'local channel count');
   return s;
 }
 export function curve(t, age) {

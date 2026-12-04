@@ -32,9 +32,10 @@ const specs=[];
 for(const [actor,kit] of Object.entries(SKILL_KITS)) for(const {name,key,behavior:id} of kit){
   const [body,color,sound,radius]=kits[id];
   const spec={id,name,slot:key,actor,body,ink:pigments[color],sound,radius,max:key==='R',template:'A'};
+  if(key==='M1') spec.local=true;
   if(resolvedPickup.has(id)) spec.livePickup=1;
   specs.push(spec);
-  if(id==='threeStrike')specs.push({...spec,id:'threeStrike.finisher',name:'Three-Strike Combo · Finisher',sound:'slash3',max:true});
+  if(id==='threeStrike')specs.push({...spec,id:'threeStrike.finisher',name:'Three-Strike Combo · Finisher',sound:'slash3',max:false});
 }
 // Hostile wind-ups use two to four frames in their authored sheets.
 const enemies={
@@ -86,7 +87,7 @@ export const pickupFrames = s => s.livePickup ?? (s.template==='A' ? Math.min(s.
 export function readEdit(base, edit) {
   // An edit can change choreography, but cannot turn a normal hit into a
   // finisher, replace the caster, or submit a different kind of attack.
-  for(const field of ['id','actor','template','body','max','wind','tail','post','sound','livePickup','voice']) {
+  for(const field of ['id','actor','template','body','max','local','wind','tail','post','sound','livePickup','voice']) {
     if(base[field]!==edit[field]) throw new Error(`Score identity mismatch: ${field}`);
   }
   return validate(edit);

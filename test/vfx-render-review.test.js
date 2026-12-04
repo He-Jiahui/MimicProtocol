@@ -42,22 +42,22 @@ test('a live warning voices its own intake over quiet old dust, and cancellation
   live.bind(r); const scene={build(){}}, gpu=renderer(), cues=[],ramps=[], stops=[];
   const ctx={state:'running',currentTime:10,createOscillator:()=>({frequency:{setTargetAtTime(){}},connect(){},start(){},stop:t=>stops.push(t)}),createGain:()=>({gain:{setTargetAtTime:v=>ramps.push(v)},connect(){}})};
   const audio={ctx,play:s=>cues.push(s)};
-  const old=scores['threeStrike.finisher'];live.transport.start(old,{x:p.x,z:p.z},old.wind,old.end-2);
+  const old=scores.barrage;live.transport.start(old,{x:p.x,z:p.z},old.wind,old.end-2);
   e.windupMax=.5;e.windupT=1/60;
   const draw=()=>live.draw(scene,gpu,r,{},1/60,1,audio);draw();
   assert.equal(scene.scoreView.focus.score.id,'spitter.spit');assert.ok(ramps.at(-1)>0);assert.deepEqual(cues,[]);
   e.windupT=0;draw();assert.equal(ramps.at(-1),0);assert.ok(stops.at(-1)<=ctx.currentTime+.07);assert.deepEqual(cues,[]);
 });
 
-test('finisher contact leaves the optical grade at rest; cover clears recovery shake without replay',()=>{
+test('Barrage contact leaves the optical grade at rest; cover clears recovery shake without replay',()=>{
   const r=raid(),p=r.player,live=new LiveScores(),gpu=renderer(),scene=new Scene(gpu),audio={play(){}};
   const input={aimX:p.x,aimZ:p.z+2};live.bind(r);
   const draw=dt=>live.draw(scene,gpu,r,input,dt,1,audio);
   const grade=()=>[0,1,2,4,5,6,7,9,10,11,14].map(i=>gpu.post[i]);
   const shake=()=>Math.hypot(gpu.post[12]*1280,gpu.post[13]*720);
   draw(0); const rest=grade();
-  r.onPresentation('threeStrike.finisher',p);
-  draw(pickupFrames(scores['threeStrike.finisher'])/60);
+  r.onPresentation('barrage',p);
+  draw(pickupFrames(scores.barrage)/60);
   assert.deepEqual(grade(),rest);
   for(let f=0;f<8 && !shake();f++) {draw(1/60);assert.deepEqual(grade(),rest);}
   assert.ok(shake()>0,'a readable contact recovery survived');
@@ -66,7 +66,7 @@ test('finisher contact leaves the optical grade at rest; cover clears recovery s
     scene.build(r,input,0,1); assert.equal(shake(),0); assert.deepEqual(grade(),rest);
   }
   draw(1/60);assert.equal(live.transport.casts.length,0);assert.equal(shake(),0);
-  r.onPresentation('threeStrike.finisher',p); draw(1/60);
+  r.onPresentation('barrage',p); draw(1/60);
   assert.equal(live.transport.casts.length,1);assert.deepEqual(grade(),rest);
 });
 
