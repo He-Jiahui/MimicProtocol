@@ -95,7 +95,7 @@ test('B1.5: landing prioritizes owned, recipe, open then empty; a full side reje
     else { give(r,id); assert.equal(p.pairs[row][SENSORS[id]?'s':'e'].id,id); }
   }
   give(r,'quiet_ear',4,1); give(r,'ward_cell',4,1); r.draft('Assemble'); pick(r,'shatter_veil');
-  check('quiet_ear',1,'up'); assert.equal(p.pairs[1].s.n,5);
+  check('quiet_ear',1,'up'); assert.equal(p.pairs[1].s.n,6);
   give(r,'scan_comb',1,2); give(r,'trigger_cam',1,3); give(r,'bore_tap',1,5);
   check('burn_thread',5); check('needle_driver',2); check('pellet_fan',3);
   check('arc_splitter',0); check('shock_lance',4); check('mend_draw',null); check('unknown',null);
