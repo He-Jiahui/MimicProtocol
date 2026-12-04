@@ -1,5 +1,7 @@
 import { scores } from '../vfx/library.js';
-import { PHASES, curve, sample, startOf } from '../vfx/score.js';
+import { sample, startOf } from '../vfx/score.js';
+import { moveClip, setField, trimClip } from '../vfx/score-edit.js';
+import { createTimelineLanes, lockReason } from './timeline-lanes.js';
 import { Transport } from '../vfx/transport.js';
 import { createTimelineDraft } from './timeline-drafts.js';
 import { ScoreAudio } from './score-audio.js';
@@ -16,7 +18,7 @@ export function openTimeline(renderer, scene, raid, audio) {
     <div class="tlHistory"><button data-undo>${t('Undo')}</button><button data-redo>${t('Redo')}</button></div>
     <details data-import><summary>${t('Import JSON')}</summary><label>${t('Paste JSON')}<textarea data-paste rows="3"></textarea></label>
     <button data-import-paste>${t('Import JSON')}</button><label>${t('Import file')} <input data-file type="file" accept=".json,application/json"></label></details>
-    <fieldset><legend data-clip></legend><div class="tlTiming"><label>${t('Offset (frames)')} <input data-offset type="number" min="0" step="1"></label><label>${t('Length (frames)')} <input data-length type="number" min="1" step="1"></label></div><label>${t('Keyframes')} <input data-keys></label><label>${t('Easing')} <select data-ease></select></label>
+    <fieldset data-inspector><legend data-clip></legend><p data-lock></p><fieldset data-lane-controls></fieldset><div class="tlTiming"><label>${t('Offset (frames)')} <input data-offset type="number" min="0" step="1"></label><label>${t('Length (frames)')} <input data-length type="number" min="1" step="1"></label></div><label>${t('Keyframes')} (JSON) <input data-keys></label><label>${t('Easing')} <select data-ease></select></label>
     <button data-apply>${t('Apply curve')}</button><button data-reset>${t('Reset score')}</button><button data-export>${t('Export JSON')}</button></fieldset>`;
   document.body.append(panel);
   const el=name=>panel.querySelector(`[data-${name}]`), seek=el('seek'), list=el('score');
@@ -31,47 +33,25 @@ export function openTimeline(renderer, scene, raid, audio) {
   const storage={getItem:key=>localStorage.getItem(key), setItem:(key,value)=>localStorage.setItem(key,value), removeItem:key=>localStorage.removeItem(key)};
   function pause() { playing=false; voice.update(audio,null); el('play').textContent=t('Play'); }
   function go(n) { pause(); frame=Math.max(0,Math.min(score.end,n)); dirty=true; }
-  function inspect(i) {
-    selected=i; const tr=score.tracks[i]; el('clip').textContent=`${tr.channel} · ${tr.trigger} + ${tr.offset}f`;
+  const lanes=createTimelineLanes(el,{select:inspect, commit, report:show, pause, isBlocked:()=>!!draft.refusal});
+  function inspect(i,key=null) {
+    selected=i; const tr=score.tracks[i], reason=lockReason(tr);
+    el('clip').textContent=`${tr.channel} · ${tr.trigger} + ${tr.offset}f`;
+    el('lock').textContent=reason; el('lock').hidden=!reason;
     el('offset').value=tr.offset; el('length').value=tr.length;
     el('keys').value=JSON.stringify(tr.keys); el('ease').value=tr.easing;
-    for(const b of el('tracks').querySelectorAll('button')) b.setAttribute('aria-pressed',String(+b.dataset.i===i));
-  }
-  function drawLane(path,clip) {
-    path.style.left=`${100*startOf(score,clip)/score.end}%`; path.style.width=`${100*clip.length/score.end}%`;
-    const values=Array.from({length:31},(_,j)=>curve(clip,clip.length*j/30)), lo=Math.min(...values,0), hi=Math.max(...values,lo+.01);
-    path.firstChild.setAttribute('points',values.map((v,j)=>`${j*100/30},${17-14*(v-lo)/(hi-lo)}`).join(' '));
-  }
-  function lanes(previous) {
-    const rows=el('tracks');
-    // Blurring an inspector field can commit between pointer-down and click.
-    // Keep the clicked button alive when only its curve or timing changed.
-    if(previous?.id===score.id && previous.tracks.length===score.tracks.length &&
-      previous.tracks.every((t,i)=>t.channel===score.tracks[i].channel && t.phase===score.tracks[i].phase)) {
-      for(const b of rows.querySelectorAll('button')) drawLane(b.querySelector('svg'),score.tracks[+b.dataset.i]);
-      return;
-    }
-    rows.replaceChildren();
-    for(const phase of PHASES) {
-      const h=document.createElement('h2'); h.textContent=`${phase}   ${score.phases[phase].join('–')}f`; rows.append(h);
-      score.tracks.forEach((clip,i)=>{if(clip.phase!==phase)return;
-        const b=document.createElement('button'), lane=document.createElement('span'), path=document.createElementNS('http://www.w3.org/2000/svg','svg');
-        b.dataset.i=i; b.textContent=clip.channel; lane.className='tlLane';
-        path.setAttribute('viewBox','0 0 100 20');path.setAttribute('preserveAspectRatio','none');
-        path.append(document.createElementNS(path.namespaceURI,'polyline'));drawLane(path,clip);
-        lane.append(path);b.append(lane); b.onclick=()=>inspect(i); rows.append(b);
-      });
-    }
+    for(const name of ['offset','length','keys','ease','apply']) el(name).disabled=!!draft.refusal || !!reason;
+    lanes.inspect(i,key);
   }
   function show(message) {
     el('status').textContent=message;
     el('recovery').hidden=!draft.refusal;
-    for(const name of ['apply','reset','file','import-paste','offset','length','keys','ease']) el(name).disabled=!!draft.refusal;
+    for(const name of ['reset','file','import-paste','lane-controls']) el(name).disabled=!!draft.refusal;
     el('undo').disabled=!draft.canUndo; el('redo').disabled=!draft.canRedo;
   }
-  function refresh(i, at) {
-    const previous=score; score=draft.score; seek.max=score.end;
-    lanes(previous); inspect(Math.min(i,score.tracks.length-1)); go(at);
+  function refresh(i, at, key=null) {
+    score=draft.score; seek.max=score.end;
+    lanes.render(score); inspect(Math.min(i,score.tracks.length-1),key); go(at);
   }
   function load(id) {
     ++revision;
@@ -85,22 +65,40 @@ export function openTimeline(renderer, scene, raid, audio) {
     else p.classId=score.actor;
     scene.clearDistrictEffects(); show(message || draft.refusal);
   }
-  // All completed edits (including a future drag release) refresh from the
+  // All completed edits (including a drag release) refresh from the
   // persisted snapshot. Keep refused input visible so the author can correct it.
-  function change(action, message=t('Draft saved'), i=selected, at=frame) {
-    try { action(); ++revision; refresh(i,at); show(message); }
+  function change(action, message=t('Draft saved'), i=selected, at=frame, key=null) {
+    try { action(); ++revision; refresh(i,at,key); show(message); }
     catch(error) { show(error.message); }
   }
-  function store(candidate, message) { change(()=>draft.store(candidate),message); }
+  function commit(result,i=selected,key=null,message) {
+    if(result.error) { show(result.error); return; }
+    change(()=>draft.store(result.score),message,i,frame,key);
+  }
   list.onchange=()=>load(list.value); seek.oninput=()=>go(+seek.value);
   el('back').onclick=()=>go(Math.ceil(frame)-1); el('next').onclick=()=>go(Math.floor(frame)+1);
   el('play').onclick=()=>{if(playing)return pause();if(frame>=score.end)go(0); audio.start(); transport.clear(); transport.start(score,{},score.wind,frame);
     transport.casts[0].last=frame===0?-1:frame; playing=true;last=performance.now();el('play').textContent=t('Pause');};
   function apply(message) {
-    const edited=structuredClone(score);
-    try { Object.assign(edited.tracks[selected],{offset:el('offset').valueAsNumber,length:el('length').valueAsNumber,keys:JSON.parse(el('keys').value),easing:el('ease').value}); }
-    catch(error) { show(error.message); return; }
-    store(edited,message);
+    const tr=score.tracks[selected], reason=lockReason(tr);
+    if(reason) { show(reason); return; }
+    // Timing fields use the same commands as the handles. In particular a
+    // typed length is validated as entered, never clamped to the phase.
+    const offset=el('offset').valueAsNumber, length=el('length').valueAsNumber;
+    let result={score};
+    if(offset!==tr.offset) result=moveClip(score,selected,startOf(score,tr)-score.phases[tr.phase][0]+offset-tr.offset);
+    if(!result.error && length!==tr.length) result=trimClip(result.score,selected,'end',length);
+    if(!result.error && el('ease').value!==tr.easing) result=setField(result.score,selected,'easing',el('ease').value);
+    if(!result.error && el('keys').value!==JSON.stringify(tr.keys)) {
+      // The advanced field replaces a whole curve atomically (including key
+      // count changes); the TE2 store validates it before changing history.
+      try {
+        const keys=JSON.parse(el('keys').value);
+        if(!Array.isArray(keys) || !keys.every(k=>Array.isArray(k) && k.length===2)) throw Error(t('Use frame and value pairs.'));
+        result.score=structuredClone(result.score); result.score.tracks[selected].keys=keys;
+      } catch(error) { show(error.message); return; }
+    }
+    commit(result,selected,null,message);
   }
   el('apply').onclick=()=>apply(t('Curve saved'));
   for(const name of ['offset','length','keys','ease']) el(name).onchange=()=>apply();
@@ -146,7 +144,7 @@ export function openTimeline(renderer, scene, raid, audio) {
       }
       const cast={score,state,anchor}; scene.scoreView={casts:[cast],focus:cast,poses:new Map([[subject,state.channels]])};
       if(playing)voice.update(audio,cast);
-      seek.value=Math.floor(frame);panel.querySelector('output').textContent=`${Math.floor(frame)} / ${score.end}f`;
+      seek.value=Math.floor(frame);panel.querySelector('output').textContent=`${Math.floor(frame)} / ${score.end}f · ${(state.channels.movement??0).toFixed(3)} m`;
       el('phase').textContent=state.phase;panel.style.setProperty('--head',`${100*frame/score.end}%`);
       const aspect=renderer.canvas.clientWidth/Math.max(1,renderer.canvas.clientHeight), shift=aspect>1?3.8:0, wide=Math.max(1,1.28/aspect);
       scene.cam.free={ex:p.x+shift+2*wide,ey:p.fy+7.2*wide,ez:p.z+13*wide,tx:p.x+shift,ty:p.fy+1,tz:p.z,fov:.74,ext:30};
