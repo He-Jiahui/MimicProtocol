@@ -61,7 +61,7 @@ const instruments = new Set('animation movement body orbit trail dust glint rumb
 export function validate(s) {
   function need(ok, rule) { if (!ok) throw new Error(`${s.id}: ${rule}`); }
   const scoreFields = new Set(['id', 'name', 'slot', 'actor', 'actorKind', 'body', 'ink', 'sound', 'radius',
-    'max', 'template', 'local', 'livePickup', 'wind', 'tail', 'phrases', 'profile', 'fps', 'phases', 'markers', 'end', 'tracks']);
+    'max', 'rank', 'template', 'local', 'livePickup', 'wind', 'tail', 'phrases', 'profile', 'fps', 'phases', 'markers', 'end', 'tracks']);
   const clipFields = new Set(['phase', 'channel', 'trigger', 'offset', 'length', 'easing', 'keys', 'cue',
     'life', 'tau', 'shape', 'axis', 'drift', 'moveRate', 'scaleRate', 'noise', 'births']);
   for (const field of Object.keys(s)) need(scoreFields.has(field), `unknown score field: ${field}`);
