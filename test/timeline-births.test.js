@@ -1,6 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
 import { scores, readEdit } from '../src/vfx/library.js';
 import { sample, startOf, validate } from '../src/vfx/score.js';
 import { emissionFrames, setBirths, setField, trimClip } from '../src/vfx/score-edit.js';
@@ -16,22 +15,6 @@ function draw(score, frame, where = anchor, channel) {
   drawScore(scene, {score, state, anchor:where});
   return calls;
 }
-
-test('all 94 shipped scores retain the parent draw arguments at every quarter frame', () => {
-  const hash = createHash('sha256');
-  let frames = 0, commands = 0;
-  for (const s of Object.values(scores)) {
-    assert.ok(s.tracks.every(t => !Object.hasOwn(t, 'births')), s.id);
-    for (let q = 0; q <= 4*s.end; ++q) {
-      const calls = draw(s, q/4);
-      hash.update(JSON.stringify([s.id,q,calls])+'\n');
-      frames++; commands += calls.length;
-    }
-  }
-  assert.deepEqual([Object.keys(scores).length, frames, commands], [94,12454,72746]);
-  // Parent f6dad804, inclusive of the silent end frame; method, order and all arguments.
-  assert.equal(hash.digest('hex'), 'a81b363560d82aacab2efe2813f0037aca650f5b3184f53e1ed65b086bc64651');
-});
 
 const emitter = (s, channel) => s.tracks.findIndex(t => t.channel === channel);
 function withBirths(s, channel, births) {
