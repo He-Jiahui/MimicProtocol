@@ -155,15 +155,12 @@ test('reach geometry uses post-tree dimensions once and leaves automatic and fir
   near(r.areas.at(-1).r, 5.75);
 });
 
-test('first draw always offers a class-appropriate sensor and a damage effector as one level-one pair',()=>{
-  for(const cls of Object.keys(FIRST_SENSORS)) {
-    const {r,p}=room(cls); r.mode='raid'; r.time=1500;
-    r.draft('First',3,3,2); const d=r.choice.draft;
-    assert.equal(new Set(d.offers.map(o=>o.id)).size,3);
-    for(const o of d.offers){assert.ok(FIRST_SENSORS[cls].includes(o.id));assert.equal(EFFECTORS[o.effector].kind,'damage');}
-    const o=d.offers[1];d.rowById[o.id]=4;pick(r,o.id);
-    assert.deepEqual([p.pairs[4].s,p.pairs[4].e],[{id:o.id,n:1},{id:o.effector,n:1}]);assert.equal(p.itemCount,2);
-  }
+test('the first sandbox draw offers both sides and a separate starter on settlement',()=>{
+  const {r,p}=room(); r.draft('First',3,3,2);
+  const sensor=r.choice.ids.find(id=>FIRST_SENSORS[p.classId].includes(id));
+  assert.ok(sensor && r.choice.ids.some(id=>EFFECTORS[id]?.kind==='damage'));
+  pick(r,sensor); assert.deepEqual(p.pairs[0].s,{id:sensor,n:2});
+  assert.equal(p.pairs[0].e.n,1); assert.equal(p.itemCount,2);
 });
 test('closed case grade and separate catch-up change the preview and actual gain by the same amount',()=>{
   for(const [floor,label,gain] of [[0,'Standard',1],[1,'Enhanced',1],[3,'Prototype',2]]) {

@@ -3,7 +3,7 @@ import { accessoryGrid, discardControls, unionIngredients, highlightPair, charge
 import { raidBonusArt } from './raid-bonus-art.js';
 import { bossTactic } from './boss-readout.js';
 import { SENSORS, EFFECTORS, STOCK } from '../sim/accessory-data.js';
-import { discardDraft, validRows } from '../sim/accessory-draft.js';
+import { discardDraft, landing } from '../sim/accessory-draft.js';
 // Raid HUD (doc 12). Reads simulation state and events; never writes them, except for
 // answering a pending choice through raid.pickChoice and the bag screen's raid.bag* actions.
 
@@ -98,15 +98,14 @@ export function statusChipHtml(name, col, art, readout, named) {
 
 function draftView(choice,p,id) {
   const k=choice.cards[id]; if (!k?.category || !choice.draft) return null;
-  const side=SENSORS[id]?'s':'e', have=p.pairs.findIndex(row=>row[side]?.id===id);
-  const rows=have>=0 ? [] : validRows(p,id).filter(i=>!k.paired || !p.pairs[i].e);
-  const row=p.pairs[have>=0 ? have : choice.draft.rowById[id] ?? rows[0]];
-  const s=SENSORS[side==='s' ? id : row?.s?.id] || STOCK.stock_trickle;
-  const e=EFFECTORS[side==='e' ? id : k.paired ? k.effector : row?.e?.id] || STOCK.stock_needle;
-  const mate=side==='s'?e:s;
-  const description=`${t(s.desc)}<br>${t(e.desc)}<br><b>${t(K.pointsPairWith,{name:t(mate.name)})}</b>`;
-  const picker=rows.length>1 ? `<label class="draftRowPicker"><select aria-label="${t(K.chooseBinding,{name:t(k.name)})}" data-draft-row="${id}">${rows.map(i=>`<option value="${i}"${row===p.pairs[i]?' selected':''}>${t(K.bindingRow,{n:i+1})}</option>`).join('')}</select></label>` : '';
-  return {description,rows,picker};
+  const site=landing(p,id); if (!site) return null;
+  const sensor=!!SENSORS[id], row=p.pairs[site.row], n=site.row+1;
+  if (choice.draft.first) return `${t(k.desc)}<br><b>${t(sensor?K.firstSensor:K.firstEffector,{n})}</b>`;
+  const s=sensor?SENSORS[id]:SENSORS[row.s?.id], e=sensor?EFFECTORS[row.e?.id]:EFFECTORS[id];
+  const mate=sensor?e:s;
+  const where=site.levels==='up' ? t(k.gain===1?K.levelInPlace:K.levelsInPlace,{n,gain:k.gain}) :
+    mate ? t(K.landsWith,{n,name:t(mate.name)}) : t(sensor?K.landsNeedle:K.landsTrickle,{n});
+  return `${t((s||STOCK.stock_trickle).desc)}<br>${t((e||STOCK.stock_needle).desc)}<br><b>${where}</b>`;
 }
 
 export class Hud {
@@ -179,7 +178,6 @@ export class Hud {
     $('stall').onclick = (e) => { const b = e.target.closest('button[data-stall]'); if (b) { this.stallAct(b.dataset.stall); b.blur(); } };
     // The cards: a number key or an arrow moves to a card, Enter, a click or a tap takes it.
     $('choice').addEventListener('keydown', (e) => {
-      if(e.target.matches?.('[data-draft-row]')) return;
       if(e.repeat && ['Space','Enter'].includes(e.code)){e.preventDefault();return;}
       const controls=e.code.startsWith('Arrow')?focusables($('choice')):[...$('choiceCards').querySelectorAll('.card')];
       const k=choiceKey(e.code,controls.indexOf(document.activeElement),controls.length);
@@ -443,7 +441,10 @@ export class Hud {
         // The sim sends only the public view of a sealed piece; show its bid, not a value.
         // A teaching mode draws pickups quiet, so they never compete with the lesson.
         case 'loot': this.toast(e.col, () => `${icon(itemArt(e.item, e.slot))} ${itemName(e.item)}<small>${e.item.kind === 'resource' ? t('Banked on extraction') : e.item.bid ?? e.item.value}</small>`, false, !!this.layout?.toasts.quietPickups); break;
-        case 'item': this.toast(e.col, () => `${icon(e.id)} <b style="color:${e.col}">${t(e.name)}</b>${e.count > 1 ? ' x' + e.count : ''}<small>${t(e.desc)}</small>`); break;
+        case 'item': this.toast(e.col, () => {
+          const name=t(e.name), title=e.starter ? t(e.starter==='sensor'?K.starterSensor:K.starterEffector,{name}) : name;
+          return `${icon(e.id)} <b style="color:${e.col}">${title}</b>${e.count > 1 ? ' x' + e.count : ''}<small>${t(e.desc)}</small>`;
+        }); break;
         case 'banner': {
           this.bannerEvent = e;
           // PR-O4: a banner marked cine (the prologue's "PROLOGUE COMPLETE") stays visible over a camera.
@@ -496,7 +497,7 @@ export class Hud {
     else cancelUiAccents(panel.firstElementChild); // The plate stays; only the old glyphs are leaving.
     // The same offer may be repainted in another language. Keep its focused control and
     // expanded discard details; if focus belongs to Settings, leave it there.
-    const controls = () => [...panel.querySelectorAll('button, summary, select')];
+    const controls = () => [...panel.querySelectorAll('button, summary')];
     const focusIndex = refresh ? controls().indexOf(document.activeElement) : -1;
     const expanded = refresh ? [...(discard.querySelectorAll?.('details') || [])].map(el => el.open) : [];
     $('choiceTitle').textContent = t(c.title);
@@ -507,20 +508,12 @@ export class Hud {
       const offer = c.draft && k?.category ? draftView(c,raid.player,id) : null;
       if (k) {
         const art=icon(raidBonusArt(k.art ?? id)) || k.glyph || '';
-        const card=`<button type="button" class="card" data-i="${i}" style="--rar:${k.col || '#a9d3dc'}"><span class="num">${i + 1}</span><span class="g${k.paired ? ' pairArt' : ''}">${art}${k.paired ? icon(k.effector) : ''}</span><span class="t">${t(k.name)}</span><span class="r">${k.category?t(k.category==='sensor'?K.sensors:K.effectors)+' · ':''}${t(k.tag || '')}${parts ? `<br>${parts}` : ''}</span><span class="d">${offer ? offer.description : t(k.desc)}${k.amount?`<br><b>${t(k.amount)}</b>`:''}</span></button>`;
-        return offer?.picker ? `<div class="bindingOffer">${card}${offer.picker}</div>` : card;
+        return `<button type="button" class="card" data-i="${i}" style="--rar:${k.col || '#a9d3dc'}"><span class="num">${i + 1}</span><span class="g">${art}</span><span class="t">${t(k.name)}</span><span class="r">${k.category?t(k.category==='sensor'?K.sensors:K.effectors)+' · ':''}${t(k.tag || '')}${parts ? `<br>${parts}` : ''}</span><span class="d">${offer ?? t(k.desc)}${k.amount?`<br><b>${t(k.amount)}</b>`:''}</span></button>`;
       }
       const d=ITEMS[id];return `<button class="card" data-i="${i}">${icon(id)} ${t(d.name)}<small>${t(d.desc)}</small></button>`;
     }).join('');
     const extra=$('choiceAccessories');
     extra.innerHTML=c.draft?`<details><summary>${t('Accessories')}</summary>${accessoryGrid(raid.player,'draft')}</details>`:'';
-    box.onchange = event => {
-      const el = event.target.closest('[data-draft-row]'); if (!el || raid.choice !== c) return;
-      const id = el.dataset.draftRow, rows = draftView(c,raid.player,id)?.rows;
-      if (!rows?.includes(Number(el.value))) return;
-      c.draft.rowById[id] = Number(el.value); this.openChoice({redraw:true});
-      box.querySelector(`[data-draft-row="${id}"]`)?.focus();
-    };
     discard.innerHTML=c.draft && !c.draft.discarded?discardControls(raid.player,Object.keys(raid.player.items)):'';
     discard.onclick = e => {
       if (!e.target.hasAttribute('data-cancel')) return;
