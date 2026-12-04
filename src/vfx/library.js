@@ -31,7 +31,7 @@ const resolvedPickup=new Set([
 const specs=[];
 for(const [actor,kit] of Object.entries(SKILL_KITS)) for(const {name,key,behavior:id} of kit){
   const [body,color,sound,radius]=kits[id];
-  const spec={id,name,slot:key,actor,body,ink:pigments[color],sound,radius,max:key==='R',template:'A'};
+  const spec={id,name,slot:key,actor,body,ink:pigments[color],sound,radius,rank:{M1:1,M2:2,S:2,R:3}[key],max:key==='R',template:'A'};
   if(key==='M1') spec.local=true;
   if(resolvedPickup.has(id)) spec.livePickup=1;
   specs.push(spec);
@@ -72,8 +72,15 @@ const enemies={
     ['escape','Escape wave','gate','rose','wave',2.1],['crowd','Crowd assimilation','crown','violet','reveal',1.5],
     ['rifle','Escort rifle','bolt','brass','sentry',1.5],['heelprint','Heelprint','seal','brass','impact',2.1],['assimilate','Choir Thread','chain','violet','reveal',1.7]],
 };
+// Confirmed releases (P12/D10). elite.death is the Blazing affix's delayed
+// blast; the kill itself is a separate event. Arrival is not a phase change.
+const lightContacts=new Set(['walker.slash','mite.pounce','spitter.spit','spitter.pool',
+  'skitter.leap','bellows.drop','bellows.skim','lurker.rifle']);
+const phaseChanges=new Set(['matron.transition','matron.frenzy','regent.transition','regent.gale']);
 for(const [actor,rows] of Object.entries(enemies)) for(const [key,name,body,color,sound,radius] of rows){
-  specs.push({id:`${actor}.${key}`,actor,actorKind:['elite','lurker'].includes(actor)?'walker':actor,name,body,ink:pigments[color],sound,radius,template:'B'});
+  const id=`${actor}.${key}`;
+  const rank=phaseChanges.has(id) ? 4 : actor==='matron' || actor==='regent' ? 3 : lightContacts.has(id) ? 1 : 2;
+  specs.push({id,rank,actor,actorKind:['elite','lurker'].includes(actor)?'walker':actor,name,body,ink:pigments[color],sound,radius,template:'B'});
 }
 export const scores = Object.fromEntries(specs.map(spec => {
   if (!shippedSheets[spec.id]) throw new Error(`Missing shipped sheet: ${spec.id}`);
@@ -85,9 +92,11 @@ export const scores = Object.fromEntries(specs.map(spec => {
 export const pickupFrames = s => s.livePickup ?? (s.template==='A' ? Math.min(s.wind,4) : s.wind);
 
 export function readEdit(base, edit) {
+  // Drafts saved before ranks existed inherit the class of their shipped ID.
+  if(edit && !Object.hasOwn(edit,'rank')) edit={...edit,rank:base.rank};
   // An edit can change choreography, but cannot turn a normal hit into a
   // finisher, replace the caster, or submit a different kind of attack.
-  for(const field of ['id','actor','template','body','max','local','wind','tail','post','sound','livePickup','voice']) {
+  for(const field of ['id','actor','template','body','max','rank','local','wind','tail','post','sound','livePickup','voice']) {
     if(base[field]!==edit[field]) throw new Error(`Score identity mismatch: ${field}`);
   }
   return validate(edit);

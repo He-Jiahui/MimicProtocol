@@ -25,7 +25,9 @@ test('120 Hz callback timestamps deliver one moving frame for M1 and the full au
   for(const s of all){const tr=new Transport(),cues=[];tr.start(s,{});let contact=0,prev=0;
     for(let n=1;n<=s.end*2+2;n++){
       const now=n*1000/120;tr.advance((now-prev)/1000,c=>cues.push(c));prev=now;
-      if(tr.focus){assert.ok(Math.abs(tr.focus.state.visual-n/2)<1e-8,s.id);if(tr.focus.state.phase==='Impact')contact++;}
+      const [cast]=tr.casts;
+      if(s.local) assert.equal(tr.focus,null,s.id);
+      if(cast){assert.ok(Math.abs(cast.state.visual-n/2)<1e-8,s.id);if(cast.state.phase==='Impact')contact++;}
     }
     assert.equal(contact,(s.local?1:s.max?3:2)*2,s.id);assert.deepEqual(cues,[s.sound],s.id);assert.equal(tr.casts.length,0);
   }

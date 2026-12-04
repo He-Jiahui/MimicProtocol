@@ -45,7 +45,7 @@ test('a live warning voices its own intake over quiet old dust, and cancellation
   const old=scores.barrage;live.transport.start(old,{x:p.x,z:p.z},old.wind,old.end-2);
   e.windupMax=.5;e.windupT=1/60;
   const draw=()=>live.draw(scene,gpu,r,{},1/60,1,audio);draw();
-  assert.equal(scene.scoreView.focus.score.id,'spitter.spit');assert.ok(ramps.at(-1)>0);assert.deepEqual(cues,[]);
+  assert.notEqual(scene.scoreView.focus?.score.id,'spitter.spit');assert.ok(ramps.at(-1)>0);assert.deepEqual(cues,[]);
   e.windupT=0;draw();assert.equal(ramps.at(-1),0);assert.ok(stops.at(-1)<=ctx.currentTime+.07);assert.deepEqual(cues,[]);
 });
 
@@ -56,7 +56,7 @@ test('Barrage contact leaves the optical grade at rest; cover clears recovery sh
   const grade=()=>[0,1,2,4,5,6,7,9,10,11,14].map(i=>gpu.post[i]);
   const shake=()=>Math.hypot(gpu.post[12]*1280,gpu.post[13]*720);
   draw(0); const rest=grade();
-  r.onPresentation('barrage',p);
+  live.transport.start(scores.barrage,{actor:p,x:p.x,z:p.z},pickupFrames(scores.barrage));
   draw(pickupFrames(scores.barrage)/60);
   assert.deepEqual(grade(),rest);
   for(let f=0;f<8 && !shake();f++) {draw(1/60);assert.deepEqual(grade(),rest);}
