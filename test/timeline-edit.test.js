@@ -260,10 +260,18 @@ test('copy and repeat cannot propagate future format fields from a permissive im
 
   const imported = structuredClone(b);
   imported.tracks[last].keys[0].push('easeIn');
-  assert.throws(() => validate(imported), {message: 'barrage: curve keys must be [frame, value] pairs'});
-  refuses(/cannot copy/, copyClipFrom, w, imported, last, 4);
-  refuses(/cannot copy/, copyClip, imported, last);
-  refuses(/cannot copy/, repeatClip, imported, last, 1, 4, 1);
+  validate(imported);
+  for (const copied of [ok(copyClipFrom, w, imported, last, 4), ok(copyClip, imported, last),
+    ok(repeatClip, imported, last, 1, 4, 1)]) {
+    assert.deepEqual(copied.tracks.at(-1).keys, imported.tracks[last].keys);
+  }
+
+  const unknown = structuredClone(imported);
+  unknown.tracks[last].keys[0][2] = 'futureEase';
+  assert.throws(() => validate(unknown), {message: 'barrage: invalid key easing for body'});
+  refuses(/^walker\.slash: invalid key easing for body$/, copyClipFrom, w, unknown, last, 4);
+  refuses(/^barrage: invalid key easing for body$/, copyClip, unknown, last);
+  refuses(/^barrage: invalid key easing for body$/, repeatClip, unknown, last, 1, 4, 1);
 });
 
 test('typed fields follow the channel, release phase and presence of glint life', () => {

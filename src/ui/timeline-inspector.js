@@ -1,4 +1,4 @@
-import { emissionLimit, setBirths, inspectorFields, makeConstant, setField, setKey } from '../vfx/score-edit.js';
+import { emissionLimit, setBirths, inspectorFields, makeConstant, setField, setKey, setKeyEasing } from '../vfx/score-edit.js';
 import { startOf } from '../vfx/score.js';
 import { t } from '../i18n/index.js';
 import { K } from './pending-keys.js';
@@ -22,7 +22,13 @@ export function dissipationCutoffs(score) {
 export function createTimelineInspector(el, commit) {
   const fields = el('typed-fields'), span = el('emission-span'), constant = el('make-constant');
   const advice = el('cutoffs'), list = advice.querySelector('ul');
-  let score, index;
+  let score, index, keyIndex;
+  const easeLabel = document.createElement('label'), ease = document.createElement('select');
+  easeLabel.append(t(K.outgoingEase), ease);
+  el('key-tools').append(easeLabel);
+  ease.add(new Option(t(K.clipEase), ''));
+  for (const name of ['easeIn','easeOut','step']) ease.add(new Option(name, name));
+  ease.onchange = () => commit(setKeyEasing(score, index, keyIndex, ease.value || undefined), index, keyIndex);
   const birthLabel = document.createElement('label'), births = document.createElement('input');
   const birthControl = document.createElement('div'), hint = document.createElement('small');
   hint.id = 'tl-birth-hint'; births.setAttribute('aria-describedby', hint.id);
@@ -56,7 +62,7 @@ export function createTimelineInspector(el, commit) {
     if (field.lockedReason) label.append(t(K[field.lockedReason]));
     return label;
   }
-  function inspect(next, i, timingLocked, blocked) {
+  function inspect(next, i, timingLocked, blocked, key) {
     const clip = next.tracks[i], table = inspectorFields(next, i);
     // Keep focus on the control while refreshing its value and bounds from
     // the accepted draft. A different clip gets its own controls and locks.
@@ -64,7 +70,12 @@ export function createTimelineInspector(el, commit) {
       fields.children.length !== table.length) {
       fields.replaceChildren(...table.map(control));
     }
-    score = next; index = i;
+    score = next; index = i; keyIndex = key;
+    easeLabel.hidden = timingLocked;
+    ease.disabled = blocked || timingLocked || key == null || key === clip.keys.length - 1;
+    ease.options[1].disabled = clip.channel === 'dust';
+    ease.options[3].disabled = !['movement','decal','rumble','tailTone'].includes(clip.channel);
+    ease.value = clip.keys[key]?.[2] ?? '';
     table.forEach((field, n) => {
       const input = fields.children[n].querySelector('[data-field]');
       if (!field.options) Object.assign(input, {min:field.min, max:field.max, step:field.step});

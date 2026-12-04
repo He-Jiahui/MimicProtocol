@@ -105,7 +105,15 @@ export function validate(s) {
       }
     }
     if(t.channel==='trail') need(t.moveRate>0 && t.scaleRate===2*t.moveRate, 'trail expansion and travel');
-    need(Array.isArray(t.keys) && t.keys.every(key => Array.isArray(key) && key.length === 2), 'curve keys must be [frame, value] pairs');
+    need(Array.isArray(t.keys) && t.keys.every(key => Array.isArray(key) && (key.length === 2 || key.length === 3)),
+      'curve keys require a frame, value and optional easing');
+    for (const key of t.keys) {
+      if (key.length === 2) continue;
+      const ease = key[2];
+      need(t.channel !== 'shake' && (ease === 'easeOut' || (t.channel !== 'dust' && ease === 'easeIn') ||
+        (ease === 'step' && ['movement','decal','rumble','tailTone'].includes(t.channel))),
+        `invalid key easing for ${t.channel}`);
+    }
     if(t.phase===D && at+t.length===s.end) need(t.keys.at(-1)[1]===0 && Math.abs(curve(t,t.length-1))<.01, 'final release must return to rest before cutoff');
     need(['easeIn','easeOut','step','exp'].includes(t.easing), 'unknown easing');
     need(t.keys.length >= 2 && t.keys[0][0] === 0 && t.keys.at(-1)[0] === t.length && t.keys.every(([f,v],i) => Number.isInteger(f) && Number.isFinite(v) && (!i || f > t.keys[i-1][0])), 'invalid curve keys');
@@ -139,10 +147,10 @@ export function validate(s) {
 export function curve(t, age) {
   let i = 0;
   while (i+1 < t.keys.length && age >= t.keys[i+1][0]) i++;
-  const [a,v] = t.keys[i], next = t.keys[i+1];
-  if (!next || t.easing === 'step') return v;
+  const [a,v,easing = t.easing] = t.keys[i], next = t.keys[i+1];
+  if (!next || easing === 'step') return v;
   const u = Math.max(0,(age-a)/(next[0]-a));
-  const k = t.easing === 'exp' ? 1-Math.exp(-(age-a)/t.tau) : t.easing === 'easeIn' ? u*u : 1-(1-u)**3;
+  const k = easing === 'exp' ? 1-Math.exp(-(age-a)/t.tau) : easing === 'easeIn' ? u*u : 1-(1-u)**3;
   return v+(next[1]-v)*k;
 }
 // The local pose may stay extended over contact, but every frame advances the world.

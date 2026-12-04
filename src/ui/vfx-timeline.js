@@ -103,7 +103,7 @@ export function openTimeline(renderer, scene, raid, audio) {
     el('offset').value=tr.offset; el('length').value=tr.length;
     el('keys').value=JSON.stringify(tr.keys); el('ease').value=tr.easing;
     for(const name of ['offset','length','keys','ease','apply']) el(name).disabled=!!draft.refusal || !!reason;
-    lanes.inspect(i,key); inspector.inspect(score,i,!!reason,!!draft.refusal);
+    lanes.inspect(i,key); inspector.inspect(score,i,!!reason,!!draft.refusal,key);
   }
   function show(message) {
     el('status').textContent=message;
@@ -168,7 +168,6 @@ export function openTimeline(renderer, scene, raid, audio) {
       // count changes); the TE2 store validates it before changing history.
       try {
         const keys=JSON.parse(el('keys').value);
-        if(!Array.isArray(keys) || !keys.every(k=>Array.isArray(k) && k.length===2)) throw Error(t('Use frame and value pairs.'));
         result.score=structuredClone(result.score); result.score.tracks[selected].keys=keys;
       } catch(error) { show(error.message); return; }
     }

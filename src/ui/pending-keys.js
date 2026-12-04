@@ -99,5 +99,7 @@ export const K = {
   // TODO(codex): translate. TE5 particle emission timing.
   birthFrames: 'Birth frames (comma-separated)', birthEnd: 'Last birth: {last}f · Last particle ends: {end}f',
   birthHint: '1–{count} entries from 0 to {last}f. Repeat a frame for a burst; leave blank for even spacing.',
+  // TODO(codex): translate. TE6 easing for the segment starting at the selected key.
+  outgoingEase: 'Easing to the next key', clipEase: 'Use clip easing',
 };
 export const PENDING_KEYS = Object.values(K);

@@ -59,7 +59,9 @@ export function trimClip(score, i, edge, length) {
     unlocked(t.channel);
     need(edge === 'start' || edge === 'end', 'trim the start or end');
     if (edge === 'start') t.offset += t.length - length;
-    t.keys = [...t.keys.slice(0, -1).filter(([f]) => f < length), [length, t.keys.at(-1)[1]]];
+    const last = t.keys.at(-1);
+    last[0] = length;
+    t.keys = [...t.keys.slice(0, -1).filter(([f]) => f < length), last];
     t.length = length;
   });
 }
@@ -67,7 +69,7 @@ export function stretchClip(score, i, length) {
   return edit(score, s => {
     const t = track(s, i);
     unlocked(t.channel);
-    t.keys = t.keys.map(([f, v]) => [Math.round(f * length / t.length), v]);
+    for (const key of t.keys) key[0] = Math.round(key[0] * length / t.length);
     need(new Set(t.keys.map(([f]) => f)).size === t.keys.length, 'stretched keys collide');
     t.length = length;
   });
@@ -75,9 +77,18 @@ export function stretchClip(score, i, length) {
 export function setKey(score, i, keyIndex, frame, value) {
   return edit(score, s => {
     const t = track(s, i);
-    item(t.keys, keyIndex, 'key');
+    const key = item(t.keys, keyIndex, 'key');
     if (!(['shake', 'glint'].includes(t.channel) && keyIndex === 0 && frame === 0)) unlocked(t.channel);
-    t.keys[keyIndex] = [frame, value];
+    key[0] = frame; key[1] = value;
+  });
+}
+export function setKeyEasing(score, i, keyIndex, easing) {
+  return edit(score, s => {
+    const t = track(s, i);
+    unlocked(t.channel);
+    const key = item(t.keys, keyIndex, 'key');
+    if (easing === undefined) key.length = 2;
+    else key[2] = easing;
   });
 }
 export function addKey(score, i, frame, value) {
@@ -101,7 +112,7 @@ export function makeConstant(score, i) {
   return edit(score, s => {
     const t = track(s, i);
     unlocked(t.channel);
-    t.keys = t.keys.map(([f]) => [f, t.keys[0][1]]);
+    for (const key of t.keys) key[1] = t.keys[0][1];
   });
 }
 
@@ -209,10 +220,9 @@ export function addClip(score, channel, phase, offset) {
   });
 }
 
-// Keep emitter timing on copies, but never propagate misplaced births or extended keys.
+// The destination score validates the copied curve in its new phase.
 function copyable(t) {
-  need((!Object.hasOwn(t, 'births') || ['trail','dust'].includes(t.channel)) && t.keys.every(k => k.length === 2),
-    'cannot copy misplaced birth frames or extended keys');
+  need(!Object.hasOwn(t, 'births') || ['trail','dust'].includes(t.channel), 'cannot copy misplaced birth frames');
 }
 // Same-score copies default to directly after the original. Cross-score copies
 // retain their phase-local onset unless given a target offset (and optionally phase).
@@ -261,7 +271,7 @@ export function repeatClip(score, i, copies, gap, gain) {
     for (let n = 1; n <= copies; n++) {
       const copy = structuredClone(t);
       copy.offset += gap * n;
-      copy.keys = copy.keys.map(([f, v]) => [f, v * gain ** n]);
+      for (const key of copy.keys) key[1] *= gain ** n;
       s.tracks.push(copy);
     }
   });
@@ -279,11 +289,12 @@ export function setEdge(score, i, edge, mode, frames) {
     }
     need(mode === (appear ? 'rise' : 'fade'), 'unknown mode for packet edge');
     need(Number.isInteger(frames) && frames > 0 && frames <= t.length, 'edge must fit within packet length');
-    if (appear) t.keys = [[0, 0], [frames, 1], ...t.keys.filter(([f]) => f > frames)];
+    const edgeKey = (frame, value) => [frame, value, ...(t.keys.find(([f]) => f === frame)?.slice(2) ?? [])];
+    if (appear) t.keys = [edgeKey(0, 0), edgeKey(frames, 1), ...t.keys.filter(([f]) => f > frames)];
     else {
       const at = t.length - frames;
       const gain = t.keys.findLast(([f]) => f <= at)[1];
-      t.keys = [...t.keys.filter(([f]) => f < at), [at, gain], [t.length, 0]];
+      t.keys = [...t.keys.filter(([f]) => f < at), edgeKey(at, gain), edgeKey(t.length, 0)];
     }
   });
 }
