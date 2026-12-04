@@ -60,6 +60,11 @@ function toastRenderer(hud, event, events) {
   return () => `${icon(event.icon)} ${inputHint(text, hud.touchMode)}`;
 }
 
+function pushNumber(nums, label) {
+  nums.push(label);
+  if (nums.length > 60) nums.shift();
+}
+
 function canvasPoint(canvas, clientX, clientY) {
   const r = canvas.getBoundingClientRect();
   return { x: (clientX - r.left) * canvas.width / r.width, y: (clientY - r.top) * canvas.height / r.height };
@@ -417,20 +422,33 @@ export class Hud {
     for (const e of events) {
       switch (e.t) {
         case 'dmg': {
-          // Merge rapid damage-over-time ticks on the same spot into one number.
           const last = this.nums.length ? this.nums[this.nums.length - 1] : null;
           if (e.itemPair != null) {
             const other = this.nums.find(n => n.itemPair === e.itemPair && n.targetId === e.targetId && n.t < .15);
             if (other) { other.amount += e.amount; break; }
           }
           if (e.itemPair == null && e.dot && last && last.itemPair == null && last.dot && Math.abs(last.x - e.x) < 0.5 && Math.abs(last.z - e.z) < 0.5 && last.t < 0.3) { last.amount += e.amount; break; }
-          this.nums.push({ x: e.x + (Math.random() - 0.5) * 0.6, z: e.z, h: e.h, amount: e.amount, crit: e.crit, dot: e.dot, guard: e.guard, itemPair:e.itemPair, targetId:e.targetId, t: 0 });
-          if (this.nums.length > 60) this.nums.shift();
+          // Time the gap from the last round; keep the label's rise, pop and fade on its original clock.
+          const round = e.itemPair == null && !e.dot && e.id != null;
+          if (round) {
+            const label = this.nums.find(n => n.id === e.id && now - n.lastRoundAt <= 120);
+            if (label) {
+              label.amount += e.amount;
+              label.crit ||= e.crit;
+              label.lastRoundAt = now;
+              break;
+            }
+          }
+          pushNumber(this.nums, {
+            x: e.x + (Math.random() - 0.5) * 0.6, z: e.z, h: e.h, amount: e.amount,
+            crit: e.crit, dot: e.dot, guard: e.guard, itemPair: e.itemPair, targetId: e.targetId,
+            ...(round && { id: e.id, lastRoundAt: now }), bornAt: now, t: 0,
+          });
           break;
         }
-        case 'credits': this.nums.push({ x: e.x, z: e.z, h: 1, amount: e.amount, credit: true, t: 0 }); break;
+        case 'credits': pushNumber(this.nums, { x: e.x, z: e.z, h: 1, amount: e.amount, credit: true, t: 0 }); break;
         // Clean dodge, with the class payout actually received (zero at capacity included).
-        case 'dodged': this.nums.push({ x: e.x, z: e.z, h: 2.2, text: 'CLEAN DODGE', sub: e.gain, t: 0 }); break;
+        case 'dodged': pushNumber(this.nums, { x: e.x, z: e.z, h: 2.2, text: 'CLEAN DODGE', sub: e.gain, t: 0 }); break;
         case 'hitmark': {
           const rank = e.kill ? 3 : e.crit ? 2 : 1;
           // A lesser contact still opens the spread, but cannot erase or prolong a finisher.
@@ -1329,9 +1347,11 @@ export class Hud {
     // Keep the original reading windows. Travel ends by 200 ms; only the final 120 ms fade.
     const still = this.reducedMotion?.matches;
     const readoutAlpha = (age, life) => still ? 1 : clamp((life - age) / 0.12, 0, 1);
+    const paintAt = performance.now();
     for (let i = this.nums.length - 1; i >= 0; i--) {
       const n = this.nums[i];
-      n.t += dt;
+      // A damage event delivered this frame did not exist for the whole preceding dt.
+      n.t += n.t === 0 && n.bornAt != null ? Math.min(dt, (paintAt - n.bornAt) / 1000) : dt;
       const life = n.text ? (n.sub ? 1.2 : 0.8) : 0.75;
       if (n.t >= life) { this.nums.splice(i, 1); continue; }
       const rise = still ? 0 : Math.min(n.t / 0.2, 1) * 0.5;
@@ -1343,7 +1363,9 @@ export class Hud {
       }
       else if (n.credit) { g.font = '600 11px ui-monospace, Menlo'; g.fillStyle = '#7fe9ff'; g.fillText(`+${n.amount}`, s[0], s[1]); }
       else {
-        g.font = `${n.crit ? '800 17px' : n.dot ? '600 11px' : '700 13px'} ui-monospace, Menlo`;
+        const scale = still ? 1 : 1 + 0.2 * Math.max(0, 1 - n.t / 0.09);
+        const size = n.crit ? 17 : n.dot ? 11 : 13;
+        g.font = `${n.crit ? 800 : n.dot ? 600 : 700} ${size * scale}px ui-monospace, Menlo`;
         g.fillStyle = n.crit ? '#ffd76a' : n.dot ? '#a8ff7a' : n.guard ? '#9eaabd' : '#ffffff';
         g.strokeStyle = 'rgba(0,0,0,0.75)'; g.lineWidth = 3;
         const txt = String(Math.max(1, Math.round(n.amount)));

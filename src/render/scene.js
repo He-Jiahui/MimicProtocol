@@ -174,6 +174,52 @@ function drawSeamDouble(sc, d, cc, t) {
 
 const HIT_REFRESH = .12, HIT_LIFE = .18;
 
+// Contact moves the drawn frustum in CSS pixels. Its clock belongs to the view, not the raid.
+class ContactSpring {
+  constructor() {
+    this.time = 0;
+    this.pending = new Map(); this.sources = new Map();
+    this.clear();
+  }
+  clear() {
+    this.start = -Infinity; this.px = 0;
+    this.pending.clear();
+  }
+  offer(dx, dz, px, source) {
+    const length = Math.hypot(dx, dz);
+    if (!(length > 0) || !(px > (this.pending.get(source)?.px ?? 0))) return;
+    this.pending.delete(source); // Preserve arrival order among equal maxima from different sources.
+    this.pending.set(source, { dx: dx / length, dz: dz / length, px });
+  }
+  draw(dt, scale, renderer, c) {
+    this.time += dt;
+    if (!scale) { this.clear(); return; }
+    const now = this.time;
+    for (const [source, at] of this.sources) if (now - at >= .5 - 1e-9) this.sources.delete(source);
+    for (const [source, hit] of this.pending) {
+      const merging = now - this.start < .1 - 1e-9, at = this.sources.get(source);
+      if (at !== undefined && !(merging && at >= this.start)) continue;
+      if (at === undefined) this.sources.set(source, now);
+      // Upgrade the original envelope in place. Ties keep their first bearing; no tail restarts.
+      if (merging && hit.px <= this.px) continue;
+      if (!merging) this.start = now;
+      this.px = hit.px; this.dx = hit.dx; this.dz = hit.dz;
+    }
+    this.pending.clear();
+    const age = now - this.start;
+    if (age >= .09 - 1e-9) return;
+    // Zero initial velocity: x(t) = x0 (1 + wt) exp(-wt). At 90 ms <0.31% remains; snap to rest.
+    const wt = 8 * age / .09, px = this.px * Math.min(1, scale) * (1 + wt) * Math.exp(-wt);
+    const w = renderer.canvas?.clientWidth || renderer.width, h = renderer.canvas?.clientHeight || renderer.height;
+    if (!(w > 0 && h > 0)) return;
+    // Project the unit ground bearing onto the drawn right/up axes. A fixed landmark scrolls
+    // oppositely at every depth, while the unshifted eye and aim basis remain exactly as sampled.
+    const v = c.view;
+    c.proj[8] = 2 * px * (this.dx * v[0] + this.dz * v[8]) / w;
+    c.proj[9] = 2 * px * (this.dx * v[1] + this.dz * v[9]) / h;
+  }
+}
+
 // Preserve the authored differences between the dummy, the braced bodies and the horde.
 function bodyPitch(kind, flash) {
   if (kind === 'dummy') return Math.min(.25, flash * .3);
@@ -531,13 +577,17 @@ export class Scene {
   }
   // Camera trauma, scaled by the player's shake setting.
   kick(amount) { this.cam.shake = Math.max(this.cam.shake, amount * this.opts.shake); }
+  impulse(dx, dz, px, source) {
+    if (this.opts.shake > 0) (this.contactSpring ??= new ContactSpring()).offer(dx, dz, px, source);
+  }
   // A covered raid has no running effect clock; discard the impulse before drawing it.
-  settleCamera() { this.cam.shake = 0; }
+  settleCamera() { this.cam.shake = 0; this.contactSpring?.clear(); }
   // A short-lived point light at the event, measured in world metres.
   flash(x, y, z, col, radius, intensity, life) { if (this.flashes.length < 24) this.flashes.push({ x, y: y + this.ey, z, col, radius, intensity, life, max: life }); }
   shock(x, z, radius, col, life = 0.4, k = 2) { if (this.rings.length < 80) this.rings.push({ x, z, y: this.gy(x, z), radius, col, life, max: life, k }); }
   // The floor height at a point of the world being drawn (0 on flat ground).
   clearDistrictEffects() {
+    this.contactSpring = null;
     this.hits.clear(); this.pendingHits.length = 0;
     this.railContact.clear();
     this.bindingCues = [];
@@ -578,6 +628,9 @@ export class Scene {
 
   handleEvents(events, scored = null) {
     let kills = 0;
+    // C1 emits hit, optional kill, then hitmark. Nested proc damage can resolve before the
+    // outer mark, so pair by body and unwind each contact in this drain only.
+    const contacts = new Map(), deaths = new Map();
     for (const e of events) {
       // The floor at the event: effects spawned for it sit on it. Impacts place their own.
       if (e.t === 'prologue') { noteGroundMark(this.raidRef, e); noteSetPiece(this, this.raidRef, e); }   // PR-F3 marks, PR-F4 set pieces
@@ -589,9 +642,31 @@ export class Scene {
         case 'tracer': this.fx.tracer(e); break;
         case 'hit': {
           // What was struck decides the impact (impacts.js); a crit still lands hard.
-          if (e.id != null && e.type !== 'dot') this.pendingHits.push(e);
+          if (e.id != null && e.type !== 'dot') {
+            this.pendingHits.push(e);
+            contacts.set(e.id, { hit: e, prior: contacts.get(e.id) });
+          }
           this.fx.hit(e);
-          if (e.big) { this.shock(e.x, e.z, 1.4, [1, 0.9, 0.6], 0.18, 3); this.kick(0.12); }
+          if (e.big) this.shock(e.x, e.z, 1.4, [1, 0.9, 0.6], 0.18, 3);
+          break;
+        }
+        case 'hitmark': {
+          const contact = contacts.get(e.id);
+          if (contact?.prior) contacts.set(e.id, contact.prior); else contacts.delete(e.id);
+          const death = e.kill && deaths.get(e.id);
+          const ranked = !e.proc && e.type !== 'summon' && (e.type === 'skill' || e.m2 || e.crit);
+          const px = death?.px || (e.finisher ? 1.2 : ranked ? 2 : 0);
+          if (px && e.id != null) {
+            // Apparent bodies can confirm damage without a C1 hit. A killed body may already
+            // be gone from the roster; its kill event still carries the last position.
+            const bearing = contact?.hit || death, source = e.source ?? e.type;
+            if (bearing) this.impulse(bearing.dx, bearing.dz, px, source);
+            else {
+              const body = this.animRaid?.enemies.find(b => b.id === e.id), p = this.animRaid?.player;
+              if (body && p) this.impulse(body.x - p.x, body.z - p.z, px, source);
+            }
+          }
+          if (death) deaths.delete(e.id);
           break;
         }
         case 'wallhit': this.fx.wallHit(e); break;
@@ -600,7 +675,9 @@ export class Scene {
           const n = kills++ < 6 ? (e.big ? 34 : 10) : 3;
           this.burst(e.x, 1.1, e.z, n, e.big ? 11 : 6, 0.7, 0.24, e.col || [1, 0.15, 0.55]);
           if (kills < 4) this.flash(e.x, 1.5, e.z, e.col || [1, 0.15, 0.55], 10, 2.5, 0.22);
-          if (e.big) this.kick(0.3);
+          const hit = contacts.get(e.body?.id)?.hit, p = this.animRaid?.player;
+          deaths.set(e.body?.id, { dx: hit?.dx ?? e.x - p?.x, dz: hit?.dz ?? e.z - p?.z,
+            px: !e.elite ? 0 : ENEMIES[e.body?.kind]?.boss ? 7 : 4 });
           // The body stays for a moment: it buckles and sinks into the street.
           if (e.body && this.ghosts.length < 48 && e.body.kind !== 'cyst' && e.body.kind !== 'dummy' && e.body.kind !== 'matron' && e.body.kind !== 'regent') {
             const b = e.body, civ = b.kind === 'civ';
@@ -661,6 +738,8 @@ export class Scene {
         default: break;
       }
     }
+    // A death from a tick or the environment may have no hitmark or named attack source.
+    for (const { dx, dz, px } of deaths.values()) if (px) this.impulse(dx, dz, px, 'elite death');
     this.ey = 0;
   }
 
@@ -718,6 +797,7 @@ export class Scene {
     }
     mat4Perspective(c.proj, c.fov, aspect, 0.3, 2600);
     mat4LookAt(c.view, c.ex, c.ey, c.ez, c.tx, c.ty, c.tz);
+    this.contactSpring?.draw(dt, this.opts.shake, this.r, c);
     mat4Mul(c.vp, c.proj, c.view);
     const v = c.view;
     c.right = [v[0], v[4], v[8]]; c.up = [v[1], v[5], v[9]]; c.fwd = [-v[2], -v[6], -v[10]];

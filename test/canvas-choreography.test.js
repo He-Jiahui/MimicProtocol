@@ -17,18 +17,20 @@ function fixture(t) {
   const scene = { cam: {}, gy: () => 0, settleCamera() {}, toScreen(x, y, z, w, h, out) { out[0] = x; out[1] = y; return state.project; } };
   const raid = { mode: 'tutorial', time: 0, pickups: [], acc: { scans: new Map() }, player: { classId: 'rifleman', x: 0, z: 0 }, summons: [], enemies: [] };
   function paint() {
-    const paths = [], labels = []; let path = [], alpha = 1;
+    const paths = [], labels = [], ink = []; let path = [], alpha = 1, font, color;
     hud.ctx = new Proxy({}, { get: (_, key) => (...v) => {
       if (key === 'beginPath') path = [];
       if (['moveTo','lineTo','arc','closePath'].includes(key)) path.push([key,...v]);
       if (key === 'stroke') paths.push(path);
-      if (key === 'fillText') labels.push([...v, alpha]);
-    }, set: (_, key, val) => { if (key === 'globalAlpha') alpha = val; return true; } });
+      if (key === 'fillText') { labels.push([...v, alpha]); ink.push({ text: v[0], font, color }); }
+    }, set: (_, key, val) => { if (key === 'globalAlpha') alpha = val;
+      if (key === 'font') font = val;
+      if (key === 'fillStyle') color = val; return true; } });
     const dt = Math.max(0, (now - last) / 1000);
     last = now;
     settleCoveredFeedback(state.covered, scene, hud);
     hud.drawOverlay(raid, scene, state.covered ? 0 : dt, { ndcX: 0, ndcY: 0, sim: {} }, false);
-    return { paths, labels, radius: paths.find(p => p[0]?.[0] === 'arc' && p[0][1] === 400)?.[0][3] };
+    return { paths, labels, ink, radius: paths.find(p => p[0]?.[0] === 'arc' && p[0][1] === 400)?.[0][3] };
   }
   return { hud, state, scene, raid, paint, clock: (v, seek = false) => { now = v; if (seek) last = v; }, emit: (...events) => hud.handleEvents(events) };
 }
@@ -80,4 +82,74 @@ test('damage text rests by 200 ms, fades only on exit, and a nonprojectable bear
   state.project = true; assert.ok(!paint().paths.some(p => p[0]?.[3] === 62), 'no old bearing reappears');
   hud.reducedMotion.matches = true; emit(damage); clock(1590); assert.deepEqual(label().slice(2), [2, 1]);
   clock(1650); assert.equal(label(), undefined);
+});
+
+const round = (id, amount, extra) => ({ t: 'dmg', x: 5, z: 0, h: 2, id, amount, ...extra });
+const fontPx = mark => Number(mark.font.match(/([\d.]+)px/)[1]);
+
+test('three rounds sum on their body and retain the middle critical at the canvas', t => {
+  const { emit, paint, clock } = fixture(t);
+  emit(round(0, 4.4)); clock(45); paint(); emit(round(7, 6), round(0, 5.4, { crit: true }));
+  clock(110); paint(); emit(round(0, 3.4));
+  const { ink } = paint();
+  assert.deepEqual(ink.map(m => [m.text, m.color]), [['6', '#ffffff'], ['13', '#ffd76a']]);
+  assert.equal(fontPx(ink[1]), 17, 'round once after adding; a merge does not restart the pop');
+});
+
+test('the same body joins at a 120 ms gap but splits after it; absent IDs never join', t => {
+  const { emit, paint, clock, hud } = fixture(t);
+  emit(round(1, 3)); clock(120); paint(); emit(round(1, 5));
+  clock(241); paint(); emit(round(1, 7), round(undefined, 1), round(undefined, 1));
+  assert.deepEqual(hud.nums.map(n => n.amount), [8, 7, 1, 1]);
+});
+
+test('damage type eases to its resting size at 90 ms; reduced motion holds size, position and opacity', t => {
+  const { emit, paint, clock, hud } = fixture(t);
+  for (const still of [false, true]) {
+    const start = still ? 1000 : 0;
+    hud.reducedMotion.matches = still; clock(start, true); emit(round(1, 9));
+    const samples = [0, 45, 90, 200, 690, 750].map(ms => {
+      clock(start + ms); const { ink, labels } = paint();
+      const mark = ink.find(m => m.text === '9');
+      return mark && [fontPx(mark) / 13, ...labels.find(([v]) => v === '9').slice(2)];
+    });
+    assert.equal(samples[5], undefined);
+    if (still) for (const at of samples.slice(0, 5)) assert.deepEqual(at, [1, 2, 1]);
+    else {
+      assert.ok(Math.abs(samples[0][0] - 1.2) < 1e-9);
+      assert.ok(samples[1][0] > 1 && samples[1][0] < 1.2);
+      assert.deepEqual(samples[2].slice(0, 1), [1]); assert.equal(samples[4][0], 1);
+    }
+  }
+});
+
+test('dots, credits and item pairs keep their own grouping and ink beside ordinary rounds', t => {
+  const { emit, paint, clock } = fixture(t);
+  const dot = { dot: true }, item = { itemPair: 0, targetId: 1 };
+  const credit = { t: 'credits', id: 1, x: 5, z: 0, amount: 2 };
+  emit(round(1, 20), round(1, 3, dot), round(1, 4, dot), round(1, 1, { ...dot, x: 10 }),
+    credit, credit, round(1, 8, item), round(1, 3), round(1, 2, item), round(2, 5, {guard:true}));
+  clock(150);
+  const { ink } = paint();
+  assert.deepEqual(ink.map(m => [m.text, m.color, fontPx(m)]), [
+    ['5', '#9eaabd', 13], ['10', '#ffffff', 13], ['+2', '#7fe9ff', 11], ['+2', '#7fe9ff', 11],
+    ['1', '#a8ff7a', 11], ['7', '#a8ff7a', 11], ['23', '#ffffff', 13],
+  ]);
+});
+
+test('the shared floating-label pool retains only its newest 60 entries', t => {
+  const { emit, hud } = fixture(t);
+  for (let id = 1; id <= 60; id++) emit(round(id, id));
+  emit({ t: 'credits', x: 0, z: 0, amount: 8 }, { t: 'dodged' }, round(61, 61));
+  assert.equal(hud.nums.length, 60); assert.equal(hud.nums[0].amount, 4);
+  assert.equal(hud.nums.at(-1).amount, 61);
+});
+
+test('a newly delivered number gets the full 90 ms pop after a long preceding frame', t => {
+  const { clock, emit, paint } = fixture(t);
+  paint(); clock(100); emit(round(1, 9));
+  const size = () => fontPx(paint().ink.find(m => m.text === '9'));
+  assert.ok(Math.abs(size() - 15.6) < 1e-9);
+  clock(145); assert.ok(Math.abs(size() - 14.3) < 1e-9);
+  clock(190); assert.equal(size(), 13);
 });
