@@ -19,6 +19,10 @@ const sheet = (wind,tail,phrases,Anticipation,contact,Dissipation) => spec =>
   ({wind,tail,phrases,tracks:{Anticipation,Impact:contact(spec),Dissipation}});
 
 export const hostileSheets = {
+  'elite.defeat': sheet(1,28,'The last plate folds inward; a low scuff settles where the body fell.',
+    [pose(0,1,0,.2)],strike(.84,1,glint(0,1,.34,0)),
+    [shake(5.9),body(0,9,.93,0,[3,.61]),pose(0,13,.84,0),tone(2,9,.11,0),dust(5,23,.46,9,1.6,'ground')]),
+
   'walker.slash': sheet(3,14,'Shoulder leads a single cut. The edge tucks back in three frames; only a low scuff remains.',
     [pose(0,3,0,.64,[1,.43])], strike(-.31,.82),
     [shake(1.3),body(0,3,.82,0),pose(0,5,-.31,0),dust(3,11,.27,5,2.3,'ground')]),

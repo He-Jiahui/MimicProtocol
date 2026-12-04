@@ -50,7 +50,9 @@ for (const [section, rows] of Object.entries(expected)) {
       // The first Barrage round reaches this target at 67 ms, one frame into
       // the authored shake. V7 admits that residual, not the earlier press peak.
       const v7 = section==='skills' && row.classId==='rifleman' && row.slot==='r';
-      assert.deepStrictEqual(actual[section][i], v7 ? {...row,lensPeak:.48} : row);
+      // Offset Break is deliberately lower in V8. Preserve every timing field.
+      const v8 = section==='skills' && row.classId==='surveyor' && row.slot==='m2';
+      assert.deepStrictEqual(actual[section][i], v7 ? {...row,lensPeak:.48} : v8 ? {...row,lensPeak:.34} : row);
     });
   }
 }

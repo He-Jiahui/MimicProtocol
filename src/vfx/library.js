@@ -1,5 +1,6 @@
 import { shippedSheets, editedScores } from './edits.js';
 import { compose, validate } from './score.js';
+import { K } from '../ui/pending-keys.js';
 import { SKILL_KITS } from '../sim/skill-data.js';
 
 // Body vocabulary is shared with the catalogue: releases reuse its measured
@@ -82,6 +83,13 @@ for(const [actor,rows] of Object.entries(enemies)) for(const [key,name,body,colo
   const rank=phaseChanges.has(id) ? 4 : actor==='matron' || actor==='regent' ? 3 : lightContacts.has(id) ? 1 : 2;
   specs.push({id,rank,actor,actorKind:['elite','lurker'].includes(actor)?'walker':actor,name,body,ink:pigments[color],sound,radius,template:'B'});
 }
+// These are outcomes, not kit buttons or the Blazing affix's delayed attack.
+// The editor auditions the shared boss/operator sheets on a representative body.
+specs.push(
+  {id:'boss.defeat',name:K.bossDefeat,actor:'boss',actorKind:'matron',template:'B',rank:4,body:'crown',ink:pigments.brass,sound:'killbig',radius:4.3},
+  {id:'elite.defeat',name:K.eliteDefeat,actor:'elite',actorKind:'walker',template:'B',rank:3,body:'wardBreak',ink:pigments.milk,sound:'killbig',radius:2.5},
+  {id:'operator.fall',name:K.operatorFall,actor:'rifleman',template:'A',rank:4,body:'wardBreak',ink:pigments.ice,sound:'lose',radius:1.9},
+);
 export const scores = Object.fromEntries(specs.map(spec => {
   if (!shippedSheets[spec.id]) throw new Error(`Missing shipped sheet: ${spec.id}`);
   return [spec.id, compose(spec, shippedSheets[spec.id](spec))];

@@ -1122,6 +1122,7 @@ export class Raid {
     const p = this.player, big = !!e.elite || e.kind === 'brute' || !!ENEMIES[e.kind].boss || e.kind === 'titan';
     this.emit({ t: 'kill', x: e.x, z: e.z, y: e.ay, big, elite: !!e.elite || !!ENEMIES[e.kind].boss, col: e.kind === 'spitter' ? [0.4, 1, 0.2] : e.kind === 'hollow' ? [1, 0.5, 0.1] : e.flier ? [0.75, 0.25, 1] : [1, 0.15, 0.55], body: { id: e.id, kind: e.kind, face: e.face, scale: e.scale, look: e.look, animT: e.animT, r: e.r, ay: e.ay, mode: e.mode, fy: e.fy, unmasked: e.wasDisguised, affixes: e.elite } });
     this.sfx(big ? 'killbig' : 'kill', e.x, e.z);
+    if (ENEMIES[e.kind].boss || e.elite) this.onPresentation?.(ENEMIES[e.kind].boss ? 'boss.defeat' : 'elite.defeat', e);
     if (e.group && this.groups[e.group]) this.groups[e.group].alive--;
     if (e.silk || e.kind === 'cyst') brokenBrood(this, e);
     if (e.hordeWave) prologueHordeKill(this, e);
@@ -3395,6 +3396,7 @@ export class Raid {
     this.choice=null;this.rewards.length=0;
     const p = this.player;
     p.dash = p.chain = null; p.breakChain = false;
+    if (outcome === 'dead' && ending !== 'abandon' && (p.hp <= 0 || typeof ending === 'object' && ending)) this.onPresentation?.('operator.fall', p);
     if (this.mode === 'range') { this.over = true; p.dead = true; return; }
     closeStall(this, 'over');
     // Leaving between periodic saves must not rewind the chosen carrier's clock.

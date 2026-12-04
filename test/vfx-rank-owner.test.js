@@ -8,8 +8,9 @@ const light='walker.slash mite.pounce spitter.spit spitter.pool skitter.leap bel
 const phases=['matron.transition','matron.frenzy','regent.transition','regent.gale'];
 test('the confirmed family is immutable for every shipped score, including light contacts and phase three',()=>{
   for(const s of Object.values(scores)) {
-    const expected=s.template==='A' ? {M1:1,M2:2,S:2,R:3}[s.slot] : phases.includes(s.id) ? 4 :
-      ['matron','regent'].includes(s.actor) ? 3 : light.includes(s.id) ? 1 : 2;
+    const ending={'boss.defeat':4,'elite.defeat':3,'operator.fall':4}[s.id];
+    const expected=ending ?? (s.template==='A' ? {M1:1,M2:2,S:2,R:3}[s.slot] : phases.includes(s.id) ? 4 :
+      ['matron','regent'].includes(s.actor) ? 3 : light.includes(s.id) ? 1 : 2);
     assert.equal(s.rank,expected,s.id);
     assert.throws(()=>readEdit(s,{...s,rank:0}),/identity mismatch: rank/);
   }

@@ -3,6 +3,9 @@
 // the English text until a translator adds it to src/i18n/zh-CN.js. Once translated, a key can
 // move back to a literal t() call, where the catalogue test will hold it.
 export const K = {
+  // TODO(codex): translate the three V8 score names in the timeline selector.
+  bossDefeat: 'Boss defeat', eliteDefeat: 'Elite defeat', operatorFall: 'Operator fall',
+
   // TODO(codex): translate. X-ITEM-RUNES-1 binding instruments and draft.
   emptySensor: 'Empty sensor slot', emptyEffector: 'Empty effector slot', saturatedPool: 'Pool saturated: excess charge is lost.', sensors: 'Sensors', effectors: 'Effectors', bindingRow: 'Binding {n}', emptyBinding: 'Empty binding',
   bindingLocked: 'Locked: this pair cannot be swapped.', advancedRecipes: 'Advanced recipes · both pieces need level 4',

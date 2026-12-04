@@ -14,17 +14,17 @@ function runJson(script) {
 const { census, validator } = runJson(`${practice}measure.mjs`);
 const receipt = JSON.parse(readFileSync(new URL(`${practice}receipt-7802ab81.json`, root), 'utf8'));
 
-test('the shipped library contains 94 scores', () => {
-  assert.equal(census.scores, 94);
+test('the shipped library contains 97 scores', () => {
+  assert.equal(census.scores, 97);
 });
 
-test('all 94 shipped scores validate', () => {
-  assert.equal(Object.keys(scores).length, 94);
+test('all 97 shipped scores validate', () => {
+  assert.equal(Object.keys(scores).length, 97);
   for (const score of Object.values(scores)) assert.equal(validate(score), score);
 });
 
-test('all 94 shipped scores validate after a JSON round trip', () => {
-  assert.equal(Object.keys(scores).length, 94);
+test('all 97 shipped scores validate after a JSON round trip', () => {
+  assert.equal(Object.keys(scores).length, 97);
   for (const score of Object.values(scores)) {
     const copy = JSON.parse(JSON.stringify(score));
     assert.equal(validate(copy), copy);
@@ -38,8 +38,8 @@ test('a second release shake is refused even with the authored peak and tau', ()
   assert.throws(() => validate(score), /only one release shake/);
 });
 
-test('seven local scores have no shake clip; the other 87 have one', () => {
-  assert.deepEqual(census.shakeClipsPerScore, { 0: 7, 1: 87 });
+test('only the six encounter endings or phases continue the recovery into a second segment', () => {
+  assert.deepEqual(census.shakeClipsPerScore, { 0: 7, 1: 84, 2: 6 });
 });
 
 test('template B scores contain no movement clips', () => {
