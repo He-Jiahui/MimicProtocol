@@ -58,6 +58,9 @@ const drifts = new Set(['rise','fall','wake','inward','ground']);
 // The editor and shipped recipes share this allowlist. Screen optics and clock
 // controls have no score channel; glint denotes light at the contact point.
 const instruments = new Set('animation movement body orbit trail dust glint rumble hit tailTone voice shake decal'.split(' '));
+const lightContacts=new Set(['walker.slash','mite.pounce','spitter.spit','spitter.pool',
+  'skitter.leap','bellows.drop','bellows.skim','lurker.rifle']);
+export const isLightContact = id => lightContacts.has(id);
 const longEndings = new Set(['matron.transition', 'matron.frenzy', 'regent.transition', 'regent.gale', 'boss.defeat', 'operator.fall']);
 export function validate(s) {
   function need(ok, rule) { if (!ok) throw new Error(`${s.id}: ${rule}`); }
@@ -77,7 +80,9 @@ export function validate(s) {
   for (const t of s.tracks) {
     for (const field of Object.keys(t)) need(clipFields.has(field), `unknown clip field: ${field}`);
     const at = startOf(s,t), w = p[t.phase];
-    need(w && Number.isInteger(at) && t.offset >= 0 && Number.isInteger(t.length) && t.length > 0 && at >= w[0] && at+t.length <= w[1], 'clip outside its phase');
+    // Only this release may end between frames; starts and phase windows stay integral.
+    const plagueTrim = s.id === 'plagueBurst' && s.rank === 3 && s.template === 'A' && t.channel === 'shake' && t.length === 11.25;
+    need(w && Number.isInteger(at) && t.offset >= 0 && (Number.isInteger(t.length) || plagueTrim) && t.length > 0 && at >= w[0] && at+t.length <= w[1], 'clip outside its phase');
     need(!s.local || !lens.has(t.channel), 'local score cannot use a lens channel');
     need(instruments.has(t.channel), 'unknown channel');
     need(t.trigger===(t.phase===A?'open':'impact'), 'clip must follow its phase marker');
@@ -118,7 +123,8 @@ export function validate(s) {
     }
     if(t.phase===D && at+t.length===s.end) need(t.keys.at(-1)[1]===0 && Math.abs(curve(t,t.length-1))<.01, 'final release must return to rest before cutoff');
     need(['easeIn','easeOut','step','exp'].includes(t.easing), 'unknown easing');
-    need(t.keys.length >= 2 && t.keys[0][0] === 0 && t.keys.at(-1)[0] === t.length && t.keys.every(([f,v],i) => Number.isInteger(f) && Number.isFinite(v) && (!i || f > t.keys[i-1][0])), 'invalid curve keys');
+    need(t.keys.length >= 2 && t.keys[0][0] === 0 && t.keys.at(-1)[0] === t.length && t.keys.every(([f,v],i) =>
+      (Number.isInteger(f) || (plagueTrim && f === t.length)) && Number.isFinite(v) && (!i || f > t.keys[i-1][0])), 'invalid curve keys');
     if (['trail','dust','orbit','body','animation'].includes(t.channel)) need(['easeIn','easeOut'].includes(t.easing), 'motion requires easing');
     const limit=t.channel==='shake'?12:t.channel==='movement' || t.channel==='animation'?1:1.5;
     need(t.keys.every(([,v])=>Math.abs(v)<=limit && (v>=0 || ['animation','movement'].includes(t.channel))), 'value outside channel range');
@@ -127,7 +133,8 @@ export function validate(s) {
     if (t.channel === 'shake') {
       need(t.phase === D, 'shake must be in the release phase');
       need(lane.length === 1 || (lane.length === 2 && s.rank === 4 && longEndings.has(s.id)), 'only one release shake is allowed');
-      need(t.easing === 'exp' && t.tau > 0 && t.length === 12, 'shake envelope');
+      const lightTrim = s.rank === 1 && s.template === 'B' && isLightContact(s.id) && t.length === 8;
+      need(t.easing === 'exp' && t.tau > 0 && (t.length === 12 || lightTrim || plagueTrim), 'shake envelope');
       if (firstShake) {
         // The endpoint key is zero at cutoff; the join uses the decay's left-hand limit.
         const residual = firstShake.keys[0][1] * Math.exp(-firstShake.length / firstShake.tau);

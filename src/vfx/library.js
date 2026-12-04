@@ -1,5 +1,5 @@
 import { shippedSheets, editedScores } from './edits.js';
-import { compose, validate } from './score.js';
+import { compose, isLightContact, validate } from './score.js';
 import { K } from '../ui/pending-keys.js';
 import { SKILL_KITS } from '../sim/skill-data.js';
 
@@ -75,12 +75,10 @@ const enemies={
 };
 // Confirmed releases (P12/D10). elite.death is the Blazing affix's delayed
 // blast; the kill itself is a separate event. Arrival is not a phase change.
-const lightContacts=new Set(['walker.slash','mite.pounce','spitter.spit','spitter.pool',
-  'skitter.leap','bellows.drop','bellows.skim','lurker.rifle']);
 const phaseChanges=new Set(['matron.transition','matron.frenzy','regent.transition','regent.gale']);
 for(const [actor,rows] of Object.entries(enemies)) for(const [key,name,body,color,sound,radius] of rows){
   const id=`${actor}.${key}`;
-  const rank=phaseChanges.has(id) ? 4 : actor==='matron' || actor==='regent' ? 3 : lightContacts.has(id) ? 1 : 2;
+  const rank=phaseChanges.has(id) ? 4 : actor==='matron' || actor==='regent' ? 3 : isLightContact(id) ? 1 : 2;
   specs.push({id,rank,actor,actorKind:['elite','lurker'].includes(actor)?'walker':actor,name,body,ink:pigments[color],sound,radius,template:'B'});
 }
 // These are outcomes, not kit buttons or the Blazing affix's delayed attack.

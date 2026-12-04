@@ -5,7 +5,7 @@ const envelope = channel => (start, length, from, to, ...between) =>
   [channel, start, length, from, to, {keys:[[0,from], ...between, [length,to]]}];
 const pose = envelope('animation'), mark = envelope('decal'), gather = envelope('orbit');
 const body = envelope('body'), glint = envelope('glint'), breath = envelope('rumble'), tone = envelope('tailTone');
-const shake = amplitude => ['shake',0,12,amplitude,0,{easing:'exp',tau:2.5}];
+const shake = (amplitude, length=12) => ['shake',0,length,amplitude,0,{easing:'exp',tau:2.5}];
 const dust = (start,length,from,life,hz,drift,amp=.12) =>
   ['dust',start,length,from,0,{life,noise:{hz,amp},drift}];
 const strands = (start,length,from,life,moveRate) =>
@@ -25,23 +25,23 @@ export const hostileSheets = {
 
   'walker.slash': sheet(3,14,'Shoulder leads a single cut. The edge tucks back in three frames; only a low scuff remains.',
     [pose(0,3,0,.64,[1,.43])], strike(-.31,.82),
-    [shake(1.3),body(0,3,.82,0),pose(0,5,-.31,0),dust(3,11,.27,5,2.3,'ground')]),
+    [shake(1.3,8),body(0,3,.82,0),pose(0,5,-.31,0),dust(3,11,.27,5,2.3,'ground')]),
 
   'mite.pounce': sheet(2,13,'Fold tight, spring to a point, then let a narrow thread outrun the feet.',
     [pose(0,2,.24,.93)], strike(-.70,.93),
-    [shake(1.2),body(0,2,.92,0),strands(0,7,.47,4,.58),dust(6,7,.20,3,2.7,'wake')]),
+    [shake(1.2,8),body(0,2,.92,0),strands(0,7,.47,4,.58),dust(6,7,.20,3,2.7,'wake')]),
 
   'spitter.spit': sheet(4,16,'A throat pulse precedes one bead; the tiny rebound stays at the mouth, apart from the landing.',
     [pose(0,4,0,.68,[2,.66],[3,.37]),breath(1,3,.02,.09)], strike(-.22,.87),
-    [shake(.85),body(0,6,.84,0,[1,.36],[3,.45]),dust(1,15,.22,6,1.6,'rise')]),
+    [shake(.85,8),body(0,6,.84,0,[1,.36],[3,.45]),dust(1,15,.22,6,1.6,'rise')]),
 
   'spitter.pool': sheet(2,24,'The wet imprint spreads low, holds at its rim, then loses its fumes from the centre last.',
     [pose(0,2,0,.22),mark(1,1,.18,.29)], strike(-.08,.85),
-    [shake(.8),body(0,16,.8,0,[4,.44],[9,.39]),tone(2,7,.055,0),dust(7,17,.51,9,1.15,'rise')]),
+    [shake(.8,8),body(0,16,.8,0,[4,.44],[9,.39]),tone(2,7,.055,0),dust(7,17,.51,9,1.15,'rise')]),
 
   'skitter.leap': sheet(3,18,'Dip twice before the split wake. The limbs recover before the long parallel streaks die.',
     [pose(0,3,.09,.78,[1,.54],[2,.28])], strike(-.64,.92),
-    [shake(1.55),body(0,5,.84,0,[3,.63]),pose(0,4,-.64,0),strands(2,11,.56,6,.83),dust(10,8,.19,4,2.8,'wake')]),
+    [shake(1.55,8),body(0,5,.84,0,[3,.63]),pose(0,4,-.64,0),strands(2,11,.56,6,.83),dust(10,8,.19,4,2.8,'wake')]),
 
   'brute.slam': sheet(4,25,'Brace over the front wedge; stone plates lift in one stride, then the weight sinks into grit.',
     [mark(0,4,.34,.72),pose(1,3,.18,.96),breath(2,2,.04,.18)], strike(-.74,.98),
@@ -105,7 +105,7 @@ export const hostileSheets = {
 
   'bellows.drop': sheet(3,17,'The bladder pinches and slips free. A low shoulder rebound and a little falling vapour stay with the Ray.',
     [pose(0,3,.21,.75,[1,.54]),breath(1,2,.02,.08)], strike(-.33,.75),
-    [shake(.85),body(0,4,.70,0),pose(1,8,-.33,0,[4,.17]),dust(4,13,.35,7,1.7,'fall')]),
+    [shake(.85,8),body(0,4,.70,0),pose(1,8,-.33,0,[4,.17]),dust(4,13,.35,7,1.7,'fall')]),
 
   'bellows.landing': sheet(2,25,'The sac flattens before its skin gives; a second low mist crest replaces the fast cinder crown.',
     [mark(0,2,.44,.68),pose(1,1,.21,.50)], strike(-.43,.94),
@@ -113,7 +113,7 @@ export const hostileSheets = {
 
   'bellows.skim': sheet(4,23,'The wing folds into a low pass. Two pale wakes comb out as the body levels, without a blast.',
     [pose(0,4,.04,.50,[3,.45])], strike(-.16,.62),
-    [shake(.48),body(0,11,.58,0,[6,.45]),pose(0,9,-.16,0),strands(3,15,.35,8,.49),dust(13,10,.15,5,1.25,'wake')]),
+    [shake(.48,8),body(0,11,.58,0,[6,.45]),pose(0,9,-.16,0),strands(3,15,.35,8,.49),dust(13,10,.15,5,1.25,'wake')]),
 
   'spindle.field': sheet(3,29,'A brake pulse draws the field tight. Let the rim pinch a second time under the long decaying intake.',
     [gather(0,3,.84,.22),pose(1,2,.12,.70)], strike(-.47,.91),
@@ -165,7 +165,7 @@ export const hostileSheets = {
 
   'lurker.rifle': sheet(2,13,'A level shoulder and one dry muzzle tick. The bolt goes out before a tiny wisp rises from the barrel.',
     [pose(0,2,.02,.24)], strike(-.29,.83,glint(0,1,.21,0)),
-    [shake(.8),body(0,2,.8,0),pose(0,4,-.29,0),dust(2,11,.20,5,2,'rise')]),
+    [shake(.8,8),body(0,2,.8,0),pose(0,4,-.29,0),dust(2,11,.20,5,2,'rise')]),
 
   'lurker.heelprint': sheet(3,24,'Set the heel at the expired mark. Its print holds level while the foot lifts, then fades into a shallow scuff.',
     [mark(0,3,.22,.7),pose(0,3,.04,.69,[1,.21])], strike(.57,.93),

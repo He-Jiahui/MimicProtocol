@@ -10,7 +10,7 @@ const strike = (s, pose, body, glint) => {
   return [clip('animation',0,frames,pose,pose), clip('body',0,frames,body,body),
     clip('hit',0,1,1,1,{cue:s.sound}), clip('glint',0,1,glint,0,{life:1})];
 };
-const shake = px => clip('shake',0,12,px,0,{easing:'exp',tau:2.2});
+const shake = (px, length=12) => clip('shake',0,length,px,0,{easing:'exp',tau:2.2});
 const stroke = (at, frames, shape, from, to=0) => clip('body',at,frames,from,to,{shape});
 const filament = (at, frames, gain, life, speed) => clip('trail',at,frames,gain,0,{life,moveRate:speed,scaleRate:speed*2});
 const residue = (at, frames, gain, life, amp, hz, drift) => clip('dust',at,frames,gain,0,{life,noise:{amp,hz},...(drift ? {drift} : {})});
@@ -171,7 +171,7 @@ export const playerSheets = {
     curve('rumble',0,[[0,.02],[5,.2],[9,.045],[18,.44]]),curve('orbit',2,[[0,.82],[5,.22],[9,.62],[16,.08]]),
     clip('animation',11,7,0,.68),
   ],strike(s,-.4,1,.86), [
-    shake(4.9),curve('body',0,[[0,1],[5,.2],[9,.56],[15,.12],[19,.33],[26,0]]),
+    shake(4.9,11.25),curve('body',0,[[0,1],[5,.2],[9,.56],[15,.12],[19,.33],[26,0]]),
     clip('orbit',15,12,.55,.045),
     filament(4,19,.67,7,.38),residue(19,27,.61,18,.14,1.4,'inward'),
   ]),

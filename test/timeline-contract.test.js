@@ -57,12 +57,48 @@ test('the six rank-4 endings decay continuously across +12 and rest at +24', () 
   }
 });
 
+test('short shakes cut off at the authored boundary and still accept the original 12-frame edit', () => {
+  const light = ['walker.slash', 'mite.pounce', 'spitter.spit', 'spitter.pool', 'skitter.leap',
+    'bellows.drop', 'bellows.skim', 'lurker.rifle'];
+  for (const id of [...light, 'plagueBurst']) {
+    const s = structuredClone(scores[id]), [t] = shakes(s), release = s.phases.Dissipation[0];
+    const cutoff = id === 'plagueBurst' ? 11.25 : 8;
+    assert.ok(sample(s, release + cutoff - .001).channels.shake > 0, id);
+    assert.equal(sample(s, release + cutoff).channels.shake, undefined, id);
+    t.length = t.keys[1][0] = 12;
+    assert.equal(validate(s), s);
+  }
+});
+
+test('short shakes do not authorize other scores, fractional starts, keys, or phase overruns', () => {
+  const refusals = [
+    ['walker.slash', s => { s.id = 'unlisted'; }, /shake envelope/],
+    ['walker.slash', s => { s.rank = 2; }, /shake envelope/],
+    ['boss.defeat', (s, t) => { t.length = t.keys[1][0] = 8; }, /shake envelope/],
+    ['plagueBurst', s => { s.id = 'barrage'; }, /clip outside its phase/],
+    ['plagueBurst', (s, t) => { t.length = t.keys[1][0] = 11.5; }, /clip outside its phase/],
+    ['plagueBurst', (s, t) => { t.offset += .25; }, /clip outside its phase/],
+    ['plagueBurst', (s, t) => { t.offset += s.tail - 11; }, /clip outside its phase/],
+    ['plagueBurst', (s, t) => { t.keys.splice(1, 0, [6.25, .1]); }, /invalid curve keys/],
+    ['plagueBurst', s => {
+      const body = s.tracks.find(t => t.phase === 'Dissipation' && t.channel === 'body');
+      body.length = 11.25; body.keys = [[0, 1], [11.25, 0]];
+    }, /clip outside its phase/],
+  ];
+  for (const [id, edit, error] of refusals) {
+    const s = structuredClone(scores[id]); edit(s, shakes(s).at(-1));
+    assert.throws(() => validate(s), error, id);
+  }
+});
+
 test('every other nonlocal score refuses even a seamless second shake', () => {
   for (const original of Object.values(scores).filter(s => !s.local && !longEndings.includes(s.id))) {
     const score = structuredClone(original), [first] = shakes(score);
     // Give short sheets room so that the count rule alone refuses the edit.
     score.tail = Math.max(score.tail, 24);
     score.end = score.phases.Dissipation[1] = score.phases.Dissipation[0] + score.tail;
+    // A seamless second clip needs a whole-frame start, even on the trimmed Plague sheet.
+    if (score.id === 'plagueBurst') first.length = first.keys[1][0] = 12;
     validate(score);
     const next = structuredClone(first);
     next.offset += first.length;
@@ -144,5 +180,5 @@ test('V8 changes only the reviewed cadence and layout rows on official main', ()
   assert.equal(digest(rows.slice(0, 94).map(r => ({ ...r, ...before[r.id] }))),
     'b22eb0691383115197c899f5b15c8164504edd4d55c3c4b41b8fc4b1410fc08d');
   assert.equal(digest(rows.filter((r, index) => Object.hasOwn(before, r.id) || index >= 94)),
-    'f8f15eace2631ac2a36077e3a78042336565d540556563d42075a58d7a0fb694');
+    'df8f8987a3b502e7b5d2df0fd2f6a36e53290f5cc669a514e7fe2df82f0de09d');
 });

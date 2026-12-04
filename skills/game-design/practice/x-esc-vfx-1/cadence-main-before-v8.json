@@ -22,5 +22,32 @@
   },
   "regent.gale": {
     "layout": "41c2019e9b21e9e88b0140527b6440cd221c93fef5a113f55b30bc2e110db11c"
+  },
+  "walker.slash": {
+    "layout": "b439df5b9a649686ca08040db7bc9b48642d1cd8b24f1a0bcb81ec7e90f87e71"
+  },
+  "mite.pounce": {
+    "layout": "f792de99e6958b510390aab946b90d0783c849de62ce605b41aad837e3ad5f82"
+  },
+  "spitter.spit": {
+    "layout": "2bb481bce5260f9bd5e22229a54cd0601d65fde4b30c69c066c7f5ecc2ef4927"
+  },
+  "spitter.pool": {
+    "layout": "74b857b86eebbd7753437d37980abe3f31827fdcabdaf890ffdab08566ff8dfc"
+  },
+  "skitter.leap": {
+    "layout": "8a3394279aa76c82addd8ed9194f7240e038133ae22ed7d84e3dd3a71f93d016"
+  },
+  "bellows.drop": {
+    "layout": "c89b1c405d180c0d5e935457cab5fae93cd8e7214ed968007d3552606f3d21c2"
+  },
+  "bellows.skim": {
+    "layout": "001e2ded319e33bb08cdebfadba37b89625e37b63cc34fdb63604b1dfa58500a"
+  },
+  "lurker.rifle": {
+    "layout": "5c2e71146358638e93ff32cc372d90b62333527e067252bf7cc65fa3c0fda1ca"
+  },
+  "plagueBurst": {
+    "layout": "9cf6cfa41ea8b2c166dafc217cc5d8f16b645ed0039b9a063f15eaea84096d6e"
   }
 }

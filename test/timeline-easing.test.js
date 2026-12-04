@@ -12,7 +12,7 @@ const packet = base.tracks.findLastIndex(t => t.channel === 'body');
 function accepted({score, error}) { assert.ok(score, error); return score; }
 
 test('two-element keys retain every V8 sample and draw argument at quarter frames', () => {
-  // Frozen on V8 parent 1d594e44, from frame zero through the silent end frame, inclusive.
+  // Computed on 9cf80858 with only the nine authorized shake cutoffs, from frame zero through the silent end frame, inclusive.
   const samples = createHash('sha256'), draws = createHash('sha256');
   let frames = 0, commands = 0;
   for (const s of Object.values(scores)) {
@@ -27,7 +27,7 @@ test('two-element keys retain every V8 sample and draw argument at quarter frame
     }
   }
   assert.deepEqual([Object.keys(scores).length,frames,commands], [97,14693,74890]);
-  assert.equal(samples.digest('hex'), 'd6a4b3db147045d4f843446db58a1fa3088d279cd22d77a8686abcb8a73eaab5');
+  assert.equal(samples.digest('hex'), '5ea2b472cb02ae644550d00766b144e180eb92833c7002855a2c3ea9b8878ed6');
   assert.equal(draws.digest('hex'), '731236249c54e14846a1494a935d4a0b3765139789ef04bec00ae74e7a4a2e08');
 });
 
