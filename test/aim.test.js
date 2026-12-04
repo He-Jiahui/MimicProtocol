@@ -6,7 +6,7 @@ import { Raid, stepRaid } from '../src/sim/raid.js';
 import { castSkill } from '../src/sim/skills.js';
 import { LOW_TOP } from '../src/sim/data.js';
 import { Input } from '../src/ui/input.js';
-import { TouchControls } from '../src/ui/touch.js';
+import { field } from './field-touch-fixture.js';
 import { MIN_ELEVATION, MAX_ELEVATION } from '../src/sim/gun.js';
 import { SHAPE, MAT, INST_FLOATS } from '../src/sim/emit.js';
 import { Scene, shoulderPose } from '../src/render/scene.js';
@@ -181,19 +181,42 @@ test('aim: repeated recenter with live simulation restores a deliberate world be
   assert.ok(Math.hypot(px[0]-800, px[1]-450) < .01, 'post-strafe camera follow settles on the center ray');
 });
 
-test('aim: a double tap recenters the touch view; single taps and drags released at center keep their aim', t => {
-  const { scene, input, root, frame } = mouseControls(t), c = scene.cam;
-  const el = { dataset:{ stick:'aim' }, closest(){return this;}, getBoundingClientRect:()=>({width:100,height:100,left:0,top:0}),
-    classList:{add(){},remove(){}}, style:{setProperty(){},removeProperty(){}}, setPointerCapture(){}, hasPointerCapture(){return false;} };
-  const touch = (type,x) => { const e = new Event(type); Object.defineProperty(e,'target',{value:el});
-    Object.assign(e,{pointerType:'touch',pointerId:1,button:0,clientX:x,clientY:50}); root.dispatchEvent(e); };
-  input.setTouchMode(true);
-  touch('pointerdown',50); touch('pointermove',78); frame(); touch('pointermove',50); touch('pointerup',50);
-  const dragged = c.yaw; assert.notEqual(dragged,0); frame(); assert.equal(c.yaw,dragged);
-  c.pitch = 1; touch('pointerdown',50); touch('pointercancel',50); frame(); assert.equal(c.pitch,1);
-  touch('pointerdown',68); touch('pointerup',68); frame(); assert.equal(c.pitch,1, 'a single tap is not a reset');
-  touch('pointerdown',68); touch('pointerup',68); frame(); assert.equal(c.pitch,.18, 'an intentional double tap 18 px off center is still reachable');
+function touchField(t, shoulder = true) {
+  const ctl = controls(shoulder), fieldUI = field(t);
+  Object.assign(ctl.input, { touch: fieldUI.touch, touchMode: true, playerScreen: [] });
+  ctl.look();
+  return { ...ctl, ...fieldUI };
+}
+
+const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} vs ${b}`);
+test('aim: shoulder drag integrates CSS pixels once, even across frames and release; the ray stays centered', t => {
+  const { event, scene: { cam: c }, input, look, hud } = touchField(t);
+  const { yaw, pitch } = c;
+  assert.ok(event('pointerdown', 600, 170).defaultPrevented);
+  assert.ok(!hud.classList.contains('aimOwned'), 'no tactical ring in shoulder view');
+  event('pointermove', 624, 164); look(.1);
+  event('pointermove', 630, 160); event('pointerup', 635, 158); assert.equal(look(.01).m1, false);
+  for (let i=0;i<10;i++) look(.03);
+  near(c.yaw, yaw + 35*.0045); near(c.pitch, pitch - 12*.0045);
   assert.deepEqual([input.ndcX,input.ndcY],[0,0]);
+});
+
+test('aim: the tactical ring retains fixed-stick bearing and reach for identical CSS-pixel drags', t => {
+  const { touch, hud, event } = touchField(t, false);
+  const start = { ...touch.direction };
+  event('pointerdown', 826, 180); event('pointermove', 826, 180); event('pointerup', 826, 180);
+  assert.deepEqual(touch.direction, start, 'clamping the base cannot aim on a stationary press');
+  event('pointerdown', 540, 170); assert.ok(hud.classList.contains('aimOwned'));
+  for (const [dx, dy] of [[1,0], [6,8], [-3,4], [0,-80]]) {
+    event('pointermove', 540+dx, 170+dy);
+    const distance = Math.hypot(dx,dy), length = distance/(64*.34); // MC2: 64 px fixed stick.
+    if (length < .12) { assert.deepEqual(touch.direction,start); continue; }
+    near(touch.direction.x,dx/distance); near(touch.direction.y,dy/distance);
+    near(touch.direction.reach, Math.min(1,length)); near(touch.aim.y,touch.direction.y*touch.direction.reach);
+  }
+  const last = { ...touch.direction }; event('pointerup',540,90);
+  assert.deepEqual(touch.direction,last); assert.deepEqual(touch.aim,{x:0,y:0}); assert.ok(!hud.classList.contains('aimOwned'));
+  assert.ok(!touch.active('m1'));
 });
 
 test('aim: a mouse press cues a distant Latchcut target in both plan and shoulder views', () => {
@@ -209,15 +232,19 @@ test('aim: a mouse press cues a distant Latchcut target in both plan and shoulde
   }
 });
 
-test('aim: mouse, keyboard, touch and right stick can look to both pitch stops without pulling the trigger', () => {
+test('aim: mouse, keyboard, touch and right stick can look to both pitch stops without pulling the trigger', t => {
   for (const source of ['mouse', 'keyboard', 'touch', 'gamepad']) {
-    const { scene, input, look } = controls(true);
+    const { scene, input, look, event } = source === 'touch' ? touchField(t) : controls(true);
     input.touchMode = source === 'touch'; input.locked = source === 'mouse';
     for (const sign of [-1, 1]) {
       if (source === 'gamepad') input.standardPad = () => ({ axes: [0, 0, 0, sign], buttons: [] });
       if (source === 'mouse') input.dpitch = 1e4 * sign;
       if (source === 'keyboard') input.keys = new Set([sign < 0 ? 'ArrowUp' : 'ArrowDown']);
-      if (source === 'touch') input.touch.aim.y = sign;
+      if (source === 'touch') {
+        for (let pass=0; pass<4; pass++) {
+          event('pointerdown',550,180); event('pointermove',550,180+sign*172); event('pointerup',550,180+sign*172); look();
+        }
+      }
       for (let i = 0; i < 100; i++) assert.equal(look().m1, false);
       assert.equal(-scene.cam.pitch, sign < 0 ? MAX_ELEVATION : MIN_ELEVATION);
     }
@@ -263,32 +290,42 @@ test('aim: an unlocked shoulder fires down the center ray and an idle edge point
   assert.ok(hurt(target), 'a primary round actually hits the body in the centered sight');
 });
 
-test('aim: one recenter press restores shoulder framing; a sight-stick drag or cancellation cannot recenter it', t => {
-  const { raid, scene, input, look } = controls(true), c = scene.cam;
-  const root = new EventTarget();
-  const doc = new EventTarget();
-  for (const [key, value] of Object.entries({ document: doc, addEventListener() {} })) {
-    const old = Object.getOwnPropertyDescriptor(globalThis, key);
-    t.after(() => { if (old) Object.defineProperty(globalThis, key, old); else delete globalThis[key]; });
-    globalThis[key] = value;
-  }
-  input.touch = new TouchControls(root);
-  Object.assign(root, { dataset: { stick: 'aim' }, closest: () => root, classList: { add(){}, remove(){} },
-    style: { setProperty(){}, removeProperty(){} }, getBoundingClientRect: () => ({ left: 0, top: 0, width: 100, height: 100 }),
-    setPointerCapture(){}, hasPointerCapture: () => false });
-  const touch = (type,x) => root.dispatchEvent(Object.assign(new Event(type), { pointerId: 1, pointerType: 'touch', button: 0, clientX: x, clientY: 50 }));
-  const pose = () => [c.yaw, c.pitch];
-  raid.player.face = 0; Object.assign(c, { yaw: -1, pitch: -0.9 });
-  touch('pointerdown',50); touch('pointermove',75); touch('pointermove',50); touch('pointerup',50); look();
-  touch('pointerdown',50); touch('pointercancel',50); look();
-  assert.deepEqual(pose(), [-1, -.9]);
-  touch('pointerdown',50); touch('pointerup',50); look();
-  assert.deepEqual(pose(), [-1, -.9], 'a single center tap is not a reset');
-  touch('pointerdown',50); touch('pointerup',50); look();
-  assert.deepEqual(pose(), [-1, .18], 'a second center tap recenters pitch to the entry bearing');
-  assert.deepEqual([input.ndcX, input.ndcY], [0,0]);
-  Object.assign(c, { yaw: -2, pitch: 0.9 }); look(); assert.deepEqual(pose(), [-2,.9], 'touch reset is an edge');
-  input.pressed = new Set(['Home']); look(); assert.deepEqual(pose(), [-1,.18], 'Home restores the stored foot bearing, not muzzle facing');
+test('aim: two short nearby shoulder taps recenter; a drag back to its start breaks the pair', t => {
+  const { event, scene: { cam: c }, input, look } = touchField(t);
+  const tap = (x,t0,duration=70,dx=0) => {
+    event('pointerdown',x,160,1,'touch',undefined,t0);
+    event('pointerup',x+dx,160,1,'touch',undefined,t0+duration); look();
+  };
+  const originalYaw = c.yaw; Object.assign(c,{ yaw:-1, pitch:.7 });
+  tap(490,0); event('pointerdown',490,160,1,'touch',undefined,150);
+  event('pointermove',530,160); event('pointermove',490,160); event('pointerup',490,160,1,'touch',undefined,200); look();
+  assert.equal(c.pitch,.7); tap(490,250); assert.equal(c.pitch,.7);
+  tap(490,621); assert.equal(c.pitch,.7,'301 ms since lift');
+  tap(690,700); assert.equal(c.pitch,.7,'two distant taps do not form a pair');
+  tap(690,780,251); assert.equal(c.pitch,.7,'a long press breaks the pair');
+  tap(690,1100,250); tap(698,1650,250); assert.deepEqual([c.yaw,c.pitch],[originalYaw,.18]);
+  c.pitch=.8; look(); assert.equal(c.pitch,.8,'recenter is consumed exactly once');
+  input.pressed = new Set(['Home']); look(); assert.equal(c.pitch,.18);
+});
+
+test('aim: a coalesced out-and-back excursion cannot become the second recenter tap', t => {
+  const { event, scene: { cam: c }, look } = touchField(t);
+  c.pitch = .7;
+  event('pointerdown', 550, 150); event('pointerup', 550, 150);
+  event('pointerdown', 550, 150);
+  event('pointermove', 550, 150, 1, 'touch', undefined, 30, [{ clientX: 570, clientY: 150 }]);
+  event('pointerup', 550, 150); look(); assert.equal(c.pitch,.7);
+});
+
+test('aim: entering a vehicle drops outstanding shoulder drag; dismount requires a fresh aim press', t => {
+  const { event, scene: { cam: c }, raid, touch, layer, look } = touchField(t);
+  const yaw = c.yaw;
+  event('pointerdown',550,160); event('pointermove',590,160);
+  raid.driving = { yaw:0 }; look(); near(c.yaw,yaw); assert.ok(!layer.hasPointerCapture(1));
+  assert.ok(!event('pointerdown',590,180,2).defaultPrevented);
+  event('pointerdown',180,160,3); event('pointermove',210,170,3); assert.ok(look().steer > 0);
+  raid.driving = null; event('pointermove',640,170); assert.equal(look().m1,false); near(c.yaw,yaw);
+  assert.ok(touch.move.x > 0, 'aim mode changes preserve movement');
 });
 
 test('aim: a fresh touch input projects the operator on its first plan frame', (t) => {

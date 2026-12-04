@@ -2,9 +2,15 @@ import { clamp } from '../core/math.js';
 
 // All distances are viewport CSS pixels; the HUD may be zoomed independently.
 const guard = inset => Math.max(12, inset);
+function insideGuard(v, x, y) {
+  return x >= guard(v.left) && x <= v.width - guard(v.right) && y >= guard(v.top) && y <= v.height - guard(v.bottom);
+}
+export function canStartAim(v, x, y, skills) {
+  return insideGuard(v, x, y) && x >= v.width / 2 && y >= v.aimTop
+    && !(x >= skills.left && x < skills.right && y >= skills.top && y < skills.bottom);
+}
 export function canStartMove(v, x, y) {
-  return x >= guard(v.left) && x <= v.width - guard(v.right) && y >= guard(v.top) && y <= v.height - guard(v.bottom)
-    && x < v.width / 2 && y >= Math.max(v.missionBottom, v.height / 4);
+  return insideGuard(v, x, y) && x < v.width / 2 && y >= Math.max(v.missionBottom, v.height / 4);
 }
 export function spawnBase(v, x, y) {
   const radius = clamp(.16 * v.height, 48, 72);

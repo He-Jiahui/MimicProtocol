@@ -6,6 +6,8 @@ import { clampElevation } from '../sim/gun.js';
 import { TouchControls } from './touch.js';
 import { padFrame } from './pad.js';
 
+const TOUCH_LOOK_PER_PX = .0045;
+
 export class Input {
   constructor(canvas, topSurface = () => null) {
     this.canvas = canvas;
@@ -165,9 +167,12 @@ export class Input {
     this.lookBlocked = !lookActive;
     s.aimHeld = lookActive && k.has('AltLeft');
     const shoulder = !!raid.driving || c.mode === 'shoulder' || s.aimHeld || c.blend > 0.5;
+    this.touch.setAimMode?.(!lookActive || raid.driving ? 'inactive' : shoulder ? 'shoulder' : 'tactical');
+    const dragX = this.touch.lookX ?? 0, dragY = this.touch.lookY ?? 0;
+    this.touch.lookX = this.touch.lookY = 0;
     this.mouseLookActive = shoulder && lookActive;
     this.canvas?.classList?.toggle?.('shoulderLook', this.mouseLookActive);
-    // Arrow keys and a standard right stick share the touch stick's look rates; the left stick moves.
+    // Arrow keys and the pad retain their continuous look rates; touch drag uses CSS pixels.
     const pad = this.standardPad();
     const axis = (n) => Math.abs(pad?.axes?.[n] || 0) > 0.16 ? pad.axes[n] : 0;
     const f = clamp(-this.touch.move.y + (k.has('KeyW') ? 1 : 0) - (k.has('KeyS') ? 1 : 0) - axis(1), -1, 1);
@@ -191,7 +196,7 @@ export class Input {
       ndcX = ndcY = 0;
       if (lookActive) {
         const reset = this.pressed?.has('Home') || tapCenter;
-        const turn = this.dyaw * 0.0024 + (this.waitForLookRelease ? 0 : lx * 2.8 * dt);
+        const turn = this.dyaw * 0.0024 + dragX * TOUCH_LOOK_PER_PX + (this.waitForLookRelease ? 0 : lx * 2.8 * dt);
         if (!raid.driving && !scene.followCar) {
           // Using the body facing after a reset fed shoulder parallax back into the next reset.
           if (this.footBearing?.player !== raid.player) this.footBearing = {player:raid.player, yaw:c.yaw, move:null};
@@ -207,7 +212,7 @@ export class Input {
           c.pitch = 0.18;
         } else {
           c.yaw += turn;
-          const tilt = this.dpitch * 0.002 + (this.waitForLookRelease ? 0 : ly * 1.5 * dt);
+          const tilt = this.dpitch * 0.002 + dragY * TOUCH_LOOK_PER_PX + (this.waitForLookRelease ? 0 : ly * 1.5 * dt);
           c.pitch = -clampElevation(-c.pitch - tilt);
         }
       }

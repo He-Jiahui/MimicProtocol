@@ -35,6 +35,7 @@
 
 <div id="hud" class="hidden" data-ui-mode="Experience">
   <div id="moveBase" class="touchOnly" aria-hidden="true"><i id="moveKnob"></i></div>
+  <div id="aimBase" class="touchOnly" aria-hidden="true"><i id="aimKnob"></i></div>
   <div class="raidHeader">
     <section id="meterLive" class="frame" data-i18n-aria="Operator damage meter" aria-label="Operator damage meter" hidden>
       <button id="meterCycle" type="button" data-i18n-title="Switch category" title="Switch category"><span id="meterLabel" data-i18n="Damage dealt">Damage dealt</span><span aria-hidden="true"> ↻</span></button>
@@ -97,7 +98,7 @@
   <div id="touchControls" class="touchOnly">
     <div id="moveGhost"><span id="moveStickLabel">Move</span></div>
     <button id="touchFire" data-action="m1" aria-labelledby="fireLabel"><i id="aimGlyph"></i><span id="fireLabel" data-i18n="Fire">Fire</span></button>
-    <button class="stick" data-stick="aim" aria-labelledby="lookStickLabel"><i></i><span id="lookStickLabel">Aim</span></button>
+    <div id="aimGhost" aria-hidden="true"><span id="lookStickLabel">Aim</span></div>
   </div>
   <div id="camHint"></div>
 </div>

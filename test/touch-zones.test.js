@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { canStartMove, spawnBase, sampleMove } from '../src/ui/touch-zones.js';
-import { TouchControls } from '../src/ui/touch.js';
+import { field } from './field-touch-fixture.js';
 
 const view = { width: 844, height: 390, missionBottom: 88, left: 32, top: 0, right: 18, bottom: 0 };
 const near = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-8, `${actual} vs ${expected}`);
@@ -43,38 +43,10 @@ test('floating base follows only excess travel and immediately accepts a reversa
   const back = sampleMove(full.base, 185, 220); assert.deepEqual(back.base, full.base); near(back.x, -.5);
 });
 
-// Exercise the installed listeners; only the browser's hit testing and capture routing are supplied.
-function field(t) {
-  const win = new EventTarget(), doc = new EventTarget();
-  function element(id) {
-    const captured = new Set(), classes = new Set();
-    return Object.assign(new EventTarget(), { id, dataset: {}, classList: { add: k => classes.add(k), remove: k => classes.delete(k), contains: k => classes.has(k) },
-      style: { setProperty() {}, removeProperty() {} }, closest() { return this.dataset.action ? this : null; },
-      setPointerCapture: id => captured.add(id), hasPointerCapture: id => captured.has(id), releasePointerCapture: id => captured.delete(id) });
-  }
-  const hud = element('hud'), layer = element('fieldTouchLayer'), canvas = element('gpu'), ghost = element('moveGhost'), action = element('fire');
-  hud.dataset.mode = 'range'; action.dataset.action = 'm1';
-  hud.ownerDocument = doc; doc.getElementById = id => ({ fieldTouchLayer: layer, gpu: canvas, moveGhost: ghost, moveBase: element('moveBase') })[id];
-  hud.querySelector = s => s === '.mission' ? { getBoundingClientRect: () => ({ bottom: 88 }) } : doc.getElementById(s.slice(1));
-  ghost.getClientRects = () => [{}];
-  for (const [k, v] of Object.entries({ document: doc, innerHeight: 390, innerWidth: 844, addEventListener: win.addEventListener.bind(win),
-    getComputedStyle: () => ({ visibility: hud.classList.contains('controlsBlocked') ? 'hidden' : 'visible', paddingLeft: '32px', paddingRight: '18px', paddingTop: '0px', paddingBottom: '0px' }) })) {
-    const old = Object.getOwnPropertyDescriptor(globalThis, k); globalThis[k] = v;
-    t.after(() => { if (old) Object.defineProperty(globalThis, k, old); else delete globalThis[k]; });
-  }
-  const touch = new TouchControls(hud);
-  function event(type, x, y, id = 1, kind = 'touch', target = layer) {
-    const e = Object.assign(new Event(type, { cancelable: true }), { pointerId: id, pointerType: kind, button: 0, clientX: x, clientY: y });
-    Object.defineProperty(e, 'target', { value: target });
-    win.dispatchEvent(e); (target === action ? hud : layer).dispatchEvent(e); return e;
-  }
-  return { win, doc, hud, layer, canvas, action, touch, event };
-}
-
 test('captured movement crosses the midline without acquiring aim or yielding to another thumb', t => {
   const { touch, layer, canvas, action, event } = field(t);
   assert.ok(event('pointerdown', 200, 180, 1, 'touch', canvas).defaultPrevented);
-  assert.equal(touch.owners.get(layer), 1); assert.ok(layer.hasPointerCapture(1)); assert.deepEqual(touch.move, { x: 0, y: 0 });
+  assert.ok(layer.hasPointerCapture(1)); assert.deepEqual(touch.move, { x: 0, y: 0 });
   event('pointermove', 690, 180); near(touch.move.x, 1);
   assert.ok(!event('pointerdown', 130, 200, 2).defaultPrevented);
   event('pointermove', 140, 260, 2); event('pointerup', 140, 260, 2); near(touch.move.x, 1);
@@ -84,9 +56,9 @@ test('captured movement crosses the midline without acquiring aim or yielding to
   assert.deepEqual(touch.move, { x: 0, y: 0 }); assert.ok(touch.active('m1'));
 });
 
-test('mouse, edge, right-half and information-band starts never claim movement', t => {
+test('mouse, edge and information-band starts never claim the field', t => {
   const { layer, event } = field(t);
-  for (const [x, y, kind] of [[160, 190, 'mouse'], [31, 180, 'touch'], [422, 150, 'touch'], [200, 97, 'touch']]) {
+  for (const [x, y, kind] of [[160, 190, 'mouse'], [31, 180, 'touch'], [422, 115, 'touch'], [200, 97, 'touch']]) {
     assert.ok(!event('pointerdown', x, y, 1, kind).defaultPrevented); assert.ok(!layer.hasPointerCapture(1));
   }
 });
@@ -114,5 +86,41 @@ for (const type of ['pointerup', 'pointercancel', 'pointermove']) {
     layer.releasePointerCapture(1);
     event(type, 695, 240, 1, 'touch', action);
     assert.equal(touch.owners.size, 0); assert.deepEqual(touch.move, { x: 0, y: 0 }); assert.equal(touch.taps.size, 0);
+  });
+}
+
+test('aim owns one right-half finger alongside movement, even when both cross the midline', t => {
+  const { touch, event, layer, action } = field(t);
+  assert.ok(event('pointerdown',200,180,1).defaultPrevented);
+  assert.ok(event('pointerdown',530,180,2).defaultPrevented);
+  assert.ok(!event('pointerdown',550,190,3).defaultPrevented);
+  event('pointermove',650,180,1); event('pointermove',230,180,2);
+  near(touch.move.x,1); near(touch.direction.x,-1);
+  event('pointerdown',700,200,4,'touch',action); assert.ok(touch.active('m1'));
+  event('pointerup',230,180,2); assert.ok(layer.hasPointerCapture(1)); near(touch.move.x,1);
+  touch.blocked=true; assert.equal(touch.owners.size,0); assert.ok(!touch.active('m1'));
+});
+
+test('aim rejects the radar and menu band, skill rectangle, guarded edges, mouse, and driving', t => {
+  const { event, touch, hud } = field(t);
+  for (const [x,y,kind] of [[530,115],[520,344],[827,185],[600,379],[550,190,'mouse']]) {
+    assert.ok(!event('pointerdown',x,y,1,kind).defaultPrevented);
+  }
+  assert.ok(event('pointerdown',422,116).defaultPrevented); event('pointerup',422,116);
+  hud.classList.add('driving'); assert.ok(!event('pointerdown',550,185).defaultPrevented);
+  assert.ok(!touch.active('m1'));
+});
+
+for (const cause of ['pointercancel','lostpointercapture','blur','resize','orientationchange','visibilitychange','sheet','capture transfer']) {
+  test(`aim clears on ${cause} without firing, recentering or reviving on stale motion`, t => {
+    const { event, touch, win, doc, layer, action } = field(t);
+    event('pointerdown',530,180); event('pointermove',550,180); near(touch.direction.x,1);
+    if (cause === 'sheet') touch.blocked=true;
+    else if (cause === 'visibilitychange') { doc.hidden=true; doc.dispatchEvent(new Event(cause)); }
+    else if (cause === 'capture transfer') { layer.releasePointerCapture(1); event('pointerup',555,185,1,'touch',action); }
+    else if (cause.startsWith('pointer') || cause === 'lostpointercapture') event(cause,550,180);
+    else win.dispatchEvent(new Event(cause));
+    event('pointermove',420,185); assert.deepEqual(touch.aim,{x:0,y:0}); near(touch.direction.x,1);
+    assert.ok(!layer.hasPointerCapture(1)); assert.ok(!touch.active('m1')); assert.ok(!touch.centerTap);
   });
 }

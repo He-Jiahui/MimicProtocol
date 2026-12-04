@@ -7,3 +7,5 @@ Stress the same operation with the [t457u counterexample](cases/occupied-edges.m
 **When the available verb itself is missed:** diagnose the owner before assigning a slot. The [station, chest, teammate, scan, clerk and skip trials](cases/operation-at-hand.md) compare the old edge lane with a single operation at the current subject. This changes the handling of one contextual cue; the [occupied-edge](cases/occupied-edges.md) union and settled-instrument budget remain relevant.
 
 For a stick created at the press, [compare actual movement starts](cases/movement-at-press.md) with canvas hit tests and painted coverage. Test crossing the midline separately from starting on its far side.
+
+For the right thumb, [test a press-born sight in both cameras](cases/aim-at-press.md). Keep the tactical drag calibration separate from the drawn ring, and distinguish an actual tap from a drag that returns to its start.
