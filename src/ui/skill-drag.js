@@ -1,3 +1,4 @@
+import { CLASS_RESOURCE } from '../sim/skill-data.js';
 import { CHEST } from '../sim/data.js';
 import { isLocked } from '../sim/locks.js';
 import { latchcutTarget } from '../sim/blade.js';
@@ -58,6 +59,24 @@ function canReachPick(behavior, body, raid, sight, params) {
   return d>0 && piercingContacts(raid,p,x/d,z/d,params,aim).hits.includes(body);
 }
 
+// A refused tap must not turn a simultaneous manual shot. Keep the action edge
+// for the kit to adjudicate; allow cooldowns and income due on this 60 Hz step.
+function unavailable(raid, action, slot, behavior, k) {
+  const p=raid.player, step=1/60;
+  const cell=behavior==='piercingLine' && p.cells>0 && !raid.m2Down;
+  if (isLocked(raid,action) || p.dead || p.air || p.hidden || p.dash?.t>step || p.channel?.t>step
+      || (p.cd[slot]>step && !cell)) return true;
+  if (behavior==='latchcut') return !!p.chain || p.momentum<k.cost;
+  if (behavior==='fuseTack') return !p.charges;
+  if (behavior==='deploySentry') {
+    const r=CLASS_RESOURCE.summoner;
+    return p.reserve+step*(r.passive+p.speed*p.loadMul*r.travel)+1e-9<k.cost;
+  }
+  if (behavior==='switchyardFlight') return raid.time+step+1e-9<p.ultFloorUntil
+    || p.radio+3*step*raid.summons.filter(s=>s.post).length+1e-9<k.launch;
+  return false;
+}
+
 // Read-only projection. Only an empty target pick suppresses the input edge;
 // ordinary refusals still pass through the existing cast and resource checks.
 export function resolveSkill(g, raid, scene, sight, w, h) {
@@ -86,6 +105,7 @@ export function resolveSkill(g, raid, scene, sight, w, h) {
       chosen=seekTarget(rows,g.target);
     }
   }
+  if (quick && unavailable(raid,g.action,slot,behavior,k)) return {family,empty:family==='pick' && !chosen};
   const aim={aimX:p.x+ux*distance,aimZ:p.z+uz*distance,aimY:NaN,aimPick:0};
   if (chosen) {
     aim.aimX=chosen.x; aim.aimZ=chosen.z; aim.aimY=raid.aimHeightOf(chosen);
@@ -142,5 +162,5 @@ export function resolveSkill(g, raid, scene, sight, w, h) {
         && raid.sameLevel(p,e) && raid.seesBody(p.x,p.z,raid.bodyY(p)+CHEST,e);
     });
   }
-  return {family, aim, target, chosen, ring, shape, dashed, lit, empty:family==='pick' && !target};
+  return {family, aim, target, chosen, ring, shape, dashed, lit, empty:family==='pick' && !target, noTarget:quick && family==='pick' && !target};
 }

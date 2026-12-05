@@ -365,10 +365,8 @@ export class Input {
           this.touch.taps.add(action);
           s[action] ||= this.touch.active(action);
         }
-        const slot = skillSlots[action], p = raid.player;
-        const refusal = result?.empty && !release.aimed && !isLocked(raid,action) && !p.dead && !p.air && !p.hidden
-          && !p.dash && !p.channel && !p.chain && !(p.cd[slot]>1/60) && !(slot==='m2' && p.momentum<raid.skillBuild.slots.m2.params.cost);
-        this.skillStep = { action, restore, refusal:refusal && release.button, cue:result?.chosen && {
+        const slot = skillSlots[action];
+        this.skillStep = { action, restore, refusal:result?.noTarget && release.button, cue:result?.chosen && {
           target:result.chosen, impact:[result.chosen.x,raid.aimHeightOf(result.chosen),result.chosen.z],
           shape:result.family==='ground' ? result.shape : null, events:raid.events, start:raid.events.length, slot,
         } };

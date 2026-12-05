@@ -272,3 +272,14 @@ test('Plague Burst skips a point where the raid would infect a stacked wrong-flo
   h.down(); h.up(); const s=h.frame(); assert.equal(s.aimPick,alt.id); stepRaid(h.raid,1/60,s);
   assert.ok(alt.st.plagueT>0); assert.ok(!same.st.plagueT && !wrong.st.plagueT); h.input.consumedStep();
 });
+
+for (const refusal of ['cooldown','lock','paid cell','expires now']) test(`a Rifleman tap shares its bearing only on a usable step: ${refusal}`, t=>{
+  const h=setup(t); h.raid.spawnEnemy('dummy',h.p.x,h.p.z+8); h.touch.held.add('m1');
+  h.p.cd.m2=refusal==='expires now'?1/60:refusal==='lock'?0:2; h.p.cells=refusal==='paid cell'?1:0;
+  if (refusal==='lock') h.raid.locks={m2:true};
+  const accepted=refusal==='paid cell'||refusal==='expires now', rounds=[];
+  t.mock.method(h.raid,'fireBullet',(x,z,dx,dz)=>rounds.push([dx,dz]));
+  h.down(); h.up(); const s=h.frame(); assert.equal(s.m2,true); stepRaid(h.raid,1/60,s);
+  assert.equal(h.raid.events.some(e=>e.t==='skill' && e.slot==='m2'),accepted);
+  assert.equal(rounds.length,1); assert.ok(rounds[0][accepted?1:0]>.99); h.input.consumedStep();
+});
