@@ -40,6 +40,7 @@ import { bindChoiceActivation, choiceKey } from './choice-input.js';
 import { showUiPanel } from './panel-motion.js';
 import { playUiMotion, cancelUiMotion, cancelUiAccents } from './choreography.js';
 import { laneAdd, laneAge, urgentToast } from './toast-lane.js';
+import { bindMapTouch } from './map-touch.js';
 import { K } from './pending-keys.js';
 import { applyFieldSlots, fieldBurstClocks, fieldPressure, nextFieldClock, operationFocus, scanSubject } from './field-layout.js';
 import { uiScale } from './ui-scale.js';
@@ -381,6 +382,7 @@ export class Hud {
     this.setObjectivePlate(owner ? $(owner) : null);
   }
   closeModals() {
+    if (this.mapOpen) this.cancelMapNavigation();
     for (const id of ['choice', 'mapModal', 'invModal']) showUiPanel($(id), false);
     this.mapOpen = this.invOpen = false; this.displayedChoice = null;
   }
@@ -593,8 +595,14 @@ export class Hud {
     this.onChoicePointer?.(false);
   }
 
+  cancelMapNavigation() {
+    // A covered map may remain visible. Discard its gesture and any click from the release.
+    this.resetMapTouch?.();
+    if (this.mapDrag && this.big.canvas.hasPointerCapture(this.mapDrag.id)) this.big.canvas.releasePointerCapture(this.mapDrag.id);
+    this.mapDrag = null; this.mapDragged = true;
+  }
   toggleMap() {
-    this.mapDrag = null; this.mapDragged = false;
+    this.cancelMapNavigation();
     this.set('miniTip', 'class', 'hidden'); $('mapTip').textContent = '';
     this.mapOpen = !this.mapOpen;
     showUiPanel($('mapModal'), this.mapOpen);
@@ -688,7 +696,7 @@ export class Hud {
   }
   // A right-click on one of the operator's pins takes it off the map.
   mapUnpin(e) {
-    if (!this.raid || !this.mapOpen) return;
+    if (!this.raid || !this.mapOpen || (e.pointerType === 'touch' && this.mapDragged)) return;
     const canvas = this.big.canvas, { x, y } = canvasPoint(canvas, e.clientX, e.clientY);
     const hit = hitSite(this.minimap.fullSites.filter((m) => m.kind === 'pin'), x, y, 3 * canvas.width / canvas.clientWidth);
     if (hit) { e.preventDefault(); this.unpin(hit.id); }
@@ -722,13 +730,20 @@ export class Hud {
       if (view.zoom > 1) view.moveTo(p.x - view.span / 2, p.z - view.span / 2);
       this.syncMapZoom(); redraw(); $('mapTip').textContent = '';
     };
+    this.resetMapTouch = bindMapTouch(canvas, {
+      view: () => this.mapOpen && this.minimap.view,
+      setDragged: value => { this.mapDragged = value; },
+      inspect: e => this.mapHover(e),
+      redraw: () => { this.syncMapZoom(); redraw(); $('mapTip').textContent = ''; },
+    });
     canvas.addEventListener('pointerdown', e => {
-      if (!this.mapOpen || !e.isPrimary || e.button !== 0) return;
+      if (e.pointerType === 'touch' || !this.mapOpen || !e.isPrimary || e.button !== 0) return;
       this.mapDragged = false;
       this.mapDrag = this.minimap.view.zoom > 1 ? { id: e.pointerId, at: point(e), x: e.clientX, y: e.clientY } : null;
       this.mapHover(e);
     });
     canvas.addEventListener('pointermove', e => {
+      if (e.pointerType === 'touch') return;
       const drag = this.mapDrag;
       if (!drag || drag.id !== e.pointerId) { this.mapHover(e); return; }
       if (!e.buttons) { this.mapDrag = null; this.mapHover(e); return; }
