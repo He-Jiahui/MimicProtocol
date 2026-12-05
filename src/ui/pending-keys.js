@@ -1,4 +1,5 @@
 // Shared English source keys for interface text selected by identifier. Keep the
+import { TREE_REFUSAL_COPY } from '../sim/progress.js';
 import { PIECES, STOCK, ADVANCED } from '../sim/accessory-data.js';
 // source stable: both locales use these strings for lookup and interpolation.
 // TODO(codex): X-I18N, MF4 card copy from DESIGN §6. The simulation catalog on this base
@@ -212,5 +213,30 @@ export const SHORT_COPY_KEYS = [
     [piece.desc, piece.castOnly, piece.also].filter(Boolean)),
   skillWeight,
 ];
-export const PENDING_KEYS = [...Object.values(K), ...Object.values(CARD_COPY), ...SHORT_COPY_KEYS];
+// TODO(codex): X-I18N, X-BARRACKS-TREE-1. English source for the accepted vocabulary,
+// including the labels reserved for later pages and the board. No layout is selected here.
+export const BARRACKS_COPY = {
+  ...TREE_REFUSAL_COPY,
+  section: 'SKILL TREE', openTree: 'OPEN SKILL TREE', skillPoints: 'Skill points: {count} to spend',
+  allSpent: 'All skill points spent', noneYet: 'No skill points yet', trainingPoints: 'Training points: {count} to assign',
+  viewing: 'Viewing {class} · you deploy as {deployed}', chooseClass: 'Choose a class to view', classLevel: '{class} · Lv {level}',
+  deploying: 'Deploying', options: 'TREE OPTIONS', about: 'About {key} {skill}',
+  upgrade: 'Upgrade', pickOne: 'Pick one', fieldMod: 'Field mod', learned: 'Learned', canLearn: 'Can learn · 1 point',
+  nextRank: 'Rank {rank}/{ranks} · next 1 point', rank: 'Rank {rank}/{ranks}', swap: 'Swap from {node}', parent: 'Needs {node}',
+  gate: 'Opens after {slots}: {have}/{need} points', noneLeft: '1 point · none left', givesUp: 'Taking this gives up {node}:',
+  fieldModReason: 'Changes how {skill} behaves. Costs 1 skill point.', parentReason: 'Learn {node} first.',
+  gateReason: "This skill's tree opens after {slots}: {have}/{need} points.", learnedReason: 'Learned. REFUND returns its point.',
+  rankReason: 'Rank {rank} of {ranks}. The next rank costs 1 point.', canLearnReason: 'Can learn. Costs 1 skill point.',
+  swapReason: 'The point moves from {node}.', noneLeftReason: 'No skill points left. Level {class} to earn more, or refund another node.',
+  partialReason: 'Rank {rank} of {ranks}. {reason}',
+  preview: 'Not applied: {changes}', apply: 'APPLY · {count}', discard: 'DISCARD', leave: 'LEAVE · DISCARD {count}?',
+  previewRule: 'Changes stay a preview until you apply them. Refunds are free.',
+  earnRule: '{class} earns 1 skill point at each class level from 2 to {level}.', retired: 'Base kit: {skill} has nothing to learn.',
+  trainingEarn: 'Training points arrive at class levels {levels}. Next at level {level}.',
+  trainingRule: 'Training applies at once and is free to re-assign.', fieldPattern: 'Field pattern',
+  reset: 'RESET · {count} back', cost: 'Skill points: {count}', trainingOptions: 'TRAINING OPTIONS',
+  badgeLearn: '{key} {skill}: can learn', badgeLearned: '{key} {skill}: all learned', badgeLocked: '{key} {skill}: locked',
+  badgeSpent: '{key} {skill}: {count} spent',
+};
+export const PENDING_KEYS = [...Object.values(K), ...Object.values(CARD_COPY), ...SHORT_COPY_KEYS, ...Object.values(BARRACKS_COPY)];
 

@@ -1,4 +1,4 @@
-import { SHORT_COPY_KEYS } from '../src/ui/pending-keys.js';
+import { BARRACKS_COPY, SHORT_COPY_KEYS } from '../src/ui/pending-keys.js';
 import { ADVANCED, STOCK } from '../src/sim/accessory-data.js';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -90,10 +90,9 @@ test('the Chinese catalogue covers static controls and gameplay descriptions', (
   // Worn slots, their base stats and names, field packs, drones and salvage.
   keys.push(...Object.values(SLOT_LABEL), ...Object.values(SLOT_BASE).map((b) => b.label), ...Object.values(GEAR_NAMES).flat());
   keys.push(...Object.values(PACKS).map((d) => d.name), ...Object.values(DRONES).map((d) => d.name), ...SELLABLES.map((s) => s.name), ...RARITY.map((r) => r.name));
-  // Class trees: branch and node names, their texts, and every refusal reason (doc 64, Package 7).
+  // Class trees: branch and node names and their texts (doc 64, Package 7).
   for (const pattern of Object.values(FIELD_PATTERNS)) keys.push(pattern.name, pattern.desc);
   for (const branches of Object.values(CLASS_TREES)) for (const b of branches) keys.push(b.name, ...[b.enh, ...(b.pair || []), b.passive, ...(b.tactics || [])].filter(Boolean).flatMap((n) => [n.name, n.desc]));
-  for (const code of ['unknown', 'rank', 'parent', 'exclusive', 'gate', 'points', 'other']) keys.push(treeReason('rifleman', { code, id: 'broadAperture', need: 'lingeringFire', other: 'crowdBurst', branch: 1 }).source);
   keys.push(...ZONES.flatMap(z => [z.name, z.name.toUpperCase(), z.label]), ...Object.values(MALL).flat(), trainingContainerItem(1).name);
   keys.push(...Object.values(CLASS_RESOURCE).map(r => r.label).filter(Boolean));
   keys.push(...Object.values(ENCOUNTERS).flatMap(e => [e.name, e.opening, e.title].filter(Boolean)));
@@ -135,7 +134,9 @@ test('door, container and route text has Chinese entries', () => {
 
 test('literal messages have Chinese translations', () => {
   const root = new URL('../src/', import.meta.url);
-  const keys = new Set(SHORT_COPY_KEYS);
+  const keys = new Set([...SHORT_COPY_KEYS, ...Object.values(BARRACKS_COPY)]);
+  // Keep the runtime refusal keys under the same translation gate as the barracks copy.
+  for (const code of ['unknown', 'rank', 'parent', 'exclusive', 'gate', 'points', 'other']) keys.add(treeReason('rifleman', { code, id: 'broadAperture', need: 'lingeringFire', other: 'crowdBurst', branch: 1 }).source);
   for (const file of readdirSync(root, { recursive: true })) {
     if (!file.endsWith('.js') || /^i18n[\\/]/.test(file)) continue;
     const src = readFileSync(new URL(file, root), 'utf8');

@@ -67,10 +67,10 @@ test('trees: four slot branches per class; field modifications buy mechanisms an
 test('trees: gates, prerequisites, exclusivity and the point budget refuse with a reason', () => {
   const R = 'rifleman';
   const why = (res) => t(res.why);
-  assert.equal(why(treeTake(R, {}, 'broadAperture', 16)), 'Conversion needs 1 points in earlier branches (0 spent)');
+  assert.equal(why(treeTake(R, {}, 'broadAperture', 16)), 'Conversion opens after M1: 0/1 points');
   assert.equal(why(treeTake(R, { lingeringFire: 1 }, 'crowdBurst', 16)), 'Crowd Burst needs Broad Aperture');
-  assert.equal(why(treeTake(R, { lingeringFire: 1 }, 'broadAperture', 1)), 'No tree points left (1 earned)');
-  assert.equal(why(treeTake(R, { lingeringFire: 1, wideSweep: 1 }, 'longRoll', 16)), 'Maneuver needs 3 points in earlier branches (1 spent)');
+  assert.equal(why(treeTake(R, { lingeringFire: 1 }, 'broadAperture', 1)), 'No skill points left');
+  assert.equal(why(treeTake(R, { lingeringFire: 1, wideSweep: 1 }, 'longRoll', 16)), 'Maneuver opens after M1 + M2: 1/3 points');
   assert.equal(treeTake(R, { quickLoad: 2 }, 'quickLoad', 16).ok, false, 'two ranks at most');
   assert.equal(treeTake(R, {}, 'duelist', 16).ok, false, 'another class\'s node is not owned');
   assert.equal(treeIssue('blade', { broadAperture: 1 }).code, 'unknown');
@@ -84,7 +84,7 @@ test('trees: refunds validate what remains, a pair swaps atomically, reset retur
   let res = treeRefund(R, a5, 'broadAperture', 6);
   assert.equal(t(res.why), 'Crowd Burst needs Broad Aperture', 'names the dependent node');
   res = treeRefund(R, a5, 'pressingRoll', 6);
-  assert.equal(t(res.why), 'Doctrine needs 5 points in earlier branches (4 spent)', 'names the threshold');
+  assert.equal(t(res.why), 'Doctrine opens after M1 + M2 + S: 4/5 points', 'names the threshold');
   res = treeRefund(R, a5, 'lingeringFire', 6);
   assert.equal(res.ok, false, 'the first point holds every later branch open');
   // Swapping one side of a pair for the other needs no spare point and never strands Doctrine.

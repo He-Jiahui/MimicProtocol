@@ -1,7 +1,7 @@
 // Persistent class progression (doc 64, Package 7): experience and levels, kept per class and
 // on death. Pure functions of the profile record; nothing here reads a raid in progress.
 
-import { CLASS_IDS, stackStat } from './data.js';
+import { CLASSES, CLASS_IDS, stackStat } from './data.js';
 import { CLASS_TREES, FIELD_PATTERNS, branchGate } from './skill-data.js';
 import { message } from '../i18n/index.js';
 
@@ -106,6 +106,11 @@ export function treeIssue(classId, alloc, points = Infinity) {
   return null;
 }
 
+// These simulation messages also belong to the barracks translation inventory.
+export const TREE_REFUSAL_COPY = {
+  gateRefusal: '{branch} opens after {slots}: {have}/{need} points',
+  noPoints: 'No skill points left',
+};
 const nodeName = (id) => message(TREE_NODES[id]?.name || id);
 // A player-facing reason for an issue, naming the node or the threshold.
 export function treeReason(classId, issue) {
@@ -115,8 +120,11 @@ export function treeReason(classId, issue) {
     case 'rank': return message('{node} is at its highest rank', { node: nodeName(issue.id) });
     case 'parent': return message('{node} needs {parent}', { node: nodeName(issue.id), parent: nodeName(issue.need) });
     case 'exclusive': return message('{node} and {other} exclude each other', { node: nodeName(issue.id), other: nodeName(issue.other) });
-    case 'gate': return message('{branch} needs {need} points in earlier branches ({have} spent)', { branch: message(CLASS_TREES[classId][issue.branch].name), need: issue.need, have: issue.have });
-    case 'points': return message('No tree points left ({have} earned)', { have: issue.have });
+    case 'gate': return message(TREE_REFUSAL_COPY.gateRefusal, {
+      branch: message(CLASS_TREES[classId][issue.branch].name),
+      slots: CLASSES[classId].skills.slice(0, issue.branch).map(skill => skill.key).join(' + '), have: issue.have, need: issue.need,
+    });
+    case 'points': return message(TREE_REFUSAL_COPY.noPoints);
     default: return message('Not a valid tree');
   }
 }
