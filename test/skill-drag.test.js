@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SKILL_KITS } from '../src/sim/skill-data.js';
-import { Raid } from '../src/sim/raid.js';
+import { Raid, stepRaid } from '../src/sim/raid.js';
 import { generateWorld } from '../src/sim/world.js';
 import { Input } from '../src/ui/input.js';
 import { Scene } from '../src/render/scene.js';
@@ -199,4 +199,17 @@ test('losing capture cannot create stick memory; a modal discards a pending pres
   const h=setup(t,'rifleman','dodge'); moveThumb(h); h.event('pointercancel',150,260,1);
   h.down(); h.touch.blocked=true; h.touch.blocked=false; assert.equal(h.frame().dodge,false);
   h.down(); expectDash(h,1,0);
+});
+
+for (const kit of ['rifleman','blade']) for (const refusal of ['cooldown','lock']) test(`${kit}: ${refusal} leaves ordinary walk and sight intact`, t => {
+  const h=setup(t,kit,'dodge'); moveThumb(h); h.event('pointerup',150,260,1,'touch',h.layer,10);
+  if (refusal==='lock') h.raid.locks={dodge:true}; else h.p.cd.s=2;
+  const pos=[h.p.x,h.p.z], ordinary=h.frame(20), sight=[ordinary.aimX,ordinary.aimZ,ordinary.aimY,ordinary.aimPick];
+  h.down(); if (kit==='blade') h.up(); const s=h.frame(); stepRaid(h.raid,1/60,s);
+  assert.deepEqual([h.p.x,h.p.z],pos); assert.ok(!h.p.dash); assert.equal(h.p.face,0);
+  assert.deepEqual([s.aimX,s.aimZ,s.aimY,s.aimPick],sight); h.input.consumedStep();
+});
+test('a cooldown that expires on the cast step still uses the chosen dodge direction', t => {
+  const h=setup(t,'rifleman','dodge'); moveThumb(h); h.event('pointerup',150,260,1,'touch',h.layer,10);
+  h.p.cd.s=1/60; h.frame(20); h.down(); expectDash(h,0,1);
 });

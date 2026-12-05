@@ -8,6 +8,7 @@ import { flierAimY, sampleAutoFire } from './auto-fire.js';
 import { resolveSkill, sampleSkill } from './skill-drag.js';
 import { skillFamily } from './skill-families.js';
 import { CHEST, MELEE_UP } from '../sim/data.js';
+import { isLocked } from '../sim/locks.js';
 import { padFrame } from './pad.js';
 
 const TOUCH_LOOK_PER_PX = .0045;
@@ -36,7 +37,11 @@ function lungeTarget(raid, range, onScreen) {
 
 function quickDodgeOverride(release, raid, sight, shoulder, yaw, onScreen) {
   if (release.action !== 'dodge' || release.aimed) return null;
-  const slot = raid.skillBuild?.slots.s, rules = raid.skillBuild?.rules;
+  const p = raid.player, slot = raid.skillBuild?.slots.s, rules = raid.skillBuild?.rules;
+  // main.js steps at 60 Hz. The raid walks, turns and ticks cooldowns before
+  // trying S. A refused press must not lend that walk or another shot its override.
+  const step = 1 / 60;
+  if (isLocked(raid, 'dodge') || p.dead || p.hidden || p.air || p.cd.s > step || p.webT > step || p.dash?.t > step) return {};
   if (skillFamily(slot?.behavior) === 'movement') {
     if (rules.backsight) return {}; // The kit reverses its own sight.
     const stick = release.move;
@@ -45,7 +50,7 @@ function quickDodgeOverride(release, raid, sight, shoulder, yaw, onScreen) {
   }
   if (slot?.behavior !== 'lunge' || rules.crossStep) return null;
 
-  const p = raid.player, { distance, radius } = slot.params, stick = release.move;
+  const { distance, radius } = slot.params, stick = release.move;
   let dx, dz;
   if (stick) [dx, dz] = worldMove(stick.x, -stick.y, shoulder, yaw);
   else {
