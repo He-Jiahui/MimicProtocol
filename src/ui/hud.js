@@ -171,7 +171,7 @@ function bindInspect(hud) {
   function mouse(e) {
     if (pointerType==='touch' || e.sourceCapabilities?.firesTouchEvents) return;
     mouseFocus=true;
-    if (mode==='touch') close();
+    if (mode==='touch' || mode==='focus') close();
     if (e.buttons || document.pointerLockElement) { close(); return; }
     const sheet=inspectTarget(e.target), field=!sheet && fieldCell(e.clientX,e.clientY);
     const el=sheet || field, key=field ? `strip:${el.dataset.row}:${el.dataset.inspect}` : el;
@@ -223,7 +223,9 @@ function bindInspect(hud) {
   return {open,close, get visible(){return !!anchor;}, refreshStrip(){
     if (!anchor?.matches('.chargeCell')) return;
     const el=$('itemRow').querySelector(`[data-row="${anchor.dataset.row}"][data-inspect="${anchor.dataset.inspect}"]`);
-    if (el && !hud.root.classList.contains('controlsBlocked') && !document.pointerLockElement) open(el,mode); else close();
+    if (!el || hud.root.classList.contains('controlsBlocked') || document.pointerLockElement) { close(); return; }
+    // Sampling charge is not a fresh hover. In particular it must not extend leave grace.
+    anchor=el; el.setAttribute('aria-describedby',tip.id); paint();
   }};
 }
 

@@ -257,6 +257,10 @@ try {
   // The charge sample paints during dwell. Identity is the row and piece, not the old node.
   await run(`const row=document.querySelector('#itemRow');row.innerHTML=row.innerHTML;`);
   await sleep(210); out.mouse.stripDwell=await visible();
+  await move({x:3,y:3});
+  await run('g.raid.player.pairs[0].percent=29; g.hud.bindingSample=-1; g.hud.update(g.raid,g.scene,0,g.input);');
+  await sleep(155); out.mouse.stripLeft=!(await visible());
+  await move(field); await sleep(485);
   await cmd('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',buttons:1,clickCount:1,...field});
   await sleep(475); out.mouse.fires=await run('return g.input.mouse.l;'); out.mouse.held=await visible();
   await cmd('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',buttons:0,clickCount:1,...field});
@@ -275,7 +279,7 @@ try {
   out.panels.keyReturn=await run(`g.tick(performance.now()); return g.hud.invOpen && document.getElementById('rigRecipePanel').hidden && document.activeElement.hasAttribute('data-recipes');`);
   await run('if(g.hud.invOpen) g.toggleBag();');
   if(!out.mouse.focusRepaint || !out.panels.keyBack || !out.panels.keyReturn) out.errors.push('Focus or Back did not survive a repaint or ledger transition');
-  if(out.mouse.sheetEarly || !out.mouse.sheetDwell || !out.mouse.between || !out.mouse.neighbor || !out.mouse.left || out.mouse.stripEarly || !out.mouse.stripDwell || !out.mouse.fires || out.mouse.held) out.errors.push('Mouse dwell or firing control failed');
+  if(out.mouse.sheetEarly || !out.mouse.sheetDwell || !out.mouse.between || !out.mouse.neighbor || !out.mouse.left || out.mouse.stripEarly || !out.mouse.stripDwell || !out.mouse.stripLeft || !out.mouse.fires || out.mouse.held) out.errors.push('Mouse dwell or firing control failed');
   await cmd('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:5});
   await run('g.startRaid();');
 
