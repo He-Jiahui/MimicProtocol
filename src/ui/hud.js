@@ -382,6 +382,7 @@ export class Hud {
     this.setObjectivePlate(owner ? $(owner) : null);
   }
   closeModals() {
+    if (this.mapOpen) this.cancelMapNavigation();
     for (const id of ['choice', 'mapModal', 'invModal']) showUiPanel($(id), false);
     this.mapOpen = this.invOpen = false; this.displayedChoice = null;
   }
@@ -594,9 +595,14 @@ export class Hud {
     this.onChoicePointer?.(false);
   }
 
+  cancelMapNavigation() {
+    // A covered map may remain visible. Discard its gesture and any click from the release.
+    this.resetMapTouch?.();
+    if (this.mapDrag && this.big.canvas.hasPointerCapture(this.mapDrag.id)) this.big.canvas.releasePointerCapture(this.mapDrag.id);
+    this.mapDrag = null; this.mapDragged = true;
+  }
   toggleMap() {
-    // Ignore a late release from the previous sheet until a new pointer or map key acts.
-    this.resetMapTouch?.(); this.mapDrag = null; this.mapDragged = true;
+    this.cancelMapNavigation();
     this.set('miniTip', 'class', 'hidden'); $('mapTip').textContent = '';
     this.mapOpen = !this.mapOpen;
     showUiPanel($('mapModal'), this.mapOpen);

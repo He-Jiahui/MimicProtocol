@@ -47,5 +47,8 @@ export function bindMapTouch(canvas, { view, setDragged, inspect, redraw }) {
     rebase();
   }
   for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(name, end);
-  return () => { points.clear(); start = null; };
+  return () => {
+    for (const id of points.keys()) if (canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id);
+    points.clear(); start = null;
+  };
 }

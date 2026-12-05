@@ -388,8 +388,10 @@ test('touch pinch keeps the district under the moving midpoint; lifting to pan c
   const elems = {}, listeners = {}, doc = globalThis.document;
   globalThis.document = { ...doc, getElementById: id => elems[id] ??= { setAttribute() {} } };
   context.after(() => { globalThis.document = doc; });
+  const captures = new Set();
   ctx.canvas = { width: 640, height: 640, clientWidth: 200, clientHeight: 200, classList: { toggle() {} },
-    getBoundingClientRect: () => ({ left: 25, top: 30, width: 200, height: 200 }), setPointerCapture() {},
+    getBoundingClientRect: () => ({ left: 25, top: 30, width: 200, height: 200 }),
+    setPointerCapture: id => captures.add(id), hasPointerCapture: id => captures.has(id), releasePointerCapture: id => captures.delete(id),
     addEventListener(name, fn) { (listeners[name] ??= []).push(fn); } };
   const hud = Object.assign(Object.create(Hud.prototype), { raid, minimap: map, big: ctx, mapOpen: true,
     touchMode: true, cache: {}, renderRoutes() {} });
@@ -408,6 +410,13 @@ test('touch pinch keeps the district under the moving midpoint; lifting to pan c
   assert.equal(raid.pins.length, 0);
   send('pointerdown', 1, 120, 90); send('pointercancel', 1, 120, 90);
   hud.mapPick(event(1, 120, 90)); assert.equal(raid.pins.length, 0);
+  // Pause can take ownership without closing Map. The old contacts may still send events.
+  send('pointerdown', 1, 60, 100); send('pointerdown', 2, 140, 100);
+  const paused = [map.view.zoom, map.view.x, map.view.z];
+  hud.cancelMapNavigation(); assert.equal(captures.size, 0);
+  send('pointermove', 2, 170, 100); send('pointerup', 1, 60, 100); send('pointerup', 2, 170, 100);
+  assert.deepEqual([map.view.zoom, map.view.x, map.view.z], paused);
+  hud.mapPick(event(1, 60, 100)); assert.equal(raid.pins.length, 0);
   send('pointerdown', 1, 120, 90); send('lostpointercapture', 1, 120, 90);
   hud.mapPick(event(1, 120, 90)); assert.equal(raid.pins.length, 0);
   send('pointerdown', 1, 120, 90); send('pointerup', 1, 121, 90); hud.mapPick(event(1, 121, 90));
