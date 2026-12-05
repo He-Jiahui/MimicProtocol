@@ -8,7 +8,7 @@ import { siteTimers } from './site-timers.js';
 export const FIELD_SLOTS = {
   'brief': { must: ['hubBar', 'lessonCard'], contextual: ['questPanel', 'routeChip', 'links'] },
   'navigation': { must: ['mapWrap', 'clockRow', 'nightBar', 'zoneChip', 'rangeTargets'], contextual: ['commChip', 'threat'] },
-  'command': { must: ['actionBar', 'touchMenu', 'touchControls', 'deployStrip', 'itemRow'], contextual: ['statusRow'] },
+  'command': { must: ['actionBar', 'hudBag', 'touchMenu', 'touchControls', 'deployStrip', 'itemRow'], contextual: ['statusRow'] },
   'signal': { contextual: ['bossBar', 'relay', 'toasts', 'banner', 'threatCaption', 'prompt', 'scanMarkHint'] },
   'telemetry': { 'on-demand': ['meterLive', 'fps'] }, // Player-enabled; still counts against the field budget.
   'counter': { 'on-demand': ['stall'] },

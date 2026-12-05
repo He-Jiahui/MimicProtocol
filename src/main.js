@@ -503,12 +503,12 @@ const game = {
     this.hud.toggleMap();
     this.overlayLock(this.hud.mapOpen, byEscape);
   },
-  toggleBag(byEscape = false) {
+  toggleBag(byEscape = false, stripRow = null) {
     if (!this.raid || !this.hud.layout?.bag) return;
     if (this.raid.choice) return;
     closeStall(this.raid, 'paused');
     if (this.hud.mapOpen) this.hud.toggleMap();
-    this.hud.toggleInv();
+    this.hud.toggleInv(stripRow);
     this.overlayLock(this.hud.invOpen, byEscape);
   },
   // Into the shoulder view, keep the opening the operator meant to shoot through (doc 33): the
@@ -680,7 +680,7 @@ const game = {
         // Left Alt (hold) is the temporary Aim view: start it looking where the operator faces.
         if (input.take('AltLeft') && !raid.driving && scene.cam.mode === 'top') { const f = raid.player.face; scene.cam.yaw = Math.atan2(Math.cos(f), -Math.sin(f)); scene.cam.pitch = this.aimPitch(); }
         if (input.take('KeyM')) this.toggleMap();
-        if (!choosing && !this.hud.mapOpen && input.take('Tab')) this.toggleBag();
+        if (!choosing && !this.hud.mapOpen && input.take('Tab')) this.toggleBag(false, this.hud.inspect.stripRow);
         if (raid.driving && !choosing && !this.hud.mapOpen && !this.hud.invOpen && input.take('KeyR')) toggleAutodrive(raid);
         if (this.hud.invOpen && input.take('KeyR')) this.hud.bag.action('rotate');
         // Route guidance: G follows the next known activity, X puts the route away.
@@ -855,6 +855,9 @@ async function start(progress) {
     b.blur();   // a focused button would swallow the next gameplay key
     if (b.dataset.range === 'again') game.refreshRange();
     else { game.setPaused(true); game.configureRange(); }
+  };
+  $('hudBag').onclick = () => {
+    if (game.hud.fieldBagAvailable && !game.paused && !game.cutscene.active && !game.raid.over && !game.topSurface()) game.toggleBag();
   };
   $('touchMenu').onclick = () => game.state === 'hub' ? game.openSettings() : game.setPaused(true);
   $('touchView').onclick = () => { game.setPaused(false); game.toggleCamera(); };

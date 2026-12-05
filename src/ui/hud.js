@@ -1,5 +1,6 @@
+import { cardLines, inspectPress, overlapArea, placeCard } from './inspect-card.js';
 import { focusables } from './pad.js';
-import { accessoryDescription, accessoryGrid, draftCapLines, discardControls, removableIds, unionIngredients, highlightPair, chargeStrip } from './accessories.js';
+import { accessoryGrid, draftCapLines, discardControls, removableIds, unionIngredients, highlightPair, chargeStrip, accessoryDescription } from './accessories.js';
 import { raidBonusArt } from './raid-bonus-art.js';
 import { bossTactic } from './boss-readout.js';
 import { SENSORS, EFFECTORS, STOCK, ADVANCED } from '../sim/accessory-data.js';
@@ -92,7 +93,7 @@ const fmtClock = (h) => {
 export function searchListHtml(results, touch) {
   if (!results) return '';
   const rows = results.rows.map(({ item, slot, prize, fits }) => `<li style="color:${itemColour(item)}">${icon(itemArt(item, slot))} ${prize ? `<b>${t('High-value find')}</b> · ` : ''}${itemName(item)}${item.kind === 'gear' ? ` · ${t('Item Power {power}', { power: item.ilvl })}` : ''}${!fits ? ` <em>${t('Stays here')}</em>` : ''}</li>`).join('');
-  return `<strong>${t(results.name)}</strong><ul>${rows}</ul><small>${t(touch ? 'Menu / Bag to choose pieces' : 'Tab: choose pieces')}</small>`;
+  return `<strong>${t(results.name)}</strong><ul>${rows}</ul><small>${t(touch ? K.bagChoosePieces : 'Tab: choose pieces')}</small>`;
 }
 
 // How long a new status chip spells out its name before it keeps only its picture.
@@ -110,12 +111,126 @@ function draftView(choice,p,id) {
   const k=choice.cards[id]; if (!k?.category || !choice.draft) return null;
   const site=landing(p,id); if (!site) return null;
   const sensor=!!SENSORS[id], row=p.pairs[site.row], n=site.row+1;
-  if (choice.draft.first) return `${accessoryDescription(ITEMS[id], p.classId)}<br><b>${t(sensor?K.firstSensor:K.firstEffector,{n})}</b>`;
+  if (choice.draft.first) return `${t(k.desc)}<br><b>${t(sensor?K.firstSensor:K.firstEffector,{n})}</b>`;
   const s=sensor?SENSORS[id]:SENSORS[row.s?.id], e=sensor?EFFECTORS[row.e?.id]:EFFECTORS[id];
   const mate=sensor?e:s;
   const where=site.levels==='up' ? t(k.gain===1?K.levelInPlace:K.levelsInPlace,{n,gain:k.gain}) :
     mate ? t(K.landsWith,{n,name:t(mate.name)}) : t(sensor?K.landsNeedle:K.landsTrickle,{n});
-  return `${accessoryDescription(s || STOCK.stock_trickle, p.classId)}<br>${accessoryDescription(e || STOCK.stock_needle, p.classId)}<br><b>${where}</b>`;
+  const rule=def=>`<span data-inspect="${def.id}">${accessoryDescription(def, p.classId)}</span>`;
+  return `${rule(s||STOCK.stock_trickle)}<br>${rule(e||STOCK.stock_needle)}<br><b>${where}</b>`;
+}
+
+const inspectable = '[data-inspect], [data-tip^="bag-"]';
+function inspectTarget(node) {
+  if (node?.closest?.('[data-bag]')) return null; // A Take button inside a nearby cargo row owns its tap.
+  return node?.closest?.(inspectable);
+}
+
+function bindInspect(hud) {
+  let anchor, mode, hoverKey, dwell, leave, pointerType, mouseFocus=false;
+  const tip=hud.tip;
+  function hideCard() {
+    clearTimeout(leave); leave=null;
+    anchor?.removeAttribute('aria-describedby'); anchor=null; mode=null;
+    tip.classList.add('hidden'); tip.classList.remove('inspectCard');
+  }
+  function close() {
+    press.cancel(); clearTimeout(dwell); hoverKey=null; hideCard();
+  }
+  function paint() {
+    if (!anchor) return;
+    if (!anchor.isConnected || anchor.closest('[inert]') || anchor.checkVisibility?.()===false || !anchor.getClientRects().length) { close(); return; }
+    const held=hud.bag?.binding;
+    const avoid=held ? [...hud.bag.body.querySelectorAll(`[data-bind="${held.side}"]`)].map(e=>e.getBoundingClientRect()) : [];
+    const id=anchor.dataset.inspect, choice=hud.raid?.choice;
+    const offer=anchor.matches('.card') && choice?.draft && choice.cards[id];
+    const lines=cardLines(id,hud.raid?.player,anchor.dataset.row,offer);
+    if (lines.length && stripRow() !== null) lines.push(t(K.stripAdjust));
+    const html=lines.length ? lines.map(line=>`<div>${line}</div>`).join('') : hud.tips[anchor.dataset.tip];
+    if (!html) { close(); return; }
+    const dismiss=mode==='touch' ? `<button type="button" data-close-inspect aria-label="${t('Close')}">×</button>` : '';
+    tip.classList.add('inspectCard');
+    if (!hud.showTip(anchor,dismiss+html,avoid)) close();
+  }
+  function open(el, via) {
+    if (!el || (el.matches('.chargeCell') && (document.pointerLockElement || hud.root.classList.contains('controlsBlocked')))) return;
+    clearTimeout(leave); leave=null;
+    anchor?.removeAttribute('aria-describedby'); anchor=el; mode=via;
+    el.setAttribute('aria-describedby',tip.id); paint();
+  }
+  const press=inspectPress(el=>{
+    if (!el.isConnected) return;
+    if (hud.bag) hud.bag.drag=hud.bag.rigDrag=null;
+    open(el,'touch');
+  });
+  function fieldCell(x,y) {
+    if (document.pointerLockElement || hud.root.classList.contains('controlsBlocked') || document.elementFromPoint(x,y)?.id!=='gpu') return null;
+    return [...$('itemRow').querySelectorAll('[data-inspect]')].find(el=>{
+      const r=el.getBoundingClientRect(); return x>=r.left && x<r.right && y>=r.top && y<r.bottom;
+    });
+  }
+  function mouse(e) {
+    if (pointerType==='touch' || e.sourceCapabilities?.firesTouchEvents) return;
+    mouseFocus=true;
+    if (mode==='touch' || mode==='focus') close();
+    if (e.buttons || document.pointerLockElement) { close(); return; }
+    const sheet=inspectTarget(e.target), field=!sheet && fieldCell(e.clientX,e.clientY);
+    const el=sheet || field, key=field ? `strip:${el.dataset.row}:${el.dataset.inspect}` : el;
+    if (!el) {
+      clearTimeout(dwell); hoverKey=null;
+      if (mode==='mouse' && !leave) leave=setTimeout(hideCard,120);
+      return;
+    }
+    if (anchor===el) { clearTimeout(leave); leave=null; }
+    else if (mode==='mouse' && !leave) leave=setTimeout(hideCard,120);
+    if (key===hoverKey) return;
+    clearTimeout(dwell); hoverKey=key;
+    dwell=setTimeout(()=>{
+      const current=field ? fieldCell(e.clientX,e.clientY) : inspectTarget(document.elementFromPoint(e.clientX,e.clientY));
+      if (current && (field ? current.dataset.row===el.dataset.row && current.dataset.inspect===el.dataset.inspect : current===el)) open(current,'mouse');
+    },field?450:300);
+  }
+  document.addEventListener('mousemove',mouse);
+  document.addEventListener('mouseout',e=>{ if (!e.relatedTarget && (hoverKey || mode==='mouse')) {clearTimeout(dwell); clearTimeout(leave); leave=setTimeout(close,120);} });
+  document.addEventListener('pointerdown',e=>{
+    if (e.isPrimary===false) return;
+    pointerType=e.pointerType; mouseFocus=true; const el=inspectTarget(e.target);
+    if (!tip.contains(e.target)) close();
+    press.down(e.pointerType==='touch' ? el : null,e.pointerId,e.clientX,e.clientY);
+  },true);
+  document.addEventListener('pointermove',e=>{ pointerType=e.pointerType; if (pointerType==='mouse') mouseFocus=true; press.move(e.pointerId,e.clientX,e.clientY); },true);
+  document.addEventListener('pointerup',e=>press.up(e.pointerId),true);
+  document.addEventListener('pointercancel',e=>press.cancel(e.pointerId),true);
+  document.addEventListener('contextmenu',e=>{ if ((e.pointerType || pointerType)==='touch' && inspectTarget(e.target)) { e.preventDefault(); e.stopPropagation(); } },true);
+  document.addEventListener('click',e=>{
+    const el=inspectTarget(e.target);
+    if ((e.detail && press.consume(el, e.target.closest?.('.card'), e.pointerId)) || e.target.closest?.('[data-close-inspect]')) {
+      if (!el) close();
+      e.preventDefault(); e.stopImmediatePropagation(); return;
+    }
+    close();
+    if (el?.matches('.recipeRow,.draftLink [data-inspect],.rigLock') && ((e.pointerType || pointerType)==='touch' || !e.detail)) open(el,e.detail?'touch':'focus');
+  },true);
+  document.addEventListener('keydown',()=>{mouseFocus=false; pointerType=null;},true);
+  document.addEventListener('focusin',e=>{
+    const el=inspectTarget(e.target);
+    if (anchor?.closest('[inert],.hidden')) close();
+    if (el && (!mouseFocus || document.documentElement.classList.contains('padNav'))) open(el,'focus');
+  });
+  document.addEventListener('focusout',e=>{if (mode==='focus' && e.target===anchor) close();});
+  document.addEventListener('scroll',()=>{ if (anchor) paint(); },true);
+  document.addEventListener('pointerlockchange',close);
+  window.addEventListener('resize',close); window.addEventListener('blur',close);
+  function stripRow() {
+    return (mode==='mouse' || mode==='focus') && anchor?.matches('.chargeCell') && !hud.touchMode ? Number(anchor.dataset.row) : null;
+  }
+  return {open,close, get stripRow(){return stripRow();}, get visible(){return !!anchor;}, refreshStrip(){
+    if (!anchor?.matches('.chargeCell')) return;
+    const el=$('itemRow').querySelector(`[data-row="${anchor.dataset.row}"][data-inspect="${anchor.dataset.inspect}"]`);
+    if (!el || hud.root.classList.contains('controlsBlocked') || document.pointerLockElement) { close(); return; }
+    // Sampling charge is not a fresh hover. In particular it must not extend leave grace.
+    anchor=el; el.setAttribute('aria-describedby',tip.id); paint();
+  }};
 }
 
 export class Hud {
@@ -131,6 +246,7 @@ export class Hud {
     }
     // One image per silhouette sheet for canvas pins, hostile statuses and warnings.
     this.signals = loadArtImages(assetUrl).signal;
+    $('hudBag').insertAdjacentHTML('afterbegin', icon('pack'));
     $('touchMenu').innerHTML = icon('menu');
     $('fieldCurrency').innerHTML = icon('credits');
     for (const key of ['credits', 'carry', 'link']) $(key + 'Icon').innerHTML = icon(key);
@@ -146,11 +262,13 @@ export class Hud {
     this.mapOpen = false; this.invOpen = false;
     this.skillEls = [];
     this.tip = $('tooltip');
+    this.tip.setAttribute('role','tooltip');
     $('touchSkills').ontoggle = () => { if ($('touchSkills').open) this.renderSkillGuide(); };
     this.tips = {};
+    this.inspect=bindInspect(this);
     // Tooltips: anything with data-tip inside the HUD shows a panel on hover.
-    document.addEventListener('mouseover', (e) => { const el = e.target.closest && e.target.closest('[data-tip]'); if (el && this.tips[el.dataset.tip]) this.showTip(el, this.tips[el.dataset.tip]); });
-    document.addEventListener('mouseout', (e) => { if (e.target.closest && e.target.closest('[data-tip]')) this.tip.classList.add('hidden'); });
+    document.addEventListener('mouseover', (e) => { const el = e.target.closest && e.target.closest('[data-tip]'); if (el && !inspectTarget(el) && this.tips[el.dataset.tip]) { this.inspect.close(); this.showTip(el, this.tips[el.dataset.tip]); } });
+    document.addEventListener('mouseout', (e) => { if (!inspectTarget(e.target) && e.target.closest?.('[data-tip]')) this.tip.classList.add('hidden'); });
     this.bindMapNavigation();
     // Other parts of the sheet scroll normally without also moving the gameplay camera.
     $('mapModal').addEventListener('wheel', e => e.stopPropagation(), { passive: true });
@@ -210,14 +328,31 @@ export class Hud {
     else if (prop.startsWith('--')) el.style.setProperty(prop, value);
     else el.style[prop] = value;
   }
-  showTip(el, html) {
-    const t = this.tip, r = el.getBoundingClientRect();
-    t.innerHTML = html;
-    t.classList.remove('hidden');
-    // The tip is drawn at the HUD size (G5): measure it on screen, place it in its own units.
-    const z = uiScale(), box = t.getBoundingClientRect(), w = box.width || t.offsetWidth * z, h = box.height || t.offsetHeight * z;
-    t.style.left = `${Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)) / z}px`;
-    t.style.top = `${Math.max(8, r.top - h - 10) / z}px`;
+  showTip(el, html, avoid = []) {
+    const t=this.tip, z=uiScale(), pad=getComputedStyle($('fieldTouchLayer'));
+    const inset=key=>Math.max(8,parseFloat(pad[key])||0);
+    const safe={left:inset('paddingLeft'),top:inset('paddingTop'),right:innerWidth-inset('paddingRight'),bottom:innerHeight-inset('paddingBottom')};
+    t.style.maxWidth=`${Math.min(t.classList.contains('inspectCard')?280:Infinity,safe.right-safe.left)/z}px`;
+    t.innerHTML=html; t.classList.remove('hidden');
+    const r=el.getBoundingClientRect(), size=t.getBoundingClientRect();
+    const pack=avoid.length && $('invBody').querySelector(this.bag?.phone ? '.packScroll' : '.bagMain')?.getBoundingClientRect();
+    const packLane=pack?.width>0 && pack.right<=r.left && {...safe,left:Math.max(safe.left,pack.left),right:Math.min(safe.right,pack.right),
+      ...(this.bag?.phone ? {top:Math.max(safe.top,pack.top),bottom:Math.min(safe.bottom,pack.bottom)} : {})};
+    let box=(packLane && placeCard(r,size,packLane,avoid)) || placeCard(r,size,safe,avoid);
+    // On the shortest Rig tab a tall card may fit only beside the socket bank.
+    // Reflow its text into that lane at the saved font size; no destination moves.
+    if (this.bag?.phone && !this.bag.twoPane && avoid.length && (!box || avoid.some(a=>overlapArea(box,a)>0))) {
+      const left = {...safe,right:Math.min(...avoid.map(a=>a.left))-2};
+      const right = {...safe,left:Math.max(...avoid.map(a=>a.right))+2};
+      const lane = left.right-left.left > right.right-right.left ? left : right;
+      if (lane.right > lane.left) {
+        t.style.maxWidth = `${Math.min(280,lane.right-lane.left)/z}px`;
+        box = placeCard(r,t.getBoundingClientRect(),lane,avoid);
+      }
+    }
+    // A lifted socket's destinations are hard exclusions, including on unusually small screens.
+    if (!box || avoid.some(r=>overlapArea(box,r)>0)) { t.classList.add('hidden'); return false; }
+    t.style.left=`${box.left/z}px`; t.style.top=`${box.top/z}px`; return true;
   }
   show(id, on) { this.set(id, 'class', (this.baseClass?.[id] || '') + (on ? '' : ' hidden')); }
 
@@ -232,6 +367,7 @@ export class Hud {
     this.cancelFeedbackMotion(keepBanner);
     this.radioNotes = this.raid === raid ? this.radioNotes.filter(e => e.key === 'lesson' || e.speaker) : [];
     if (this.minimap) minimap.hiddenMarkers = this.minimap.hiddenMarkers;
+    if (this.raid !== raid) this.rememberRig(raid);
     this.raid = raid; this.minimap = minimap;
     this.resetHitMark();
     this.cache = {}; this.nums.length = 0; this.arcs.length = 0; this.toastLane.length = 0; this.relayQ.length = 0; this.relayT = 0; this.bannerT = 0;
@@ -333,7 +469,7 @@ export class Hud {
     const description = [name, count, effect].filter(Boolean).join(' · ');
     slot.setAttribute('aria-label', description);
     slot.querySelector('button').setAttribute('aria-label', description);
-    if (!this.tip.classList.contains('hidden') && slot.matches(':hover')) this.showTip(slot, this.tips['skill-med']);
+    if (!this.inspect?.visible && !this.tip.classList.contains('hidden') && slot.matches(':hover')) this.showTip(slot, this.tips['skill-med']);
     if ($('touchSkills').open) this.renderSkillGuide();
   }
   renderSkillGuide() {
@@ -374,6 +510,7 @@ export class Hud {
     this.mode = mode;
     this.layout = applyHudMode(document, this.root, mode);
     if (this.raid?.chapter) this.layout = { ...this.layout, pause: { ...this.layout.pause, quit: 'Return to stronghold', notes: ['Your findings and the cargo you carry return with you.'] } };
+    $('hudBag').hidden = !this.fieldBagAvailable;
     applyFieldSlots(document, this.layout);
     this.cache = {};
     if (!$('radioReader').hidden) this.renderRadioNotes();
@@ -381,6 +518,7 @@ export class Hud {
     this.setObjectivePlate(owner ? $(owner) : null);
   }
   closeModals() {
+    this.inspect?.close();
     for (const id of ['choice', 'mapModal', 'invModal']) showUiPanel($(id), false);
     this.mapOpen = this.invOpen = false; this.displayedChoice = null;
   }
@@ -484,7 +622,7 @@ export class Hud {
         case 'loot': this.toast(e.col, () => `${icon(itemArt(e.item, e.slot))} ${itemName(e.item)}<small>${e.item.kind === 'resource' ? t('Banked on extraction') : e.item.bid ?? e.item.value}</small>`, false, !!this.layout?.toasts.quietPickups); break;
         case 'item': this.toast(e.col, () => {
           const name=t(e.name), title=e.starter ? t(e.starter==='sensor'?K.starterSensor:K.starterEffector,{name}) : name;
-          return `${icon(e.id)} <b style="color:${e.col}">${title}</b>${e.count > 1 ? ' x' + e.count : ''}<small>${accessoryDescription(e, this.raid?.player?.classId)}</small>`;
+          return `${icon(e.id)} <b style="color:${e.col}">${title}</b>${e.count > 1 ? ' x' + e.count : ''}<small>${t(e.desc)}</small>`;
         }); break;
         case 'banner': {
           this.bannerEvent = e;
@@ -518,10 +656,15 @@ export class Hud {
   }
 
   cancelAccessoryAction() {
-    if (this.invOpen && this.bag.cancelBinding()) return true;
+    const card=this.inspect?.visible;
+    this.inspect?.close();
+    if (this.invOpen && this.bag.cancelBinding()) { this.inspect?.close(); return true; }
+    if (card && !this.bag?.sel) return true;
+    if (this.invOpen && (this.bag.closeHelp?.() || this.bag.closeRecipes?.())) return true;
     const panel=this.raid.choice?$('choice'):this.invOpen?$('invBody'):null;
     const detail=panel?.querySelector('.discard[open] details[open]') || panel?.querySelector('.discard[open]');
     if(detail){detail.open=false;detail.querySelector('summary').focus();return true;}
+    if (this.invOpen && this.bag.backTab?.()) return true;
     const at=this.raid.choice?.ids.indexOf('keep')??-1;
     if(at>=0){this.pickCard(at);return true;}return false;
   }
@@ -533,6 +676,7 @@ export class Hud {
     // A nested decision can already be live when its queued simulation event arrives.
     // Keep the original buttons (and any press in flight) for the same offer.
     if (!opening && this.displayedChoice === c && !redraw) return;
+    this.inspect?.close();
     this.displayedChoice = c;
     if (opening) this.onChoicePointer?.(true);
     else cancelUiAccents(panel.firstElementChild); // The plate stays; only the old glyphs are leaving.
@@ -548,17 +692,16 @@ export class Hud {
       const parts = unionIngredients(id);
       const offer = c.draft && k?.category ? draftView(c,raid.player,id) : null;
       if (k) {
-        // Station transactions own their text even when the card ID names a piece.
-        const piece = ITEMS[id];
+        const piece = PIECES[id] || STOCK[id] || ADVANCED[id];
         const description = offer ?? (piece && k.desc === piece.desc ? accessoryDescription(piece, raid.player?.classId) : t(k.desc));
         const art=icon(raidBonusArt(k.art ?? id)) || k.glyph || '';
         const strike=k.strike?.length ? `<br>${t(K.donorStruck)}${k.reserved ? `<br>${t(K.reservedEnds,{recipe:t(ADVANCED[k.reserved].name)})}` : ''}` : '';
-        return `<button type="button" class="card" data-i="${i}" style="--rar:${k.col || '#a9d3dc'}"><span class="num">${i + 1}</span><span class="g">${art}</span><span class="t">${t(k.name)}</span><span class="r">${k.category?t(k.category==='sensor'?K.sensors:K.effectors)+' · ':''}${t(k.tag || '')}${parts ? `<br>${parts}` : ''}</span><span class="d">${description}${k.step ? `<br><b>${synthesisLine(k)}</b>` : ''}${strike}${k.amount?`<br><b>${t(k.amount)}</b>`:''}</span></button>`;
+        return `<button type="button" class="card" data-i="${i}" ${c.draft ? `data-inspect="${id}"` : ''} style="--rar:${k.col || '#a9d3dc'}"><span class="num">${i + 1}</span><span class="g">${art}</span><span class="t">${t(k.name)}</span><span class="r">${k.category?t(k.category==='sensor'?K.sensors:K.effectors)+' · ':''}${t(k.tag || '')}${parts ? `<br>${parts}` : ''}</span><span class="d">${description}${k.step ? `<br><b>${synthesisLine(k)}</b>` : ''}${strike}${k.amount?`<br><b>${t(k.amount)}</b>`:''}</span></button>`;
       }
-      const d=ITEMS[id];return `<button class="card" data-i="${i}">${icon(id)} ${t(d.name)}<small>${accessoryDescription(d, raid.player?.classId)}</small></button>`;
+      const d=ITEMS[id];return `<button class="card" data-i="${i}">${icon(id)} ${t(d.name)}<small>${t(d.desc)}</small></button>`;
     }).join('');
     const extra=$('choiceAccessories');
-    extra.innerHTML=c.draft?`<details><summary>${t('Accessories')}</summary>${accessoryGrid(raid.player,'draft')}</details>${draftCapLines(raid.player)}`:'';
+    extra.innerHTML=c.draft?`${accessoryGrid(raid.player,'draft')}${draftCapLines(raid.player)}`:'';
     discard.innerHTML=c.draft && !c.draft.discarded && allowsRemoval(raid) ? discardControls(raid.player,removableIds(raid.player),true) : '';
     discard.onclick = e => {
       if (!e.target.hasAttribute('data-cancel')) return;
@@ -589,6 +732,7 @@ export class Hud {
     const raid = this.raid;
     if (!raid?.choice || $('choice').classList.contains('hidden') || !Number.isInteger(i) || i < 0 || i >= raid.choice.ids.length) return;
     document.activeElement?.blur?.();
+    this.inspect?.close();
     raid.pickChoice(i);
     if (raid.choice) { this.openChoice(); return; } // The next decision owns this same visible plate now.
     this.displayedChoice = null;
@@ -763,10 +907,40 @@ export class Hud {
       zone: t(Z.label), name: t(Z.name), hp: (Z.hp * T.hp).toFixed(2), elite: Math.round(this.raid.eliteShare(w.zoneAt(x, z)) * 100), loot: Z.loot.toFixed(1),
     });
   }
-  toggleInv() {
+  get fieldBagAvailable() {
+    return !!this.raid && !!this.layout?.bag && !this.raid.choice && !this.root.classList.contains('controlsBlocked');
+  }
+  rememberRig(raid = this.raid) {
+    this.seenRigRevision = raid.player.accessoryRevision;
+    this.seenRigTime = raid.time;
+  }
+  get rigBadge() {
+    const {player, time} = this.raid;
+    // Grants, levels and recipe eligibility share the inventory revision. A paid
+    // rebind expires on the raid clock without writing another inventory revision.
+    return player.accessoryRevision !== this.seenRigRevision || player.pairs.some(row =>
+      row.lockUntil > this.seenRigTime && row.lockUntil <= time);
+  }
+  updateFieldBag() {
+    const button = $('hudBag'), show = this.fieldBagAvailable;
+    if (button.hidden === show) button.hidden = !show;
+    if (!show) return;
+    const badge = this.rigBadge;
+    button.toggleAttribute('data-rig-badge', badge);
+    const label = t(badge ? K.bagRigChanged : 'Bag');
+    if (button.ariaLabel !== label) button.ariaLabel = label;
+  }
+  toggleInv(stripRow = null) {
+    this.inspect?.close();
     this.invOpen = !this.invOpen;
     showUiPanel($('invModal'), this.invOpen);
-    if (this.invOpen) this.bag.open();
+    if (this.invOpen) {
+      this.bag.open({rigBadge: this.rigBadge});
+      const pair = this.raid.player.pairs[stripRow];
+      if (pair?.s || pair?.e) this.bag.focusBinding(pair.s ? 's' : 'e', stripRow);
+    }
+    // Edits made while the bag was open have already been seen.
+    this.rememberRig();
   }
   renderInv() { this.bag.render(); }
 
@@ -831,13 +1005,17 @@ export class Hud {
       this.touchMode = input.touchMode;
       for (const el of $('toasts').children) el.innerHTML = this.toastRenderers.get(el)();
     }
+    this.updateFieldBag();
     this.arrangeTouchCluster(!!input.touchMode && this.landscape.matches && mode !== 'hub');
     // Fixed sample clock: bars and numbers update together without flashing at frame rate.
     const sample = Math.floor(performance.now()/100);
     if (sample !== this.bindingSample) {
       this.bindingSample = sample;
+      const focused=document.activeElement?.closest?.('#itemRow [data-row]');
       this.set('itemRow','html', raid.driving ? '' : chargeStrip(p,raid.time,
         !this.reducedMotion.matches && performance.now()/1000-this.lastBindingHighlight < .18 ? this.highlightedBinding : -1));
+      if (focused && !focused.isConnected) $('itemRow').querySelector(`[data-row="${focused.dataset.row}"]`)?.focus({preventScroll:true});
+      this.inspect?.refreshStrip();
     }
     // ---- DOM ----
     this.root.classList.toggle('driving', !!raid.driving);
@@ -959,7 +1137,10 @@ export class Hud {
       const z = uiScale(), hud = this.root.getBoundingClientRect();
       const nav = $(L?.minimap === 'none' ? 'rangeTargets' : 'mapWrap').getBoundingClientRect();
       if (this.toastLane.length) {
-        const col = raid.stall ? this.root.querySelector('.mission').getBoundingClientRect() : nav;
+        // The prologue keeps Bag even though it has neither radar nor range targets.
+        const bag = $('hudBag').getBoundingClientRect();
+        const col = raid.stall ? this.root.querySelector('.mission').getBoundingClientRect()
+          : nav.bottom >= bag.bottom ? nav : bag;
         this.set('toasts', 'top', `calc(${Math.max(0, (col.bottom - hud.top) / z)}px + var(--field-gap))`);
       }
       if (raid.stall) {

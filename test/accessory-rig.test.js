@@ -39,17 +39,17 @@ function gesture(s,source,dest) {
   finally { if(previous===undefined)delete globalThis.document;else globalThis.document=previous; }
 }
 
-test('D10: six numbered backpack links occupy their own section above nearby loot; range and folded reward reuse the sockets', () => {
+test('D10: six numbered backpack links occupy their own section above nearby loot; range reuses the sockets and the reward shows a read-only strip', () => {
   const r = fixture();
   for (const [row,id] of [[2,'scan_comb'],[4,'breech_relay'],[5,'apex_switch']]) assert.ok(r.giveItem(id,true,1,row));
   const [pack, near] = bagHtml(r).split('<div class="bagSide">');
   assert.match(pack,/class="pockets"/); assert.equal(buttons(pack).length,0);
   const rig = near.match(/<section class="backpackRig">([\s\S]+?)<\/section><h3>WITHIN REACH/)[1];
-  assert.match(rig,/Backpack · Signal rig/); assert.match(rig,/<\/details><\/div><details class="discard"/);
+  assert.match(rig,/Backpack · Signal rig/); assert.match(rig,/id="rigRecipePanel"/); assert.match(rig,/<details class="discard"/);
   assert.deepEqual(buttons(rig).map(([,side,i])=>`${side}${i}`), Array.from({length:6},(_,i)=>[`s${i}`,`e${i}`]).flat());
   const range = bagHtml(fixture('range'));
   assert.match(range,/rangeBindings/); assert.doesNotMatch(range,/packGrid/); assert.equal(buttons(range).length,12);
-  const draft = accessoryGrid(r.player,'draft'); assert.match(draft,/rigLinks/); assert.doesNotMatch(draft,/<button/);
+  const draft = accessoryGrid(r.player,'draft'); assert.match(draft,/draftRig/); assert.doesNotMatch(draft,/<button/);
 });
 
 test('a lift marks precisely the other unlocked sockets on its own side', () => {
@@ -136,4 +136,21 @@ test('locked sockets refuse a lift or a destination with reasons and keep the re
     assert.deepEqual(s.raid.player.pairs,before,'a refused drag cannot commit an earlier lift');
   }
   const sheet=grid(s); assert.ok(sheet.includes(icon('cage_current'))); assert.match(sheet,/4\/4/); assert.deepEqual(s.raid.player.pairs,before);
+});
+
+test('a touch socket tap opens inspection on the replacement button and retains all same-side destinations',()=>{
+  const s=screen(fixture()), source=socket('s',0), replacement=socket('s',0);
+  let opened=null;
+  s.body={querySelector:()=>replacement}; s.hud.inspect={open:el=>{opened=el;}};
+  s.click({target:source,pointerType:'touch'});
+  assert.deepEqual(s.binding,{side:'s',row:0}); assert.equal(opened,replacement);
+  assert.deepEqual(buttons(grid(s)).filter(([tag])=>tag.includes('destination')).map(([,side,i])=>side+i),['s1','s2','s4','s5']);
+});
+
+test('phone rig keeps the swap consequence in one live line and leaves the full readout to inspection', () => {
+  const r = fixture(), compact = bagHtml(r,null,'',{}, {side:'s',row:0,target:1},'', {phone:true});
+  const text = status(compact);
+  assert.match(text,/Bindings 1 and 2.*8 s/);
+  assert.doesNotMatch(text,/<br|points\/s|fires\/min|Burn Thread/);
+  assert.match(compact,/data-inspect="burn_thread"/);
 });

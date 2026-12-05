@@ -4,6 +4,9 @@
 // deploy -> raid, mainline -> free exploration, range entry and exit) apply the right layout, and
 // that the G1-G7 behaviour the modes share is not regressed.
 import test from 'node:test';
+import { Hud } from '../src/ui/hud.js';
+import { ADVANCED } from '../src/sim/accessory-data.js';
+import { swapPieces } from '../src/sim/accessory-draft.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { generateDistrict, generateWorld } from '../src/sim/world.js';
@@ -145,7 +148,7 @@ test('the game wires the composition through the HUD, not through scattered mode
   assert.match(hudSrc, /const mode = hudModeOf\(raid\);\s*if \(mode !== this\.mode\) this\.applyMode\(mode\);/, 'a change of mode mid-raid recomposes');
   assert.match(hudSrc, /L\?\.objective === 'lesson'/);
   assert.match(main, /toggleMap\(byEscape = false\) \{\s*if \(!this\.raid \|\| !this\.hud\.layout\?\.map\) return;/);
-  assert.match(main, /toggleBag\(byEscape = false\) \{\s*if \(!this\.raid \|\| !this\.hud\.layout\?\.bag\) return;/);
+  assert.match(main, /toggleBag\(byEscape = false, stripRow = null\) \{\s*if \(!this\.raid \|\| !this\.hud\.layout\?\.bag\) return;/);
   assert.match(main, /padMapFor\(this\.hud\.layout, PAD_PLAY\)/);
   assert.match(main, /this\.modeActs\.push\(act\)/, 'a mode key runs after the frame, on the next raid');
   for (const mode of MODE_IDS) assert.match(css, new RegExp(`data-mode="${mode}"|data-hud-mode="${mode}"`), `style.css lays out ${mode}`);
@@ -312,4 +315,42 @@ test('per-mode HUD labels have Chinese catalogue entries', () => {
     assert.ok(zhCN[K[key]], key);
     assert.notEqual(zhCN[K[key]], K[key], key);
   }
+});
+
+test('the field Bag follows Tab eligibility, including choices before the next blocked frame', () => {
+  const hud = Object.create(Hud.prototype);
+  let blocked = false;
+  hud.root = { classList: { contains: name => blocked && name === 'controlsBlocked' } };
+  hud.raid = { choice: null, driving: null };
+  for (const layout of Object.values(HUD_MODES)) {
+    hud.layout = layout;
+    assert.equal(hud.fieldBagAvailable, layout.bag, layout.id);
+  }
+  hud.layout = HUD_MODES.explore;
+  hud.raid.driving = {};
+  assert.equal(hud.fieldBagAvailable, true, 'driving keeps the same field action as Tab');
+  hud.raid.choice = {};
+  assert.equal(hud.fieldBagAvailable, false);
+  hud.raid.choice = null; blocked = true;
+  assert.equal(hud.fieldBagAvailable, false);
+});
+
+test('an actual rig grant, recipe threshold and expired rebind route the next bag visit to Rig once', t => {
+  const raid = new Raid({ world: district }), hud = Object.create(Hud.prototype);
+  const visits = [];
+  Object.assign(hud, { raid, bag: { open: opts => visits.push(opts.rigBadge) } });
+  const original = globalThis.document;
+  globalThis.document = { getElementById: () => ({ classList: { contains: () => false, toggle() {} } }) };
+  t.after(() => { globalThis.document = original; });
+  hud.rememberRig();
+  const visit = expected => { hud.toggleInv(); assert.equal(visits.at(-1), expected); hud.toggleInv(); };
+  visit(false);
+  const recipe = Object.values(ADVANCED)[0];
+  raid.giveItem(recipe.sensor, true, 3, 0); visit(true);
+  raid.giveItem(recipe.effector, true, 4, 0); visit(true);
+  raid.giveItem(recipe.sensor, true, 1); assert.ok(raid.player.ready.includes(recipe.id)); visit(true);
+  raid.player.pairs[0].percent = 99; visit(false);
+  hud.toggleInv(); assert.ok(swapPieces(raid, 's', 0, 1)); hud.toggleInv();
+  raid.time = raid.player.pairs[1].lockUntil - .01; visit(false);
+  raid.time += .02; visit(true); visit(false);
 });
