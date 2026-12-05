@@ -152,12 +152,14 @@ export class BagScreen {
   open() {
     this.sel = null; this.binding = null; this.rigDrag = null; this.rigNotice = ''; this.dragged = false;
     this.raid.pendingPackSwap = null;
-    this.note = document.documentElement.classList.contains('touchUI')
+    const touch = document.documentElement.classList.contains('touchUI');
+    this.note = touch
       ? t('Tap a piece, then a cell to move it there. You can also drag it; Rotate turns it.')
       : t('Select a piece, then a cell to move it there. Drag with the mouse; right-click or Rotate turns it.');
     this.note += ' ' + t('Select two carried pieces to swap them.');
-    if (!document.documentElement.classList.contains('touchUI')) this.note += ' ' + t('Enter selects or places. Arrow keys move. Esc cancels.');
+    if (!touch) this.note += ' ' + t('Enter selects or places. Arrow keys move. Esc cancels.');
     this.render(true); this.restoreFocus();
+    $('invModal').querySelector('.modalBox').scrollTop = 0;
   }
   render(resetScroll = false) {
     if (!this.raid) return;
@@ -175,9 +177,13 @@ export class BagScreen {
   }
   restoreFocus(uid) {
     if (this.sel?.cursor) { this.cursor(...this.sel.cursor); return; }
+    const modes = document.documentElement.classList;
+    if (!uid && modes.contains('touchUI') && !modes.contains('padNav')) {
+      $('invModal').focus({ preventScroll: true }); return;
+    }
     const body = $('invBody');
     const el = (uid && [...body.querySelectorAll('[data-uid]')].find(n => n.dataset.uid === uid)) || body.querySelector('.piece,.near,button:not(:disabled)') || $('closeInv');
-    el.focus();
+    el.focus({ preventScroll: !uid });
   }
   cancel() { const uid = this.sel?.uid; this.sel = null; this.drag = null; this.note = ''; this.render(); this.restoreFocus(uid); }
   cursor(x,y) {

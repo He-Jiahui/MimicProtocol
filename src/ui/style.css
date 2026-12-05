@@ -1486,6 +1486,7 @@ html:not(.touchUI) #hud:has(#prompt:not(.hidden) #searchList:not(:empty)) #meter
 #pause .padLegend { margin: .25rem 0; color: var(--dim); }
 :is(#pause, #mapModal, #invModal) .readScroll { max-height: min(15rem, calc(37dvh / var(--ui-scale))); overflow: auto; overscroll-behavior: contain; padding: .65rem; line-height: 1.5; max-width: 65ch; }
 #pause .optionPane, #invBody { container-type: inline-size; }
+#invBody { container-name: bag-body; }
 @container (max-width: 26rem) {
   #gfx, #combatOpts { grid-template-columns: minmax(0,1fr); }
   #gfx .presets { grid-column: 1; }
@@ -1944,6 +1945,19 @@ html:not(.touchUI) #hud:has(#itemRow:not(:empty)) #scanMarkHint { bottom:calc(14
 .rangeBindings { grid-column:1 / -1; width:min(100%,550px); margin-inline:auto; }
 .touchUI .bindPiece { min-height:max(44px,calc(44px / var(--ui-scale))); }
 .touchUI .rigLinks { grid-template-columns:repeat(6,minmax(calc(44px / var(--ui-scale)),1fr)); }
+.touchUI .backpackRig { container: backpack-rig / inline-size; }
+.touchUI .backpackRig .rigLinks {
+  --socket-track: minmax(var(--sheet-target), 1fr);
+  /* Below 100% scale a 44px hit target needs more layout space. Fit whole groups of three. */
+  grid-template-columns: repeat(auto-fit, var(--socket-track) var(--socket-track) var(--socket-track));
+}
+@container backpack-rig (width < 280px) {
+  .touchUI .backpackRig .rigLinks { grid-template-columns: repeat(3, var(--socket-track)); }
+}
+.touchUI .backpackRig .bindPiece > span {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+  max-width: 100%; overflow: hidden; overflow-wrap: normal; hyphens: none; text-overflow: ellipsis;
+}
 .bagMain .bagInfo:empty { display:none; }
 .backpackRig .rigHeading { margin-top:0; }
 .backpackRig .discard { margin-top:4px; }
@@ -2210,7 +2224,7 @@ html:not(.touchUI) #hud:has(#itemRow:not(:empty)) #scanMarkHint { bottom:calc(14
     #pause .optionPane input[type=checkbox] { justify-self: end; }
     #invBody { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: .5rem; }
     #invBody .near { flex-wrap: wrap; overflow-wrap: anywhere; }
-    @container (max-width: 30rem) {
+    @container bag-body (max-width: 30rem) {
       #invBody .bindPiece { flex-direction: column; align-items: start; padding: .25em; }
     }
     #invBody .pockets { flex-wrap: wrap; }
