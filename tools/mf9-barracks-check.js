@@ -30,6 +30,9 @@ export async function learnAndReturn(g, exact = false) {
 export function walkPage(g, empty = false) {
   const start = active(), tiles = [...document.querySelectorAll('#btPage button:enabled')];
   requireState(start.matches('[role=tab][aria-selected=true]') && (tiles.length > 0 || empty), 'Missing selected tab or tiles');
+  if (tiles.length) {
+    press(g, 'down'); requireState(active() === tiles[0], 'Down skipped the first panel control'); start.focus();
+  }
   // Traverse the graph of actual directional moves from the selected tab. Restore
   // only positions already reached, so disconnected controls cannot pass the walk.
   const seen = new Set([start]);

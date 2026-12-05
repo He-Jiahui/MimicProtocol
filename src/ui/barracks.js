@@ -82,7 +82,8 @@ function nodeBody(p, cid, draft, id, points, S, note) {
 export function renderBarracks(game, surface, note = '', focus) {
   const { screen, replaceScreen, enterPlate, leave } = surface, p = game.profile;
   const fresh = game.hubView !== 'barracks';
-  const previousAction = screen.ownerDocument?.activeElement?.closest('dialog') && screen.ownerDocument.activeElement.dataset.act;
+  const active = screen.ownerDocument?.activeElement;
+  const previousAction = active?.closest('dialog[open]') ? active.dataset.act || 'close' : null;
   if (fresh) game.barracksCard = null;
   game.hubView = 'barracks'; game.hud.tips = {};
   const cid = game.barracksClass = CLASS_IDS.includes(game.barracksClass) ? game.barracksClass : p.classId;
@@ -112,6 +113,12 @@ export function renderBarracks(game, surface, note = '', focus) {
   const focusFirst = (...selectors) => {
     for (const selector of selectors) { const el = selector && find(selector); if (el && !el.disabled) { el.focus({ preventScroll: true }); break; } }
   };
+  // Down enters the selected panel in reading order, even when a short first row
+  // leaves a nearer tile below a different column. Other directions stay geometric.
+  find('[role="tab"][aria-selected="true"]')?.addEventListener('keydown', e => {
+    const first = e.code === 'ArrowDown' && find('#btPage button:enabled');
+    if (first) { e.preventDefault(); first.focus(); }
+  });
   const nodeCard = (id, trigger, after) => {
     game.barracksCard = id;
     const card = inspectSheet(owner, trigger, t(TREE_NODES[id].name), nodeBody(p, cid, draft, id, earned, S, note));
