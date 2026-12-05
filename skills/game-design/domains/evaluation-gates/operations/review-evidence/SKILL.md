@@ -30,3 +30,5 @@ On other surfaces also ask whether the quest has a landing consequence and wheth
 Try the [chapter probes](cases/chapter-probes.md) for a different test of independence: ignore the radio, abandon the route, then attempt to farm a completed task. These judge causal behavior and reward isolation; grading player understanding requires its own witness.
 
 For a return panel, [challenge a favorable mock receipt with a real short-wallet death](cases/ward-settlement.md). Compare visible bounds and charged cash before trusting text presence or reachable controls.
+
+For localized wayfinding, [compare a disabled lift’s painted notice with its prompt](cases/disabled-lift-notice.md) before and after a language switch.

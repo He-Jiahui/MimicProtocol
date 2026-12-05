@@ -6,6 +6,7 @@ import { createTimelineLanes, lockReason } from './timeline-lanes.js';
 import { createTimelineInspector } from './timeline-inspector.js';
 import { K } from './pending-keys.js';
 import { Transport, cuesBetween } from '../vfx/transport.js';
+import { timelineFeedback } from './timeline-feedback.js';
 import { createTimelineDraft } from './timeline-drafts.js';
 import { ScoreAudio } from './score-audio.js';
 import { t } from '../i18n/index.js';
@@ -66,7 +67,7 @@ export function createPreview(score, mode, loop, from) {
 // validated score, including every marker and numeric key, ready for version control.
 export function openTimeline(renderer, scene, raid, audio) {
   const panel=document.createElement('main'); panel.className='vfxTimeline';
-  panel.innerHTML=`<header><small>VFX / 60 FPS</small><h1>${t('Skill timeline')}</h1><p data-status role="status"></p>
+  panel.innerHTML=`<header><small>${t('VFX / 60 FPS')}</small><h1>${t('Skill timeline')}</h1><p data-status role="status"></p>
     <div data-recovery hidden><button data-export-stored>${t('Export the stored draft')}</button><button data-discard>${t('Discard')}</button></div></header>
     <select data-score aria-label="${t('Skill timeline')}"></select><div class="tlTransport"><button data-play></button><button data-back>−1f</button><button data-next>+1f</button><output></output></div>
     <div class="tlPreview">
@@ -82,8 +83,8 @@ export function openTimeline(renderer, scene, raid, audio) {
     <button data-make-constant></button><button data-apply>${t('Apply curve')}</button><button data-reset>${t('Reset score')}</button><button data-export>${t('Export JSON')}</button><section data-cutoffs hidden><h3>${t(K.cutoffAdvice)}</h3><ul></ul></section></fieldset>`;
   document.body.append(panel);
   const el=name=>panel.querySelector(`[data-${name}]`), seek=el('seek'), list=el('score');
-  for(const s of Object.values(scores)) list.add(new Option(`${s.template} · ${s.actor} / ${t(s.name)}`,s.id));
-  for(const e of ['easeIn','easeOut','exp','step']) el('ease').add(new Option(e));
+  for(const s of Object.values(scores)) list.add(new Option(`${s.template} · ${t(s.actor)} / ${t(s.name)}`,s.id));
+  for(const e of ['easeIn','easeOut','exp','step']) el('ease').add(new Option(t(e),e));
   let draft, score, selected=0, revision=0, frame=0, playing=false, last=performance.now(), dirty=true, subject;
   let preview;
   const windNote=document.createElement('small'); windNote.className='tlLiveWind';
@@ -98,7 +99,7 @@ export function openTimeline(renderer, scene, raid, audio) {
   const inspector=createTimelineInspector(el,commit);
   function inspect(i,key=null) {
     selected=i; const tr=score.tracks[i], reason=lockReason(tr);
-    el('clip').textContent=`${tr.channel} · ${tr.trigger} + ${tr.offset}f`;
+    el('clip').textContent=`${t(tr.channel)} · ${t(tr.trigger)} + ${tr.offset}f`;
     el('lock').textContent=reason; el('lock').hidden=!reason;
     el('offset').value=tr.offset; el('length').value=tr.length;
     el('keys').value=JSON.stringify(tr.keys); el('ease').value=tr.easing;
@@ -106,7 +107,7 @@ export function openTimeline(renderer, scene, raid, audio) {
     lanes.inspect(i,key); inspector.inspect(score,i,!!reason,!!draft.refusal,key);
   }
   function show(message) {
-    el('status').textContent=message;
+    el('status').textContent=timelineFeedback(message,score.id);
     el('recovery').hidden=!draft.refusal;
     for(const name of ['reset','file','import-paste','lane-controls']) el(name).disabled=!!draft.refusal;
     el('undo').disabled=!draft.canUndo; el('redo').disabled=!draft.canRedo;
@@ -218,7 +219,7 @@ export function openTimeline(renderer, scene, raid, audio) {
       const cast={score,state,anchor}; scene.scoreView={casts:[cast],focus:cast,poses:new Map([[subject,state.channels]])};
       if(playing)voice.update(audio,cast);
       seek.value=Math.floor(frame);panel.querySelector('output').textContent=`${Math.floor(frame)} / ${score.end}f · ${(state.channels.movement??0).toFixed(3)} m`;
-      el('phase').textContent=state.phase;panel.style.setProperty('--head',`${100*frame/score.end}%`);
+      el('phase').textContent=t(state.phase);panel.style.setProperty('--head',`${100*frame/score.end}%`);
       const aspect=renderer.canvas.clientWidth/Math.max(1,renderer.canvas.clientHeight), shift=aspect>1?3.8:0, wide=Math.max(1,1.28/aspect);
       scene.cam.free={ex:p.x+shift+2*wide,ey:p.fy+7.2*wide,ez:p.z+13*wide,tx:p.x+shift,ty:p.fy+1,tz:p.z,fov:.74,ext:30};
       scene.time=raid.time=state.visual/60;

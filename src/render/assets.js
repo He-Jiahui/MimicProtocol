@@ -1,5 +1,6 @@
 // Texture loading and generated atlases. Surface textures and the sky panorama are
 // credited in assets/CREDITS.md; the sign atlas is drawn here.
+import { t } from '../i18n/index.js';
 import { BONUS_PATH } from '../ui/raid-bonus-art.js';
 import { MASK_NAMES, RAID_CARD_PATH } from './fx-masks.js';
 import { bitmap as image } from '../asset-source.js';
@@ -124,23 +125,23 @@ const BLADES = ['居酒屋', 'ラーメン', 'カラオケ', 'ホテル', '薬',
 const PICTOS = [['P', '#1c5fd0'], ['→', '#1c8a4a'], ['←', '#1c8a4a'], ['↑', '#1c8a4a'], ['✚', '#128f3c'], ['24', '#c0392b'], ['WC', '#2a4f8f'], ['M', '#b0271d'], ['!', '#c98a10'], ['⊘', '#b0271d'], ['♨', '#b0531d'], ['♪', '#7d2a9c'],
   ['¥', '#8a6d14'], ['★', '#9c2a6a'], ['☎', '#1c6f8a'], ['⚡', '#b89410'], ['♻', '#1c7a3a'], ['☂', '#2a5a9c'], ['✂', '#8a2a4a'], ['◎', '#444c58'], ['i', '#1c5fd0'], ['↓', '#1c8a4a'], ['EV', '#128f3c'], ['5G', '#444c58']];
 
-export function makeSignAtlas(device) {
+export function makeSignAtlas(device, existing) {
   const S = 2048, c = new OffscreenCanvas(S, S), g = c.getContext('2d');
   const font = (px, w = 800) => `${w} ${px}px "Hiragino Sans", "Yu Gothic", "Noto Sans CJK JP", "Noto Sans JP", "Segoe UI", system-ui, sans-serif`;
   g.fillStyle = '#000'; g.fillRect(0, 0, S, S);
   g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.strokeStyle = '#fff';
   for (let i = 0; i < 64; i++) {
-    const x = (i % 4) * 512, y = Math.floor(i / 4) * 64, t = BOARDS[i % BOARDS.length];
+    const x = (i % 4) * 512, y = Math.floor(i / 4) * 64, label = t(BOARDS[i % BOARDS.length]);
     g.font = font(40);
-    const w = Math.min(470, g.measureText(t).width);
-    g.fillText(t, x + 256, y + 34, 470);
+    const w = Math.min(470, g.measureText(label).width);
+    g.fillText(label, x + 256, y + 34, 470);
     // A rule or end caps, so boards do not all look alike.
     g.lineWidth = 3;
     if (i % 3 === 0) { g.strokeRect(x + 8, y + 6, 496, 52); }
     else if (i % 3 === 1) { g.fillRect(x + 256 - w / 2 - 30, y + 28, 16, 8); g.fillRect(x + 256 + w / 2 + 14, y + 28, 16, 8); }
   }
   for (let i = 0; i < 32; i++) {
-    const x = i * 64, y = 1024, chars = [...BLADES[i % BLADES.length]], step = Math.min(118, 480 / chars.length);
+    const x = i * 64, y = 1024, chars = [...t(BLADES[i % BLADES.length])], step = Math.min(118, 480 / chars.length);
     g.font = font(Math.min(50, step * 0.86));
     chars.forEach((ch, k) => g.fillText(ch, x + 32, y + 256 - (chars.length - 1) * step / 2 + k * step, 56));
     g.lineWidth = 2; g.strokeRect(x + 4, y + 4, 56, 504);
@@ -152,7 +153,7 @@ export function makeSignAtlas(device) {
     g.fillStyle = '#fff'; g.font = font(t.length > 1 ? 50 : 76, 900);
     g.fillText(t, x + 64, y + 68, 96);
   }
-  const tex = device.createTexture({ size: [S, S], format: 'rgba8unorm', mipLevelCount: mipCount(S, S), usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT });
+  const tex = existing ?? device.createTexture({ size: [S, S], format: 'rgba8unorm', mipLevelCount: mipCount(S, S), usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT });
   uploadMips(device, tex, c, S, S);
   return tex;
 }

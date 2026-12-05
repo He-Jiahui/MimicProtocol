@@ -383,8 +383,18 @@ export class Renderer {
     this.shadowBG = d.createBindGroup({ layout: this.shadowBGL, entries: [{ binding: 0, resource: { buffer: this.globalsBuf } }] });
     this.resize();
     // The sign atlas is drawn locally; surface textures and the sky stream in afterwards.
-    try { this.tex.signs = makeSignAtlas(d); this.signsReady = true; } catch (e) { console.warn('Sign atlas failed', e); }
+    this.refreshSignAtlas();
     this.loadTextures(progress);
+  }
+
+  refreshSignAtlas() {
+    try {
+      // Redraw the already-bound texture when the language changes.
+      const previous = this.tex.signs;
+      this.tex.signs = makeSignAtlas(this.device, this.signsReady ? previous : undefined);
+      if (!this.signsReady) { this.makeSceneBG(); previous.destroy(); }
+      this.signsReady = true;
+    } catch (e) { console.warn('Sign atlas failed', e); }
   }
 
   async loadTextures(progress) {

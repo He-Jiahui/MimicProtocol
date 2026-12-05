@@ -1,9 +1,7 @@
-// English-only interface keys added for the HUD gap items G1-G7 (t373u). The Chinese catalogue
-// is not edited in that session: each key reaches the screen through t(), which falls back to
-// the English text until a translator adds it to src/i18n/zh-CN.js. Once translated, a key can
-// move back to a literal t() call, where the catalogue test will hold it.
+// Shared English source keys for interface text selected by identifier. Keep the
+// source stable: both locales use these strings for lookup and interpolation.
 export const K = {
-  // TODO(codex): translate. X-ITEM-RUNES-1 binding instruments and draft.
+  // X-ITEM-RUNES-1 binding instruments and draft.
   emptySensor: 'Empty sensor slot', emptyEffector: 'Empty effector slot', saturatedPool: 'Pool saturated: excess charge is lost.', sensors: 'Sensors', effectors: 'Effectors', bindingRow: 'Binding {n}', emptyBinding: 'Empty binding',
   bindingLocked: 'Locked: this pair cannot be swapped.', advancedRecipes: 'Advanced recipes · both pieces need level 4',
   bindingStats: '{rate} points/s · cost {cost} · {fires} fires/min (last 30 s)',
@@ -21,25 +19,25 @@ export const K = {
   bindingRangeHint: '[F] refresh group · [Tab] bindings · [Esc] setup and leave',
   procEffects: 'Proc effects', bindingSummary: 'Level / pieces / advanced pairs',
 
-  // TODO(codex): translate. X-MOBILE-CONTROLS-1 MC1 portrait gate and Settings.
+  // X-MOBILE-CONTROLS-1 MC1 portrait gate and Settings.
   turnSideways: 'Turn your device sideways to play',
   portraitLockHint: 'If it does not turn, switch off Portrait Orientation Lock',
   fullScreen: 'Full screen', playFullScreen: 'Play full screen',
 
-  // TODO(codex): translate. MC8 touch instructions for the floating sticks.
+  // MC8 touch instructions for the floating sticks.
   touchFieldHelp: 'Drag on the left to move and on the right to aim. Hold Fire to shoot. In shoulder view, double-tap the same spot on the right to recenter.',
   touchTitleHelp: 'Drag on the left to move · Drag on the right to aim · Hold Fire to shoot · Menu for camera, map and bag',
   touchAnnexHelp: 'Relay: Drag on the left to move and on the right to aim. Hold Fire to shoot. Reach three markers, then open the menu and toggle camera.',
   touchPrologueHelp: 'Drag on the left to move and on the right to look',
 
-  // TODO(codex): translate. X-ITEM-RUNES-2 backpack rig.
+  // X-ITEM-RUNES-2 backpack rig.
   signalRig: 'Signal rig', backpackRig: 'Backpack · Signal rig', rigSides: 'Sensors above · Effectors below', rigLift: 'Select a piece, then a socket on the same side.',
   rigPartner: 'Bind to {name} in Binding {n}.', rigPause: 'Bindings {from} and {to} lose their charge and pause for 8 s.',
   rigPractice: 'Bindings {from} and {to} lose their charge. No pause in practice.',
   rigSensorSide: 'Sensors go in sensor sockets.', rigEffectorSide: 'Effectors go in effector sockets.',
   rigEmpty: 'No piece to move from this socket.',
 
-  // TODO(codex): translate. X-ITEM-RUNES-2 t531u
+  // X-ITEM-RUNES-2 t531u
   removeAccessory: 'Remove an accessory',
   confirmRemove: 'Confirm removal',
   removeRedraw: 'Remove an accessory and redraw its side',
@@ -75,7 +73,7 @@ export const K = {
   doorDead: 'Lift door: out of service',
   stepAdvisory: 'Advisory: you can still deploy',
 
-  // TODO(codex): translate. Per-mode HUD (t377u): the lesson card, the opportunity board, the
+  // Per-mode HUD (t377u): the lesson card, the opportunity board, the
   // practice range's own HUD, the hub's deployment strip and each mode's pause sheet.
   lessonTag: 'LESSON',
   stepScan: 'Scan the contact',
@@ -106,21 +104,21 @@ export const K = {
   nextDeployment: 'NEXT DEPLOYMENT',
   liftOpen: 'Lift open · north wall',
   liftShut: 'Lift locked · finish the checklist',
-  // TODO(codex): translate. TE4 clip inspector.
+  // TE4 clip inspector.
   shakePeak: 'Shake peak (px)', particleLife: 'Particle life (frames)', trailSpeed: 'Travel speed',
   wobbleAmp: 'Wobble amplitude', wobbleHz: 'Wobble frequency (Hz)', dustDrift: 'Dust drift',
   trailAxis: 'Trail axis', bodyShape: 'Release shape', scoreDefault: 'Use score default',
   glintContactLife: 'Locked: the contact glint lasts one frame.', makeConstant: 'Make constant',
   emissionSpan: 'Birth span: {birth}f · Last particle fade: {fade}f',
   cutoffAdvice: 'Dissipation advice', cutoffGain: '{channel} at {frame}f cuts off at gain {gain}',
-  // TODO(codex): translate. TE8 timeline preview controls.
+  // TE8 timeline preview controls.
   previewMode: 'Preview mode', previewAuthored: 'Authored', previewLive: 'Live', previewWarned: 'Warned',
   previewLoop: 'Loop', previewOnce: 'No loop', previewAll: 'Loop all', previewPhase: 'Loop phase',
   previewSpeed: 'Playback speed', liveWindup: 'live: {live}f of {wind}f',
-  // TODO(codex): translate. TE5 particle emission timing.
+  // TE5 particle emission timing.
   birthFrames: 'Birth frames (comma-separated)', birthEnd: 'Last birth: {last}f · Last particle ends: {end}f',
   birthHint: '1–{count} entries from 0 to {last}f. Repeat a frame for a burst; leave blank for even spacing.',
-  // TODO(codex): translate. TE6 easing for the segment starting at the selected key.
+  // TE6 easing for the segment starting at the selected key.
   outgoingEase: 'Easing to the next key', clipEase: 'Use clip easing',
 };
 export const PENDING_KEYS = Object.values(K);

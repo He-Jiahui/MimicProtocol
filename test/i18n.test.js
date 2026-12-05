@@ -7,6 +7,8 @@ import zhCN from '../src/i18n/zh-CN.js';
 import { ASPECTS, CLASSES, ITEMS, SLOT_LABEL, SLOT_BASE, GEAR_NAMES, PACKS, DRONES, SELLABLES, RARITY, ZONES } from '../src/sim/data.js';
 import { loadProfile, newProfile, saveProfile } from '../src/sim/profile.js';
 import { CLASS_RESOURCE, CLASS_TREES, FIELD_PATTERNS, PLANNED_VARIANTS } from '../src/sim/skill-data.js';
+import { BEATS, CLOSE, RETURN, chapterRoofOrder } from '../src/sim/chapter-track.js';
+import { STREET_COPY, wardSurveyLine } from '../src/sim/chapter-streets.js';
 import { FIRST_BEAT, MAINLINE_BEATS, STAGES } from '../src/sim/mainline-track.js';
 import { EVENT_NAMES, EVENT_TERMS, LESSON_TERMS, LESSON_TERMS_STEPPED } from '../src/sim/events.js';
 import { LIFT_TABS, LIFT_SUBS } from '../src/ui/elevator.js';
@@ -104,6 +106,18 @@ function assertTranslation(key) {
   assert.ok(Object.hasOwn(zhCN, key) && zhCN[key].trim(), `Missing translation: ${key}`);
   assert.notEqual(zhCN[key].trim(), key.trim(), `Untranslated English: ${key}`);
 }
+
+test('chapter orders localize the chosen lead and next survey site at read time', () => {
+  for (const key of [...Object.values(STREET_COPY), ...BEATS.flatMap(b => [b.segment, b.title, b.order]),
+    chapterRoofOrder('well'), chapterRoofOrder('arcade'), CLOSE, RETURN]) assertTranslation(key);
+  const order = wardSurveyLine(1, { intel: ['arcade'] });
+  try {
+    setLanguage('zh-CN');
+    assert.equal(t(order), '先从风标拱廊的线索查起。到引航灯井核对记录（1/3），再把两份记录带到梭芯庭院。');
+    setLanguage('en');
+    assert.equal(t(order), 'Vane Arcade is the lead. Check the record at Pilot Well (1/3), then bring both accounts to Bobbin Court.');
+  } finally { setLanguage('en'); }
+});
 
 test('door, container and route text has Chinese entries', () => {
   const keys = new Set(['Locked door', 'No surveyed way through', 'Nothing but stale biscuits', 'Nothing worth taking', 'north', 'south', 'west', 'east', 'shop', 'bar', 'office', 'flat',

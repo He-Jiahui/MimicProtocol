@@ -306,10 +306,10 @@ test('G1-G7 are kept in every mode: ask-once way out, Resume first, translated q
   assert.match(css, /#hud\[data-mode\] :is\(#prompt, #scanMarkHint\)[^{]*\{[^}]*--operation-y[^}]*--operation-x/);
 });
 
-test('new per-mode strings are English keys awaiting translation', () => {
+test('per-mode HUD labels have Chinese catalogue entries', () => {
   for (const key of ['lessonTag', 'board', 'rangeAgain', 'rangeSetup', 'rangeQuit', 'hintRange', 'hintMainline', 'quitRaid', 'quitLesson', 'nextDeployment', 'liftOpen', 'liftShut']) {
     assert.ok(PENDING_KEYS.includes(K[key]), key);
-    assert.ok(!Object.hasOwn(zhCN, K[key]), `${key} is left for Codex`);
+    assert.ok(zhCN[K[key]], key);
+    assert.notEqual(zhCN[K[key]], K[key], key);
   }
-  assert.match(read('../src/ui/pending-keys.js'), /TODO\(codex\): translate\. Per-mode HUD/);
 });
