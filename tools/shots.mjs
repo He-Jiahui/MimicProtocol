@@ -14,9 +14,15 @@
 //          eval: 'JS run in the page just before the capture; its value is printed', evalWait: ms,
 //          perf: frames (after the capture, stop the page's own frame loop and time that many
 //          frames back to back, each waited out on the GPU queue; prints p50/p90/p99 in ms) }
+// holdOpen: true holds nl 1 immediately below curfew. Use nl 0.995 for long walks/perf.
+// expectState checks both sides of the screenshot and all measured frames; raid jobs
+// with this expectation require p99 luma > 40. A job with a skip reason is not run.
 // Extra Chrome switches can be passed in CHROME_FLAGS, e.g. CHROME_FLAGS=--force-webgpu-compat.
 // Yaw 0 looks north (-z), +pi/2 east; pitch below 0 looks up. A free camera's ext is the shadow
 // square's half size in metres (the game uses 70 top-down and 95 over the shoulder).
+import { PNG } from 'pngjs';
+import { setup } from './shots-setup.mjs';
+import { pngLuma } from './shots-luma.mjs';
 import { spawn } from 'node:child_process';
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -40,22 +46,6 @@ const chrome = spawn(CHROME, ['--headless=new', `--user-data-dir=${profile}`, '-
   '--use-angle=metal', '--ignore-gpu-blocklist', '--hide-scrollbars', `--window-size=${W},${H}`, `--remote-debugging-port=${debugPort}`,
   ...(process.env.CHROME_FLAGS || '').split(/\s+/).filter(Boolean), 'about:blank'], { stdio: 'ignore' });
 
-// Runs in the page once the raid is up: freeze the clock, hide the page chrome, set the camera.
-const setup = (job) => `(() => {
-  const g = window.__game, raid = g.raid, s = g.scene, job = ${JSON.stringify(job)};
-  if (job.preset) { Object.assign(g.settings, g.PRESETS[job.preset], { preset: job.preset }); g.applySettings(); }
-  raid.clockScale = 0;
-  if (job.nl != null) { raid.raidTime = job.nl * 1800; raid.nl = job.nl; }
-  for (const el of document.body.children) if (el.id !== 'gpu') el.style.visibility = 'hidden';
-  Object.assign(s.opts, { dof: false }, job.opts || {});
-  const c = s.cam, v = job.view || 'top';
-  c.free = null; c.shake = 0;
-  if (v.shoulder) { c.mode = 'shoulder'; c.blend = 1; c.yaw = v.shoulder.yaw || 0; c.pitch = v.shoulder.pitch ?? 0.05; }
-  else if (v.free) c.free = v.free;
-  else { c.mode = 'top'; c.blend = 0; }
-  return { nl: raid.nl, x: raid.player.x, z: raid.player.z, preset: raid.world.preset };
-})()`;
-
 // Frame times on the fixed camera: the page's rAF loop is stopped (the page is reloaded for the
 // next job) and each frame is driven through game.tick and waited out on the GPU queue, so the
 // figure is the whole frame, CPU and GPU, without the display's vsync.
@@ -63,15 +53,17 @@ const timing = (frames) => `(async () => {
   const g = window.__game, dev = g.renderer.device, times = [];
   g.frame = () => {};
   await new Promise((r) => setTimeout(r, 200));
+  const states = new Set([g.state]);
   for (let i = 0; i < ${frames} + 10; i++) {
     const t0 = performance.now();
     g.tick(t0);
     await dev.queue.onSubmittedWorkDone();
     if (i >= 10) times.push(performance.now() - t0);
+    states.add(g.state);
   }
   times.sort((a, b) => a - b);
   const q = (p) => +times[Math.min(times.length - 1, Math.floor(p * times.length))].toFixed(2);
-  return { p50: q(0.5), p90: q(0.9), p99: q(0.99), n: times.length };
+  return { p50: q(0.5), p90: q(0.9), p99: q(0.99), n: times.length, states: [...states] };
 })()`;
 
 let ok = true;
@@ -89,11 +81,29 @@ try {
     else if (m.method === 'Runtime.consoleAPICalled' && (m.params.type === 'error' || m.params.type === 'warning')) logs.push(m.params.type + ' ' + m.params.args.map((a) => a.value ?? a.description).join(' '));
   });
   const send = (method, params = {}) => new Promise((r) => { wait.set(++id, r); ws.send(JSON.stringify({ id, method, params })); });
-  const run = async (expression) => (await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true })).result?.value;
-  const shot = async (file) => { const s = await send('Page.captureScreenshot', { format: 'png' }); writeFileSync(file, Buffer.from(s.data, 'base64')); };
+  const run = async (expression) => {
+    const reply = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+    if (reply.error || reply.exceptionDetails) throw new Error(reply.error?.message || reply.exceptionDetails.exception?.description || reply.exceptionDetails.text);
+    return reply.result.value;
+  };
+  const snapshot = `(() => { const g = window.__game, r = g.raid; return { state: g.state, mode: r?.mode, nl: r?.nl, raidTime: r?.raidTime, ssr: g.renderer.opts.ssr, haze: g.renderer.opts.haze, rain: g.scene.opts.rain, preset: g.settings.preset }; })()`;
+  const shot = async (job, name) => {
+    const before = await run(snapshot);
+    const s = await send('Page.captureScreenshot', { format: 'png' });
+    const after = await run(snapshot);
+    const bytes = Buffer.from(s.data, 'base64');
+    writeFileSync(join(outDir, `${name}.png`), bytes);
+    const { width, height, data } = PNG.sync.read(bytes);
+    const luma = pngLuma(data);
+    const valid = luma.p99 > (job.expectState === 'raid' ? 40 : 0) &&
+      (!job.expectState || [before.state, after.state].every(state => state === job.expectState));
+    console.log(JSON.stringify({ capture: name, width, height, before, after, luma, valid }));
+    if (!valid) { console.error('Capture gate failed:', name); ok = false; }
+  };
   await send('Runtime.enable'); await send('Page.enable');
   for (let i = 0; i < 40; i++) { try { await fetch(`http://127.0.0.1:${port}/`); break; } catch { await sleep(250); } }
   for (const job of jobs) {
+    if (job.skip) { console.log(JSON.stringify({ skipped: job.name, reason: job.skip })); continue; }
     logs.length = 0;
     const q = new URLSearchParams({ raid: '', seed: String(job.seed ?? 7), god: '', debug: '' });
     if (job.tp) q.set('tp', job.tp.join(','));
@@ -113,13 +123,16 @@ try {
     if (job.walk) {
       const { step, frames, settle } = job.walk;
       for (let f = 0; f < frames; f++) {
-        await shot(join(outDir, `${job.name}-${String(f).padStart(2, '0')}.png`));
+        await shot(job, `${job.name}-${String(f).padStart(2, '0')}`);
         await run(`(() => { const p = __game.raid.player; p.x += ${step[0]}; p.z += ${step[1]}; })()`);
         await sleep(settle ?? 600);
       }
-    } else await shot(join(outDir, `${job.name}.png`));
+    } else await shot(job, job.name);
     const perf = job.perf ? await run(timing(job.perf)) : undefined;
-    console.log(job.name, JSON.stringify(info), extra === undefined ? '' : JSON.stringify(extra), perf === undefined ? '' : 'perf ' + JSON.stringify(perf), logs.slice(0, 4).join(' | ').slice(0, 400));
+    if (perf && job.expectState && perf.states.some(state => state !== job.expectState)) {
+      console.error('Timing state changed:', job.name, perf.states); ok = false;
+    }
+    console.log(JSON.stringify({ job: job.name, setup: info, extra, perf, messages: logs.slice(0, 4) }));
   }
   ws.close();
 } finally {

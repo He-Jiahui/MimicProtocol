@@ -13,7 +13,8 @@
     "test": "node --test \"test/*.test.js\""
   },
   "devDependencies": {
-    "esbuild": "0.25.12"
+    "esbuild": "0.25.12",
+    "pngjs": "7.0.0"
   },
   "dependencies": {
     "recast-navigation": "0.44.0"

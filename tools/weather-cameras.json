@@ -1,0 +1,541 @@
+[
+  {
+    "name": "T-tac-nl1",
+    "seed": 3,
+    "tp": [
+      200,
+      300
+    ],
+    "nl": 1,
+    "expectState": "raid",
+    "preset": "high",
+    "holdOpen": true
+  },
+  {
+    "name": "F-street-nl0.5",
+    "seed": 3,
+    "tp": [
+      200,
+      72
+    ],
+    "nl": 0.5,
+    "view": {
+      "shoulder": {
+        "yaw": -1.5707963267948966,
+        "pitch": -0.1
+      }
+    },
+    "expectState": "raid",
+    "preset": "high"
+  },
+  {
+    "name": "F-street-nl1",
+    "seed": 3,
+    "tp": [
+      200,
+      72
+    ],
+    "nl": 1,
+    "view": {
+      "shoulder": {
+        "yaw": -1.5707963267948966,
+        "pitch": -0.1
+      }
+    },
+    "expectState": "raid",
+    "preset": "high",
+    "holdOpen": true
+  },
+  {
+    "name": "F-street-nl1-norain",
+    "seed": 3,
+    "tp": [
+      200,
+      72
+    ],
+    "nl": 1,
+    "view": {
+      "shoulder": {
+        "yaw": -1.5707963267948966,
+        "pitch": -0.1
+      }
+    },
+    "opts": {
+      "rain": 0
+    },
+    "expectState": "raid",
+    "preset": "high",
+    "holdOpen": true
+  },
+  {
+    "name": "wetW-nl1",
+    "seed": 3,
+    "tp": [
+      200,
+      72
+    ],
+    "nl": 1,
+    "view": {
+      "free": {
+        "ex": 206,
+        "ey": 4,
+        "ez": 72,
+        "tx": 106.7,
+        "ty": -7.9,
+        "tz": 72,
+        "fov": 1,
+        "ext": 95
+      }
+    },
+    "expectState": "raid",
+    "preset": "high",
+    "holdOpen": true
+  },
+  {
+    "name": "canyon-nl1",
+    "seed": 3,
+    "tp": [
+      200,
+      72
+    ],
+    "nl": 1,
+    "view": {
+      "free": {
+        "ex": 206,
+        "ey": 12,
+        "ez": 72,
+        "tx": 106,
+        "ty": 4,
+        "tz": 72,
+        "fov": 1,
+        "ext": 95
+      }
+    },
+    "expectState": "raid",
+    "preset": "high",
+    "holdOpen": true
+  },
+  {
+    "name": "E-shoulder-nl1",
+    "seed": 3,
+    "tp": [
+      172,
+      261
+    ],
+    "nl": 1,
+    "view": {
+      "shoulder": {
+        "yaw": 2.2619,
+        "pitch": 0
+      }
+    },
+    "expectState": "raid",
+    "preset": "high",
+    "holdOpen": true
+  },
+  {
+    "name": "G-shoulderB-nl1",
+    "seed": 3,
+    "tp": [
+      246,
+      327.5
+    ],
+    "nl": 1,
+    "view": {
+      "shoulder": {
+        "yaw": 1.9478,
+        "pitch": -0.05
+      }
+    },
+    "expectState": "raid",
+    "preset": "high",
+    "holdOpen": true
+  },
+  {
+    "name": "X-cross-nl1",
+    "seed": 3,
+    "tp": [
+      189,
+      217
+    ],
+    "nl": 1,
+    "view": {
+      "free": {
+        "ex": 189,
+        "ey": 1.5,
+        "ez": 217.5,
+        "tx": 192,
+        "ty": 0,
+        "tz": 226,
+        "fov": 0.9,
+        "ext": 60
+      }
+    },
+    "expectState": "raid",
+    "preset": "high",
+    "holdOpen": true
+  },
+  {
+    "name": "cover-nl0.5",
+    "seed": 3,
+    "tp": [
+      210,
+      272
+    ],
+    "nl": 0.5,
+    "view": {
+      "shoulder": {
+        "yaw": 0.4538,
+        "pitch": 0.05
+      }
+    },
+    "expectState": "raid",
+    "preset": "high"
+  },
+  {
+    "name": "skyHW-nl1",
+    "seed": 3,
+    "tp": [
+      200,
+      300
+    ],
+    "nl": 1,
+    "view": {
+      "free": {
+        "ex": 200,
+        "ey": 120,
+        "ez": 300,
+        "tx": 100,
+        "ty": 116.5,
+        "tz": 300,
+        "fov": 1.1,
+        "ext": 60
+      }
+    },
+    "expectState": "raid",
+    "preset": "high",
+    "holdOpen": true
+  },
+  {
+    "name": "P-hatch-shoulder",
+    "seed": 7,
+    "wait": 1200,
+    "settle": 600,
+    "evalWait": 3500,
+    "view": {
+      "shoulder": {
+        "yaw": 0,
+        "pitch": 0.05
+      }
+    },
+    "eval": "(async () => { const [{ generateWorld }, { PROLOGUE_SEED }, { Raid }] = await Promise.all([import('/src/sim/world.js'), import('/src/sim/prologue-world.js'), import('/src/sim/raid.js')]); const g = window.__game, world = generateWorld(PROLOGUE_SEED, { prologue: true }), raid = new Raid({ world, seed: 1, classId: 'rifleman', mode: 'sandbox' }); const c = g.scene.cam, keep = { mode: c.mode, blend: c.blend, yaw: c.yaw, pitch: c.pitch, free: c.free }; g.begin(raid, world, true); raid.clockScale = 0; Object.assign(c, keep); g.scene.px = raid.player.x; g.scene.pz = raid.player.z; return { x: raid.player.x, z: raid.player.z, look: world.look }; })()",
+    "expectState": "raid",
+    "preset": "high"
+  },
+  {
+    "name": "P-trail-w2",
+    "seed": 7,
+    "wait": 1200,
+    "settle": 600,
+    "evalWait": 3500,
+    "view": {
+      "free": {
+        "ex": 150,
+        "ey": 45,
+        "ez": 268,
+        "tx": 150,
+        "ty": 2,
+        "tz": 222,
+        "fov": 0.8,
+        "ext": 80
+      }
+    },
+    "eval": "(async () => { const [{ generateWorld }, { PROLOGUE_SEED }, { Raid }] = await Promise.all([import('/src/sim/world.js'), import('/src/sim/prologue-world.js'), import('/src/sim/raid.js')]); const g = window.__game, world = generateWorld(PROLOGUE_SEED, { prologue: true }), raid = new Raid({ world, seed: 1, classId: 'rifleman', mode: 'sandbox' }); const d = world.prologueData; for (const obstacle of [d.boulder, ...['G1','G2','G3','G4'].map(id => d.gates[id])]) for (const i of obstacle.cells) world.grid[i] = 0; Object.assign(raid.player, { x: 150, z: 215 }); world.place(raid.player); const c = g.scene.cam, keep = { mode: c.mode, blend: c.blend, yaw: c.yaw, pitch: c.pitch, free: c.free }; g.begin(raid, world, true); raid.clockScale = 0; Object.assign(c, keep); g.scene.px = raid.player.x; g.scene.pz = raid.player.z; return { x: raid.player.x, z: raid.player.z, look: world.look }; })()",
+    "expectState": "raid",
+    "preset": "high"
+  },
+  {
+    "name": "H-hub",
+    "seed": 3,
+    "tp": [
+      200,
+      300
+    ],
+    "nl": 1,
+    "evalWait": 1500,
+    "eval": "(async () => { window.__game.openHub(); await new Promise(r => setTimeout(r, 2500)); return window.__game.state; })()",
+    "expectState": "hub",
+    "preset": "high",
+    "holdOpen": true
+  },
+  {
+    "name": "K-canal-nl1",
+    "seed": 3,
+    "tp": [
+      398,
+      300
+    ],
+    "nl": 1,
+    "view": {
+      "free": {
+        "ex": 398,
+        "ey": 3,
+        "ez": 330,
+        "tx": 406,
+        "ty": 0,
+        "tz": 270,
+        "fov": 1,
+        "ext": 60
+      }
+    },
+    "expectState": "raid",
+    "preset": "high",
+    "holdOpen": true
+  },
+  {
+    "name": "K-canal-shoulder-nl1",
+    "seed": 3,
+    "tp": [
+      398,
+      300
+    ],
+    "nl": 1,
+    "view": {
+      "shoulder": {
+        "yaw": 0,
+        "pitch": 0
+      }
+    },
+    "expectState": "raid",
+    "preset": "high",
+    "holdOpen": true
+  },
+  {
+    "seed": 3,
+    "wait": 800,
+    "settle": 1200,
+    "name": "mimicG-scan-nl1",
+    "tp": [
+      246,
+      327.5
+    ],
+    "nl": 1,
+    "view": {
+      "shoulder": {
+        "yaw": 1.9477874452256718,
+        "pitch": -0.02
+      }
+    },
+    "eval": "(() => { const r = __game.raid, p = r.player; for (const [d, s] of [[5, 1.0], [8, 1.6], [11, 0.4], [15, 2.0]]) r.spawnEnemy('walker', p.x + 0.9297764858882513 * d + -0.368124552684678 * s, p.z + 0.368124552684678 * d + 0.9297764858882513 * s); r.doScan(); return JSON.stringify(__game.scene.frame.eye); })()",
+    "evalWait": 900,
+    "expectState": "raid",
+    "preset": "high",
+    "holdOpen": true
+  },
+  {
+    "seed": 3,
+    "wait": 800,
+    "settle": 1200,
+    "name": "mimicG-reveal-nl1",
+    "tp": [
+      246,
+      327.5
+    ],
+    "nl": 1,
+    "view": {
+      "shoulder": {
+        "yaw": 1.9477874452256718,
+        "pitch": -0.02
+      }
+    },
+    "eval": "(() => { const r = __game.raid, p = r.player; for (const [d, s] of [[5, 1.0], [8, 1.6], [11, 0.4], [15, 2.0]]) r.spawnEnemy('walker', p.x + 0.9297764858882513 * d + -0.368124552684678 * s, p.z + 0.368124552684678 * d + 0.9297764858882513 * s); r.doScan(); return JSON.stringify(__game.scene.frame.eye); })()",
+    "evalWait": 2600,
+    "expectState": "raid",
+    "preset": "high",
+    "holdOpen": true
+  },
+  {
+    "seed": 3,
+    "wait": 800,
+    "settle": 1200,
+    "name": "mimicG-reveal-steady-nl1",
+    "tp": [
+      246,
+      327.5
+    ],
+    "nl": 1,
+    "opts": {
+      "steady": true
+    },
+    "view": {
+      "shoulder": {
+        "yaw": 1.9477874452256718,
+        "pitch": -0.02
+      }
+    },
+    "eval": "(() => { const r = __game.raid, p = r.player; for (const [d, s] of [[5, 1.0], [8, 1.6], [11, 0.4], [15, 2.0]]) r.spawnEnemy('walker', p.x + 0.9297764858882513 * d + -0.368124552684678 * s, p.z + 0.368124552684678 * d + 0.9297764858882513 * s); r.doScan(); return JSON.stringify(__game.scene.frame.eye); })()",
+    "evalWait": 2600,
+    "expectState": "raid",
+    "preset": "high",
+    "holdOpen": true
+  },
+  {
+    "seed": 3,
+    "wait": 800,
+    "settle": 1200,
+    "name": "mimicG-scan-nl0.1",
+    "tp": [
+      246,
+      327.5
+    ],
+    "nl": 0.1,
+    "view": {
+      "shoulder": {
+        "yaw": 1.9477874452256718,
+        "pitch": -0.02
+      }
+    },
+    "eval": "(() => { const r = __game.raid, p = r.player; for (const [d, s] of [[5, 1.0], [8, 1.6], [11, 0.4], [15, 2.0]]) r.spawnEnemy('walker', p.x + 0.9297764858882513 * d + -0.368124552684678 * s, p.z + 0.368124552684678 * d + 0.9297764858882513 * s); r.doScan(); return JSON.stringify(__game.scene.frame.eye); })()",
+    "evalWait": 900,
+    "expectState": "raid",
+    "preset": "high"
+  },
+  {
+    "seed": 3,
+    "wait": 800,
+    "settle": 1200,
+    "name": "pulse-dazzle-nl1",
+    "tp": [
+      246,
+      327.5
+    ],
+    "nl": 1,
+    "view": {
+      "shoulder": {
+        "yaw": 1.9477874452256718,
+        "pitch": -0.02
+      }
+    },
+    "eval": "(() => { const r = __game.raid, p = r.player; for (const [d, s] of [[5, 1.0], [8, 1.6], [11, 0.4], [15, 2.0]]) r.spawnEnemy('walker', p.x + 0.9297764858882513 * d + -0.368124552684678 * s, p.z + 0.368124552684678 * d + 0.9297764858882513 * s); r.doScan(); return JSON.stringify(__game.scene.frame.eye); })()",
+    "evalWait": 60,
+    "expectState": "raid",
+    "preset": "high",
+    "holdOpen": true
+  },
+  {
+    "seed": 3,
+    "wait": 800,
+    "settle": 1200,
+    "name": "pulse-dazzle-steady-nl1",
+    "tp": [
+      246,
+      327.5
+    ],
+    "nl": 1,
+    "view": {
+      "shoulder": {
+        "yaw": 1.9477874452256718,
+        "pitch": -0.02
+      }
+    },
+    "eval": "(() => { const r = __game.raid, p = r.player; for (const [d, s] of [[5, 1.0], [8, 1.6], [11, 0.4], [15, 2.0]]) r.spawnEnemy('walker', p.x + 0.9297764858882513 * d + -0.368124552684678 * s, p.z + 0.368124552684678 * d + 0.9297764858882513 * s); r.doScan(); return JSON.stringify(__game.scene.frame.eye); })()",
+    "evalWait": 60,
+    "opts": {
+      "steady": true
+    },
+    "expectState": "raid",
+    "preset": "high",
+    "holdOpen": true
+  },
+  {
+    "seed": 3,
+    "wait": 800,
+    "settle": 1200,
+    "name": "scan-top-nl1",
+    "tp": [
+      200,
+      300
+    ],
+    "nl": 1,
+    "eval": "(() => { const r = __game.raid, p = r.player; for (const [dx, dz] of [[6, -4], [-5, -7], [8, 5], [-7, 6]]) r.spawnEnemy('walker', p.x + dx, p.z + dz); r.doScan(); return JSON.stringify(__game.scene.frame.eye); })()",
+    "evalWait": 900,
+    "expectState": "raid",
+    "preset": "high",
+    "holdOpen": true
+  },
+  {
+    "seed": 3,
+    "wait": 800,
+    "settle": 1200,
+    "name": "scan-top-nl1-steady",
+    "tp": [
+      200,
+      300
+    ],
+    "nl": 1,
+    "opts": {
+      "steady": true
+    },
+    "eval": "(() => { const r = __game.raid, p = r.player; for (const [dx, dz] of [[6, -4], [-5, -7], [8, 5], [-7, 6]]) r.spawnEnemy('walker', p.x + dx, p.z + dz); r.doScan(); return JSON.stringify(__game.scene.frame.eye); })()",
+    "evalWait": 900,
+    "expectState": "raid",
+    "preset": "high",
+    "holdOpen": true
+  },
+  {
+    "name": "K-canal-nl1-nossr",
+    "seed": 3,
+    "tp": [
+      398,
+      300
+    ],
+    "nl": 1,
+    "view": {
+      "free": {
+        "ex": 398,
+        "ey": 3,
+        "ez": 330,
+        "tx": 406,
+        "ty": 0,
+        "tz": 270,
+        "fov": 1,
+        "ext": 60
+      }
+    },
+    "expectState": "raid",
+    "preset": "high",
+    "holdOpen": true,
+    "eval": "window.__game.renderer.opts.ssr = 0",
+    "evalWait": 350
+  },
+  {
+    "name": "X-cross-nl1-nossr",
+    "seed": 3,
+    "tp": [
+      189,
+      217
+    ],
+    "nl": 1,
+    "view": {
+      "free": {
+        "ex": 189,
+        "ey": 1.5,
+        "ez": 217.5,
+        "tx": 192,
+        "ty": 0,
+        "tz": 226,
+        "fov": 0.9,
+        "ext": 60
+      }
+    },
+    "expectState": "raid",
+    "preset": "high",
+    "holdOpen": true,
+    "eval": "window.__game.renderer.opts.ssr = 0",
+    "evalWait": 350
+  },
+  {
+    "name": "storm-forced-nl1",
+    "skip": "Reserved for the ENV6 forced strike hook (skyHW and F-street)."
+  }
+]
