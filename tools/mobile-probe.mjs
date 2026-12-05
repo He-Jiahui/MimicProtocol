@@ -253,6 +253,10 @@ async function probe() {
     if(w===667){
       await press('.packGrid .piece');
       const [x,y,fw,fh]=row.pack.frame, start={x:x+fw*.78,y:y+fh*.75};
+      const outside=await run(`const f=document.querySelector('.packScroll'),b=f.getBoundingClientRect();
+        return [...f.querySelectorAll('[data-cell]')].filter(el=>{const r=el.getBoundingClientRect();
+          return r.left>=b.right || r.right<=b.left || r.top>=b.bottom || r.bottom<=b.top;
+        }).map(el=>el.dataset.cell);`);
       // Chromium may lock a native gesture to its dominant axis. Pan each axis with a fresh finger.
       for(const [dx,dy] of [[18,0],[0,12]]) {
         await cmd('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[start]});
@@ -267,7 +271,15 @@ async function probe() {
       row.manual=await run(`const f=document.querySelector('.packScroll'),b=f.getBoundingClientRect();
         let last='',quiet=0;for(let i=0;i<90 && quiet<3;i++){await new Promise(requestAnimationFrame);
           const position=f.scrollLeft+','+f.scrollTop;quiet=position===last?quiet+1:0;last=position;}
-        const cell=document.elementFromPoint(b.left+.5*b.width,b.top+.5*b.height)?.closest('[data-cell]');
+        // Touch inertia can stop a viewport midpoint in a gutter. Choose a real,
+        // newly exposed empty slot whose whole target fits and whose center takes the tap.
+        const candidates=new Set(${JSON.stringify(outside)});
+        const nearest=[...f.querySelectorAll('[data-cell]')].filter(el=>candidates.has(el.dataset.cell)).flatMap(el=>{
+          const r=el.getBoundingClientRect(), x=r.left+r.width/2, y=r.top+r.height/2;
+          if(r.left<b.left || r.right>b.right || r.top<b.top || r.bottom>b.bottom || document.elementFromPoint(x,y)!==el)return [];
+          return [{el,dist:Math.hypot(x-b.left-b.width/2,y-b.top-b.height/2)}];
+        }).sort((a,b)=>a.dist-b.dist);
+        const cell=nearest[0]?.el;
         return {scroll:[f.scrollLeft,f.scrollTop],held:g.hud.bag.sel?.uid===probeCargo.uid,cell:cell?.dataset.cell};`);
       if(row.manual.cell) await press('[data-cell="'+row.manual.cell+'"]');
       row.manual.result=await run(`return {at:probeCargo.at,count:g.raid.player.inv.filter(i=>i===probeCargo).length,held:!!g.hud.bag.sel};`);
