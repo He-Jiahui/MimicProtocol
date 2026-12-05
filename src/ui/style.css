@@ -941,7 +941,8 @@ html:not(.touchUI) .mission :is(#questPanel, #links, #routeChip) { position: sta
 .mapPlot { min-width: 0; text-align: center; }
 .mapViewport { overflow: auto; max-height: calc(61dvh / var(--ui-scale)); overscroll-behavior: contain; }
 #mapModal #bigMap { width: min(100%, calc(61dvh / var(--ui-scale)), 640px); height: auto; aspect-ratio: 1; }
-#bigMap.canPan { touch-action: none; cursor: grab; }
+#bigMap { touch-action: none; }
+#bigMap.canPan { cursor: grab; }
 #bigMap.canPan:active { cursor: grabbing; }
 #mapFocusLinks[aria-pressed=true] { border-color: var(--edge-hi); color: var(--edge-hi); }
 #mapZoom, #mapFocusLinks { margin-top: 4px; padding: 5px 10px; font-size: max(12px, var(--sheet-text-min, 0px)); }

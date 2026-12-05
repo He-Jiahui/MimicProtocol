@@ -13,9 +13,12 @@ export class MapView {
     this.x = clamp(x, 0, limit); this.z = clamp(z, 0, limit);
   }
   zoomAt(zoom, x, y, size) {
-    const at = this.worldAt(x, y, size);
+    this.placeAt(zoom, this.worldAt(x, y, size), x / size, y / size);
+  }
+  // Place a world point at a fraction of the visible crop, subject to district bounds.
+  placeAt(zoom, at, u, v) {
     this.zoom = clamp(zoom, 1, 16);
-    this.moveTo(at.x - x / size * this.span, at.z - y / size * this.span);
+    this.moveTo(at.x - u * this.span, at.z - v * this.span);
   }
   pan(dx, dy, size) { this.moveTo(this.x - dx / size * this.span, this.z - dy / size * this.span); }
 }
