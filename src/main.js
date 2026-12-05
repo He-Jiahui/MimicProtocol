@@ -442,6 +442,7 @@ const game = {
       return;
     }
     Object.assign(p, next); launched = true;
+    this.barracksTab = {};
     this.state = 'raid';
     this.begin(raid, raid.world);
   },

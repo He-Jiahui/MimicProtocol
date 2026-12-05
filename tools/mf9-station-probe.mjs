@@ -54,9 +54,13 @@ export async function measure({out,run,setView}) {
   const closeStation = `const {closeStation}=await import('/src/ui/hub.js');closeStation(g);`;
   const stay = '[data-act=leave]';
   const geometryFails = (name,data) => {
-    if(name==='barracks-tree') return [];
-    const issues=[];
-    if(data.depth>1.5) issues.push('depth');
+    const issues=[], tree=name.startsWith('barracks-tree:');
+    if(tree) {
+      if(data.scrollers.some(s=>s.el!=='sheetCardBody')) issues.push('nested scroller');
+      if(data.primary.some(({bounds:[l,t,r,b]})=>Math.min(r-l,b-t)<43.98)) issues.push('touch target');
+      if(data.main.sw>data.main.cw) issues.push('sideways scroll');
+    }
+    if(data.depth>(tree ? 1.00 : 1.5)) issues.push('depth');
     // An outer box can fit while a populated table grows the page, or a row wraps
     // to hide half its price. Both dimensions are part of the list exception.
     if(data.rowHeights && (data.rowHeights.min < 43.98 || data.rowHeights.max > 45)) issues.push('row height');
@@ -97,7 +101,26 @@ export async function measure({out,run,setView}) {
       if(id==='barracks') {
         const panes=await run(`return [...document.querySelectorAll('[data-act=stationPane]')].map(el=>el.dataset.id)`);
         for(const pane of panes) await sample('barracks:'+pane,tap(`[data-act=stationPane][data-id="${pane}"]`),'.stationBox',stay);
-        await sample('barracks-tree',`document.querySelector('[data-act=stationPane][data-id=tree]')?.click();document.querySelector('[data-act=barracks]').click();`,'#screen .barracks','button');
+        const tree='#screen .barracks', card=tree+' dialog[open]', tab=i=>`[role=tab][data-id="${i}"]`;
+        await sample('barracks-tree:opening', `const {xpForLevel}=await import('/src/sim/progress.js');
+          g.profile.classes.rifleman.xp=xpForLevel(17);document.querySelector('[data-act=stationPane][data-id=tree]')?.click();
+          document.querySelector('[data-act=barracks]').click();`,tree,'button');
+        await check('tree:pad-learn',()=>run(`const {learnAndReturn}=await import('/tools/mf9-barracks-check.js');return await learnAndReturn(g);`));
+        for(const [i,label] of ['M1','M2','S','R','training'].entries()) {
+          await sample('barracks-tree:'+label,tap(tab(i)),tree,'button');
+          if(!await run(`return g.treeDrafts.rifleman.lingeringFire===1 && document.activeElement.matches('${tab(i)}[aria-selected=true]')
+            && new Set([...document.querySelectorAll('.btHead button')].map(b=>b.getBoundingClientRect().y)).size===1;`))
+            out.failures.push(`${prefix} ${label}: draft, tab focus or header row`);
+          await check('pad:'+label,()=>run(`const {walkPage}=await import('/tools/mf9-barracks-check.js');return walkPage(g);`));
+        }
+        const closeCard=tap('[data-card-close]')+settle;
+        await sample('barracks-tree:training-options',tap('[data-act=options]'),card,'button');
+        await sample('barracks-tree:aptitude',closeCard+tap('[data-act=apt]'),card,'[data-card-close]');
+        await sample('barracks-tree:options',closeCard+tap(tab(1))+tap('[data-act=options]'),card,'button');
+        await sample('barracks-tree:classes',closeCard+tap('[data-act=classes]'),card,'[data-card-close]');
+        await run(closeCard+tap('[data-node=broadAperture]')+tap('dialog [data-act=take]')+closeCard);
+        await sample('barracks-tree:line-discharge',tap('[data-node=lineDischarge]'),card,'button');
+        await run(closeCard);
       }
       await run(`const {closeStation}=await import('/src/ui/hub.js');closeStation(g);`);
     }

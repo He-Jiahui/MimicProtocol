@@ -188,7 +188,7 @@ try {
           g.raid.completeInteract(offer);g.tick(performance.now());`,`.stationBox[data-station="${id}"]`,['[data-act=leave]']);
         if (id!=='barracks') await run(`document.querySelector('[data-act=leave]').click();`);
       }
-      await sample('barracks-tree',`if (${compact}) document.querySelector('[data-act=stationPane][data-id=tree]').click();document.querySelector('[data-act=barracks]').click();`,'#screen .barracks',['[data-act=back]','[data-act=cancel]']);
+      await sample('barracks-tree',`if (${compact}) document.querySelector('[data-act=stationPane][data-id=tree]').click();document.querySelector('[data-act=barracks]').click();`,'#screen .barracks',['[data-act=back]','[role=tab][aria-selected=true]','[data-node]']);
       await sample('cutscene-skip',`g.startPrologue({stage:'P-C1',replay:true});g.tick(performance.now());g.cutscene.update(2.2);g.tick(performance.now());`,'#skipPlate');
       await sample('prologue-card',`g.startPrologue({stage:'P-T1',replay:true});g.tick(performance.now());`,'#lessonCard:has(.frameTitle)');
       await sample('end-card',`g.completePrologue();`,'#screen .endCard');

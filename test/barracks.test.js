@@ -10,97 +10,95 @@ import { BARRACKS_COPY } from '../src/ui/pending-keys.js';
 import zhCN from '../src/i18n/zh-CN.js';
 import { setLanguage, t } from '../src/i18n/index.js';
 
-const el = { innerHTML: '', classList: { add() {}, remove() {}, toggle() {} } };
-globalThis.document ??= { getElementById: () => el, querySelectorAll: () => [] };
-const { showBarracks, showStation } = await import('../src/ui/hub.js');
-const text = () => el.innerHTML.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
-const click = (act, id) => { const target = { dataset: { act, id }, disabled: false, closest: () => target }; el.onclick({ target }); };
+// The unit fixture captures the mounted page and dialog separately. The MF9 browser
+// gates exercise the actual native modal, focus restoration, and pointer/pad routing.
+let card, page = '', owner;
+const control = () => ({ focus() {}, closest() { return this; } });
+const doc = { getElementById: () => el, querySelectorAll: () => [], createElement: () => {
+  const listeners = [];
+  return { innerHTML: '', setAttribute(k, v) { this[k] = v; }, querySelector: control,
+    addEventListener(k, f) { if (k === 'close') listeners.push(f); }, showModal() {},
+    remove() { card = null; }, close() { listeners.forEach(f => f()); } };
+} };
+const el = { classList: { add() {}, remove() {}, toggle() {} }, get firstElementChild() { return owner; },
+  set innerHTML(html) { if (owner) owner.isConnected = false; page = html; card = null;
+    owner = { ownerDocument: doc, isConnected: true, append(c) { card = c; } }; },
+  get innerHTML() { return page; }, querySelector(selector) {
+    const node = selector.match(/^\[data-node="(.+)"\]$/)?.[1];
+    return node && page.includes(`data-node="${node}"`) ? control() : null;
+  } };
+globalThis.document = doc;
+const { showBarracks, showStation, closeStation } = await import('../src/ui/hub.js');
+const text = (html = card?.innerHTML ?? page) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+const click = (act, id, i) => el.onclick({ target: { ...control(), dataset: { act, id, i, node: act === 'node' ? id : undefined } } });
+const tab = i => click('tab', String(i));
+const node = id => click('node', id);
+const close = () => card.close();
+const selected = () => Number(page.match(/id="btTab(\d)"[^>]+aria-selected="true"/)[1]);
 function setup() {
-  const p = P.newProfile();
-  p.tutorial.done = true;
-  p.classes.rifleman.xp = xpForLevel(7);
-  const game = { profile: p, hud: { tips: {} }, audio: { play() {} }, saved: 0, save() { this.saved++; }, barracksClass: 'rifleman', treeDrafts: {} };
+  const p = P.newProfile(); p.tutorial.done = true; p.classes.rifleman.xp = xpForLevel(7);
+  const game = { profile: p, hud: { tips: {} }, audio: { play() {} }, saved: 0, save() { this.saved++; } };
   return { p, game };
 }
 
-test('barracks: four branches, compiled numbers, state and what a pair gives up; preview before apply', () => {
-  const { p, game } = setup();
-  showBarracks(game);
-  assert.equal((el.innerHTML.match(/class="branch box/g) || []).length, 4);
-  assert.equal((el.innerHTML.match(/class="node /g) || []).length, 18);
-  let s = text();
-  assert.ok(s.includes('Skill points: 6 to spend'));
-  assert.ok(el.innerHTML.includes('<b>M1 · BURST RIFLE</b><span class="slot">Fieldcraft</span>'));
-  assert.ok(s.includes('Piercing Line hits bodies within 0.95 m of its line instead of 0.7 m.'), 'numbers from the compiled build');
-  assert.ok(s.includes('This skill\'s tree opens after M1: 0/1 points.'));
-  assert.ok(s.includes('Taking this gives up Line Discharge:'), 'a pair says what it gives up');
-  click('take', 'lingeringFire'); click('take', 'broadAperture'); click('take', 'crowdBurst');
-  s = text();
-  assert.ok(s.includes('Not applied: + Lingering Fire, + Broad Aperture, + Crowd Burst'));
-  assert.ok(s.includes('APPLY · 3') && s.includes('DISCARD'));
-  assert.deepEqual(p.classes.rifleman.tree, {}, 'nothing is saved before APPLY');
-  click('refund', 'broadAperture');
-  assert.ok(text().includes('Crowd Burst needs Broad Aperture'), 'a refused refund says why');
-  click('take', 'lineDischarge');
-  assert.ok(text().includes('+ Line Discharge') && !text().includes('+ Crowd Burst'), 'the swap is previewed');
-  click('apply');
-  assert.deepEqual(p.classes.rifleman.tree, { lingeringFire: 1, broadAperture: 1, lineDischarge: 1 });
-  assert.equal(game.saved, 1);
-  click('treeReset');
-  assert.ok(text().includes('Skill points: 6 to spend'), 'reset previews every earned point back');
-  click('cancel');
-  assert.ok(text().includes('Skill points: 3 to spend'));
-  // Gear is part of the compiled numbers: a cooldown rate shortens what the card shows.
-  p.equipped.hands = { ...p.equipped.hands, uid: 'cdr-gloves', starter: false, affixes: [{ k: 'cdr', v: 100 }] };
-  game.barracksClass = 'summoner';
-  p.classes.summoner.xp = xpForLevel(17);
-  click('bclass', 'summoner');
-  assert.ok(text().includes('Boost guns near takeoff instead of landing.'), text().slice(0, 200));
-  click('back');
-  assert.ok(text().includes('OPEN SKILL TREE'));
-});
-
-test('Barracks shows retired R branches as base kit without allocation prompts', () => {
-  const { game } = setup();
-  for (const cid of ['blade', 'summoner']) {
-    game.barracksClass = cid;
-    showBarracks(game);
-    const branches = el.innerHTML.split('class="branch box').slice(1);
-    assert.equal(branches.length, 4);
-    const retired = branches[3].split('<h3 class="trainHead">')[0];
-    assert.ok(retired.includes(`Base kit: ${CLASSES[cid].skills[3].name} has nothing to learn.`));
-    assert.doesNotMatch(retired, /Opens after|data-act="take"/);
-    assert.doesNotMatch(branches[0], /Open from the start|Opens after/);
-    assert.match(branches[0], /data-act="take"/);
+test('U3: only the selected branch is mounted; retired R is still a working tab', () => {
+  const { game } = setup(); showBarracks(game);
+  for (const cid of CLASS_IDS) {
+    click('bclass', cid);
+    for (let i = 0; i < 5; i++) {
+      tab(i);
+      assert.equal((page.match(/role="tab"/g) || []).length, 5);
+      assert.equal((page.match(/role="tabpanel"/g) || []).length, 1);
+      assert.equal((page.match(/aria-selected="true"/g) || []).length, 1); assert.equal(selected(), i);
+      const ids = [...page.matchAll(/data-node="(.*?)"/g)].map(m => m[1]);
+      assert.deepEqual(ids.sort(), Object.values(TREE_NODES).filter(n => n.classId === cid && n.branch === i).map(n => n.id).sort());
+      if (i < 4 && !ids.length) assert.ok(text().includes(`Base kit: ${CLASSES[cid].skills[i].name} has nothing to learn.`));
+      assert.doesNotMatch(page, /data-act="(?:take|refund|treeReset|pattern|trainReset)"/);
+    }
   }
 });
 
-test('barracks: training shows trained points, the converted stats and worn gear apart, and re-assigns', () => {
-  const { p, game } = setup();
-  p.equipped.hands = { ...p.equipped.hands, uid: 'gloves', starter: false, affixes: [{ k: 'aspd', v: 10 }] };
-  showBarracks(game);
-  let s = text();
-  assert.ok(s.includes('Training points: 2 to assign'), 'levels 3 and 6');
-  assert.ok(s.includes('Handling primary 6'));
-  assert.ok(s.includes('Basic attack rate +6.0% +10.0% attack speed'), 'training, then gear, on one row');
-  const g = gearStats(p.equipped);
-  assert.ok(s.includes(`Health +7.5 on the class base of 110 +${g.hp.toFixed(1)}% max health`));
-  assert.ok(s.includes('Free carry +1.25 kg (11.25 kg) none'));
-  assert.ok(/fall back/.test(s), 'the tree above still renders');
-  const target = (i) => ({ dataset: { act: 'train', id: 'conditioning', i }, disabled: false, closest() { return this; } });
-  el.onclick({ target: target('1') });
-  s = text();
-  assert.ok(s.includes('Conditioning 4') || s.includes('3 starting + 1 assigned'), s.slice(s.indexOf('TRAINING'), s.indexOf('TRAINING') + 300));
-  assert.deepEqual(p.classes.rifleman.train, { handling: 0, conditioning: 1, systems: 0 });
-  assert.equal(game.saved, 1, 'training applies at once');
-  el.onclick({ target: target('1') }); el.onclick({ target: target('1') });
-  assert.ok(text().includes('No training points left (2 earned)'));
-  click('trainReset');
+test('U4: opening prioritizes visit memory, then a new skill rank, training, and M1', () => {
+  const { p, game } = setup(); showBarracks(game); assert.equal(selected(), 0);
+  tab(2); click('back'); click('barracks'); assert.equal(selected(), 2);
+  closeStation(game); p.classes.rifleman.xp = xpForLevel(3); p.classes.rifleman.tree = { quickLoad: 2 };
+  showStation(game, 'barracks'); click('barracks'); assert.equal(selected(), 4);
+  closeStation(game); p.classes.rifleman.train.handling = 1;
+  showStation(game, 'barracks'); click('barracks'); assert.equal(selected(), 0);
+});
+
+test('U5/U6: cards reopen on the same node, drafts survive tab/class changes, and APPLY saves once', () => {
+  const { p, game } = setup(); showBarracks(game); node('lingeringFire');
+  const before = card; click('take', 'lingeringFire'); assert.notEqual(card, before); assert.equal(card['aria-label'], 'Lingering Fire');
+  assert.equal(game.barracksCard, 'lingeringFire'); assert.ok(text().includes('REFUND')); close(); assert.equal(game.barracksCard, null);
+  tab(1); node('broadAperture'); assert.ok(text().includes('Piercing Line hits bodies within 0.95 m of its line instead of 0.7 m.'));
+  click('take', 'broadAperture'); close(); node('crowdBurst'); assert.ok(text().includes('Taking this gives up Line Discharge:'));
+  click('take', 'crowdBurst'); close(); node('broadAperture'); click('refund', 'broadAperture');
+  assert.ok(text().includes('Crowd Burst needs Broad Aperture')); close();
+  node('lineDischarge'); assert.ok(text().includes('SWAP')); click('take', 'lineDischarge'); close();
+  click('classes'); assert.ok(text().includes('Viewing Rifleman · you deploy as Rifleman')); click('bclass', 'blade');
+  click('classes'); assert.ok(text().includes('Viewing Blade · you deploy as Rifleman')); assert.equal(p.classId, 'rifleman');
+  click('bclass', 'rifleman'); assert.equal(selected(), 1); assert.equal(game.saved, 0); assert.deepEqual(p.classes.rifleman.tree, {});
+  click('options'); assert.ok(text().includes('Not applied: + Lingering Fire, + Broad Aperture, + Line Discharge')); close();
+  click('apply'); assert.equal(game.saved, 1); const saved = { lingeringFire: 1, broadAperture: 1, lineDischarge: 1 };
+  assert.deepEqual(p.classes.rifleman.tree, saved); click('options'); click('treeReset'); assert.deepEqual(game.treeDrafts.rifleman, {});
+  click('cancel'); assert.deepEqual(game.treeDrafts.rifleman, saved); click('options'); click('pattern');
+  assert.deepEqual(game.treeDrafts.rifleman, { staple: 1, railRelay: 1 }); assert.deepEqual(p.classes.rifleman.tree, saved); assert.equal(game.saved, 1);
+});
+
+test('U9: training applies immediately and its aptitude card separates training from worn gear', () => {
+  const { p, game } = setup(); p.equipped.hands = { ...p.equipped.hands, starter: false, affixes: [{ k: 'aspd', v: 10 }] };
+  showBarracks(game); tab(4); assert.ok(text().includes('Training points: 2 to assign')); assert.doesNotMatch(text(), /free points/i);
+  click('apt', 'handling'); assert.ok(text().includes('Basic attack rate +6.0% +10.0% attack speed')); close();
+  click('apt', 'conditioning'); const g = gearStats(p.equipped);
+  assert.ok(text().includes(`Health +7.5 on the class base of 110 +${g.hp.toFixed(1)}% max health`)); assert.ok(text().includes('Free carry +1.25 kg (11.25 kg) none')); close();
+  click('train', 'conditioning', '1'); assert.equal(p.classes.rifleman.train.conditioning, 1); assert.equal(game.saved, 1);
+  click('train', 'conditioning', '-1'); assert.equal(p.classes.rifleman.train.conditioning, 0); assert.equal(game.saved, 2);
+  click('train', 'conditioning', '1'); click('train', 'handling', '1'); click('train', 'handling', '1'); assert.ok(text().includes('No training points left (2 earned)'));
+  click('options'); assert.ok(text().includes('RESET TRAINING')); click('trainReset'); assert.equal(game.saved, 5);
   assert.deepEqual(p.classes.rifleman.train, { handling: 0, conditioning: 0, systems: 0 });
-  showStation(game, 'barracks');
-  assert.ok(text().includes('Training Handling 6 · Conditioning 3 · Systems 3 · Training points: 2 to assign'));
-  showStation(game, 'armory');
-  assert.ok(text().includes(`Health ${Math.round(117.5 * (1 + g.hp / 100))}`), 'the Armory sheet counts Conditioning like the raid does');
+  click('back'); assert.ok(text().includes('Training Handling 6 · Conditioning 3 · Systems 3 · Training points: 2 to assign'));
+  showStation(game, 'armory'); assert.ok(text().includes(`Health ${Math.round(117.5 * (1 + g.hp / 100))}`));
 });
 
 test('barracks: the Chinese screen localizes skill descriptions for every class', () => {
@@ -122,7 +120,13 @@ test('barracks: the Chinese screen localizes skill descriptions for every class'
           const values = args[part.slice(1, -1)];
           return values ? `(?:${values.map(escape).join('|')})` : '\\d+';
         }).join(''));
-      const localized = phrases.length ? text().replace(new RegExp(phrases.join('|'), 'g'), ' ') : text();
+      const surfaces = [];
+      for (let i = 0; i < 5; i++) {
+        tab(i); surfaces.push(text());
+        for (const match of page.matchAll(/data-node="(.*?)"/g)) { node(match[1]); surfaces.push(text()); close(); }
+      }
+      const all = surfaces.join(' ');
+      const localized = phrases.length ? all.replace(new RegExp(phrases.join('|'), 'g'), ' ') : all;
       assert.deepEqual((localized.match(/[A-Za-z]{3,}/g) || []).filter(w => w !== 'rad'), [], id);
     }
     showStation(game, 'barracks');

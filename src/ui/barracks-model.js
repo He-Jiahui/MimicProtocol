@@ -2,7 +2,7 @@
 // another language doesn't require changing the draft or recomputing its legality.
 import { message } from '../i18n/index.js';
 import { CLASSES } from '../sim/data.js';
-import { branchGate } from '../sim/skill-data.js';
+import { CLASS_TREES, branchGate } from '../sim/skill-data.js';
 import { TREE_NODES, branchSpent, treeLastLevel, treeTake } from '../sim/progress.js';
 import { BARRACKS_COPY as C } from './pending-keys.js';
 
@@ -42,4 +42,22 @@ export function nodeState(cid, draft, id, points) {
   const reason = message(C.noneLeftReason, { class: message(CLASSES[cid].name) });
   if (rank) return view('partial', '▮'.repeat(rank) + '▯'.repeat(ranks - rank), message(C.rank, { rank, ranks }), message(C.partialReason, { rank, ranks, reason }), 'NEXT RANK');
   return view('noPoints', '◇', C.noneLeft, reason, 'LEARN');
+}
+
+// A swap moves a point already spent. Only a new rank can direct the player to spend one.
+export function branchBadge(cid, draft, i, points) {
+  const branch = CLASS_TREES[cid][i], gate = branchState(cid, draft, i);
+  const nodes = [branch.enh, ...(branch.tactics || []), ...(branch.pair || []), branch.passive].filter(Boolean);
+  const states = nodes.map(n => nodeState(cid, draft, n.id, points));
+  const learn = states.some(s => s.canTake && s.state !== 'swap');
+  const complete = nodes.length > 0 && nodes.every((n, j) => states[j].state === 'learned' || draft[TREE_NODES[n.id].sibling]);
+  const glyph = !gate.open ? '⊘' : learn ? '▶' : complete ? '◆' : '';
+  const key = !gate.open ? C.badgeLocked : learn ? C.badgeLearn : complete ? C.badgeLearned : C.badgeSpent;
+  const skill = CLASSES[cid].skills[i], spent = nodes.reduce((sum, n) => sum + (draft[n.id] || 0), 0);
+  return { glyph, spent, gate, label: message(key, { key: skill.key, skill: message(skill.name), count: spent }) };
+}
+
+export function openingTab(memory, badges, trainingLeft) {
+  const first = badges.findIndex(b => b.glyph === '▶');
+  return memory ?? (first >= 0 ? first : trainingLeft ? 4 : 0);
 }

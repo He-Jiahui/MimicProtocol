@@ -70,7 +70,7 @@ test('U10: barracks literals are translated or registered for X-I18N; free only 
   const keys = new Set(Object.values(BARRACKS_COPY));
   const hub = read('ui/hub').split('function barracksSummary(')[1].split('export function keepInView(')[0];
   const sim = read('sim/progress').split('export function treeReason(')[1].split('const verdict')[0];
-  for (const source of [hub, sim, read('ui/barracks-model')]) {
+  for (const source of [hub, sim, read('ui/barracks-model'), read('ui/barracks')]) {
     for (const match of source.matchAll(/\b(?:t|message|upper)\(\s*(['"])(.*?)\1/g)) keys.add(match[2]);
   }
   for (const key of keys) {

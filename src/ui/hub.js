@@ -8,7 +8,7 @@ import { icon, itemArt } from './icons.js';
 import { playUiMotion, cancelUiMotion } from './choreography.js';
 import {
   CLASSES, CLASS_IDS, RARITY, SLOTS, SLOT_LABEL, SLOT_BASE, GEAR_AFFIXES, packAllowed, ZONES, enhanceCost, REROLL_CASH, REROLL_SAMPLES,
-  PROCESS_SAMPLES, gearRating, ASPECTS, DRONES, CREDIT_CASH, CARRY_FREE_KG, LATENTS,
+  PROCESS_SAMPLES, gearRating, ASPECTS, DRONES, CREDIT_CASH, LATENTS,
 } from '../sim/data.js';
 import { pocketCapacity, MEDS } from '../sim/meds.js';
 import { itemColour, itemQty, itemQuality } from '../sim/items.js';
@@ -25,22 +25,21 @@ import { itemName, message, t, upper } from '../i18n/index.js';
 import { askOnce, confirmPress, disarmConfirm } from './confirm.js';
 import { prologueResumeLabel } from './prologue-flow.js';
 import { BARRACKS_COPY as BC, K } from './pending-keys.js';
-import { branchState, changedNodes, earnRule, kindLabel, nodeState, skillPoints, skillReadout, trainingPoints } from './barracks-model.js';
+import { skillPoints, trainingPoints } from './barracks-model.js';
 import {
   totalRating, saveLoadout, useLoadout, sellItem, processItem, equipItem, unequipItem, removeWaist, enhanceItem, eligibleAffixes, rerollAffix, setClass, setTier, setItinerary, buyItem, orderMed,
   resolveLift, salePrice, repairItem,
-  hubChecklist, canStartHubTraining, startHubTraining, endHubTraining, hubTutorialActive, syncHubTutorial, setTree, trainingState, trainPoint, resetTraining, deployment, prologueFinished,
+  hubChecklist, canStartHubTraining, startHubTraining, endHubTraining, hubTutorialActive, syncHubTutorial, trainingState, deployment, prologueFinished,
 } from '../sim/profile.js';
 import { wardReturnHTML } from './ward-return.js';
 import { chapterMode, chooseChapterMode } from '../sim/chapter-track.js';
 import { mainlineDebrief } from '../sim/mainline-track.js';
 import {
-  classLevel, operatorLevel, TREE_NODES, treeTake, treeRefund, treeSpent, treeBudget,
-  APTITUDES, PRIMARY, TRAIN_LEVELS, trainingBase, trainingStats,
+  classLevel, operatorLevel, TREE_NODES, treeBudget,
+  APTITUDES, trainingStats,
 } from '../sim/progress.js';
-import { CLASS_TREES, FIELD_PATTERNS } from '../sim/skill-data.js';
+import { APT, renderBarracks } from './barracks.js';
 import { OPS, ensureOps, acceptContract, abandonContract, sectorEffects, contractTitle, contractTask, rewardParts, heldCount, securedCount, SECTORS } from '../sim/contracts.js';
-import { describeNode } from '../sim/skill-build.js';
 import { counterForCause } from '../sim/bestiary.js';
 
 const screen = () => document.getElementById('screen');
@@ -619,6 +618,7 @@ function stationBody(game, id, compact = false) {
 }
 
 export function closeStation(game) {
+  game.barracksTab = {};
   clearScreen();
   document.getElementById('tooltip').classList.add('hidden');
   game.hubPanel = null;
@@ -857,136 +857,8 @@ function barracksSummary(p, compact = false) {
   return (compact ? stationEntry(t(CLASSES[p.classId].name), t(skillPoints(B.left)), facts, 'points') : facts) + `
     <div style="text-align:right;margin-top:6px"><button class="small${B.left > 0 || S.left > 0 ? ' pulse' : ''}" data-act="barracks">${t(BC.openTree)}</button></div>`;
 }
-// Numbers on the cards come from the same compile the raid runs: worn gear and training included.
-const treeInputs = (p, cid) => ({ gear: gearStats(p.equipped), direct: trainingStats(cid, p.classes[cid].train).direct });
-
-// ---- Barracks: training (docs 52, 54; doc 64 Package 7) ----
-// Trained points, what they convert to at deployment, and what worn gear adds to the same line,
-// kept apart: a better rifle is not better Handling.
-const APT = {
-  handling: { name: 'Handling', desc: 'Recovery between aimed basic attacks, and time to search a container by hand.' },
-  conditioning: { name: 'Conditioning', desc: 'Health on the class base, and the load carried before it slows you.' },
-  systems: { name: 'Systems', desc: 'Time on station for summons, how long Venom lasts, and time to work a terminal.' },
-};
-const pctOf = (v) => `+${(v * 100).toFixed(1)}%`;
-function trainingPanel(p, cid) {
-  const S = trainingState(p, cid), base = trainingBase(cid), g = gearStats(p.equipped), D = S.direct, none = t('none');
-  // [aptitude, label, from training, from gear]
-  const rows = {
-    handling: [['Basic attack rate', pctOf(D.m1Rate), `${pctOf(g.aspd / 100)} ${t('attack speed')}`], ['Container search rate', pctOf(D.searchRate), none]],
-    conditioning: [['Health', `+${D.hp.toFixed(1)} ${t('on the class base of {hp}', { hp: CLASSES[cid].hp })}`, `${pctOf(g.hp / 100)} ${t('max health')}`],
-      ['Free carry', `+${D.freeKg.toFixed(2)} kg (${(CARRY_FREE_KG + D.freeKg).toFixed(2)} kg)`, none]],
-    systems: [['Summon duration', pctOf(D.summonDur), none], ['Venom duration', pctOf(D.venomDur), (g.cgain || 0) ? `${pctOf((g.cgain || 0) / 100)} ${t('class resource gain')}` : none],
-      ['Terminal hack rate', pctOf(D.terminalRate), none]],
-  };
-  const apts = APTITUDES.map((a) => `<div class="apt">
-      <div class="nh apt">${icon(a)}<b>${t(APT[a].name)}</b>${a === PRIMARY[cid] ? `<span class="kind">${t('primary')}</span>` : ''}<span class="rk">${S.points[a]}</span></div>
-      <div class="nd">${t(APT[a].desc)}</div>
-      <div class="ns">${t('{base} starting + {assigned} assigned', { base: base[a], assigned: S.train[a] })}</div>
-      <div class="na"><button class="small" data-act="train" data-id="${a}" data-i="-1" ${S.train[a] > 0 ? '' : 'disabled'}>−</button><button class="small${S.left > 0 ? ' primary' : ''}" data-act="train" data-id="${a}" data-i="1" ${S.left > 0 ? '' : 'disabled'}>+</button></div>
-      <div class="trows"><div class="trow head"><span></span><span>${t('Training')}</span><span>${t('Worn gear')}</span></div>
-        ${rows[a].map(([label, from, gear]) => `<div class="trow"><span>${t(label)}</span><span>${from}</span><span>${gear}</span></div>`).join('')}</div>
-    </div>`).join('');
-  return `<h3 class="trainHead">${t('TRAINING')}</h3>
-    <div class="box">
-      <div class="treeBar"><span class="res">${t(trainingPoints(S.left))}</span>
-        <span>${S.free ? t(BC.trainingRule) : t(BC.trainingEarn, { levels: TRAIN_LEVELS.join(', '), level: TRAIN_LEVELS[0] })}</span><span class="sp"></span>
-        <button class="danger" data-act="trainReset" ${S.assigned ? '' : 'disabled'}>${t('RESET TRAINING')}</button></div>
-      <div class="apts">${apts}</div>
-      <div class="empty" style="margin-top:8px">${t('Converted once at deployment: a point is worth less the more an aptitude has, e x n / (1 + 0.1 x (n - 1)). Nothing found in a raid changes training.')}</div>
-    </div>`;
-}
-// Keep the existing inline controls; take/refund rules still belong to the simulation.
-function nodeCard(cid, draft, id, inputs, points) {
-  const n = TREE_NODES[id], rank = draft[id] || 0, state = nodeState(cid, draft, id, points);
-  const cls = state.state === 'learned' ? 'owned' : rank ? 'owned part' : state.canTake ? 'open' : 'locked';
-  const sib = n.sibling && TREE_NODES[n.sibling];
-  const gives = sib ? `<div class="gives">${t(BC.givesUp, { node: t(sib.name) })} ${t(describeNode(cid, draft, sib.id, inputs))}</div>` : '';
-  return `<div class="node ${cls}">
-    <div class="nh"><span class="kind">${t(kindLabel[n.kind])}</span><b>${t(n.name)}</b>${n.ranks > 1 ? `<span class="rk">${rank}/${n.ranks}</span>` : ''}</div>
-    <div class="nd">${t(describeNode(cid, draft, id, inputs))}</div>${gives}
-    <div class="ns"><span aria-hidden="true">${state.glyph}</span> ${t(state.reason)}${points ? '' : ` ${t(earnRule(cid))}`}</div>
-    <div class="na">${!state.action ? '' : `<button class="small${state.canTake ? ' primary' : ''}" data-act="take" data-id="${id}" ${state.canTake ? '' : 'disabled'}>${t(state.action)}</button>`}${rank ? `<button class="small" data-act="refund" data-id="${id}">${t('REFUND')}</button>` : ''}</div>
-  </div>`;
-}
-
-// The whole tree for one class, as a draft: taking, refunding, swapping and resetting change the
-// preview only; APPLY validates the draft and saves it, DISCARD drops it. Click or tap.
 export function showBarracks(game, note = '') {
-  const p = game.profile, fresh = game.hubView !== 'barracks', keep = fresh ? null : focusKey(focusedHere());
-  game.hubView = 'barracks';
-  game.hud.tips = {};
-  const cid = CLASS_IDS.includes(game.barracksClass) ? game.barracksClass : p.classId;
-  game.barracksClass = cid;
-  game.treeDrafts ||= {};
-  const rec = p.classes[cid], saved = rec.tree, draft = (game.treeDrafts[cid] ||= { ...saved });
-  const B = treeBudget(rec, cid), spent = treeSpent(draft), inputs = treeInputs(p, cid), changes = changedNodes(saved, draft), changed = changes.length > 0;
-  const L = classLevel(rec.xp);
-  const pattern = FIELD_PATTERNS[cid], cost = treeSpent(pattern.tree);
-  const diff = changes
-    .map((id) => `${(draft[id] || 0) > (saved[id] || 0) ? '+' : '−'} ${t(TREE_NODES[id].name)}`).join(', ');
-  const tabs = CLASS_IDS.map((id) => `<button class="small tab${id === cid ? ' on' : ''}" style="color:${CLASSES[id].css}" data-act="bclass" data-id="${id}">${upper(CLASSES[id].name)} · ${t('Lv {level}', { level: classLevel(p.classes[id].xp).level })}</button>`).join('');
-  const branches = CLASS_TREES[cid].map((b, i) => {
-    const { open, line } = branchState(cid, draft, i), skill = CLASSES[cid].skills[i];
-    const title = `${icon(skill.behavior)} <b>${skill.key} · ${upper(skill.name)}</b><span class="slot">${t(b.name)}</span>`;
-    if (!b.enh && !b.passive && !b.pair?.length && !b.tactics?.length) {
-      return `<div class="branch box"><div class="bh">${title}<small>${t(BC.retired, { skill: t(skill.name) })}</small></div><p>${t(skill.desc)}</p></div>`;
-    }
-    const head = `<div class="bh">${title}${open ? '' : `<small>${t(line)}</small>`}</div>`;
-    const card = (id) => nodeCard(cid, draft, id, inputs, B.earned);
-    return `<div class="branch box${open ? '' : ' shut'}">${head}${(b.tactics || []).map((n) => card(n.id)).join('')}${b.enh ? card(b.enh.id) : ''}${b.pair ? `<div class="pair">${card(b.pair[0].id)}<div class="or">${t('or')}</div>${card(b.pair[1].id)}</div>` : ''}${b.passive ? card(b.passive.id) : ''}</div>`;
-  }).join('');
-  replaceScreen(`
-  <div class="hub barracks" data-ui-mode="Operate">
-    <div class="hubHead">
-      <h1>${t('BARRACKS')}</h1>
-      <span class="res" style="color:${CLASSES[cid].css}">${t(BC.section)} · ${upper(CLASSES[cid].name)}</span><span class="res">${levelText(L)}</span><span class="sp"></span>
-      <button class="small" data-act="back">${t('BACK TO HUB')}</button>
-    </div>
-    <div class="tabs">${tabs}</div>
-    ${note ? `<div class="note">${t(note)}</div>` : ''}
-    <div class="treeBar box">
-      <span class="res">${t(skillReadout(B.earned, spent))}</span>
-      <span class="${changed ? 'changed' : ''}">${changed ? t(BC.preview, { changes: diff }) : t(BC.previewRule)}</span>
-      <span class="sp"></span>
-      <button class="primary" data-act="apply" ${changed ? '' : 'disabled'}>${changed ? t(BC.apply, { count: changes.length }) : t('APPLY')}</button>
-      <button data-act="cancel" ${changed ? '' : 'disabled'}>${t(BC.discard)}</button>
-      <button class="danger" data-act="treeReset" ${spent ? '' : 'disabled'}>${t(BC.reset, { count: spent })}</button>
-    </div>
-    <div class="pattern box"><div><b>${t(pattern.name)}</b> · ${t(BC.cost, { count: cost })}<small>${t(pattern.desc)}</small></div>
-      <button class="small" data-act="pattern" ${B.earned < cost ? 'disabled' : ''}>${t('PREVIEW PATTERN')}</button></div>
-    <div class="tree">${branches}</div>
-    ${trainingPanel(p, cid)}
-  </div>`);
-  screen().onchange = null;
-  screen().oncontextmenu = null;
-  if (fresh) enterPlate(screen().firstElementChild);
-  if (fresh) focusFirst('.tabs .tab.on', '[data-act="back"]');
-  else focusFirst(keep, '[data-act="back"]');
-  screen().onclick = (e) => {
-    const el = e.target.closest('[data-act]');
-    if (!el || el.disabled) return;
-    const { act, id, i } = el.dataset, drafts = game.treeDrafts;
-    let res = { ok: true };
-    switch (act) {
-      case 'bclass': game.barracksClass = id; break;
-      // Training re-assigns at once: it costs nothing and changes no tree.
-      case 'train': res = trainPoint(p, cid, id, Number(i)); if (res.ok) game.save(); break;
-      case 'trainReset': res = resetTraining(p, cid); if (res.ok) game.save(); break;
-      case 'take': res = treeTake(cid, draft, id, B.earned); if (res.ok) { drafts[cid] = res.alloc; game.audio.play('item'); } break;
-      case 'refund': res = treeRefund(cid, draft, id, B.earned); if (res.ok) drafts[cid] = res.alloc; break;
-      case 'pattern': if (B.earned >= cost) drafts[cid] = { ...pattern.tree }; break;
-      case 'treeReset': drafts[cid] = {}; break;
-      case 'cancel': drafts[cid] = { ...saved }; break;
-      case 'apply':
-        res = setTree(p, cid, draft);
-        if (res.ok) { drafts[cid] = { ...p.classes[cid].tree }; game.save(); game.audio.play('level'); }
-        break;
-      case 'back': game.treeDrafts = {}; showStation(game, 'barracks'); return;
-      default: return;
-    }
-    showBarracks(game, res.ok ? '' : res.why);
-  };
+  renderBarracks(game, { screen: screen(), replaceScreen, enterPlate, leave: () => showStation(game, 'barracks') }, note);
 }
 
 export function keepInView(game, uid) {

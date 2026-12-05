@@ -361,45 +361,7 @@ select { border-radius: 0; }
 /* Class level beside each class (doc 64, Package 7). */
 .cls .lvl { margin-left: auto; text-align: right; font-size: max(10.5px, var(--sheet-text-min, 0px)); color: var(--dim); font-family: var(--mono); }
 .xpbar { display: block; width: 96px; height: 3px; margin: 3px 0 0 auto; background: #0009; } .xpbar i { display: block; height: 100%; background: currentColor; }
-/* Barracks: the class tree. Four branches side by side, two on a tablet, stacked on a phone. */
 .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; } .tabs .tab.on { border-color: currentColor; box-shadow: inset 0 0 0 1px currentColor; }
-.treeBar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-size: max(12.5px, var(--sheet-text-min, 0px)); color: var(--dim); }
-.treeBar .changed { color: var(--amber); }
-.tree { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; align-items: start; }
-.branch .bh { margin-bottom: 8px; }
-.branch .bh .slot { display: block; font-size: max(11px, var(--sheet-text-min, 0px)); color: var(--dim); font-family: var(--mono); }
-.branch .bh b { font-family: var(--display); letter-spacing: 0.14em; color: var(--edge-hi); }
-.branch .bh small { display: block; color: var(--faint); font-size: max(11px, var(--sheet-text-min, 0px)); margin-top: 2px; }
-.branch.shut .bh b { color: var(--faint); }
-.pair { border: 1px dashed var(--edge-lo); padding: 5px; margin-bottom: 7px; } .pair .node:last-child { margin-bottom: 0; }
-.pair .or { text-align: center; font-size: max(10px, var(--sheet-text-min, 0px)); letter-spacing: 0.2em; color: var(--faint); text-transform: uppercase; margin: -2px 0 5px; }
-.node { border: 1px solid var(--edge-lo); background: rgba(0, 0, 0, 0.28); padding: 8px 9px; margin-bottom: 7px; }
-.node .nh { display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; }
-.node .nh b { font-size: max(13.5px, var(--sheet-text-min, 0px)); color: #eaf6f8; } .node .rk { margin-left: auto; font-family: var(--mono); font-size: max(11px, var(--sheet-text-min, 0px)); color: var(--dim); }
-.node .kind { font-size: max(10px, var(--sheet-text-min, 0px)); letter-spacing: 0.1em; color: var(--faint); text-transform: uppercase; }
-.node .nd { font-size: max(12.5px, var(--sheet-text-min, 0px)); line-height: 1.4; margin: 4px 0; }
-.node .gives { font-size: max(11.5px, var(--sheet-text-min, 0px)); line-height: 1.35; color: var(--dim); border-left: 2px solid var(--edge-lo); padding-left: 6px; margin: 5px 0; } .node .gives b { color: var(--text); font-weight: 500; }
-.node .ns { font-size: max(11.5px, var(--sheet-text-min, 0px)); color: var(--faint); margin: 4px 0 6px; }
-.node .na { display: flex; gap: 6px; flex-wrap: wrap; }
-.node.owned { border-color: var(--green); background: #6fe08a12; } .node.owned .ns { color: var(--green); }
-.node.part { border-color: #4f8a5c; }
-.node.open { border-color: var(--edge); } .node.open .ns { color: var(--amber); }
-.node.locked { opacity: 0.62; }
-/* Training: three aptitudes, each with what training and worn gear add, kept apart. */
-.barracks .trainHead { margin: 6px 0 8px; font-size: max(12px, var(--sheet-text-min, 0px)); font-family: var(--display); letter-spacing: 0.2em; color: var(--edge-hi); }
-.apts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 8px; }
-.apt { border: 1px solid var(--edge-lo); background: rgba(0, 0, 0, 0.28); padding: 8px 9px; }
-.apt .nh { display: flex; gap: 6px; align-items: baseline; } .apt .nh b { font-size: max(14px, var(--sheet-text-min, 0px)); color: #eaf6f8; }
-.apt .rk { margin-left: auto; font-family: var(--mono); font-size: 18px; color: var(--amber); }
-.apt .kind { font-size: max(10px, var(--sheet-text-min, 0px)); letter-spacing: 0.1em; color: var(--faint); text-transform: uppercase; }
-.apt .nd { font-size: max(12px, var(--sheet-text-min, 0px)); line-height: 1.4; margin: 4px 0; } .apt .ns { font-size: max(11.5px, var(--sheet-text-min, 0px)); color: var(--dim); margin: 4px 0 6px; }
-.apt .na { display: flex; gap: 6px; } .apt .na button { min-width: 38px; }
-.trows { margin-top: 8px; } .trow { display: grid; grid-template-columns: 1.1fr 1fr 1fr; gap: 6px; font-size: max(11.5px, var(--sheet-text-min, 0px)); padding: 2px 0; border-bottom: 1px dotted #ffffff12; }
-.trow span:first-child { color: var(--dim); } .trow span { font-family: var(--mono); } .trow span:first-child { font-family: var(--sans); }
-.trow.head span { color: var(--faint); font-family: var(--sans); font-size: max(10.5px, var(--sheet-text-min, 0px)); letter-spacing: 0.06em; }
-@media (max-width: 1100px) { .tree { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 740px) { .tree, .apts { grid-template-columns: minmax(0, 1fr); } .treeBar .sp { display: none; } }
-.touchUI .barracks button { min-height: 44px; }
 .detail .nm { font-family: var(--display); font-size: 17px; }
 .detail .meta { font-size: max(11.5px, var(--sheet-text-min, 0px)); color: var(--dim); margin-bottom: 8px; padding-bottom: 7px; border-bottom: 1px solid #ffffff14; }
 .detail .aff { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 2px 0; font-size: max(13px, var(--sheet-text-min, 0px)); }
@@ -2326,13 +2288,7 @@ html:not(.touchUI) #hud:has(#itemRow:not(:empty)) #scanMarkHint { bottom:calc(14
       padding-inline: .4rem; grid-row: 1; grid-column: 1; background: #152931; }
     .debrief:has(.resultActions) [data-act=explore] { grid-column: 2; }
 
-    .barracks { display: grid; grid-template-columns: 1fr auto auto; align-content: start; align-items: start; gap: .25rem; }
-    .barracks > *, .barracks > :is(.hubHead,.treeBar) > * { grid-column: 1 / -1; }
-    .barracks > :is(.hubHead,.treeBar) { display: contents; }
-    .barracks :is([data-act=back],[data-act=apply],[data-act=cancel]) { position: sticky; top: 0; z-index: 2; background-color: #14232a; }
-    .barracks [data-act=back] { grid-area: 1 / 1; }
-    .barracks [data-act=apply] { grid-area: 1 / 2; }
-    .barracks [data-act=cancel] { grid-area: 1 / 3; }
+
   }
 }
 @media (orientation: landscape) and (max-width: 630px) {
@@ -2761,3 +2717,42 @@ dialog.sheetCard {
   .touchUI .shortLift .bagPreview .pockets { --cell:20px; margin:0; }
   .touchUI .shortLift .bagPreview h3 { margin:0; }
 }
+
+/* A skill page has two command rows and at most three tile rows. The sheet owns
+   any emergency overflow; descriptions and secondary actions live in its dialog. */
+.hub.barracks { padding: 4px; }
+.btPages { --target: var(--sheet-target, 44px); container-type: inline-size; max-width: 56rem; margin-inline: auto; }
+.barracks button { min-height: var(--sheet-target, 44px); min-width: var(--sheet-target, 44px); padding: 2px 6px; letter-spacing: 0; }
+.btHead, .btTabs, .btRow, .btPair, .btApt { display: grid; align-items: stretch; gap: 4px; }
+.btHead { display: flex; align-items: center; }
+.btHead > button, .btTabs button { white-space: nowrap; }
+.btHead [data-act=classes], .btClassRow { border-inline-start: 3px solid var(--class-edge); }
+.btHead [data-act=classes] { overflow: hidden; text-overflow: ellipsis; }
+.btHead [data-act=options] { margin-inline-start: auto; }
+.btHead :is([data-act=back], [data-act=options]) { font-size: 1.35em; padding: 0; }
+.btReadout { font: 600 max(12px, var(--sheet-text-min, 0px))/1.1 var(--mono); }
+.btTabs { margin-block: 4px; grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(max-content, 1fr); }
+.btTabs button { overflow: hidden; text-overflow: ellipsis; }
+.btTabs [role=tab]:last-child { margin-left: 4px; border-inline-start: 3px double var(--edge-hi); }
+.btTabs [aria-selected=true] { border-color: var(--class-edge); box-shadow: inset 0 -2px var(--class-edge); }
+.btSkillName { display: none; }
+@container (min-width: 620px) { .btSkillName { display: inline; } }
+#btPage { display: grid; gap: 4px; }
+#btPage h2 { margin: 0; font: 700 max(13px, var(--sheet-text-min, 0px))/1.2 var(--sans); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.btRow { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.btPair { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); outline: 1px dashed var(--edge-lo); outline-offset: -1px; }
+.btPair > small { align-self: center; }
+.btTile { display: grid; align-content: center; text-align: left; font: max(12px, var(--sheet-text-min, 0px))/1.1 var(--sans); }
+.btTile > span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.btTile small { color: var(--dim); font-size: inherit; }
+.btTile[data-state=learned], .btTile[data-state=partial] { border-color: var(--green); }
+.btTile[data-state=canLearn], .btTile[data-state=swap] { border-color: var(--amber); }
+.btTile[data-state=swap] { border-style: dashed; }
+.btTile:is([data-state=parent], [data-state=gate]) { color: var(--dim); }
+.btApt { grid-template-columns: 1fr var(--target) var(--target); }
+.btApt [data-act=apt] { text-align: left; }
+.barracks .sheetCardBody p { margin: .3em 0 .6em; }
+.btClassRow { display: block; width: 100%; text-align: left; }
+.barracks .sheetCardBody table { width: 100%; text-align: left; border-collapse: collapse; }
+.barracks .sheetCardBody :is(td, th) { padding: .25em; border-bottom: 1px solid var(--edge-lo); }
+@media (min-height: 560px) { .hub.barracks { padding: 1rem; } .btPages { margin-block: 1rem; } .btTile { padding: .75em; } }

@@ -514,7 +514,7 @@ async function probe() {
         g.raid.completeInteract(offer); g.tick(performance.now());`,
         `.stationBox[data-station="${id}"]`, id === 'barracks' ? '' : 'document.querySelector("[data-act=leave]").click();');
     }
-    await sample('barracks-tree', 'if (document.querySelector(".stationBox[data-short-station]")) document.querySelector("[data-act=stationPane][data-id=tree]").click(); document.querySelector("[data-act=barracks]").click();', '#screen .barracks');
+    await sample('barracks-tree', 'if (document.querySelector(".stationBox[data-short-station]")) document.querySelector("[data-act=stationPane][data-id=tree]").click(); document.querySelector("[data-act=barracks]").click();', '#screen .barracks:has([data-act=back]):has([role=tab][aria-selected=true]):has([data-node])');
     await sample('bestiary', 'g.openBestiary();', '#rangeSetup[open]:has(.rangeLibrary)', 'document.querySelector("#rangeSetup").close();');
     await sample('cutscene-skip', `g.startPrologue({stage:'P-C1',replay:true}); g.tick(performance.now());
       g.cutscene.update(2.2);`, '#skipPlate');
