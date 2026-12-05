@@ -166,6 +166,123 @@ try {
     finally { if (close) try { await run(close); } catch {} }
   };
 
+  // MF4: a trusted socket tap must lift and inspect in the same gesture. Use the live,
+  // repainted DOM for both exclusions and card bounds; hidden cards have zero area.
+  out.inspect=[];
+  for (const [label,w,h] of VIEWPORTS.slice(0,4)) for (const scale of [1,1.25]) {
+    await setView(w,h,scale);
+    await run(`g.startRaid(); g.raid.giveItem('scan_comb',true,2,0); g.raid.giveItem('arc_splitter',true,3,0); g.toggleBag();
+      await Promise.allSettled(document.querySelector('#invModal').getAnimations({subtree:true}).filter(a=>Number.isFinite(a.effect.getComputedTiming().endTime)).map(a=>a.finished));`);
+    for (const side of ['s','e']) {
+      const at=await run(`const el=document.querySelector('[data-row="0"][data-bind="${side}"]'); el.scrollIntoView({block:'center',inline:'nearest'});
+        const b=el.getBoundingClientRect();return {x:b.left+b.width/2,y:b.top+b.height/2};`);
+      await cmd('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[at]});
+      await cmd('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+      out.inspect.push(await run(`const el=document.getElementById('tooltip'), b=el.getBoundingClientRect(),
+        pad=getComputedStyle(document.getElementById('fieldTouchLayer')), safe=k=>Math.max(8,parseFloat(pad[k])||0),
+        targets=[...document.querySelectorAll('[data-bind].destination')], rect=r=>[r.left,r.top,r.right,r.bottom];
+        const source=document.querySelector('[data-bind="${side}"][data-row="0"]'), rects=[source,...targets].map(n=>n.getBoundingClientRect());
+        const blocked=rects.filter(r=>r.left<b.right && r.right>b.left && r.top<b.bottom && r.bottom>b.top).length;
+        return {label:'${label}',scale:${scale},side:'${side}',card:rect(b),source:rect(rects[0]),targets:targets.length,blocked,
+          selected:g.hud.bag.binding?.side,visible:el.checkVisibility() && b.width>0 && b.height>0,safe:b.left>=safe('paddingLeft')-.05 && b.top>=safe('paddingTop')-.05 && b.right<=innerWidth-safe('paddingRight')+.05 && b.bottom<=innerHeight-safe('paddingBottom')+.05};`));
+      await run('g.hud.cancelAccessoryAction();');
+    }
+    await run('g.toggleBag();');
+  }
+  if(out.inspect.some(r=>!r.visible || !r.safe || r.blocked || r.targets!==5 || r.selected!==r.side)) out.errors.push('Inspect placement or touch selection failed');
+
+  const center=sel=>run(`const el=document.querySelector(${JSON.stringify(sel)}); el.scrollIntoView({block:'center'}); const b=el.getBoundingClientRect(); return {x:b.x+b.width/2,y:b.y+b.height/2};`);
+  const tap=async sel=>{
+    const point=await center(sel);
+    await cmd('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[point]});
+    await cmd('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  };
+  await setView(568,320,1.25);
+  await run(`g.startRaid(); const {SENSORS}=await import('/src/sim/accessory-data.js');
+    for(const id of Object.keys(SENSORS).slice(0,6)) g.raid.giveItem(id,true,1);
+    g.toggleBag(); await Promise.allSettled(document.querySelector('#invModal').getAnimations({subtree:true}).filter(a=>Number.isFinite(a.effect.getComputedTiming().endTime)).map(a=>a.finished));`);
+  await tap('[data-recipes]'); await tap('.recipeRow');
+  out.panels=await run(`const bag=g.hud.bag, panel=document.getElementById('rigRecipePanel');
+    const inspected=g.hud.inspect.visible; g.hud.cancelAccessoryAction(); const kept=!panel.hidden && !g.hud.inspect.visible;
+    g.hud.cancelAccessoryAction(); return {inspected,kept,returned:panel.hidden && document.activeElement.hasAttribute('data-recipes') && g.hud.invOpen};`);
+  await tap('.discard > summary'); await tap('.discard details > summary');
+  out.panels.confirm=await run(`const box=document.querySelector('.discard details[open] .confirmRemoval');return !!box && box.checkVisibility() && box.innerText.includes('Struck for this raid');`);
+  await tap('.discard details[open] [data-cancel]');
+  out.panels.cancelled=await run(`return !!document.querySelector('.discard[open]') && !document.querySelector('.discard details[open]') && g.raid.player.itemCount===6;`);
+  if(Object.values(out.panels).some(v=>!v)) out.errors.push('Recipe or removal panel interaction failed');
+  await run('g.toggleBag();');
+  await setView(844,390,1);
+  await run(`g.startRaid(); g.raid.draft('Reward',3); g.hud.openChoice(); window.offerBefore=g.raid.choice;
+    await Promise.allSettled(document.querySelector('#choice').getAnimations({subtree:true}).filter(a=>Number.isFinite(a.effect.getComputedTiming().endTime)).map(a=>a.finished));`);
+  const draftPoint=await center('#choiceCards .card[data-inspect] .t');
+  await cmd('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[draftPoint]}); await sleep(500);
+  await cmd('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  out.draftHold=await run(`return {visible:g.hud.inspect.visible,unchanged:g.raid.choice===offerBefore,count:g.raid.player.itemCount};`);
+  await cmd('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[draftPoint]});
+  await cmd('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  out.draftHold.freshPick=await run('return g.raid.choice!==offerBefore && g.raid.player.itemCount>0;');
+  if(!out.draftHold.visible || !out.draftHold.unchanged || out.draftHold.count || !out.draftHold.freshPick) out.errors.push('Draft hold or fresh pick failed');
+
+  // A redraw can leave an ordinary credit stipend in an accessory draft. It is a pick too.
+  await run(`g.startRaid(); const {SENSORS,EFFECTORS}=await import('/src/sim/accessory-data.js');
+    const {strike,discardDraft}=await import('/src/sim/accessory-draft.js');
+    for (const id of Object.keys(SENSORS).slice(0,6)) g.raid.giveItem(id,true,1);
+    g.raid.draft('Supply Cache',2); strike(g.raid.player,g.raid.choice.ids.find(id=>EFFECTORS[id]));
+    discardDraft(g.raid,'trigger_cam'); g.hud.openChoice(); window.offerBefore=g.raid.choice; window.creditBefore=g.raid.player.credits;
+    await Promise.allSettled(document.querySelector('#choice').getAnimations({subtree:true}).filter(a=>Number.isFinite(a.effect.getComputedTiming().endTime)).map(a=>a.finished));`);
+  const stipendPoint=await center('#choiceCards [data-inspect="stipend"]');
+  await cmd('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[stipendPoint]}); await sleep(500);
+  await cmd('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  out.draftHold.stipend=await run(`return g.hud.inspect.visible && document.getElementById('tooltip').innerText.includes('Field Stipend') && g.raid.choice===offerBefore && g.raid.player.credits===creditBefore;`);
+  if (!out.draftHold.stipend) out.errors.push('Holding Field Stipend spent the offer or hid its terms');
+
+  await cmd('Emulation.setTouchEmulationEnabled',{enabled:false});
+  await cmd('Emulation.setDeviceMetricsOverride',{width:1280,height:720,deviceScaleFactor:1,mobile:false});
+  await run(`g.input.setTouchMode(false); g.startRaid(); g.raid.giveItem('scan_comb',true,2,0); g.raid.giveItem('arc_splitter',true,2,0);
+    g.input.lockWanted=false; g.hud.update(g.raid,g.scene,0,g.input); g.toggleBag();
+    await Promise.allSettled(document.querySelector('#invModal').getAnimations({subtree:true}).filter(a=>Number.isFinite(a.effect.getComputedTiming().endTime)).map(a=>a.finished));`);
+  const move=at=>cmd('Input.dispatchMouseEvent',{type:'mouseMoved',...at});
+  const visible=()=>run(`return g.hud.inspect.visible && document.querySelector('#tooltip').checkVisibility();`);
+  // Sample before and after the two dwell thresholds in the game event path.
+  const sheet=await center('[data-bind="s"][data-row="0"]');
+  await move({x:2,y:2}); await move(sheet); await sleep(190);
+  out.mouse={sheetEarly:await visible()}; await sleep(155); out.mouse.sheetDwell=await visible();
+  const neighbor=await center('[data-bind="e"][data-row="0"]');
+  await move(neighbor); await sleep(165); out.mouse.between=!(await visible());
+  await sleep(165); out.mouse.neighbor=await visible();
+  await move({x:2,y:2}); await sleep(160); out.mouse.left=!(await visible());
+  await run('g.toggleBag(); g.hud.update(g.raid,g.scene,0,g.input);');
+  const field=await center('#itemRow [data-inspect]');
+  await move(field); await sleep(285); out.mouse.stripEarly=await visible();
+  // The charge sample paints during dwell. Identity is the row and piece, not the old node.
+  await run(`const row=document.querySelector('#itemRow');row.innerHTML=row.innerHTML;`);
+  await sleep(210); out.mouse.stripDwell=await visible();
+  await move({x:3,y:3});
+  await run('g.raid.player.pairs[0].percent=29; g.hud.bindingSample=-1; g.hud.update(g.raid,g.scene,0,g.input);');
+  await sleep(155); out.mouse.stripLeft=!(await visible());
+  await move(field); await sleep(485);
+  await cmd('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',buttons:1,clickCount:1,...field});
+  await sleep(475); out.mouse.fires=await run('return g.input.mouse.l;'); out.mouse.held=await visible();
+  await cmd('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',buttons:0,clickCount:1,...field});
+  const key=async code=>{
+    await cmd('Input.dispatchKeyEvent',{type:'keyDown',key:code,code});
+    await cmd('Input.dispatchKeyEvent',{type:'keyUp',key:code,code});
+  };
+  await key('Shift');
+  out.mouse.focusRepaint=await run(`const cell=document.querySelector('#itemRow [data-row="0"]'); cell.focus();
+    const first=g.hud.inspect.visible; g.raid.player.pairs[0].percent=53; g.hud.bindingSample=-1; g.hud.update(g.raid,g.scene,0,g.input);
+    return first && !cell.isConnected && document.activeElement.matches('#itemRow [data-row="0"]') && g.hud.inspect.visible;`);
+  await run(`document.activeElement.blur(); g.toggleBag(); document.querySelector('[data-recipes]').click(); document.querySelector('.recipeRow').focus();`);
+  await key('Escape');
+  out.panels.keyBack=await run(`g.tick(performance.now()); return g.hud.invOpen && !g.hud.inspect.visible && !document.getElementById('rigRecipePanel').hidden;`);
+  await key('Escape');
+  out.panels.keyReturn=await run(`g.tick(performance.now()); return g.hud.invOpen && document.getElementById('rigRecipePanel').hidden && document.activeElement.hasAttribute('data-recipes');`);
+  await run('if(g.hud.invOpen) g.toggleBag();');
+  if(!out.mouse.focusRepaint || !out.panels.keyBack || !out.panels.keyReturn) out.errors.push('Focus or Back did not survive a repaint or ledger transition');
+  if(out.mouse.sheetEarly || !out.mouse.sheetDwell || !out.mouse.between || !out.mouse.neighbor || !out.mouse.left || out.mouse.stripEarly || !out.mouse.stripDwell || !out.mouse.stripLeft || !out.mouse.fires || out.mouse.held) out.errors.push('Mouse dwell or firing control failed');
+  await cmd('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:5});
+  await run('g.startRaid();');
+
   for (const [label, w, h] of VIEWPORTS) for (const z of SCALES) {
     await setView(w, h, z);
     const row = { label, w, h, scale: z, surfaces: [] };

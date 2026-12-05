@@ -286,7 +286,6 @@ select { border-radius: 0; }
 #searchList small { color: var(--dim); }
 .bagTools { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; align-items: center; }
 .bagValue { margin-left: auto; font-family: var(--mono); font-size: max(12px, var(--sheet-text-min, 0px)); color: var(--amber); }
-.bagInfo { min-height: 18px; margin-top: 6px; font-size: max(12px, var(--sheet-text-min, 0px)); color: var(--dim); }
 .bagNote { min-height: 16px; margin-top: 2px; font-size: max(12px, var(--sheet-text-min, 0px)); color: #ffb86a; }
 .near { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 4px 8px; margin-bottom: 3px; cursor: pointer;
   border-left: 2px solid var(--rar); background: rgba(255, 255, 255, 0.03); }
@@ -2308,3 +2307,24 @@ html:not(.touchUI) #hud:has(#itemRow:not(:empty)) #scanMarkHint { bottom:calc(14
   /* The counter is live. Its right edge stops before the unchanged skill fan. */
   .touchUI #hud[data-mode] #stall { left: 0; right: calc((var(--fan-width) + 4px) / var(--ui-scale)); width: auto; }
 }
+
+/* Inspect uses viewport pixels for safe placement even when the sheet itself is zoomed. */
+#tooltip.inspectCard { display: block; box-sizing: border-box; width: max-content; padding: 6px 8px;
+  font: max(12px, calc(12px / var(--ui-scale)))/1.2 var(--sans); overflow-wrap: anywhere; }
+.inspectCard .art { width: 1.15em; height: 1.15em; vertical-align: middle; }
+.inspectCard [data-close-inspect] { float: right; margin: -3px -4px 0 3px; padding: 0;
+  width: calc(44.1px / var(--ui-scale)); height: calc(44.1px / var(--ui-scale)); pointer-events: auto; }
+[data-inspect], [data-tip^="bag-"] { -webkit-touch-callout: none; user-select: none; }
+.draftRig, .draftLink { display: flex; align-items: center; justify-content: center; gap: 2px; }
+.draftRig { justify-content: start; overflow-x: auto; }
+.draftLink { flex: none; border-inline-start: 1px solid var(--edge); }
+.draftLink [data-inspect] { display: grid; place-items: center; width: 2em; min-height: 2em; }
+.touchUI .draftLink [data-inspect] { min-width: calc(44px / var(--ui-scale)); min-height: calc(44px / var(--ui-scale)); }
+.accessoryPanel { position: fixed; z-index: 15; left: 50%; top: 50%; transform: translate(-50%,-50%);
+  box-sizing: border-box; width: min(26rem,85%); max-height: 75%; overflow: auto; padding: .65rem;
+  background: var(--plate); border: 1px solid var(--edge-hi); color: var(--text); }
+#invModal .accessoryPanel .readScroll { max-height: none; overflow: visible; }
+.recipeRow { width: 100%; text-align: start; white-space: normal; }
+.confirmRemoval { width: min(22rem,85%); }
+
+#tooltip.inspectCard :is(.tipType,.tipFoot) { font-size: inherit; }

@@ -26,7 +26,7 @@ export function chargeStrip(p, now, highlight = -1) {
     const bright = row.lastFires > 0 && now - row.lastFireAt < 1.2;
     const locked = (row.lockUntil || 0) > now;
     const count = live ? `×${row.lastFires || 0}` : '·';
-    return `<div class="chargeCell${live ? '' : ' vacant'}${row.adv ? ' advanced' : ''}${row.saturated ? ' saturated' : ''}${highlight === i ? ' highlight' : ''}${bright ? ' recent' : ''}" aria-label="${t(K.bindingRow,{n:i+1})}: ${live ? `${name(s)} → ${name(e)}, ${count}, ${pct}%${row.saturated ? ' · '+t(K.saturatedPool) : ''}` : t(K.emptyBinding)}"><span class="pairGlyphs">${live ? icon(s) + icon(e) : ''}</span><span class="chargeTrack"><i style="width:${pct}%"></i>${locked ? `<b>${Math.ceil(row.lockUntil-now)}s</b>` : row.saturated ? '<b aria-hidden="true">▥</b>' : ''}</span><span class="pairCount">${count}</span><span class="pairPct">${live ? `${pct}%` : '·'}</span></div>`;
+    return `<div ${live ? `data-inspect="${row.adv || row.s?.id || e}" data-row="${i}" tabindex="0"` : ''} class="chargeCell${live ? '' : ' vacant'}${row.adv ? ' advanced' : ''}${row.saturated ? ' saturated' : ''}${highlight === i ? ' highlight' : ''}${bright ? ' recent' : ''}" aria-label="${t(K.bindingRow,{n:i+1})}: ${live ? `${name(s)} → ${name(e)}, ${count}, ${pct}%${row.saturated ? ' · '+t(K.saturatedPool) : ''}` : t(K.emptyBinding)}"><span class="pairGlyphs">${live ? icon(s) + icon(e) : ''}</span><span class="chargeTrack"><i style="width:${pct}%"></i>${locked ? `<b>${Math.ceil(row.lockUntil-now)}s</b>` : row.saturated ? '<b aria-hidden="true">▥</b>' : ''}</span><span class="pairCount">${count}</span><span class="pairPct">${live ? `${pct}%` : '·'}</span></div>`;
   }).join('');
 }
 
@@ -40,12 +40,12 @@ export function rigStatus(p, selection, range, notice = '') {
   const {side, row, target} = selection, source = p.pairs[row];
   const piece = source[side], current = `${rowName(row)} · ${name(piece.id)} · ${t('Lv {level}',{level:piece.n})}`;
   const dst = p.pairs[target];
-  if (!dst || notice) return `${notice || t(K.placeBinding)}<br>${current}: ${stats(source)}<br>${t(PIECES[piece.id].desc)}`;
+  if (!dst || notice) return `${notice || t(K.placeBinding)}<br>${current}: ${stats(source)}`;
   const mate = name(dst[opposite(side)]?.id || spare[opposite(side)]);
   return `${t(K.rigPartner,{name:mate,n:target+1})} ${t(range ? K.rigPractice : K.rigPause,{from:row+1,to:target+1})}<br>${current}: ${stats(source)}<br>${rowName(target)}: ${stats(dst)}`;
 }
 
-export function rigLinks(p, bag, selection = null) {
+export function rigLinks(p, selection = null) {
   return (p.pairs || []).map((row, i) => {
     const occupied = !!(row.s || row.e), open = !!row.s !== !!row.e;
     const locked = row.adv ? `${name(row.adv)} · ${t(K.bindingLocked)} ${t(K.synthSummary)}` : '';
@@ -56,10 +56,9 @@ export function rigLinks(p, bag, selection = null) {
       const detail = piece ? `${name(piece.id)} · ${t('Lv {level}',{level:piece.n})}` : displayed ? name(displayed) : emptyLabel(side);
       const label = `${rowName(i)} · ${t(side === 's' ? K.sensors : K.effectors)} · ${detail}${locked ? ` · ${locked}` : ''}`;
       const content = `${displayed ? icon(displayed) : '<i class="emptySocket" aria-hidden="true"></i>'}${displayed ? `<span>${name(displayed)}</span>` : ''}`;
-      if (!bag) return `<span class="pieceLabel" aria-label="${label}" title="${label}">${content}${piece ? `<small>${t('Lv {level}',{level:piece.n})}</small>` : ''}</span>`;
-      return `<button type="button" data-bind="${side}" data-row="${i}" class="bindPiece${legal ? ' destination' : ''}" aria-pressed="${selected}" aria-disabled="${!!row.adv || (!piece && !legal) || (!!selection && selection.side !== side)}" title="${label}" aria-label="${label}">${content}${row.adv ? `<small>${t('Lv {level}',{level:piece.n})}</small>` : ''}</button>`;
+      return `<button type="button" data-bind="${side}" data-row="${i}" class="bindPiece${legal ? ' destination' : ''}" ${displayed ? `data-inspect="${displayed}"` : ''} aria-pressed="${selected}" aria-disabled="${!!row.adv || (!piece && !legal) || (!!selection && selection.side !== side)}" aria-label="${label}">${content}${row.adv ? `<small>${t('Lv {level}',{level:piece.n})}</small>` : ''}</button>`;
     };
-    const recipe = row.adv ? `<span class="rigLock" aria-label="${locked}" title="${locked}">${icon(row.adv)}<span aria-hidden="true">🔒</span></span>` : '';
+    const recipe = row.adv ? `<span class="rigLock" data-inspect="${row.adv}" data-row="${i}" tabindex="0" aria-label="${locked}" title="${locked}">${icon(row.adv)}<span aria-hidden="true">🔒</span></span>` : '';
     return `<div class="binding${row.adv ? ' locked' : open ? ' open' : ''}" role="group" aria-label="${rowName(i)}"><b class="rigNumber">${i+1}${recipe}</b>${socket('s')}<i class="wire" aria-hidden="true"></i>${socket('e')}</div>`;
   }).join('');
 }
@@ -80,16 +79,20 @@ function recipeLedger(p, struck) {
     const missing = struck.find(piece => halves.includes(piece));
     const ingredients = halves.map(piece => `${icon(piece)} ${name(piece)} · ${items[piece] || 0}/4`).join(' + ');
     const blocked = missing ? `<br><strong class="recipeStruck">${t(K.recipeStruck,{name:name(missing)})}</strong>` : '';
-    return `<p>${icon(id)} <b>${name(id)}</b><br>${ingredients}${blocked}<br>${t(recipe.desc)}</p>`;
+    return `<p><button type="button" class="recipeRow" data-inspect="${id}">${icon(id)} <b>${name(id)}</b><br>${ingredients}${blocked}</button></p>`;
   });
-  return `<details data-ui-mode="Read"><summary>${t(K.advancedRecipes)}</summary><div class="readScroll" tabindex="0"><p>${t(K.synthSummary)}</p>${rows.join('')}</div></details>`;
+  return `<button type="button" data-recipes aria-expanded="false" aria-controls="rigRecipePanel">${t(K.advancedRecipes)}</button><div id="rigRecipePanel" class="accessoryPanel" data-ui-mode="Read" hidden><button type="button" data-close-recipes>${t('Close')}</button><div class="readScroll" tabindex="0"><p>${t(K.synthSummary)}</p>${rows.join('')}</div></div>`;
 }
 export function accessoryGrid(p, mode = 'bag', selection = null, range = false, notice = '') {
   const bag = mode === 'bag', title = bag && !range ? K.backpackRig : K.signalRig;
+  if (!bag) return `<div class="draftRig" aria-label="${t(K.signalRig)}">${(p.pairs || []).map((row,i) => {
+    if (!row.s && !row.e) return '';
+    return `<span class="draftLink">${[row.s?.id || spare.s, row.e?.id || spare.e, row.adv].filter(Boolean).map(id=>`<span tabindex="0" role="button" aria-label="${rowName(i)} · ${name(id)}" data-inspect="${id}" data-row="${i}">${icon(id)}</span>`).join('')}</span>`;
+  }).join('')}</div>`;
   const counts = typeCounts(p), struck = p.struck || [];
   const header = `<div class="rigHeading"><strong>${t(title)}</strong><span>${t(K.rigSides)}</span><span class="rigTypeCount">${t(K.typeCount,counts)}</span></div>`;
-  const history = bag && struck.length ? `<div class="rigStruck">${t(K.struckList,{names:struck.map(name).join(', ')})}</div>` : '';
-  return `<div class="accGrid ${mode}">${header}${bag ? capLines(counts) : ''}<div class="rigLinks">${rigLinks(p,bag,selection)}</div>${bag ? `<div class="rigStatus" role="status">${rigStatus(p,selection,range,notice)}</div>${history}${recipeLedger(p,struck)}` : ''}</div>`;
+  const history = struck.length ? `<div class="rigStruck">${t(K.struckList,{names:struck.map(name).join(', ')})}</div>` : '';
+  return `<div class="accGrid ${mode}">${header}${capLines(counts)}<div class="rigLinks">${rigLinks(p,selection)}</div><div class="rigStatus" role="status">${rigStatus(p,selection,range,notice)}</div>${history}${recipeLedger(p,struck)}</div>`;
 }
 export function removableIds(p) {
   return p.pairs.flatMap(row => (row.adv ? [row.s] : [row.s,row.e])
@@ -104,7 +107,7 @@ export function discardControls(p, ids, draft = false) {
     if (ready) lines.push(t(K.removeEndsReady,{recipe:name(ready)}));
     if (reserved) lines.push(t(K.reservedEnds,{recipe:name(reserved)}));
     if (draft) lines.push(`${t(K.removeRedraw)}: ${info.ids.map(k => t(PIECES[k].category==='sensor' ? K.sensors : K.effectors)).join(' + ')}`);
-    return `<details><summary>${icon(pair || id)} ${title}</summary><p>${lines.join('<br>')}</p><button data-part="${id}">${t(K.confirmRemove)}</button><button data-cancel>${t('Cancel')}</button></details>`;
+    return `<details><summary>${icon(pair || id)} ${title}</summary><div class="accessoryPanel confirmRemoval"><strong>${title}</strong><p>${lines.join('<br>')}</p><button data-part="${id}">${t(K.confirmRemove)}</button><button data-cancel>${t('Cancel')}</button></div></details>`;
   });
   return entries.length ? `<details class="discard" data-ui-mode="Operate"><summary>${t(draft ? K.removeRedraw : K.removeAccessory)}</summary><p>${t(K.removeLimit)}</p>${entries.join('')}</details>` : '';
 }
