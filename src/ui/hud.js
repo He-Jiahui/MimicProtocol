@@ -1244,8 +1244,12 @@ export class Hud {
     g.clearRect(0, 0, W, H);
     g.textAlign = 'center'; g.textBaseline = 'middle';
 
-    const held = input.sim?.skillPreview?.target ?? input.sim?.seekCue?.target ?? input.autoFire?.target;
-    if (held && raid.isTarget(held) && scene.toScreen(held.x, raid.aimHeightOf(held), held.z, W, H, s)) {
+    const cue = input.sim?.seekCue;
+    const held = input.sim?.skillPreview?.target ?? cue?.target ?? input.autoFire?.target;
+    // A lethal cast still marks the spot it struck for the rest of its receipt.
+    const projected = held && raid.isTarget(held) ? scene.toScreen(held.x, raid.aimHeightOf(held), held.z, W, H, s)
+      : cue && held===cue.target && scene.toScreen(...cue.impact, W, H, s);
+    if (projected) {
       const [x,y] = s;
       g.save(); g.strokeStyle = CLASSES[p.classId].css; g.lineWidth = 1; g.beginPath();
       for (const side of [-1,1]) {

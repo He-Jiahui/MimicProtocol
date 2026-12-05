@@ -258,3 +258,17 @@ test('quick Barrage opens towards a group even when a lone body is nearer',t=>{
   h.down(); h.up(); const s=h.frame(); stepRaid(h.raid,1/60,s); h.input.consumedStep();
   assert.ok(group.includes(s.seekCue.target)); assert.ok(Math.abs(h.p.channel.launchBearing-Math.PI/2)<.15);
 });
+
+for (const [height,inRange] of [[13,true],[14,false]]) test(`Piercing Line tests the 42 m beam along its slope (flier base ${height} m)`,t=>{
+  const h=setup(t), flier=h.raid.spawnEnemy('dummy',h.p.x+40,h.p.z); flier.ay=height;
+  const alt=h.raid.spawnEnemy('dummy',h.p.x,h.p.z+6), first=inRange?flier:alt, other=inRange?alt:flier;
+  const hp=first.hp, untouched=other.hp; h.down(); h.up(); const s=h.frame();
+  assert.deepEqual([s.aimX,s.aimZ],[first.x,first.z]); stepRaid(h.raid,1/60,s);
+  assert.ok(first.hp<hp); assert.equal(other.hp,untouched); h.input.consumedStep();
+});
+test('Plague Burst skips a point where the raid would infect a stacked wrong-floor host',t=>{
+  const h=setup(t,'toxic','ult'), spawn=(x,z)=>h.raid.spawnEnemy('dummy',h.p.x+x,h.p.z+z);
+  h.raid.world.hasHeight=true; const wrong=spawn(7,0), same=spawn(7,0), alt=spawn(0,8); wrong.fy=9;
+  h.down(); h.up(); const s=h.frame(); assert.equal(s.aimPick,alt.id); stepRaid(h.raid,1/60,s);
+  assert.ok(alt.st.plagueT>0); assert.ok(!same.st.plagueT && !wrong.st.plagueT); h.input.consumedStep();
+});

@@ -197,7 +197,7 @@ export class Input {
       const { cue, refusal } = this.skillStep;
       if (refusal) this.touch.flashRefusal(refusal);
       if (cue && cue.events.slice(cue.start).some(e => e.t==='skill' && e.slot===cue.slot)) {
-        this.sim.seekCue = this.touch.seekCue = { target:cue.target, shape:cue.shape, until:performance.now()+300 };
+        this.sim.seekCue = this.touch.seekCue = { target:cue.target, impact:cue.impact, shape:cue.shape, until:performance.now()+300 };
       }
       this.touch.skillReleases.shift();
       this.restoreSkillStep();
@@ -369,7 +369,8 @@ export class Input {
         const refusal = result?.empty && !release.aimed && !isLocked(raid,action) && !p.dead && !p.air && !p.hidden
           && !p.dash && !p.channel && !p.chain && !(p.cd[slot]>1/60) && !(slot==='m2' && p.momentum<raid.skillBuild.slots.m2.params.cost);
         this.skillStep = { action, restore, refusal:refusal && release.button, cue:result?.chosen && {
-          target:result.chosen, shape:result.family==='ground' ? result.shape : null, events:raid.events, start:raid.events.length, slot,
+          target:result.chosen, impact:[result.chosen.x,raid.aimHeightOf(result.chosen),result.chosen.z],
+          shape:result.family==='ground' ? result.shape : null, events:raid.events, start:raid.events.length, slot,
         } };
       }
     } else if (release || drag?.action) this.touch.discardSkills();

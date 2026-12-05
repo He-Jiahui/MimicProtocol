@@ -44,6 +44,20 @@ function fanReach(raid, scene, ux, uz, w, h, fallback) {
   return lo;
 }
 
+function canReachPick(behavior, body, raid, sight, params) {
+  const p=raid.player, aim={aimX:body.x, aimZ:body.z, aimY:raid.aimHeightOf(body)};
+  if (behavior==='latchcut') return latchcutTarget(raid,p,{...aim,vp:sight.vp},params)===body;
+  if (behavior==='plagueBurst') {
+    // The infection picks by X/Z, not ID. At exactly overlapping coordinates
+    // the first visible host wins even if it is on another storey.
+    return raid.nearestTarget(body.x,body.z,params.aimRadius,e=>e.x===body.x && e.z===body.z
+      && raid.seesBody(p.x,p.z,raid.bodyY(p)+CHEST,e))===body;
+  }
+  if (behavior!=='piercingLine') return true;
+  const x=body.x-p.x, z=body.z-p.z, d=Math.hypot(x,z);
+  return d>0 && piercingContacts(raid,p,x/d,z/d,params,aim).hits.includes(body);
+}
+
 // Read-only projection. Only an empty target pick suppresses the input edge;
 // ordinary refusals still pass through the existing cast and resource checks.
 export function resolveSkill(g, raid, scene, sight, w, h) {
@@ -65,9 +79,9 @@ export function resolveSkill(g, raid, scene, sight, w, h) {
     chosen=family==='ground' || behavior==='barrage'
       ? clusterPoint(rows,k.openingRadius??k.radius??k.footprint,g.target,behavior==='barrage'?k.halfArc:null)
       : seekTarget(rows,g.target);
-    // Latchcut also needs reachable footing. Check candidates in priority order
-    // rather than running a full fan search for every visible enemy.
-    while (chosen && behavior==='latchcut' && latchcutTarget(raid,p,{aimX:chosen.x,aimZ:chosen.z,vp:sight.vp},k)!==chosen) {
+    // These skills have a narrower physical reach than the floor projection:
+    // the blade needs a landing and the beam can end in midair or at a bystander.
+    while (chosen && !canReachPick(behavior,chosen,raid,sight,k)) {
       rows=rows.filter(({body})=>body!==chosen);
       chosen=seekTarget(rows,g.target);
     }
