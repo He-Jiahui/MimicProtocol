@@ -1,7 +1,7 @@
 // Shared English source keys for interface text selected by identifier. Keep the
 // source stable: both locales use these strings for lookup and interpolation.
 export const K = {
-  // TODO(codex): translate the three V8 score names in the timeline selector.
+  // V8 ending score names in the timeline selector (zh-CN filled with the merge).
   bossDefeat: 'Boss defeat', eliteDefeat: 'Elite defeat', operatorFall: 'Operator fall',
 
   // X-ITEM-RUNES-1 binding instruments and draft.
