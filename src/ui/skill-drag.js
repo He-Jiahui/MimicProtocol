@@ -5,10 +5,13 @@ import { piercingContacts } from '../sim/skills.js';
 import { clampAim, landing } from '../sim/skill-movement.js';
 import { sentrySite, openingTargets } from '../sim/switchyard.js';
 import { skillFamily, skillSlots } from './skill-families.js';
+import { seekCandidates, seekTarget, clusterPoint, sentryPoint } from './skill-seek.js';
 
-export function armSkill(action, rect, x, y, time, held) {
+export function armSkill(action, rect, x, y, time, held, recent) {
+  const age = time - recent?.liftedAt;
+  const target = held ?? (age >= 0 && age <= 600 ? recent.target : null);
   return { action, startX:x, startY:y, x, y, time, cx:rect.left+rect.width/2, cy:rect.top+rect.height/2,
-    radius:rect.width*1.6, aimed:false, held };
+    radius:rect.width*1.6, aimed:false, target };
 }
 export function sampleSkill(g, x, y, time) {
   return { ...g, x, y, aimed:g.aimed || Math.hypot(x-g.startX,y-g.startY)>12 || time-g.time>=180 };
@@ -43,7 +46,7 @@ function fanReach(raid, scene, ux, uz, w, h, fallback) {
 
 // Read-only projection. Only an empty target pick suppresses the input edge;
 // ordinary refusals still pass through the existing cast and resource checks.
-export function resolveSkill(g, raid, scene, sight, w, h, held) {
+export function resolveSkill(g, raid, scene, sight, w, h) {
   const p=raid.player, slot=skillSlots[g.action], def=raid.skillBuild?.slots[slot];
   const behavior=def?.behavior ?? slot, k=def?.params ?? {}, family=skillFamily(behavior);
   if (!family || family==='manual') return null;
@@ -55,9 +58,29 @@ export function resolveSkill(g, raid, scene, sight, w, h, held) {
   const l=Math.hypot(ux,uz); ux/=l; uz/=l;
   const range=behavior==='latchcut'?fanReach(raid,scene,ux,uz,w,h,k.range):k.range??k.distance;
   const distance=range*(family==='direction'?1:reach);
-  const quick=!g.aimed && family!=='direction' && held && raid.isTarget(held);
-  const aim={aimX:quick?held.x:p.x+ux*distance,aimZ:quick?held.z:p.z+uz*distance,aimY:NaN,aimPick:0};
-  if (!g.aimed && behavior === 'piercingLine' && Number.isFinite(sight.aimY)) {
+  const quick=!g.aimed && behavior!=='lunge'; // Lunge has its own stick-first rule in input.
+  let chosen=null;
+  if (quick) {
+    let rows=seekCandidates(raid,scene,sight,w,h,behavior==='latchcut' && sight.vp ? Infinity : range);
+    chosen=family==='ground' || behavior==='barrage'
+      ? clusterPoint(rows,k.openingRadius??k.radius??k.footprint,g.target,behavior==='barrage'?k.halfArc:null)
+      : seekTarget(rows,g.target);
+    // Latchcut also needs reachable footing. Check candidates in priority order
+    // rather than running a full fan search for every visible enemy.
+    while (chosen && behavior==='latchcut' && latchcutTarget(raid,p,{aimX:chosen.x,aimZ:chosen.z,vp:sight.vp},k)!==chosen) {
+      rows=rows.filter(({body})=>body!==chosen);
+      chosen=seekTarget(rows,g.target);
+    }
+  }
+  const aim={aimX:p.x+ux*distance,aimZ:p.z+uz*distance,aimY:NaN,aimPick:0};
+  if (chosen) {
+    aim.aimX=chosen.x; aim.aimZ=chosen.z; aim.aimY=raid.aimHeightOf(chosen);
+    if (behavior==='deploySentry') [aim.aimX,aim.aimZ]=sentryPoint(p,chosen);
+    if (family==='direction') {
+      const dx=chosen.x-p.x,dz=chosen.z-p.z,d=Math.hypot(dx,dz);
+      if (d) { ux=dx/d; uz=dz/d; }
+    }
+  } else if (!g.aimed && behavior === 'piercingLine' && Number.isFinite(sight.aimY)) {
     // Extending a quick tap to full range must not flatten a shoulder sight.
     const chest = raid.bodyY(p) + CHEST;
     aim.aimY = chest + raid.lineOfFire(p.x,p.z,chest,null,sight).k * range;
@@ -66,10 +89,10 @@ export function resolveSkill(g, raid, scene, sight, w, h, held) {
   let target=null, shape, dashed=false, lit=false;
   if (family==='pick') {
     if (behavior==='latchcut') {
-      target=latchcutTarget(raid,p,{...aim,vp:sight.vp},k);
+      target=quick ? chosen : latchcutTarget(raid,p,{...aim,vp:sight.vp},k);
       shape={...ring,angle:Math.atan2(aim.aimZ-p.z,aim.aimX-p.x),half:k.halfArc};
     } else {
-      target=raid.nearestTarget(aim.aimX,aim.aimZ,k.aimRadius,e=>Math.hypot(e.x-p.x,e.z-p.z)<=range && raid.seesBody(p.x,p.z,raid.bodyY(p)+CHEST,e));
+      target=quick ? chosen : raid.nearestTarget(aim.aimX,aim.aimZ,k.aimRadius,e=>Math.hypot(e.x-p.x,e.z-p.z)<=range && raid.seesBody(p.x,p.z,raid.bodyY(p)+CHEST,e));
       shape={x:aim.aimX,z:aim.aimZ,r:k.aimRadius};
     }
     if (target) Object.assign(aim,{aimX:target.x,aimZ:target.z,aimY:raid.aimHeightOf(target),aimPick:target.id});
@@ -77,7 +100,6 @@ export function resolveSkill(g, raid, scene, sight, w, h, held) {
   } else if (family==='ground') {
     let x=aim.aimX,z=aim.aimZ;
     if (behavior==='fuseTack' || behavior==='witherCloud') {
-      // A quick target can lie beyond the skill's own range.
       [x,z]=landing(raid,p,...clampAim(p,aim,range));
       dashed=behavior==='fuseTack' && (!p.charges || !raid.world.circleFree(x,z,.25));
     } else if (behavior==='deploySentry') {
@@ -106,5 +128,5 @@ export function resolveSkill(g, raid, scene, sight, w, h, held) {
         && raid.sameLevel(p,e) && raid.seesBody(p.x,p.z,raid.bodyY(p)+CHEST,e);
     });
   }
-  return {family, aim, target, ring, shape, dashed, lit, empty:family==='pick' && !target};
+  return {family, aim, target, chosen, ring, shape, dashed, lit, empty:family==='pick' && !target};
 }

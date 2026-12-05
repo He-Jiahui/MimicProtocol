@@ -6,7 +6,8 @@ import { clampElevation } from '../sim/gun.js';
 import { TouchControls } from './touch.js';
 import { flierAimY, sampleAutoFire } from './auto-fire.js';
 import { resolveSkill, sampleSkill } from './skill-drag.js';
-import { skillFamily } from './skill-families.js';
+import { seekCandidates, seekTarget } from './skill-seek.js';
+import { skillFamily, skillSlots } from './skill-families.js';
 import { CHEST, MELEE_UP } from '../sim/data.js';
 import { isLocked } from '../sim/locks.js';
 import { padFrame } from './pad.js';
@@ -20,22 +21,7 @@ function worldMove(right, forward, shoulder, yaw) {
   return [sy * forward + cy * right, -cy * forward + sy * right];
 }
 
-// Lunge only: find a visible body the dash can actually reach. Other skill taps
-// retain their existing targeting; auto-fire never calls this or changes bearing.
-function lungeTarget(raid, range, onScreen) {
-  const p = raid.player, floor = raid.bodyY(p);
-  let best = null, distance = range + 1e-9;
-  for (const e of raid.enemies) {
-    const d = Math.hypot(e.x - p.x, e.z - p.z);
-    if (!d || d > distance || (d === distance && best && e.id >= best.id) || !raid.isTarget(e)) continue;
-    if ((!raid.aloft(e) && !raid.sameLevel(p, e)) || !raid.inReachY(e, floor, MELEE_UP)
-        || !onScreen(e) || !raid.seesBody(p.x, p.z, floor + CHEST, e)) continue;
-    best = e; distance = d;
-  }
-  return best;
-}
-
-function quickDodgeOverride(release, raid, sight, shoulder, yaw, onScreen) {
+function quickDodgeOverride(release, raid, sight, shoulder, yaw, scene) {
   if (release.action !== 'dodge' || release.aimed) return null;
   const p = raid.player, slot = raid.skillBuild?.slots.s, rules = raid.skillBuild?.rules;
   // main.js steps at 60 Hz. The raid walks, turns and ticks cooldowns before
@@ -46,20 +32,21 @@ function quickDodgeOverride(release, raid, sight, shoulder, yaw, onScreen) {
     if (rules.backsight) return {}; // The kit reverses its own sight.
     const stick = release.move;
     const [mx, mz] = stick ? worldMove(stick.x, -stick.y, shoulder, yaw) : [0, 0];
-    return { mx, mz }; // Zero uses the kit's normal facing fallback.
+    return { aim:{mx,mz} }; // Zero uses the kit's normal facing fallback.
   }
   if (slot?.behavior !== 'lunge' || rules.crossStep) return null;
 
   const { distance, radius } = slot.params, stick = release.move;
-  let dx, dz;
+  let dx, dz, chosen;
   if (stick) [dx, dz] = worldMove(stick.x, -stick.y, shoulder, yaw);
   else {
-    const target = lungeTarget(raid, distance + radius, onScreen);
-    dx = (target?.x ?? sight.aimX) - p.x; dz = (target?.z ?? sight.aimZ) - p.z;
+    const rows = seekCandidates(raid,scene,sight,innerWidth,innerHeight,distance+radius);
+    chosen = seekTarget(rows.filter(({body})=>raid.inReachY(body,raid.bodyY(p),MELEE_UP)), release.target);
+    dx = (chosen?.x ?? sight.aimX) - p.x; dz = (chosen?.z ?? sight.aimZ) - p.z;
   }
   const length = Math.hypot(dx, dz);
-  return { aimX: p.x + distance * (length ? dx / length : Math.cos(p.face)),
-    aimZ: p.z + distance * (length ? dz / length : Math.sin(p.face)), aimY: NaN, aimPick: 0 };
+  return { chosen, aim: { aimX: p.x + distance * (length ? dx / length : Math.cos(p.face)),
+    aimZ: p.z + distance * (length ? dz / length : Math.sin(p.face)), aimY: NaN, aimPick: 0 } };
 }
 
 export class Input {
@@ -207,6 +194,11 @@ export class Input {
   consumedStep() {
     this.lastSkillPulse = this.skillStep?.action;
     if (this.skillStep) {
+      const { cue, refusal } = this.skillStep;
+      if (refusal) this.touch.flashRefusal(refusal);
+      if (cue && cue.events.slice(cue.start).some(e => e.t==='skill' && e.slot===cue.slot)) {
+        this.sim.seekCue = this.touch.seekCue = { target:cue.target, shape:cue.shape, until:performance.now()+300 };
+      }
       this.touch.skillReleases.shift();
       this.restoreSkillStep();
     }
@@ -351,17 +343,20 @@ export class Input {
     }
     this.touch.lastAuto = this.autoFire;
     s.skillPreview = null;
+    if (this.touch.refusedButton && performance.now() >= this.touch.refusedUntil) this.touch.clearRefusal();
+    if (this.touch.seekCue && (performance.now() >= this.touch.seekCue.until || !lookActive || raid.driving || raid.mode==='hub')) this.touch.seekCue=null;
+    if (!this.touch.seekCue) delete s.seekCue;
     const drag = this.touch.skillDrag;
     if (this.touchMode && lookActive && !raid.driving && raid.mode !== 'hub') {
       if (drag?.action) {
         const g = sampleSkill(drag,drag.x,drag.y,performance.now());
-        if (g.aimed) s.skillPreview = resolveSkill(g,raid,scene,s,innerWidth,innerHeight,null);
+        if (g.aimed) s.skillPreview = resolveSkill(g,raid,scene,s,innerWidth,innerHeight);
       }
       // Release gestures need a neutral step between same-slot edges. Movement
       // dodges are consumed on press; the kit checks its cooldown on that step.
       if (release && (release.onPress || release.action !== this.lastSkillPulse)) {
-        const override = quickDodgeOverride(release, raid, s, shoulder, c.yaw, onScreen);
-        const result = override ? { aim: override } : resolveSkill(release,raid,scene,s,innerWidth,innerHeight,release.target);
+        const override = quickDodgeOverride(release, raid, s, shoulder, c.yaw, scene);
+        const result = override ?? resolveSkill(release,raid,scene,s,innerWidth,innerHeight);
         const action = release.action, restore = { [action]:s[action] };
         if (result && !result.empty) {
           for (const key of Object.keys(result.aim || {})) restore[key] = s[key];
@@ -370,7 +365,12 @@ export class Input {
           this.touch.taps.add(action);
           s[action] ||= this.touch.active(action);
         }
-        this.skillStep = { action, restore };
+        const slot = skillSlots[action], p = raid.player;
+        const refusal = result?.empty && !release.aimed && !isLocked(raid,action) && !p.dead && !p.air && !p.hidden
+          && !p.dash && !p.channel && !p.chain && !(p.cd[slot]>1/60) && !(slot==='m2' && p.momentum<raid.skillBuild.slots.m2.params.cost);
+        this.skillStep = { action, restore, refusal:refusal && release.button, cue:result?.chosen && {
+          target:result.chosen, shape:result.family==='ground' ? result.shape : null, events:raid.events, start:raid.events.length, slot,
+        } };
       }
     } else if (release || drag?.action) this.touch.discardSkills();
     // Dismounting with a manual trigger held must not shoot

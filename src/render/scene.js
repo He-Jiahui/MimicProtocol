@@ -2555,6 +2555,11 @@ export class Scene {
     }
     const cc = CLASSES[p.classId].color;
     const preview = !input.hideAim && input.skillPreview;
+    if (!input.hideAim && !preview && input.seekCue?.shape) {
+      const shape=input.seekCue.shape;
+      onFloor(shape.x,shape.z);
+      drawSkillRange(this, 'player', shape);
+    }
     if (preview?.shape) {
       this.by = pY;
       drawSkillRange(this, 'player', preview.ring, .65, true);

@@ -88,12 +88,25 @@ test('movement dodge ignores skill bearing and preserves the moving thumb', t =>
   const s=h.frame(); assert.equal(s.dodge,true); assert.equal(h.raid.dodgeDir(s)[0],-1); assert.ok(h.raid.dodgeDir(s)[1]===0); assert.equal(s.aimX,h.p.x+11);
 });
 
-test('quick-cast remembers whether the aim finger was down at skill release', t => {
-  const h=setup(t,'toxic'), e=h.raid.spawnEnemy('dummy',h.p.x+5,h.p.z+.3);
-  h.event('pointerdown',550,170); h.frame(); h.down(); h.up(); h.event('pointerup',550,170);
-  const s=h.frame(); assert.deepEqual([s.aimX,s.aimZ],[e.x,e.z]); h.input.consumedStep(); h.step();
-  h.event('pointerdown',550,170); h.frame(); h.down(); h.event('pointerup',550,170); h.up();
-  assert.equal(h.frame().aimX,h.p.x+16,'aim finger lifted first: full reach');
+for (const age of [600,601]) test(`aim lift to skill press at ${age} ms selects the expected host`, t => {
+  const h=setup(t,'toxic','ult'), held=h.raid.spawnEnemy('dummy',h.p.x+7,h.p.z);
+  h.event('pointerdown',550,170); assert.equal(h.frame().m1,true);
+  h.event('pointerup',550,170,1,'touch',h.layer,10); const near=h.raid.spawnEnemy('dummy',h.p.x+3,h.p.z);
+  h.frame(20); h.send('pointerdown',698,250,10+age); h.send('pointerup',698,250,110+age);
+  const s=h.frame(300+age); assert.equal(s.m1,false); assert.equal(s.aimPick,(age===600?held:near).id);
+  h.raid.useSkills(1/60,s); assert.ok((age===600?held:near).st.plagueT>0);
+});
+for (const shoulder of [false,true]) test(`seek leaves the camera and player sight unchanged (shoulder=${shoulder})`, t=>{
+  const h=setup(t,'toxic','ult'), body=h.raid.spawnEnemy('dummy',h.p.x,h.p.z+5);
+  Object.assign(h.scene.cam,{mode:shoulder?'shoulder':'top',yaw:.8,pitch:.18});
+  const renderer=new Scene({}), camera=s=>{ renderer.updateCamera(h.raid,s,0,2); return [renderer.cam.tx,renderer.cam.tz,h.scene.cam.yaw,h.scene.cam.pitch]; };
+  const aim=s=>[s.aimX,s.aimZ,s.aimY,s.aimPick], s=h.frame(), ordinary=aim(s), view=camera(s), bearing={...h.touch.direction};
+  h.down(); h.up(); h.frame(); assert.equal(s.aimPick,body.id); assert.deepEqual(camera(s),view);
+  assert.deepEqual(h.touch.direction,bearing); h.input.consumedStep(); assert.deepEqual(aim(s),ordinary);
+});
+test('a render-only seek is revalidated before the consuming step',t=>{
+  const h=setup(t,'toxic','ult'), first=h.raid.spawnEnemy('dummy',h.p.x+3,h.p.z), replacement=h.raid.spawnEnemy('dummy',h.p.x,h.p.z-4);
+  h.down(); h.up(); assert.equal(h.frame().aimPick,first.id); first.state='disguised'; assert.equal(h.frame().aimPick,replacement.id);
 });
 test('Barrage opens on the released bearing, then steers with the ordinary sight', t => {
   const h=setup(t,'rifleman','ult'), east=h.raid.spawnEnemy('dummy',h.p.x+8,h.p.z), south=h.raid.spawnEnemy('dummy',h.p.x,h.p.z+8);
@@ -212,4 +225,36 @@ for (const kit of ['rifleman','blade']) for (const refusal of ['cooldown','lock'
 test('a cooldown that expires on the cast step still uses the chosen dodge direction', t => {
   const h=setup(t,'rifleman','dodge'); moveThumb(h); h.event('pointerup',150,260,1,'touch',h.layer,10);
   h.p.cd.s=1/60; h.frame(20); h.down(); expectDash(h,0,1);
+});
+
+test('empty quick pick labels the pressed button for 400 ms only after the step', t=>{
+  const h=setup(t,'toxic','ult'), refused=()=>h.action.classList.contains('refused');
+  h.down(); h.up(); assert.equal(h.frame(100).ult,false); assert.equal(refused(),false);
+  h.input.consumedStep(); assert.equal(refused(),true); h.frame(499); assert.equal(refused(),true);
+  h.frame(500); assert.equal(refused(),false); h.p.cd.r=2; h.down(); h.up(); h.step(); h.step(); assert.equal(refused(),false);
+});
+for (const [kit,slot] of [['toxic','m2'],['seamwright','m2'],['summoner','ult'],['summoner','m2']]) test(`${kit} ${slot} shows the selected cluster and paid footprint for 300 ms`,t=>{
+  const h=setup(t,kit,slot); h.p.radio=80; const near=h.raid.spawnEnemy('dummy',h.p.x+2,h.p.z);
+  const mid=h.raid.spawnEnemy('dummy',h.p.x,h.p.z-(slot==='ult'?10:6)); h.raid.spawnEnemy('dummy',mid.x,mid.z+.5); h.raid.spawnEnemy('dummy',mid.x,mid.z-.5);
+  h.down(); h.up(); const s=h.frame(50); assert.ok(s[slot]); assert.notEqual(s.aimX,near.x);
+  const x=s.aimX,z=s.aimZ; assert.ok(Math.abs(z-h.p.z)>=(kit==='summoner' && slot==='m2'?3:5));
+  assert.ok(!s.seekCue); stepRaid(h.raid,1/60,s); h.input.consumedStep();
+  assert.ok(s.seekCue.target!==near); assert.equal(s.seekCue.shape.x,x); assert.equal(s.seekCue.shape.z,z);
+  if (kit==='summoner' && slot==='m2') assert.ok(h.raid.summons.some(e=>e.x===x && e.z===z));
+  h.frame(349); assert.ok(s.seekCue); h.frame(350); assert.ok(!s.seekCue);
+});
+test('a refused site cannot show a paid placement or an empty-pick label', t=>{
+  const h=setup(t,'summoner'); h.p.reserve=0; h.raid.spawnEnemy('dummy',h.p.x,h.p.z-9);
+  h.down(); h.up(); h.step(); assert.ok(!h.input.sim.seekCue); assert.ok(!h.action.classList.contains('refused'));
+});
+test('a Piercing Line quick tap hits a flier off the ordinary bearing',t=>{
+  const h=setup(t), e=h.raid.spawnEnemy('dummy',h.p.x,h.p.z-7); e.ay=4; const hp=e.hp;
+  h.down(); h.up(); const s=h.frame(); assert.equal(s.aimY,h.raid.aimHeightOf(e));
+  stepRaid(h.raid,1/60,s); assert.ok(e.hp<hp); h.input.consumedStep(); assert.equal(s.aimY,1.3);
+});
+test('quick Barrage opens towards a group even when a lone body is nearer',t=>{
+  const h=setup(t,'rifleman','ult'); h.raid.spawnEnemy('dummy',h.p.x+2,h.p.z);
+  const group=[-1,0,1].map(x=>h.raid.spawnEnemy('dummy',h.p.x+x,h.p.z+8));
+  h.down(); h.up(); const s=h.frame(); stepRaid(h.raid,1/60,s); h.input.consumedStep();
+  assert.ok(group.includes(s.seekCue.target)); assert.ok(Math.abs(h.p.channel.launchBearing-Math.PI/2)<.15);
 });

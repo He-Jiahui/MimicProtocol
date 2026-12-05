@@ -37,7 +37,8 @@ export class TouchControls {
           this.skillReleases.push({ action: 'dodge', onPress: true, move: this.dodgeStick(e.timeStamp) });
         } else {
           this.skillButton = el;
-          this.skillDrag = armSkill(el.dataset.action, el.getBoundingClientRect(), e.clientX, e.clientY, e.timeStamp, this.lastAuto);
+          this.skillDrag = armSkill(el.dataset.action, el.getBoundingClientRect(), e.clientX, e.clientY, e.timeStamp,
+            this.aimFinger && this.lastAuto?.finger === this.aimFinger ? this.lastAuto.target : null, this.recentAuto);
         }
         this.lastAuto = null;
         this.freshAuto = true; // Even a complete cancel between frames breaks trigger grace.
@@ -90,6 +91,7 @@ export class TouchControls {
   setAimMode(mode) {
     if (mode === this.aimMode) return;
     this.endField?.('aim');
+    this.recentAuto = null;
     this.clearLook();
     this.aimMode = mode;
     if (this.hud) this.hud.dataset.aimMode = mode;
@@ -168,6 +170,12 @@ export class TouchControls {
         if (up) sample(zone, up, true);
         this.lastMove = up && f.lastDirection ? { ...f.lastDirection, lift: up.timeStamp } : null;
       }
+      if (zone === 'aim') {
+        if (!up) this.recentAuto = null;
+        else if (this.lastAuto?.finger === f && this.lastAuto.target) {
+          this.recentAuto = { target:this.lastAuto.target, liftedAt:up.timeStamp };
+        }
+      }
       if (zone === 'aim' && this.aimMode === 'shoulder') {
         if (up) {
           sample(zone, up); // A lift can carry motion since the last pointermove.
@@ -203,9 +211,7 @@ export class TouchControls {
     if (el === this.skillButton) {
       if (!cancelled) {
         const g = this.skillDrag;
-        // The aim thumb can lift after this event but before the next fixed step.
-        const target = g.held?.finger === this.aimFinger ? g.held?.target : null;
-        const cast = { ...g, target };
+        const cast = { ...g, button:el };
         if (g.action === 'dodge' && !g.aimed) cast.move = this.dodgeStick(time);
         this.skillReleases.push(cast);
       }
@@ -219,7 +225,18 @@ export class TouchControls {
   discardSkills() {
     if (this.skillButton) this.release(this.skillButton, true);
     this.skillReleases.length = 0;
-    this.lastAuto = null;
+    this.lastAuto = this.recentAuto = this.seekCue = null;
+    this.clearRefusal();
+  }
+  flashRefusal(button) {
+    this.clearRefusal();
+    this.refusedButton = button;
+    this.refusedUntil = performance.now() + 400;
+    button.classList.add('refused');
+  }
+  clearRefusal() {
+    this.refusedButton?.classList.remove('refused');
+    this.refusedButton = null;
   }
   reset() {
     this.discardSkills();
