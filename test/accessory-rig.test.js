@@ -146,3 +146,11 @@ test('a touch socket tap opens inspection on the replacement button and retains 
   assert.deepEqual(s.binding,{side:'s',row:0}); assert.equal(opened,replacement);
   assert.deepEqual(buttons(grid(s)).filter(([tag])=>tag.includes('destination')).map(([,side,i])=>side+i),['s1','s2','s4','s5']);
 });
+
+test('phone rig keeps the swap consequence in one live line and leaves the full readout to inspection', () => {
+  const r = fixture(), compact = bagHtml(r,null,'',{}, {side:'s',row:0,target:1},'', {phone:true});
+  const text = status(compact);
+  assert.match(text,/Bindings 1 and 2.*8 s/);
+  assert.doesNotMatch(text,/<br|points\/s|fires\/min|Burn Thread/);
+  assert.match(compact,/data-inspect="burn_thread"/);
+});

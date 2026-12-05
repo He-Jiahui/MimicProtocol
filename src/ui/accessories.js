@@ -35,7 +35,12 @@ const stats = row => t(K.bindingStats, {rate:(row.pointsPerSecond || 0).toFixed(
 const opposite = side => side === 's' ? 'e' : 's';
 const emptyLabel = side => t(side === 's' ? K.emptySensor : K.emptyEffector);
 
-export function rigStatus(p, selection, range, notice = '') {
+export function rigStatus(p, selection, range, notice = '', phone = false) {
+  if (phone) {
+    if (notice) return notice;
+    if (selection?.target != null) return t(K.bagSwapPause, {from:selection.row+1, to:selection.target+1});
+    return t(selection ? K.bagChooseSocket : K.bagLiftSocket);
+  }
   if (!selection) return notice || t(K.rigLift);
   const {side, row, target} = selection, source = p.pairs[row];
   const piece = source[side], current = `${rowName(row)} · ${name(piece.id)} · ${t('Lv {level}',{level:piece.n})}`;
@@ -72,7 +77,7 @@ function capLines({s, e}) {
 }
 export function draftCapLines(p) { return capLines(typeCounts(p)); }
 
-function recipeLedger(p, struck) {
+function recipeLedger(p, struck, phone, history) {
   const items = p.items || {};
   const rows = Object.entries(ADVANCED).map(([id, recipe]) => {
     const halves = [recipe.sensor, recipe.effector];
@@ -81,9 +86,9 @@ function recipeLedger(p, struck) {
     const blocked = missing ? `<br><strong class="recipeStruck">${t(K.recipeStruck,{name:name(missing)})}</strong>` : '';
     return `<p><button type="button" class="recipeRow" data-inspect="${id}">${icon(id)} <b>${name(id)}</b><br>${ingredients}${blocked}</button></p>`;
   });
-  return `<button type="button" data-recipes aria-expanded="false" aria-controls="rigRecipePanel">${t(K.advancedRecipes)}</button><div id="rigRecipePanel" class="accessoryPanel" data-ui-mode="Read" hidden><button type="button" data-close-recipes>${t('Close')}</button><div class="readScroll" tabindex="0"><p>${t(K.synthSummary)}</p>${rows.join('')}</div></div>`;
+  return `<button type="button" data-recipes aria-expanded="false" aria-controls="rigRecipePanel">${t(phone ? K.bagRecipes : K.advancedRecipes)}</button><div id="rigRecipePanel" class="accessoryPanel" data-ui-mode="Read" hidden><button type="button" data-close-recipes>${t('Close')}</button><div class="readScroll" tabindex="0"><p>${t(K.synthSummary)}</p>${phone ? history : ''}${rows.join('')}</div></div>`;
 }
-export function accessoryGrid(p, mode = 'bag', selection = null, range = false, notice = '') {
+export function accessoryGrid(p, mode = 'bag', selection = null, range = false, notice = '', phone = false) {
   const bag = mode === 'bag', title = bag && !range ? K.backpackRig : K.signalRig;
   if (!bag) return `<div class="draftRig" aria-label="${t(K.signalRig)}">${(p.pairs || []).map((row,i) => {
     if (!row.s && !row.e) return '';
@@ -92,13 +97,15 @@ export function accessoryGrid(p, mode = 'bag', selection = null, range = false, 
   const counts = typeCounts(p), struck = p.struck || [];
   const header = `<div class="rigHeading"><strong>${t(title)}</strong><span>${t(K.rigSides)}</span><span class="rigTypeCount">${t(K.typeCount,counts)}</span></div>`;
   const history = struck.length ? `<div class="rigStruck">${t(K.struckList,{names:struck.map(name).join(', ')})}</div>` : '';
-  return `<div class="accGrid ${mode}">${header}${capLines(counts)}<div class="rigLinks">${rigLinks(p,selection)}</div><div class="rigStatus" role="status">${rigStatus(p,selection,range,notice)}</div>${history}${recipeLedger(p,struck)}</div>`;
+  const visibleHistory = phone && struck.length > 1 ? `<div class="rigStruck">${t(K.bagStruck,{count:struck.length})}</div>` : history;
+  const feedback = `<div class="rigStatus" role="status">${rigStatus(p,selection,range,notice,phone)}</div>${visibleHistory}`;
+  return `<div class="accGrid ${mode}">${header}${capLines(counts)}<div class="rigLinks">${rigLinks(p,selection)}</div>${phone ? `<div class="rigFeedback">${feedback}</div>` : feedback}${recipeLedger(p,struck,phone,history)}</div>`;
 }
 export function removableIds(p) {
   return p.pairs.flatMap(row => (row.adv ? [row.s] : [row.s,row.e])
     .filter(piece => piece && removal(p,piece.id).eligible).map(piece => piece.id));
 }
-export function discardControls(p, ids, draft = false) {
+export function discardControls(p, ids, draft = false, phone = false) {
   const entries = ids.filter(id => PIECES[id]).map(id => {
     const info = removal(p,id), {pair,level,ready,reserved} = info;
     const title = pair ? name(pair) : `${name(id)} · ${level}`;
@@ -109,5 +116,6 @@ export function discardControls(p, ids, draft = false) {
     if (draft) lines.push(`${t(K.removeRedraw)}: ${info.ids.map(k => t(PIECES[k].category==='sensor' ? K.sensors : K.effectors)).join(' + ')}`);
     return `<details><summary>${icon(pair || id)} ${title}</summary><div class="accessoryPanel confirmRemoval"><strong>${title}</strong><p>${lines.join('<br>')}</p><button data-part="${id}">${t(K.confirmRemove)}</button><button data-cancel>${t('Cancel')}</button></div></details>`;
   });
-  return entries.length ? `<details class="discard" data-ui-mode="Operate"><summary>${t(draft ? K.removeRedraw : K.removeAccessory)}</summary><p>${t(K.removeLimit)}</p>${entries.join('')}</details>` : '';
+  const list = `<p>${t(K.removeLimit)}</p>${entries.join('')}`;
+  return entries.length ? `<details class="discard" data-ui-mode="Operate"><summary>${t(draft ? K.removeRedraw : phone ? 'Remove' : K.removeAccessory)}</summary>${phone ? `<div class="accessoryPanel removalList"><button data-close-remove>${t('Close')}</button>${list}</div>` : list}</details>` : '';
 }

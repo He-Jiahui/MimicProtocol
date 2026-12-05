@@ -37,6 +37,7 @@ function measureBag() {
   const packArea=getComputedStyle(pack).overflowX==='visible'?pack.querySelector('.packGrid'):pack;
   return {namesFit,columnWidth:parseFloat(getComputedStyle(wrapper).width),bindingRows:[...rows.values()],rightOverflow:Math.max(0,rightmost-clip.right),
     column:rig.closest('.bagMain')?'left':rig.closest('.bagSide')?'right':'unknown', title:heading.querySelector('strong').innerText,
+    sheetDepth:modal.scrollHeight/modal.clientHeight, sheetSide:modal.scrollWidth-modal.clientWidth,
     scrollTop:modal.scrollTop, scrollHeight:modal.scrollHeight-modal.clientHeight, visible:inside(r), sockets:slots.length, hit:slots.filter(hit).length,
     minTarget:[Math.min(...slots.map(el=>box(el).width)),Math.min(...slots.map(el=>box(el).height))],
     overlaps:[packArea,...modal.querySelectorAll('.pockets,.bagTools')].filter(el=>overlap(r,box(el))).map(el=>el.className),
@@ -78,8 +79,28 @@ try {
     assert.equal(rec.mode,'explore'); assert.equal(rec.cells,6); assert.equal(rec.lines,touch?2:1);
     rec.bag=await run(`g.toggleBag();await document.fonts.ready;
       await Promise.all(document.querySelector('#invModal').getAnimations({subtree:true}).filter(a=>a.effect.getTiming().iterations!==Infinity).map(a=>a.finished.catch(()=>{})));
+      const modal=document.querySelector('#invModal .modalBox'), openedAt=modal.scrollTop;
+      const focus=document.activeElement.matches('#invModal')?'dialog':document.activeElement.className;
+      const phone=${touch && height<=500};
+      if(phone){
+        const sheet=document.querySelector('#invModal .modalBox');
+        if(sheet.scrollHeight!==sheet.clientHeight || sheet.scrollWidth!==sheet.clientWidth)
+          throw Error('Phone bag must stay at depth 1 with no sideways scroll: '+JSON.stringify({w:innerWidth,h:innerHeight,scale:g.settings.uiScale,depth:sheet.scrollHeight/sheet.clientHeight,sideways:sheet.scrollWidth-sheet.clientWidth}));
+        const rig=document.querySelector('[data-bag-tab="rig"]');
+        if(!rig) throw Error('No tab opens the phone Rig');
+        if(!document.querySelector('.backpackRig').checkVisibility())rig.click();
+      }
       const opening=measureBag();
-      return {...opening,openedAt:opening.scrollTop,focus:document.activeElement.matches('#invModal')?'dialog':document.activeElement.className};`);
+      return {...opening,openedAt,focus};`);
+    // The new phone panes normally have room for six columns. Exercise MF1's actual
+    // container threshold separately so a regression to always-six still fails B2.
+    if(touch && width===1180 && scale===1) {
+      rec.narrowColumn=await run(`const wrap=document.querySelector('#invBody .backpackRig');
+        wrap.style.width='270px';try{const m=measureBag();return {rows:m.bindingRows,sockets:m.sockets,min:m.minTarget,names:m.namesFit};}
+        finally{wrap.style.removeProperty('width');}`);
+      assert.deepEqual(rec.narrowColumn.rows,[['1','2','3'],['4','5','6']]);
+      assert.ok(rec.narrowColumn.sockets===12 && rec.narrowColumn.names && rec.narrowColumn.min.every(n=>n>=44));
+    }
     if (process.argv[2] && scale===1 && [1280,844].includes(width)) {
       assert.ok(rec.bag.textVisible,'Capture must show both cap notices and struck list');
       const image=await cmd('Page.captureScreenshot',{format:'png'});
@@ -90,9 +111,9 @@ try {
       const text=document.querySelector('#invBody .rigStatus').innerText;
       if(!text.includes('Bindings 1 and 2')||!text.includes('8 s'))throw Error('No destination preview: '+JSON.stringify({width:innerWidth,owner:g.topSurface()?.id,text}));
       return measureBag();`);
-    // Scroll each target into view and check its center against the actual topmost element.
+    // Phones get no scroll assistance. Preserve the touch-tablet and portrait reach checks.
     rec.reachable=await run(`const rig=document.querySelector('#invBody .backpackRig'),slots=[...rig.querySelectorAll('[data-bind]')],remove=rig.querySelector('.discard > summary');
-      const hit=el=>{el.scrollIntoView({block:'center',inline:'nearest'});const b=el.getBoundingClientRect();return el.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2));};
+      const hit=el=>{if(!${touch&&height<=500})el.scrollIntoView({block:'center',inline:'nearest'});const b=el.getBoundingClientRect();return el.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2));};
       const hits={sockets:slots.filter(hit).length,remove:hit(remove)};
       g.hud.bag.cancelBinding();document.querySelector('#invModal .modalBox').scrollTop=0;return hits;`);
     rec.reopen=await run(`const sheet=document.querySelector('#invModal .modalBox');sheet.scrollTop=sheet.scrollHeight;
@@ -100,7 +121,10 @@ try {
       const openedAt=sheet.scrollTop;g.toggleBag();g.orientation.sync();return {beforeClose,openedAt};`);
     if (touch && width===568) {
       rec.hybridPad=await run(`const root=document.documentElement;root.classList.add('padNav');g.toggleBag();
-        const result={firstPiece:document.activeElement===document.querySelector('#invBody .piece'),openedAt:measureBag().scrollTop};
+        const first=[...document.querySelectorAll('#invBody .piece,#invBody button:not(:disabled)')].find(el=>el.checkVisibility());
+        const result={firstVisibleControl:document.activeElement===first,openedAt:document.querySelector('#invModal .modalBox').scrollTop};
+        document.querySelector('[data-bag-tab=pack]').click();g.toggleBag();g.toggleBag();
+        result.firstPackPiece=document.activeElement===document.querySelector('#invBody .piece');
         g.toggleBag();root.classList.remove('padNav');return result;`);
     }
     samples.push(rec);
@@ -112,7 +136,7 @@ try {
     assert.equal(rec.reopen.openedAt,0,`Reopen after scrolling ${rec.reopen.beforeClose}px at ${label}`);
     if (rec.touch) assert.equal(rec.bag.focus,'dialog',`Touch opening focus at ${label}`);
     else assert.match(rec.bag.focus,/\bpiece\b/,`Keyboard opening focus at ${label}`);
-    if (rec.hybridPad) assert.deepEqual(rec.hybridPad,{firstPiece:true,openedAt:0},`Pad on touch layout at ${label}`);
+    if (rec.hybridPad) assert.deepEqual(rec.hybridPad,{firstVisibleControl:true,openedAt:0,firstPackPiece:true},`Pad on touch layout at ${label}`);
     for (const state of [rec.bag,rec.preview]) {
       assert.ok(state.rightOverflow<=.5,`Rig extends ${state.rightOverflow}px past right edge at ${label}`);
       if (rec.touch) assert.ok(state.namesFit,`Socket label wraps or loses its full name at ${label}`);
@@ -128,6 +152,10 @@ try {
       assert.ok(state.textFits && state.ordered && state.headingClear,`Clipped or overlapping rig text at ${rec.width}`);
       assert.equal(state.textLines[0],1,`Counter wrapped at ${rec.width}`);
       if (rec.touch) assert.ok(state.removeTarget.every(n=>n>=44),`Small Remove target at ${rec.width}`);
+      if(rec.touch && rec.height<=500) {
+        assert.equal(state.sheetDepth,1,`Phone sheet depth at ${label}`);assert.equal(state.sheetSide,0,`Sideways sheet scroll at ${label}`);
+        assert.ok(state.hit===12 && state.textVisible,`Socket centers or cap/strike copy obscured at ${label}`);
+      }
       if (!rec.touch) {assert.ok(state.visible && state.hit===12,`Rig clipped at ${rec.width}`);assert.equal(state.scrollTop,0);assert.equal(state.scrollHeight,0);}
     }
   }

@@ -330,9 +330,21 @@ export class Hud {
     t.style.maxWidth=`${Math.min(t.classList.contains('inspectCard')?280:Infinity,safe.right-safe.left)/z}px`;
     t.innerHTML=html; t.classList.remove('hidden');
     const r=el.getBoundingClientRect(), size=t.getBoundingClientRect();
-    const pack=avoid.length && $('invBody').querySelector('.bagMain')?.getBoundingClientRect();
-    const packLane=pack && pack.right<=r.left && {...safe,left:Math.max(safe.left,pack.left),right:Math.min(safe.right,pack.right)};
-    const box=(packLane && placeCard(r,size,packLane,avoid)) || placeCard(r,size,safe,avoid);
+    const pack=avoid.length && $('invBody').querySelector(this.bag?.phone ? '.packScroll' : '.bagMain')?.getBoundingClientRect();
+    const packLane=pack?.width>0 && pack.right<=r.left && {...safe,left:Math.max(safe.left,pack.left),right:Math.min(safe.right,pack.right),
+      ...(this.bag?.phone ? {top:Math.max(safe.top,pack.top),bottom:Math.min(safe.bottom,pack.bottom)} : {})};
+    let box=(packLane && placeCard(r,size,packLane,avoid)) || placeCard(r,size,safe,avoid);
+    // On the shortest Rig tab a tall card may fit only beside the socket bank.
+    // Reflow its text into that lane at the saved font size; no destination moves.
+    if (this.bag?.phone && !this.bag.twoPane && avoid.length && (!box || avoid.some(a=>overlapArea(box,a)>0))) {
+      const left = {...safe,right:Math.min(...avoid.map(a=>a.left))-2};
+      const right = {...safe,left:Math.max(...avoid.map(a=>a.right))+2};
+      const lane = left.right-left.left > right.right-right.left ? left : right;
+      if (lane.right > lane.left) {
+        t.style.maxWidth = `${Math.min(280,lane.right-lane.left)/z}px`;
+        box = placeCard(r,t.getBoundingClientRect(),lane,avoid);
+      }
+    }
     // A lifted socket's destinations are hard exclusions, including on unusually small screens.
     if (!box || avoid.some(r=>overlapArea(box,r)>0)) { t.classList.add('hidden'); return false; }
     t.style.left=`${box.left/z}px`; t.style.top=`${box.top/z}px`; return true;
@@ -641,10 +653,11 @@ export class Hud {
     this.inspect?.close();
     if (this.invOpen && this.bag.cancelBinding()) { this.inspect?.close(); return true; }
     if (card && !this.bag?.sel) return true;
-    if (this.invOpen && this.bag.closeRecipes?.()) return true;
+    if (this.invOpen && (this.bag.closeHelp?.() || this.bag.closeRecipes?.())) return true;
     const panel=this.raid.choice?$('choice'):this.invOpen?$('invBody'):null;
     const detail=panel?.querySelector('.discard[open] details[open]') || panel?.querySelector('.discard[open]');
     if(detail){detail.open=false;detail.querySelector('summary').focus();return true;}
+    if (this.invOpen && this.bag.backTab?.()) return true;
     const at=this.raid.choice?.ids.indexOf('keep')??-1;
     if(at>=0){this.pickCard(at);return true;}return false;
   }

@@ -13,6 +13,7 @@ const TOUCH_LOOK_PER_PX = .0045;
 export class Input {
   constructor(canvas, topSurface = () => null) {
     this.canvas = canvas;
+    this.topSurface = topSurface;
     this.keys = new Set();
     this.pressed = new Set();
     this.mouse = { x: innerWidth / 2, y: innerHeight / 2, l: false, r: false };
@@ -86,6 +87,9 @@ export class Input {
 
   setTouchMode(on) {
     if (this.touchMode === on) return;
+    // Back, a mouse click or a hovering trackpad must act on the open phone bag
+    // before another input mode can replace its tabs and their focus targets.
+    if (!on && this.touchMode && this.topSurface?.()?.matches('#invModal.phoneBag')) return;
     this.touchMode = on;
     document.documentElement.classList.toggle('touchUI', on);
     this.touch.reset();

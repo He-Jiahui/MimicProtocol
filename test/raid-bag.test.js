@@ -192,3 +192,40 @@ test('only a carried medkit exposes empty pocket destinations to the keyboard an
   assert.ok(r.bagPocket(kit.uid,slot));
   assert.equal(r.player.pockets[slot].uid,kit.uid);
 });
+
+test('phone bag remembers an explicit tab in one raid; a badge opens Rig and a new raid starts fresh', () => {
+  const s = Object.create(BagScreen.prototype), first = raid();
+  s.hud = { raid: first };
+  s.beginPhoneVisit(false, false); assert.equal(s.tab, 'pack'); assert.equal(s.firstHint, true);
+  s.tab = 'nearby'; s.beginPhoneVisit(false, false); assert.equal(s.tab, 'nearby'); assert.equal(s.firstHint, false);
+  s.beginPhoneVisit(false, true); assert.equal(s.tab, 'rig');
+  s.hud.raid = raid(); s.beginPhoneVisit(true, false); assert.equal(s.tab, 'rig'); assert.equal(s.firstHint, true);
+});
+
+test('a stationary drag at a frame corner advances both axes by six viewport pixels per frame', async () => {
+  const { edgePan } = await import('../src/ui/bag.js');
+  const rect = {left:20,top:40,right:220,bottom:140};
+  assert.deepEqual(edgePan(rect, 43, 139), [-6,6]);
+  assert.deepEqual(edgePan(rect, 44, 116), [0,0]);
+  assert.deepEqual(edgePan(rect, 219, 41), [6,-6]);
+  assert.deepEqual(edgePan(rect, 221, 41), [0,0]);
+});
+
+test('Back gives a held Nearby piece priority over the tab, then releases the sheet on its home tab', () => {
+  for (const twoPane of [false,true]) {
+    const s = Object.assign(Object.create(BagScreen.prototype), {phone:true,twoPane,tab:'nearby',sel:{uid:'floor'},switchTab(tab){ this.tab = tab; }});
+    assert.equal(s.backTab(),false); assert.equal(s.tab,'nearby');
+    s.sel = null; assert.equal(s.backTab(),true); assert.equal(s.tab,twoPane ? 'rig' : 'pack');
+    assert.equal(s.backTab(),false);
+  }
+});
+
+test('both banks of a sixteen-pocket belt retain their actual placement indices', () => {
+  const r = raid(), kit = r.player.pockets.find(Boolean);
+  r.player.pockets.push(...Array(16-r.player.pockets.length).fill(null));
+  for (const page of [0,1]) {
+    const html = bagHtml(r,{uid:kit.uid,src:'pocket'},'',{},null,'',{phone:true,pocketPage:page});
+    assert.deepEqual([...html.matchAll(/data-pocket="(\d+)"/g)].map(m=>+m[1]),Array.from({length:8},(_,i)=>8*page+i));
+    assert.match(html,/data-bag="pockets"/);
+  }
+});

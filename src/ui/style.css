@@ -2328,3 +2328,91 @@ html:not(.touchUI) #hud:has(#itemRow:not(:empty)) #scanMarkHint { bottom:calc(14
 .confirmRemoval { width: min(22rem,85%); }
 
 #tooltip.inspectCard :is(.tipType,.tipFoot) { font-size: inherit; }
+
+/* The short touch bag uses the safe rectangle. Keep the header and command strip
+   stationary so panning to a distant cell never moves a socket or a pocket. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .touchUI #invModal.phoneBag {
+    --bag-target: calc(44px / var(--ui-scale));
+    .modalBox { width: 100%; height: 100%; min-height: 0; padding: 0; overflow: clip;
+      display: grid; grid-template: var(--bag-target) minmax(0,1fr) / minmax(0,1fr); }
+    h2 { min-width: 0; margin: 0; padding: 0; gap: 3px; align-items: center; letter-spacing: normal; }
+    h2 button, .bagTools button, .bagTabs { height: var(--bag-target); min-height: var(--bag-target); }
+    h2 button, .bagTools button { padding: 0 .35em; letter-spacing: normal; }
+    .bagSummary { flex: 1; min-width: 0; font: max(11px, var(--sheet-text-min))/1.12 var(--sans); color: var(--dim); }
+    .bagSummary > span { display: block; margin: 0; }
+    .bagNote { min-height: 0; font: inherit; color: var(--amber); }
+    .bagSummary, .bagSummary > * { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    .bagTabs { display: flex; gap: 2px; }
+    .bagTabs [aria-selected=true], .bagTabs [aria-pressed=true] { background: var(--plate-hi); border-bottom: 3px solid var(--edge-hi); }
+    #invBody { min-width: 0; min-height: 0; display: grid; gap: 2px 4px;
+      grid-template: minmax(0,1fr) var(--bag-target) / minmax(0,.85fr) minmax(0,1.15fr); }
+    .bagMain { display: contents; }
+    .packScroll { grid-area: 1 / 1; min-width: 0; min-height: 0; padding: 0; overflow: auto;
+      overscroll-behavior: contain; touch-action: pan-x pan-y; }
+    .packGrid, .pockets { --cell: var(--bag-target); }
+    .pocket:has(.piece) { border: 0; }
+    .packGrid .piece, .pocket .piece, .pocket[data-target] { min-width: var(--cell); min-height: var(--cell); }
+    .bagTools, .pockets { grid-area: 2 / 1 / 3 / -1; margin: 0; align-self: start; }
+    .bagTools { justify-self: start; display: flex; flex-wrap: nowrap; align-items: center; gap: 2px; height: var(--bag-target); }
+    .toolGlyph { display: none; }
+    .bagValue { margin-left: 2px; }
+    .pockets { justify-self: end; display: grid; grid-auto-flow: column; gap: 2px; }
+    .bagSide { grid-area: 1 / 2; display: grid; grid-template: minmax(0,1fr) / minmax(0,1fr); min-height: 0; }
+    .bagNearby { min-height: 0; overflow: auto; overscroll-behavior: contain; }
+    #invBody:not([data-tab=nearby]) .bagNearby, #invBody[data-tab=nearby] .backpackRig { display: none; }
+    .backpackRig { min-width: 0; min-height: 0; display: grid; grid-template-columns: minmax(0,1fr) auto; align-content: start; gap: 0 2px; }
+    .backpackRig > .accGrid { display: grid; grid-row: 1; grid-column: 1 / -1; grid-template-columns: subgrid; gap: 0 2px; }
+    .accGrid > :not([data-recipes],.accessoryPanel) { grid-column: 1 / -1; }
+    .rigHeading { align-items: center; gap: 2px; }
+    .rigHeading span:not(.rigTypeCount) { display: none; }
+    .rigHeading .rigTypeCount { flex-basis: auto; }
+    .rigHeading strong, .rigHeading .rigTypeCount { font: 600 max(11px, var(--sheet-text-min))/1.12 var(--sans); }
+    .rigCap, .rigStruck, .rigStatus, .rigNumber { font: max(11px, var(--sheet-text-min))/1.1 var(--sans); }
+    .rigFeedback { display: flex; gap: 3px; align-items: baseline; justify-content: space-between; }
+    .rigStruck { flex: none; }
+    .rigHeading .rigTypeCount, .rigCap, .rigStruck { line-height: normal; }
+    .rigStatus { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    .binding { grid-template-rows: auto var(--bag-target) 2px var(--bag-target); }
+    .bindPiece { height: var(--bag-target); min-height: var(--bag-target); padding: 1px; align-items: center; }
+    .bindPiece .art { flex-shrink: 1; min-height: 0; }
+    .bindPiece span { flex: none; font: max(11px, var(--sheet-text-min))/1.05 var(--sans); }
+    .backpackRig [data-recipes], .backpackRig > .discard > summary { display: grid; align-content: center; justify-content: center;
+      height: var(--bag-target); min-height: var(--bag-target); margin: 0; padding: 0 .3em;
+      border: 1px solid var(--edge); background: var(--plate); cursor: pointer; font: 600 max(12px, var(--sheet-text-min))/1 var(--sans); }
+    .backpackRig [data-recipes] { grid-column: 1; }
+    .backpackRig > .discard { grid-area: 1 / 2; justify-self: stretch; align-self: end; margin: 0; }
+    .bagHelpPanel, .removalList { overscroll-behavior: contain; }
+    /* A transformed list would carry its fixed confirmation away when a late entry scrolls up. */
+    .removalList { inset: 0; margin: auto; height: max-content; transform: none; }
+    :is(#closeInv, [data-bag-tab], [data-bag-help]) { min-height: var(--bag-target); }
+  }
+}
+@media (orientation: landscape) and (max-height: 500px) and (min-width: 700px) {
+  .touchUI #invModal.phoneBag [data-bag-tab=pack] { display: none; }
+  /* With a belt page or broker action the strip holds up to five commands plus eight pockets. */
+  .touchUI #invModal.phoneBag .bagTools:has([data-bag=sell], [data-bag=pockets]) {
+    .toolGlyph { display: inline; }
+    .toolLabel { display: none; }
+  }
+}
+@media (orientation: landscape) and (max-height: 500px) and (width < 700px) {
+  .touchUI #invModal.phoneBag {
+    /* The dialog remains named by this heading. Its space goes to load and instructions. */
+    #bagTitle { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    #invBody { grid-template-columns: minmax(0,1fr) max-content; }
+    #invBody:not([data-tab=pack]) { grid-template: minmax(0,1fr) / minmax(0,1fr); }
+    #invBody:not([data-tab=pack]) .bagMain, #invBody[data-tab=pack] .bagSide { display: none; }
+    .bagSide { grid-area: 1 / 1 / -1 / -1; }
+    /* On one pane leave the space above lifted sockets available to the floating inspect card. */
+    .backpackRig { align-content: end; }
+    .pockets { grid-area: 1 / 2; grid-template-columns: repeat(2,var(--bag-target)); grid-auto-flow: row; }
+  }
+}
+/* In very short one-pane bags even the space above the sockets can be too short
+   for a full card. Keep a contiguous lane beside the six bindings at every tap. */
+@media (orientation: landscape) and (max-height: 350px) and (width < 700px) {
+  .touchUI #invModal.phoneBag .backpackRig .rigLinks {
+    justify-self: end; width: min(100%, calc(6 * var(--sheet-target) + 15px));
+  }
+}

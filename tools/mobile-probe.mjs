@@ -1,6 +1,7 @@
 // X-MOBILE-CONTROLS-1 probe. Opens a disposable local game in headless Chrome at phone and
 // tablet viewports with touch emulation, and prints JSON about each player-facing surface.
 // Usage: node tools/mobile-probe.mjs [checkout root] [server port] > receipt.json
+// Append --bag-only after the port to run only the MF2 landscape bag matrix.
 // Requires local npm dependencies, Node with WebSocket, and Chrome (override with CHROME).
 // It starts tools/serve.mjs and a throwaway Chrome profile, and stops both. It writes no file in
 // the checkout; the game profile it changes lives in the throwaway Chrome profile.
@@ -13,6 +14,7 @@ import { readFile } from 'node:fs/promises';
 import { once } from 'node:events';
 import { createInterface } from 'node:readline';
 
+const bagOnly = process.argv.includes('--bag-only');
 const root = resolve(process.argv[2] || fileURLToPath(new URL('..', import.meta.url)));
 const revision = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
 const port = Number(process.argv[3] || 5197);
@@ -135,7 +137,7 @@ window.touchGeometry = () => {
 `;
 
 const out = { checkout: root, revision, at: new Date().toISOString(), viewports: VIEWPORTS, scales: SCALES, browser: null, rows: [], errors: [] };
-try {
+async function probe() {
   const cdpPort = await launch();
   out.browser = (await (await fetch('http://127.0.0.1:' + cdpPort + '/json/version')).json()).Browser;
   const tab = await (await fetch('http://127.0.0.1:' + cdpPort + '/json/new?about:blank', { method: 'PUT' })).json();
@@ -166,6 +168,135 @@ try {
     finally { if (close) try { await run(close); } catch {} }
   };
 
+  const point = async selector => run(`const el=document.querySelector(${JSON.stringify(selector)}), b=el.getBoundingClientRect();
+    const x=b.left+b.width/2,y=b.top+b.height/2;
+    if (!el.contains(document.elementFromPoint(x,y))) throw Error('No center hit: '+${JSON.stringify(selector)});
+    return {x,y};`);
+  const press = async selector => {
+    await cmd('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[await point(selector)]});
+    await cmd('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  };
+  const rigTab='[data-bag-tab="rig"]', selectRig=async()=>{
+    if(!await run("return document.querySelector('.backpackRig').checkVisibility()")) await press(rigTab);
+  };
+  const restBag=`await Promise.allSettled(document.querySelector('#invModal').getAnimations({subtree:true})
+    .filter(a=>Number.isFinite(a.effect.getComputedTiming().endTime)).map(a=>a.finished));`;
+  // The design measurement uses a fresh explore raid and six bound types on both sides.
+  // A packed resource and nearby floor cargo exercise a real moving piece and a long list.
+  out.bags=[];
+  for (const [label,w,h] of VIEWPORTS.slice(0,4)) for (const scale of [1,1.25]) {
+    await setView(w,h,scale);
+    await run(`g.profile.chapter={...g.profile.chapter,step:2,mode:'explore'}; g.startRaid();
+      g.raid.approach=null; g.raid.mainline=null; g.raid.chapter=null; g.raid.noLethal=true;
+      const {SENSORS,EFFECTORS}=await import('/src/sim/accessory-data.js');
+      const sensors=Object.keys(SENSORS).slice(0,6),effectors=Object.keys(EFFECTORS).slice(0,6);
+      if (${w===568 && scale===1.25}) { sensors[2]='slip_coil';effectors[2]='plate_cutter'; }
+      for(let i=0;i<6;i++)for(const id of [sensors[i],effectors[i]])if(!g.raid.giveItem(id,true,${w===568 && scale===1.25 ? 3 : 1},i)) throw Error('Could not seed '+id);
+      const p=g.raid.player; p.pack={...p.pack,w:16,h:16}; const cargo=g.raid.resource('sample');
+      window.probeCargo=cargo; p.inv.push(cargo); g.raid.bagMove(cargo.uid,0,0,0);
+      for(let i=0;i<12;i++) g.raid.dropPickup('med',p.x,p.z);
+      g.toggleBag(); ${restBag}`);
+    const states=async()=>run(`const root=document.querySelector('#invModal .modalBox'), q=s=>root.querySelector(s),
+      vis=e=>e.checkVisibility() && e.getBoundingClientRect().width>0,
+      rect=e=>{const b=e.getBoundingClientRect();return [b.left,b.top,b.width,b.height]};
+      const targets=[...root.querySelectorAll('[data-bag-tab],#closeInv,[data-bag-help],.bagTools button,.pockets .pocket')].filter(vis);
+      const frame=q('.packScroll'),cell=q('.packGrid .slot'),rig=q('.backpackRig'),list=q('.bagNearby');
+      return {depth:root.scrollHeight/root.clientHeight,side:root.scrollWidth-root.clientWidth,top:root.scrollTop,
+        mode:q('#invBody').dataset.tab,focus:document.activeElement.id||document.activeElement.className,
+        tabs:[...root.querySelectorAll('[data-bag-tab]')].filter(vis).map(e=>e.dataset.bagTab),
+        pack:vis(frame),rig:vis(rig),nearby:!!list&&vis(list),scrollers:audit(root).scrollers.map(s=>s.el),
+        frame:rect(frame),cell:rect(cell).slice(2),strip:rect(q('.bagTools')),pockets:[...root.querySelectorAll('.pockets .pocket')].filter(vis).map(rect),
+        missed:targets.filter(el=>{const [x,y,w,h]=rect(el);return !el.contains(document.elementFromPoint(x+w/2,y+h/2));}).map(el=>el.dataset.bag||el.id||el.className),
+        tools:[...root.querySelectorAll('.bagTools [data-bag]')].filter(vis).map(el=>el.dataset.bag)};`);
+    const row={label,scale,opening:await states()}; out.bags.push(row);
+    await selectRig();row.rig=await states();
+    row.cards=[];
+    const lifts=[['s',0],['e',0]];
+    // A review found the Plate Cutter explanation is taller than the space below this row.
+    if (w===568 && scale===1.25) lifts.push(['e',2]);
+    for(const [side,index] of lifts) {
+      await press('[data-row="'+index+'"][data-bind="'+side+'"]');
+      row.cards.push(await run(`const tip=document.querySelector('#tooltip'), b=tip.getBoundingClientRect(), f=document.querySelector('.packScroll').getBoundingClientRect(),
+        source=document.querySelector('[data-bind="${side}"][data-row="${index}"]'),dest=[...document.querySelectorAll('[data-bind].destination')];
+        return {side:'${side}',id:source.dataset.inspect,readable:parseFloat(getComputedStyle(tip).fontSize)*tip.currentCSSZoom>=12 && tip.scrollHeight<=tip.clientHeight+1 && tip.scrollWidth<=tip.clientWidth+1,visible:g.hud.inspect.visible,targets:dest.length,blocked:[source,...dest].filter(el=>{const r=el.getBoundingClientRect();return r.left<b.right&&r.right>b.left&&r.top<b.bottom&&r.bottom>b.top}).length,
+          size:[b.width,b.height],overPack:b.left>=f.left-.05 && b.right<=f.right+.05 && b.top>=f.top-.05 && b.bottom<=f.bottom+.05};`));
+      await run('g.hud.cancelAccessoryAction();');
+    }
+    await press('[data-bag-tab="nearby"]');row.nearby=await states();
+    if (w<700) await press('[data-bag-tab="pack"]');
+    else await press(rigTab);
+    row.pack=await states();
+    const errors=[];
+    if(row.cards.some(c=>!c.visible || !c.readable || c.targets!==5 || c.blocked || c.size[0]>280.05 || (w>=700 && !c.overPack))) errors.push('inspect placement on a full rig');
+    for(const [key,state] of Object.entries({opening:row.opening,rig:row.rig,nearby:row.nearby,pack:row.pack})) {
+      if(state.depth!==1 || state.side!==0 || state.top!==0 || state.missed.length) errors.push(key+' sheet or hit targets');
+      const scrollers=[...(state.pack?['div.packScroll']:[]),...(state.nearby?['div.bagNearby']:[])];
+      if(state.scrollers.length!==scrollers.length || !scrollers.every(s=>state.scrollers.some(n=>n.includes(s.split('.')[1])))) errors.push(key+' scroll owners');
+    }
+    if(row.opening.focus!=='invModal' || row.opening.tabs.join()!==(w<700?'pack,rig,nearby':'rig,nearby') ||
+       row.opening.mode!==(w<700?'pack':'rig') || !row.pack.pack || !row.rig.rig || !row.nearby.nearby ||
+       row.rig.pack!==(w>=700) || row.nearby.pack!==(w>=700) || row.rig.nearby || row.nearby.rig) errors.push('tabs');
+    if(row.pack.cell.some(n=>Math.abs(n-44)>.1) || Math.abs(row.pack.strip[3]-44)>.1 || !['rotate','drop','sort'].every(a=>row.pack.tools.includes(a))) errors.push('grid or tools');
+    if(w<700 && (new Set(row.pack.pockets.map(r=>r[0])).size!==2 || row.pack.pockets.some(r=>r[0]<row.pack.frame[0]+row.pack.frame[2]-.5))) errors.push('pockets');
+    if(w===568){
+      const start=await point('.packGrid .piece'), [x,y,fw,fh]=row.pack.frame, hold={x:x+fw-8,y:y+fh-8};
+      await cmd('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[start]});
+      await cmd('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[hold]});
+      row.drag=await run(`const f=document.querySelector('.packScroll'),points=[];
+        for(let i=0;i<8;i++){await new Promise(requestAnimationFrame);points.push([f.scrollLeft,f.scrollTop]);}
+        return {points,zoom:f.currentCSSZoom,source:{...probeCargo.at}};`);
+      await cmd('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+      row.drag.placed=await run('return {at:probeCargo.at,count:g.raid.player.inv.filter(it=>it.uid===probeCargo.uid).length};');
+      if (!row.drag.points.every((p,i,arr)=>!i || p.every((v,k)=>Math.abs((v-arr[i-1][k])*row.drag.zoom-6)<.05)) ||
+        row.drag.placed.count!==1 || row.drag.placed.at.x<=0 || row.drag.placed.at.y<=0) errors.push('held edge drag or final placement');
+    }
+    if(w===667){
+      await press('.packGrid .piece');
+      const [x,y,fw,fh]=row.pack.frame, start={x:x+fw*.78,y:y+fh*.75};
+      // Chromium may lock a native gesture to its dominant axis. Pan each axis with a fresh finger.
+      for(const [dx,dy] of [[18,0],[0,12]]) {
+        await cmd('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[start]});
+        for(let i=1;i<=6;i++) {
+          await cmd('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:start.x-i*dx,y:start.y-i*dy}]});
+          await sleep(25);
+        }
+        await cmd('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+        await sleep(220);
+      }
+      // Wait for any native scroll momentum to settle before choosing the destination.
+      row.manual=await run(`const f=document.querySelector('.packScroll'),b=f.getBoundingClientRect();
+        let last='',quiet=0;for(let i=0;i<90 && quiet<3;i++){await new Promise(requestAnimationFrame);
+          const position=f.scrollLeft+','+f.scrollTop;quiet=position===last?quiet+1:0;last=position;}
+        const cell=document.elementFromPoint(b.left+.5*b.width,b.top+.5*b.height)?.closest('[data-cell]');
+        return {scroll:[f.scrollLeft,f.scrollTop],held:g.hud.bag.sel?.uid===probeCargo.uid,cell:cell?.dataset.cell};`);
+      if(row.manual.cell) await press('[data-cell="'+row.manual.cell+'"]');
+      row.manual.result=await run(`return {at:probeCargo.at,count:g.raid.player.inv.filter(i=>i===probeCargo).length,held:!!g.hud.bag.sel};`);
+      if(!row.manual.scroll.every(n=>n>0) || !row.manual.held || !row.manual.cell || row.manual.result.held ||
+        row.manual.result.count!==1 || [row.manual.result.at.x,row.manual.result.at.y].join()!==row.manual.cell) errors.push('tap, manual pan and place');
+    }
+    await press('[data-bag-tab="nearby"]');
+    await run('g.toggleBag(); g.toggleBag();'+restBag);
+    row.reopen=await run(`return {tab:document.querySelector('#invBody').dataset.tab,top:document.querySelector('#invModal .modalBox').scrollTop,
+      focus:document.activeElement.id,hint:document.querySelector('#invModal .bagNote').textContent};`);
+    if(row.reopen.tab!=='nearby'||row.reopen.focus!=='invModal'||row.reopen.top!==0||row.reopen.hint!=='') errors.push('last tab, hint or focus on reopen');
+    if(w===568 && scale===1.25) {
+      await press('.bagNearby .near > span');
+      const backState=()=>run(`return {open:g.hud.invOpen,tab:document.querySelector('#invBody').dataset.tab,selected:!!g.hud.bag.sel};`);
+      row.back=[await backState()];
+      for(let i=0;i<3;i++) {
+        for(const type of ['keyDown','keyUp'])await cmd('Input.dispatchKeyEvent',{type,code:'Escape',key:'Escape'});
+        await run('g.tick(performance.now());');row.back.push(await backState());
+      }
+      const [selected,cancelled,home,closed]=row.back;
+      if(!selected.open||!selected.selected||selected.tab!=='nearby'||!cancelled.open||cancelled.selected||cancelled.tab!=='nearby'||
+        !home.open||home.tab!=='pack'||closed.open) errors.push('Back must cancel selection, return to Pack, then close');
+    }
+    row.errors=errors;out.errors.push(...errors.map(e=>label+' @'+scale+': '+e));
+    await run('if(g.hud.invOpen)g.toggleBag();');
+  }
+
+  if (bagOnly) return;
+
   // MF4: a trusted socket tap must lift and inspect in the same gesture. Use the live,
   // repainted DOM for both exclusions and card bounds; hidden cards have zero area.
   out.inspect=[];
@@ -173,6 +304,7 @@ try {
     await setView(w,h,scale);
     await run(`g.startRaid(); g.raid.giveItem('scan_comb',true,2,0); g.raid.giveItem('arc_splitter',true,3,0); g.toggleBag();
       await Promise.allSettled(document.querySelector('#invModal').getAnimations({subtree:true}).filter(a=>Number.isFinite(a.effect.getComputedTiming().endTime)).map(a=>a.finished));`);
+    await selectRig();
     for (const side of ['s','e']) {
       const at=await run(`const el=document.querySelector('[data-row="0"][data-bind="${side}"]'); el.scrollIntoView({block:'center',inline:'nearest'});
         const b=el.getBoundingClientRect();return {x:b.left+b.width/2,y:b.top+b.height/2};`);
@@ -201,6 +333,7 @@ try {
   await run(`g.startRaid(); const {SENSORS}=await import('/src/sim/accessory-data.js');
     for(const id of Object.keys(SENSORS).slice(0,6)) g.raid.giveItem(id,true,1);
     g.toggleBag(); await Promise.allSettled(document.querySelector('#invModal').getAnimations({subtree:true}).filter(a=>Number.isFinite(a.effect.getComputedTiming().endTime)).map(a=>a.finished));`);
+  await selectRig();
   await tap('[data-recipes]'); await tap('.recipeRow');
   out.panels=await run(`const bag=g.hud.bag, panel=document.getElementById('rigRecipePanel');
     const inspected=g.hud.inspect.visible; g.hud.cancelAccessoryAction(); const kept=!panel.hidden && !g.hud.inspect.visible;
@@ -373,8 +506,10 @@ try {
       g.liftSel=[]; g.liftAsk=null; g.openHub();`, '#screen [aria-labelledby=liftTitle]');
     await sample('lift-confirm', 'document.querySelector("[data-act=confirm]").click();', '#screen [aria-labelledby=liftTitle]:has(.liftAsk)');
   }
-} catch (e) { out.errors.push(String(e.stack || e)); }
+}
+try { await probe(); }
+catch (e) { out.errors.push(String(e.stack || e)); }
 finally { try { socket?.close(); } catch {} await stop(); }
 console.log(JSON.stringify(out, null, 1));
-if (out.errors.length || !out.coarse || out.rows.length !== VIEWPORTS.length * SCALES.length ||
+if (out.errors.length || !out.coarse || (!bagOnly && out.rows.length !== VIEWPORTS.length * SCALES.length) ||
     out.rows.some(r => !r.orientationGate && (r.field.error || r.hubField.error || [...r.surfaces, ...r.additionalSurfaces].some(s => s.error || !s.visible)))) process.exitCode = 1;
