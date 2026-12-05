@@ -109,8 +109,10 @@ export async function measure({out,run,setView}) {
         for(const [i,label] of ['M1','M2','S','R','training'].entries()) {
           await sample('barracks-tree:'+label,tap(tab(i)),tree,'button');
           if(!await run(`return g.treeDrafts.rifleman.lingeringFire===1 && document.activeElement.matches('${tab(i)}[aria-selected=true]')
-            && new Set([...document.querySelectorAll('.btHead button')].map(b=>b.getBoundingClientRect().y)).size===1;`))
-            out.failures.push(`${prefix} ${label}: draft, tab focus or header row`);
+            && new Set([...document.querySelectorAll('.btHead button')].map(b=>b.getBoundingClientRect().y)).size===1
+            && [...document.querySelectorAll('.btBadge')].every(b=>{ const tab=b.parentElement.getBoundingClientRect(), r=b.getBoundingClientRect();
+              return r.left>=tab.left && r.right<=tab.right; });`))
+            out.failures.push(`${prefix} ${label}: draft, tab focus, header row or clipped badge`);
           await check('pad:'+label,()=>run(`const {walkPage}=await import('/tools/mf9-barracks-check.js');return walkPage(g);`));
         }
         const closeCard=tap('[data-card-close]')+settle;
@@ -119,8 +121,11 @@ export async function measure({out,run,setView}) {
         await sample('barracks-tree:options',closeCard+tap(tab(1))+tap('[data-act=options]'),card,'button');
         await sample('barracks-tree:classes',closeCard+tap('[data-act=classes]'),card,'[data-card-close]');
         await run(closeCard+tap('[data-node=broadAperture]')+tap('dialog [data-act=take]')+closeCard);
-        await sample('barracks-tree:line-discharge',tap('[data-node=lineDischarge]'),card,'button');
-        await run(closeCard);
+        await sample('barracks-tree:line-discharge',tap('[data-node=lineDischarge]'),card+':has([data-act=take]:enabled):has([data-card-close])','button');
+        await run(closeCard+`const {xpForLevel}=await import('/src/sim/progress.js');g.profile.classes.seamwright.xp=xpForLevel(5);`+
+          tap('[data-act=classes]')+tap('[data-act=bclass][data-id=seamwright]'));
+        await check('tree:pad-exact',()=>run(`const {learnAndReturn}=await import('/tools/mf9-barracks-check.js');return await learnAndReturn(g,true);`));
+        await check('tree:pad-other-classes',()=>run(`const {walkOtherClasses}=await import('/tools/mf9-barracks-check.js');return await walkOtherClasses(g);`));
       }
       await run(`const {closeStation}=await import('/src/ui/hub.js');closeStation(g);`);
     }

@@ -82,6 +82,7 @@ function nodeBody(p, cid, draft, id, points, S, note) {
 export function renderBarracks(game, surface, note = '', focus) {
   const { screen, replaceScreen, enterPlate, leave } = surface, p = game.profile;
   const fresh = game.hubView !== 'barracks';
+  const previousAction = screen.ownerDocument?.activeElement?.closest('dialog') && screen.ownerDocument.activeElement.dataset.act;
   if (fresh) game.barracksCard = null;
   game.hubView = 'barracks'; game.hud.tips = {};
   const cid = game.barracksClass = CLASS_IDS.includes(game.barracksClass) ? game.barracksClass : p.classId;
@@ -96,7 +97,7 @@ export function renderBarracks(game, surface, note = '', focus) {
   const tabs = [...c.skills, null].map((skill, i) => {
     const badge = badges[i], label = badge ? t(badge.label) : `${t('TRAINING')} · ${t(trainingPoints(S.left))}`;
     return `<button role="tab" id="btTab${i}" data-act="tab" data-id="${i}" aria-selected="${i === tab}" aria-controls="btPage" aria-label="${label}" title="${label}">
-      ${skill ? `${skill.key} <span class="btSkillName">${t(skill.name)}</span> ${glyph(badge.glyph)} ${badge.spent}` : `${t('TRAINING')} ${glyph(S.left ? '▶' : '')}`}</button>`;
+      ${skill ? `<span>${skill.key}</span><span class="btSkillName">${t(skill.name)}</span><span class="btBadge">${glyph(badge.glyph)} ${badge.spent}</span>` : `${t('TRAINING')} ${glyph(S.left ? '▶' : '')}`}</button>`;
   }).join('');
   replaceScreen(`<main class="hub barracks" data-ui-mode="Operate" aria-label="${t('BARRACKS')}" style="--class-edge:${c.css}"><div class="btPages">
     <header class="btHead"><button data-act="back" aria-label="${t('BACK TO HUB')}" title="${t('BACK TO HUB')}">‹</button>
@@ -154,6 +155,6 @@ export function renderBarracks(game, surface, note = '', focus) {
   };
   if (fresh) enterPlate(owner);
   const trigger = game.barracksCard && find(`[data-node="${game.barracksCard}"]`);
-  if (trigger) nodeCard(game.barracksCard, trigger, focus?.action);
+  if (trigger) nodeCard(game.barracksCard, trigger, focus?.action ?? previousAction);
   else focusFirst(focus?.selector, focus?.fallback, '[role="tab"][aria-selected="true"]');
 }

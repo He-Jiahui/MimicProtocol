@@ -352,7 +352,7 @@ test('G7: every surface in scope focuses one control when it opens', () => {
   assert.match(read('../src/ui/bag.js'), /this\.render\(true\); this\.restoreFocus\(\)/);
   assert.match(hubSrc, /focusFirst\('\[data-act="hub"\]'\)/, 'debrief');
   assert.match(hubSrc, /else if \(fresh\) focus\(`\$\{FIRST_CONTROL\}, \[data-act="leave"\]`\)/, 'Relay, Barracks, Threat Console');
-  assert.match(hubSrc, /if \(fresh\) focusFirst\('\.tabs \.tab\.on', '\[data-act="back"\]'\)/, 'Barracks tree');
+  assert.match(read('../src/ui/barracks.js'), /focusFirst\([^;]*'\[role="tab"\]\[aria-selected="true"\]'\)/, 'Barracks skill page');
   assert.match(hubSrc, /focusFirst\('\[data-act="deploy"\]', '\[data-act="hub"\]'\)/, 'title');
   assert.match(hubSrc, /<button type="button" class="cls/, 'the Barracks class rows are buttons');
   // Focus returns when a screen above closes.
