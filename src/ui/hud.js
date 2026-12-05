@@ -1136,9 +1136,10 @@ export class Hud {
       const nav = $(L?.minimap === 'none' ? 'rangeTargets' : 'mapWrap').getBoundingClientRect();
       if (this.toastLane.length) {
         // The prologue keeps Bag even though it has neither radar nor range targets.
-        const bottom = raid.stall ? this.root.querySelector('.mission').getBoundingClientRect().bottom
-          : Math.max(nav.bottom, $('hudBag').getBoundingClientRect().bottom);
-        this.set('toasts', 'top', `calc(${Math.max(0, (bottom - hud.top) / z)}px + var(--field-gap))`);
+        const bag = $('hudBag').getBoundingClientRect();
+        const col = raid.stall ? this.root.querySelector('.mission').getBoundingClientRect()
+          : nav.bottom >= bag.bottom ? nav : bag;
+        this.set('toasts', 'top', `calc(${Math.max(0, (col.bottom - hud.top) / z)}px + var(--field-gap))`);
       }
       if (raid.stall) {
         const rail = $('actionBar').getBoundingClientRect();
