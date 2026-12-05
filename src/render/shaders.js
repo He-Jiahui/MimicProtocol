@@ -2472,7 +2472,7 @@ fn gatherReflection(uv: vec2f, pixel: vec2f, depth: f32) -> vec3f {
     let right = (i % 2) == 1;
     let x = floor(p.x) + select(0.0, 1.0, right);
     let y = round(p.y + (t + phase / f32(count)) * radius);
-    let tap = textureLoad(auxB, clamp(vec2i(x, y), vec2i(0), size - 1), 0);
+    let tap = textureLoad(auxB, clamp(vec2i(vec2f(x, y)), vec2i(0), size - 1), 0);
     let kernel = (1.0 - 0.5 * abs(t)) * select(1.0 - fract(p.x), fract(p.x), right);
     let w = streakWeight(k, kernel, depth, tap.a) * select(0.0, 1.0, tap.a > 0.0);
     sum += capReflection(tap.rgb) * w;
