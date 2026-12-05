@@ -1,3 +1,4 @@
+import { SHORT_COPY_KEYS } from '../src/ui/pending-keys.js';
 import { ADVANCED, STOCK } from '../src/sim/accessory-data.js';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -80,10 +81,12 @@ test('the Chinese catalogue covers static controls and gameplay descriptions', (
   const records = [
     ...Object.values(CLASSES).flatMap((record) => [record, ...record.skills]),
     ...Object.values(PLANNED_VARIANTS).flatMap(Object.values),
-    ...Object.values(ITEMS), ...Object.values(ADVANCED), ...Object.values(STOCK),
     ...Object.values(ASPECTS),
   ];
   for (const record of records) keys.push(...[record.name, record.role, record.blurb, record.desc, record.tag].filter(Boolean));
+  // Accessory descriptions (including conditional lines) belong to the literal-message gate.
+  for (const piece of [...Object.values(ITEMS), ...Object.values(ADVANCED), ...Object.values(STOCK)])
+    keys.push(...[piece.name, piece.tag].filter(Boolean));
   // Worn slots, their base stats and names, field packs, drones and salvage.
   keys.push(...Object.values(SLOT_LABEL), ...Object.values(SLOT_BASE).map((b) => b.label), ...Object.values(GEAR_NAMES).flat());
   keys.push(...Object.values(PACKS).map((d) => d.name), ...Object.values(DRONES).map((d) => d.name), ...SELLABLES.map((s) => s.name), ...RARITY.map((r) => r.name));
@@ -132,7 +135,7 @@ test('door, container and route text has Chinese entries', () => {
 
 test('literal messages have Chinese translations', () => {
   const root = new URL('../src/', import.meta.url);
-  const keys = new Set();
+  const keys = new Set(SHORT_COPY_KEYS);
   for (const file of readdirSync(root, { recursive: true })) {
     if (!file.endsWith('.js') || /^i18n[\\/]/.test(file)) continue;
     const src = readFileSync(new URL(file, root), 'utf8');
@@ -143,7 +146,8 @@ test('literal messages have Chinese translations', () => {
     }
     if (/^sim[\\/]/.test(file)) for (const m of src.matchAll(/\.toast\('((?:\\'|[^'\\])*)'/g)) keys.add(m[1].replaceAll("\\'", "'"));
   }
-  for (const key of keys) assertTranslation(key);
+  const missing = [...keys].filter(key => !Object.hasOwn(zhCN, key) || !zhCN[key].trim() || zhCN[key].trim() === key.trim());
+  assert.deepEqual(missing, [], 'Missing or untranslated literal messages');
 });
 
 test('indirect prompts, map labels, encounter hints and startup help have Chinese entries', () => {
