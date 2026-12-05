@@ -1,9 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SKILL_KITS } from '../src/sim/skill-data.js';
-import { Raid } from '../src/sim/raid.js';
+import { Raid, stepRaid } from '../src/sim/raid.js';
 import { generateWorld } from '../src/sim/world.js';
 import { Input } from '../src/ui/input.js';
+import { Scene } from '../src/render/scene.js';
+import { compileSkills } from '../src/sim/skill-build.js';
+import { PAD, PAD_PLAY } from '../src/ui/pad.js';
 import { field } from './field-touch-fixture.js';
 
 // The floor projects five CSS pixels per metre. The ordinary sight points east;
@@ -33,7 +36,7 @@ function setup(t, classId = 'rifleman', action = 'm2') {
 
 test('all 24 compiled kit behaviors have the family of their authored slot', async () => {
   const { skillFamily } = await import('../src/ui/skill-families.js');
-  const expected = { seamwright:['manual','ground','movement','self'], surveyor:['manual','self','direction','self'],
+  const expected = { seamwright:['manual','ground','movement','self'], surveyor:['manual','self','movement','self'],
     rifleman:['manual','direction','movement','direction'], blade:['manual','pick','direction','self'],
     summoner:['manual','ground','movement','ground'], toxic:['manual','ground','movement','pick'] };
   for (const [id,slots] of Object.entries(SKILL_KITS)) assert.deepEqual(slots.map(s=>skillFamily(s.behavior)),expected[id]);
@@ -114,4 +117,99 @@ test('a directional quick tap preserves the sight elevation at full reach', t =>
   const h=setup(t); h.scene.aimPoint=()=>[h.p.x+10,h.p.z,h.raid.bodyY(h.p)+6.3,null];
   h.down(); h.up(); const s=h.frame(), chest=h.raid.bodyY(h.p)+1.3;
   assert.ok(Math.abs((s.aimY-chest)/(s.aimX-h.p.x)-.5)<1e-9);
+});
+
+// Ordinary sight is east. Read the launched burst after the real player step so
+// a good-looking input that the kit ignores cannot satisfy the direction check.
+function expectDash(h, x, z, time) {
+  const s=h.frame(time); assert.equal(s.dodge,true);
+  h.raid.step(1/60,s);
+  const d=h.p.dash; assert.ok(d, 'the kit launched');
+  const speed=Math.hypot(d.vx,d.vz);
+  assert.ok(Math.abs(d.vx/speed-x)<1e-6 && Math.abs(d.vz/speed-z)<1e-6, `burst (${d.vx}, ${d.vz})`);
+  h.input.consumedStep(); assert.equal(s.dodge,false);
+}
+function moveThumb(h) {
+  h.event('pointerdown',150,200,1);
+  h.event('pointermove',150,260,1);
+}
+for (const kit of ['seamwright','rifleman','summoner','toxic','surveyor']) test(`${kit}: press launches once, crossing Cancel and lifting cannot recast`, t => {
+  const h=setup(t,kit,'dodge'); moveThumb(h); h.down();
+  assert.ok(!h.touch.skillDrag); assert.equal(h.frame().skillDodgeDir,undefined);
+  expectDash(h,0,1); h.send('pointermove',730,150,250);
+  assert.equal(h.frame().skillPreview,null); assert.equal(h.frame().dodge,false);
+  h.send('pointerup',730,150); assert.equal(h.frame().dodge,false);
+});
+for (const strength of [.11,.12]) test(`movement dodge samples stick ${strength} on press, even across render-only frames`, t => {
+  const h=setup(t,'rifleman','dodge'); h.touch.move.y=strength; h.down();
+  h.touch.move.y=-.8; h.frame(); h.frame(225);
+  expectDash(h,strength===.11?1:0,strength===.11?0:1); assert.equal(h.input.sim.mz,-.8);
+});
+for (const kit of ['rifleman','blade']) for (const age of [200,201]) test(`${kit}: stick memory at ${age} ms uses the cast event clock`, t => {
+  const h=setup(t,kit,'dodge'); moveThumb(h); h.event('pointerup',150,260,1,'touch',h.layer,10);
+  h.send('pointerdown',698,250,kit==='blade'?210:10+age); if (kit==='blade') h.send('pointerup',698,250,10+age);
+  expectDash(h,age===200?0:1,age===200?1:0,380); assert.ok(h.input.sim.mz===0);
+});
+test('Backsight reverses the sight even with a perpendicular movement stick', t => {
+  const h=setup(t,'surveyor','dodge'); h.raid.skillBuild=compileSkills('surveyor',{tree:{secondIndex:1,wideBreak:1,backsight:1}});
+  moveThumb(h); h.down(); expectDash(h,-1,0);
+});
+test('Lunge: 179 ms and 12 px still taps; the live stick beats the target for one step with a steady camera', t => {
+  const h=setup(t,'blade','dodge'); h.raid.spawnEnemy('dummy',h.p.x-3,h.p.z); moveThumb(h);
+  const renderer=new Scene({}), view=s=>{ renderer.updateCamera(h.raid,s,0,2); const c=renderer.cam; return [c.tx,c.tz,c.yaw,c.pitch]; };
+  const s=h.frame(), ordinary=view(s), sight=[s.aimX,s.aimZ,s.aimY,s.aimPick], bearing={...h.touch.direction};
+  h.down(); assert.equal(h.frame().dodge,false); h.send('pointerup',710,250,179);
+  h.event('pointermove',90,200,1); h.frame();
+  assert.deepEqual([s.aimX,s.aimZ],[h.p.x,h.p.z+6]); assert.deepEqual(view(s),ordinary); assert.deepEqual(h.touch.direction,bearing);
+  expectDash(h,0,1); assert.deepEqual([s.aimX,s.aimZ,s.aimY,s.aimPick],sight);
+});
+for (const [range, eligible] of [[7.4,true],[7.401,true],[3,false]]) test(`Lunge target at ${range} m, eligible=${eligible}`, t => {
+  const h=setup(t,'blade','dodge'), e=h.raid.spawnEnemy('dummy',h.p.x,h.p.z-range);
+  if (!eligible) e.state='disguised'; h.down(); h.up();
+  const seek=eligible && range<=7.4; expectDash(h,seek?0:1,seek?-1:0);
+});
+test('Lunge drag stays manual, Cancel still discards it, and Cross Step keeps its own move fallback', t => {
+  const h=setup(t,'blade','dodge'); moveThumb(h); h.raid.spawnEnemy('dummy',h.p.x-3,h.p.z);
+  h.down(); h.send('pointerup',730,150,20); assert.equal(h.frame().dodge,false);
+  h.down(); h.send('pointerup',698,190,30); expectDash(h,0,-1);
+  h.p.dash=null; h.p.cd.s=0; h.step(); h.event('pointerup',150,260,1,'touch',h.layer,35);
+  h.raid.skillBuild=compileSkills('blade',{tree:{longCombo:1,catchEdge:1,reach:1,crossStep:1}}); h.frame(40); h.down(); h.up(); expectDash(h,1,0,40);
+});
+for (const device of ['keyboard/mouse','standard pad']) test(`${device}: complete desktop dodge input matches the launch revision`, t => {
+  const h=setup(t,'blade','dodge'), i=h.input; i.touchMode=false;
+  const pad=device==='standard pad';
+  if (pad) {
+    i.standardPad=()=>({axes:[-.75,0,0,0],buttons:Array.from({length:8},(_,j)=>({pressed:j===PAD.RB || j===PAD.RT}))});
+    i.setPadKeys(i.pollPad(1/60),PAD_PLAY);
+  } else { i.keys=new Set(['ShiftLeft','KeyA']); i.mouse.l=true; }
+  const move=pad?-.75:-1;
+  const ordinary={aimHeld:false,throttle:0,steer:move,mx:move,mz:-0,vp:undefined,aimX:h.p.x+11,aimZ:h.p.z,
+    aimY:1.3,aimLine:false,aimPick:0,m1:true,m2:false,dodge:true,ult:false,scan:false,interact:false,quick1:false,
+    interactPressed:false,skillPreview:null};
+  assert.deepEqual(h.frame(),ordinary); i.consumedStep(); assert.deepEqual(i.sim,ordinary);
+});
+
+test('a second movement press reaches its own step; a cooldown refusal does not retry on lift', t => {
+  const h=setup(t,'rifleman','dodge'); h.down(); expectDash(h,1,0); h.up();
+  h.down(); const s=h.frame(); assert.equal(s.dodge,true); h.raid.step(1/60,s); h.input.consumedStep();
+  h.p.dash=null; h.p.cd.s=0; h.up(); assert.equal(h.frame().dodge,false);
+  h.raid.step(1/60,s); assert.equal(h.p.dash,null);
+});
+test('losing capture cannot create stick memory; a modal discards a pending press', t => {
+  const h=setup(t,'rifleman','dodge'); moveThumb(h); h.event('pointercancel',150,260,1);
+  h.down(); h.touch.blocked=true; h.touch.blocked=false; assert.equal(h.frame().dodge,false);
+  h.down(); expectDash(h,1,0);
+});
+
+for (const kit of ['rifleman','blade']) for (const refusal of ['cooldown','lock']) test(`${kit}: ${refusal} leaves ordinary walk and sight intact`, t => {
+  const h=setup(t,kit,'dodge'); moveThumb(h); h.event('pointerup',150,260,1,'touch',h.layer,10);
+  if (refusal==='lock') h.raid.locks={dodge:true}; else h.p.cd.s=2;
+  const pos=[h.p.x,h.p.z], ordinary=h.frame(20), sight=[ordinary.aimX,ordinary.aimZ,ordinary.aimY,ordinary.aimPick];
+  h.down(); if (kit==='blade') h.up(); const s=h.frame(); stepRaid(h.raid,1/60,s);
+  assert.deepEqual([h.p.x,h.p.z],pos); assert.ok(!h.p.dash); assert.equal(h.p.face,0);
+  assert.deepEqual([s.aimX,s.aimZ,s.aimY,s.aimPick],sight); h.input.consumedStep();
+});
+test('a cooldown that expires on the cast step still uses the chosen dodge direction', t => {
+  const h=setup(t,'rifleman','dodge'); moveThumb(h); h.event('pointerup',150,260,1,'touch',h.layer,10);
+  h.p.cd.s=1/60; h.frame(20); h.down(); expectDash(h,0,1);
 });

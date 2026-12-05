@@ -32,8 +32,13 @@ export class TouchControls {
       this.owners.set(el, e.pointerId);
       el.classList.add('held');
       if (skill) {
-        this.skillButton = el;
-        this.skillDrag = armSkill(el.dataset.action, el.getBoundingClientRect(), e.clientX, e.clientY, e.timeStamp, this.lastAuto);
+        if (el.dataset.action === 'dodge' && this.pressDodge) {
+          // Capture the stick on the press even if both thumbs lift before a fixed step.
+          this.skillReleases.push({ action: 'dodge', onPress: true, move: this.dodgeStick(e.timeStamp) });
+        } else {
+          this.skillButton = el;
+          this.skillDrag = armSkill(el.dataset.action, el.getBoundingClientRect(), e.clientX, e.clientY, e.timeStamp, this.lastAuto);
+        }
         this.lastAuto = null;
         this.freshAuto = true; // Even a complete cancel between frames breaks trigger grace.
         return;
@@ -52,7 +57,7 @@ export class TouchControls {
       this.skillDrag = sampleSkill(g,e.clientX,e.clientY,e.timeStamp);
       if (e.type === 'pointerup') {
         const box = root.ownerDocument.getElementById('skillCancel')?.getBoundingClientRect();
-        this.release(el, overCancel(this.skillDrag, box));
+        this.release(el, overCancel(this.skillDrag, box), e.timeStamp);
       }
     };
     for (const type of ['pointermove','pointerup','pointercancel']) addEventListener(type, routeSkill, true);
@@ -66,6 +71,13 @@ export class TouchControls {
     addEventListener('blur', () => this.reset());
     addEventListener('resize', () => this.reset());
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.reset(); });
+  }
+
+  dodgeStick(time) {
+    if (!this.useDodgeStick) return null;
+    if (Math.hypot(this.move.x, this.move.y) >= .12) return { ...this.move };
+    const last = this.lastMove;
+    return last && time >= last.lift && time - last.lift <= 200 ? last : null;
   }
 
   get aimFinger() { return this.fieldFingers?.aim; }
@@ -101,6 +113,7 @@ export class TouchControls {
       if (zone === 'move') {
         const v = sampleMove(f.base, x, y, follow);
         f.base = v.base; this.move.x = v.x; this.move.y = v.y;
+        if (v.x || v.y) f.lastDirection = { x: v.x, y: v.y };
         placeRing(moveRing, f.base, this.move);
       } else if (this.aimMode === 'shoulder') {
         this.lookX += x - f.x; this.lookY += y - f.y;
@@ -151,6 +164,10 @@ export class TouchControls {
     this.endField = (zone, up) => {
       const f = fingers[zone];
       if (!f) return;
+      if (zone === 'move') {
+        if (up) sample(zone, up, true);
+        this.lastMove = up && f.lastDirection ? { ...f.lastDirection, lift: up.timeStamp } : null;
+      }
       if (zone === 'aim' && this.aimMode === 'shoulder') {
         if (up) {
           sample(zone, up); // A lift can carry motion since the last pointermove.
@@ -180,7 +197,7 @@ export class TouchControls {
     layer.addEventListener('lostpointercapture', e => { if (e.target === layer) route(e); });
   }
 
-  release(el, cancelled) {
+  release(el, cancelled, time) {
     const id = this.owners.get(el);
     this.owners.delete(el);
     if (el === this.skillButton) {
@@ -188,7 +205,9 @@ export class TouchControls {
         const g = this.skillDrag;
         // The aim thumb can lift after this event but before the next fixed step.
         const target = g.held?.finger === this.aimFinger ? g.held?.target : null;
-        this.skillReleases.push({ ...g, target });
+        const cast = { ...g, target };
+        if (g.action === 'dodge' && !g.aimed) cast.move = this.dodgeStick(time);
+        this.skillReleases.push(cast);
       }
       this.skillDrag = this.skillButton = null;
     }
@@ -206,6 +225,7 @@ export class TouchControls {
     this.discardSkills();
     this.endField?.('move'); this.endField?.('aim');
     for (const el of this.owners.keys()) this.release(el, true);
+    this.lastMove = null;
     this.taps.clear(); this.clearLook();
   }
   active(action) { return this.held.has(action) || this.taps.has(action); }
