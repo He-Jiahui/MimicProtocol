@@ -428,6 +428,7 @@ export class Hud {
   updateTouchLabels() {
     if ($('skillCancel')) $('skillCancel').textContent = t('Cancel');
     for (const button of $('skillBar').querySelectorAll('button[data-label]')) {
+      button.dataset.noTarget = t(K.noTarget);
       const slot = button.parentElement.dataset.slot;
       button.setAttribute('aria-label', t(this.skillDefs.find((d) => d.slot === slot)?.n || 'Medkit'));
       button.firstElementChild.textContent = t(button.dataset.label);
@@ -1427,8 +1428,12 @@ export class Hud {
     g.clearRect(0, 0, W, H);
     g.textAlign = 'center'; g.textBaseline = 'middle';
 
-    const held = input.sim?.skillPreview?.target ?? input.autoFire?.target;
-    if (held && raid.isTarget(held) && scene.toScreen(held.x, raid.aimHeightOf(held), held.z, W, H, s)) {
+    const cue = input.sim?.seekCue;
+    const held = input.sim?.skillPreview?.target ?? cue?.target ?? input.autoFire?.target;
+    // A lethal cast still marks the spot it struck for the rest of its receipt.
+    const projected = held && raid.isTarget(held) ? scene.toScreen(held.x, raid.aimHeightOf(held), held.z, W, H, s)
+      : cue && held===cue.target && scene.toScreen(...cue.impact, W, H, s);
+    if (projected) {
       const [x,y] = s;
       g.save(); g.strokeStyle = CLASSES[p.classId].css; g.lineWidth = 1; g.beginPath();
       for (const side of [-1,1]) {

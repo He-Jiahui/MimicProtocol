@@ -2445,3 +2445,10 @@ html:not(.touchUI) #hud:has(#itemRow:not(:empty)) #scanMarkHint { bottom:calc(14
     justify-self: end; width: min(100%, calc(6 * var(--sheet-target) + 15px));
   }
 }
+
+/* A refused quick pick labels only the finger's button, below its face. */
+.touchUI #skillBar .skill:has(.slotTrigger.refused) { overflow: visible; z-index: 2; }
+.touchUI #skillBar .slotTrigger.refused { outline: 2px solid var(--amber); outline-offset: -2px; }
+.touchUI #skillBar .slotTrigger.refused::after { content: attr(data-no-target); position: absolute; top: 100%; left: 50%;
+  transform: translateX(-50%); width: max-content; background: var(--plate); color: var(--amber); padding: 1px 3px;
+  font: 600 12px var(--sans); pointer-events: none; }

@@ -6,9 +6,48 @@ import { clampElevation } from '../sim/gun.js';
 import { TouchControls } from './touch.js';
 import { flierAimY, sampleAutoFire } from './auto-fire.js';
 import { resolveSkill, sampleSkill } from './skill-drag.js';
+import { seekCandidates, seekTarget } from './skill-seek.js';
+import { skillFamily, skillSlots } from './skill-families.js';
+import { CHEST, MELEE_UP } from '../sim/data.js';
+import { isLocked } from '../sim/locks.js';
 import { padFrame } from './pad.js';
 
 const TOUCH_LOOK_PER_PX = .0045;
+
+// Movement axes and a stored dodge use the same camera basis.
+function worldMove(right, forward, shoulder, yaw) {
+  if (!shoulder) return [right, -forward];
+  const sy = Math.sin(yaw), cy = Math.cos(yaw);
+  return [sy * forward + cy * right, -cy * forward + sy * right];
+}
+
+function quickDodgeOverride(release, raid, sight, shoulder, yaw, scene) {
+  if (release.action !== 'dodge' || release.aimed) return null;
+  const p = raid.player, slot = raid.skillBuild?.slots.s, rules = raid.skillBuild?.rules;
+  // main.js steps at 60 Hz. The raid walks, turns and ticks cooldowns before
+  // trying S. A refused press must not lend that walk or another shot its override.
+  const step = 1 / 60;
+  if (isLocked(raid, 'dodge') || p.dead || p.hidden || p.air || p.cd.s > step || p.webT > step || p.dash?.t > step) return {};
+  if (skillFamily(slot?.behavior) === 'movement') {
+    if (rules.backsight) return {}; // The kit reverses its own sight.
+    const stick = release.move;
+    const [mx, mz] = stick ? worldMove(stick.x, -stick.y, shoulder, yaw) : [0, 0];
+    return { aim:{mx,mz} }; // Zero uses the kit's normal facing fallback.
+  }
+  if (slot?.behavior !== 'lunge' || rules.crossStep) return null;
+
+  const { distance, radius } = slot.params, stick = release.move;
+  let dx, dz, chosen;
+  if (stick) [dx, dz] = worldMove(stick.x, -stick.y, shoulder, yaw);
+  else {
+    const rows = seekCandidates(raid,scene,sight,innerWidth,innerHeight,distance+radius);
+    chosen = seekTarget(rows.filter(({body})=>raid.inReachY(body,raid.bodyY(p),MELEE_UP)), release.target);
+    dx = (chosen?.x ?? sight.aimX) - p.x; dz = (chosen?.z ?? sight.aimZ) - p.z;
+  }
+  const length = Math.hypot(dx, dz);
+  return { chosen, aim: { aimX: p.x + distance * (length ? dx / length : Math.cos(p.face)),
+    aimZ: p.z + distance * (length ? dz / length : Math.sin(p.face)), aimY: NaN, aimPick: 0 } };
+}
 
 export class Input {
   constructor(canvas, topSurface = () => null) {
@@ -151,12 +190,21 @@ export class Input {
     this.padBlock ??= new Set();
     for (const b of frame?.held || []) this.padBlock.add(b);
   }
+  restoreSkillStep() {
+    Object.assign(this.sim, this.skillStep.restore);
+    delete this.sim.viewAimX; delete this.sim.viewAimZ;
+    this.skillStep = null;
+  }
   consumedStep() {
     this.lastSkillPulse = this.skillStep?.action;
     if (this.skillStep) {
+      const { cue, refusal } = this.skillStep;
+      if (refusal) this.touch.flashRefusal(refusal);
+      if (cue && cue.events.slice(cue.start).some(e => e.t==='skill' && e.slot===cue.slot)) {
+        this.sim.seekCue = this.touch.seekCue = { target:cue.target, impact:cue.impact, shape:cue.shape, until:performance.now()+300 };
+      }
       this.touch.skillReleases.shift();
-      Object.assign(this.sim, this.skillStep.restore);
-      this.skillStep = null;
+      this.restoreSkillStep();
     }
     this.touch.consumed();
     this.usePending = this.sim.interactPressed = false;
@@ -178,10 +226,13 @@ export class Input {
     // leave the queued release intact until the simulation actually consumes it.
     if (this.skillStep) {
       this.touch.taps.delete(this.skillStep.action);
-      Object.assign(this.sim,this.skillStep.restore);
-      this.skillStep = null;
+      this.restoreSkillStep();
     }
     const s = this.sim, k = this.padHeld?.size ? new Set([...this.keys, ...this.padHeld]) : this.keys, c = scene.cam;
+    const dodgeSlot = raid.skillBuild?.slots?.s;
+    this.touch.pressDodge = skillFamily(dodgeSlot?.behavior) === 'movement';
+    this.touch.useDodgeStick = this.touch.pressDodge ? !raid.skillBuild.rules.backsight
+      : dodgeSlot?.behavior === 'lunge' && !raid.skillBuild.rules.crossStep;
     const lookActive = !this.touch.blocked && !c.free && !raid.stall;
     this.lookBlocked = !lookActive;
     s.aimHeld = lookActive && k.has('AltLeft');
@@ -197,10 +248,7 @@ export class Input {
     const f = clamp(-this.touch.move.y + (k.has('KeyW') ? 1 : 0) - (k.has('KeyS') ? 1 : 0) - axis(1), -1, 1);
     const r = clamp(this.touch.move.x + (k.has('KeyD') ? 1 : 0) - (k.has('KeyA') ? 1 : 0) + axis(0), -1, 1);
     s.throttle = clamp(f, -1, 1); s.steer = clamp(r, -1, 1);
-    if (shoulder) {
-      const sy = Math.sin(c.yaw), cy = Math.cos(c.yaw);
-      s.mx = sy * f + cy * r; s.mz = -cy * f + sy * r;
-    } else { s.mx = r; s.mz = -f; }
+    [s.mx, s.mz] = worldMove(r, f, shoulder, c.yaw);
 
     let ndcX = (this.mouse.x / innerWidth) * 2 - 1, ndcY = 1 - (this.mouse.y / innerHeight) * 2;
     const lx = clamp(this.touch.aim.x + axis(2) + Number(k.has('ArrowRight')) - Number(k.has('ArrowLeft')), -1, 1);
@@ -287,34 +335,45 @@ export class Input {
     if (this.touch.freshAuto) { this.autoFire = null; this.touch.freshAuto = false; }
     const release = this.touch.skillReleases?.[0];
     const finger = !release && this.touchMode && lookActive && !s.interact && !this.touch.skillDrag && this.touch.aimFinger;
-    this.autoFire = finger ? sampleAutoFire(raid, s, finger, this.autoFire, performance.now(), e => {
+    const onScreen = e => {
       const point = this.playerScreen;
       return scene.toScreen(e.x, raid.aimHeightOf(e), e.z, innerWidth, innerHeight, point)
         && point[0] >= 0 && point[0] < innerWidth && point[1] >= 0 && point[1] < innerHeight;
-    }) : null;
+    };
+    this.autoFire = finger ? sampleAutoFire(raid, s, finger, this.autoFire, performance.now(), onScreen) : null;
     if (this.autoFire) {
       s.m1 ||= this.autoFire.pressed;
       s.aimY = flierAimY(raid, s, this.autoFire.target);
     }
     this.touch.lastAuto = this.autoFire;
     s.skillPreview = null;
+    if (this.touch.refusedButton && performance.now() >= this.touch.refusedUntil) this.touch.clearRefusal();
+    if (this.touch.seekCue && (performance.now() >= this.touch.seekCue.until || !lookActive || raid.driving || raid.mode==='hub')) this.touch.seekCue=null;
+    if (!this.touch.seekCue) delete s.seekCue;
     const drag = this.touch.skillDrag;
     if (this.touchMode && lookActive && !raid.driving && raid.mode !== 'hub') {
       if (drag?.action) {
         const g = sampleSkill(drag,drag.x,drag.y,performance.now());
-        if (g.aimed) s.skillPreview = resolveSkill(g,raid,scene,s,innerWidth,innerHeight,null);
+        if (g.aimed) s.skillPreview = resolveSkill(g,raid,scene,s,innerWidth,innerHeight);
       }
-      // Consecutive same-slot releases need a neutral simulation step between edges.
-      if (release && release.action !== this.lastSkillPulse) {
-        const result = resolveSkill(release,raid,scene,s,innerWidth,innerHeight,release.target);
+      // Release gestures need a neutral step between same-slot edges. Movement
+      // dodges are consumed on press; the kit checks its cooldown on that step.
+      if (release && (release.onPress || release.action !== this.lastSkillPulse)) {
+        const override = quickDodgeOverride(release, raid, s, shoulder, c.yaw, scene);
+        const result = override ?? resolveSkill(release,raid,scene,s,innerWidth,innerHeight);
         const action = release.action, restore = { [action]:s[action] };
         if (result && !result.empty) {
           for (const key of Object.keys(result.aim || {})) restore[key] = s[key];
+          if (result.aim?.aimX != null) { s.viewAimX = s.aimX; s.viewAimZ = s.aimZ; }
           Object.assign(s,result.aim);
           this.touch.taps.add(action);
           s[action] ||= this.touch.active(action);
         }
-        this.skillStep = { action, restore };
+        const slot = skillSlots[action];
+        this.skillStep = { action, restore, refusal:result?.noTarget && release.button, cue:result?.chosen && {
+          target:result.chosen, impact:[result.chosen.x,raid.aimHeightOf(result.chosen),result.chosen.z],
+          shape:result.family==='ground' ? result.shape : null, events:raid.events, start:raid.events.length, slot,
+        } };
       }
     } else if (release || drag?.action) this.touch.discardSkills();
     // Dismounting with a manual trigger held must not shoot

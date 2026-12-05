@@ -77,6 +77,8 @@ export const K = {
   cardRecipe: 'Recipe: {recipe} with {mate} · {n}/4', scanAlso: 'Also: hits each scanned target.',
   killAlso: 'Also: an effector kill can link 20% of its spent points.',
   skillWeight: '{n} × skill weight', slipCast: 'S cast → +30 points per second since the last (60–240)',
+// TODO(codex): translate the MF7 quick-pick refusal in zh-CN.
+  noTarget: 'No target',
 
   // V8 ending score names in the timeline selector (zh-CN filled with the merge).
   bossDefeat: 'Boss defeat', eliteDefeat: 'Elite defeat', operatorFall: 'Operator fall',
