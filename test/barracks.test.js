@@ -122,7 +122,7 @@ test('barracks: the Chinese screen localizes skill descriptions for every class'
           const values = args[part.slice(1, -1)];
           return values ? `(?:${values.map(escape).join('|')})` : '\\d+';
         }).join(''));
-      const localized = text().replace(new RegExp(phrases.join('|'), 'g'), ' ');
+      const localized = phrases.length ? text().replace(new RegExp(phrases.join('|'), 'g'), ' ') : text();
       assert.deepEqual((localized.match(/[A-Za-z]{3,}/g) || []).filter(w => w !== 'rad'), [], id);
     }
     showStation(game, 'barracks');
