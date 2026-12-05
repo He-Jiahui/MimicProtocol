@@ -1,12 +1,24 @@
 import { t } from '../i18n/index.js';
-import { PIECES, ADVANCED, STOCK, pairCost } from '../sim/accessory-data.js';
+import { PIECES, ADVANCED, STOCK, WEIGHTS, pairCost } from '../sim/accessory-data.js';
 import { owned, removal, ROW_SIZE } from '../sim/accessory-draft.js';
 import { icon } from './icons.js';
-import { K } from './pending-keys.js';
+import { K, skillWeight } from './pending-keys.js';
+import { SKILL_KITS } from '../sim/skill-data.js';
 
 const spare = { s: 'stock_trickle', e: 'stock_needle' };
 const catalog = { ...STOCK, ...PIECES, ...ADVANCED };
 const name = id => t(catalog[id]?.name);
+// The two deployed ultimates report the hit source rather than the cast name.
+const hitSource = { patternDouble: 'Pattern Double thrust', datumStake: 'Stake pulse' };
+export function accessoryDescription(piece, classId) {
+  if (!piece.weightBase) return t(piece.desc);
+  const skill = SKILL_KITS[classId]?.find(skill => skill.key.toLowerCase() === piece.slot);
+  if (!skill) return t(piece.desc, {n:t(skillWeight, {base:piece.weightBase})});
+  const weight = WEIGHTS[hitSource[skill.behavior] ?? skill.name];
+  // Acid Slide has no direct hit; its Venom pool is a secondary source.
+  if (weight == null && piece.castOnly) return t(piece.castOnly);
+  return t(piece.desc, {n:Number((piece.weightBase * (weight ?? 1)).toFixed(2))});
+}
 export function unionIngredients(id) {
   const recipe = ADVANCED[id];
   return recipe ? [recipe.sensor, recipe.effector].map(name).join(' + ') : '';
@@ -40,7 +52,7 @@ export function rigStatus(p, selection, range, notice = '') {
   const {side, row, target} = selection, source = p.pairs[row];
   const piece = source[side], current = `${rowName(row)} · ${name(piece.id)} · ${t('Lv {level}',{level:piece.n})}`;
   const dst = p.pairs[target];
-  if (!dst || notice) return `${notice || t(K.placeBinding)}<br>${current}: ${stats(source)}<br>${t(PIECES[piece.id].desc)}`;
+  if (!dst || notice) return `${notice || t(K.placeBinding)}<br>${current}: ${stats(source)}<br>${accessoryDescription(PIECES[piece.id], p.classId)}`;
   const mate = name(dst[opposite(side)]?.id || spare[opposite(side)]);
   return `${t(K.rigPartner,{name:mate,n:target+1})} ${t(range ? K.rigPractice : K.rigPause,{from:row+1,to:target+1})}<br>${current}: ${stats(source)}<br>${rowName(target)}: ${stats(dst)}`;
 }

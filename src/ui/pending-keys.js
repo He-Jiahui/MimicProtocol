@@ -1,3 +1,5 @@
+import { PIECES, STOCK, ADVANCED } from '../sim/accessory-data.js';
+
 // Shared English source keys for interface text selected by identifier. Keep the
 // source stable: both locales use these strings for lookup and interpolation.
 export const K = {
@@ -124,4 +126,13 @@ export const K = {
   // TE6 easing for the segment starting at the selected key.
   outgoingEase: 'Easing to the next key', clipEase: 'Use clip easing',
 };
-export const PENDING_KEYS = Object.values(K);
+// X-MOBILE-FOLLOWUP-1 short copy
+// TODO(codex): X-I18N owns this list. Read the actual catalog so new or changed
+// descriptions cannot fall outside the translation gate or drift from the UI.
+export const skillWeight = '{base} × skill weight';
+export const SHORT_COPY_KEYS = [
+  ...Object.values({ ...PIECES, ...STOCK, ...ADVANCED }).flatMap(piece =>
+    [piece.desc, piece.castOnly, piece.also].filter(Boolean)),
+  skillWeight,
+];
+export const PENDING_KEYS = [...Object.values(K), ...SHORT_COPY_KEYS];
