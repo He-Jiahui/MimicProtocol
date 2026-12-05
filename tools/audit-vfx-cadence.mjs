@@ -21,7 +21,7 @@ for(const s of Object.values(scores)) {
     if(f===s.end){assert.equal(calls.length,0,s.id);assert.equal(Object.keys(state.channels).length,0,s.id);}
   }
   const release=s.phases.Dissipation[0],kick=sample(s,release).channels.shake;
-  assert.equal(sample(s,release+12).channels.shake,undefined,s.id);
+  assert.equal(sample(s,release+(s.rank===4?30:12)).channels.shake,undefined,s.id);
   const forbidden=['negativeLines','GlobalTimeScale','radial','color','zoom','distortion','vignette','blur','flash'];
   assert.ok(s.tracks.every(t=>!forbidden.includes(t.channel)),s.id);
   rows.push({id:s.id,owner:s.actor,windows:[s.wind,release-s.wind,s.tail],channels:new Set(s.tracks.map(t=>t.channel)).size,

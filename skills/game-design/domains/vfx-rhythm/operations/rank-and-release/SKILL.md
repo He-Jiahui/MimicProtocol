@@ -27,3 +27,5 @@ Before ranking the survivors, remove timeline and native skill requests for full
 For a confirmed kick, [compare a fixed landmark with its own miss](cases/directed-contact.md). Use the absolute pixels for strength, the projected hit bearing for direction, and a separate aim-ray comparison for input stability.
 
 For simultaneous releases, [measure the protected frames](cases/confirmed-owner.md) separately from the authored tail. A zero-load warning keeps its meaning without taking the lens.
+
+For an ending, [compare emitter endpoints, the native channel clock and the first covered picture](cases/endings-and-residue.md). A closed camera lane does not tell you where a moving operator's smoke appeared or whether the killing voice survived the draft.

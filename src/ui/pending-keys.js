@@ -1,6 +1,9 @@
 // Shared English source keys for interface text selected by identifier. Keep the
 // source stable: both locales use these strings for lookup and interpolation.
 export const K = {
+  // TODO(codex): translate the three V8 score names in the timeline selector.
+  bossDefeat: 'Boss defeat', eliteDefeat: 'Elite defeat', operatorFall: 'Operator fall',
+
   // X-ITEM-RUNES-1 binding instruments and draft.
   emptySensor: 'Empty sensor slot', emptyEffector: 'Empty effector slot', saturatedPool: 'Pool saturated: excess charge is lost.', sensors: 'Sensors', effectors: 'Effectors', bindingRow: 'Binding {n}', emptyBinding: 'Empty binding',
   bindingLocked: 'Locked: this pair cannot be swapped.', advancedRecipes: 'Advanced recipes · both pieces need level 4',

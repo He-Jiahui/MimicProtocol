@@ -79,7 +79,7 @@ test('move uses phase-local frames and preserves the rest of the packet', () => 
   const t = ok(moveClip, b, last, 17).tracks[last];
   assert.deepEqual(t, {...b.tracks[last], offset: 20});
   refuses(/overlapping clips on body/, moveClip, b, last, 11);
-  refuses(/clip outside its phase/, moveClip, b, last, 42);
+  refuses(/clip outside its phase/, moveClip, b, last, b.tail-1);
 });
 
 test('trim keeps inner frames and the old last value on either handle', () => {
@@ -158,13 +158,13 @@ test('copying across scores carries keys and rebuilds the offset for the target 
   assert.equal(startOf(b, t), b.phases[D][0] + 1);
   const windup = ok(copyClipFrom, b, enriched, i, 0, A).tracks.at(-1);
   assert.deepEqual(windup, {...t, phase: A, trigger: 'open', offset: 0});
-  refuses(/clip outside its phase/, copyClipFrom, b, enriched, i, 99);
+  refuses(/clip outside its phase/, copyClipFrom, b, enriched, i, b.tail + 1);
   refuses(/enemies do not read movement/, copyClipFrom, w, b, index(b, 'movement', A));
   refuses(/locked/, copyClipFrom, w, b, index(b, 'shake'), 12);
 });
 
-test('copy then remove round-trips or reports the validator refusal on all 94 scores', () => {
-  assert.equal(Object.keys(scores).length, 94);
+test('copy then remove round-trips or reports the validator refusal on all 97 scores', () => {
+  assert.equal(Object.keys(scores).length, 97);
   let accepted = 0, refused = 0;
   for (const s of Object.values(scores)) {
     const i = index(s, 'body');
@@ -204,8 +204,9 @@ test('repeat writes ordinary packets and compounds gain at successive onsets', (
 
 test('Barrage repeat is atomic on overlap or when only a later copy crosses the phase', () => {
   refuses(/^barrage: overlapping clips on body$/, repeatClip, b, last, 3, 2, .8);
-  ok(repeatClip, b, last, 1, 15, 1);
-  refuses(/^barrage: clip outside its phase$/, repeatClip, b, last, 2, 15, 1);
+  const gap=Math.ceil(b.tail/2);
+  ok(repeatClip, b, last, 1, gap, 1);
+  refuses(/^barrage: clip outside its phase$/, repeatClip, b, last, 2, gap, 1);
   for (const n of [0, 6, 1.5]) refuses(/1 to 5/, repeatClip, b, last, n, 3, 1);
   for (const gain of [.49, 1.01]) refuses(/gain/, repeatClip, b, last, 1, 3, gain);
   refuses(/whole frame/, repeatClip, b, last, 1, 3.2, 1);
@@ -326,6 +327,25 @@ test('shake peak spans a positive value to 6 on A and 7 on B without changing re
     assert.deepEqual(ok(setKey,s,i,0,0,cap).tracks[i], {...c,keys:[[0,cap],...c.keys.slice(1)]});
     for (const v of [0,cap + .01]) refuses(/recovery shake/, setKey,s,i,0,0,v);
   }
+});
+
+test('editing either ending peak refreshes the other bound without changing the neighboring key', () => {
+  const base = scores['boss.defeat'], first = index(base,'shake');
+  const second = base.tracks.findLastIndex(t => t.channel === 'shake');
+  // This legal small continuation rounds down when its required first peak is divided out.
+  const tail = .0000111, lowered = ok(setKey,base,second,0,0,tail);
+  const [opening] = inspectorFields(lowered,first);
+  assert.ok(opening.min > .001 && opening.min < .002);
+  const edited = ok(setKey,lowered,first,0,0,opening.min);
+  assert.deepEqual(edited.tracks[second],lowered.tracks[second]);
+  refuses(/continuation/, setKey,edited,first,0,0,.001);
+
+  const [closing] = inspectorFields(edited,second);
+  assert.ok(closing.min > 0 && closing.min <= tail && tail <= closing.max && closing.max < .001);
+  for (const value of [closing.min, closing.max]) {
+    assert.deepEqual(ok(setKey,edited,second,0,0,value).tracks[first],edited.tracks[first]);
+  }
+  refuses(/continuation/, setKey,edited,second,0,0,.001);
 });
 
 test('life bounds follow the current coupled emitters, but not a later independent emitter', () => {

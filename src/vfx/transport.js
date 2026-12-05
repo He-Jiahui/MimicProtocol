@@ -53,12 +53,14 @@ export class Transport {
     while(frames>1e-7 && this.casts.length) {
       let step=frames;
       for(const c of this.casts) {
+        if(c.ending && c.frame>=c.ending.quiet) continue; // Its remaining time comes from the action.
         const [impact,release]=c.score.phases.Impact;
         const boundary=c.frame<impact ? impact : c.frame<release ? release : c.score.end;
         step=Math.min(step,(boundary-c.frame)/(c.frame<impact ? c.windRate : 1));
       }
       for(const c of this.casts) {
         c.frame=c.frame<c.score.wind ? Math.min(c.score.wind,c.frame+step*c.windRate) : c.frame+step;
+        if(c.ending && c.frame>=c.ending.quiet) c.frame=c.ending.frame();
         // Timestamp subtraction can leave 9.999999999999998 at a frame-10
         // contact. Snap roundoff only; keep genuine subframes while advancing.
         const nearest=Math.round(c.frame);

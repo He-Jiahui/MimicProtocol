@@ -1,4 +1,4 @@
-import { sample } from '../vfx/score.js';
+import { sample, startOf } from '../vfx/score.js';
 import { strikeScore } from '../sim/presentation-cues.js';
 import { scores, pickupFrames } from '../vfx/library.js';
 import { Transport, lensOwner, voiceWeight } from '../vfx/transport.js';
@@ -12,6 +12,25 @@ function windScore(e) {
 function scoreAnchor(raid,actor,point,segments) {
   const {x,z}=point, fy=point.ay??point.fy??raid.world.floorAt(x,z);
   return {actor,x,z,fy,face:(point.half ? point.angle : null)??point.face??actor?.face??0,segments};
+}
+// The opening stays on its authored clock and footprint. After its last clip,
+// only this particular channel can supply the final pose and smoke.
+function bindChannelEnding(cast,raid,actor) {
+  const {score,anchor}=cast, barrage=score.id==='barrage', key=barrage?'channel':'storm';
+  const action=actor?.[key], world=raid.world;
+  const dust=score.tracks.find(t=>t.channel==='dust' && startOf(score,t)+t.length===score.end);
+  if(!dust) return;
+  const close=startOf(score,dust);
+  const quiet=Math.max(...score.tracks.filter(t=>startOf(score,t)<close).map(t=>startOf(score,t)+t.length));
+  cast.ending={quiet, frame() {
+    if(!action || actor[key]!==action || (barrage && action.kind!=='barrage') || raid.world!==world || raid.over) return score.end;
+    const left=barrage ? action.t : action.end-raid.time;
+    const frame=Math.max(quiet,score.end-left*score.fps);
+    if(frame>=close-1e-9) {
+      anchor.x=actor.x; anchor.z=actor.z; anchor.fy=raid.bodyY(actor); anchor.face=actor.face;
+    }
+    return Math.min(frame,score.end);
+  }};
 }
 // A projectile can land after the press; a close-range strike can precede the
 // score callback. At emission the simulation still exposes the exact delivery
@@ -97,8 +116,14 @@ export class LiveScores {
     };
     raid.onPresentation=(id,actor,point=actor,segments,events,warning=point)=>{
       const score=scores[id];
-      if(!score || !point || Math.hypot(raid.player.x-point.x,raid.player.z-point.z)>38) return;
+      if(raid.choice || !score || !point || Math.hypot(raid.player.x-point.x,raid.player.z-point.z)>38) return;
       const anchor=scoreAnchor(raid,actor,point,segments);
+      if(id==='boss.defeat' || id==='elite.defeat' || id==='operator.fall') {
+        // Death is already confirmed. Its native voice must survive a same-frame draft.
+        anchor.nativeCue=score.sound;
+        this.transport.start(score,anchor,score.wind,score.wind);
+        return;
+      }
       if(id==='deploySentry') {
         anchor.halfArc=point.shot.halfArc;
         const ring=events?.find(e=>e.t==='ring' && e.x===point.x && e.z===point.z);
@@ -125,8 +150,9 @@ export class LiveScores {
       const marked=this.warnings.get(warning)?.id===id;
       const prepared=marked || (actor?.windupMax>0 && (id===windScore(actor) || id==='brute.charge'));
       if(marked) { this.warnings.delete(warning); this.pending.delete(warning); }
-      this.transport.start(score,anchor,pickupFrames(score),prepared || id==='markerGrenade' ? score.wind-1 : 0,
+      const cast=this.transport.start(score,anchor,pickupFrames(score),prepared || id==='markerGrenade' ? score.wind-1 : 0,
         confirmation(this.contacts,raid,score,point,events,dash && dash.origin===raid.origin && raid.origin?.behavior===id ? dash : null));
+      if(id==='barrage' || id==='shearwake') bindChannelEnding(cast,raid,actor);
     };
   }
   windups(raid) {
@@ -157,6 +183,14 @@ export class LiveScores {
       const pan=event && scene.cam ? threatSound(event,raid.player,scene.cam)?.pan : undefined;
       audio.play(cue,d,pan);
     };
+    // A reward can open during the simulation step, before the HUD shows its panel.
+    // Give unheard native cues back to their dispatch path before dropping the picture.
+    if(raid.choice) {
+      for(const c of t.casts) if(c.anchor.soundEvent && !c.playedClaim) t.onMissedCue(c.anchor.soundEvent.name,c.anchor);
+      this.clear(scene,audio);
+      renderer.render(scene.build(raid,input,dt,aspect));
+      return;
+    }
     t.advance(dt,this.playCue);
     const prep=this.windups(raid);
     if(prep.length) {

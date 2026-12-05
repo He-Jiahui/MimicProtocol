@@ -10,13 +10,19 @@ const strike = (s, pose, body, glint) => {
   return [clip('animation',0,frames,pose,pose), clip('body',0,frames,body,body),
     clip('hit',0,1,1,1,{cue:s.sound}), clip('glint',0,1,glint,0,{life:1})];
 };
-const shake = px => clip('shake',0,12,px,0,{easing:'exp',tau:2.2});
+const shake = (px, length=12) => clip('shake',0,length,px,0,{easing:'exp',tau:2.2});
 const stroke = (at, frames, shape, from, to=0) => clip('body',at,frames,from,to,{shape});
 const filament = (at, frames, gain, life, speed) => clip('trail',at,frames,gain,0,{life,moveRate:speed,scaleRate:speed*2});
 const residue = (at, frames, gain, life, amp, hz, drift) => clip('dust',at,frames,gain,0,{life,noise:{amp,hz},...(drift ? {drift} : {})});
 const sheet = (wind,tail,phrases,Anticipation,Impact,Dissipation) => ({wind,tail,phrases,tracks:{Anticipation,Impact,Dissipation}});
 
 export const playerSheets = {
+  'operator.fall': s => sheet(1,36,'The shoulders fold. A brief edge at the feet gives way to settling dust.',
+    [clip('animation',0,1,0,.16)],strike(s,.94,1,.38),[
+      shake(6),clip('shake',12,12,6*Math.exp(-12/2.2),0,{easing:'exp',tau:2.2}),
+      curve('animation',0,[[0,.94],[7,.77],[18,0]]),stroke(0,10,'wardBreak',.86),
+      filament(1,8,.31,4,.28),clip('tailTone',3,13,.16,0),residue(4,32,.44,11,.07,1.45,'ground'),
+    ]),
   seamThrust: s => sheet(5,18,'Pin the heel, punch straight through, snap the shaft back before the filings fall.',[
     clip('movement',0,4,0,-.18), clip('animation',2,3,.12,.56), clip('decal',3,2,.12,.4),
   ],[...strike(s,-.32,1,.42),clip('movement',0,1,.29,.29)], [
@@ -49,7 +55,7 @@ export const playerSheets = {
   offsetBreak: s => sheet(17,30,'Cross the mark twice, then interrupt the sight line. A short fracture opens into the delayed rim.',[
     clip('decal',0,5,.48,0),clip('decal',8,9,.16,.93),clip('animation',13,4,0,.49),
   ],strike(s,-.26,1,.74), [
-    shake(3.6),stroke(0,6,'rupture',.96),stroke(6,9,'sparkNova',.43),
+    shake(3.4),stroke(0,6,'rupture',.96),stroke(6,9,'sparkNova',.43),
     filament(4,12,.57,5,.56),residue(11,19,.44,13,.10,2.7),
   ]),
   chainStep: s => sheet(6,23,'Take up slack; the leading link bites and the trailing link draws tight after the step.',[
@@ -82,11 +88,13 @@ export const playerSheets = {
     shake(.8),curve('animation',0,[[0,.88],[4,.72],[8,-.13],[11,0]]),stroke(0,5,'wake',.52),
     clip('movement',3,7,.16,0),filament(1,9,.32,4,.56),residue(6,14,.36,10,.085,1.9,'ground'),
   ]),
-  barrage: s => sheet(16,43,'Set the brace, fan the first salvo, then repeat the opening cadence in shrinking packets under a cooling muzzle.',[
+  barrage: s => sheet(16,236,'Set the brace, fan the first salvo, then repeat the opening cadence in shrinking packets under a cooling muzzle. The brace drops with one puff as fire ends.',[
     clip('movement',0,13,0,-.19),clip('rumble',2,14,.04,.42),clip('animation',4,12,0,.66),clip('decal',10,6,.15,.62),
   ],strike(s,-.47,1,.97), [
     shake(5.3),stroke(0,4,'salvo',1),stroke(5,3,'salvo',.81),stroke(10,3,'salvo',.62),stroke(15,3,'salvo',.43),
     curve('tailTone',0,[[0,.36],[4,.12],[6,.28],[10,.11],[12,.2],[19,0]]),filament(2,24,.83,8,.7),residue(16,27,.53,16,.10,2.05,'rise'),
+    // Live pickup (1f) and contact (3f) precede the four-second channel's release lane.
+    clip('animation',228,8,-.34,0),residue(228,8,.29,5,.05,1.6,'rise'),
   ]),
   threeStrike: s => sheet(4,15,'Load from the wrist. A shallow cut opens once; sparks peel off the blade while the pose resets for the next swing.',[
     clip('movement',0,2,0,-.09),clip('animation',1,3,0,.41),clip('orbit',2,2,.37,.09),
@@ -107,14 +115,16 @@ export const playerSheets = {
   lunge: s => sheet(3,18,'Compress hard at the toes, drive a narrow wake straight out, and coast in a long filament with almost no dust.',[
     clip('animation',0,3,.03,.69),clip('movement',0,3,0,-.23),
   ],[...strike(s,-.46,.97,.48),clip('movement',0,2,.36,.36)], [
-    shake(2.15),stroke(0,3,'thrust',.9),clip('movement',0,8,.36,0),filament(0,18,.7,6,.98),residue(8,10,.13,8,.035,2.5,'wake'),
+    shake(2.15),stroke(0,3,'thrust',.9),clip('movement',0,8,.36,0),filament(0,16,.7,6,.98),residue(8,10,.13,8,.035,2.5,'wake'),
   ]),
-  shearwake: s => sheet(19,45,'Wind a tight sleeve around the blade. Contact opens a ring; the sleeve turns once more as the outer grit falls away.',[
+  shearwake: s => sheet(19,296,'Wind a tight sleeve around the blade. Contact opens a ring; the sleeve turns once more as the outer grit falls away. The blade lowers on the last breath.',[
     clip('rumble',0,17,.05,.38),curve('orbit',0,[[0,1.09],[8,.28],[12,.51],[19,.12]]),clip('animation',8,11,0,.71),
     clip('decal',14,5,.14,.77),
   ],[...strike(s,-.39,1,.91),clip('orbit',0,3,1.2,1.2)], [
     shake(5.6),curve('body',0,[[0,1],[7,.49],[13,.73],[20,.19],[27,0]]),
     curve('orbit',0,[[0,.98],[8,.67],[14,.88],[24,.04]]),filament(0,27,.84,9,.47),residue(16,29,.57,19,.19,2.15,'fall'),clip('tailTone',7,19,.23,0),
+    // The middle pulses stay native. The last eight frames close the five-second channel.
+    clip('animation',288,8,.36,0),residue(288,8,.31,5,.07,1.4,'fall'),
   ]),
   markerGrenade: s => sheet(8,24,'Follow the shell to its first surface. Four ink teeth pinch the burst point; flecks settle after the stamp lifts.',[
     clip('animation',0,5,.36,0),clip('decal',4,4,.12,.3),
@@ -161,7 +171,7 @@ export const playerSheets = {
     curve('rumble',0,[[0,.02],[5,.2],[9,.045],[18,.44]]),curve('orbit',2,[[0,.82],[5,.22],[9,.62],[16,.08]]),
     clip('animation',11,7,0,.68),
   ],strike(s,-.4,1,.86), [
-    shake(4.9),curve('body',0,[[0,1],[5,.2],[9,.56],[15,.12],[19,.33],[26,0]]),
+    shake(4.9,11.25),curve('body',0,[[0,1],[5,.2],[9,.56],[15,.12],[19,.33],[26,0]]),
     clip('orbit',15,12,.55,.045),
     filament(4,19,.67,7,.38),residue(19,27,.61,18,.14,1.4,'inward'),
   ]),

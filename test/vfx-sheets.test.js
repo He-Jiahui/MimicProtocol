@@ -13,7 +13,7 @@ test('shipped sheets differ in actual clip placement without counting pigment, s
   for(const s of all){
     const sig=s.tracks.map(t=>[t.phase,t.channel,t.offset,t.length].join(':')).sort().join(';');
     assert.ok(!occupied.has(sig),`${s.id} repeats ${occupied.get(sig)}`);occupied.set(sig,s.id);
-    assert.equal(sample(s,release(s)+12).channels.shake,undefined);
+    assert.equal(sample(s,release(s)+(s.rank===4?30:12)).channels.shake,undefined);
     assert.ok(Object.values(sample(s,s.end-1).channels).every(v=>Math.abs(v)<.01),s.id+' returns gradually to rest');
     assert.deepEqual(sample(s,s.end).channels,{});
   }
@@ -65,5 +65,14 @@ test('a hostile editor export cannot place a release in the cancellable warning 
     const s=structuredClone(scores['regent.draft']);
     s.tracks.push({channel,phase:'Anticipation',trigger:'open',offset:0,length:1,keys:[[0,.5],[1,0]],easing:'easeOut'});
     assert.throws(()=>validate(s),/warning cannot release|committed contact|emitter/);
+  }
+});
+
+// The emitter bounds, not a brightness threshold, determine when the bright edge is gone.
+test('V8: bright filaments, rims and glints end two frames before the last dust or body',()=>{
+  const last=(s,channels)=>Math.max(...s.tracks.filter(t=>channels.includes(t.channel)).map(t=>startOf(s,t)+t.length));
+  for(const s of all){
+    const light=last(s,['trail','orbit','decal','glint']), dull=last(s,['dust','body']);
+    if(Number.isFinite(light) && Number.isFinite(dull)) assert.ok(dull-light>=2,`${s.id}: light ${light}, residue ${dull}`);
   }
 });

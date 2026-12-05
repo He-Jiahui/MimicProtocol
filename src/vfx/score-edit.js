@@ -141,7 +141,19 @@ export function setBirths(score, i, frames) {
 export function inspectorFields(score, i) {
   const clip = track(score, i);
   switch (clip.channel) {
-    case 'shake': return [numeric('peak', clip.keys[0][1], .001, score.template === 'A' ? 6 : 7)];
+    case 'shake': {
+      const peak = clip.keys[0][1], cap = score.template === 'A' ? 6 : 7;
+      const [first, second] = score.tracks.filter(t => t.channel === 'shake');
+      if (!second) return [numeric('peak', peak, .001, cap)];
+      // Only the selected key moves. The continuation cannot exceed the first decay at the join.
+      const decay = Math.exp(-first.length / first.tau);
+      if (clip === second) return [numeric('peak', peak, Math.min(.001, peak), first.keys[0][1] * decay)];
+      const tail = second.keys[0][1];
+      let floor = tail / decay;
+      // Division can round down far enough that validation rejects the product.
+      if (floor * decay < tail) floor += floor * Number.EPSILON;
+      return [numeric('peak', peak, Math.min(peak, Math.max(.001, floor)), cap)];
+    }
     case 'glint': return clip.life === undefined ? [] :
       [{...numeric('life', clip.length, 1, 1, 1), lockedReason:'glintContactLife'}];
     case 'body': return clip.phase === 'Dissipation' ? [choice('shape', clip, shapes)] : [];
