@@ -150,11 +150,15 @@ try {
   socket.onclose = () => { for (const finish of pending.values()) finish(null, { message: 'Chrome disconnected' }); };
   await cmd('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
   await cmd('Emulation.setDeviceMetricsOverride', { width: 844, height: 390, deviceScaleFactor: 1, mobile: true });
+  // Use disjoint loopback origins. The bag fixture commits real raid departures;
+  // sharing its storage with the survey adds phantom history to the hub stations.
+  const bagOrigin = `http://127.0.0.1:${port}`, surveyOrigin = `http://localhost:${port}`;
+  await cmd('Page.enable');
   await cmd('Page.addScriptToEvaluateOnNewDocument', {
-    source: `if (location.origin === 'http://localhost:${port}') { localStorage.clear(); localStorage.setItem('mimicprotocol.language.v1','en'); }`,
+    source: `if (${JSON.stringify([bagOrigin, surveyOrigin])}.includes(location.origin)) localStorage.setItem('mimicprotocol.language.v1','en');`,
   });
-  const boot = async query => {
-    const url = `http://localhost:${port}/?raid&god&seed=12&${query}`;
+  const boot = async (origin, query) => {
+    const url = `${origin}/?raid&god&seed=12&${query}`;
     await cmd('Page.navigate', { url });
     for (let i = 0; i < 90; i++) {
       await sleep(1000);
@@ -170,7 +174,7 @@ try {
     await run('g.input.setTouchMode(true); g.settings.uiScale=' + z + '; g.applySettings(); await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));');
   };
   // Isolate the design fixture (including its debug top band) from the clerk/surface survey.
-  await boot('debug');
+  await boot(bagOrigin, 'debug');
   out.coarse = await run('return matchMedia("(pointer: coarse)").matches');
   const bag = out.bag = { query: '?raid&god&seed=12&debug', scales: [1,1.25,1.5], pairs: await run(`window.bagProbe=await import('/tools/measure-bag.mjs'); return bagProbe.seed(g);`), rows: [] };
   for (const [label,w,h] of VIEWPORTS.filter(([,w,h]) => w > h)) for (const scale of bag.scales) {
@@ -219,7 +223,9 @@ try {
   await setView(844,390,1);
   bag.causeCheck = await run('return await bagProbe.focusControl(g);');
   if (!options.has('--bag-only')) {
-    await boot('clerk');
+    await boot(surveyOrigin, 'clerk');
+    out.surveyDeparturesAtBoot = await run('return g.profile.history.length;');
+    if (out.surveyDeparturesAtBoot !== 1) throw Error('Surface survey inherited deployment history');
     await run('g.settings.fps=false; g.applySettings();');
     await survey(bag, setView);
   }
