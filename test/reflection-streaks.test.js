@@ -18,9 +18,12 @@ test('the apply and debug views use one bounded, depth-aware reflection gather',
   assert.match(gather, /streakRadius\(/);
   assert.match(gather, /streakWeight\(/);
   assert.match(gather, /capReflection\(tap\.rgb\)/);
-  // Interpolating the depth together with RGB would admit the colour of an occluder.
+  // Each filtered colour fetch is paired with its four original depths before interpolation.
   assert.equal(gather.match(/textureLoad\(auxB,/g)?.length, 1);
-  assert.doesNotMatch(fxShader, /textureSample\w*\(auxB,/);
+  assert.equal(gather.match(/textureGather\(3, auxB,/g)?.length, 1);
+  assert.equal(gather.match(/textureSampleLevel\(auxB,/g)?.length, 1);
+  assert.match(gather, /i < count \/ 2/);
+  assert.match(gather, /max\(max\(errors\.x, errors\.y\), max\(errors\.z, errors\.w\)\)/);
   assert.match(body(fxShader, 'capReflection'), /dot\(abs\(c\)/);
 });
 
@@ -44,21 +47,32 @@ test('only the first bloom mip uses a normalized four-sample Karis average', () 
 test('normalized streak weights preserve a flat field and reject dry receivers and depth breaks', () => {
   const wgsl = body(fxShader, 'streakWeight');
   assert.match(wgsl, /mirror \* kernel \* \(1\.0 - smoothstep\(0\.0, tolerance, abs\(tapDepth - depth\)\)\)/);
-  // JS mirror of the shader's compact depth kernel, including the empty-gather case.
-  const normalized = (k, depth, tolerance, depths) => {
-    const weights = depths.map((d, i) => {
-      const t = Math.min(1, Math.abs(d - depth) / tolerance);
-      return k * (1 - Math.abs(2 * i / (depths.length - 1) - 1) * 0.5) * (1 - t*t*(3 - 2*t));
-    });
+  const gather = body(fxShader, 'gatherReflection');
+  assert.match(gather, /sum \/ max\(weights, 0\.000001\)/);
+  assert.match(gather, /1\.0 - 0\.5 \* abs\(t\)/);
+  // One local sample and a bilinear footprint at each stratum. A rejected corner
+  // invalidates that whole colour sample, even if its interpolated depth agrees.
+  const normalized = (mirror, depth, localDepth, footprints, phase) => {
+    const weight = (kernel, error) => {
+      const t = Math.min(1, error / (0.18 + 0.045 * depth));
+      return mirror * kernel * (1 - t * t * (3 - 2 * t));
+    };
+    const weights = [weight(0.12, Math.abs(localDepth - depth)), ...footprints.map((ds, i) => {
+      const t = 2 * (i + 0.5 + phase) / footprints.length - 1;
+      return weight(1 - 0.5 * Math.abs(t), Math.max(...ds.map(d => Math.abs(d - depth))));
+    })];
     const total = weights.reduce((a, b) => a + b, 0);
-    return weights.map(w => total ? w / total : 0);
+    return weights.map(w => w / Math.max(total, 0.000001));
   };
-  for (const n of [7, 9]) {
-    const ds = Array.from({length:n}, (_,i) => i === 0 ? 4 : 8+i/50);
-    const ws = normalized(0.18, 8, 0.5, ds);
-    assert.equal(ws[0], 0);
-    assert.ok(Math.abs(ws.reduce((a,b) => a+b, 0) - 1) < 1e-12);
-    assert.ok(normalized(0, 8, 0.5, ds).every(w => w === 0));
-    assert.ok(normalized(0.18, 18, 0.5, ds).every(w => w === 0));
+  for (const fetchBudget of [7, 9]) {
+    const ds = Array.from({ length: (fetchBudget - 1) / 2 }, () => [8, 8.05, 8.01, 7.96]);
+    ds[0] = [6, 10, 6, 10]; // The mean is the receiver depth; none of the donors match.
+    for (const phase of [-0.06, 0, 0.06]) {
+      const ws = normalized(0.18, 8, 8, ds, phase);
+      assert.equal(ws[1], 0);
+      assert.ok(Math.abs(ws.reduce((a, b) => a + b, 0) - 1) < 1e-12);
+      assert.ok(normalized(0, 8, 8, ds, phase).every(w => w === 0));
+      assert.ok(normalized(0.18, 18, 8, ds, phase).every(w => w === 0));
+    }
   }
 });

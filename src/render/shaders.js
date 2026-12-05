@@ -2348,18 +2348,27 @@ fn streakWeight(mirror: f32, kernel: f32, depth: f32, tapDepth: f32) -> f32 {
 // Mirror reflections. March the mirror ray through the frame's own depth; where it meets
 // something on screen, that is what the surface shows instead of the sky. The result is the
 // change to make to the frame: the found colour minus the sky reflection the surface shader
-// already added, with the full-resolution mirror weight applied at resolve. Off screen, behind things or on rough
+// already added, weighted by the traced surface. Off screen, behind things or on rough
 // surfaces it fades to no change at all.
 @fragment fn fsSSR(in: VOut) -> @location(0) vec4f {
-  // Fetch a single receiver: interpolating its depth independently of its normal can
-  // start a ray in mid-air on silhouette boundaries. Alpha carries this depth to resolve.
+  // Use the half-pixel footprint on a continuous surface. At a silhouette keep a
+  // single receiver instead of marching from an interpolated point in mid-air.
   let pixel = vec2i(in.uv * vec2f(textureDimensions(frame)));
-  let s = textureLoad(surface, pixel, 0);
+  let centreDepth = textureLoad(frame, pixel, 0).a * FAR;
+  let distances = textureGather(3, frame, smp, in.uv) * FAR;
+  let sameSurface = all(abs(distances - centreDepth) < vec4f(0.04 + centreDepth * 0.005));
+  let point = textureLoad(surface, pixel, 0);
+  let filtered = textureSampleLevel(surface, smp, in.uv, 0.0);
+  let compatibleFootprint = sameSurface && dot(octDec(filtered.rg), octDec(point.rg)) > 0.96;
+  let s = select(point, filtered, compatibleFootprint);
   let k = s.a * s.a;
   let rough = s.b;
-  let d = textureLoad(frame, pixel, 0).a * FAR;
-  if (k < 0.012 || rough > 0.5 || d > 160.0) { return vec4f(0.0); }
-  let miss = vec4f(0.0, 0.0, 0.0, d);
+  let d = select(centreDepth, distAt(in.uv), compatibleFootprint);
+  // The sign of the private SSR depth distinguishes upward receivers from walls.
+  // Even a rough neighbour carries its depth: its zero light should survive filtering.
+  let receiver = select(-d, d, octDec(s.rg).y >= 0.70);
+  let miss = vec4f(0.0, 0.0, 0.0, receiver);
+  if (k < 0.012 || rough > 0.5 || d > 160.0) { return miss; }
   let V = -rayDir(in.uv);
   let P = G.camPos.xyz - V * d;
   let N = octDec(s.rg);
@@ -2396,16 +2405,15 @@ fn streakWeight(mirror: f32, kernel: f32, depth: f32, tapDepth: f32) -> f32 {
     t += stride;
   }
   if (hit < 0.0) { return miss; }
-  let size = vec2i(textureDimensions(frame));
-  let centre = textureLoad(frame, clamp(vec2i(huv * vec2f(size)), vec2i(0), size - 1), 0);
+  let centre = textureSampleLevel(frame, smp, huv, 0.0);
   var sum = capReflection(centre.rgb) * k;
   var weights = k;
-  let span = streakRadius(rough, k) * min(hit * 0.2, 2.5) / f32(size.y);
+  let span = 2.0 * streakRadius(rough, k) * min(hit * 0.2, 2.5) / f32(textureDimensions(frame).y);
   let phase = (ign(in.pos.xy) - 0.5) * 0.35;
-  for (var i = 0; i < 4; i++) {
+  for (var i = 0; i < 4 && receiver > 0.0; i++) {
     let t = (f32(i) - 1.5 + phase) * 0.5;
     let uv = huv + vec2f(0.0, span * t);
-    let tap = textureLoad(frame, clamp(vec2i(uv * vec2f(size)), vec2i(0), size - 1), 0);
+    let tap = textureSampleLevel(frame, smp, uv, 0.0);
     let w = streakWeight(k, 1.0 - 0.5 * abs(t), centre.a * FAR, tap.a * FAR);
     sum += capReflection(tap.rgb) * w;
     weights += w;
@@ -2418,7 +2426,7 @@ fn streakWeight(mirror: f32, kernel: f32, depth: f32, tapDepth: f32) -> f32 {
   // Confidence: away from the screen edge, not grazing back at the camera, smooth enough.
   let e = min(min(huv.x, 1.0 - huv.x), min(huv.y, 1.0 - huv.y));
   let w = smoothstep(0.0, 0.08, e) * (1.0 - smoothstep(0.55, 0.85, toward)) * (1.0 - smoothstep(0.3, 0.5, rough)) * (1.0 - smoothstep(110.0, 160.0, d));
-  return vec4f((c - sky) * w, d);
+  return vec4f(capReflection((c - sky) * k * w), receiver);
 }
 
 // Lit haze. Rain hangs in the air and every lamp lights the air round it. Along this pixel's
@@ -2453,32 +2461,55 @@ fn streakWeight(mirror: f32, kernel: f32, depth: f32, tapDepth: f32) -> f32 {
 }
 
 ${mistWgsl}
-// Interleave the two neighbouring columns down the streak. The narrow transverse
-// footprint costs no extra reads, and each signed correction travels with its own
-// depth. Eligible ray misses count as zero light; a different surface has no vote.
+// Keep RGB and depth paired at edges. The nearest sample supplies the local mirror;
+// each longer tap uses hardware interpolation only if all four contributing depths
+// agree with this receiver. One lookup plus three (ultra: four) colour/depth pairs.
 fn gatherReflection(uv: vec2f, pixel: vec2f, depth: f32) -> vec3f {
   if (F.a.y <= 0.0) { return vec3f(0.0); }
   let s = textureLoad(surface, vec2i(pixel), 0);
   let k = s.a * s.a;
-  if (k < 0.012 || s.b > 0.5 || depth > 160.0) { return vec3f(0.0); }
+  if (k == 0.0 || s.b > 0.5 || depth > 160.0) { return vec3f(0.0); }
   let size = vec2i(textureDimensions(auxB));
-  let p = uv * vec2f(size) - 0.5;
+  let nearest = textureLoad(auxB, clamp(vec2i(uv * vec2f(size)), vec2i(0), size - 1), 0);
+  let floorFacing = octDec(s.rg).y >= 0.70;
+  let receiver = select(-depth, depth, floorFacing);
+  let local = capReflection(nearest.rgb);
+  // On an upright object do not project a street streak. Keep only a coincident
+  // local hit; its mirror weight and confidence are already in the trace colour.
+  let gate = smoothstep(0.0, 0.035, k) * (1.0 - smoothstep(0.35, 0.5, s.b));
+  // Resolved MSAA pixels at a boot or kerb can contain some floor normal. Keep
+  // the streak off that mixed contour: inspect both sides of the native pixel.
+  let halfPixel = 0.5 / vec2f(textureDimensions(frame));
+  let nearDepth = textureGather(3, frame, smp, uv - halfPixel) * FAR;
+  let farDepth = textureGather(3, frame, smp, uv + halfPixel) * FAR;
+  let edge = max(abs(nearDepth - depth), abs(farDepth - depth));
+  let continuous = all(edge < vec4f(0.045 + depth * 0.012));
+  if (!floorFacing || !continuous) {
+    return local * gate * F.a.y * (1.0 - smoothstep(0.0, 0.04 + depth * 0.002, abs(nearest.a - receiver)));
+  }
   let count = select(7, 9, F.a.y > 1.0);
-  let radius = streakRadius(s.b, k);
-  let phase = (ign(pixel) - 0.5) * 0.35;
-  var sum = vec3f(0.0); var weights = 0.0;
-  for (var i = 0; i < count; i++) {
-    let t = (2.0 * f32(i) / f32(count - 1) - 1.0);
-    let right = (i % 2) == 1;
-    let x = floor(p.x) + select(0.0, 1.0, right);
-    let y = round(p.y + (t + phase / f32(count)) * radius);
-    let tap = textureLoad(auxB, clamp(vec2i(vec2f(x, y)), vec2i(0), size - 1), 0);
-    let kernel = (1.0 - 0.5 * abs(t)) * select(1.0 - fract(p.x), fract(p.x), right);
-    let w = streakWeight(k, kernel, depth, tap.a) * select(0.0, 1.0, tap.a > 0.0);
+  let radius = streakRadius(s.b, k) / f32(size.y);
+  let phase = (ign(pixel) - 0.5) * 0.12;
+  let rayY = rayDir(uv).y;
+  var weights = streakWeight(k, 0.12, depth, nearest.a);
+  var sum = local * weights;
+  for (var i = 0; i < count / 2; i++) {
+    let t = 2.0 * (f32(i) + 0.5 + phase) / f32(count / 2) - 1.0;
+    let q = uv + vec2f(0.0, t * radius);
+    let depths = textureGather(3, auxB, smp, q);
+    // On a level road, range naturally changes along the streak. Compare with
+    // the range of the same horizontal plane at the tap, bounded near the horizon.
+    let tapY = rayDir(q).y;
+    var expected = depth;
+    if (rayY * tapY > 0.00001) { expected *= clamp(rayY / tapY, 0.75, 1.25); }
+    let errors = abs(depths - expected);
+    let error = max(max(errors.x, errors.y), max(errors.z, errors.w));
+    let w = streakWeight(k, 1.0 - 0.5 * abs(t), expected, expected + error);
+    let tap = textureSampleLevel(auxB, smp, q, 0.0);
     sum += capReflection(tap.rgb) * w;
     weights += w;
   }
-  return (sum / max(weights, 0.000001)) * k * F.a.y;
+  return sum / max(weights, 0.000001) * gate * F.a.y;
 }
 
 // The frame with occlusion, reflections and haze folded in, then the prologue's mist banks over
