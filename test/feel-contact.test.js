@@ -189,3 +189,14 @@ test('VL-9/10: a slowed M1 measures time until ready; a refunded Summoner R stil
   assert.notEqual(denied(sample(yard,{ult:true}))[0].why, 'early');
   assert.deepEqual(ready(sample(yard)), []);
 });
+
+test('VL-9: measure early against a debuff that expires inside the window and a stake that outlasts it', () => {
+  const r = skillYard(); r.player.vNumbT = 1.4 * dt; r.player.cd.m1 = .1 + dt * .7;
+  assert.equal(denied(sample(r,{m1:true}))[0].why, 'early');
+  let steps = 0; while (r.player.cd.m1 > 0 && steps < 10) { sample(r); steps++; }
+  assert.equal(steps, 7);
+  const surveyor = skillYard('surveyor');
+  assert.ok(sample(surveyor,{ult:true}).some(e => e.t === 'skill' && e.slot === 'r'));
+  sample(surveyor); surveyor.player.cd.r = .1;
+  assert.notEqual(denied(sample(surveyor,{ult:true}))[0].why, 'early');
+});

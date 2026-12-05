@@ -163,7 +163,11 @@ test('VL-9: empty traces the missing budget, including reserve versus radio and 
   const pips = get('ultPips');
   pips.querySelector = selector => selector.includes('first-child') ? get('reserve') : selector.includes('last-child') ? get('radio') : null;
   const miss = (classId, slot) => { h.raid.player.classId = classId; h.handleEvents([{ t: 'skillDenied', slot, why: 'empty' }]); };
-  miss('summoner', 'm2'); miss('summoner', 'r'); miss('blade', 'm2');
+  h.raid.player.classId = 'summoner';
+  h.handleEvents(['m2', 'r'].map(slot => ({ t: 'skillDenied', slot, why: 'empty' })));
+  assert.deepEqual(records.filter(r => !r.canceled && ['reserve', 'radio'].includes(r.id)).map(r => r.id),
+    ['reserve', 'radio'], 'each missing resource keeps its own outline on the first draw');
+  miss('blade', 'm2');
   assert.deepEqual(records.filter((_, i) => i % 2).map(r => r.id), ['reserve', 'radio', 'ultText']);
   miss('surveyor', 'm2');
   const mark = get('m2').children[0].children[0];

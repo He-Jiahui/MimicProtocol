@@ -520,7 +520,7 @@ export class Hud {
       const selector = this.raid.player.classId === 'summoner' ? `.yardMeter:${slot === 'm2' ? 'first' : 'last'}-child .track` : '.pip:not(.on):not(.combo)';
       const pip = $('ultPips').querySelector(selector);
       const target = pip?.getClientRects().length ? pip : $('ultText');
-      this.runSkillEdge('resource', target, [{ outline: '2px solid #e2ae69' }, { outline: '2px solid transparent' }], 120);
+      this.runSkillEdge(target, target, [{ outline: '2px solid #e2ae69' }, { outline: '2px solid transparent' }], 120);
     }
   }
 

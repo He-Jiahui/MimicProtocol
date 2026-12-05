@@ -110,8 +110,28 @@ function m1CooldownRate(raid) {
   return (p.vNumbT > 0 ? .7 : 1) * (1 + accessories.buff(raid,'cadence_spring') / p.aspd);
 }
 
-function launchBlocked(raid) {
-  return raid.player.classId === 'summoner' && (activeWing(raid) || raid.time + 1e-9 < raid.player.ultFloorUntil);
+const earlyWindow = .120;
+// Amount the M1 counter can lose in the next 120 ms under the current timed modifiers.
+// Numb is sampled before each decrement; the spring is sampled after the raid clock advances.
+function m1EarlyBudget(raid, dt) {
+  const p = raid.player, bonus = accessories.buff(raid,'cadence_spring') / p.aspd;
+  if (!p.vNumbT && !bonus) return earlyWindow;
+  if (!(dt > 0)) return earlyWindow * m1CooldownRate(raid);
+  const slowed = Math.min(earlyWindow, Math.ceil((p.vNumbT || 0) / dt) * dt);
+  let budget = earlyWindow - .3 * slowed;
+  if (bonus) {
+    let until = 0;
+    for (const row of p.pairs) if (row.e?.id === 'cadence_spring') until = Math.max(until, row.fx?.until || 0);
+    const fast = clamp((Math.ceil((until - raid.time) / dt) - 1) * dt, 0, earlyWindow);
+    budget += bonus * (fast - .3 * Math.min(slowed, fast));
+  }
+  return budget;
+}
+
+function launchBlocked(raid, after = 0) {
+  if (raid.player.classId === 'surveyor') return raid.areas.some(a => a.kind === 'stake' && a.life - a.t > after);
+  const at = raid.time + after;
+  return raid.player.classId === 'summoner' && (activeWing(raid, at) || at + 1e-9 < raid.player.ultFloorUntil);
 }
 
 // A constant-speed turn integrates lateral acceleration a = speed * turnRate.
@@ -1845,7 +1865,7 @@ export class Raid {
         if (!(expired & skillButtons[slot]) || !skillResourcePresent(this, slot)) continue;
         if (this.locks?.[{m2:'m2', s:'dodge', r:'ult'}[slot]] || p.dash ||
             (slot === 's' ? p.webT > 0 || p.chain?.target : p.channel) ||
-            (slot === 'r' && (launchBlocked(this) || (p.classId === 'surveyor' && this.areas.some(a => a.kind === 'stake'))))) continue;
+            (slot === 'r' && launchBlocked(this))) continue;
         this.emit({ t:'skillReady', slot });
         if (slot === 'r') this.sfx('skillReady');
       }
@@ -1926,10 +1946,9 @@ export class Raid {
     return [Math.cos(p.face), Math.sin(p.face)];
   }
 
-  denySkill(slot, blocked = false) {
+  denySkill(slot, blocked = false, cdBudget = earlyWindow) {
     const cd = this.player.cd[slot], funded = skillResourcePresent(this, slot);
-    const left = slot === 'm1' ? cd / m1CooldownRate(this) : cd;
-    const early = left <= 0.120 && funded && !(slot === 'r' && launchBlocked(this));
+    const early = cd <= cdBudget + 1e-12 && funded && !(slot === 'r' && launchBlocked(this, earlyWindow));
     const why = blocked ? 'blocked' : cd > 0 ? (early ? 'early' : 'cooling') : funded ? 'blocked' : 'empty';
     this.emit({ t:'skillDenied', slot, why });
     this.sfx('skillDenied');
@@ -1991,7 +2010,7 @@ export class Raid {
       if (!cast && (fresh & skillButtons.m2)) this.denySkill('m2', !!(p.channel || p.chain));
     }
     if (input.m1 && p.cd.m1 <= 0 && !p.channel && !p.chain?.target) { castSkill(this, 'm1', input); this.emit({ t: 'skill', slot: 'm1' }); }
-    else if (input.m1 && (fresh & skillButtons.m1)) this.denySkill('m1', !!(p.channel || p.chain?.target));
+    else if (input.m1 && (fresh & skillButtons.m1)) this.denySkill('m1', !!(p.channel || p.chain?.target), m1EarlyBudget(this, dt));
   }
   setCd(slot, seconds) {
     const p = this.player;
