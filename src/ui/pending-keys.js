@@ -57,6 +57,9 @@ export const K = {
   struckList: 'Struck this raid: {names}',
   recipeStruck: 'Unavailable this raid: {name} was struck',
 
+  synthStep: 'Both pieces +1 level: {sensor} Lv {s} → {s2}, {effector} Lv {e} → {e2}. Cost ×0.8. It cannot be unbound, only removed whole.',
+  synthSummary: 'Assemble: both pieces gain 1 level, the binding costs 20% less and gains its own verb. Permanent for the raid.',
+
   // G2: the level-up and cache cards.
   choiceKeys: 'Click a card, or press 1-3 or the arrows to pick one, then Enter to take it',
   choiceTouch: 'Tap a card to take it',

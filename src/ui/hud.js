@@ -101,6 +101,11 @@ export function statusChipHtml(name, col, art, readout, named) {
   return `<span class="chip${named ? ' named' : ''}" style="--c:${col}" aria-label="${name}">${icon(art)}${readout && !named ? `<b>${readout}</b>` : ''}<span class="lbl">${name}</span></span>`;
 }
 
+function synthesisLine(card) {
+  const {s,e}=card.from;
+  return t(K.synthStep,{sensor:t(SENSORS[card.sensor].name),effector:t(EFFECTORS[card.effector].name),s,s2:s+card.step,e,e2:e+card.step});
+}
+
 function draftView(choice,p,id) {
   const k=choice.cards[id]; if (!k?.category || !choice.draft) return null;
   const site=landing(p,id); if (!site) return null;
@@ -545,7 +550,7 @@ export class Hud {
       if (k) {
         const art=icon(raidBonusArt(k.art ?? id)) || k.glyph || '';
         const strike=k.strike?.length ? `<br>${t(K.donorStruck)}${k.reserved ? `<br>${t(K.reservedEnds,{recipe:t(ADVANCED[k.reserved].name)})}` : ''}` : '';
-        return `<button type="button" class="card" data-i="${i}" style="--rar:${k.col || '#a9d3dc'}"><span class="num">${i + 1}</span><span class="g">${art}</span><span class="t">${t(k.name)}</span><span class="r">${k.category?t(k.category==='sensor'?K.sensors:K.effectors)+' · ':''}${t(k.tag || '')}${parts ? `<br>${parts}` : ''}</span><span class="d">${offer ?? t(k.desc)}${strike}${k.amount?`<br><b>${t(k.amount)}</b>`:''}</span></button>`;
+        return `<button type="button" class="card" data-i="${i}" style="--rar:${k.col || '#a9d3dc'}"><span class="num">${i + 1}</span><span class="g">${art}</span><span class="t">${t(k.name)}</span><span class="r">${k.category?t(k.category==='sensor'?K.sensors:K.effectors)+' · ':''}${t(k.tag || '')}${parts ? `<br>${parts}` : ''}</span><span class="d">${offer ?? t(k.desc)}${k.step ? `<br><b>${synthesisLine(k)}</b>` : ''}${strike}${k.amount?`<br><b>${t(k.amount)}</b>`:''}</span></button>`;
       }
       const d=ITEMS[id];return `<button class="card" data-i="${i}">${icon(id)} ${t(d.name)}<small>${t(d.desc)}</small></button>`;
     }).join('');

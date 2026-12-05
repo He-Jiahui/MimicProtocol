@@ -1,4 +1,4 @@
-import { legal, offerable, ready, assemblePractice, linked, givePiece } from './accessory-draft.js';
+import { legal, offerable, ready, assembleCard, assemblePractice, linked, givePiece } from './accessory-draft.js';
 import { PIECES as ITEMS, ADVANCED } from './accessory-data.js';
 import { Raid } from './raid.js';
 import { CLASS_IDS, ITEM_IDS } from './data.js';
@@ -101,8 +101,8 @@ export class PracticeSession {
   openChest(raid) {
     const p=raid.player, pool=ITEM_IDS.filter(id=>offerable(raid,id)), start=this.chestPage++*3;
     const cards=Object.fromEntries([0,1,2].map(i=>{const id=pool[(start+i)%pool.length];return [id,ITEMS[id]];}));
-    for(const k of p.ready) cards[k]={...ADVANCED[k],tag:'Assemble'};
-    const pairs = Object.fromEntries(Object.entries(ADVANCED).filter(([k, u]) => !ready(p, k)
+    for(const k of p.ready) cards[k]=assembleCard(p,k,'Assemble');
+    const pairs = Object.fromEntries(Object.entries(ADVANCED).filter(([k, u]) => !ready(p, k, 0)
       && [u.sensor, u.effector].every(h => legal(p, h) && !linked(p, h))));
     if (Object.keys(pairs).length) cards.pair={name:'Prepare a pair',desc:'Raise both halves to at least level 4. Leaves them unlinked.'};
     cards.reset={name:'Reset practice accessories',desc:'Clear session accessories and links.'};
@@ -136,6 +136,7 @@ export function restorePracticePairs(raid,save) {
     const u=ADVANCED[k]; return !u || !save.order.some(([s,e])=>s===u.sensor && e===u.effector && save.items[s]>=4 && save.items[e]>=4);
   })) return false;
   for(const [i,row] of save.order.entries()) for(const id of row) if(id) givePiece(raid,id,true,save.items[id],i);
-  for(const k of save.links) assemblePractice(raid,k);
+  // Saved levels already include any step earned at the chest.
+  for(const k of save.links) assemblePractice(raid,k,0);
   return true;
 }

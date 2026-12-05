@@ -80,5 +80,5 @@ test('the practice chest only offers preparation when at least one half can actu
   for (const k of six) assert.ok(r.choice.ids.includes(k));
   r.pickChoice(r.choice.ids.indexOf('cold_bus'));
   assert.ok(p.links.includes('cold_bus'));
-  assert.equal(p.items.frost_vent, 4);
+  assert.equal(p.items.frost_vent, 5);
 });
