@@ -35,6 +35,9 @@ function frame(g, press, log, f) {
   while (g.acc >= DT - 1e-9) { stepRaid(r, DT, { ...input, ...press }); g.acc -= DT; }
   const ev = r.events.splice(0); g.stop.fromEvents(ev);
   for (const e of ev) if (['dmg', 'hit', 'hitmark', 'sfx', 'muzzle', 'slash'].includes(e.t)) {
+    // This sheet measures attack voices. A refused Summoner launch now has a UI tick
+    // but still has no cast, damage or attack voice. P13 measures those slot ticks separately.
+    if (e.t === 'sfx' && (e.name === 'skillDenied' || e.name === 'skillReady')) continue;
     const claimed = e.t === 'sfx' && live.claimed.has(e);
     log.push({ f, t: e.t === 'sfx' ? 'sfx:' + e.name + (claimed ? ' (handed to score)' : '') : e.t });
   }

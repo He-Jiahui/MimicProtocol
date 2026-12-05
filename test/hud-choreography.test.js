@@ -10,12 +10,15 @@ function harness(t) {
     const classes = new Set(), children = [];
     return { id, style: {}, dataset: {}, children, hidden: id === 'radioReader',
       classList: { contains: c => classes.has(c), add: c => classes.add(c), remove: c => classes.delete(c) },
+      getClientRects() { return [this]; }, append(child) { this.insertBefore(child, null); },
       toggleAttribute() {}, setAttribute() {}, remove() { const list = this.parent?.children;
-        if (list) list.splice(list.indexOf(this), 1); },
+        if (list?.includes(this)) list.splice(list.indexOf(this), 1); },
       insertBefore(child, before) { child.parent = this; children.splice(before ? children.indexOf(before) : children.length, 0, child); },
       animate(frames, timing) {
         const record = { id, frames, timing, canceled: false }; records.push(record);
-        return { finished: new Promise(() => {}), cancel: () => { record.canceled = true; } };
+        const animation = { finished: new Promise(() => {}), cancel() { record.canceled = true; this.oncancel?.(); } };
+        record.finish = () => animation.onfinish?.();
+        return animation;
       } };
   };
   const get = id => { if (!nodes.has(id)) nodes.set(id, el(id)); return nodes.get(id); };
@@ -115,4 +118,55 @@ test('steady passive sense, attack bearing and idle help do not move with the sc
   assert.ok(first.some(([k,v]) => k === 'fillStyle' && v === '#ffffff'), 'winding threat has distinct ink');
   assert.ok(first.some(([k,v]) => k === 'scale' && v > 1), 'offscreen highlighted marker is larger');
   assert.equal(first.filter(([k]) => k === 'stroke').length, 5, 'threat outline plus four on-screen corners');
+});
+
+test('VL-9: each refused slot shows its reason for 120 ms; early looks like cooling and empty marks the resource', t => {
+  const { h, get, records } = harness(t);
+  h.skillEls = ['m1', 'm2', 's', 'r'].map(slot => ({ slot, el: get(slot) }));
+  h.raid = { player: { classId: 'seamwright' } };
+  const pip = get('firstEmptyPip');
+  get('ultPips').querySelector = () => pip;
+  const denied = (slot, why) => h.handleEvents([{ t: 'skillDenied', slot, why }]);
+  const observe = id => { const node = get(id).children.at(-1); assert.ok(node, `${id} owns a visible receipt`); return node.textContent; };
+  denied('m2', 'cooling'); const cooling = observe('m2');
+  denied('m2', 'early'); assert.equal(observe('m2'), cooling);
+  denied('s', 'blocked'); assert.notEqual(observe('s'), cooling);
+  denied('r', 'empty'); assert.equal(observe('r'), 'Empty');
+  assert.equal(records.filter(a => a.id === 'firstEmptyPip').length, 1);
+  assert.deepEqual(records[1].frames, records[0].frames);
+  assert.ok(records[0].canceled, 'the next press replaces the prior edge');
+  assert.equal(get('m2').children.length, 1);
+  assert.equal(h.toastLane.length, 0); assert.equal(h.hitMark, undefined);
+  h.touchMode = true; denied('m1', 'blocked'); assert.equal(observe('touchFire'), observe('s'));
+  assert.equal(get('m1').children.length, 0);
+  assert.equal(records.length, 6);
+  assert.ok(records.every(a => a.timing.duration === 120 && a.timing.iterations === 1 && a.timing.fill === 'none'));
+  h.cancelFeedbackMotion(); assert.ok(records.every(a => a.canceled));
+});
+
+test('VL-10: a ready receipt fills only its slot for 160 ms then removes the paint', t => {
+  const { h, get, records } = harness(t);
+  h.skillEls = ['m1', 'm2', 's', 'r'].map(slot => ({ slot, el: get(slot) }));
+  h.handleEvents([{ t: 'skillReady', slot: 'r' }]);
+  assert.equal(records.length, 1);
+  assert.deepEqual(['m1', 'm2', 's', 'r'].map(id => get(id).children.length), [0, 0, 0, 1]);
+  const [fill] = records; assert.equal(fill.timing.duration, 160); assert.equal(fill.timing.iterations, 1); assert.equal(fill.timing.fill, 'none');
+  assert.notEqual(fill.frames[0].clipPath, fill.frames[1].clipPath, 'fill grows inside the slot');
+  fill.finish(); h.handleEvents([]);
+  assert.equal(get('r').children.length, 0); assert.equal(records.length, 1);
+});
+
+test('VL-9: empty traces the missing budget, including reserve versus radio and a missing Offset mark', t => {
+  const { h, get, records } = harness(t);
+  h.skillEls = ['m2', 'r'].map(slot => ({ slot, el: get(slot) }));
+  h.raid = { player: {} };
+  const pips = get('ultPips');
+  pips.querySelector = selector => selector.includes('first-child') ? get('reserve') : selector.includes('last-child') ? get('radio') : null;
+  const miss = (classId, slot) => { h.raid.player.classId = classId; h.handleEvents([{ t: 'skillDenied', slot, why: 'empty' }]); };
+  miss('summoner', 'm2'); miss('summoner', 'r'); miss('blade', 'm2');
+  assert.deepEqual(records.filter((_, i) => i % 2).map(r => r.id), ['reserve', 'radio', 'ultText']);
+  miss('surveyor', 'm2');
+  const mark = get('m2').children[0].children[0];
+  assert.match(mark.innerHTML, /art-effect/); assert.match(mark.style.outline, /solid/);
+  assert.equal(records.length, 7, 'do not outline the unrelated Death Marks instrument');
 });

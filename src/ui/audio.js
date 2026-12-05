@@ -216,7 +216,8 @@ export class AudioSys {
     if (SAMPLED_CUES[name] && !this.samples.has(name)) return;
     const now = this.ctx.currentTime;
     // A piercing round can report several bodies on one frame. Leave air between receipts.
-    const interval = name === 'contact' ? 0.08 : 0.035;
+    // Fresh slot presses are already counted in the simulation, including two on one frame.
+    const interval = name === 'skillDenied' || name === 'skillReady' ? 0 : name === 'contact' ? 0.08 : 0.035;
     // Exact boundaries can round just below the deadline at nonzero context times.
     if (now + 1e-9 < (this.last[name] ?? -Infinity) + interval) return;
     this.last[name] = now;
@@ -232,6 +233,8 @@ export class AudioSys {
       return;
     }
     switch (name) {
+      case 'skillDenied': this.tone(185, 0.045, 'triangle', 0.032 * a, 125); break;
+      case 'skillReady': this.tone(570, 0.06, 'sine', 0.022 * a, 710); break;
       case 'contact': {
         const pitch = 0.96 + Math.random() * 0.08;
         this.tone(820 * pitch, 0.035, 'triangle', 0.055, 440 * pitch);

@@ -17,3 +17,11 @@ Three events that the cue matrix usually omits because nothing was hit. **Before
 **Expected, observed, missed, duplicated.** Ten fresh refused presses → ten receipts. One held key → one. A refund from 2 s to 0 → zero ready ticks. Cancel on a Brute → zero.
 
 **Losing control.** Use the central hit mark for the refusal. The mark then means both "you hit" and "you could not", and the [rank marks](rank-marks.md) rule is broken.
+
+## V9a practice: a refusal tick is not an attack voice
+
+At 60 Hz (Annex seed 7, raid seed 19), hold M2 on an eight-second Rifleman cooldown for 24 steps: one slot receipt. Alternate down/up ten times: ten receipts. The player, target, cooldown, combat RNG and world-grid trace match the no-press control. A fresh M1 with 120 ms left says `early`; at 121 ms it says `cooling`. Both use the same 120 ms slot treatment. Use the countdown rate: with venom numb slowing it to 70%, a remaining counter of 0.10 s still takes about 143 ms. None of these receipts saves a tap.
+
+Keep the attack and feedback counters separate. A Summoner who cannot launch now has one low tick, zero attack voices and zero casts. Count the tick in VL-9 and exclude that named voice when comparing the attack sheet with its historical control. For VL-10, compare a naturally completed 26 s Summoner cooldown with 30 versus zero Radio: one R edge versus none. Compare the slot's 160 ms paint and the independent R voice; neither is evidence someone noticed it.
+
+**Counterexample — input origin.** Press Shift during an 80 ms HitStop, release before the first simulation step, then compare available and cooling dodge. The available dodge must still cast. On a cooldown the queued press must give zero refusals; V9a's three-file candidate gives one. At the fixed-step call the queued and physical cases both carry `dodge: true`. Counting only rising simulation bits cannot tell them apart. Keep the actual frame adapter in the regression test; supplying a synthetic “buffered” flag in the test alone would give false evidence. See `test/feel-contact.test.js`, `test/hud-choreography.test.js` and `test/scan-audio.test.js`. Software evidence only; this failed integration has no waiver.

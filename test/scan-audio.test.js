@@ -150,3 +150,16 @@ test('a muted dive warning identifies the same camera side that the stereo voice
     }
   }
 });
+
+test('VL-9/10: concurrent refused presses each start a low tick; the R ready tick is softer and higher', async t => {
+  const { audio, started, finish } = await audioFixture(t); await finish(); started.length = 0;
+  const tones = []; const tone = audio.tone.bind(audio);
+  t.mock.method(audio, 'tone', (...args) => { tones.push(args); tone(...args); });
+  audio.play('skillDenied'); audio.play('skillDenied'); audio.play('skillReady');
+  assert.equal(tones.length, 3); assert.equal(started.length, 3);
+  const [low, repeat, ready] = tones; assert.deepEqual(low, repeat);
+  assert.ok(low[0] <= 250 && ready[0] > low[0]);
+  assert.ok(low[1] <= .12 && ready[1] <= .16 && ready[3] < low[3] && low[3] < .05);
+  audio.setVolume(0);
+  assert.ok(started.every(node => node.output.output === audio.master && node.output.output.gain.value === 0));
+});

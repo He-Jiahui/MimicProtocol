@@ -23,7 +23,7 @@ import { footprint, weight, occupancy, mark, fitsAt, findSpot, denseLayout, plan
 import { tickBlade, tickFray } from './blade.js';
 import { tickDouble, updateTrapFields } from './field-skills.js';
 import { moveMagneticPickup, PICKUP_REACH } from './pickup-motion.js';
-import { fieldIncome, tickFlight, gainReserve, sentryFacing } from './switchyard.js';
+import { fieldIncome, tickFlight, gainReserve, sentryFacing, activeWing } from './switchyard.js';
 import { clearRoute, lobHeight } from './skill-movement.js';
 import { meetMonster } from './bestiary.js';
 import { floorDamage } from './enemy-rules.js';
@@ -89,6 +89,30 @@ const VENOM_DRAIN = 1.5; // health a second per stack of the Matron's venom on t
 // Legacy ground-only inputs settle onto the floor below a terrace. Device aim is a straight ray.
 const HOLD_DIVE = 1.5, STEP_FIRE = 0.25, SNAP_LANE = 0.9;
 const NO_INPUT = { mx: 0, mz: 0, aimX: 0, aimZ: 0, m1: false, m2: false, dodge: false, ult: false, scan: false, interact: false, quick1: false };
+
+// The spendable resource, independent of the cooldown and of a valid aim or site.
+export function skillResourcePresent(raid, slot) {
+  const p = raid.player;
+  if (slot === 'm2') switch (p.classId) {
+    case 'blade': return p.momentum >= raid.skillBuild.slots.m2.params.cost;
+    case 'seamwright': return p.charges > 0;
+    case 'surveyor': return !!p.readerMarks?.some(e => !e.dead && e.st.offsetMark);
+    case 'summoner': return p.reserve + 1e-9 >= raid.skillBuild.slots.m2.params.cost;
+  }
+  return slot !== 'r' || p.classId !== 'summoner' || p.radio + 1e-9 >= raid.skillBuild.slots.r.params.launch;
+}
+
+const skillButtons = { m1: 1, m2: 2, s: 4, r: 8 };
+const buttonMask = input => (input.m1 ? 1 : 0) | (input.m2 ? 2 : 0) | (input.dodge ? 4 : 0) | (input.ult ? 8 : 0);
+
+function m1CooldownRate(raid) {
+  const p = raid.player;
+  return (p.vNumbT > 0 ? .7 : 1) * (1 + accessories.buff(raid,'cadence_spring') / p.aspd);
+}
+
+function launchBlocked(raid) {
+  return raid.player.classId === 'summoner' && (activeWing(raid) || raid.time + 1e-9 < raid.player.ultFloorUntil);
+}
 
 // A constant-speed turn integrates lateral acceleration a = speed * turnRate.
 // Rotate only as far as the target bearing and remaining flight time allow.
@@ -1732,8 +1756,12 @@ export class Raid {
   updatePlayer(dt, input) {
     const p = this.player, w = this.world;
     if (p.trafficT > 0) p.trafficT = Math.max(0, p.trafficT - dt);
-    const cadence=accessories.buff(this,'cadence_spring');
-    for (const k in p.cd) if (p.cd[k] > 0) p.cd[k] = Math.max(0, p.cd[k] - dt * (k === 'm1' ? (p.vNumbT > 0 ? .7 : 1) * (1 + cadence / p.aspd) : 1));
+    let expired = 0;
+    for (const k in p.cd) if (p.cd[k] > 0) {
+      p.cd[k] = Math.max(0, p.cd[k] - dt * (k === 'm1' ? m1CooldownRate(this) : 1));
+      // Only this countdown can own a natural expiry. A direct refund to zero never crosses it.
+      if (!p.cd[k] && k !== 'm1' && p.cdMax[k] >= 3) expired |= skillButtons[k];
+    }
     p.iframes = Math.max(0, p.iframes - dt); p.hurtT = Math.max(0, p.hurtT - dt); p.dodgeT = Math.max(0, p.dodgeT - dt);
     p.swingT = Math.max(0, p.swingT - dt); p.slowT = Math.max(0, p.slowT - dt); p.comboT = Math.max(0, p.comboT - dt);
     if (p.comboT <= 0) p.combo = 0;
@@ -1812,6 +1840,16 @@ export class Raid {
       }
     }
     this.zmax = Math.max(this.zmax, z);
+    if (expired && !p.dead && !p.hidden && !p.air && !this.driving && !this.cutscene) {
+      for (const slot of ['m2', 's', 'r']) {
+        if (!(expired & skillButtons[slot]) || !skillResourcePresent(this, slot)) continue;
+        if (this.locks?.[{m2:'m2', s:'dodge', r:'ult'}[slot]] || p.dash ||
+            (slot === 's' ? p.webT > 0 || p.chain?.target : p.channel) ||
+            (slot === 'r' && (launchBlocked(this) || (p.classId === 'surveyor' && this.areas.some(a => a.kind === 'stake'))))) continue;
+        this.emit({ t:'skillReady', slot });
+        if (slot === 'r') this.sfx('skillReady');
+      }
+    }
   }
 
   movePlayer(dt, input, speed) {
@@ -1888,9 +1926,26 @@ export class Raid {
     return [Math.cos(p.face), Math.sin(p.face)];
   }
 
+  denySkill(slot, blocked = false) {
+    const cd = this.player.cd[slot], funded = skillResourcePresent(this, slot);
+    const left = slot === 'm1' ? cd / m1CooldownRate(this) : cd;
+    const early = left <= 0.120 && funded && !(slot === 'r' && launchBlocked(this));
+    const why = blocked ? 'blocked' : cd > 0 ? (early ? 'early' : 'cooling') : funded ? 'blocked' : 'empty';
+    this.emit({ t:'skillDenied', slot, why });
+    this.sfx('skillDenied');
+  }
+
   useSkills(dt, input) {
     const p = this.player;
-    if (p.dead || this.driving || p.air) return;
+    // Observe sampled edges separately from gameplay's M2/ultimate latches. A denial never
+    // consumes, delays or repeats a cast, even when a key stays down across recovery.
+    const down = buttonMask(input), fresh = down & ~this.skillButtonsDown;
+    this.skillButtonsDown = down;
+    const unavailable = p.dead || this.driving || p.air;
+    if (fresh && (unavailable || p.hidden)) {
+      for (const [slot, bit] of Object.entries(skillButtons)) if (fresh & bit) this.denySkill(slot, true);
+    }
+    if (unavailable) return;
     const launchPress = input.ult && !this.ultDown;
     this.ultDown = !!input.ult;
     const press = !!input.m2 && !this.m2Down;
@@ -1908,14 +1963,35 @@ export class Raid {
       p.breakChain = false; castSkill(this, 's', input);
       if (this.world.prologueData && p.dash && this.skillBuild.slots.s.behavior === 'tacticalRoll') p.dash.trunkView = rollCollision(this, p.dash);
       this.emit({ t: 'skill', slot: 's' });
+    } else if (input.dodge && (fresh & skillButtons.s) && !p.breakChain) this.denySkill('s', p.webT > 0 || p.dash || p.chain?.target);
+    if (p.dash) {
+      if (fresh) for (const [slot, key] of [['r','ult'], ['m2','m2'], ['m1','m1']]) {
+        if (input[key] && (fresh & skillButtons[slot])) this.denySkill(slot, true);
+      }
+      return;
     }
-    if (p.dash) return;
-    if (input.ult && (p.classId !== 'summoner' || launchPress) && p.cd.r <= 0 && !p.channel) { this.powerMul = 1; if (castSkill(this, 'r', input) !== false) this.emit({ t: 'skill', slot: 'r' }); }
-    if (input.m2 && !p.channel && (press || (p.classId !== 'blade' && p.classId !== 'summoner'))) {
-      if (p.cd.m2 <= 0) { if (this.castM2(input)) this.emit({ t: 'skill', slot: 'm2' }); }
-      else if (press && p.classId === 'rifleman' && p.cells > 0 && this.castM2(input, true)) this.emit({ t: 'skill', slot: 'm2', cell: true });
+    if (input.ult && (p.classId !== 'summoner' || launchPress)) {
+      let cast = false;
+      if (p.cd.r <= 0 && !p.channel) {
+        this.powerMul = 1; cast = castSkill(this, 'r', input) !== false;
+        if (cast) this.emit({ t:'skill', slot:'r' });
+      }
+      if (!cast && (fresh & skillButtons.r)) this.denySkill('r', !!p.channel);
+    }
+    if (input.m2) {
+      let cast = false;
+      if (!p.channel && (press || (p.classId !== 'blade' && p.classId !== 'summoner'))) {
+        if (p.cd.m2 <= 0) {
+          cast = this.castM2(input);
+          if (cast) this.emit({ t:'skill', slot:'m2' });
+        } else if (press && p.classId === 'rifleman' && p.cells > 0 && this.castM2(input, true)) {
+          cast = true; this.emit({ t:'skill', slot:'m2', cell:true });
+        }
+      }
+      if (!cast && (fresh & skillButtons.m2)) this.denySkill('m2', !!(p.channel || p.chain));
     }
     if (input.m1 && p.cd.m1 <= 0 && !p.channel && !p.chain?.target) { castSkill(this, 'm1', input); this.emit({ t: 'skill', slot: 'm1' }); }
+    else if (input.m1 && (fresh & skillButtons.m1)) this.denySkill('m1', !!(p.channel || p.chain?.target));
   }
   setCd(slot, seconds) {
     const p = this.player;

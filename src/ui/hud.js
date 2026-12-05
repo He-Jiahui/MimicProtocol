@@ -13,6 +13,7 @@ import { overhead } from '../sim/lurkers.js';
 import { activeWing, signalLinks } from '../sim/switchyard.js';
 import { nextMedkit, medSpec, medSeconds } from '../sim/meds.js';
 import { itemColour } from '../sim/items.js';
+import { skillResourcePresent } from '../sim/raid.js';
 import { CLASS_TREES, CLASS_RESOURCE } from '../sim/skill-data.js';
 import { drawGroundLoot, focusedGroundPickup } from './ground-loot.js';
 import { scanPaintProgress } from './scan-display.js';
@@ -471,7 +472,60 @@ export class Hud {
   }
   show(id, on) { this.set(id, 'class', (this.baseClass?.[id] || '') + (on ? '' : ' hidden')); }
 
+  // The receipt owns only paint. Replacing it, finishing it or leaving a raid releases it.
+  runSkillEdge(key, target, frames, duration, overlay = null) {
+    const edges = this.skillEdges ||= new Map();
+    edges.get(key)?.();
+    const paint = overlay || target;
+    if (!paint?.animate) return;
+    if (overlay) target.append(overlay);
+    const animation = paint.animate(frames, { duration, iterations: 1, fill: 'none', easing: 'ease-out' });
+    const clear = () => {
+      overlay?.remove();
+      if (edges.get(key) === cancel) edges.delete(key);
+    };
+    const cancel = () => { animation.cancel(); clear(); };
+    edges.set(key, cancel);
+    animation.onfinish = animation.oncancel = clear;
+  }
+
+  paintSkillEdge({ slot, why }) {
+    const el = slot === 'm1' && this.touchMode ? $('touchFire') : this.skillEls.find(s => s.slot === slot)?.el;
+    if (!el) return;
+    const paint = document.createElement('span');
+    paint.setAttribute('aria-hidden', 'true');
+    paint.style.cssText = 'position:absolute;inset:0;z-index:1;pointer-events:none;display:grid;place-items:center;border-radius:inherit';
+    if (!why) {
+      paint.style.background = 'color-mix(in srgb, var(--kit) 28%, transparent)';
+      const frames = this.reducedMotion?.matches ? [{ opacity: 1 }, { opacity: 1 }] :
+        [{ clipPath: 'inset(100% 0 0)', opacity: 1 }, { clipPath: 'inset(0)', opacity: 1, offset: .75 }, { clipPath: 'inset(0)', opacity: 0 }];
+      this.runSkillEdge(slot, el, frames, 160, paint);
+      return;
+    }
+    // Early and cooling give the same instruction. The barred circle signals a blocked action.
+    paint.textContent = why === 'blocked' ? '⊘' : why === 'empty' ? t('Empty') : t('Wait');
+    paint.style.cssText += ';background:#10191edb;color:#ffe4b3;box-shadow:inset 0 0 0 2px #e2ae69;font:600 12px var(--sans)';
+    const edge = [{ opacity: 1 }, { opacity: 1, offset: .8 }, { opacity: 0 }];
+    this.runSkillEdge(slot, el, edge, 120, paint);
+    if (why === 'empty') {
+      if (this.raid.player.classId === 'surveyor' && slot === 'm2') {
+        // M2 consumes marks on targets, not the Death Marks counted in the instrument.
+        const pip = document.createElement('i');
+        pip.innerHTML = icon('offset_mark'); pip.style.outline = '1px solid currentColor';
+        paint.style.alignContent = 'center'; paint.append(pip);
+        return;
+      }
+      // The Switchyard has two price tracks; segmented instruments have individual pips.
+      // Narrow layouts hide their pips and a Blade uses a number, so outline the readout there.
+      const selector = this.raid.player.classId === 'summoner' ? `.yardMeter:${slot === 'm2' ? 'first' : 'last'}-child .track` : '.pip:not(.on):not(.combo)';
+      const pip = $('ultPips').querySelector(selector);
+      const target = pip?.getClientRects().length ? pip : $('ultText');
+      this.runSkillEdge('resource', target, [{ outline: '2px solid #e2ae69' }, { outline: '2px solid transparent' }], 120);
+    }
+  }
+
   cancelFeedbackMotion(keepBanner = false) {
+    for (const cancel of this.skillEdges?.values() || []) cancel();
     for (const { el } of this.toastLane) cancelUiMotion(el);
     for (const { el } of this.skillEls) cancelUiMotion(el);
     cancelUiMotion($('ultOrb'));
@@ -756,6 +810,7 @@ if (this.mapOpen) this.cancelMapNavigation();
         // Keyed and spoken lines queue ahead of chatter; speakers and kinds in src/ui/speakers.js.
         case 'relay': queueLine(this, e, (n) => this.radioValid(n)); break;
         case 'scan': this.toast('var(--sense)', () => `${icon('scan')} ${t('Scan: {count} link{plural} opened', { count: e.links, plural: e.links === 1 ? '' : 's' })}${e.humans ? t(', {count} human', { count: e.humans }) : ''}${e.hosts ? t(', {count} Host', { count: e.hosts }) : ''}${e.promoted ? t(' · New elites: {count}', { count: e.promoted }) : ''}${e.keysLocated ? t(' · Key containers located: {count}', { count: e.keysLocated }) : ''}${e.traces ? t(', {count} uniform tracing', { count: e.traces }) : ''}`); break;
+        case 'skillDenied': case 'skillReady': this.paintSkillEdge(e); break;
         case 'skill': {
           // Primary fire already has playfield feedback; never flash its slot on every round.
           const slot = e.slot !== 'm1' && this.skillEls.find(k => k.slot === e.slot);
@@ -1263,7 +1318,7 @@ if (this.mapOpen) this.cancelMapNavigation();
       }
       const deg = Math.round(frac * 360);
       if (deg !== s.deg) { s.deg = deg; s.cdm.style.background = deg ? `conic-gradient(rgba(0,0,0,0.78) ${deg}deg, transparent 0)` : 'none'; }
-      const empty = (s.slot === 'm2' && ((p.classId === 'seamwright' && !p.charges) || (p.classId === 'blade' && p.momentum < raid.skillBuild.slots.m2.params.cost) || (p.classId === 'summoner' && p.reserve < raid.skillBuild.slots.m2.params.cost) || (p.classId === 'surveyor' && !p.readerMarks?.some((e) => !e.dead && e.st.offsetMark)))) || (s.slot === 'r' && ((p.classId === 'summoner' && p.radio < raid.skillBuild.slots.r.params.launch) || (p.classId === 'surveyor' && raid.areas.some((a) => a.kind === 'stake'))));
+      const empty = !skillResourcePresent(raid, s.slot) || (s.slot === 'r' && p.classId === 'surveyor' && raid.areas.some(a => a.kind === 'stake'));
       s.el.classList.toggle('emptyTool', empty);
       const ready = frac === 0 && !empty;
       // A Rifleman's M2 still fires while it cools when a cell is loaded.
