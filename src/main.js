@@ -462,6 +462,7 @@ const game = {
     if (!isPlayState(this.state) || on === this.paused) return;
     // A paused screen dismisses the Margin Clerk's counter; it cannot commit a trade.
     if (on && this.raid) closeStall(this.raid, 'paused');
+    if (on && this.hud.mapOpen) this.hud.cancelMapNavigation();
     this.paused = on;
     this.settingsOnly = false;
     this.abandonAsk?.reset();

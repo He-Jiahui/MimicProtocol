@@ -5,11 +5,6 @@ export function gateState({ coarse, portrait, state, platform }) {
     retry: visible && platform === 'android', iphoneHint: visible && platform === 'iphone' };
 }
 
-// Begin and Continue share the title's `begin` action. Entering the hub is navigation.
-export function isFirstPlayAction(state, action) {
-  return (state === 'title' && (action === 'begin' || action === 'deploy')) || (state === 'hub' && action === 'deploy');
-}
-
 export function orientationController({ read, doc, orientation, setPaused }) {
   let tried = false;
   function canFullscreen() {
@@ -20,6 +15,7 @@ export function orientationController({ read, doc, orientation, setPaused }) {
   }
   async function enterFullscreen() {
     if (!canFullscreen()) return;
+    tried = true;
     try {
       if (!doc.fullscreenElement) await doc.documentElement.requestFullscreen();
       await orientation?.lock?.('landscape');
@@ -32,12 +28,17 @@ export function orientationController({ read, doc, orientation, setPaused }) {
       return gate;
     },
     canFullscreen, enterFullscreen,
-    firstPlay() {
-      if (tried || !canFullscreen()) return;
-      tried = true;
+    onTap(e) {
+      if (tried || !e.isTrusted || !e.detail) return;
+      const touch = e.pointerType ? e.pointerType === 'touch' : e.sourceCapabilities?.firesTouchEvents;
+      if (!touch || doc.defaultView?.navigator.userActivation?.isActive === false) return;
+      const { state } = read();
+      if (state === 'boot' || state === 'fatal' || e.target.closest?.('#orientationRetry, #fullscreenOption')) return;
+      // Request on the tap stack, before title navigation or a modal can consume activation.
       return enterFullscreen();
     },
     async exitFullscreen() {
+      tried = true;
       if (doc.fullscreenElement) try { await doc.exitFullscreen(); } catch { /* Reflect the actual browser state. */ }
     },
   };
@@ -58,7 +59,7 @@ export function installOrientation(game) {
     hint.hidden = !gate.iphoneHint;
     if (gate.iphoneHint) plate.setAttribute('aria-describedby', hint.id);
     else plate.removeAttribute('aria-describedby');
-    retry.hidden = !gate.retry;
+    retry.hidden = !gate.retry || !controller.canFullscreen();
     toggle.parentElement.hidden = !controller.canFullscreen();
     toggle.checked = !!doc.fullscreenElement;
     if (gate.visible && !plate.open) {
@@ -75,11 +76,7 @@ export function installOrientation(game) {
   for (const name of ['pointerdown', 'pointerup', 'keydown', 'keyup']) window.addEventListener(name, e => {
     if (plate.open) e.stopImmediatePropagation();
   }, true);
-  el('screen').addEventListener('click', e => {
-    if (!e.isTrusted || e.detail === 0 || e.pointerType === 'mouse') return;
-    const action = e.target.closest('[data-act]')?.dataset.act;
-    if (isFirstPlayAction(game.state, action)) controller.firstPlay();
-  }, true);
+  doc.addEventListener('click', controller.onTap, true);
   window.addEventListener('resize', sync);
   screen.orientation?.addEventListener('change', sync);
   portrait.addEventListener('change', sync);

@@ -7,6 +7,7 @@ import { Raid } from '../src/sim/raid.js';
 import { routeTargets, selectOrderRoute, setRoute, dropPin, placePin, cycleRoute, updateRoute } from '../src/sim/route.js';
 import { updateComms, COMM_COLOR } from '../src/sim/comms.js';
 import { filterHTML } from '../src/ui/map-filters.js';
+import { MapView } from '../src/ui/map-view.js';
 import { Hud } from '../src/ui/hud.js';
 import { jumpStorey, storeyInfo } from '../src/sim/stacks.js';
 import { carInteract, exitCell, PARKED, useCar } from '../src/sim/cars.js';
@@ -380,4 +381,53 @@ test('clearing the walking guide keeps the marked lesson visible without reveali
   assert.deepEqual(map.fullSites.filter(s => s.kind === 'event').map(s => s.id), [m.lesson.id]);
   map.hiddenMarkers.add('objective'); map.drawFull(recorder(), 640, r);
   assert.ok(!map.fullSites.some(s => s.kind === 'event'));
+});
+
+test('touch pinch keeps the district under the moving midpoint; lifting to pan cannot plant a pin', context => {
+  const raid = new Raid({ world: ward, seed: 2 }), map = new Minimap(ward), ctx = recorder();
+  const elems = {}, listeners = {}, doc = globalThis.document;
+  globalThis.document = { ...doc, getElementById: id => elems[id] ??= { setAttribute() {} } };
+  context.after(() => { globalThis.document = doc; });
+  const captures = new Set();
+  ctx.canvas = { width: 640, height: 640, clientWidth: 200, clientHeight: 200, classList: { toggle() {} },
+    getBoundingClientRect: () => ({ left: 25, top: 30, width: 200, height: 200 }),
+    setPointerCapture: id => captures.add(id), hasPointerCapture: id => captures.has(id), releasePointerCapture: id => captures.delete(id),
+    addEventListener(name, fn) { (listeners[name] ??= []).push(fn); } };
+  const hud = Object.assign(Object.create(Hud.prototype), { raid, minimap: map, big: ctx, mapOpen: true,
+    touchMode: true, cache: {}, renderRoutes() {} });
+  hud.bindMapNavigation();
+  const event = (id, x, y) => ({ pointerId: id, pointerType: 'touch', button: 0, buttons: 1,
+    isPrimary: id === 1, clientX: 25 + x, clientY: 30 + y });
+  const send = (name, ...args) => listeners[name].forEach(fn => fn({ type: name, ...event(...args) }));
+  const at = (x, y) => map.view.worldAt(x, y, 200);
+  const anchor = at(90, 100);
+  send('pointerdown', 1, 70, 100); send('pointerdown', 2, 110, 100);
+  send('pointermove', 1, 60, 110); send('pointermove', 2, 140, 110);
+  assert.equal(map.view.zoom, 2); assert.deepEqual(at(100, 110), anchor);
+  send('pointerup', 1, 60, 110); hud.mapPick(event(1, 60, 110));
+  send('pointermove', 2, 150, 105); assert.deepEqual(at(110, 105), anchor);
+  send('pointerup', 2, 150, 105); hud.mapPick(event(2, 150, 105));
+  assert.equal(raid.pins.length, 0);
+  send('pointerdown', 1, 120, 90); send('pointercancel', 1, 120, 90);
+  hud.mapPick(event(1, 120, 90)); assert.equal(raid.pins.length, 0);
+  // Pause can take ownership without closing Map. The old contacts may still send events.
+  send('pointerdown', 1, 60, 100); send('pointerdown', 2, 140, 100);
+  const paused = [map.view.zoom, map.view.x, map.view.z];
+  hud.cancelMapNavigation(); assert.equal(captures.size, 0);
+  send('pointermove', 2, 170, 100); send('pointerup', 1, 60, 100); send('pointerup', 2, 170, 100);
+  assert.deepEqual([map.view.zoom, map.view.x, map.view.z], paused);
+  hud.mapPick(event(1, 60, 100)); assert.equal(raid.pins.length, 0);
+  send('pointerdown', 1, 120, 90); send('lostpointercapture', 1, 120, 90);
+  hud.mapPick(event(1, 120, 90)); assert.equal(raid.pins.length, 0);
+  send('pointerdown', 1, 120, 90); send('pointerup', 1, 121, 90); hud.mapPick(event(1, 121, 90));
+  assert.equal(raid.pins.length, 1);
+});
+
+test('placing a pinch anchor at the district edge clamps zoom and never reveals outside ground', () => {
+  const map = new MapView(500), corner = { x: 500, z: 0 };
+  map.placeAt(50, corner, .25, .5);
+  assert.equal(map.zoom, 16); assert.deepEqual(map.worldAt(1, 0, 1), corner);
+  map.placeAt(0, corner, .25, .5);
+  assert.equal(map.zoom, 1); assert.deepEqual(map.worldAt(0, 0, 1), { x: 0, z: 0 });
+  assert.deepEqual(map.worldAt(1, 1, 1), { x: 500, z: 500 });
 });
