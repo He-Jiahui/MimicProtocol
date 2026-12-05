@@ -15,7 +15,8 @@ test('the apply and debug views use one bounded, depth-aware reflection gather',
   assert.match(gather, /F\.a\.y <= 0\.0/);
   assert.match(gather, /select\(7, 9, F\.a\.y > 1\.0\)/);
   assert.match(gather, /ign\(/);
-  assert.match(gather, /streakRadius\(/);
+  assert.match(gather, /streakRadius\(s\.b, k\) \* smoothstep\(0\.035, 0\.10, k\)/,
+    'weak mirror receivers have a zero-length footprint; only wet mirrors stretch');
   assert.match(gather, /streakWeight\(/);
   assert.match(gather, /capReflection\(tap\.rgb\)/);
   // Each filtered colour fetch is paired with its four original depths before interpolation.

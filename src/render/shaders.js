@@ -2488,7 +2488,9 @@ fn gatherReflection(uv: vec2f, pixel: vec2f, depth: f32) -> vec3f {
     return local * gate * F.a.y * (1.0 - smoothstep(0.0, 0.04 + depth * 0.002, abs(nearest.a - receiver)));
   }
   let count = select(7, 9, F.a.y > 1.0);
-  let radius = streakRadius(s.b, k) / f32(size.y);
+  // Damp cloth and other weak mirrors retain a local reflection. Open the long
+  // footprint continuously only once the receiver carries enough reflected light.
+  let radius = streakRadius(s.b, k) * smoothstep(0.035, 0.10, k) / f32(size.y);
   let phase = (ign(pixel) - 0.5) * 0.12;
   let rayY = rayDir(uv).y;
   var weights = streakWeight(k, 0.12, depth, nearest.a);
