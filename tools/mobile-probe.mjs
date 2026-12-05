@@ -1,6 +1,8 @@
 // X-MOBILE-CONTROLS-1 probe. Opens a disposable local game in headless Chrome at phone and
 // tablet viewports with touch emulation, and prints JSON about each player-facing surface.
 // Usage: node tools/mobile-probe.mjs [checkout root] [server port] > receipt.json
+// Add --bag-only to run just the filled-rig matrix (six landscapes × three scales).
+// --require-card and --require-button fail if the corresponding future UI is absent.
 // Requires local npm dependencies, Node with WebSocket, and Chrome (override with CHROME).
 // It starts tools/serve.mjs and a throwaway Chrome profile, and stops both. It writes no file in
 // the checkout; the game profile it changes lives in the throwaway Chrome profile.
@@ -13,9 +15,12 @@ import { readFile } from 'node:fs/promises';
 import { once } from 'node:events';
 import { createInterface } from 'node:readline';
 
-const root = resolve(process.argv[2] || fileURLToPath(new URL('..', import.meta.url)));
+const options = new Set(process.argv.slice(2).filter(arg => arg.startsWith('--')));
+for (const opt of options) if (!['--bag-only', '--require-card', '--require-button'].includes(opt)) throw Error('Unknown option: ' + opt);
+const [rootArg, portArg] = process.argv.slice(2).filter(arg => !arg.startsWith('--'));
+const root = resolve(rootArg || fileURLToPath(new URL('..', import.meta.url)));
 const revision = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
-const port = Number(process.argv[3] || 5197);
+const port = Number(portArg || 5197);
 if (!Number.isInteger(port) || port < 1 || port > 65535) throw Error('Invalid server port');
 const chrome = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -146,19 +151,85 @@ try {
   await cmd('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
   await cmd('Emulation.setDeviceMetricsOverride', { width: 844, height: 390, deviceScaleFactor: 1, mobile: true });
   await cmd('Page.addScriptToEvaluateOnNewDocument', {
-    source: `if (location.origin === 'http://localhost:${port}') localStorage.setItem('mimicprotocol.language.v1','en');`,
+    source: `if (location.origin === 'http://localhost:${port}') { localStorage.clear(); localStorage.setItem('mimicprotocol.language.v1','en'); }`,
   });
-  await cmd('Page.navigate', { url: 'http://localhost:' + port + '/?raid&god&seed=12&clerk' });
-  for (let i = 0; i < 90; i++) { await sleep(1000); try { if (await run('return !!(window.__game && __game.raid && __game.state === "raid")')) break; } catch {} }
-  await sleep(3000);
-  if (await run('return document.documentElement.lang') !== 'en') throw Error('Expected the English inventory');
-  await run(HELPERS + 'g.frame=()=>{}; g.settings.fps=false; g.applySettings(); return true;');
-  out.coarse = await run('return matchMedia("(pointer: coarse)").matches');
-
-  const setView = async (w, h, z) => {
-    await cmd('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: true });
-    await run('g.input.setTouchMode(true); g.settings.uiScale=' + z + '; g.applySettings(); await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))); return true;');
+  const boot = async query => {
+    const url = `http://localhost:${port}/?raid&god&seed=12&${query}`;
+    await cmd('Page.navigate', { url });
+    for (let i = 0; i < 90; i++) {
+      await sleep(1000);
+      try { if (await run(`return location.href === ${JSON.stringify(url)} && window.__game?.state === 'raid'`)) break; } catch {}
+    }
+    await sleep(3000);
+    await run(HELPERS + `if (location.href !== ${JSON.stringify(url)} || g?.state !== 'raid' || document.documentElement.lang !== 'en') throw Error('Expected an English raid');
+      g.frame=()=>{};`);
   };
+  const viewport = (w,h) => cmd('Emulation.setDeviceMetricsOverride', { width:w, height:h, deviceScaleFactor:1, mobile:true });
+  const setView = async (w, h, z) => {
+    await viewport(w,h);
+    await run('g.input.setTouchMode(true); g.settings.uiScale=' + z + '; g.applySettings(); await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));');
+  };
+  // Isolate the design fixture (including its debug top band) from the clerk/surface survey.
+  await boot('debug');
+  out.coarse = await run('return matchMedia("(pointer: coarse)").matches');
+  const bag = out.bag = { query: '?raid&god&seed=12&debug', scales: [1,1.25,1.5], pairs: await run(`window.bagProbe=await import('/tools/measure-bag.mjs'); return bagProbe.seed(g);`), rows: [] };
+  for (const [label,w,h] of VIEWPORTS.filter(([,w,h]) => w > h)) for (const scale of bag.scales) {
+    const row = {label,w,h,scale};
+    bag.rows.push(row);
+    await setView(w,h,scale);
+    row.field = await run(`g.orientation?.sync(); g.hud.update(g.raid,g.scene,0,g.input);
+      await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))); return bagProbe.field();`);
+    row.open = await run('return await bagProbe.openBag(g);');
+    row.audit = await run('return audit("#invModal .modalBox");');
+    row.selected = await run('return await bagProbe.selectForBaseline();');
+    row.ledger = await run('return await bagProbe.ledger(g);');
+    await run('g.toggleBag();');
+  }
+  // Native touch changes Chrome's focus/hover state. Measure it only after every
+  // historical DOM-activation row, so one input method cannot contaminate the other.
+  const tap = async point => {
+    await cmd('Input.dispatchTouchEvent', { type:'touchStart', touchPoints:[point] });
+    await cmd('Input.dispatchTouchEvent', { type:'touchEnd', touchPoints:[] });
+  };
+  for (const row of bag.rows) {
+    const {label,w,h,scale} = row;
+    await setView(w,h,scale);
+    const {button} = row.field;
+    if (button.state === 'visible' && button.hit) {
+      const [x,y,width,height] = button.box;
+      await tap({ x:x+width/2, y:y+height/2 });
+      button.opensBag = await run('await new Promise(requestAnimationFrame); return g.hud.invOpen;');
+    }
+    if (!button.opensBag) await run('await bagProbe.openBag(g);');
+    await tap(await run('return await bagProbe.tapPoint();'));
+    row.card = await run('return await bagProbe.inspect();');
+    await run('g.toggleBag(); if(g.hud.invOpen) throw Error("Bag did not close");');
+    const card = row.card;
+    const fail = message => out.errors.push(`${label} @ ${scale}: ${message}`);
+    if (button.state === 'visible' ? !(button.opensBag && button.hit && button.aboveAimZone && button.target44 && button.atSlot && !button.overlaps.length)
+        : button.state === 'hidden' || options.has('--require-button')) fail('Field Bag button: ' + JSON.stringify(button));
+    if (card.state === 'visible' ? !card.insideSafe || card.coversAnchor || card.coveredDestinations.length
+        : options.has('--require-card')) fail('Inspect card: ' + JSON.stringify(card));
+  }
+  bag.tallBlocks = {};
+  for (const [w,h] of [[844,390],[568,320]]) {
+    await setView(w,h,1);
+    bag.tallBlocks[`${w}x${h}`] = await run('return await bagProbe.tallBlocks(g);');
+  }
+  await setView(844,390,1);
+  bag.causeCheck = await run('return await bagProbe.focusControl(g);');
+  if (!options.has('--bag-only')) {
+    await boot('clerk');
+    await run('g.settings.fps=false; g.applySettings();');
+    await survey(bag, setView);
+  }
+} catch (e) { out.errors.push(String(e.stack || e)); }
+finally { try { socket?.close(); } catch {} await stop(); }
+console.log(JSON.stringify(out, null, 1));
+if (out.errors.length || !out.coarse || (!options.has('--bag-only') && out.rows.length !== VIEWPORTS.length * SCALES.length) ||
+    out.rows.some(r => !r.orientationGate && (r.field.error || r.hubField.error || [...r.surfaces, ...r.additionalSurfaces].some(s => s.error || !s.visible)))) process.exitCode = 1;
+
+async function survey(bag, setView) {
   const settle = 'g.tick(performance.now()); await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));';
   const surface = async (name, open, sel, close, ready = settle) => {
     try { const v = await run(open + ready + 'return audit(' + JSON.stringify(sel) + ');'); return { name, ...v }; }
@@ -197,7 +268,8 @@ try {
         'document.querySelectorAll("#pause details[open]").forEach(d=>d.open=false); g.setPaused(false);'));
     }
     row.surfaces.push(await surface('map', 'g.toggleMap();', '#mapModal .modalBox', 'if (g.hud.mapOpen) g.toggleMap();'));
-    row.surfaces.push(await surface('bag', 'g.toggleBag();', '#invModal .modalBox', 'if (g.hud.invOpen) g.toggleBag();'));
+    const filled = bag.rows.find(b => b.label === label && b.scale === z);
+    row.surfaces.push({ name: 'bag', ...filled.audit, scrollTop: filled.open.scrollTop });
     row.surfaces.push(await surface('offer', 'const c=n=>({name:"Long offered accessory name "+n, desc:"A sentence of rules text that a player must read before choosing; it names a trigger, an effect and a duration in seconds.", tag:"Enhanced · Lv 1 → 2", col:"#8fe9ff", glyph:"◆"});'
       + 'g.raid.offerChoice("Choose one: three offered pieces", ["a","b","c"], ()=>{}, {a:c(1),b:c(2),c:c(3)});',
       '#choice .modalBox', 'if (g.raid.choice) { g.raid.choice = null; g.hud.closeModals?.(); }'));
@@ -256,8 +328,4 @@ try {
       g.liftSel=[]; g.liftAsk=null; g.openHub();`, '#screen [aria-labelledby=liftTitle]');
     await sample('lift-confirm', 'document.querySelector("[data-act=confirm]").click();', '#screen [aria-labelledby=liftTitle]:has(.liftAsk)');
   }
-} catch (e) { out.errors.push(String(e.stack || e)); }
-finally { try { socket?.close(); } catch {} await stop(); }
-console.log(JSON.stringify(out, null, 1));
-if (out.errors.length || !out.coarse || out.rows.length !== VIEWPORTS.length * SCALES.length ||
-    out.rows.some(r => !r.orientationGate && (r.field.error || r.hubField.error || [...r.surfaces, ...r.additionalSurfaces].some(s => s.error || !s.visible)))) process.exitCode = 1;
+}
