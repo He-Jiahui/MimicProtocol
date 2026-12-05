@@ -118,6 +118,7 @@
   </div>
   <div class="pauseRack">
   <details name="pause-options" class="inputReference" data-ui-mode="Read"><summary><span aria-hidden="true">⌨ </span><span data-i18n="Guide">Guide</span></summary><div class="optionPane">
+  <p class="pauseTouchGuide" data-i18n="Drag on the left to move and on the right to aim. Hold Fire to shoot. In shoulder view, double-tap the same spot on the right to recenter."></p>
   <p class="padLegend"><kbd>LB / RB</kbd> ‹ / › · <kbd>A</kbd> ✓ · <kbd>B</kbd> ↩</p>
   <table class="keys">
     <tr><td>WASD</td><td data-i18n="Move">Move</td><td data-i18n="Mouse">Mouse</td><td data-i18n="Aim">Aim</td></tr>
@@ -158,7 +159,7 @@
   <h2><span id="mapDistrict" data-i18n="MERIDIAN SOUTH SECTOR">MERIDIAN SOUTH SECTOR</span><span class="mapTabs"><label><input id="mapToolsTab" type="radio" name="mapPane" aria-controls="mapFilters mapZoom mapFocusLinks mapLegend" checked><span data-i18n="Map info filters">Map info filters</span></label><label><input id="mapQuestsTab" type="radio" name="mapPane" aria-controls="mapQuestPane"><span data-i18n="Quest list">Quest list</span></label></span><button id="closeMap" data-i18n="Close">Close</button></h2>
   <div class="mapWork"><div id="mapPages"><button type="button" data-step="-1" data-i18n-aria="Previous page" aria-label="Previous page">‹</button><span id="mapPageStatus" aria-live="polite"></span><button type="button" data-step="1" data-i18n-aria="Next page" aria-label="Next page">›</button></div><fieldset class="mapFilterBar" id="mapFilters"><legend id="mapFilterTitle" data-i18n="Map info filters">Map info filters</legend><div id="markerFilters"></div></fieldset>
   <div class="mapSheet">
-    <div class="mapPlot"><div class="mapViewport" id="mapViewport"><canvas id="bigMap" width="640" height="640"></canvas></div><button id="mapZoom" data-i18n="Zoom map" aria-pressed="false">Zoom map</button><button id="mapFocusLinks" data-i18n="Only followed links" aria-pressed="false" disabled>Only followed links</button><div id="mapTip"></div><div id="mapWalk" role="status"></div><div id="mapZoneDetail"></div>
+    <div class="mapPlot"><div class="mapViewport" id="mapViewport"><canvas id="bigMap" width="640" height="640"></canvas></div><button id="mapZoom" data-i18n="Zoom map" aria-pressed="false">Zoom map</button><button id="mapFocusLinks" data-i18n="Only followed links" aria-pressed="false" disabled>Only followed links</button><div id="mapTip"></div><div id="mapWalk" role="status"></div><div id="mapZoneDetail"></div><button id="mapReadTip" type="button" aria-haspopup="dialog" aria-labelledby="mapDistrict mapZoneDetail">ⓘ</button>
       <details data-ui-mode="Read"><summary id="legendTitle" data-i18n="Map legend">Map legend</summary><div id="mapLegend" class="readScroll" tabindex="0" role="region" aria-labelledby="legendTitle"></div></details>
     </div>
     <aside class="mapSidebar" id="mapQuestPane" aria-labelledby="questHeading"><h3 id="questHeading" data-i18n="Quest list">Quest list</h3>
@@ -168,6 +169,7 @@
     </aside>
   </div></div>
 </div></div>
+<dialog id="mapNotice" aria-labelledby="mapNoticeTitle"><h2 id="mapNoticeTitle" data-i18n="Map">Map</h2><p id="mapNoticeBody"></p><form method="dialog"><button data-i18n="Close">Close</button></form></dialog>
 <div id="invModal" data-ui-mode="Operate" class="modal hidden" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="bagTitle"><div class="modalBox wide"><h2><span id="bagTitle" data-i18n="CARRIED">CARRIED</span><button class="modalClose" id="closeInv" data-i18n="Close">Close</button></h2><div id="invBody"></div></div></div>
 
 <div id="screen"></div>

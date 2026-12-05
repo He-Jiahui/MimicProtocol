@@ -11,6 +11,12 @@ const requiredSheets = ['pause','pause:Guide','pause:SETTINGS','pause:GRAPHICS',
   ...stations.flatMap(id=>['station:'+id,'walk-up:'+id]), 'quartermaster:selected','quartermaster:sale',
   'lift-step:loadout','lift-step:missions','lift-step:summary','lift-back','title','title:recovery','debrief',
   'barracks-tree','cutscene-skip','prologue-card','end-card','chapter-card','ward-return','lift-choice','lift-confirm'];
+// Count the active scroll owner, even when the surrounding sheet fits the viewport.
+// Guide is a reader. Its controls and Resume still go through the usual hit tests.
+const phoneDepthLimit = {
+  pause: 1.25, 'pause:SETTINGS': 1.25, 'pause:COMBAT': 1.25, 'pause:GRAPHICS': 1.5,
+  map: 1.5, 'map:legend': 1.5, 'map:quests': 1.5, stall: 1.25, 'stall:confirm': 1.25,
+};
 const pairs = {
   'pause:SETTINGS':['label.language span','#language'], bag:['.bagMain','.bagSide'], offer:['.card[data-i="0"]','.card[data-i="1"]'],
   'station:barracks':['.stCol:first-child','.stCol:nth-child(2)'], 'station:armory':['.gearShelf','.gearShelf + .stCol'],
@@ -66,6 +72,13 @@ try {
           canvas.dispatchEvent(new PointerEvent('pointerdown',{isPrimary:true,pointerType:'touch',button:0,clientX:bounds.left+bounds.width*.45,clientY:bounds.top+bounds.height*.45}));
           if (!document.querySelector('#mapTip').textContent.trim()) throw Error('Map press did not describe the spot');` : ''}
           const safe=${JSON.stringify(safeRect([w,h]))}, stats=probe.measureSheet(root,safe);
+          const limit=${JSON.stringify(h <= 500 ? phoneDepthLimit[name] ?? null : null)};
+          if (limit) {
+            const owners=[root,...root.querySelectorAll('*')].filter(el=>el.clientHeight && el.checkVisibility()
+              && ['auto','scroll'].includes(getComputedStyle(el).overflowY) && el.scrollHeight>el.clientHeight+1);
+            stats.depth=Math.max(1,...owners.map(el=>el.scrollHeight/el.clientHeight));
+            if (stats.depth>limit) stats.failures.depth={actual:stats.depth,limit};
+          }
           const text=${JSON.stringify({'stall:confirm':'.sConfirm > :first-child, .sPhoneCard > b','lift-confirm':'.liftAsk','quartermaster:sale':'#offerPrice'}[name] || null)};
           if (text) {const lines=probe.unreadableLines(root,text);if(lines.length) stats.failures.coveredLines=lines;}
           const primary=${JSON.stringify(pins)};
@@ -85,6 +98,14 @@ try {
           if(${pane==='Guide'})document.querySelector('#touchSkills').open=true;`, '#pause .modalBox',['#resumeBtn']);
       }
       await sample('map',`g.setPaused(false);g.toggleMap();g.tick(performance.now()); document.querySelector('#mapToolsTab')?.click();document.querySelector('#legendTitle').parentElement.open=false;`, '#mapModal .modalBox',['#closeMap','#mapTip']);
+      if (h <= 500) {
+        // The strip may abbreviate the marker. The reader must preserve its exact text.
+        await run(`const read=document.querySelector('#mapReadTip'), tip=document.querySelector('#mapTip').textContent;
+          if (!read.checkVisibility() || !tip) throw Error('Missing map inspection control or text');
+          read.click(); const card=document.querySelector('#mapNotice');
+          if (!card.matches(':modal') || !card.innerText.includes(tip)) throw Error('Lost the inspected marker');
+          card.querySelector('button').click(); if (card.open) throw Error('Could not return to the map');`);
+      }
       await sample('map:legend',`document.querySelector('#legendTitle').parentElement.open=true;`, '#mapModal .modalBox',['#closeMap']);
       await run(`document.querySelector('#legendTitle').parentElement.open=false;`);
       const questTab=await run(`return document.querySelector('#mapQuestsTab[aria-controls]')?.id || null;`);

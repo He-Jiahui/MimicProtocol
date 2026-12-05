@@ -79,6 +79,14 @@ function bindPhoneMapPages() {
   const pages = { filters: 0, quests: 0 };
   const paged = () => getComputedStyle(work).getPropertyValue('--map-paged').trim() === '1';
   const resetScroll = () => { work.scrollTop = 0; };
+  const tip = $('mapTip'), zone = $('mapZoneDetail'), read = $('mapReadTip');
+  read.onclick = () => {
+    $('mapNoticeBody').textContent = [tip.textContent, $('mapWalk').textContent, zone.textContent].filter(Boolean).join('\n\n');
+    $('mapNotice').showModal();
+  };
+  for (const label of [tip, zone]) label.onclick = () => { if (paged()) read.click(); };
+  const labelNotice = () => read.setAttribute('aria-labelledby', tip.textContent ? 'mapDistrict mapTip' : 'mapDistrict mapZoneDetail');
+  new MutationObserver(labelNotice).observe(tip, { childList: true });
   function refresh(step = 0) {
     if (!paged()) return;
     const tab = $('mapQuestsTab').checked ? 'quests' : 'filters';
@@ -121,7 +129,7 @@ function bindPhoneMapPages() {
   // Rotation and switching from pad back to touch can reveal this already-open map.
   new ResizeObserver(() => refresh()).observe($('mapPages'));
   return {
-    refresh,
+    refresh, paged,
     open() {
       if (!paged()) return;
       pages.filters = pages.quests = 0; legend.open = false;
@@ -258,7 +266,10 @@ export class Hud {
     this.bindMapNavigation();
     // Other parts of the sheet scroll normally without also moving the gameplay camera.
     $('mapModal').addEventListener('wheel', e => e.stopPropagation(), { passive: true });
-    const clearHover = () => { $('mapTip').textContent = ''; };
+    const clearHover = e => {
+      if (e?.type === 'pointerleave' && e.pointerType === 'touch' && $('mapReadTip').getClientRects().length) return;
+      $('mapTip').textContent = '';
+    };
     $('bigMap').addEventListener('pointerleave', clearHover);
     $('bigMap').addEventListener('pointercancel', clearHover);
     new ResizeObserver(() => {
@@ -799,6 +810,7 @@ export class Hud {
     this.renderRoutes();
     this.minimap.drawFull(this.big, 640, this.raid);
     if (res.refused) $('mapTip').textContent = t(res.refused);
+    else if (e.pointerType === 'touch' && this.phoneMapPages?.paged()) $('mapTip').textContent = this.touchMapNote || '';
     else if (e.pointerType !== 'touch') this.mapHover(e);
   }
   // A right-click on one of the operator's pins takes it off the map.
@@ -840,7 +852,12 @@ export class Hud {
     this.resetMapTouch = bindMapTouch(canvas, {
       view: () => this.mapOpen && this.minimap.view,
       setDragged: value => { this.mapDragged = value; },
-      inspect: e => this.mapHover(e),
+      inspect: e => {
+        this.mapHover(e);
+        // Native focus can describe the keyboard cursor between pointer-down and click.
+        // Keep the touched marker for the phone reader, even when following it redraws the map.
+        this.touchMapNote = $('mapTip').textContent;
+      },
       redraw: () => { this.syncMapZoom(); redraw(); $('mapTip').textContent = ''; },
     });
     canvas.addEventListener('pointerdown', e => {
