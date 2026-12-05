@@ -14,7 +14,7 @@ export const setup = (job) => `(() => {
   if (!gpu) throw new Error('Capture canvas #gpu is missing');
   for (let el = gpu; el; el = el.parentElement) {
     el.style.visibility = 'visible';
-    if (el === document.body) break;
+    if (el === document.body || !el.parentElement) continue;
     for (const sibling of el.parentElement.children) if (sibling !== el) sibling.style.visibility = 'hidden';
   }
   Object.assign(s.opts, { dof: false }, job.opts || {});

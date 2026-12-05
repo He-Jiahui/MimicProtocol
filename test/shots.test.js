@@ -13,6 +13,7 @@ for (const nested of [false, true]) {
     }
     const html = element('html'), body = element('body', html);
     const field = element('fieldTouchLayer', body), container = nested ? element('inner', field) : field;
+    html.style.visibility = 'hidden';
     const gpu = element('gpu', container), hud = element('hud', body), controls = element('controls', container);
     const document = { body, getElementById: id => id === 'gpu' ? gpu : null };
     const raid = { player: {}, world: {} }, scene = { opts: {}, cam: {} };
