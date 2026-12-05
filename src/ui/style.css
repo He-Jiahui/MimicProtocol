@@ -286,7 +286,6 @@ select { border-radius: 0; }
 #searchList small { color: var(--dim); }
 .bagTools { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; align-items: center; }
 .bagValue { margin-left: auto; font-family: var(--mono); font-size: max(12px, var(--sheet-text-min, 0px)); color: var(--amber); }
-.bagInfo { min-height: 18px; margin-top: 6px; font-size: max(12px, var(--sheet-text-min, 0px)); color: var(--dim); }
 .bagNote { min-height: 16px; margin-top: 2px; font-size: max(12px, var(--sheet-text-min, 0px)); color: #ffb86a; }
 .near { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 4px 8px; margin-bottom: 3px; cursor: pointer;
   border-left: 2px solid var(--rar); background: rgba(255, 255, 255, 0.03); }
@@ -1486,6 +1485,7 @@ html:not(.touchUI) #hud:has(#prompt:not(.hidden) #searchList:not(:empty)) #meter
 #pause .padLegend { margin: .25rem 0; color: var(--dim); }
 :is(#pause, #mapModal, #invModal) .readScroll { max-height: min(15rem, calc(37dvh / var(--ui-scale))); overflow: auto; overscroll-behavior: contain; padding: .65rem; line-height: 1.5; max-width: 65ch; }
 #pause .optionPane, #invBody { container-type: inline-size; }
+#invBody { container-name: bag-body; }
 @container (max-width: 26rem) {
   #gfx, #combatOpts { grid-template-columns: minmax(0,1fr); }
   #gfx .presets { grid-column: 1; }
@@ -1944,6 +1944,19 @@ html:not(.touchUI) #hud:has(#itemRow:not(:empty)) #scanMarkHint { bottom:calc(14
 .rangeBindings { grid-column:1 / -1; width:min(100%,550px); margin-inline:auto; }
 .touchUI .bindPiece { min-height:max(44px,calc(44px / var(--ui-scale))); }
 .touchUI .rigLinks { grid-template-columns:repeat(6,minmax(calc(44px / var(--ui-scale)),1fr)); }
+.touchUI .backpackRig { container: backpack-rig / inline-size; }
+.touchUI .backpackRig .rigLinks {
+  --socket-track: minmax(var(--sheet-target), 1fr);
+  /* Below 100% scale a 44px hit target needs more layout space. Fit whole groups of three. */
+  grid-template-columns: repeat(auto-fit, var(--socket-track) var(--socket-track) var(--socket-track));
+}
+@container backpack-rig (width < 280px) {
+  .touchUI .backpackRig .rigLinks { grid-template-columns: repeat(3, var(--socket-track)); }
+}
+.touchUI .backpackRig .bindPiece > span {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+  max-width: 100%; overflow: hidden; overflow-wrap: normal; hyphens: none; text-overflow: ellipsis;
+}
 .bagMain .bagInfo:empty { display:none; }
 .backpackRig .rigHeading { margin-top:0; }
 .backpackRig .discard { margin-top:4px; }
@@ -2210,7 +2223,7 @@ html:not(.touchUI) #hud:has(#itemRow:not(:empty)) #scanMarkHint { bottom:calc(14
     #pause .optionPane input[type=checkbox] { justify-self: end; }
     #invBody { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: .5rem; }
     #invBody .near { flex-wrap: wrap; overflow-wrap: anywhere; }
-    @container (max-width: 30rem) {
+    @container bag-body (max-width: 30rem) {
       #invBody .bindPiece { flex-direction: column; align-items: start; padding: .25em; }
     }
     #invBody .pockets { flex-wrap: wrap; }
@@ -2293,4 +2306,113 @@ html:not(.touchUI) #hud:has(#itemRow:not(:empty)) #scanMarkHint { bottom:calc(14
 @media (orientation: landscape) and (max-width: 630px) {
   /* The counter is live. Its right edge stops before the unchanged skill fan. */
   .touchUI #hud[data-mode] #stall { left: 0; right: calc((var(--fan-width) + 4px) / var(--ui-scale)); width: auto; }
+}
+
+/* Inspect uses viewport pixels for safe placement even when the sheet itself is zoomed. */
+#tooltip.inspectCard { display: block; box-sizing: border-box; width: max-content; padding: 6px 8px;
+  font: max(12px, calc(12px / var(--ui-scale)))/1.2 var(--sans); overflow-wrap: anywhere; }
+.inspectCard .art { width: 1.15em; height: 1.15em; vertical-align: middle; }
+.inspectCard [data-close-inspect] { float: right; margin: -3px -4px 0 3px; padding: 0;
+  width: calc(44.1px / var(--ui-scale)); height: calc(44.1px / var(--ui-scale)); pointer-events: auto; }
+[data-inspect], [data-tip^="bag-"] { -webkit-touch-callout: none; user-select: none; }
+.draftRig, .draftLink { display: flex; align-items: center; justify-content: center; gap: 2px; }
+.draftRig { justify-content: start; overflow-x: auto; }
+.draftLink { flex: none; border-inline-start: 1px solid var(--edge); }
+.draftLink [data-inspect] { display: grid; place-items: center; width: 2em; min-height: 2em; }
+.touchUI .draftLink [data-inspect] { min-width: calc(44px / var(--ui-scale)); min-height: calc(44px / var(--ui-scale)); }
+.accessoryPanel { position: fixed; z-index: 15; left: 50%; top: 50%; transform: translate(-50%,-50%);
+  box-sizing: border-box; width: min(26rem,85%); max-height: 75%; overflow: auto; padding: .65rem;
+  background: var(--plate); border: 1px solid var(--edge-hi); color: var(--text); }
+#invModal .accessoryPanel .readScroll { max-height: none; overflow: visible; }
+.recipeRow { width: 100%; text-align: start; white-space: normal; }
+.confirmRemoval { width: min(22rem,85%); }
+
+#tooltip.inspectCard :is(.tipType,.tipFoot) { font-size: inherit; }
+
+/* The short touch bag uses the safe rectangle. Keep the header and command strip
+   stationary so panning to a distant cell never moves a socket or a pocket. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .touchUI #invModal.phoneBag {
+    --bag-target: calc(44px / var(--ui-scale));
+    .modalBox { width: 100%; height: 100%; min-height: 0; padding: 0; overflow: clip;
+      display: grid; grid-template: var(--bag-target) minmax(0,1fr) / minmax(0,1fr); }
+    h2 { min-width: 0; margin: 0; padding: 0; gap: 3px; align-items: center; letter-spacing: normal; }
+    h2 button, .bagTools button, .bagTabs { height: var(--bag-target); min-height: var(--bag-target); }
+    h2 button, .bagTools button { padding: 0 .35em; letter-spacing: normal; }
+    .bagSummary { flex: 1; min-width: 0; font: max(11px, var(--sheet-text-min))/1.12 var(--sans); color: var(--dim); }
+    .bagSummary > span { display: block; margin: 0; }
+    .bagNote { min-height: 0; font: inherit; color: var(--amber); }
+    .bagSummary, .bagSummary > * { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    .bagTabs { display: flex; gap: 2px; }
+    .bagTabs [aria-selected=true], .bagTabs [aria-pressed=true] { background: var(--plate-hi); border-bottom: 3px solid var(--edge-hi); }
+    #invBody { min-width: 0; min-height: 0; display: grid; gap: 2px 4px;
+      grid-template: minmax(0,1fr) var(--bag-target) / minmax(0,.85fr) minmax(0,1.15fr); }
+    .bagMain { display: contents; }
+    .packScroll { grid-area: 1 / 1; min-width: 0; min-height: 0; padding: 0; overflow: auto;
+      overscroll-behavior: contain; touch-action: pan-x pan-y; }
+    .packGrid, .pockets { --cell: var(--bag-target); }
+    .pocket:has(.piece) { border: 0; }
+    .packGrid .piece, .pocket .piece, .pocket[data-target] { min-width: var(--cell); min-height: var(--cell); }
+    .bagTools, .pockets { grid-area: 2 / 1 / 3 / -1; margin: 0; align-self: start; }
+    .bagTools { justify-self: start; display: flex; flex-wrap: nowrap; align-items: center; gap: 2px; height: var(--bag-target); }
+    .toolGlyph { display: none; }
+    .bagValue { margin-left: 2px; }
+    .pockets { justify-self: end; display: grid; grid-auto-flow: column; gap: 2px; }
+    .bagSide { grid-area: 1 / 2; display: grid; grid-template: minmax(0,1fr) / minmax(0,1fr); min-height: 0; }
+    .bagNearby { min-height: 0; overflow: auto; overscroll-behavior: contain; }
+    #invBody:not([data-tab=nearby]) .bagNearby, #invBody[data-tab=nearby] .backpackRig { display: none; }
+    .backpackRig { min-width: 0; min-height: 0; display: grid; grid-template-columns: minmax(0,1fr) auto; align-content: start; gap: 0 2px; }
+    .backpackRig > .accGrid { display: grid; grid-row: 1; grid-column: 1 / -1; grid-template-columns: subgrid; gap: 0 2px; }
+    .accGrid > :not([data-recipes],.accessoryPanel) { grid-column: 1 / -1; }
+    .rigHeading { align-items: center; gap: 2px; }
+    .rigHeading span:not(.rigTypeCount) { display: none; }
+    .rigHeading .rigTypeCount { flex-basis: auto; }
+    .rigHeading strong, .rigHeading .rigTypeCount { font: 600 max(11px, var(--sheet-text-min))/1.12 var(--sans); }
+    .rigCap, .rigStruck, .rigStatus, .rigNumber { font: max(11px, var(--sheet-text-min))/1.1 var(--sans); }
+    .rigFeedback { display: flex; gap: 3px; align-items: baseline; justify-content: space-between; }
+    .rigStruck { flex: none; }
+    .rigHeading .rigTypeCount, .rigCap, .rigStruck { line-height: normal; }
+    .rigStatus { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    .binding { grid-template-rows: auto var(--bag-target) 2px var(--bag-target); }
+    .bindPiece { height: var(--bag-target); min-height: var(--bag-target); padding: 1px; align-items: center; }
+    .bindPiece .art { flex-shrink: 1; min-height: 0; }
+    .bindPiece span { flex: none; font: max(11px, var(--sheet-text-min))/1.05 var(--sans); }
+    .backpackRig [data-recipes], .backpackRig > .discard > summary { display: grid; align-content: center; justify-content: center;
+      height: var(--bag-target); min-height: var(--bag-target); margin: 0; padding: 0 .3em;
+      border: 1px solid var(--edge); background: var(--plate); cursor: pointer; font: 600 max(12px, var(--sheet-text-min))/1 var(--sans); }
+    .backpackRig [data-recipes] { grid-column: 1; }
+    .backpackRig > .discard { grid-area: 1 / 2; justify-self: stretch; align-self: end; margin: 0; }
+    .bagHelpPanel, .removalList { overscroll-behavior: contain; }
+    /* A transformed list would carry its fixed confirmation away when a late entry scrolls up. */
+    .removalList { inset: 0; margin: auto; height: max-content; transform: none; }
+    :is(#closeInv, [data-bag-tab], [data-bag-help]) { min-height: var(--bag-target); }
+  }
+}
+@media (orientation: landscape) and (max-height: 500px) and (min-width: 700px) {
+  .touchUI #invModal.phoneBag [data-bag-tab=pack] { display: none; }
+  /* With a belt page or broker action the strip holds up to five commands plus eight pockets. */
+  .touchUI #invModal.phoneBag .bagTools:has([data-bag=sell], [data-bag=pockets]) {
+    .toolGlyph { display: inline; }
+    .toolLabel { display: none; }
+  }
+}
+@media (orientation: landscape) and (max-height: 500px) and (width < 700px) {
+  .touchUI #invModal.phoneBag {
+    /* The dialog remains named by this heading. Its space goes to load and instructions. */
+    #bagTitle { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    #invBody { grid-template-columns: minmax(0,1fr) max-content; }
+    #invBody:not([data-tab=pack]) { grid-template: minmax(0,1fr) / minmax(0,1fr); }
+    #invBody:not([data-tab=pack]) .bagMain, #invBody[data-tab=pack] .bagSide { display: none; }
+    .bagSide { grid-area: 1 / 1 / -1 / -1; }
+    /* On one pane leave the space above lifted sockets available to the floating inspect card. */
+    .backpackRig { align-content: end; }
+    .pockets { grid-area: 1 / 2; grid-template-columns: repeat(2,var(--bag-target)); grid-auto-flow: row; }
+  }
+}
+/* In very short one-pane bags even the space above the sockets can be too short
+   for a full card. Keep a contiguous lane beside the six bindings at every tap. */
+@media (orientation: landscape) and (max-height: 350px) and (width < 700px) {
+  .touchUI #invModal.phoneBag .backpackRig .rigLinks {
+    justify-self: end; width: min(100%, calc(6 * var(--sheet-target) + 15px));
+  }
 }

@@ -35,7 +35,7 @@ export function pieceFacts(it) {
   return { name: itemName(v), facts, value, col: colour(v), v };
 }
 
-export function bagHtml(raid, sel = null, note = '', tips = {}, binding = null, rigNotice = '') {
+export function bagHtml(raid, sel = null, note = '', tips = {}, binding = null, rigNotice = '', {phone = false, pocketPage = 0} = {}) {
   const p = raid.player, pk = p.pack;
   if (raid.mode === 'range') return `<div class="rangeBindings">${accessoryGrid(p,'bag',binding,true,rigNotice)}</div>`;
   const piece = (it, src, x, y) => {
@@ -53,18 +53,23 @@ export function bagHtml(raid, sel = null, note = '', tips = {}, binding = null, 
   const pockets = p.pockets.map((m, i) => {
     if (movingMed && !m) return `<button type="button" class="pocket" data-target data-pocket="${i}" aria-label="${t('Med pocket')} ${i + 1}">+</button>`;
     return `<div class="pocket" data-pocket="${i}">${m ? piece(m, 'pocket', 0, 0) : ''}</div>`;
-  }).join('');
+  });
   const spares = p.inv.filter((it) => it.kind === 'med' && !it.at);
-  const overflow = spares.length ? `<div class="pockets"><span>${t('PACKED SPARES')}</span>${spares.map((it) => `<div class="pocket">${piece(it, 'inv', 0, 0)}</div>`).join('')}</div>` : '';
+  const overflow = !phone && spares.length ? `<div class="pockets"><span>${t('PACKED SPARES')}</span>${spares.map((it) => `<div class="pocket">${piece(it, 'inv', 0, 0)}</div>`).join('')}</div>` : '';
   const speed = raid.loadedSpeed(0);
   const load = t('{kg} kg · {speed} m/s ({pct}% of base)', { kg: p.kg.toFixed(1), speed: speed.toFixed(1), pct: Math.round(p.loadMul * 100) });
-  // The selection line repeats the tooltip for touch, where there is no hover.
   const chosen = sel && (raid.findCargo(sel.uid)?.item || raid.nearby().find((n) => n.item.uid === sel.uid)?.item);
-  const info = chosen ? (() => { const F = pieceFacts(chosen); return `<b style="color:${F.col}">${F.name}</b> · ${F.facts}${F.value ? ' · ' + F.value : ''}`; })() : '';
   const carried = sel && raid.findCargo(sel.uid);
   // At the street broker a carried piece sells for 80% of its public bid, in raid Credits.
-  const sale = carried && carried.where === 'inv' && !['med', 'resource'].includes(carried.item.kind) && !carried.item.key && raid.atBroker()
-    ? `<button class="small" data-bag="sell">${t('SELL · {credits} CREDITS', { credits: raid.brokerPrice(carried.item) })}</button>` : '';
+  function tool(action, label, glyph, enabled = true, price = '') {
+    const content = phone ? `<span class="toolGlyph" aria-hidden="true">${glyph}</span><span class="toolLabel">${price ? t('SELL') : label}</span>${price}` : label;
+    return `<button class="small" data-bag="${action}"${phone ? ` aria-label="${label}" title="${label}"` : ''}${enabled ? '' : ' disabled'}>${content}</button>`;
+  }
+  let sale = '';
+  if (carried?.where === 'inv' && !['med','resource'].includes(carried.item.kind) && !carried.item.key && raid.atBroker()) {
+    const credits = raid.brokerPrice(carried.item);
+    sale = tool('sell',t('SELL · {credits} CREDITS',{credits}),'¤',true,String(credits));
+  }
   let lastSource;
   const near = raid.nearby().map((n) => {
     const key = n.container ? n.ref : 'floor';
@@ -81,20 +86,27 @@ export function bagHtml(raid, sel = null, note = '', tips = {}, binding = null, 
       preview = ok ? t('{place} · {speed} m/s', { place: t(P.fit[0].pocket ? 'Med pocket' : 'Backpack'), speed: P.speed.toFixed(1) }) : t(n.container ? 'No fit · stays in container' : 'No fit · stays on floor');
       btn = t('TAKE');
     }
+    tips[`bag-${n.item.uid}`] = `<b>${glyph(n.item)} ${F.name}</b><div>${F.facts}</div><div>${F.value}</div>`;
     const prize = n.container && raid.cont[n.container.id].prize === n.item.uid;
-    return `${heading}<div tabindex="0" class="near${sel?.uid === n.item.uid ? ' sel' : ''}" data-uid="${n.item.uid}" data-src="${n.ref}" style="--rar:${F.col}"><span>${prize ? `<b class="findFlag">${t('High-value find')}</b>` : ''}${glyph(n.item)} ${F.name}<small>${F.facts}${F.value ? ' · ' + F.value : ''}</small><small class="${ok ? 'up' : 'down'}">${preview}</small></span><button class="small" data-bag="${action}" data-ref="${n.ref}" data-uid="${n.item.uid}" ${ok ? '' : 'disabled'}>${btn}</button></div>`;
+    return `${heading}<div tabindex="0" class="near${sel?.uid === n.item.uid ? ' sel' : ''}" data-uid="${n.item.uid}" data-src="${n.ref}" data-tip="bag-${n.item.uid}" style="--rar:${F.col}"><span>${prize ? `<b class="findFlag">${t('High-value find')}</b>` : ''}${glyph(n.item)} ${F.name}${phone ? '' : `<small>${F.facts}${F.value ? ' · ' + F.value : ''}</small>`}<small class="${ok ? 'up' : 'down'}">${preview}</small></span><button class="small" data-bag="${action}" data-ref="${n.ref}" data-uid="${n.item.uid}" ${ok ? '' : 'disabled'}>${btn}</button></div>`;
   }).join('') || `<div class="empty">${t('Nothing within reach. Search a container or stand by cargo on the floor.')}</div>`;
-  const items=accessoryGrid(p,'bag',binding,false,rigNotice)+(!raid.choice && !p.bagDiscarded && allowsRemoval(raid) ? discardControls(p,removableIds(p)) : '');
+  const items = accessoryGrid(p,'bag',binding,false,rigNotice,phone) + (!raid.choice && !p.bagDiscarded && allowsRemoval(raid) ? discardControls(p,removableIds(p),false,phone) : '');
+  const slots = phone ? pockets.concat(spares.map(it => `<div class="pocket">${piece(it,'inv',0,0)}</div>`)) : pockets;
+  const pages = Math.ceil(slots.length / 8), page = Math.min(pocketPage, pages - 1);
+  const pageLabel = t(K.bagMorePockets, {page:page+1, total:pages});
+  const pager = phone && pages > 1 ? `<button class="small" data-bag="pockets" data-pages="${pages}" aria-label="${pageLabel}" title="${pageLabel}">${page+1}/${pages} ▸</button>` : '';
+  const packHeading = `<h3>${t('RAID BACKPACK')} <small>${t('{used}/{total} cells', { used: filled, total: pk.w * pk.h })}</small></h3><div class="bagLoad">${glyph(pk)} ${itemName(pk)} · ${load}</div>`;
+  const pocketLabel = `${t('MEDKIT POCKETS')} ${p.medkits}/${p.pockets.length}`;
+  const nearby = `<h3>${t('WITHIN REACH')}</h3>${near}`;
   return `<div class="bagMain">
-      <h3>${t('RAID BACKPACK')} <small>${t('{used}/{total} cells', { used: filled, total: pk.w * pk.h })}</small></h3>
-      <div class="bagLoad">${glyph(pk)} ${itemName(pk)} · ${load}</div>
+      ${phone ? '' : packHeading}
       <div class="packScroll"><div class="packGrid" style="--w:${pk.w};--h:${pk.h}">${cells.join('')}${placed}</div></div>
-      <div class="pockets"><span>${t('MEDKIT POCKETS')} ${p.medkits}/${p.pockets.length}</span>${pockets}</div>${overflow}
-      <div class="bagTools"><button class="small" data-bag="sort" ${placed ? '' : 'disabled'}>${t('Auto-sort')}</button><button class="small" data-bag="rotate" ${sel && sel.src !== 'pocket' ? '' : 'disabled'}>${t('ROTATE')}</button><button class="small" data-bag="drop" ${carried && !carried.item.noDrop && !(raid.mode === 'tutorial' && chosen?.tutorial) ? '' : 'disabled'}>${t('DROP')}</button>${sale}<span class="bagValue">${t('Carried value {value}', { value: raid.carryValue() })}</span></div>
-      <div class="bagInfo">${info}</div>
-      <div class="bagNote" role="status">${note}</div>
+      ${phone ? `<div class="pockets" role="group" aria-label="${pocketLabel}">${slots.slice(8*page,8*page+8).join('')}</div>` : `<div class="pockets"><span>${pocketLabel}</span>${pockets.join('')}</div>${overflow}`}
+      <div class="bagTools">${tool('sort',t('Auto-sort'),'▦',!!placed)}${tool('rotate',t('ROTATE'),'↻',sel && sel.src !== 'pocket')}${tool('drop',t('DROP'),'↓',carried && !carried.item.noDrop && !(raid.mode === 'tutorial' && chosen?.tutorial))}${sale}${pager}<span class="bagValue" title="${t('Carried value {value}', {value: raid.carryValue()})}">${phone ? `¤ ${raid.carryValue()}` : t('Carried value {value}', {value: raid.carryValue()})}</span></div>
+      ${phone ? '' : `<div class="bagNote" role="status">${note}</div>`}
     </div>
-    <div class="bagSide"><section class="backpackRig">${items}</section><h3>${t('WITHIN REACH')}</h3>${near}</div>`;
+    <div class="bagSide"><section class="backpackRig">${items}</section>${phone ? `<section class="bagNearby">${nearby}</section>` : nearby}</div>
+    ${phone ? `<div class="accessoryPanel bagHelpPanel" hidden><button data-close-help>${t('Close')}</button><p>${touchHelp()}</p></div>` : ''}`;
 }
 
 // The bag as it leaves the lift (loadout.js departureBag), drawn with the raid screen's own
@@ -126,7 +138,16 @@ function socketRefusal(row,side,held,lifting) {
 // Update only the live line while aiming; replacing a focused or pressed socket loses input.
 function paintRigStatus(screen) {
   const line = screen.body?.querySelector('.rigStatus');
-  if (line) line.innerHTML = rigStatus(screen.raid.player,screen.binding,screen.raid.mode === 'range',screen.rigNotice);
+  if (line) line.innerHTML = rigStatus(screen.raid.player,screen.binding,screen.raid.mode === 'range',screen.rigNotice,screen.phone);
+}
+
+const touchHelp = () => t('Tap a piece, then a cell to move it there. You can also drag it; Rotate turns it.') + ' ' + t('Select two carried pieces to swap them.');
+
+// Pointer and frame bounds are both viewport CSS pixels, independent of the saved HUD scale.
+export function edgePan(frame, x, y) {
+  if (x < frame.left || x >= frame.right || y < frame.top || y >= frame.bottom) return [0,0];
+  const axis = (p, lo, hi) => p-lo < 24 ? -6 : hi-p < 24 ? 6 : 0;
+  return [axis(x,frame.left,frame.right), axis(y,frame.top,frame.bottom)];
 }
 
 export class BagScreen {
@@ -134,6 +155,26 @@ export class BagScreen {
     this.hud = hud; this.sel = null; this.note = ''; this.drag = null; this.dragged = false;
     const body = $('invBody');
     this.body = body;
+    this.short = matchMedia('(orientation: landscape) and (max-height: 500px)');
+    this.wide = matchMedia('(min-width: 700px)');
+    const adapt = () => {
+      if (!hud.invOpen) return;
+      const phone = this.isPhone();
+      if (this.phone === phone && this.twoPane === this.wide.matches) return;
+      this.setLayout(phone); this.drag = null; this.binding = null;
+      this.render(); this.restoreFocus();
+    };
+    this.short.addEventListener('change', adapt); this.wide.addEventListener('change', adapt);
+    new MutationObserver(adapt).observe(document.documentElement,{attributes:true,attributeFilter:['class']});
+    $('invModal').querySelector('h2').addEventListener('click', e => {
+      const tab = e.target.closest('[data-bag-tab]');
+      if (tab) this.switchTab(tab.dataset.bagTab);
+      if (e.target.closest('[data-bag-help]')) {
+        this.hud.inspect?.close();
+        const panel = this.body.querySelector('.bagHelpPanel'); panel.hidden = false;
+        panel.querySelector('button').focus({preventScroll:true});
+      }
+    });
     body.addEventListener('focusin', e => {
       const socket = e.target.closest('[data-bind]');
       if (socket && !this.rigDrag?.on) this.showBindingTarget(socket.dataset.bind,Number(socket.dataset.row));
@@ -149,44 +190,101 @@ export class BagScreen {
     body.addEventListener('contextmenu', (e) => { const el = e.target.closest('.piece[data-uid]'); if (!el) return; e.preventDefault(); this.select(el.dataset.uid, el.dataset.src); this.action('rotate'); });
   }
   get raid() { return this.hud.raid; }
-  open() {
-    this.sel = null; this.binding = null; this.rigDrag = null; this.rigNotice = ''; this.dragged = false;
+  isPhone() { return this.raid?.mode !== 'range' && this.short.matches && document.documentElement.classList.contains('touchUI'); }
+  beginPhoneVisit(twoPane, badge) {
+    this.firstHint = this.phoneRaid !== this.raid;
+    if (this.firstHint) this.tab = twoPane ? 'rig' : 'pack';
+    this.phoneRaid = this.raid;
+    if (badge || (twoPane && this.tab === 'pack')) this.tab = 'rig';
+  }
+  setLayout(phone, badge = false) {
+    this.phone = phone; this.twoPane = this.wide.matches;
+    if (phone) this.beginPhoneVisit(this.twoPane, badge);
+    $('invModal').classList.toggle('phoneBag', phone);
+    const header = $('invModal').querySelector('h2');
+    for (const el of header.querySelectorAll('.bagSummary,.bagTabs,[data-bag-help]')) el.remove();
+    if (!phone) { delete this.body.dataset.tab; return; }
+    $('closeInv').insertAdjacentHTML('beforebegin', `<span class="bagSummary"><span class="bagLoad"></span><span class="bagNote" role="status"></span></span><nav class="bagTabs">${[['pack',K.bagPack],['rig',K.bagRig],['nearby',K.bagNearby]].map(([id,label])=>`<button data-bag-tab="${id}">${t(label)}</button>`).join('')}</nav><button data-bag-help aria-label="${t(K.bagHelp)}">?</button>`);
+  }
+  paintHeader() {
+    const modal = $('invModal'), p = this.raid.player, pk = p.pack;
+    const count = occupancy(pk,p.inv).reduce((n,c)=>n+c,0);
+    modal.querySelector('.bagLoad').textContent = t(K.bagLoad,{used:count,total:pk.w*pk.h,kg:p.kg.toFixed(1),speed:this.raid.loadedSpeed(0).toFixed(1)});
+    modal.querySelector('.bagNote').textContent = this.note || (this.firstHint ? t(K.bagFirstHint) : '');
+    this.body.dataset.tab = this.tab;
+    for (const el of modal.querySelectorAll('[data-bag-tab]')) {
+      const id = el.dataset.bagTab;
+      el.hidden = this.twoPane && id === 'pack';
+      el.setAttribute('aria-pressed', String(this.tab === id));
+      if (id === 'nearby') el.textContent = `${t(K.bagNearby)} ${this.raid.nearby().length}`;
+    }
+  }
+  switchTab(tab) {
+    if (!this.phone || this.tab === tab) return;
+    this.hud.inspect?.close(); this.clearRig(); this.drag = null;
+    this.tab = tab; this.firstHint = false; this.note = ''; this.render();
+    $('invModal').querySelector(`[data-bag-tab="${tab}"]`).focus({preventScroll:true});
+  }
+  backTab() {
+    if (!this.phone || this.sel) return false;
+    const home = this.twoPane ? 'rig' : 'pack';
+    if (this.tab === home) return false;
+    this.switchTab(home); return true;
+  }
+  closeHelp() {
+    const panel = this.body?.querySelector('.bagHelpPanel:not([hidden])');
+    if (!panel) return false;
+    panel.hidden = true; $('invModal').querySelector('[data-bag-help]').focus({preventScroll:true}); return true;
+  }
+  // MF5 may request Rig when opening from its future HUD badge.
+  open({rigBadge = false} = {}) {
+    this.sel = null; this.binding = null; this.rigDrag = null; this.rigNotice = ''; this.drag = null; this.dragged = false; this.pocketPage = 0;
     this.raid.pendingPackSwap = null;
-    this.note = document.documentElement.classList.contains('touchUI')
-      ? t('Tap a piece, then a cell to move it there. You can also drag it; Rotate turns it.')
-      : t('Select a piece, then a cell to move it there. Drag with the mouse; right-click or Rotate turns it.');
-    this.note += ' ' + t('Select two carried pieces to swap them.');
-    if (!document.documentElement.classList.contains('touchUI')) this.note += ' ' + t('Enter selects or places. Arrow keys move. Esc cancels.');
+    const touch = document.documentElement.classList.contains('touchUI');
+    this.setLayout(this.isPhone(), rigBadge);
+    this.note = this.phone ? '' : touch ? touchHelp() : t('Select a piece, then a cell to move it there. Drag with the mouse; right-click or Rotate turns it.') + ' ' + t('Select two carried pieces to swap them.') + ' ' + t('Enter selects or places. Arrow keys move. Esc cancels.');
     this.render(true); this.restoreFocus();
+    $('invModal').querySelector('.modalBox').scrollTop = 0;
   }
   render(resetScroll = false) {
     if (!this.raid) return;
+    this.hud.inspect?.close();
     this.hud.tip.classList.add('hidden');
     const body = $('invBody'), left = resetScroll ? 0 : body.querySelector('.packScroll')?.scrollLeft;
+    const top = resetScroll ? 0 : body.querySelector('.packScroll')?.scrollTop;
+    const near = resetScroll ? 0 : body.querySelector('.bagNearby')?.scrollTop;
     const active = document.activeElement;
     const restore = !resetScroll && body.contains(active);
     const keys = ['bag', 'uid', 'pocket', 'cell', 'bind', 'row'].filter(key => key in (active?.dataset || {}));
-    body.innerHTML = bagHtml(this.raid, this.sel, this.note, this.hud.tips, this.binding, this.rigNotice);
+    body.innerHTML = bagHtml(this.raid, this.sel, this.note, this.hud.tips, this.binding, this.rigNotice, this);
+    if (this.phone) this.paintHeader();
     if (restore) {
       const next = keys.length && visibleControls(body).find(el => keys.every(key => el.dataset[key] === active.dataset[key]));
       (next || visibleControls(body)[0] || $('closeInv')).focus();
     }
-    if (left) body.querySelector('.packScroll').scrollLeft = left;
+    const frame = body.querySelector('.packScroll');
+    if (frame) { frame.scrollLeft = left || 0; frame.scrollTop = top || 0; }
+    if (near) body.querySelector('.bagNearby')?.scrollTo(0,near);
   }
   restoreFocus(uid) {
     if (this.sel?.cursor) { this.cursor(...this.sel.cursor); return; }
+    const modes = document.documentElement.classList;
+    if (!uid && modes.contains('touchUI') && !modes.contains('padNav')) {
+      $('invModal').focus({ preventScroll: true }); return;
+    }
     const body = $('invBody');
-    const el = (uid && [...body.querySelectorAll('[data-uid]')].find(n => n.dataset.uid === uid)) || body.querySelector('.piece,.near,button:not(:disabled)') || $('closeInv');
-    el.focus();
+    const controls = visibleControls(body);
+    const el = (uid && controls.find(n => n.dataset.uid === uid)) || controls.find(n => n.matches('.piece,.near,button:not(:disabled)')) || $('closeInv');
+    el.focus({ preventScroll: !uid });
   }
-  cancel() { const uid = this.sel?.uid; this.sel = null; this.drag = null; this.note = ''; this.render(); this.restoreFocus(uid); }
+  cancel() { const uid = this.sel?.uid; this.sel = null; this.drag = null; this.note = ''; this.render(); this.restoreFocus(uid); this.hud.inspect?.close(); }
   cursor(x,y) {
     const r = this.raid, it = this.item(this.sel.uid), pk = r.player.pack;
     x = Math.max(0,Math.min(pk.w-1,x)); y = Math.max(0,Math.min(pk.h-1,y));
     const ok = fitsAt(pk,occupancy(pk,r.player.inv,it),it,x,y,this.sel.r);
     const cell = this.grid().querySelector(`[data-cell="${x},${y}"]`);
     this.sel.cursor = [x,y]; cell.setAttribute('aria-label', `${x+1}, ${y+1} · ${t(ok?'Fits':'Does not fit there')}`); cell.focus();
-    $('invBody').querySelector('.bagNote').textContent = `${x+1}, ${y+1} · ${t(ok?'Fits':'Does not fit there')}`;
+    $('invModal').querySelector('.bagNote').textContent = `${x+1}, ${y+1} · ${t(ok?'Fits':'Does not fit there')}`;
     this.paintCells({x,y},it,this.sel.r,ok);
   }
   key(e) {
@@ -207,7 +305,9 @@ export class BagScreen {
           this.swap(el.dataset.uid); this.restoreFocus(uid); return;
         }
       }
-      this.select(el.dataset.uid,el.dataset.src); const at=this.item(el.dataset.uid).at;
+      this.select(el.dataset.uid,el.dataset.src);
+      if (this.phone && !this.twoPane) this.switchTab('pack');
+      const at=this.item(el.dataset.uid).at;
       this.render(); this.cursor(at?.x||0,at?.y||0); return;
     }
     if (!this.sel) return;
@@ -226,7 +326,7 @@ export class BagScreen {
     this.binding = null; this.rigNotice = ''; this.rigDrag = null;
     // Keep the newly focused cargo control or native details summary connected.
     const links = this.body?.querySelector('.rigLinks');
-    if (links) links.innerHTML = rigLinks(this.raid.player,true);
+    if (links) links.innerHTML = rigLinks(this.raid.player);
     paintRigStatus(this);
   }
   cancelBinding() {
@@ -261,12 +361,38 @@ export class BagScreen {
     this.note = ''; this.render(); this.focusBinding(side,row);
   }
   carried(s = this.sel) { return s && (s.src === 'inv' || s.src === 'pocket'); }
+  closeRecipes() {
+    const panel=this.body?.querySelector('#rigRecipePanel:not([hidden])');
+    if (!panel) return false;
+    panel.hidden=true;
+    const button=this.body.querySelector('[data-recipes]');
+    button.setAttribute('aria-expanded','false'); button.focus(); return true;
+  }
+  touchClick(e) { return e.pointerType==='touch' || (e.detail>0 && this.lastPointer==='touch'); }
   click(e) {
     if (this.dragged && e.detail > 0) { this.dragged = false; return; }
     if (!this.raid) return;
     const binding = e.target.closest('[data-bind]');
-    if (binding) { this.bindPiece(binding.dataset.bind, Number(binding.dataset.row)); return; }
+    if (binding) {
+      const {bind,row}=binding.dataset, lifting=!this.binding;
+      this.bindPiece(bind,Number(row));
+      if (lifting && this.binding && this.touchClick(e)) this.hud.inspect.open(this.body.querySelector(`[data-bind="${bind}"][data-row="${row}"]`),'touch');
+      return;
+    }
     if (this.binding || this.rigNotice) this.clearRig();
+    if (e.target.closest('[data-close-help]')) { this.closeHelp(); return; }
+    if (e.target.closest('[data-close-remove]')) {
+      const box = e.target.closest('.discard'); box.open = false; box.querySelector('summary').focus(); return;
+    }
+    if (e.target.closest('[data-recipes]')) {
+      const panel=this.body.querySelector('#rigRecipePanel');
+      if (!this.closeRecipes()) {
+        panel.hidden=false; e.target.closest('[data-recipes]').setAttribute('aria-expanded','true');
+        panel.querySelector('[data-close-recipes]').focus();
+      }
+      return;
+    }
+    if (e.target.closest('[data-close-recipes]')) { this.closeRecipes(); return; }
     if(e.target.hasAttribute('data-cancel')){const box=e.target.closest('details');box.open=false;box.querySelector('summary').focus();return;}
     if(e.target.dataset.part){bagDiscard(this.raid,e.target.dataset.part);this.render();return;}
     const btn = e.target.closest('[data-bag]');
@@ -278,7 +404,9 @@ export class BagScreen {
     if (pc?.dataset.src === 'inv' && this.sel?.src === 'inv' && this.sel.uid !== pc.dataset.uid) {
       this.swap(pc.dataset.uid); return;
     }
-    if (pc) { if (this.sel?.uid === pc.dataset.uid) this.sel = null; else this.select(pc.dataset.uid, pc.dataset.src); this.note = ''; this.render(); return; }
+    if (pc) { if (this.sel?.uid === pc.dataset.uid) this.sel = null; else this.select(pc.dataset.uid, pc.dataset.src); this.note = ''; this.render();
+      if (this.sel && this.touchClick(e)) this.hud.inspect.open(this.body.querySelector(`[data-uid="${CSS.escape(this.sel.uid)}"]`),'touch');
+      return; }
     const cell = e.target.closest('[data-cell]');
     if (cell) { const [x, y] = cell.dataset.cell.split(',').map(Number); this.place(x, y); return; }
     const pocket = e.target.closest('[data-pocket]');
@@ -308,6 +436,7 @@ export class BagScreen {
   }
   action(name, ds = {}) {
     const r = this.raid, s = this.sel;
+    if (name === 'pockets') this.pocketPage = (this.pocketPage + 1) % Number(ds.pages);
     if (['take', 'change', 'confirm'].includes(name)) {
       const n = r.nearby().find((n) => n.ref === ds.ref && n.item.uid === ds.uid);
       const ok = n?.item.kind === 'pack' ? r.swapPack(n.pickup, name) : r.bagTake(ds.ref, ds.uid);
@@ -336,6 +465,7 @@ export class BagScreen {
     return { x: Math.floor((px - rect.left) / st) - d.ox, y: Math.floor((py - rect.top) / st) - d.oy };
   }
   down(e) {
+    this.lastPointer=e.pointerType;
     this.dragged = false;
     const socket = e.target.closest('[data-bind]');
     if (socket && e.button === 0) {
@@ -354,7 +484,7 @@ export class BagScreen {
   move(e) {
     const rig = this.rigDrag;
     if (rig && rig.id === e.pointerId) {
-      if (!rig.on && Math.hypot(e.clientX-rig.x,e.clientY-rig.y) > 6) {
+      if (!rig.on && Math.hypot(e.clientX-rig.x,e.clientY-rig.y) >= (e.pointerType==='touch'?8:6)) {
         rig.on = true;
         // Capture on the stable bag body: lifting a piece replaces the socket buttons.
         this.body?.setPointerCapture?.(e.pointerId);
@@ -384,7 +514,7 @@ export class BagScreen {
     }
     const d = this.drag;
     if (d && d.id === e.pointerId) {
-      if (!d.on && Math.hypot(e.clientX - d.x0, e.clientY - d.y0) > 6) {
+      if (!d.on && Math.hypot(e.clientX - d.x0, e.clientY - d.y0) >= (e.pointerType==='touch'?8:6)) {
         d.on = true;
         const keep = this.sel?.uid === d.uid ? this.sel.r : null;
         this.select(d.uid, d.src);
@@ -400,8 +530,27 @@ export class BagScreen {
           d.el.style.visibility = 'hidden';
         } else d.el.classList.add('drag');
       }
-      if (d.on) { const z = uiScale(); (d.image || d.el).style.transform = `translate(${(e.clientX - d.x0) / z}px, ${(e.clientY - d.y0) / z}px)`; this.preview(e.clientX, e.clientY, d); }
+      if (d.on) { const z = uiScale(); (d.image || d.el).style.transform = `translate(${(e.clientX - d.x0) / z}px, ${(e.clientY - d.y0) / z}px)`; this.preview(e.clientX, e.clientY, d);
+        if (this.phone) this.panDrag(d, e.clientX, e.clientY);
+      }
     } else if (this.sel && e.pointerType === 'mouse') this.preview(e.clientX, e.clientY, { ox: 0, oy: 0 });
+  }
+  panDrag(d, x, y) {
+    d.pointer = [x,y];
+    if (d.panFrame) return;
+    const frame = this.body.querySelector('.packScroll');
+    const tick = () => {
+      d.panFrame = 0;
+      if (this.drag !== d || !d.on || !this.hud.invOpen || !frame.isConnected) return;
+      const [dx,dy] = edgePan(frame.getBoundingClientRect(), ...d.pointer);
+      if (!dx && !dy) return;
+      const z = uiScale(), oldX = frame.scrollLeft, oldY = frame.scrollTop;
+      frame.scrollBy(dx/z,dy/z);
+      if (oldX === frame.scrollLeft && oldY === frame.scrollTop) return;
+      this.preview(...d.pointer, d);
+      d.panFrame = requestAnimationFrame(tick);
+    };
+    d.panFrame = requestAnimationFrame(tick);
   }
   up(e) {
     const rig = this.rigDrag;
@@ -417,8 +566,9 @@ export class BagScreen {
       return;
     }
     const d = this.drag;
+    if (!d || d.id !== e.pointerId) return;
     this.drag = null;
-    if (!d || d.id !== e.pointerId || !d.on) return;
+    if (!d.on) return;
     this.dragged = true;   // swallow the click that follows a drag
     setTimeout(() => { this.dragged = false; }, 0);
     const c = this.cellAt(e.clientX, e.clientY, d), under = document.elementFromPoint(e.clientX, e.clientY);
