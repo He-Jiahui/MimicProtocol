@@ -771,7 +771,8 @@ export class Scene {
     const bossZoom = raid.boss && raid.boss.active ? 1.15 : 1;
     const d = c.dist * bossZoom;
     const la = 0.12;
-    const ax = Number.isFinite(input.aimX) ? input.aimX : px, az = Number.isFinite(input.aimZ) ? input.aimZ : pz - 1;
+    const sightX = input.viewAimX ?? input.aimX, sightZ = input.viewAimZ ?? input.aimZ;
+    const ax = Number.isFinite(sightX) ? sightX : px, az = Number.isFinite(sightZ) ? sightZ : pz - 1;
     const tTx = px + (ax - px) * la, tTz = pz + (az - pz) * la;
     const tEx = tTx, tEy = d * 0.866 + py, tEz = tTz + d * 0.5;
     // Shoulder: over the right shoulder, free pitch, pulled back far enough to see what is
