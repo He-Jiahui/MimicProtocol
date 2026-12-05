@@ -104,3 +104,7 @@ Ten additional case files and a frozen measurement receipt extend the operations
 ## Skill timeline editor (X-TIMELINE-EDITOR-1)
 
 Counted separately from the totals above. One case file with five cases: Score impact → [live wind-up length, a rule that protects a cue, a second shake, an accepted typing error, two owners of spawn](domains/vfx-rhythm/operations/score-impact/cases/editor-authoring.md) [5]. [Probe and receipt](practice/x-timeline-editor-1/README.md).
+
+## Mobile follow-up (X-MOBILE-FOLLOWUP-1)
+
+Counted separately from the totals above. Three case files with six cases, measured or read at `d04e63f3`; every "After" is E0 and belongs to `DESIGN-X-MOBILE-FOLLOWUP-1.md`. Browse → [the bag that opens at its bottom, six sockets in a 227 px column, the explanation under the fold](domains/ui-layout/operations/browse/cases/mobile-bag.md) [3] · Field → [two thumbs and one bracket, the dodge toward the enemy](domains/ui-layout/operations/field/cases/one-thumb-quick-cast.md) [2] · Offer → [cause, points, effect](domains/ui-layout/operations/offer/cases/trigger-effector-copy.md) [1]. [Probe](practice/x-mobile-followup-1/measure-bag.mjs) · [bag receipt](practice/x-mobile-followup-1/receipt-bag-d04e63f3.json) · [surface receipt](practice/x-mobile-followup-1/receipt-surfaces-d04e63f3.json).

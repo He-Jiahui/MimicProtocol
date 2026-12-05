@@ -1,0 +1,3991 @@
+{
+ "source": "tools/mobile-probe.mjs at d04e63f3 (unmodified), run from this worktree",
+ "revision": "d04e63f3eeec7523c3b854973618cbcc512044b0",
+ "browser": "Chrome/159.0.8154.33",
+ "at": "2026-12-05T02:32:50.436Z",
+ "errors": [],
+ "rows": [
+  {
+   "label": "phone-land-844x390",
+   "scale": 1,
+   "fieldCoverage": 13.08,
+   "surfaces": {
+    "pause": {
+     "screens": 1.28,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "pause:Guide": {
+     "screens": 1.55,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "pause:SETTINGS": {
+     "screens": 1.86,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "pause:GRAPHICS": {
+     "screens": 2.67,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "pause:COMBAT": {
+     "screens": 1.8,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "map": {
+     "screens": 2.99,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "bag": {
+     "screens": 1.89,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "offer": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "stall": {
+     "screens": 2.11,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "hub-field": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "station:barracks": {
+     "screens": 1.82,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "station:armory": {
+     "screens": 2.31,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "station:lab": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "station:quartermaster": {
+     "screens": 2.65,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "station:elevator": {
+     "screens": 4.3,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "station:liaison": {
+     "screens": 2.96,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "station:dispatch": {
+     "screens": 1.71,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "range-setup": {
+     "screens": 1.99,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "title": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "debrief": {
+     "screens": 1.03,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "walk-up:liaison": {
+     "screens": 3.08,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "walk-up:dispatch": {
+     "screens": 1.09,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "walk-up:armory": {
+     "screens": 2.31,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "walk-up:lab": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "walk-up:quartermaster": {
+     "screens": 2.65,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "walk-up:elevator": {
+     "screens": 4.3,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "walk-up:barracks": {
+     "screens": 1.82,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "barracks-tree": {
+     "screens": 7.56,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "bestiary": {
+     "screens": 2.94,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "cutscene-skip": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "prologue-card": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "end-card": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "chapter-card": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "ward-return": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "lift-choice": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "lift-confirm": {
+     "screens": 1.02,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    }
+   }
+  },
+  {
+   "label": "phone-land-844x390",
+   "scale": 1.5,
+   "fieldCoverage": 13.47,
+   "surfaces": {
+    "pause": {
+     "screens": 1.47,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "pause:Guide": {
+     "screens": 1.78,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "pause:SETTINGS": {
+     "screens": 2.14,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "pause:GRAPHICS": {
+     "screens": 3.01,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "pause:COMBAT": {
+     "screens": 2.05,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "map": {
+     "screens": 4.3,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "bag": {
+     "screens": 2.31,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "offer": {
+     "screens": 1.14,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "stall": {
+     "screens": 2.74,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "hub-field": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "station:barracks": {
+     "screens": 2.62,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "station:armory": {
+     "screens": 2.85,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "station:lab": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "station:quartermaster": {
+     "screens": 3.1,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "station:elevator": {
+     "screens": 4.83,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "station:liaison": {
+     "screens": 4.34,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "station:dispatch": {
+     "screens": 2,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "range-setup": {
+     "screens": 1.99,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "title": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "debrief": {
+     "screens": 1.2,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "walk-up:liaison": {
+     "screens": 4.23,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "walk-up:dispatch": {
+     "screens": 1.34,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "walk-up:armory": {
+     "screens": 2.85,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "walk-up:lab": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "walk-up:quartermaster": {
+     "screens": 3.1,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "walk-up:elevator": {
+     "screens": 4.83,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "walk-up:barracks": {
+     "screens": 2.37,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "barracks-tree": {
+     "screens": 9.63,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "bestiary": {
+     "screens": 2.94,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "cutscene-skip": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "prologue-card": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "end-card": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "chapter-card": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "ward-return": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "lift-choice": {
+     "screens": 1.06,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "lift-confirm": {
+     "screens": 1.25,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    }
+   }
+  },
+  {
+   "label": "phone-land-667x375",
+   "scale": 1,
+   "fieldCoverage": 16.85,
+   "surfaces": {
+    "pause": {
+     "screens": 1.34,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "pause:Guide": {
+     "screens": 1.61,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "pause:SETTINGS": {
+     "screens": 1.94,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "pause:GRAPHICS": {
+     "screens": 2.79,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "pause:COMBAT": {
+     "screens": 1.87,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "map": {
+     "screens": 4.33,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "bag": {
+     "screens": 2.17,
+     "scrollers": 2,
+     "sideways": true,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "offer": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "stall": {
+     "screens": 2.33,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "hub-field": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "station:barracks": {
+     "screens": 2.47,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "station:armory": {
+     "screens": 2.44,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "station:lab": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "station:quartermaster": {
+     "screens": 2.75,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "station:elevator": {
+     "screens": 8.19,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "station:liaison": {
+     "screens": 4.01,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "station:dispatch": {
+     "screens": 2.01,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "range-setup": {
+     "screens": 2.08,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "title": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "debrief": {
+     "screens": 1.07,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "walk-up:liaison": {
+     "screens": 4.12,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "walk-up:dispatch": {
+     "screens": 1.17,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "walk-up:armory": {
+     "screens": 2.44,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "walk-up:lab": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "walk-up:quartermaster": {
+     "screens": 2.75,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "walk-up:elevator": {
+     "screens": 8.19,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "walk-up:barracks": {
+     "screens": 2.24,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "barracks-tree": {
+     "screens": 13.17,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "bestiary": {
+     "screens": 3.03,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "cutscene-skip": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "prologue-card": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "end-card": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "chapter-card": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "ward-return": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "lift-choice": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "lift-confirm": {
+     "screens": 1.07,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    }
+   }
+  },
+  {
+   "label": "phone-land-667x375",
+   "scale": 1.5,
+   "fieldCoverage": 17.35,
+   "surfaces": {
+    "pause": {
+     "screens": 1.53,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "pause:Guide": {
+     "screens": 1.85,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "pause:SETTINGS": {
+     "screens": 2.23,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "pause:GRAPHICS": {
+     "screens": 3.13,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "pause:COMBAT": {
+     "screens": 2.14,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "map": {
+     "screens": 5.59,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "bag": {
+     "screens": 2.46,
+     "scrollers": 2,
+     "sideways": true,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "offer": {
+     "screens": 1.25,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "stall": {
+     "screens": 3.21,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "hub-field": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "station:barracks": {
+     "screens": 3.08,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "station:armory": {
+     "screens": 2.95,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "station:lab": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "station:quartermaster": {
+     "screens": 3.33,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "station:elevator": {
+     "screens": 8.73,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "station:liaison": {
+     "screens": 6.39,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "station:dispatch": {
+     "screens": 3.49,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "range-setup": {
+     "screens": 2.08,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "title": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "debrief": {
+     "screens": 1.46,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "walk-up:liaison": {
+     "screens": 6.83,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "walk-up:dispatch": {
+     "screens": 1.38,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "walk-up:armory": {
+     "screens": 2.95,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "walk-up:lab": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "walk-up:quartermaster": {
+     "screens": 3.33,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "walk-up:elevator": {
+     "screens": 8.73,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "walk-up:barracks": {
+     "screens": 2.82,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "barracks-tree": {
+     "screens": 15.96,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "bestiary": {
+     "screens": 3.03,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "cutscene-skip": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "prologue-card": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "end-card": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "chapter-card": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "ward-return": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "lift-choice": {
+     "screens": 1.11,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "lift-confirm": {
+     "screens": 1.36,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    }
+   }
+  },
+  {
+   "label": "phone-land-740x360",
+   "scale": 1,
+   "fieldCoverage": 15.48,
+   "surfaces": {
+    "pause": {
+     "screens": 1.4,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "pause:Guide": {
+     "screens": 1.69,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "pause:SETTINGS": {
+     "screens": 2.02,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "pause:GRAPHICS": {
+     "screens": 2.91,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "pause:COMBAT": {
+     "screens": 1.96,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "map": {
+     "screens": 4.15,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "bag": {
+     "screens": 2.16,
+     "scrollers": 2,
+     "sideways": true,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "offer": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "stall": {
+     "screens": 2.48,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "hub-field": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "station:barracks": {
+     "screens": 2.62,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "station:armory": {
+     "screens": 2.55,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "station:lab": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "station:quartermaster": {
+     "screens": 2.88,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "station:elevator": {
+     "screens": 9.1,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "station:liaison": {
+     "screens": 3.75,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "station:dispatch": {
+     "screens": 2.83,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "range-setup": {
+     "screens": 2.14,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "title": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "debrief": {
+     "screens": 1.12,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "walk-up:liaison": {
+     "screens": 3.83,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "walk-up:dispatch": {
+     "screens": 1.18,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "walk-up:armory": {
+     "screens": 2.55,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "walk-up:lab": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "walk-up:quartermaster": {
+     "screens": 2.88,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "walk-up:elevator": {
+     "screens": 9.1,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "walk-up:barracks": {
+     "screens": 2.14,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "barracks-tree": {
+     "screens": 13.42,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "bestiary": {
+     "screens": 3.18,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "cutscene-skip": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "prologue-card": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "end-card": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "chapter-card": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "ward-return": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "lift-choice": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "lift-confirm": {
+     "screens": 1.11,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    }
+   }
+  },
+  {
+   "label": "phone-land-740x360",
+   "scale": 1.5,
+   "fieldCoverage": 16,
+   "surfaces": {
+    "pause": {
+     "screens": 1.6,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "pause:Guide": {
+     "screens": 1.94,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "pause:SETTINGS": {
+     "screens": 2.33,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "pause:GRAPHICS": {
+     "screens": 3.27,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "pause:COMBAT": {
+     "screens": 2.24,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "map": {
+     "screens": 5.46,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "bag": {
+     "screens": 2.57,
+     "scrollers": 2,
+     "sideways": true,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "offer": {
+     "screens": 1.24,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "stall": {
+     "screens": 3.14,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "hub-field": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "station:barracks": {
+     "screens": 3.39,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "station:armory": {
+     "screens": 3.09,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "station:lab": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "station:quartermaster": {
+     "screens": 3.36,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "station:elevator": {
+     "screens": 9.65,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "station:liaison": {
+     "screens": 5.64,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "station:dispatch": {
+     "screens": 4,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "range-setup": {
+     "screens": 2.14,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "title": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "debrief": {
+     "screens": 1.31,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "walk-up:liaison": {
+     "screens": 5.93,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "walk-up:dispatch": {
+     "screens": 1.44,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "walk-up:armory": {
+     "screens": 3.09,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "walk-up:lab": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "walk-up:quartermaster": {
+     "screens": 3.36,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "walk-up:elevator": {
+     "screens": 9.65,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "walk-up:barracks": {
+     "screens": 2.84,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "barracks-tree": {
+     "screens": 16.41,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "bestiary": {
+     "screens": 3.18,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "cutscene-skip": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "prologue-card": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "end-card": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "chapter-card": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "ward-return": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "lift-choice": {
+     "screens": 1.16,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "lift-confirm": {
+     "screens": 1.36,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    }
+   }
+  },
+  {
+   "label": "phone-land-568x320",
+   "scale": 1,
+   "fieldCoverage": 17.22,
+   "surfaces": {
+    "pause": {
+     "screens": 1.58,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "pause:Guide": {
+     "screens": 1.91,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "pause:SETTINGS": {
+     "screens": 2.3,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "pause:GRAPHICS": {
+     "screens": 4.58,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "pause:COMBAT": {
+     "screens": 2.76,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "map": {
+     "screens": 6.07,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "bag": {
+     "screens": 2.62,
+     "scrollers": 2,
+     "sideways": true,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "offer": {
+     "screens": 1.05,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "stall": {
+     "screens": 4.42,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "hub-field": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "station:barracks": {
+     "screens": 3.36,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "station:armory": {
+     "screens": 2.89,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "station:lab": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "station:quartermaster": {
+     "screens": 3.31,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "station:elevator": {
+     "screens": 8.84,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "station:liaison": {
+     "screens": 6.57,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "station:dispatch": {
+     "screens": 4.51,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "range-setup": {
+     "screens": 2.84,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "title": {
+     "screens": 1.05,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "debrief": {
+     "screens": 1.3,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "walk-up:liaison": {
+     "screens": 6.6,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "walk-up:dispatch": {
+     "screens": 1.39,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "walk-up:armory": {
+     "screens": 2.89,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "walk-up:lab": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "walk-up:quartermaster": {
+     "screens": 3.31,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "walk-up:elevator": {
+     "screens": 8.84,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "walk-up:barracks": {
+     "screens": 2.81,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "barracks-tree": {
+     "screens": 15.97,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "bestiary": {
+     "screens": 3.57,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "cutscene-skip": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "prologue-card": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "end-card": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "chapter-card": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "ward-return": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "lift-choice": {
+     "screens": 1.24,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "lift-confirm": {
+     "screens": 1.49,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    }
+   }
+  },
+  {
+   "label": "phone-land-568x320",
+   "scale": 1.5,
+   "fieldCoverage": 17.42,
+   "surfaces": {
+    "pause": {
+     "screens": 1.88,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "pause:Guide": {
+     "screens": 2.26,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "pause:SETTINGS": {
+     "screens": 2.71,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "pause:GRAPHICS": {
+     "screens": 5.19,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "pause:COMBAT": {
+     "screens": 3.24,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "map": {
+     "screens": 7.56,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "bag": {
+     "screens": 2.98,
+     "scrollers": 2,
+     "sideways": true,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "offer": {
+     "screens": 1.58,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "stall": {
+     "screens": 6.19,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "hub-field": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "station:barracks": {
+     "screens": 4.35,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "station:armory": {
+     "screens": 3.56,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "station:lab": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "station:quartermaster": {
+     "screens": 4,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "station:elevator": {
+     "screens": 9.52,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "station:liaison": {
+     "screens": 16.72,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "station:dispatch": {
+     "screens": 7.63,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "range-setup": {
+     "screens": 2.84,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "title": {
+     "screens": 1.18,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "debrief": {
+     "screens": 1.73,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "walk-up:liaison": {
+     "screens": 16.93,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "walk-up:dispatch": {
+     "screens": 1.64,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "walk-up:armory": {
+     "screens": 3.56,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "walk-up:lab": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "walk-up:quartermaster": {
+     "screens": 4.07,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "walk-up:elevator": {
+     "screens": 9.52,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "walk-up:barracks": {
+     "screens": 3.74,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "barracks-tree": {
+     "screens": 19.69,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "bestiary": {
+     "screens": 3.57,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "cutscene-skip": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "prologue-card": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "end-card": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "chapter-card": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "ward-return": {
+     "screens": 1.04,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "lift-choice": {
+     "screens": 1.66,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "lift-confirm": {
+     "screens": 2.03,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    }
+   }
+  },
+  {
+   "label": "tablet-land-1180x820",
+   "scale": 1,
+   "fieldCoverage": 5.1,
+   "surfaces": {
+    "pause": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "pause:Guide": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "pause:SETTINGS": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "pause:GRAPHICS": {
+     "screens": 1.24,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "pause:COMBAT": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "map": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "bag": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "offer": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "stall": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "hub-field": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "station:barracks": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "station:armory": {
+     "screens": 1.06,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "station:lab": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "station:quartermaster": {
+     "screens": 1.2,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "station:elevator": {
+     "screens": 2.22,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "station:liaison": {
+     "screens": 1.29,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "station:dispatch": {
+     "screens": 1.5,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "range-setup": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "title": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "debrief": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "walk-up:liaison": {
+     "screens": 1.28,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "walk-up:dispatch": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "walk-up:armory": {
+     "screens": 1.06,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "walk-up:lab": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "walk-up:quartermaster": {
+     "screens": 1.2,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "walk-up:elevator": {
+     "screens": 2.22,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "walk-up:barracks": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "barracks-tree": {
+     "screens": 2.64,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "bestiary": {
+     "screens": 1.37,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "cutscene-skip": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "prologue-card": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "end-card": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "chapter-card": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "ward-return": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "lift-choice": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "lift-confirm": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    }
+   }
+  },
+  {
+   "label": "tablet-land-1180x820",
+   "scale": 1.5,
+   "fieldCoverage": 8.51,
+   "surfaces": {
+    "pause": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "pause:Guide": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "pause:SETTINGS": {
+     "screens": 1.13,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "pause:GRAPHICS": {
+     "screens": 1.59,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "pause:COMBAT": {
+     "screens": 1.11,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "map": {
+     "screens": 1.43,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "bag": {
+     "screens": 1.31,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "offer": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "stall": {
+     "screens": 1.03,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "hub-field": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "station:barracks": {
+     "screens": 1.58,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "station:armory": {
+     "screens": 1.57,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "station:lab": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "station:quartermaster": {
+     "screens": 1.68,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "station:elevator": {
+     "screens": 2.69,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "station:liaison": {
+     "screens": 2.09,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "station:dispatch": {
+     "screens": 2.65,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "range-setup": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "title": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "debrief": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "walk-up:liaison": {
+     "screens": 2.09,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "walk-up:dispatch": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "walk-up:armory": {
+     "screens": 1.57,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "walk-up:lab": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "walk-up:quartermaster": {
+     "screens": 1.68,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "walk-up:elevator": {
+     "screens": 2.69,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "walk-up:barracks": {
+     "screens": 1.15,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "barracks-tree": {
+     "screens": 4.86,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "bestiary": {
+     "screens": 1.37,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "cutscene-skip": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "prologue-card": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "end-card": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "chapter-card": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "ward-return": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "lift-choice": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "lift-confirm": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    }
+   }
+  },
+  {
+   "label": "tablet-land-1024x768",
+   "scale": 1,
+   "fieldCoverage": 6.28,
+   "surfaces": {
+    "pause": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "pause:Guide": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "pause:SETTINGS": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "pause:GRAPHICS": {
+     "screens": 1.33,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "pause:COMBAT": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "map": {
+     "screens": 1.16,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "bag": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "offer": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "stall": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "hub-field": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "station:barracks": {
+     "screens": 1.2,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "station:armory": {
+     "screens": 1.14,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "station:lab": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "station:quartermaster": {
+     "screens": 1.28,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "station:elevator": {
+     "screens": 2.23,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "station:liaison": {
+     "screens": 1.43,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "station:dispatch": {
+     "screens": 1.97,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "range-setup": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "title": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "debrief": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "walk-up:liaison": {
+     "screens": 1.48,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "walk-up:dispatch": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "walk-up:armory": {
+     "screens": 1.14,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "walk-up:lab": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "walk-up:quartermaster": {
+     "screens": 1.28,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "walk-up:elevator": {
+     "screens": 2.23,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "walk-up:barracks": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "barracks-tree": {
+     "screens": 3.45,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "bestiary": {
+     "screens": 1.46,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "cutscene-skip": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "prologue-card": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "end-card": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "chapter-card": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "ward-return": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "lift-choice": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "lift-confirm": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    }
+   }
+  },
+  {
+   "label": "tablet-land-1024x768",
+   "scale": 1.5,
+   "fieldCoverage": 10.47,
+   "surfaces": {
+    "pause": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "pause:Guide": {
+     "screens": 1.01,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "pause:SETTINGS": {
+     "screens": 1.21,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "pause:GRAPHICS": {
+     "screens": 1.71,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "pause:COMBAT": {
+     "screens": 1.19,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "map": {
+     "screens": 1.63,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "bag": {
+     "screens": 1.37,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "offer": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "stall": {
+     "screens": 1.19,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "hub-field": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "station:barracks": {
+     "screens": 1.84,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "station:armory": {
+     "screens": 1.68,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "station:lab": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "station:quartermaster": {
+     "screens": 1.79,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "station:elevator": {
+     "screens": 2.84,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "station:liaison": {
+     "screens": 2.37,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "station:dispatch": {
+     "screens": 3.67,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "range-setup": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "title": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "debrief": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "walk-up:liaison": {
+     "screens": 2.43,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "walk-up:dispatch": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "walk-up:armory": {
+     "screens": 1.68,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "walk-up:lab": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "walk-up:quartermaster": {
+     "screens": 1.79,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "walk-up:elevator": {
+     "screens": 2.84,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "walk-up:barracks": {
+     "screens": 1.37,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "barracks-tree": {
+     "screens": 5.5,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "bestiary": {
+     "screens": 1.46,
+     "scrollers": 1,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "cutscene-skip": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "prologue-card": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "end-card": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "chapter-card": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "ward-return": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "lift-choice": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    },
+    "lift-confirm": {
+     "screens": 1,
+     "scrollers": 0,
+     "sideways": false,
+     "fits": true,
+     "unreachable": 0,
+     "under44": 0,
+     "tinyText": 0
+    }
+   }
+  },
+  {
+   "label": "phone-portrait-390x844",
+   "scale": 1,
+   "portraitGate": true
+  },
+  {
+   "label": "phone-portrait-390x844",
+   "scale": 1.5,
+   "portraitGate": true
+  }
+ ]
+}

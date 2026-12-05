@@ -1,0 +1,5031 @@
+{
+ "revision": "d04e63f3eeec7523c3b854973618cbcc512044b0",
+ "at": "2026-12-05T02:36:55.643Z",
+ "browser": "Chrome/159.0.8154.33",
+ "rows": [
+  {
+   "w": 844,
+   "h": 390,
+   "scale": 1,
+   "field": {
+    "candidate": [
+     672,
+     26,
+     44,
+     44
+    ],
+    "candidateHits": [],
+    "candidateAboveAimZone": true,
+    "addedCoveragePct": 0.59,
+    "coverage": 18.34,
+    "menu": [
+     720,
+     26,
+     44,
+     44
+    ],
+    "map": [
+     768,
+     26,
+     66,
+     124
+    ],
+    "itemRow": [
+     324,
+     266,
+     196,
+     62
+    ],
+    "mission": [
+     10,
+     26,
+     264,
+     0
+    ],
+    "skillBar": [
+     674,
+     220,
+     160,
+     160
+    ],
+    "fire": [
+     770,
+     316,
+     64,
+     64
+    ],
+    "status": null,
+    "hp": [
+     349,
+     330,
+     146,
+     24
+    ]
+   },
+   "open": {
+    "vw": 844,
+    "vh": 390,
+    "modal": [
+     25,
+     10,
+     793,
+     370
+    ],
+    "modalFits": true,
+    "modalScreens": 1.89,
+    "bodyCols": "414.188px 345.156px",
+    "main": [
+     38,
+     -250,
+     414,
+     612
+    ],
+    "side": [
+     461,
+     -250,
+     345,
+     612
+    ],
+    "scrollers": [
+     {
+      "el": "modalBox",
+      "screensY": 1.89,
+      "sw": 791,
+      "cw": 791
+     }
+    ],
+    "pastRight": [],
+    "pageScrollsX": false,
+    "packGrid": [
+     38,
+     -201,
+     389,
+     389
+    ],
+    "cell": 46,
+    "packScroll": {
+     "sw": 413,
+     "cw": 413
+    },
+    "gridScreens": [
+     0.32,
+     1.38
+    ],
+    "rigScreens": [
+     0.19,
+     1.2
+    ],
+    "linksScreens": [
+     0.54,
+     0.89
+    ],
+    "statusScreens": [
+     0.9,
+     0.94
+    ],
+    "links": [
+     461,
+     -120,
+     345,
+     129
+    ],
+    "linksOverflowX": 0,
+    "bindPiece": {
+     "n": 12,
+     "minW": 55,
+     "minH": 51,
+     "maxRight": 806
+    },
+    "under44": 0,
+    "interactive": 20,
+    "tiny": [],
+    "statusText": 47
+   },
+   "selected": {
+    "vw": 844,
+    "vh": 390,
+    "modal": [
+     25,
+     10,
+     793,
+     370
+    ],
+    "modalFits": true,
+    "modalScreens": 1.86,
+    "bodyCols": "414.188px 345.156px",
+    "main": [
+     38,
+     18,
+     414,
+     598
+    ],
+    "side": [
+     461,
+     18,
+     345,
+     598
+    ],
+    "scrollers": [
+     {
+      "el": "modalBox",
+      "screensY": 1.86,
+      "sw": 791,
+      "cw": 791
+     }
+    ],
+    "pastRight": [],
+    "pageScrollsX": false,
+    "packGrid": [
+     38,
+     67,
+     389,
+     389
+    ],
+    "cell": 46,
+    "packScroll": {
+     "sw": 413,
+     "cw": 413
+    },
+    "gridScreens": [
+     0.32,
+     1.38
+    ],
+    "rigScreens": [
+     0.19,
+     1.38
+    ],
+    "linksScreens": [
+     0.54,
+     0.9
+    ],
+    "statusScreens": [
+     0.91,
+     1.12
+    ],
+    "links": [
+     461,
+     148,
+     345,
+     133
+    ],
+    "linksOverflowX": 0,
+    "bindPiece": {
+     "n": 12,
+     "minW": 55,
+     "minH": 53,
+     "maxRight": 806
+    },
+    "under44": 0,
+    "interactive": 20,
+    "tiny": [],
+    "statusText": 176,
+    "statusOnScreen": true,
+    "statusTopPx": 285
+   },
+   "ledger": {
+    "vw": 844,
+    "vh": 390,
+    "modal": [
+     25,
+     10,
+     793,
+     370
+    ],
+    "modalFits": true,
+    "modalScreens": 4.39,
+    "bodyCols": "414.188px 345.156px",
+    "main": [
+     38,
+     18,
+     414,
+     1532
+    ],
+    "side": [
+     461,
+     18,
+     345,
+     1532
+    ],
+    "scrollers": [
+     {
+      "el": "modalBox",
+      "screensY": 4.39,
+      "sw": 791,
+      "cw": 791
+     }
+    ],
+    "pastRight": [],
+    "pageScrollsX": false,
+    "packGrid": [
+     38,
+     67,
+     389,
+     389
+    ],
+    "cell": 46,
+    "packScroll": {
+     "sw": 413,
+     "cw": 413
+    },
+    "gridScreens": [
+     0.32,
+     1.38
+    ],
+    "rigScreens": [
+     0.19,
+     4.21
+    ],
+    "linksScreens": [
+     0.54,
+     0.89
+    ],
+    "statusScreens": [
+     0.9,
+     0.94
+    ],
+    "links": [
+     461,
+     148,
+     345,
+     129
+    ],
+    "linksOverflowX": 0,
+    "bindPiece": {
+     "n": 12,
+     "minW": 55,
+     "minH": 51,
+     "maxRight": 806
+    },
+    "under44": 0,
+    "interactive": 20,
+    "tiny": [],
+    "statusText": 47,
+    "ledgerPx": 1151
+   }
+  },
+  {
+   "w": 844,
+   "h": 390,
+   "scale": 1.25,
+   "field": {
+    "candidate": [
+     670,
+     26,
+     44,
+     44
+    ],
+    "candidateHits": [],
+    "candidateAboveAimZone": true,
+    "addedCoveragePct": 0.59,
+    "coverage": 20.81,
+    "menu": [
+     718,
+     26,
+     45,
+     45
+    ],
+    "map": [
+     768,
+     26,
+     66,
+     138
+    ],
+    "itemRow": [
+     300,
+     248,
+     245,
+     78
+    ],
+    "mission": [
+     10,
+     26,
+     264,
+     0
+    ],
+    "skillBar": [
+     674,
+     220,
+     160,
+     160
+    ],
+    "fire": [
+     770,
+     316,
+     64,
+     64
+    ],
+    "status": null,
+    "hp": [
+     349,
+     328,
+     146,
+     25
+    ]
+   },
+   "open": {
+    "vw": 844,
+    "vh": 390,
+    "modal": [
+     25,
+     10,
+     793,
+     370
+    ],
+    "modalFits": true,
+    "modalScreens": 2.31,
+    "bodyCols": "327.862px 273.225px",
+    "main": [
+     41,
+     -354,
+     410,
+     752
+    ],
+    "side": [
+     461,
+     -354,
+     342,
+     752
+    ],
+    "scrollers": [
+     {
+      "el": "modalBox",
+      "screensY": 2.31,
+      "sw": 633,
+      "cw": 633
+     }
+    ],
+    "pastRight": [],
+    "pageScrollsX": false,
+    "packGrid": [
+     41,
+     -294,
+     409,
+     409
+    ],
+    "cell": 48,
+    "packScroll": {
+     "sw": 327,
+     "cw": 327
+    },
+    "gridScreens": [
+     0.16,
+     1.55
+    ],
+    "rigScreens": [
+     -0.04,
+     1.64
+    ],
+    "linksScreens": [
+     0.57,
+     1.22
+    ],
+    "statusScreens": [
+     1.24,
+     1.3
+    ],
+    "links": [
+     461,
+     -176,
+     342,
+     193
+    ],
+    "linksOverflowX": 0,
+    "bindPiece": {
+     "n": 12,
+     "minW": 54,
+     "minH": 80,
+     "maxRight": 803
+    },
+    "under44": 0,
+    "interactive": 20,
+    "tiny": [],
+    "statusText": 47
+   },
+   "selected": {
+    "vw": 844,
+    "vh": 390,
+    "modal": [
+     25,
+     10,
+     793,
+     370
+    ],
+    "modalFits": true,
+    "modalScreens": 2.21,
+    "bodyCols": "327.862px 273.225px",
+    "main": [
+     41,
+     -49,
+     410,
+     718
+    ],
+    "side": [
+     461,
+     -49,
+     342,
+     718
+    ],
+    "scrollers": [
+     {
+      "el": "modalBox",
+      "screensY": 2.21,
+      "sw": 633,
+      "cw": 633
+     }
+    ],
+    "pastRight": [],
+    "pageScrollsX": false,
+    "packGrid": [
+     41,
+     11,
+     409,
+     409
+    ],
+    "cell": 48,
+    "packScroll": {
+     "sw": 327,
+     "cw": 327
+    },
+    "gridScreens": [
+     0.37,
+     1.76
+    ],
+    "rigScreens": [
+     0.17,
+     2.12
+    ],
+    "linksScreens": [
+     0.77,
+     1.44
+    ],
+    "statusScreens": [
+     1.46,
+     1.78
+    ],
+    "links": [
+     461,
+     129,
+     342,
+     197
+    ],
+    "linksOverflowX": 0,
+    "bindPiece": {
+     "n": 12,
+     "minW": 54,
+     "minH": 82,
+     "maxRight": 803
+    },
+    "under44": 0,
+    "interactive": 20,
+    "tiny": [],
+    "statusText": 176,
+    "statusOnScreen": false,
+    "statusTopPx": 331
+   },
+   "ledger": {
+    "vw": 844,
+    "vh": 390,
+    "modal": [
+     25,
+     10,
+     793,
+     370
+    ],
+    "modalFits": true,
+    "modalScreens": 6.15,
+    "bodyCols": "327.862px 273.225px",
+    "main": [
+     41,
+     -49,
+     410,
+     2165
+    ],
+    "side": [
+     461,
+     -49,
+     342,
+     2165
+    ],
+    "scrollers": [
+     {
+      "el": "modalBox",
+      "screensY": 6.15,
+      "sw": 633,
+      "cw": 633
+     }
+    ],
+    "pastRight": [],
+    "pageScrollsX": false,
+    "packGrid": [
+     41,
+     11,
+     409,
+     409
+    ],
+    "cell": 48,
+    "packScroll": {
+     "sw": 327,
+     "cw": 327
+    },
+    "gridScreens": [
+     0.37,
+     1.76
+    ],
+    "rigScreens": [
+     0.17,
+     7.32
+    ],
+    "linksScreens": [
+     0.77,
+     1.43
+    ],
+    "statusScreens": [
+     1.45,
+     1.51
+    ],
+    "links": [
+     461,
+     129,
+     342,
+     193
+    ],
+    "linksOverflowX": 0,
+    "bindPiece": {
+     "n": 12,
+     "minW": 54,
+     "minH": 80,
+     "maxRight": 803
+    },
+    "under44": 0,
+    "interactive": 20,
+    "tiny": [],
+    "statusText": 47,
+    "ledgerPx": 1654
+   }
+  },
+  {
+   "w": 844,
+   "h": 390,
+   "scale": 1.5,
+   "field": {
+    "candidate": [
+     670,
+     26,
+     44,
+     44
+    ],
+    "candidateHits": [],
+    "candidateAboveAimZone": true,
+    "addedCoveragePct": 0.59,
+    "coverage": 20.81,
+    "menu": [
+     718,
+     26,
+     45,
+     45
+    ],
+    "map": [
+     768,
+     26,
+     66,
+     138
+    ],
+    "itemRow": [
+     300,
+     248,
+     245,
+     78
+    ],
+    "mission": [
+     10,
+     26,
+     264,
+     0
+    ],
+    "skillBar": [
+     674,
+     220,
+     160,
+     160
+    ],
+    "fire": [
+     770,
+     316,
+     64,
+     64
+    ],
+    "status": null,
+    "hp": [
+     349,
+     328,
+     146,
+     25
+    ]
+   },
+   "open": {
+    "vw": 844,
+    "vh": 390,
+    "modal": [
+     25,
+     10,
+     793,
+     370
+    ],
+    "modalFits": true,
+    "modalScreens": 2.31,
+    "bodyCols": "327.862px 273.225px",
+    "main": [
+     41,
+     -354,
+     410,
+     752
+    ],
+    "side": [
+     461,
+     -354,
+     342,
+     752
+    ],
+    "scrollers": [
+     {
+      "el": "modalBox",
+      "screensY": 2.31,
+      "sw": 633,
+      "cw": 633
+     }
+    ],
+    "pastRight": [],
+    "pageScrollsX": false,
+    "packGrid": [
+     41,
+     -294,
+     409,
+     409
+    ],
+    "cell": 48,
+    "packScroll": {
+     "sw": 327,
+     "cw": 327
+    },
+    "gridScreens": [
+     0.16,
+     1.55
+    ],
+    "rigScreens": [
+     -0.04,
+     1.64
+    ],
+    "linksScreens": [
+     0.57,
+     1.22
+    ],
+    "statusScreens": [
+     1.24,
+     1.3
+    ],
+    "links": [
+     461,
+     -176,
+     342,
+     193
+    ],
+    "linksOverflowX": 0,
+    "bindPiece": {
+     "n": 12,
+     "minW": 54,
+     "minH": 80,
+     "maxRight": 803
+    },
+    "under44": 0,
+    "interactive": 20,
+    "tiny": [],
+    "statusText": 47
+   },
+   "selected": {
+    "vw": 844,
+    "vh": 390,
+    "modal": [
+     25,
+     10,
+     793,
+     370
+    ],
+    "modalFits": true,
+    "modalScreens": 2.21,
+    "bodyCols": "327.862px 273.225px",
+    "main": [
+     41,
+     -49,
+     410,
+     718
+    ],
+    "side": [
+     461,
+     -49,
+     342,
+     718
+    ],
+    "scrollers": [
+     {
+      "el": "modalBox",
+      "screensY": 2.21,
+      "sw": 633,
+      "cw": 633
+     }
+    ],
+    "pastRight": [],
+    "pageScrollsX": false,
+    "packGrid": [
+     41,
+     11,
+     409,
+     409
+    ],
+    "cell": 48,
+    "packScroll": {
+     "sw": 327,
+     "cw": 327
+    },
+    "gridScreens": [
+     0.37,
+     1.76
+    ],
+    "rigScreens": [
+     0.17,
+     2.12
+    ],
+    "linksScreens": [
+     0.77,
+     1.44
+    ],
+    "statusScreens": [
+     1.46,
+     1.78
+    ],
+    "links": [
+     461,
+     129,
+     342,
+     197
+    ],
+    "linksOverflowX": 0,
+    "bindPiece": {
+     "n": 12,
+     "minW": 54,
+     "minH": 82,
+     "maxRight": 803
+    },
+    "under44": 0,
+    "interactive": 20,
+    "tiny": [],
+    "statusText": 176,
+    "statusOnScreen": false,
+    "statusTopPx": 331
+   },
+   "ledger": {
+    "vw": 844,
+    "vh": 390,
+    "modal": [
+     25,
+     10,
+     793,
+     370
+    ],
+    "modalFits": true,
+    "modalScreens": 6.15,
+    "bodyCols": "327.862px 273.225px",
+    "main": [
+     41,
+     -49,
+     410,
+     2165
+    ],
+    "side": [
+     461,
+     -49,
+     342,
+     2165
+    ],
+    "scrollers": [
+     {
+      "el": "modalBox",
+      "screensY": 6.15,
+      "sw": 633,
+      "cw": 633
+     }
+    ],
+    "pastRight": [],
+    "pageScrollsX": false,
+    "packGrid": [
+     41,
+     11,
+     409,
+     409
+    ],
+    "cell": 48,
+    "packScroll": {
+     "sw": 327,
+     "cw": 327
+    },
+    "gridScreens": [
+     0.37,
+     1.76
+    ],
+    "rigScreens": [
+     0.17,
+     7.32
+    ],
+    "linksScreens": [
+     0.77,
+     1.43
+    ],
+    "statusScreens": [
+     1.45,
+     1.51
+    ],
+    "links": [
+     461,
+     129,
+     342,
+     193
+    ],
+    "linksOverflowX": 0,
+    "bindPiece": {
+     "n": 12,
+     "minW": 54,
+     "minH": 80,
+     "maxRight": 803
+    },
+    "under44": 0,
+    "interactive": 20,
+    "tiny": [],
+    "statusText": 47,
+    "ledgerPx": 1654
+   }
+  },
+  {
+   "w": 667,
+   "h": 375,
+   "scale": 1,
+   "field": {
+    "candidate": [
+     497,
+     26,
+     44,
+     44
+    ],
+    "candidateHits": [],
+    "candidateAboveAimZone": true,
+    "addedCoveragePct": 0.77,
+    "coverage": 23.77,
+    "menu": [
+     545,
+     26,
+     44,
+     44
+    ],
+    "map": [
+     593,
+     26,
+     64,
+     122
+    ],
+    "itemRow": [
+     236,
+     251,
+     196,
+     62
+    ],
+    "mission": [
+     10,
+     26,
+     207,
+     0
+    ],
+    "skillBar": [
+     497,
+     205,
+     160,
+     160
+    ],
+    "fire": [
+     593,
+     301,
+     64,
+     64
+    ],
+    "status": null,
+    "hp": [
+     261,
+     315,
+     146,
+     24
+    ]
+   },
+   "open": {
+    "vw": 667,
+    "vh": 375,
+    "modal": [
+     20,
+     10,
+     627,
+     355
+    ],
+    "modalFits": true,
+    "modalScreens": 2.17,
+    "bodyCols": "323.438px 269.531px",
+    "main": [
+     33,
+     -301,
+     323,
+     680
+    ],
+    "side": [
+     364,
+     -301,
+     270,
+     680
+    ],
+    "scrollers": [
+     {
+      "el": "modalBox",
+      "screensY": 2.17,
+      "sw": 625,
+      "cw": 625
+     },
+     {
+      "el": "packScroll",
+      "screensY": 1,
+      "sw": 373,
+      "cw": 322
+     }
+    ],
+    "pastRight": [],
+    "pageScrollsX": false,
+    "packGrid": [
+     33,
+     -252,
+     373,
+     373
+    ],
+    "cell": 44,
+    "packScroll": {
+     "sw": 373,
+     "cw": 322
+    },
+    "gridScreens": [
+     0.33,
+     1.39
+    ],
+    "rigScreens": [
+     0.2,
+     1.33
+    ],
+    "linksScreens": [
+     0.56,
+     1
+    ],
+    "statusScreens": [
+     1.02,
+     1.06
+    ],
+    "links": [
+     364,
+     -171,
+     279,
+     155
+    ],
+    "linksOverflowX": 0,
+    "bindPiece": {
+     "n": 12,
+     "minW": 44,
+     "minH": 65,
+     "maxRight": 643
+    },
+    "under44": 0,
+    "interactive": 20,
+    "tiny": [],
+    "statusText": 47
+   },
+   "selected": {
+    "vw": 667,
+    "vh": 375,
+    "modal": [
+     20,
+     10,
+     627,
+     355
+    ],
+    "modalFits": true,
+    "modalScreens": 2.08,
+    "bodyCols": "323.438px 269.531px",
+    "main": [
+     33,
+     4,
+     323,
+     651
+    ],
+    "side": [
+     364,
+     4,
+     270,
+     651
+    ],
+    "scrollers": [
+     {
+      "el": "modalBox",
+      "screensY": 2.08,
+      "sw": 625,
+      "cw": 625
+     },
+     {
+      "el": "packScroll",
+      "screensY": 1,
+      "sw": 373,
+      "cw": 322
+     }
+    ],
+    "pastRight": [],
+    "pageScrollsX": false,
+    "packGrid": [
+     33,
+     53,
+     373,
+     373
+    ],
+    "cell": 44,
+    "packScroll": {
+     "sw": 373,
+     "cw": 322
+    },
+    "gridScreens": [
+     0.33,
+     1.39
+    ],
+    "rigScreens": [
+     0.2,
+     1.51
+    ],
+    "linksScreens": [
+     0.56,
+     1.02
+    ],
+    "statusScreens": [
+     1.03,
+     1.24
+    ],
+    "links": [
+     364,
+     134,
+     279,
+     159
+    ],
+    "linksOverflowX": 0,
+    "bindPiece": {
+     "n": 12,
+     "minW": 44,
+     "minH": 67,
+     "maxRight": 643
+    },
+    "under44": 0,
+    "interactive": 20,
+    "tiny": [],
+    "statusText": 176,
+    "statusOnScreen": true,
+    "statusTopPx": 298
+   },
+   "ledger": {
+    "vw": 667,
+    "vh": 375,
+    "modal": [
+     20,
+     10,
+     627,
+     355
+    ],
+    "modalFits": true,
+    "modalScreens": 5.06,
+    "bodyCols": "323.438px 269.531px",
+    "main": [
+     33,
+     4,
+     323,
+     1702
+    ],
+    "side": [
+     364,
+     4,
+     270,
+     1702
+    ],
+    "scrollers": [
+     {
+      "el": "modalBox",
+      "screensY": 5.06,
+      "sw": 625,
+      "cw": 625
+     },
+     {
+      "el": "packScroll",
+      "screensY": 1,
+      "sw": 373,
+      "cw": 322
+     }
+    ],
+    "pastRight": [],
+    "pageScrollsX": false,
+    "packGrid": [
+     33,
+     53,
+     373,
+     373
+    ],
+    "cell": 44,
+    "packScroll": {
+     "sw": 373,
+     "cw": 322
+    },
+    "gridScreens": [
+     0.33,
+     1.39
+    ],
+    "rigScreens": [
+     0.2,
+     4.87
+    ],
+    "linksScreens": [
+     0.56,
+     1
+    ],
+    "statusScreens": [
+     1.02,
+     1.06
+    ],
+    "links": [
+     364,
+     134,
+     279,
+     155
+    ],
+    "linksOverflowX": 0,
+    "bindPiece": {
+     "n": 12,
+     "minW": 44,
+     "minH": 65,
+     "maxRight": 643
+    },
+    "under44": 0,
+    "interactive": 20,
+    "tiny": [],
+    "statusText": 47,
+    "ledgerPx": 1295
+   }
+  },
+  {
+   "w": 667,
+   "h": 375,
+   "scale": 1.25,
+   "field": {
+    "candidate": [
+     496,
+     26,
+     44,
+     44
+    ],
+    "candidateHits": [],
+    "candidateAboveAimZone": true,
+    "addedCoveragePct": 0.77,
+    "coverage": 27.01,
+    "menu": [
+     544,
+     26,
+     44,
+     44
+    ],
+    "map": [
+     593,
+     26,
+     64,
+     137
+    ],
+    "itemRow": [
+     211,
+     233,
+     245,
+     78
+    ],
+    "mission": [
+     10,
+     26,
+     207,
+     0
+    ],
+    "skillBar": [
+     497,
+     205,
+     160,
+     160
+    ],
+    "fire": [
+     593,
+     301,
+     64,
+     64
+    ],
+    "status": null,
+    "hp": [
+     261,
+     313,
+     146,
+     25
+    ]
+   },
+   "open": {
+    "vw": 667,
+    "vh": 375,
+    "modal": [
+     20,
+     10,
+     627,
+     355
+    ],
+    "modalFits": true,
+    "modalScreens": 2.46,
+    "bodyCols": "255.25px 212.712px",
+    "main": [
+     36,
+     -357,
+     319,
+     773
+    ],
+    "side": [
+     365,
+     -357,
+     266,
+     773
+    ],
+    "scrollers": [
+     {
+      "el": "modalBox",
+      "screensY": 2.46,
+      "sw": 502,
+      "cw": 500
+     },
+     {
+      "el": "packScroll",
+      "screensY": 1,
+      "sw": 309,
+      "cw": 254
+     }
+    ],
+    "pastRight": [
+     "rigNumber",
+     "bindPiece"
+    ],
+    "pageScrollsX": false,
+    "packGrid": [
+     36,
+     -279,
+     386,
+     386
+    ],
+    "cell": 45,
+    "packScroll": {
+     "sw": 309,
+     "cw": 254
+    },
+    "gridScreens": [
+     0.23,
+     1.6
+    ],
+    "rigScreens": [
+     -0.05,
+     1.98
+    ],
+    "linksScreens": [
+     0.66,
+     1.48
+    ],
+    "statusScreens": [
+     1.49,
+     1.63
+    ],
+    "links": [
+     365,
+     -159,
+     283,
+     231
+    ],
+    "linksOverflowX": 1,
+    "bindPiece": {
+     "n": 12,
+     "minW": 45,
+     "minH": 99,
+     "maxRight": 649
+    },
+    "under44": 0,
+    "interactive": 20,
+    "tiny": [],
+    "statusText": 47
+   },
+   "selected": {
+    "vw": 667,
+    "vh": 375,
+    "modal": [
+     20,
+     10,
+     627,
+     355
+    ],
+    "modalFits": true,
+    "modalScreens": 2.37,
+    "bodyCols": "255.25px 212.712px",
+    "main": [
+     36,
+     -86,
+     319,
+     739
+    ],
+    "side": [
+     365,
+     -86,
+     266,
+     739
+    ],
+    "scrollers": [
+     {
+      "el": "modalBox",
+      "screensY": 2.37,
+      "sw": 502,
+      "cw": 500
+     },
+     {
+      "el": "packScroll",
+      "screensY": 1,
+      "sw": 309,
+      "cw": 254
+     }
+    ],
+    "pastRight": [
+     "rigNumber",
+     "bindPiece"
+    ],
+    "pageScrollsX": false,
+    "packGrid": [
+     36,
+     -8,
+     386,
+     386
+    ],
+    "cell": 45,
+    "packScroll": {
+     "sw": 309,
+     "cw": 254
+    },
+    "gridScreens": [
+     0.43,
+     1.79
+    ],
+    "rigScreens": [
+     0.15,
+     2.45
+    ],
+    "linksScreens": [
+     0.85,
+     1.68
+    ],
+    "statusScreens": [
+     1.7,
+     2.1
+    ],
+    "links": [
+     365,
+     112,
+     283,
+     235
+    ],
+    "linksOverflowX": 1,
+    "bindPiece": {
+     "n": 12,
+     "minW": 45,
+     "minH": 101,
+     "maxRight": 649
+    },
+    "under44": 0,
+    "interactive": 20,
+    "tiny": [],
+    "statusText": 176,
+    "statusOnScreen": false,
+    "statusTopPx": 352
+   },
+   "ledger": {
+    "vw": 667,
+    "vh": 375,
+    "modal": [
+     20,
+     10,
+     627,
+     355
+    ],
+    "modalFits": true,
+    "modalScreens": 7.7,
+    "bodyCols": "255.25px 212.712px",
+    "main": [
+     36,
+     -86,
+     319,
+     2620
+    ],
+    "side": [
+     365,
+     -86,
+     266,
+     2620
+    ],
+    "scrollers": [
+     {
+      "el": "modalBox",
+      "screensY": 7.7,
+      "sw": 502,
+      "cw": 500
+     },
+     {
+      "el": "packScroll",
+      "screensY": 1,
+      "sw": 309,
+      "cw": 254
+     }
+    ],
+    "pastRight": [
+     "rigNumber",
+     "bindPiece"
+    ],
+    "pageScrollsX": false,
+    "packGrid": [
+     36,
+     -8,
+     386,
+     386
+    ],
+    "cell": 45,
+    "packScroll": {
+     "sw": 309,
+     "cw": 254
+    },
+    "gridScreens": [
+     0.43,
+     1.79
+    ],
+    "rigScreens": [
+     0.15,
+     9.15
+    ],
+    "linksScreens": [
+     0.85,
+     1.67
+    ],
+    "statusScreens": [
+     1.69,
+     1.82
+    ],
+    "links": [
+     365,
+     112,
+     283,
+     231
+    ],
+    "linksOverflowX": 1,
+    "bindPiece": {
+     "n": 12,
+     "minW": 45,
+     "minH": 99,
+     "maxRight": 649
+    },
+    "under44": 0,
+    "interactive": 20,
+    "tiny": [],
+    "statusText": 47,
+    "ledgerPx": 2014
+   }
+  },
+  {
+   "w": 667,
+   "h": 375,
+   "scale": 1.5,
+   "field": {
+    "candidate": [
+     496,
+     26,
+     44,
+     44
+    ],
+    "candidateHits": [],
+    "candidateAboveAimZone": true,
+    "addedCoveragePct": 0.77,
+    "coverage": 27.01,
+    "menu": [
+     544,
+     26,
+     44,
+     44
+    ],
+    "map": [
+     593,
+     26,
+     64,
+     137
+    ],
+    "itemRow": [
+     211,
+     233,
+     245,
+     78
+    ],
+    "mission": [
+     10,
+     26,
+     207,
+     0
+    ],
+    "skillBar": [
+     497,
+     205,
+     160,
+     160
+    ],
+    "fire": [
+     593,
+     301,
+     64,
+     64
+    ],
+    "status": null,
+    "hp": [
+     261,
+     313,
+     146,
+     25
+    ]
+   },
+   "open": {
+    "vw": 667,
+    "vh": 375,
+    "modal": [
+     20,
+     10,
+     627,
+     355
+    ],
+    "modalFits": true,
+    "modalScreens": 2.46,
+    "bodyCols": "255.25px 212.712px",
+    "main": [
+     36,
+     -357,
+     319,
+     773
+    ],
+    "side": [
+     365,
+     -357,
+     266,
+     773
+    ],
+    "scrollers": [
+     {
+      "el": "modalBox",
+      "screensY": 2.46,
+      "sw": 502,
+      "cw": 500
+     },
+     {
+      "el": "packScroll",
+      "screensY": 1,
+      "sw": 309,
+      "cw": 254
+     }
+    ],
+    "pastRight": [
+     "rigNumber",
+     "bindPiece"
+    ],
+    "pageScrollsX": false,
+    "packGrid": [
+     36,
+     -279,
+     386,
+     386
+    ],
+    "cell": 45,
+    "packScroll": {
+     "sw": 309,
+     "cw": 254
+    },
+    "gridScreens": [
+     0.23,
+     1.6
+    ],
+    "rigScreens": [
+     -0.05,
+     1.98
+    ],
+    "linksScreens": [
+     0.66,
+     1.48
+    ],
+    "statusScreens": [
+     1.49,
+     1.63
+    ],
+    "links": [
+     365,
+     -159,
+     283,
+     231
+    ],
+    "linksOverflowX": 1,
+    "bindPiece": {
+     "n": 12,
+     "minW": 45,
+     "minH": 99,
+     "maxRight": 649
+    },
+    "under44": 0,
+    "interactive": 20,
+    "tiny": [],
+    "statusText": 47
+   },
+   "selected": {
+    "vw": 667,
+    "vh": 375,
+    "modal": [
+     20,
+     10,
+     627,
+     355
+    ],
+    "modalFits": true,
+    "modalScreens": 2.37,
+    "bodyCols": "255.25px 212.712px",
+    "main": [
+     36,
+     -86,
+     319,
+     739
+    ],
+    "side": [
+     365,
+     -86,
+     266,
+     739
+    ],
+    "scrollers": [
+     {
+      "el": "modalBox",
+      "screensY": 2.37,
+      "sw": 502,
+      "cw": 500
+     },
+     {
+      "el": "packScroll",
+      "screensY": 1,
+      "sw": 309,
+      "cw": 254
+     }
+    ],
+    "pastRight": [
+     "rigNumber",
+     "bindPiece"
+    ],
+    "pageScrollsX": false,
+    "packGrid": [
+     36,
+     -8,
+     386,
+     386
+    ],
+    "cell": 45,
+    "packScroll": {
+     "sw": 309,
+     "cw": 254
+    },
+    "gridScreens": [
+     0.43,
+     1.79
+    ],
+    "rigScreens": [
+     0.15,
+     2.45
+    ],
+    "linksScreens": [
+     0.85,
+     1.68
+    ],
+    "statusScreens": [
+     1.7,
+     2.1
+    ],
+    "links": [
+     365,
+     112,
+     283,
+     235
+    ],
+    "linksOverflowX": 1,
+    "bindPiece": {
+     "n": 12,
+     "minW": 45,
+     "minH": 101,
+     "maxRight": 649
+    },
+    "under44": 0,
+    "interactive": 20,
+    "tiny": [],
+    "statusText": 176,
+    "statusOnScreen": false,
+    "statusTopPx": 352
+   },
+   "ledger": {
+    "vw": 667,
+    "vh": 375,
+    "modal": [
+     20,
+     10,
+     627,
+     355
+    ],
+    "modalFits": true,
+    "modalScreens": 7.7,
+    "bodyCols": "255.25px 212.712px",
+    "main": [
+     36,
+     -86,
+     319,
+     2620
+    ],
+    "side": [
+     365,
+     -86,
+     266,
+     2620
+    ],
+    "scrollers": [
+     {
+      "el": "modalBox",
+      "screensY": 7.7,
+      "sw": 502,
+      "cw": 500
+     },
+     {
+      "el": "packScroll",
+      "screensY": 1,
+      "sw": 309,
+      "cw": 254
+     }
+    ],
+    "pastRight": [
+     "rigNumber",
+     "bindPiece"
+    ],
+    "pageScrollsX": false,
+    "packGrid": [
+     36,
+     -8,
+     386,
+     386
+    ],
+    "cell": 45,
+    "packScroll": {
+     "sw": 309,
+     "cw": 254
+    },
+    "gridScreens": [
+     0.43,
+     1.79
+    ],
+    "rigScreens": [
+     0.15,
+     9.15
+    ],
+    "linksScreens": [
+     0.85,
+     1.67
+    ],
+    "statusScreens": [
+     1.69,
+     1.82
+    ],
+    "links": [
+     365,
+     112,
+     283,
+     231
+    ],
+    "linksOverflowX": 1,
+    "bindPiece": {
+     "n": 12,
+     "minW": 45,
+     "minH": 99,
+     "maxRight": 649
+    },
+    "under44": 0,
+    "interactive": 20,
+    "tiny": [],
+    "statusText": 47,
+    "ledgerPx": 2014
+   }
+  },
+  {
+   "w": 740,
+   "h": 360,
+   "scale": 1,
+   "field": {
+    "candidate": [
+     573,
+     26,
+     44,
+     44
+    ],
+    "candidateHits": [],
+    "candidateAboveAimZone": true,
+    "addedCoveragePct": 0.73,
+    "coverage": 21.98,
+    "menu": [
+     621,
+     26,
+     44,
+     44
+    ],
+    "map": [
+     669,
+     26,
+     61,
+     119
+    ],
+    "itemRow": [
+     272,
+     236,
+     196,
+     62
+    ],
+    "mission": [
+     10,
+     26,
+     230,
+     0
+    ],
+    "skillBar": [
+     570,
+     190,
+     160,
+     160
+    ],
+    "fire": [
+     666,
+     286,
+     64,
+     64
+    ],
+    "status": null,
+    "hp": [
+     297,
+     300,
+     146,
+     24
+    ]
+   },
+   "open": {
+    "vw": 740,
+    "vh": 360,
+    "modal": [
+     22,
+     10,
+     696,
+     340
+    ],
+    "modalFits": true,
+    "modalScreens": 2.16,
+    "bodyCols": "360.859px 300.734px",
+    "main": [
+     35,
+     -308,
+     361,
+     645
+    ],
+    "side": [
+     404,
+     -308,
+     301,
+     645
+    ],
+    "scrollers": [
+     {
+      "el": "modalBox",
+      "screensY": 2.16,
+      "sw": 694,
+      "cw": 694
+     },
+     {
+      "el": "packScroll",
+      "screensY": 1,
+      "sw": 373,
+      "cw": 360
+     }
+    ],
+    "pastRight": [],
+    "pageScrollsX": false,
+    "packGrid": [
+     35,
+     -259,
+     373,
+     373
+    ],
+    "cell": 44,
+    "packScroll": {
+     "sw": 373,
+     "cw": 360
+    },
+    "gridScreens": [
+     0.35,
+     1.45
+    ],
+    "rigScreens": [
+     0.2,
+     1.31
+    ],
+    "linksScreens": [
+     0.59,
+     0.97
+    ],
+    "statusScreens": [
+     0.98,
+     1.03
+    ],
+    "links": [
+     404,
+     -178,
+     301,
+     129
+    ],
+    "linksOverflowX": 0,
+    "bindPiece": {
+     "n": 12,
+     "minW": 48,
+     "minH": 51,
+     "maxRight": 705
+    },
+    "under44": 0,
+    "interactive": 20,
+    "tiny": [],
+    "statusText": 47
+   },
+   "selected": {
+    "vw": 740,
+    "vh": 360,
+    "modal": [
+     22,
+     10,
+     696,
+     340
+    ],
+    "modalFits": true,
+    "modalScreens": 2.12,
+    "bodyCols": "360.859px 300.734px",
+    "main": [
+     35,
+     -4,
+     361,
+     631
+    ],
+    "side": [
+     404,
+     -4,
+     301,
+     631
+    ],
+    "scrollers": [
+     {
+      "el": "modalBox",
+      "screensY": 2.12,
+      "sw": 694,
+      "cw": 694
+     },
+     {
+      "el": "packScroll",
+      "screensY": 1,
+      "sw": 373,
+      "cw": 360
+     }
+    ],
+    "pastRight": [],
+    "pageScrollsX": false,
+    "packGrid": [
+     35,
+     45,
+     373,
+     373
+    ],
+    "cell": 44,
+    "packScroll": {
+     "sw": 373,
+     "cw": 360
+    },
+    "gridScreens": [
+     0.35,
+     1.45
+    ],
+    "rigScreens": [
+     0.2,
+     1.58
+    ],
+    "linksScreens": [
+     0.59,
+     1.06
+    ],
+    "statusScreens": [
+     1.07,
+     1.29
+    ],
+    "links": [
+     404,
+     126,
+     301,
+     159
+    ],
+    "linksOverflowX": 0,
+    "bindPiece": {
+     "n": 12,
+     "minW": 48,
+     "minH": 67,
+     "maxRight": 705
+    },
+    "under44": 0,
+    "interactive": 20,
+    "tiny": [],
+    "statusText": 176,
+    "statusOnScreen": false,
+    "statusTopPx": 290
+   },
+   "ledger": {
+    "vw": 740,
+    "vh": 360,
+    "modal": [
+     22,
+     10,
+     696,
+     340
+    ],
+    "modalFits": true,
+    "modalScreens": 5.21,
+    "bodyCols": "360.859px 300.734px",
+    "main": [
+     35,
+     -4,
+     361,
+     1676
+    ],
+    "side": [
+     404,
+     -4,
+     301,
+     1676
+    ],
+    "scrollers": [
+     {
+      "el": "modalBox",
+      "screensY": 5.21,
+      "sw": 694,
+      "cw": 694
+     },
+     {
+      "el": "packScroll",
+      "screensY": 1,
+      "sw": 373,
+      "cw": 360
+     }
+    ],
+    "pastRight": [],
+    "pageScrollsX": false,
+    "packGrid": [
+     35,
+     45,
+     373,
+     373
+    ],
+    "cell": 44,
+    "packScroll": {
+     "sw": 373,
+     "cw": 360
+    },
+    "gridScreens": [
+     0.35,
+     1.45
+    ],
+    "rigScreens": [
+     0.2,
+     5.01
+    ],
+    "linksScreens": [
+     0.59,
+     0.97
+    ],
+    "statusScreens": [
+     0.98,
+     1.03
+    ],
+    "links": [
+     404,
+     126,
+     301,
+     129
+    ],
+    "linksOverflowX": 0,
+    "bindPiece": {
+     "n": 12,
+     "minW": 48,
+     "minH": 51,
+     "maxRight": 705
+    },
+    "under44": 0,
+    "interactive": 20,
+    "tiny": [],
+    "statusText": 47,
+    "ledgerPx": 1295
+   }
+  },
+  {
+   "w": 740,
+   "h": 360,
+   "scale": 1.25,
+   "field": {
+    "candidate": [
+     572,
+     26,
+     44,
+     44
+    ],
+    "candidateHits": [],
+    "candidateAboveAimZone": true,
+    "addedCoveragePct": 0.73,
+    "coverage": 25.06,
+    "menu": [
+     620,
+     26,
+     44,
+     44
+    ],
+    "map": [
+     669,
+     26,
+     61,
+     137
+    ],
+    "itemRow": [
+     248,
+     218,
+     245,
+     78
+    ],
+    "mission": [
+     10,
+     26,
+     230,
+     0
+    ],
+    "skillBar": [
+     570,
+     190,
+     160,
+     160
+    ],
+    "fire": [
+     666,
+     286,
+     64,
+     64
+    ],
+    "status": null,
+    "hp": [
+     297,
+     298,
+     146,
+     25
+    ]
+   },
+   "open": {
+    "vw": 740,
+    "vh": 360,
+    "modal": [
+     22,
+     10,
+     696,
+     340
+    ],
+    "modalFits": true,
+    "modalScreens": 2.57,
+    "bodyCols": "285.2px 237.675px",
+    "main": [
+     38,
+     -364,
+     357,
+     773
+    ],
+    "side": [
+     405,
+     -364,
+     297,
+     773
+    ],
+    "scrollers": [
+     {
+      "el": "modalBox",
+      "screensY": 2.57,
+      "sw": 555,
+      "cw": 555
+     },
+     {
+      "el": "packScroll",
+      "screensY": 1,
+      "sw": 309,
+      "cw": 284
+     }
+    ],
+    "pastRight": [],
+    "pageScrollsX": false,
+    "packGrid": [
+     38,
+     -286,
+     386,
+     386
+    ],
+    "cell": 45,
+    "packScroll": {
+     "sw": 309,
+     "cw": 284
+    },
+    "gridScreens": [
+     0.24,
+     1.67
+    ],
+    "rigScreens": [
+     -0.05,
+     2.05
+    ],
+    "linksScreens": [
+     0.68,
+     1.52
+    ],
+    "statusScreens": [
+     1.54,
+     1.68
+    ],
+    "links": [
+     405,
+     -166,
+     297,
+     226
+    ],
+    "linksOverflowX": 0,
+    "bindPiece": {
+     "n": 12,
+     "minW": 46,
+     "minH": 97,
+     "maxRight": 702
+    },
+    "under44": 0,
+    "interactive": 20,
+    "tiny": [],
+    "statusText": 47
+   },
+   "selected": {
+    "vw": 740,
+    "vh": 360,
+    "modal": [
+     22,
+     10,
+     696,
+     340
+    ],
+    "modalFits": true,
+    "modalScreens": 2.47,
+    "bodyCols": "285.2px 237.675px",
+    "main": [
+     38,
+     -92,
+     357,
+     739
+    ],
+    "side": [
+     405,
+     -92,
+     297,
+     739
+    ],
+    "scrollers": [
+     {
+      "el": "modalBox",
+      "screensY": 2.47,
+      "sw": 555,
+      "cw": 555
+     },
+     {
+      "el": "packScroll",
+      "screensY": 1,
+      "sw": 309,
+      "cw": 284
+     }
+    ],
+    "pastRight": [],
+    "pageScrollsX": false,
+    "packGrid": [
+     38,
+     -14,
+     386,
+     386
+    ],
+    "cell": 45,
+    "packScroll": {
+     "sw": 309,
+     "cw": 284
+    },
+    "gridScreens": [
+     0.44,
+     1.87
+    ],
+    "rigScreens": [
+     0.15,
+     2.47
+    ],
+    "linksScreens": [
+     0.88,
+     1.73
+    ],
+    "statusScreens": [
+     1.75,
+     2.1
+    ],
+    "links": [
+     405,
+     106,
+     297,
+     230
+    ],
+    "linksOverflowX": 0,
+    "bindPiece": {
+     "n": 12,
+     "minW": 46,
+     "minH": 99,
+     "maxRight": 702
+    },
+    "under44": 0,
+    "interactive": 20,
+    "tiny": [],
+    "statusText": 176,
+    "statusOnScreen": false,
+    "statusTopPx": 341
+   },
+   "ledger": {
+    "vw": 740,
+    "vh": 360,
+    "modal": [
+     22,
+     10,
+     696,
+     340
+    ],
+    "modalFits": true,
+    "modalScreens": 7.84,
+    "bodyCols": "285.2px 237.675px",
+    "main": [
+     38,
+     -92,
+     357,
+     2552
+    ],
+    "side": [
+     405,
+     -92,
+     297,
+     2552
+    ],
+    "scrollers": [
+     {
+      "el": "modalBox",
+      "screensY": 7.84,
+      "sw": 555,
+      "cw": 555
+     },
+     {
+      "el": "packScroll",
+      "screensY": 1,
+      "sw": 309,
+      "cw": 284
+     }
+    ],
+    "pastRight": [],
+    "pageScrollsX": false,
+    "packGrid": [
+     38,
+     -14,
+     386,
+     386
+    ],
+    "cell": 45,
+    "packScroll": {
+     "sw": 309,
+     "cw": 284
+    },
+    "gridScreens": [
+     0.44,
+     1.87
+    ],
+    "rigScreens": [
+     0.15,
+     9.37
+    ],
+    "linksScreens": [
+     0.88,
+     1.72
+    ],
+    "statusScreens": [
+     1.74,
+     1.88
+    ],
+    "links": [
+     405,
+     106,
+     297,
+     226
+    ],
+    "linksOverflowX": 0,
+    "bindPiece": {
+     "n": 12,
+     "minW": 46,
+     "minH": 97,
+     "maxRight": 702
+    },
+    "under44": 0,
+    "interactive": 20,
+    "tiny": [],
+    "statusText": 47,
+    "ledgerPx": 1969
+   }
+  },
+  {
+   "w": 740,
+   "h": 360,
+   "scale": 1.5,
+   "field": {
+    "candidate": [
+     572,
+     26,
+     44,
+     44
+    ],
+    "candidateHits": [],
+    "candidateAboveAimZone": true,
+    "addedCoveragePct": 0.73,
+    "coverage": 25.06,
+    "menu": [
+     620,
+     26,
+     44,
+     44
+    ],
+    "map": [
+     669,
+     26,
+     61,
+     137
+    ],
+    "itemRow": [
+     248,
+     218,
+     245,
+     78
+    ],
+    "mission": [
+     10,
+     26,
+     230,
+     0
+    ],
+    "skillBar": [
+     570,
+     190,
+     160,
+     160
+    ],
+    "fire": [
+     666,
+     286,
+     64,
+     64
+    ],
+    "status": null,
+    "hp": [
+     297,
+     298,
+     146,
+     25
+    ]
+   },
+   "open": {
+    "vw": 740,
+    "vh": 360,
+    "modal": [
+     22,
+     10,
+     696,
+     340
+    ],
+    "modalFits": true,
+    "modalScreens": 2.57,
+    "bodyCols": "285.2px 237.675px",
+    "main": [
+     38,
+     -364,
+     357,
+     773
+    ],
+    "side": [
+     405,
+     -364,
+     297,
+     773
+    ],
+    "scrollers": [
+     {
+      "el": "modalBox",
+      "screensY": 2.57,
+      "sw": 555,
+      "cw": 555
+     },
+     {
+      "el": "packScroll",
+      "screensY": 1,
+      "sw": 309,
+      "cw": 284
+     }
+    ],
+    "pastRight": [],
+    "pageScrollsX": false,
+    "packGrid": [
+     38,
+     -286,
+     386,
+     386
+    ],
+    "cell": 45,
+    "packScroll": {
+     "sw": 309,
+     "cw": 284
+    },
+    "gridScreens": [
+     0.24,
+     1.67
+    ],
+    "rigScreens": [
+     -0.05,
+     2.05
+    ],
+    "linksScreens": [
+     0.68,
+     1.52
+    ],
+    "statusScreens": [
+     1.54,
+     1.68
+    ],
+    "links": [
+     405,
+     -166,
+     297,
+     226
+    ],
+    "linksOverflowX": 0,
+    "bindPiece": {
+     "n": 12,
+     "minW": 46,
+     "minH": 97,
+     "maxRight": 702
+    },
+    "under44": 0,
+    "interactive": 20,
+    "tiny": [],
+    "statusText": 47
+   },
+   "selected": {
+    "vw": 740,
+    "vh": 360,
+    "modal": [
+     22,
+     10,
+     696,
+     340
+    ],
+    "modalFits": true,
+    "modalScreens": 2.47,
+    "bodyCols": "285.2px 237.675px",
+    "main": [
+     38,
+     -92,
+     357,
+     739
+    ],
+    "side": [
+     405,
+     -92,
+     297,
+     739
+    ],
+    "scrollers": [
+     {
+      "el": "modalBox",
+      "screensY": 2.47,
+      "sw": 555,
+      "cw": 555
+     },
+     {
+      "el": "packScroll",
+      "screensY": 1,
+      "sw": 309,
+      "cw": 284
+     }
+    ],
+    "pastRight": [],
+    "pageScrollsX": false,
+    "packGrid": [
+     38,
+     -14,
+     386,
+     386
+    ],
+    "cell": 45,
+    "packScroll": {
+     "sw": 309,
+     "cw": 284
+    },
+    "gridScreens": [
+     0.44,
+     1.87
+    ],
+    "rigScreens": [
+     0.15,
+     2.47
+    ],
+    "linksScreens": [
+     0.88,
+     1.73
+    ],
+    "statusScreens": [
+     1.75,
+     2.1
+    ],
+    "links": [
+     405,
+     106,
+     297,
+     230
+    ],
+    "linksOverflowX": 0,
+    "bindPiece": {
+     "n": 12,
+     "minW": 46,
+     "minH": 99,
+     "maxRight": 702
+    },
+    "under44": 0,
+    "interactive": 20,
+    "tiny": [],
+    "statusText": 176,
+    "statusOnScreen": false,
+    "statusTopPx": 341
+   },
+   "ledger": {
+    "vw": 740,
+    "vh": 360,
+    "modal": [
+     22,
+     10,
+     696,
+     340
+    ],
+    "modalFits": true,
+    "modalScreens": 7.84,
+    "bodyCols": "285.2px 237.675px",
+    "main": [
+     38,
+     -92,
+     357,
+     2552
+    ],
+    "side": [
+     405,
+     -92,
+     297,
+     2552
+    ],
+    "scrollers": [
+     {
+      "el": "modalBox",
+      "screensY": 7.84,
+      "sw": 555,
+      "cw": 555
+     },
+     {
+      "el": "packScroll",
+      "screensY": 1,
+      "sw": 309,
+      "cw": 284
+     }
+    ],
+    "pastRight": [],
+    "pageScrollsX": false,
+    "packGrid": [
+     38,
+     -14,
+     386,
+     386
+    ],
+    "cell": 45,
+    "packScroll": {
+     "sw": 309,
+     "cw": 284
+    },
+    "gridScreens": [
+     0.44,
+     1.87
+    ],
+    "rigScreens": [
+     0.15,
+     9.37
+    ],
+    "linksScreens": [
+     0.88,
+     1.72
+    ],
+    "statusScreens": [
+     1.74,
+     1.88
+    ],
+    "links": [
+     405,
+     106,
+     297,
+     226
+    ],
+    "linksOverflowX": 0,
+    "bindPiece": {
+     "n": 12,
+     "minW": 46,
+     "minH": 97,
+     "maxRight": 702
+    },
+    "under44": 0,
+    "interactive": 20,
+    "tiny": [],
+    "statusText": 47,
+    "ledgerPx": 1969
+   }
+  },
+  {
+   "w": 568,
+   "h": 320,
+   "scale": 1,
+   "field": {
+    "candidate": [
+     418,
+     26,
+     44,
+     44
+    ],
+    "candidateHits": [],
+    "candidateAboveAimZone": true,
+    "addedCoveragePct": 1.07,
+    "coverage": 28.44,
+    "menu": [
+     466,
+     26,
+     44,
+     44
+    ],
+    "map": [
+     514,
+     26,
+     44,
+     65
+    ],
+    "itemRow": [
+     186,
+     196,
+     196,
+     62
+    ],
+    "mission": [
+     10,
+     26,
+     175,
+     0
+    ],
+    "skillBar": [
+     418,
+     116,
+     140,
+     194
+    ],
+    "fire": [
+     494,
+     246,
+     64,
+     64
+    ],
+    "status": null,
+    "hp": [
+     249,
+     260,
+     70,
+     24
+    ]
+   },
+   "open": {
+    "vw": 568,
+    "vh": 320,
+    "modal": [
+     17,
+     10,
+     534,
+     300
+    ],
+    "modalFits": true,
+    "modalScreens": 2.62,
+    "bodyCols": "272.672px 227.234px",
+    "main": [
+     30,
+     -343,
+     273,
+     695
+    ],
+    "side": [
+     311,
+     -343,
+     227,
+     695
+    ],
+    "scrollers": [
+     {
+      "el": "modalBox",
+      "screensY": 2.62,
+      "sw": 572,
+      "cw": 532
+     },
+     {
+      "el": "packScroll",
+      "screensY": 1,
+      "sw": 373,
+      "cw": 272
+     }
+    ],
+    "pastRight": [
+     "rigHeading",
+     "rigTypeCount",
+     "rigCap",
+     "rigLinks",
+     "binding",
+     "rigNumber",
+     "bindPiece",
+     "art",
+     "SPAN",
+     "wire"
+    ],
+    "pageScrollsX": false,
+    "packGrid": [
+     30,
+     -279,
+     373,
+     373
+    ],
+    "cell": 44,
+    "packScroll": {
+     "sw": 373,
+     "cw": 272
+    },
+    "gridScreens": [
+     0.45,
+     1.7
+    ],
+    "rigScreens": [
+     0.23,
+     1.58
+    ],
+    "linksScreens": [
+     0.67,
+     1.19
+    ],
+    "statusScreens": [
+     1.2,
+     1.25
+    ],
+    "links": [
+     311,
+     -213,
+     279,
+     155
+    ],
+    "linksOverflowX": 0,
+    "bindPiece": {
+     "n": 12,
+     "minW": 44,
+     "minH": 65,
+     "maxRight": 590
+    },
+    "under44": 0,
+    "interactive": 20,
+    "tiny": [],
+    "statusText": 47
+   },
+   "selected": {
+    "vw": 568,
+    "vh": 320,
+    "modal": [
+     17,
+     10,
+     534,
+     300
+    ],
+    "modalFits": true,
+    "modalScreens": 2.52,
+    "bodyCols": "272.672px 227.234px",
+    "main": [
+     30,
+     -24,
+     273,
+     666
+    ],
+    "side": [
+     311,
+     -24,
+     227,
+     666
+    ],
+    "scrollers": [
+     {
+      "el": "modalBox",
+      "screensY": 2.52,
+      "sw": 572,
+      "cw": 532
+     },
+     {
+      "el": "packScroll",
+      "screensY": 1,
+      "sw": 373,
+      "cw": 272
+     }
+    ],
+    "pastRight": [
+     "rigHeading",
+     "rigTypeCount",
+     "rigCap",
+     "rigLinks",
+     "binding",
+     "rigNumber",
+     "bindPiece",
+     "art",
+     "SPAN",
+     "wire"
+    ],
+    "pageScrollsX": false,
+    "packGrid": [
+     30,
+     40,
+     373,
+     373
+    ],
+    "cell": 44,
+    "packScroll": {
+     "sw": 373,
+     "cw": 272
+    },
+    "gridScreens": [
+     0.45,
+     1.7
+    ],
+    "rigScreens": [
+     0.23,
+     1.79
+    ],
+    "linksScreens": [
+     0.67,
+     1.2
+    ],
+    "statusScreens": [
+     1.22,
+     1.47
+    ],
+    "links": [
+     311,
+     106,
+     279,
+     159
+    ],
+    "linksOverflowX": 0,
+    "bindPiece": {
+     "n": 12,
+     "minW": 44,
+     "minH": 67,
+     "maxRight": 590
+    },
+    "under44": 0,
+    "interactive": 20,
+    "tiny": [],
+    "statusText": 176,
+    "statusOnScreen": false,
+    "statusTopPx": 270
+   },
+   "ledger": {
+    "vw": 568,
+    "vh": 320,
+    "modal": [
+     17,
+     10,
+     534,
+     300
+    ],
+    "modalFits": true,
+    "modalScreens": 6.05,
+    "bodyCols": "272.672px 227.234px",
+    "main": [
+     30,
+     -24,
+     273,
+     1717
+    ],
+    "side": [
+     311,
+     -24,
+     227,
+     1717
+    ],
+    "scrollers": [
+     {
+      "el": "modalBox",
+      "screensY": 6.05,
+      "sw": 572,
+      "cw": 532
+     },
+     {
+      "el": "packScroll",
+      "screensY": 1,
+      "sw": 373,
+      "cw": 272
+     }
+    ],
+    "pastRight": [
+     "rigHeading",
+     "rigTypeCount",
+     "rigCap",
+     "rigLinks",
+     "binding",
+     "rigNumber",
+     "bindPiece",
+     "art",
+     "SPAN",
+     "wire"
+    ],
+    "pageScrollsX": false,
+    "packGrid": [
+     30,
+     40,
+     373,
+     373
+    ],
+    "cell": 44,
+    "packScroll": {
+     "sw": 373,
+     "cw": 272
+    },
+    "gridScreens": [
+     0.45,
+     1.7
+    ],
+    "rigScreens": [
+     0.23,
+     5.77
+    ],
+    "linksScreens": [
+     0.67,
+     1.19
+    ],
+    "statusScreens": [
+     1.2,
+     1.25
+    ],
+    "links": [
+     311,
+     106,
+     279,
+     155
+    ],
+    "linksOverflowX": 0,
+    "bindPiece": {
+     "n": 12,
+     "minW": 44,
+     "minH": 65,
+     "maxRight": 590
+    },
+    "under44": 0,
+    "interactive": 20,
+    "tiny": [],
+    "statusText": 47,
+    "ledgerPx": 1295
+   }
+  },
+  {
+   "w": 568,
+   "h": 320,
+   "scale": 1.25,
+   "field": {
+    "candidate": [
+     417,
+     26,
+     44,
+     44
+    ],
+    "candidateHits": [],
+    "candidateAboveAimZone": true,
+    "addedCoveragePct": 1.07,
+    "coverage": 32.4,
+    "menu": [
+     465,
+     26,
+     44,
+     44
+    ],
+    "map": [
+     514,
+     26,
+     44,
+     69
+    ],
+    "itemRow": [
+     162,
+     178,
+     245,
+     78
+    ],
+    "mission": [
+     10,
+     26,
+     175,
+     0
+    ],
+    "skillBar": [
+     418,
+     116,
+     140,
+     194
+    ],
+    "fire": [
+     494,
+     246,
+     64,
+     64
+    ],
+    "status": null,
+    "hp": [
+     249,
+     258,
+     70,
+     25
+    ]
+   },
+   "open": {
+    "vw": 568,
+    "vh": 320,
+    "modal": [
+     17,
+     10,
+     534,
+     300
+    ],
+    "modalFits": true,
+    "modalScreens": 2.98,
+    "bodyCols": "214.65px 178.875px",
+    "main": [
+     33,
+     -384,
+     268,
+     791
+    ],
+    "side": [
+     311,
+     -384,
+     224,
+     791
+    ],
+    "scrollers": [
+     {
+      "el": "modalBox",
+      "screensY": 2.98,
+      "sw": 462,
+      "cw": 426
+     },
+     {
+      "el": "packScroll",
+      "screensY": 1,
+      "sw": 309,
+      "cw": 214
+     }
+    ],
+    "pastRight": [
+     "rigHeading",
+     "SPAN",
+     "rigTypeCount",
+     "rigCap",
+     "rigLinks",
+     "binding",
+     "rigNumber",
+     "bindPiece",
+     "art",
+     "wire"
+    ],
+    "pageScrollsX": false,
+    "packGrid": [
+     33,
+     -306,
+     386,
+     386
+    ],
+    "cell": 45,
+    "packScroll": {
+     "sw": 309,
+     "cw": 214
+    },
+    "gridScreens": [
+     0.25,
+     1.88
+    ],
+    "rigScreens": [
+     -0.08,
+     2.15
+    ],
+    "linksScreens": [
+     0.61,
+     1.58
+    ],
+    "statusScreens": [
+     1.6,
+     1.73
+    ],
+    "links": [
+     311,
+     -222,
+     283,
+     231
+    ],
+    "linksOverflowX": 1,
+    "bindPiece": {
+     "n": 12,
+     "minW": 45,
+     "minH": 99,
+     "maxRight": 595
+    },
+    "under44": 0,
+    "interactive": 20,
+    "tiny": [],
+    "statusText": 47
+   },
+   "selected": {
+    "vw": 568,
+    "vh": 320,
+    "modal": [
+     17,
+     10,
+     534,
+     300
+    ],
+    "modalFits": true,
+    "modalScreens": 2.81,
+    "bodyCols": "214.65px 178.875px",
+    "main": [
+     33,
+     -78,
+     268,
+     739
+    ],
+    "side": [
+     311,
+     -78,
+     224,
+     739
+    ],
+    "scrollers": [
+     {
+      "el": "modalBox",
+      "screensY": 2.81,
+      "sw": 462,
+      "cw": 426
+     },
+     {
+      "el": "packScroll",
+      "screensY": 1,
+      "sw": 309,
+      "cw": 214
+     }
+    ],
+    "pastRight": [
+     "rigHeading",
+     "SPAN",
+     "rigTypeCount",
+     "rigCap",
+     "rigLinks",
+     "binding",
+     "rigNumber",
+     "bindPiece",
+     "art",
+     "wire"
+    ],
+    "pageScrollsX": false,
+    "packGrid": [
+     33,
+     0,
+     386,
+     386
+    ],
+    "cell": 45,
+    "packScroll": {
+     "sw": 309,
+     "cw": 214
+    },
+    "gridScreens": [
+     0.51,
+     2.13
+    ],
+    "rigScreens": [
+     0.18,
+     2.62
+    ],
+    "linksScreens": [
+     0.86,
+     1.85
+    ],
+    "statusScreens": [
+     1.87,
+     2.2
+    ],
+    "links": [
+     311,
+     84,
+     283,
+     235
+    ],
+    "linksOverflowX": 1,
+    "bindPiece": {
+     "n": 12,
+     "minW": 45,
+     "minH": 101,
+     "maxRight": 595
+    },
+    "under44": 0,
+    "interactive": 20,
+    "tiny": [],
+    "statusText": 176,
+    "statusOnScreen": false,
+    "statusTopPx": 324
+   },
+   "ledger": {
+    "vw": 568,
+    "vh": 320,
+    "modal": [
+     17,
+     10,
+     534,
+     300
+    ],
+    "modalFits": true,
+    "modalScreens": 7.14,
+    "bodyCols": "214.65px 178.875px",
+    "main": [
+     33,
+     -78,
+     268,
+     2029
+    ],
+    "side": [
+     311,
+     -78,
+     224,
+     2029
+    ],
+    "scrollers": [
+     {
+      "el": "modalBox",
+      "screensY": 7.14,
+      "sw": 462,
+      "cw": 426
+     },
+     {
+      "el": "packScroll",
+      "screensY": 1,
+      "sw": 309,
+      "cw": 214
+     }
+    ],
+    "pastRight": [
+     "rigHeading",
+     "SPAN",
+     "rigTypeCount",
+     "rigCap",
+     "rigLinks",
+     "binding",
+     "rigNumber",
+     "bindPiece",
+     "art",
+     "wire"
+    ],
+    "pageScrollsX": false,
+    "packGrid": [
+     33,
+     0,
+     386,
+     386
+    ],
+    "cell": 45,
+    "packScroll": {
+     "sw": 309,
+     "cw": 214
+    },
+    "gridScreens": [
+     0.51,
+     2.13
+    ],
+    "rigScreens": [
+     0.18,
+     8.37
+    ],
+    "linksScreens": [
+     0.86,
+     1.83
+    ],
+    "statusScreens": [
+     1.85,
+     1.99
+    ],
+    "links": [
+     311,
+     84,
+     283,
+     231
+    ],
+    "linksOverflowX": 1,
+    "bindPiece": {
+     "n": 12,
+     "minW": 45,
+     "minH": 99,
+     "maxRight": 595
+    },
+    "under44": 0,
+    "interactive": 20,
+    "tiny": [],
+    "statusText": 47,
+    "ledgerPx": 1465
+   }
+  },
+  {
+   "w": 568,
+   "h": 320,
+   "scale": 1.5,
+   "field": {
+    "candidate": [
+     417,
+     26,
+     44,
+     44
+    ],
+    "candidateHits": [],
+    "candidateAboveAimZone": true,
+    "addedCoveragePct": 1.07,
+    "coverage": 32.4,
+    "menu": [
+     465,
+     26,
+     44,
+     44
+    ],
+    "map": [
+     514,
+     26,
+     44,
+     69
+    ],
+    "itemRow": [
+     162,
+     178,
+     245,
+     78
+    ],
+    "mission": [
+     10,
+     26,
+     175,
+     0
+    ],
+    "skillBar": [
+     418,
+     116,
+     140,
+     194
+    ],
+    "fire": [
+     494,
+     246,
+     64,
+     64
+    ],
+    "status": null,
+    "hp": [
+     249,
+     258,
+     70,
+     25
+    ]
+   },
+   "open": {
+    "vw": 568,
+    "vh": 320,
+    "modal": [
+     17,
+     10,
+     534,
+     300
+    ],
+    "modalFits": true,
+    "modalScreens": 2.98,
+    "bodyCols": "214.65px 178.875px",
+    "main": [
+     33,
+     -384,
+     268,
+     791
+    ],
+    "side": [
+     311,
+     -384,
+     224,
+     791
+    ],
+    "scrollers": [
+     {
+      "el": "modalBox",
+      "screensY": 2.98,
+      "sw": 462,
+      "cw": 426
+     },
+     {
+      "el": "packScroll",
+      "screensY": 1,
+      "sw": 309,
+      "cw": 214
+     }
+    ],
+    "pastRight": [
+     "rigHeading",
+     "SPAN",
+     "rigTypeCount",
+     "rigCap",
+     "rigLinks",
+     "binding",
+     "rigNumber",
+     "bindPiece",
+     "art",
+     "wire"
+    ],
+    "pageScrollsX": false,
+    "packGrid": [
+     33,
+     -306,
+     386,
+     386
+    ],
+    "cell": 45,
+    "packScroll": {
+     "sw": 309,
+     "cw": 214
+    },
+    "gridScreens": [
+     0.25,
+     1.88
+    ],
+    "rigScreens": [
+     -0.08,
+     2.15
+    ],
+    "linksScreens": [
+     0.61,
+     1.58
+    ],
+    "statusScreens": [
+     1.6,
+     1.73
+    ],
+    "links": [
+     311,
+     -222,
+     283,
+     231
+    ],
+    "linksOverflowX": 1,
+    "bindPiece": {
+     "n": 12,
+     "minW": 45,
+     "minH": 99,
+     "maxRight": 595
+    },
+    "under44": 0,
+    "interactive": 20,
+    "tiny": [],
+    "statusText": 47
+   },
+   "selected": {
+    "vw": 568,
+    "vh": 320,
+    "modal": [
+     17,
+     10,
+     534,
+     300
+    ],
+    "modalFits": true,
+    "modalScreens": 2.81,
+    "bodyCols": "214.65px 178.875px",
+    "main": [
+     33,
+     -78,
+     268,
+     739
+    ],
+    "side": [
+     311,
+     -78,
+     224,
+     739
+    ],
+    "scrollers": [
+     {
+      "el": "modalBox",
+      "screensY": 2.81,
+      "sw": 462,
+      "cw": 426
+     },
+     {
+      "el": "packScroll",
+      "screensY": 1,
+      "sw": 309,
+      "cw": 214
+     }
+    ],
+    "pastRight": [
+     "rigHeading",
+     "SPAN",
+     "rigTypeCount",
+     "rigCap",
+     "rigLinks",
+     "binding",
+     "rigNumber",
+     "bindPiece",
+     "art",
+     "wire"
+    ],
+    "pageScrollsX": false,
+    "packGrid": [
+     33,
+     0,
+     386,
+     386
+    ],
+    "cell": 45,
+    "packScroll": {
+     "sw": 309,
+     "cw": 214
+    },
+    "gridScreens": [
+     0.51,
+     2.13
+    ],
+    "rigScreens": [
+     0.18,
+     2.62
+    ],
+    "linksScreens": [
+     0.86,
+     1.85
+    ],
+    "statusScreens": [
+     1.87,
+     2.2
+    ],
+    "links": [
+     311,
+     84,
+     283,
+     235
+    ],
+    "linksOverflowX": 1,
+    "bindPiece": {
+     "n": 12,
+     "minW": 45,
+     "minH": 101,
+     "maxRight": 595
+    },
+    "under44": 0,
+    "interactive": 20,
+    "tiny": [],
+    "statusText": 176,
+    "statusOnScreen": false,
+    "statusTopPx": 324
+   },
+   "ledger": {
+    "vw": 568,
+    "vh": 320,
+    "modal": [
+     17,
+     10,
+     534,
+     300
+    ],
+    "modalFits": true,
+    "modalScreens": 7.14,
+    "bodyCols": "214.65px 178.875px",
+    "main": [
+     33,
+     -78,
+     268,
+     2029
+    ],
+    "side": [
+     311,
+     -78,
+     224,
+     2029
+    ],
+    "scrollers": [
+     {
+      "el": "modalBox",
+      "screensY": 7.14,
+      "sw": 462,
+      "cw": 426
+     },
+     {
+      "el": "packScroll",
+      "screensY": 1,
+      "sw": 309,
+      "cw": 214
+     }
+    ],
+    "pastRight": [
+     "rigHeading",
+     "SPAN",
+     "rigTypeCount",
+     "rigCap",
+     "rigLinks",
+     "binding",
+     "rigNumber",
+     "bindPiece",
+     "art",
+     "wire"
+    ],
+    "pageScrollsX": false,
+    "packGrid": [
+     33,
+     0,
+     386,
+     386
+    ],
+    "cell": 45,
+    "packScroll": {
+     "sw": 309,
+     "cw": 214
+    },
+    "gridScreens": [
+     0.51,
+     2.13
+    ],
+    "rigScreens": [
+     0.18,
+     8.37
+    ],
+    "linksScreens": [
+     0.86,
+     1.83
+    ],
+    "statusScreens": [
+     1.85,
+     1.99
+    ],
+    "links": [
+     311,
+     84,
+     283,
+     231
+    ],
+    "linksOverflowX": 1,
+    "bindPiece": {
+     "n": 12,
+     "minW": 45,
+     "minH": 99,
+     "maxRight": 595
+    },
+    "under44": 0,
+    "interactive": 20,
+    "tiny": [],
+    "statusText": 47,
+    "ledgerPx": 1465
+   }
+  },
+  {
+   "w": 1180,
+   "h": 820,
+   "scale": 1,
+   "field": {
+    "candidate": [
+     988,
+     26,
+     44,
+     44
+    ],
+    "candidateHits": [],
+    "candidateAboveAimZone": true,
+    "addedCoveragePct": 0.2,
+    "coverage": 6.89,
+    "menu": [
+     1036,
+     26,
+     44,
+     44
+    ],
+    "map": [
+     1088,
+     26,
+     82,
+     126
+    ],
+    "itemRow": [
+     492,
+     696,
+     196,
+     62
+    ],
+    "mission": [
+     10,
+     26,
+     371,
+     0
+    ],
+    "skillBar": [
+     952,
+     620,
+     218,
+     190
+    ],
+    "fire": [
+     1106,
+     746,
+     64,
+     64
+    ],
+    "status": null,
+    "hp": [
+     517,
+     760,
+     146,
+     24
+    ]
+   },
+   "open": {
+    "vw": 1180,
+    "vh": 820,
+    "modal": [
+     125,
+     57,
+     930,
+     705
+    ],
+    "modalFits": true,
+    "modalScreens": 1,
+    "bodyCols": "473.453px 394.547px",
+    "main": [
+     152,
+     129,
+     473,
+     612
+    ],
+    "side": [
+     633,
+     129,
+     395,
+     612
+    ],
+    "scrollers": [],
+    "pastRight": [],
+    "pageScrollsX": false,
+    "packGrid": [
+     152,
+     179,
+     389,
+     389
+    ],
+    "cell": 46,
+    "packScroll": {
+     "sw": 472,
+     "cw": 472
+    },
+    "gridScreens": [
+     0.17,
+     0.73
+    ],
+    "rigScreens": [
+     0.1,
+     0.61
+    ],
+    "linksScreens": [
+     0.26,
+     0.44
+    ],
+    "statusScreens": [
+     0.45,
+     0.47
+    ],
+    "links": [
+     633,
+     240,
+     395,
+     129
+    ],
+    "linksOverflowX": 0,
+    "bindPiece": {
+     "n": 12,
+     "minW": 63,
+     "minH": 51,
+     "maxRight": 1028
+    },
+    "under44": 0,
+    "interactive": 20,
+    "tiny": [],
+    "statusText": 47
+   },
+   "selected": {
+    "vw": 1180,
+    "vh": 820,
+    "modal": [
+     125,
+     64,
+     930,
+     691
+    ],
+    "modalFits": true,
+    "modalScreens": 1,
+    "bodyCols": "473.453px 394.547px",
+    "main": [
+     152,
+     136,
+     473,
+     598
+    ],
+    "side": [
+     633,
+     136,
+     395,
+     598
+    ],
+    "scrollers": [],
+    "pastRight": [],
+    "pageScrollsX": false,
+    "packGrid": [
+     152,
+     186,
+     389,
+     389
+    ],
+    "cell": 46,
+    "packScroll": {
+     "sw": 472,
+     "cw": 472
+    },
+    "gridScreens": [
+     0.18,
+     0.74
+    ],
+    "rigScreens": [
+     0.1,
+     0.71
+    ],
+    "linksScreens": [
+     0.26,
+     0.46
+    ],
+    "statusScreens": [
+     0.46,
+     0.57
+    ],
+    "links": [
+     633,
+     247,
+     395,
+     133
+    ],
+    "linksOverflowX": 0,
+    "bindPiece": {
+     "n": 12,
+     "minW": 63,
+     "minH": 53,
+     "maxRight": 1028
+    },
+    "under44": 0,
+    "interactive": 20,
+    "tiny": [],
+    "statusText": 176,
+    "statusOnScreen": true,
+    "statusTopPx": 384
+   },
+   "ledger": {
+    "vw": 1180,
+    "vh": 820,
+    "modal": [
+     125,
+     10,
+     930,
+     800
+    ],
+    "modalFits": true,
+    "modalScreens": 1.94,
+    "bodyCols": "473.453px 394.547px",
+    "main": [
+     152,
+     82,
+     473,
+     1458
+    ],
+    "side": [
+     633,
+     82,
+     395,
+     1458
+    ],
+    "scrollers": [
+     {
+      "el": "modalBox",
+      "screensY": 1.94,
+      "sw": 928,
+      "cw": 928
+     }
+    ],
+    "pastRight": [],
+    "pageScrollsX": false,
+    "packGrid": [
+     152,
+     131,
+     389,
+     389
+    ],
+    "cell": 46,
+    "packScroll": {
+     "sw": 472,
+     "cw": 472
+    },
+    "gridScreens": [
+     0.15,
+     0.64
+    ],
+    "rigScreens": [
+     0.09,
+     1.85
+    ],
+    "linksScreens": [
+     0.23,
+     0.39
+    ],
+    "statusScreens": [
+     0.39,
+     0.41
+    ],
+    "links": [
+     633,
+     192,
+     395,
+     129
+    ],
+    "linksOverflowX": 0,
+    "bindPiece": {
+     "n": 12,
+     "minW": 63,
+     "minH": 51,
+     "maxRight": 1028
+    },
+    "under44": 0,
+    "interactive": 20,
+    "tiny": [],
+    "statusText": 47,
+    "ledgerPx": 1097
+   }
+  },
+  {
+   "w": 1180,
+   "h": 820,
+   "scale": 1.25,
+   "field": {
+    "candidate": [
+     956,
+     26,
+     44,
+     44
+    ],
+    "candidateHits": [],
+    "candidateAboveAimZone": true,
+    "addedCoveragePct": 0.2,
+    "coverage": 9.01,
+    "menu": [
+     1004,
+     26,
+     55,
+     55
+    ],
+    "map": [
+     1068,
+     26,
+     103,
+     157
+    ],
+    "itemRow": [
+     468,
+     678,
+     245,
+     78
+    ],
+    "mission": [
+     10,
+     26,
+     371,
+     0
+    ],
+    "skillBar": [
+     952,
+     620,
+     218,
+     190
+    ],
+    "fire": [
+     1106,
+     746,
+     64,
+     64
+    ],
+    "status": null,
+    "hp": [
+     517,
+     758,
+     146,
+     25
+    ]
+   },
+   "open": {
+    "vw": 1180,
+    "vh": 820,
+    "modal": [
+     35,
+     10,
+     1109,
+     800
+    ],
+    "modalFits": true,
+    "modalScreens": 1.07,
+    "bodyCols": "450.4px 375.337px",
+    "main": [
+     69,
+     90,
+     563,
+     750
+    ],
+    "side": [
+     642,
+     90,
+     469,
+     750
+    ],
+    "scrollers": [
+     {
+      "el": "modalBox",
+      "screensY": 1.07,
+      "sw": 886,
+      "cw": 886
+     }
+    ],
+    "pastRight": [],
+    "pageScrollsX": false,
+    "packGrid": [
+     69,
+     150,
+     486,
+     486
+    ],
+    "cell": 58,
+    "packScroll": {
+     "sw": 450,
+     "cw": 450
+    },
+    "gridScreens": [
+     0.22,
+     0.98
+    ],
+    "rigScreens": [
+     0.12,
+     0.78
+    ],
+    "linksScreens": [
+     0.34,
+     0.59
+    ],
+    "statusScreens": [
+     0.6,
+     0.63
+    ],
+    "links": [
+     642,
+     225,
+     469,
+     160
+    ],
+    "linksOverflowX": 0,
+    "bindPiece": {
+     "n": 12,
+     "minW": 75,
+     "minH": 64,
+     "maxRight": 1111
+    },
+    "under44": 0,
+    "interactive": 20,
+    "tiny": [],
+    "statusText": 47
+   },
+   "selected": {
+    "vw": 1180,
+    "vh": 820,
+    "modal": [
+     35,
+     10,
+     1109,
+     800
+    ],
+    "modalFits": true,
+    "modalScreens": 1.05,
+    "bodyCols": "450.4px 375.337px",
+    "main": [
+     69,
+     90,
+     563,
+     734
+    ],
+    "side": [
+     642,
+     90,
+     469,
+     734
+    ],
+    "scrollers": [
+     {
+      "el": "modalBox",
+      "screensY": 1.05,
+      "sw": 886,
+      "cw": 886
+     }
+    ],
+    "pastRight": [],
+    "pageScrollsX": false,
+    "packGrid": [
+     69,
+     150,
+     486,
+     486
+    ],
+    "cell": 58,
+    "packScroll": {
+     "sw": 450,
+     "cw": 450
+    },
+    "gridScreens": [
+     0.22,
+     0.98
+    ],
+    "rigScreens": [
+     0.12,
+     0.91
+    ],
+    "linksScreens": [
+     0.34,
+     0.59
+    ],
+    "statusScreens": [
+     0.6,
+     0.75
+    ],
+    "links": [
+     642,
+     225,
+     469,
+     164
+    ],
+    "linksOverflowX": 0,
+    "bindPiece": {
+     "n": 12,
+     "minW": 75,
+     "minH": 66,
+     "maxRight": 1111
+    },
+    "under44": 0,
+    "interactive": 20,
+    "tiny": [],
+    "statusText": 176,
+    "statusOnScreen": true,
+    "statusTopPx": 394
+   },
+   "ledger": {
+    "vw": 1180,
+    "vh": 820,
+    "modal": [
+     35,
+     10,
+     1109,
+     800
+    ],
+    "modalFits": true,
+    "modalScreens": 2.38,
+    "bodyCols": "450.4px 375.337px",
+    "main": [
+     69,
+     90,
+     563,
+     1797
+    ],
+    "side": [
+     642,
+     90,
+     469,
+     1797
+    ],
+    "scrollers": [
+     {
+      "el": "modalBox",
+      "screensY": 2.38,
+      "sw": 886,
+      "cw": 886
+     }
+    ],
+    "pastRight": [],
+    "pageScrollsX": false,
+    "packGrid": [
+     69,
+     150,
+     486,
+     486
+    ],
+    "cell": 58,
+    "packScroll": {
+     "sw": 450,
+     "cw": 450
+    },
+    "gridScreens": [
+     0.22,
+     0.98
+    ],
+    "rigScreens": [
+     0.12,
+     2.84
+    ],
+    "linksScreens": [
+     0.34,
+     0.59
+    ],
+    "statusScreens": [
+     0.6,
+     0.63
+    ],
+    "links": [
+     642,
+     225,
+     469,
+     160
+    ],
+    "linksOverflowX": 0,
+    "bindPiece": {
+     "n": 12,
+     "minW": 75,
+     "minH": 64,
+     "maxRight": 1111
+    },
+    "under44": 0,
+    "interactive": 20,
+    "tiny": [],
+    "statusText": 47,
+    "ledgerPx": 1361
+   }
+  },
+  {
+   "w": 1180,
+   "h": 820,
+   "scale": 1.5,
+   "field": {
+    "candidate": [
+     925,
+     26,
+     44,
+     44
+    ],
+    "candidateHits": [],
+    "candidateAboveAimZone": true,
+    "addedCoveragePct": 0.2,
+    "coverage": 11.87,
+    "menu": [
+     973,
+     26,
+     66,
+     66
+    ],
+    "map": [
+     1047,
+     26,
+     123,
+     186
+    ],
+    "itemRow": [
+     443,
+     651,
+     294,
+     93
+    ],
+    "mission": [
+     10,
+     26,
+     371,
+     0
+    ],
+    "skillBar": [
+     952,
+     620,
+     218,
+     190
+    ],
+    "fire": [
+     1106,
+     746,
+     64,
+     64
+    ],
+    "status": null,
+    "hp": [
+     503,
+     747,
+     174,
+     30
+    ]
+   },
+   "open": {
+    "vw": 1180,
+    "vh": 820,
+    "modal": [
+     35,
+     10,
+     1109,
+     800
+    ],
+    "modalFits": true,
+    "modalScreens": 1.31,
+    "bodyCols": "369.885px 308.229px",
+    "main": [
+     75,
+     56,
+     555,
+     932
+    ],
+    "side": [
+     642,
+     56,
+     462,
+     932
+    ],
+    "scrollers": [
+     {
+      "el": "modalBox",
+      "screensY": 1.31,
+      "sw": 738,
+      "cw": 738
+     }
+    ],
+    "pastRight": [],
+    "pageScrollsX": false,
+    "packGrid": [
+     75,
+     127,
+     554,
+     554
+    ],
+    "cell": 65,
+    "packScroll": {
+     "sw": 369,
+     "cw": 369
+    },
+    "gridScreens": [
+     0.27,
+     1.31
+    ],
+    "rigScreens": [
+     0.14,
+     1.1
+    ],
+    "linksScreens": [
+     0.5,
+     0.86
+    ],
+    "statusScreens": [
+     0.87,
+     0.91
+    ],
+    "links": [
+     642,
+     247,
+     462,
+     191
+    ],
+    "linksOverflowX": 0,
+    "bindPiece": {
+     "n": 12,
+     "minW": 73,
+     "minH": 76,
+     "maxRight": 1105
+    },
+    "under44": 0,
+    "interactive": 20,
+    "tiny": [],
+    "statusText": 47
+   },
+   "selected": {
+    "vw": 1180,
+    "vh": 820,
+    "modal": [
+     35,
+     10,
+     1109,
+     800
+    ],
+    "modalFits": true,
+    "modalScreens": 1.29,
+    "bodyCols": "369.885px 308.229px",
+    "main": [
+     75,
+     56,
+     555,
+     914
+    ],
+    "side": [
+     642,
+     56,
+     462,
+     914
+    ],
+    "scrollers": [
+     {
+      "el": "modalBox",
+      "screensY": 1.29,
+      "sw": 738,
+      "cw": 738
+     }
+    ],
+    "pastRight": [],
+    "pageScrollsX": false,
+    "packGrid": [
+     75,
+     127,
+     554,
+     554
+    ],
+    "cell": 65,
+    "packScroll": {
+     "sw": 369,
+     "cw": 369
+    },
+    "gridScreens": [
+     0.27,
+     1.31
+    ],
+    "rigScreens": [
+     0.14,
+     1.29
+    ],
+    "linksScreens": [
+     0.5,
+     0.87
+    ],
+    "statusScreens": [
+     0.88,
+     1.09
+    ],
+    "links": [
+     642,
+     247,
+     462,
+     199
+    ],
+    "linksOverflowX": 0,
+    "bindPiece": {
+     "n": 12,
+     "minW": 73,
+     "minH": 80,
+     "maxRight": 1105
+    },
+    "under44": 0,
+    "interactive": 20,
+    "tiny": [],
+    "statusText": 176,
+    "statusOnScreen": true,
+    "statusTopPx": 452
+   },
+   "ledger": {
+    "vw": 1180,
+    "vh": 820,
+    "modal": [
+     35,
+     10,
+     1109,
+     800
+    ],
+    "modalFits": true,
+    "modalScreens": 3.17,
+    "bodyCols": "369.885px 308.229px",
+    "main": [
+     75,
+     56,
+     555,
+     2408
+    ],
+    "side": [
+     642,
+     56,
+     462,
+     2408
+    ],
+    "scrollers": [
+     {
+      "el": "modalBox",
+      "screensY": 3.17,
+      "sw": 738,
+      "cw": 738
+     }
+    ],
+    "pastRight": [],
+    "pageScrollsX": false,
+    "packGrid": [
+     75,
+     127,
+     554,
+     554
+    ],
+    "cell": 65,
+    "packScroll": {
+     "sw": 369,
+     "cw": 369
+    },
+    "gridScreens": [
+     0.27,
+     1.31
+    ],
+    "rigScreens": [
+     0.14,
+     4.53
+    ],
+    "linksScreens": [
+     0.5,
+     0.86
+    ],
+    "statusScreens": [
+     0.87,
+     0.91
+    ],
+    "links": [
+     642,
+     247,
+     462,
+     191
+    ],
+    "linksOverflowX": 0,
+    "bindPiece": {
+     "n": 12,
+     "minW": 73,
+     "minH": 76,
+     "maxRight": 1105
+    },
+    "under44": 0,
+    "interactive": 20,
+    "tiny": [],
+    "statusText": 47,
+    "ledgerPx": 1867
+   }
+  }
+ ],
+ "errors": [],
+ "tallBlocks": {
+  "844x390": {
+   "elevator": [],
+   "liaison": [
+    {
+     "el": ".stCols",
+     "screens": 2.64,
+     "depth": 0
+    },
+    {
+     "el": ".stCol",
+     "screens": 2.06,
+     "depth": 1
+    },
+    {
+     "el": ".box",
+     "screens": 2,
+     "depth": 2
+    },
+    {
+     "el": ".stCol.narrow",
+     "screens": 0.93,
+     "depth": 1
+    },
+    {
+     "el": ".box",
+     "screens": 0.87,
+     "depth": 2
+    },
+    {
+     "el": ".stCol.narrow",
+     "screens": 0.55,
+     "depth": 1
+    },
+    {
+     "el": ".box",
+     "screens": 0.49,
+     "depth": 2
+    }
+   ],
+   "quartermaster": [
+    {
+     "el": ".stCols",
+     "screens": 2.33,
+     "depth": 0
+    },
+    {
+     "el": ".stCol.narrow",
+     "screens": 2.08,
+     "depth": 1
+    },
+    {
+     "el": ".box",
+     "screens": 1.93,
+     "depth": 2
+    }
+   ],
+   "dispatch": [
+    {
+     "el": ".stCols",
+     "screens": 1.39,
+     "depth": 0
+    },
+    {
+     "el": ".stCol.narrow",
+     "screens": 0.59,
+     "depth": 1
+    },
+    {
+     "el": ".box",
+     "screens": 0.53,
+     "depth": 2
+    },
+    {
+     "el": ".stCol",
+     "screens": 0.41,
+     "depth": 1
+    },
+    {
+     "el": ".stCol.narrow",
+     "screens": 0.77,
+     "depth": 1
+    },
+    {
+     "el": ".box",
+     "screens": 0.71,
+     "depth": 2
+    },
+    {
+     "el": ".histMaps",
+     "screens": 0.43,
+     "depth": 3
+    }
+   ],
+   "barracksTree": "none",
+   "pauseGraphics": [
+    {
+     "el": ".pauseRack",
+     "screens": 1.51,
+     "depth": 0
+    }
+   ]
+  },
+  "568x320": {
+   "elevator": [],
+   "liaison": [
+    {
+     "el": ".stCols",
+     "screens": 6.06,
+     "depth": 0
+    },
+    {
+     "el": ".stCol",
+     "screens": 5.2,
+     "depth": 1
+    },
+    {
+     "el": ".box",
+     "screens": 5.12,
+     "depth": 2
+    },
+    {
+     "el": ".opRow.held",
+     "screens": 0.52,
+     "depth": 3
+    },
+    {
+     "el": ".opRow.pinned",
+     "screens": 1.07,
+     "depth": 3
+    },
+    {
+     "el": ".opRow",
+     "screens": 0.93,
+     "depth": 3
+    },
+    {
+     "el": ".opRow",
+     "screens": 0.44,
+     "depth": 3
+    },
+    {
+     "el": ".opRow",
+     "screens": 0.82,
+     "depth": 3
+    },
+    {
+     "el": ".opRow",
+     "screens": 0.49,
+     "depth": 3
+    },
+    {
+     "el": ".opRow",
+     "screens": 0.49,
+     "depth": 3
+    },
+    {
+     "el": ".stCol.narrow",
+     "screens": 1.52,
+     "depth": 1
+    },
+    {
+     "el": ".box",
+     "screens": 1.45,
+     "depth": 2
+    },
+    {
+     "el": ".stCol.narrow",
+     "screens": 0.83,
+     "depth": 1
+    },
+    {
+     "el": ".box",
+     "screens": 0.75,
+     "depth": 2
+    }
+   ],
+   "quartermaster": [
+    {
+     "el": ".stCols",
+     "screens": 2.93,
+     "depth": 0
+    },
+    {
+     "el": ".stCol.narrow",
+     "screens": 2.56,
+     "depth": 1
+    },
+    {
+     "el": ".box",
+     "screens": 2.39,
+     "depth": 2
+    }
+   ],
+   "dispatch": [
+    {
+     "el": ".stCols",
+     "screens": 1.67,
+     "depth": 0
+    },
+    {
+     "el": ".stCol.narrow",
+     "screens": 0.78,
+     "depth": 1
+    },
+    {
+     "el": ".box",
+     "screens": 0.71,
+     "depth": 2
+    },
+    {
+     "el": ".stCol",
+     "screens": 0.85,
+     "depth": 1
+    },
+    {
+     "el": ".box",
+     "screens": 0.78,
+     "depth": 2
+    },
+    {
+     "el": ".histList",
+     "screens": 0.72,
+     "depth": 3
+    },
+    {
+     "el": ".stCol.narrow",
+     "screens": 0.81,
+     "depth": 1
+    },
+    {
+     "el": ".box",
+     "screens": 0.74,
+     "depth": 2
+    }
+   ],
+   "barracksTree": "none",
+   "pauseGraphics": [
+    {
+     "el": ".pauseRack",
+     "screens": 3.14,
+     "depth": 0
+    }
+   ]
+  }
+ },
+ "causeCheck": {
+  "plain": {
+   "zeroed": 0,
+   "after": 329,
+   "focused": "piece"
+  },
+  "patched": {
+   "zeroed": 0,
+   "after": 0,
+   "focused": "piece"
+  }
+ }
+}

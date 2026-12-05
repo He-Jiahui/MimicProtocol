@@ -15,3 +15,5 @@ For landscape actions, [measure the button, the painted cluster and the aim excl
 When a held sight can press Fire, [separate the bracket, trigger deadline and bearing](cases/touch-trigger.md). A sticky bracket can remain visible after the trigger has stopped.
 
 For a skill joystick, [follow the release through the first two simulation steps](cases/touch-skill-release.md): measure the preview, button edge and actual recipient separately.
+
+Before writing a touch condition, write the thumb sequence: [a quick cast that needs a finger already on the button, and a dodge that goes toward the enemy](cases/one-thumb-quick-cast.md).
