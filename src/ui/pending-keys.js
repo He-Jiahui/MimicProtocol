@@ -61,6 +61,8 @@ export const CARD_COPY = {
   last_call: "Below 30% HP the next fire is doubled (once per 8 s)",
 };
 export const K = {
+  // TODO(codex): X-I18N — MF5 field Bag badge and strip shortcut.
+  bagRigChanged: 'Bag: rig changed', stripAdjust: '[Tab] adjust', bagChoosePieces: 'Tap Bag to choose pieces',
   // TODO(codex): X-I18N, phone landscape bag (MF2).
   bagLoad: '{used}/{total} cells · {kg} kg · {speed} m/s',
   bagPack: 'Pack', bagRig: 'Rig', bagNearby: 'Nearby', bagHelp: 'Bag help',

@@ -1714,14 +1714,14 @@ html:not(.touchUI) #hud:has(#stall:not(.hidden)) #toasts { inset-inline: 0 auto;
 .touchUI #hud[data-mode] {
   --field-vital-height: max(20px, calc(24px / var(--ui-scale)));
   .orb { height: var(--field-vital-height); }
-  .raidHeader { grid-template-columns: minmax(0, 1fr) var(--field-target) var(--radar-span); }
+  .raidHeader { grid-template-columns: minmax(0, 1fr) var(--header-buttons, var(--field-target)) var(--radar-span); }
   #questPanel { width: fit-content; max-width: 100%; }
 }
 @media (orientation: portrait), (max-width: 549px) {
   .touchUI #hud[data-mode] :is(#aimGhost, #moveGhost, #touchFire) { bottom: calc(var(--slot) + var(--field-vital-height) + 2 * var(--field-gap)); }
 }
 @media (orientation: landscape) and (min-width: 550px) {
-  .touchUI #hud[data-mode] .raidHeader, .touchUI #hud[data-mode] .raidHeader:has(#meterLive:not([hidden])) { grid-template-columns: minmax(0, 32%) minmax(0, 1fr) var(--field-target) var(--radar-span); }
+  .touchUI #hud[data-mode] .raidHeader, .touchUI #hud[data-mode] .raidHeader:has(#meterLive:not([hidden])) { grid-template-columns: minmax(0, 32%) minmax(0, 1fr) var(--header-buttons, var(--field-target)) var(--radar-span); }
 }
 /* At the smallest phone size, keep the two competing deadlines and thumb actions.
    The destination name, stocks, clock band and district data remain in Map/Pause.
@@ -1896,9 +1896,38 @@ body:has(#hud:not(.hidden)):not(:has(.modal:not(.hidden), dialog[open])) #fps[da
 }
 @media (orientation: landscape) and (min-width: 550px) and (max-height: 350px) {
   .touchUI #hud[data-chapter] .raidHeader:not(:has(#bossBar:not(.hidden))) {
-    grid-template-columns: minmax(0, 40%) minmax(0, 1fr) var(--field-target) var(--radar-span);
+    grid-template-columns: minmax(0, 40%) minmax(0, 1fr) var(--header-buttons, var(--field-target)) var(--radar-span);
   }
 }
+
+/* The right end of the touch grid stays anchored to Menu and radar. Reserve
+   the extra column width from the message lane, including while a boss is up. */
+#hudBag {
+  position: absolute; top: 0; right: calc(var(--radar-span) + 4px / var(--ui-scale));
+  width: calc(32px / var(--ui-scale)); height: calc(32px / var(--ui-scale));
+  padding: 0; display: grid; place-content: center; justify-items: center; gap: 0;
+  background: var(--panel); color: var(--edge-hi); pointer-events: auto;
+  font: bold calc(10px / var(--ui-scale))/1 var(--mono); letter-spacing: 0;
+}
+#hudBag .art { width: calc(18px / var(--ui-scale)); height: calc(18px / var(--ui-scale)); margin: 0; }
+#hudBag[data-rig-badge]::after {
+  content: ''; position: absolute; right: 0; top: 0; box-sizing: border-box;
+  width: calc(10px / var(--ui-scale)); height: calc(10px / var(--ui-scale));
+  border: 1px solid var(--panel); border-radius: 50%; background: var(--amber);
+}
+#hudBag[hidden], #hud.controlsBlocked #hudBag { display: none; }
+html:not(.touchUI) #hud[data-mode="range"] #hudBag { right: calc(min(190px, 29%) + 4px / var(--ui-scale)); }
+.touchUI .raidHeader:has(#hudBag:not([hidden])) { --header-buttons: calc(var(--field-target) + 48px / var(--ui-scale)); }
+.touchUI #hudBag {
+  position: relative; inset: auto; grid-area: menu; justify-self: end;
+  width: calc(44px / var(--ui-scale)); height: calc(44px / var(--ui-scale));
+  margin-right: calc(var(--field-target) + 4px / var(--ui-scale));
+}
+/* Keep the optional debug readout centered in the remaining top band. */
+.touchUI body:has(#hud:not(.hidden) #hudBag:not([hidden])) #frameDiagnostics { transform: translateX(calc(-50% - 24px)); }
+.touchUI #hudBag .art { width: calc(22px / var(--ui-scale)); height: calc(22px / var(--ui-scale)); }
+.touchUI #hudBag span { display: none; }
+.touchUI #touchMenu { justify-self: end; }
 
 /* The recovery receipt lives on the existing sheet, above its closed field notes. */
 .resultCause { margin: .4em 0; font-weight: 700; overflow-wrap: anywhere; }

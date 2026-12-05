@@ -93,7 +93,7 @@ const fmtClock = (h) => {
 export function searchListHtml(results, touch) {
   if (!results) return '';
   const rows = results.rows.map(({ item, slot, prize, fits }) => `<li style="color:${itemColour(item)}">${icon(itemArt(item, slot))} ${prize ? `<b>${t('High-value find')}</b> · ` : ''}${itemName(item)}${item.kind === 'gear' ? ` · ${t('Item Power {power}', { power: item.ilvl })}` : ''}${!fits ? ` <em>${t('Stays here')}</em>` : ''}</li>`).join('');
-  return `<strong>${t(results.name)}</strong><ul>${rows}</ul><small>${t(touch ? 'Menu / Bag to choose pieces' : 'Tab: choose pieces')}</small>`;
+  return `<strong>${t(results.name)}</strong><ul>${rows}</ul><small>${t(touch ? K.bagChoosePieces : 'Tab: choose pieces')}</small>`;
 }
 
 // How long a new status chip spells out its name before it keeps only its picture.
@@ -145,6 +145,7 @@ function bindInspect(hud) {
     const id=anchor.dataset.inspect, choice=hud.raid?.choice;
     const offer=anchor.matches('.card') && choice?.draft && choice.cards[id];
     const lines=cardLines(id,hud.raid?.player,anchor.dataset.row,offer);
+    if (lines.length && stripRow() !== null) lines.push(t(K.stripAdjust));
     const html=lines.length ? lines.map(line=>`<div>${line}</div>`).join('') : hud.tips[anchor.dataset.tip];
     if (!html) { close(); return; }
     const dismiss=mode==='touch' ? `<button type="button" data-close-inspect aria-label="${t('Close')}">×</button>` : '';
@@ -220,7 +221,10 @@ function bindInspect(hud) {
   document.addEventListener('scroll',()=>{ if (anchor) paint(); },true);
   document.addEventListener('pointerlockchange',close);
   window.addEventListener('resize',close); window.addEventListener('blur',close);
-  return {open,close, get visible(){return !!anchor;}, refreshStrip(){
+  function stripRow() {
+    return (mode==='mouse' || mode==='focus') && anchor?.matches('.chargeCell') && !hud.touchMode ? Number(anchor.dataset.row) : null;
+  }
+  return {open,close, get stripRow(){return stripRow();}, get visible(){return !!anchor;}, refreshStrip(){
     if (!anchor?.matches('.chargeCell')) return;
     const el=$('itemRow').querySelector(`[data-row="${anchor.dataset.row}"][data-inspect="${anchor.dataset.inspect}"]`);
     if (!el || hud.root.classList.contains('controlsBlocked') || document.pointerLockElement) { close(); return; }
@@ -242,6 +246,7 @@ export class Hud {
     }
     // One image per silhouette sheet for canvas pins, hostile statuses and warnings.
     this.signals = loadArtImages(assetUrl).signal;
+    $('hudBag').insertAdjacentHTML('afterbegin', icon('pack'));
     $('touchMenu').innerHTML = icon('menu');
     $('fieldCurrency').innerHTML = icon('credits');
     for (const key of ['credits', 'carry', 'link']) $(key + 'Icon').innerHTML = icon(key);
@@ -362,6 +367,7 @@ export class Hud {
     this.cancelFeedbackMotion(keepBanner);
     this.radioNotes = this.raid === raid ? this.radioNotes.filter(e => e.key === 'lesson' || e.speaker) : [];
     if (this.minimap) minimap.hiddenMarkers = this.minimap.hiddenMarkers;
+    if (this.raid !== raid) this.rememberRig(raid);
     this.raid = raid; this.minimap = minimap;
     this.resetHitMark();
     this.cache = {}; this.nums.length = 0; this.arcs.length = 0; this.toastLane.length = 0; this.relayQ.length = 0; this.relayT = 0; this.bannerT = 0;
@@ -504,6 +510,7 @@ export class Hud {
     this.mode = mode;
     this.layout = applyHudMode(document, this.root, mode);
     if (this.raid?.chapter) this.layout = { ...this.layout, pause: { ...this.layout.pause, quit: 'Return to stronghold', notes: ['Your findings and the cargo you carry return with you.'] } };
+    $('hudBag').hidden = !this.fieldBagAvailable;
     applyFieldSlots(document, this.layout);
     this.cache = {};
     if (!$('radioReader').hidden) this.renderRadioNotes();
@@ -898,11 +905,40 @@ export class Hud {
       zone: t(Z.label), name: t(Z.name), hp: (Z.hp * T.hp).toFixed(2), elite: Math.round(this.raid.eliteShare(w.zoneAt(x, z)) * 100), loot: Z.loot.toFixed(1),
     });
   }
-  toggleInv() {
+  get fieldBagAvailable() {
+    return !!this.raid && !!this.layout?.bag && !this.raid.choice && !this.root.classList.contains('controlsBlocked');
+  }
+  rememberRig(raid = this.raid) {
+    this.seenRigRevision = raid.player.accessoryRevision;
+    this.seenRigTime = raid.time;
+  }
+  get rigBadge() {
+    const {player, time} = this.raid;
+    // Grants, levels and recipe eligibility share the inventory revision. A paid
+    // rebind expires on the raid clock without writing another inventory revision.
+    return player.accessoryRevision !== this.seenRigRevision || player.pairs.some(row =>
+      row.lockUntil > this.seenRigTime && row.lockUntil <= time);
+  }
+  updateFieldBag() {
+    const button = $('hudBag'), show = this.fieldBagAvailable;
+    if (button.hidden === show) button.hidden = !show;
+    if (!show) return;
+    const badge = this.rigBadge;
+    button.toggleAttribute('data-rig-badge', badge);
+    const label = t(badge ? K.bagRigChanged : 'Bag');
+    if (button.ariaLabel !== label) button.ariaLabel = label;
+  }
+  toggleInv(stripRow = null) {
     this.inspect?.close();
     this.invOpen = !this.invOpen;
     showUiPanel($('invModal'), this.invOpen);
-    if (this.invOpen) this.bag.open();
+    if (this.invOpen) {
+      this.bag.open({rigBadge: this.rigBadge});
+      const pair = this.raid.player.pairs[stripRow];
+      if (pair?.s || pair?.e) this.bag.focusBinding(pair.s ? 's' : 'e', stripRow);
+    }
+    // Edits made while the bag was open have already been seen.
+    this.rememberRig();
   }
   renderInv() { this.bag.render(); }
 
@@ -967,6 +1003,7 @@ export class Hud {
       this.touchMode = input.touchMode;
       for (const el of $('toasts').children) el.innerHTML = this.toastRenderers.get(el)();
     }
+    this.updateFieldBag();
     this.arrangeTouchCluster(!!input.touchMode && this.landscape.matches && mode !== 'hub');
     // Fixed sample clock: bars and numbers update together without flashing at frame rate.
     const sample = Math.floor(performance.now()/100);
@@ -1098,8 +1135,10 @@ export class Hud {
       const z = uiScale(), hud = this.root.getBoundingClientRect();
       const nav = $(L?.minimap === 'none' ? 'rangeTargets' : 'mapWrap').getBoundingClientRect();
       if (this.toastLane.length) {
-        const col = raid.stall ? this.root.querySelector('.mission').getBoundingClientRect() : nav;
-        this.set('toasts', 'top', `calc(${Math.max(0, (col.bottom - hud.top) / z)}px + var(--field-gap))`);
+        // The prologue keeps Bag even though it has neither radar nor range targets.
+        const bottom = raid.stall ? this.root.querySelector('.mission').getBoundingClientRect().bottom
+          : Math.max(nav.bottom, $('hudBag').getBoundingClientRect().bottom);
+        this.set('toasts', 'top', `calc(${Math.max(0, (bottom - hud.top) / z)}px + var(--field-gap))`);
       }
       if (raid.stall) {
         const rail = $('actionBar').getBoundingClientRect();

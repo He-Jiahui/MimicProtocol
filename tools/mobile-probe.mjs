@@ -2,6 +2,7 @@
 // tablet viewports with touch emulation, and prints JSON about each player-facing surface.
 // Usage: node tools/mobile-probe.mjs [checkout root] [server port] > receipt.json
 // Append --bag-only after the port to run only the MF2 landscape bag matrix.
+// Append --hud-bag for MF5 field coverage, top-band geometry and Bag entry checks.
 // Requires local npm dependencies, Node with WebSocket, and Chrome (override with CHROME).
 // It starts tools/serve.mjs and a throwaway Chrome profile, and stops both. It writes no file in
 // the checkout; the game profile it changes lives in the throwaway Chrome profile.
@@ -14,6 +15,7 @@ import { readFile } from 'node:fs/promises';
 import { once } from 'node:events';
 import { createInterface } from 'node:readline';
 
+const hudBag = process.argv.includes('--hud-bag');
 const bagOnly = process.argv.includes('--bag-only');
 const root = resolve(process.argv[2] || fileURLToPath(new URL('..', import.meta.url)));
 const revision = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
@@ -150,11 +152,11 @@ async function probe() {
   await cmd('Page.addScriptToEvaluateOnNewDocument', {
     source: `if (location.origin === 'http://localhost:${port}') localStorage.setItem('mimicprotocol.language.v1','en');`,
   });
-  await cmd('Page.navigate', { url: 'http://localhost:' + port + '/?raid&god&seed=12&clerk' });
+  await cmd('Page.navigate', { url: 'http://localhost:' + port + (hudBag ? '/?raid&god&seed=12&debug' : '/?raid&god&seed=12&clerk') });
   for (let i = 0; i < 90; i++) { await sleep(1000); try { if (await run('return !!(window.__game && __game.raid && __game.state === "raid")')) break; } catch {} }
   await sleep(3000);
   if (await run('return document.documentElement.lang') !== 'en') throw Error('Expected the English inventory');
-  await run(HELPERS + 'g.frame=()=>{}; g.settings.fps=false; g.applySettings(); return true;');
+  await run(HELPERS + `g.frame=()=>{}; g.settings.fps=${hudBag}; g.applySettings(); return true;`);
   out.coarse = await run('return matchMedia("(pointer: coarse)").matches');
 
   const setView = async (w, h, z) => {
@@ -176,6 +178,11 @@ async function probe() {
     await cmd('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[await point(selector)]});
     await cmd('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
   };
+  if (hudBag) {
+    const { probeHudBag } = await import('./hud-bag-probe.mjs');
+    await probeHudBag({cmd,run,setView,press,sleep,out,views:VIEWPORTS.slice(0,5)});
+    return;
+  }
   const rigTab='[data-bag-tab="rig"]', selectRig=async()=>{
     if(!await run("return document.querySelector('.backpackRig').checkVisibility()")) await press(rigTab);
   };
@@ -208,6 +215,7 @@ async function probe() {
         frame:rect(frame),cell:rect(cell).slice(2),strip:rect(q('.bagTools')),pockets:[...root.querySelectorAll('.pockets .pocket')].filter(vis).map(rect),
         missed:targets.filter(el=>{const [x,y,w,h]=rect(el);return !el.contains(document.elementFromPoint(x+w/2,y+h/2));}).map(el=>el.dataset.bag||el.id||el.className),
         tools:[...root.querySelectorAll('.bagTools [data-bag]')].filter(vis).map(el=>el.dataset.bag)};`);
+    // Filling the rig since the last visit sends even the compact layout straight to Rig.
     const row={label,scale,opening:await states()}; out.bags.push(row);
     await selectRig();row.rig=await states();
     row.cards=[];
@@ -234,7 +242,7 @@ async function probe() {
       if(state.scrollers.length!==scrollers.length || !scrollers.every(s=>state.scrollers.some(n=>n.includes(s.split('.')[1])))) errors.push(key+' scroll owners');
     }
     if(row.opening.focus!=='invModal' || row.opening.tabs.join()!==(w<700?'pack,rig,nearby':'rig,nearby') ||
-       row.opening.mode!==(w<700?'pack':'rig') || !row.pack.pack || !row.rig.rig || !row.nearby.nearby ||
+       row.opening.mode!=='rig' || !row.pack.pack || !row.rig.rig || !row.nearby.nearby ||
        row.rig.pack!==(w>=700) || row.nearby.pack!==(w>=700) || row.rig.nearby || row.nearby.rig) errors.push('tabs');
     if(row.pack.cell.some(n=>Math.abs(n-44)>.1) || Math.abs(row.pack.strip[3]-44)>.1 || !['rotate','drop','sort'].every(a=>row.pack.tools.includes(a))) errors.push('grid or tools');
     if(w<700 && (new Set(row.pack.pockets.map(r=>r[0])).size!==2 || row.pack.pockets.some(r=>r[0]<row.pack.frame[0]+row.pack.frame[2]-.5))) errors.push('pockets');
@@ -523,5 +531,5 @@ try { await probe(); }
 catch (e) { out.errors.push(String(e.stack || e)); }
 finally { try { socket?.close(); } catch {} await stop(); }
 console.log(JSON.stringify(out, null, 1));
-if (out.errors.length || !out.coarse || (!bagOnly && out.rows.length !== VIEWPORTS.length * SCALES.length) ||
+if (out.errors.length || !out.coarse || (!bagOnly && !hudBag && out.rows.length !== VIEWPORTS.length * SCALES.length) ||
     out.rows.some(r => !r.orientationGate && (r.field.error || r.hubField.error || [...r.surfaces, ...r.additionalSurfaces].some(s => s.error || !s.visible)))) process.exitCode = 1;

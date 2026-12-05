@@ -236,7 +236,6 @@ export class BagScreen {
     if (!panel) return false;
     panel.hidden = true; $('invModal').querySelector('[data-bag-help]').focus({preventScroll:true}); return true;
   }
-  // MF5 may request Rig when opening from its future HUD badge.
   open({rigBadge = false} = {}) {
     this.sel = null; this.binding = null; this.rigDrag = null; this.rigNotice = ''; this.drag = null; this.dragged = false; this.pocketPage = 0;
     this.raid.pendingPackSwap = null;
