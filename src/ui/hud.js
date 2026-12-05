@@ -177,13 +177,13 @@ function draftView(choice,p,id) {
   const k=choice.cards[id]; if (!k?.category || !choice.draft) return null;
   const site=landing(p,id); if (!site) return null;
   const sensor=!!SENSORS[id], row=p.pairs[site.row], n=site.row+1;
-  if (choice.draft.first) return `${t(k.desc)}<br><b>${t(sensor?K.firstSensor:K.firstEffector,{n})}</b>`;
+  if (choice.draft.first) return `${accessoryDescription(ITEMS[id], p.classId)}<br><b>${t(sensor?K.firstSensor:K.firstEffector,{n})}</b>`;
   const s=sensor?SENSORS[id]:SENSORS[row.s?.id], e=sensor?EFFECTORS[row.e?.id]:EFFECTORS[id];
   const mate=sensor?e:s;
   const where=site.levels==='up' ? t(k.gain===1?K.levelInPlace:K.levelsInPlace,{n,gain:k.gain}) :
     mate ? t(K.landsWith,{n,name:t(mate.name)}) : t(sensor?K.landsNeedle:K.landsTrickle,{n});
-  const rule=def=>`<span data-inspect="${def.id}">${accessoryDescription(def, p.classId)}</span>`;
-  return `${rule(s||STOCK.stock_trickle)}<br>${rule(e||STOCK.stock_needle)}<br><b>${where}</b>`;
+  // Card button keeps MF5 data-inspect; in-flow lines keep MF3 class-weighted short copy.
+  return `${accessoryDescription(s || STOCK.stock_trickle, p.classId)}<br>${accessoryDescription(e || STOCK.stock_needle, p.classId)}<br><b>${where}</b>`;
 }
 
 const inspectable = '[data-inspect], [data-tip^="bag-"]';
@@ -740,7 +740,7 @@ if (this.mapOpen) this.cancelMapNavigation();
         case 'loot': this.toast(e.col, () => `${icon(itemArt(e.item, e.slot))} ${itemName(e.item)}<small>${e.item.kind === 'resource' ? t('Banked on extraction') : e.item.bid ?? e.item.value}</small>`, false, !!this.layout?.toasts.quietPickups); break;
         case 'item': this.toast(e.col, () => {
           const name=t(e.name), title=e.starter ? t(e.starter==='sensor'?K.starterSensor:K.starterEffector,{name}) : name;
-          return `${icon(e.id)} <b style="color:${e.col}">${title}</b>${e.count > 1 ? ' x' + e.count : ''}<small>${t(e.desc)}</small>`;
+          return `${icon(e.id)} <b style="color:${e.col}">${title}</b>${e.count > 1 ? ' x' + e.count : ''}<small>${accessoryDescription(e, this.raid?.player?.classId)}</small>`;
         }); break;
         case 'banner': {
           this.bannerEvent = e;
@@ -810,13 +810,14 @@ if (this.mapOpen) this.cancelMapNavigation();
       const parts = unionIngredients(id);
       const offer = c.draft && k?.category ? draftView(c,raid.player,id) : null;
       if (k) {
-        const piece = PIECES[id] || STOCK[id] || ADVANCED[id];
+        // Station transactions own their text even when the card ID names a piece.
+        const piece = ITEMS[id];
         const description = offer ?? (piece && k.desc === piece.desc ? accessoryDescription(piece, raid.player?.classId) : t(k.desc));
         const art=icon(raidBonusArt(k.art ?? id)) || k.glyph || '';
         const strike=k.strike?.length ? `<br>${t(K.donorStruck)}${k.reserved ? `<br>${t(K.reservedEnds,{recipe:t(ADVANCED[k.reserved].name)})}` : ''}` : '';
         return `<button type="button" class="card" data-i="${i}" ${c.draft ? `data-inspect="${id}"` : ''} style="--rar:${k.col || '#a9d3dc'}"><span class="num">${i + 1}</span><span class="g">${art}</span><span class="t">${t(k.name)}</span><span class="r">${k.category?t(k.category==='sensor'?K.sensors:K.effectors)+' · ':''}${t(k.tag || '')}${parts ? `<br>${parts}` : ''}</span><span class="d">${description}${k.step ? `<br><b>${synthesisLine(k)}</b>` : ''}${strike}${k.amount?`<br><b>${t(k.amount)}</b>`:''}</span></button>`;
       }
-      const d=ITEMS[id];return `<button class="card" data-i="${i}">${icon(id)} ${t(d.name)}<small>${t(d.desc)}</small></button>`;
+      const d=ITEMS[id];return `<button class="card" data-i="${i}">${icon(id)} ${t(d.name)}<small>${accessoryDescription(d, raid.player?.classId)}</small></button>`;
     }).join('');
     const extra=$('choiceAccessories');
     extra.innerHTML=c.draft?`${accessoryGrid(raid.player,'draft')}${draftCapLines(raid.player)}`:'';

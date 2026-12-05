@@ -48,7 +48,7 @@ export function rigStatus(p, selection, range, notice = '', phone = false) {
   const {side, row, target} = selection, source = p.pairs[row];
   const piece = source[side], current = `${rowName(row)} · ${name(piece.id)} · ${t('Lv {level}',{level:piece.n})}`;
   const dst = p.pairs[target];
-  if (!dst || notice) return `${notice || t(K.placeBinding)}<br>${current}: ${stats(source)}`;
+  if (!dst || notice) return `${notice || t(K.placeBinding)}<br>${current}: ${stats(source)}<br>${accessoryDescription(PIECES[piece.id], p.classId)}`;
   const mate = name(dst[opposite(side)]?.id || spare[opposite(side)]);
   return `${t(K.rigPartner,{name:mate,n:target+1})} ${t(range ? K.rigPractice : K.rigPause,{from:row+1,to:target+1})}<br>${current}: ${stats(source)}<br>${rowName(target)}: ${stats(dst)}`;
 }
