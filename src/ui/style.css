@@ -2572,7 +2572,8 @@ html:not(.touchUI) #hud:has(#itemRow:not(:empty)) #scanMarkHint { bottom:calc(14
   .touchUI:not(.padNav) #stall .sPhoneCard { background: var(--plate-hi); border-inline-start: 3px solid var(--acc); padding: 3px 6px; line-height: 1.3; }
   .touchUI:not(.padNav) #stall .sCardActions { display: flex; align-items: center; gap: 4px; margin-bottom: 3px; }
   .touchUI:not(.padNav) #stall .sPhoneCard .sTerms { margin: 3px 0 0; }
-#rangeSetup .rangeCompact { display: none; }
+  #rangeSetup .rangeCompact { display: none; }
+}
 @media (orientation: landscape) and (max-height: 500px) {
   .touchUI #rangeSetup {
     height: var(--sheet-safe-height);
@@ -2757,3 +2758,21 @@ dialog.sheetCard {
 .barracks .sheetCardBody table { width: 100%; text-align: left; border-collapse: collapse; }
 .barracks .sheetCardBody :is(td, th) { padding: .25em; border-bottom: 1px solid var(--edge-lo); }
 @media (min-height: 560px) { .hub.barracks { padding: 1rem; } .btPages { margin-block: 1rem; } .btTile { padding: .75em; } }
+
+.btHead [data-act=back] { flex: none; font-size: inherit; padding-inline: .35em; }
+.btHead [data-act=back].armed { color: var(--amber); border-color: currentColor; }
+[data-tree-mode=pages] .btHead:has(.armed) [data-act=classes] { width: var(--target); padding: 0; }
+[data-tree-mode=pages] .btHead:has(.armed) .btClassLabel { display: none; }
+[data-tree-mode=board] .btPages { max-width: 96rem; }
+[data-tree-mode=board] .btTabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+[data-tree-mode=board] #btPage:has(.btDock) { grid-template-columns: repeat(4, minmax(0, 1fr)) min(22rem, 30%); align-items: start; gap: .5rem; }
+.btBranch { display: grid; min-width: 0; gap: 4px; }
+.btBranch :is(.btRow, .btPair) { grid-template-columns: minmax(0, 1fr); }
+.btBranch .btPair { padding: 3px; text-align: center; }
+.btBranch .btTile { padding: .4em; }
+.btBranch .btTile > span, #btPage .btBranch h2 { white-space: normal; overflow-wrap: anywhere; }
+.btBranch .btTile[aria-pressed=true] { box-shadow: inset 3px 0 var(--class-edge); }
+.btDock { padding: .65em; border: 1px solid var(--edge); border-inline-start: 3px solid var(--class-edge); }
+.btDock header { display: flex; align-items: center; justify-content: space-between; }
+.btDock p { margin: .5em 0; }
+#btDiff { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -539,7 +539,7 @@ const game = {
     if (input.take('Escape')) switch (escapeAction({ state: this.state, settings, panel: this.hubPanel, view: this.hubView, liftTab: this.liftTab })) {
       case 'closeSettings': this.closeSettings(); break;
       case 'liftBack': this.liftStepBack(); break;
-      case 'barracksTree': showStation(this, 'barracks'); break;
+      case 'barracksTree': $('screen').querySelector('.barracks [data-act="back"]')?.click(); break;
       case 'closeStation': closeStation(this); break;
       case 'openSettings': this.openSettings(); break;
       default: break;   // the drone lift must be answered

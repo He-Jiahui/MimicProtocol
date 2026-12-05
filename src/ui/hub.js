@@ -625,7 +625,7 @@ export function closeStation(game) {
   if (game.onHubChange) game.onHubChange();
 }
 
-export function showStation(game, id, note = '', initialSelection = null) {
+export function showStation(game, id, note = '', { initialSelection = null, pane, focus: entryFocus } = {}) {
   const p = game.profile, S = PANEL[id] || PANEL.liaison, guided = hubTutorialActive(p), next = guided ? hubChecklist(p).find((s) => !s.done) : null;
   if (!PANEL[id]) id = 'liaison';
   const opening = game.hubPanel !== id, find = (selector) => screen().querySelector?.(selector);
@@ -635,6 +635,7 @@ export function showStation(game, id, note = '', initialSelection = null) {
   const responsive = ['liaison', 'quartermaster', 'armory', 'barracks', 'dispatch', 'elevator'].includes(id);
   const compact = responsive && id !== 'elevator' && isShortTouch();
   if (fresh) game.stationPane = initialSelection && Object.values(p.equipped).some(it => it?.uid === initialSelection) ? 'worn' : null;
+  if (pane) game.stationPane = pane;
   const scroll = fresh ? 0 : find('.stationBox')?.scrollTop || 0;
   if (opening) { game.hubPage = 0; game.hubSel = initialSelection; }
   game.hubPanel = id; game.hubView = 'station';
@@ -659,7 +660,8 @@ export function showStation(game, id, note = '', initialSelection = null) {
   if (fresh) enterPlate(panel);
   if (panel) panel.scrollTop = scroll;
   const focus = (selector) => find(selector)?.focus({ preventScroll: true });
-  if (compact) focusFirst(keep, '[data-act="stationPane"][aria-pressed="true"]');
+  if (entryFocus) focusFirst(entryFocus, FIRST_CONTROL);
+  else if (compact) focusFirst(keep, '[data-act="stationPane"][aria-pressed="true"]');
   else if (fresh && id === 'elevator') focusFirst('[data-act="deploy"]', '[data-act="leave"]');
   else if (fresh && S.lists) focus('[data-act="page"]:enabled, [data-filter], [data-act="leave"]');
   else if (fresh) focus(`${FIRST_CONTROL}, [data-act="leave"]`);
@@ -858,7 +860,7 @@ function barracksSummary(p, compact = false) {
     <div style="text-align:right;margin-top:6px"><button class="small${B.left > 0 || S.left > 0 ? ' pulse' : ''}" data-act="barracks">${t(BC.openTree)}</button></div>`;
 }
 export function showBarracks(game, note = '') {
-  renderBarracks(game, { screen: screen(), replaceScreen, enterPlate, leave: () => showStation(game, 'barracks') }, note);
+  renderBarracks(game, { screen: screen(), replaceScreen, enterPlate, leave: () => showStation(game, 'barracks', '', { pane: 'tree', focus: '[data-act="barracks"]' }) }, note);
 }
 
 export function keepInView(game, uid) {
@@ -1009,7 +1011,7 @@ export function showDebrief(game, d) {
     if (act !== 'next' || !nextAction) return;
     game.openHub();
     if (nextAction.uid) {
-      showStation(game, 'armory', '', nextAction.uid);
+      showStation(game, 'armory', '', { initialSelection: nextAction.uid });
       focusFirst('[data-act="repair"]');
     } else {
       showStation(game, 'barracks');

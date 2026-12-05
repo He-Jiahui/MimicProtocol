@@ -8,7 +8,9 @@ import { CLASS_TREES, FIELD_PATTERNS } from '../sim/skill-data.js';
 import { describeNode } from '../sim/skill-build.js';
 import { BARRACKS_COPY as C } from './pending-keys.js';
 import { branchBadge, openingTab, changedNodes, earnRule, kindLabel, nodeState, skillReadout, trainingPoints } from './barracks-model.js';
-import { inspectSheet } from './short-sheet.js';
+import { askOnce } from './confirm.js';
+import { uiScale } from './ui-scale.js';
+import { inspectSheet, isShortTouch } from './short-sheet.js';
 
 export const APT = {
   handling: { name: 'Handling', desc: 'Recovery between aimed basic attacks, and time to search a container by hand.' },
@@ -39,21 +41,51 @@ function classPicker(p, cid, drafts, viewing) {
     const c = CLASSES[id], left = treeBudget(p.classes[id], id).earned - treeSpent(drafts[id] ?? p.classes[id].tree);
     return `<button class="btClassRow" data-act="bclass" data-id="${id}" aria-pressed="${id === cid}" style="--class-edge:${c.css}">${classLabel(p, id)}
       ${id === p.classId ? ` · ◆ ${t(C.deploying)}` : ''}${left ? ` · ▶ ${left}` : ''}</button>${id !== cid ? '' :
-      `<p>${t(c.role)} · ${t('{hp} health', { hp: c.hp })}<br>${c.skills.map(s => `${s.key} ${t(s.name)}`).join(' · ')}</p>`}`;
+      classSummary(c)}`;
   }).join('')}`;
 }
 
-function skillPage(cid, draft, tab, points, gate) {
+export function treeMode() {
+  const scale = uiScale();
+  return !isShortTouch() && globalThis.innerWidth / scale >= 900 && globalThis.innerHeight / scale >= 560 ? 'board' : 'pages';
+}
+
+// The root style owns UI scale; the root class owns short-touch mode. Scope global
+// listeners to this mount, including when another station replaces the whole tree.
+function watchTree(owner, mode, redraw, shortcut, lifetime) {
+  const doc = owner.ownerDocument, win = doc.defaultView, screen = owner.parentElement;
+  if (!win || !screen) return;
+  const change = () => {
+    if (!owner.isConnected) { observer.disconnect(); lifetime.abort(); return; }
+    // Let the top sheet finish before replacing controls underneath it. A node
+    // dialog belongs to this layout and can migrate straight into the dock.
+    if (screen.inert || doc.querySelector('#orientationGate[open]') || owner.querySelector('dialog[open]:not([data-node-card])')) return;
+    if (mode !== treeMode()) redraw();
+  };
+  const observer = new MutationObserver(change);
+  observer.observe(screen, { childList: true, attributes: true, attributeFilter: ['inert'] });
+  observer.observe(doc.documentElement, { attributes: true, attributeFilter: ['class', 'style'] });
+  const options = { signal: lifetime.signal };
+  win.addEventListener('resize', change, options);
+  doc.addEventListener('close', change, { ...options, capture: true });
+  doc.addEventListener('keydown', shortcut, options);
+}
+
+function classSummary(c) {
+  return `<p>${t(c.role)} · ${t('{hp} health', { hp: c.hp })}<br>${c.skills.map(s => `${s.key} ${t(s.name)}`).join(' · ')}</p>`;
+}
+
+function skillPage(cid, draft, tab, points, gate, board, selected) {
   const skill = CLASSES[cid].skills[tab], branch = CLASS_TREES[cid][tab];
   const tile = ({ id }) => {
     const n = TREE_NODES[id];
     const state = nodeState(cid, draft, n.id, points), rank = draft[n.id] || 0;
-    return `<button class="btTile" data-act="node" data-node="${n.id}" data-state="${state.state}" aria-haspopup="dialog">
+    return `<button class="btTile" data-act="node" data-node="${n.id}" data-state="${state.state}" ${board ? `aria-pressed="${selected === n.id}"` : 'aria-haspopup="dialog"'}>
       <span><small>${t(kindLabel[n.kind])}</small> <b>${t(n.name)}</b>${n.ranks > 1 ? ` ${glyph('▮'.repeat(rank) + '▯'.repeat(n.ranks - rank))}` : ''}</span>
       <span>${glyph(state.glyph)} ${t(state.line)}</span></button>`;
   };
   const top = [branch.enh, ...(branch.tactics || [])].filter(Boolean);
-  const heading = `${upper(skill.name)} · ${gate.open ? t(branch.name) : `⊘ ${t(gate.line)}`}`;
+  const heading = `${board ? skill.key + ' · ' : ''}${upper(skill.name)} · ${gate.open ? t(branch.name) : `⊘ ${t(gate.line)}`}`;
   return `<h2 title="${heading}">${heading}</h2>${top.length ? `<div class="btRow">${top.map(tile).join('')}</div>` : ''}
     ${branch.pair ? `<div class="btPair" role="group" aria-label="${t(C.pickOne)}">${tile(branch.pair[0])}<small>${t('or')}</small>${tile(branch.pair[1])}</div>` : ''}
     ${branch.passive ? `<div class="btRow">${tile(branch.passive)}</div>` : ''}
@@ -83,7 +115,8 @@ export function renderBarracks(game, surface, note = '', focus) {
   const { screen, replaceScreen, enterPlate, leave } = surface, p = game.profile;
   const fresh = game.hubView !== 'barracks';
   const active = screen.ownerDocument?.activeElement;
-  const previousAction = active?.closest('dialog[open]') ? active.dataset.act || 'close' : null;
+  const mode = treeMode(), board = mode === 'board';
+  const previousAction = active?.closest('dialog[open], .btDock') ? active.dataset.act || 'close' : null;
   if (fresh) game.barracksCard = null;
   game.hubView = 'barracks'; game.hud.tips = {};
   const cid = game.barracksClass = CLASS_IDS.includes(game.barracksClass) ? game.barracksClass : p.classId;
@@ -95,19 +128,27 @@ export function renderBarracks(game, surface, note = '', focus) {
   const viewing = t(C.viewing, { class: t(c.name), deployed: t(CLASSES[p.classId].name) });
   const changes = changedNodes(rec.tree, draft), diff = t(C.preview, { changes: changes.map(id =>
     `${(draft[id] || 0) > (rec.tree[id] || 0) ? '+' : '−'} ${t(TREE_NODES[id].name)}`).join(', ') });
-  const tabs = [...c.skills, null].map((skill, i) => {
+  const selected = game.barracksCard;
+  const tabId = board && !training ? 'Tree' : tab;
+  const tabs = board ? [[training ? 0 : tab, 'Tree', C.section], [4, 4, 'TRAINING']].map(([i, id, label]) =>
+    `<button role="tab" id="btTab${id}" data-act="tab" data-id="${i}" aria-selected="${id === tabId}" aria-controls="btPage">${t(label)}</button>`).join('') : [...c.skills, null].map((skill, i) => {
     const badge = badges[i], label = badge ? t(badge.label) : `${t('TRAINING')} · ${t(trainingPoints(S.left))}`;
     return `<button role="tab" id="btTab${i}" data-act="tab" data-id="${i}" aria-selected="${i === tab}" aria-controls="btPage" aria-label="${label}" title="${label}">
       ${skill ? `<span>${skill.key}</span><span class="btSkillName">${t(skill.name)}</span><span class="btBadge">${glyph(badge.glyph)} ${badge.spent}</span>` : `${t('TRAINING')} ${glyph(S.left ? '▶' : '')}`}</button>`;
   }).join('');
-  replaceScreen(`<main class="hub barracks" data-ui-mode="Operate" aria-label="${t('BARRACKS')}" style="--class-edge:${c.css}"><div class="btPages">
-    <header class="btHead"><button data-act="back" aria-label="${t('BACK TO HUB')}" title="${t('BACK TO HUB')}">‹</button>
-      <button data-act="classes" aria-haspopup="dialog" aria-label="${viewing}" title="${viewing}">${cid === p.classId ? glyph('◆') : ''} ${classLabel(p, cid)} ▾</button>
-      ${changes.length && !training ? `<button class="primary" data-act="apply" aria-describedby="btDiff">${t(C.apply, { count: changes.length })}</button><span id="btDiff" hidden>${diff}</span><button data-act="cancel">${t(C.discard)}</button>` :
+  const branch = i => skillPage(cid, draft, i, earned, badges[i].gate, board, selected);
+  const dock = board && !training ? `<aside class="btDock" aria-labelledby="btDockTitle"><header><h2 id="btDockTitle">${t(selected ? TREE_NODES[selected].name : c.name)}</h2>
+    ${selected ? `<button data-act="undock" aria-label="${t('Close')}">×</button>` : ''}</header>
+    ${selected ? nodeBody(p, cid, draft, selected, earned, S, note) : classSummary(c)}</aside>` : '';
+  replaceScreen(`<main class="hub barracks" data-tree-mode="${mode}" data-ui-mode="Operate" aria-label="${t('BARRACKS')}" style="--class-edge:${c.css}"><div class="btPages">
+    <header class="btHead"><button data-act="back">${t('BACK')}</button>
+      <button data-act="classes" aria-haspopup="dialog" aria-label="${viewing}" title="${viewing}">${cid === p.classId ? glyph('◆') : ''} <span class="btClassLabel">${classLabel(p, cid)}</span> ▾</button>
+      ${changes.length && !training ? `<button class="primary" data-act="apply" aria-describedby="btDiff">${t(C.apply, { count: changes.length })}</button><span id="btDiff"${board ? '' : ' hidden'}>${diff}</span><button data-act="cancel">${t(C.discard)}</button>` :
       `<span class="btReadout">${t(training ? trainingPoints(S.left) : skillReadout(earned, spent))}</span>`}
       <button data-act="options" aria-haspopup="dialog" aria-label="${title}" title="${title}">⋯</button></header>
     <nav class="btTabs" role="tablist" aria-label="${t(C.section)}">${tabs}</nav>
-    <section id="btPage" role="tabpanel" aria-labelledby="btTab${tab}">${training ? trainingPage(cid, S) : skillPage(cid, draft, tab, earned, badges[tab].gate)}</section>
+    <section id="btPage" role="tabpanel" aria-labelledby="btTab${tabId}">${training ? trainingPage(cid, S) : board ?
+      c.skills.map((_, i) => `<section class="btBranch" data-branch="${i}" tabindex="-1">${branch(i)}</section>`).join('') + dock : branch(tab)}</section>
     ${note && !game.barracksCard ? `<p role="status">${t(note)}</p>` : ''}</div></main>`);
   const owner = screen.firstElementChild, find = selector => screen.querySelector?.(selector);
   const focusFirst = (...selectors) => {
@@ -122,6 +163,7 @@ export function renderBarracks(game, surface, note = '', focus) {
   const nodeCard = (id, trigger, after) => {
     game.barracksCard = id;
     const card = inspectSheet(owner, trigger, t(TREE_NODES[id].name), nodeBody(p, cid, draft, id, earned, S, note));
+    card.setAttribute('data-node-card', id);
     card.addEventListener('close', () => { if (owner.isConnected) game.barracksCard = null; }, { once: true });
     const action = card.querySelector(after ? `[data-act="${after}"]:enabled` : '.acts button:enabled');
     action?.focus({ preventScroll: true }); // inspectSheet already focused Close if the action is unavailable.
@@ -135,17 +177,37 @@ export function renderBarracks(game, surface, note = '', focus) {
       <p><b>${t(C.about, { key: skill.key, skill: t(skill.name) })}</b> · ${t(CLASS_TREES[cid][tab].name)}<br>${t(skill.desc)}</p><p>${t(C.previewRule)}</p>
       <div class="acts"><button data-act="pattern"${disabled(earned < cost)}>${t('PREVIEW PATTERN')}</button><button data-act="treeReset"${disabled(!spent)}>${t(C.reset, { count: spent })}</button></div>`;
   }
+  const lifetime = new AbortController();
+  const count = Object.entries(drafts).reduce((sum, [id, alloc]) => sum + changedNodes(p.classes[id].tree, alloc).length, 0);
+  const finish = () => { game.treeDrafts = {}; game.barracksCard = null; leave(); };
+  const back = find('[data-act="back"]');
+  if (back && count) {
+    askOnce(back, { label: () => t('BACK'), armed: () => t(C.leave, { count }), fire: finish, signal: lifetime.signal });
+    back.addEventListener('click', () => { if (back.isConnected) back.focus({ preventScroll: true }); });
+  }
+  watchTree(owner, mode, () => renderBarracks(game, surface, note), e => {
+    if (!/^Digit[1-5]$/.test(e.code) || e.repeat || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.defaultPrevented ||
+        game.state !== 'hub' || game.hubView !== 'barracks' || game.topSurface() !== owner || game.barracksCard || game.orientation?.visible) return;
+    e.preventDefault(); e.stopPropagation();
+    const i = Number(e.code.slice(-1)) - 1;
+    memory[cid] = i;
+    const column = board && i < 4 && `.btBranch[data-branch="${i}"]`;
+    renderBarracks(game, surface, '', { selector: column && `${column} button`, fallback: column });
+  }, lifetime);
   screen.onchange = screen.oncontextmenu = null;
   screen.onclick = e => {
     const el = e.target.closest('[data-act]'); if (!el || el.disabled) return;
     const { act, id, i, node } = el.dataset;
     let res = { ok: true }, next;
     switch (act) {
-      case 'back': game.treeDrafts = {}; leave(); return;
-      case 'tab': memory[cid] = Number(id); break;
-      case 'node': nodeCard(node, el); return;
+      case 'back': if (!count) finish(); return;
+      case 'tab': game.barracksCard = null; memory[cid] = Number(id); break;
+      case 'node':
+        if (!board) { nodeCard(node, el); return; }
+        memory[cid] = TREE_NODES[node].branch; game.barracksCard = node; next = '.btDock .acts button:enabled'; break;
+      case 'undock': game.barracksCard = null; next = `[data-node="${selected}"]`; break;
       case 'classes': inspectSheet(owner, el, t(C.chooseClass), classPicker(p, cid, drafts, viewing)); return;
-      case 'bclass': game.barracksClass = id; break;
+      case 'bclass': game.barracksCard = null; game.barracksClass = id; break;
       case 'options': inspectSheet(owner, el, title, options()); return;
       case 'apt': inspectSheet(owner, el, t(APT[id].name), aptitudeBody(p, cid, id)); return;
       case 'take': res = treeTake(cid, draft, id, earned); if (res.ok) { drafts[cid] = res.alloc; game.audio.play('item'); } break;
@@ -162,6 +224,7 @@ export function renderBarracks(game, surface, note = '', focus) {
   };
   if (fresh) enterPlate(owner);
   const trigger = game.barracksCard && find(`[data-node="${game.barracksCard}"]`);
-  if (trigger) nodeCard(game.barracksCard, trigger, focus?.action ?? previousAction);
+  if (trigger && !board) nodeCard(game.barracksCard, trigger, focus?.action ?? previousAction);
+  else if (trigger && board) focusFirst(focus?.selector, `.btDock [data-act="${focus?.action ?? previousAction}"]:enabled`, '[data-act="undock"]');
   else focusFirst(focus?.selector, focus?.fallback, '[role="tab"][aria-selected="true"]');
 }

@@ -8,11 +8,12 @@ import { CLASSES, CLASS_IDS } from '../src/sim/data.js';
 import { gearStats } from '../src/sim/loot.js';
 import { BARRACKS_COPY } from '../src/ui/pending-keys.js';
 import zhCN from '../src/i18n/zh-CN.js';
+import { CONFIRM_GAP_MS } from '../src/ui/confirm.js';
 import { setLanguage, t } from '../src/i18n/index.js';
 
 // The unit fixture captures the mounted page and dialog separately. The MF9 browser
 // gates exercise the actual native modal, focus restoration, and pointer/pad routing.
-let card, page = '', owner;
+let card, page = '', owner, back;
 const control = () => ({ focus() {}, closest() { return this; } });
 const doc = { getElementById: () => el, querySelectorAll: () => [], createElement: () => {
   const listeners = [];
@@ -22,15 +23,24 @@ const doc = { getElementById: () => el, querySelectorAll: () => [], createElemen
 } };
 const el = { classList: { add() {}, remove() {}, toggle() {} }, get firstElementChild() { return owner; },
   set innerHTML(html) { if (owner) owner.isConnected = false; page = html; card = null;
-    owner = { ownerDocument: doc, isConnected: true, append(c) { card = c; } }; },
+    owner = { ownerDocument: doc, isConnected: true, append(c) { card = c; } };
+    const mount = owner;
+    back = Object.assign(new EventTarget(), { textContent: 'BACK', classList: { toggle() {} },
+      focus() { if (mount.isConnected) doc.activeElement = this; } });
+    Object.defineProperty(back, 'isConnected', { get: () => mount.isConnected }); },
   get innerHTML() { return page; }, querySelector(selector) {
+    if (selector === '[data-act="back"]') return back;
+    if (selector === '[data-act="barracks"]' && page.includes('data-act="barracks"')) return { focus() { doc.activeElement = this; }, act: 'barracks' };
     const node = selector.match(/^\[data-node="(.+)"\]$/)?.[1];
     return node && page.includes(`data-node="${node}"`) ? control() : null;
   } };
 globalThis.document = doc;
 const { showBarracks, showStation, closeStation } = await import('../src/ui/hub.js');
 const text = (html = card?.innerHTML ?? page) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
-const click = (act, id, i) => el.onclick({ target: { ...control(), dataset: { act, id, i, node: act === 'node' ? id : undefined } } });
+const click = (act, id, i) => {
+  if (act === 'back') back.dispatchEvent(new Event('click'));
+  el.onclick({ target: { ...control(), dataset: { act, id, i, node: act === 'node' ? id : undefined } } });
+};
 const tab = i => click('tab', String(i));
 const node = id => click('node', id);
 const close = () => card.close();
@@ -84,6 +94,26 @@ test('U5/U6: cards reopen on the same node, drafts survive tab/class changes, an
   assert.deepEqual(p.classes.rifleman.tree, saved); click('options'); click('treeReset'); assert.deepEqual(game.treeDrafts.rifleman, {});
   click('cancel'); assert.deepEqual(game.treeDrafts.rifleman, saved); click('options'); click('pattern');
   assert.deepEqual(game.treeDrafts.rifleman, { staple: 1, railRelay: 1 }); assert.deepEqual(p.classes.rifleman.tree, saved); assert.equal(game.saved, 1);
+});
+
+test('U7: Back counts all class drafts, disarms on blur, and only a separate press discards', ctx => {
+  let now = 0; ctx.mock.method(performance, 'now', () => now);
+  const { p, game } = setup(); showBarracks(game); click('back');
+  const atStation = () => {
+    assert.equal(game.hubView, 'station'); assert.equal(game.stationPane, 'tree'); assert.equal(doc.activeElement.act, 'barracks');
+  };
+  atStation(); click('barracks'); p.classes.blade.xp = xpForLevel(7);
+  for (const [cid, ids] of [['rifleman', ['lingeringFire', 'quickLoad']], ['blade', ['longCombo']]]) {
+    click('bclass', cid);
+    for (const id of ids) { node(id); click('take', id); close(); }
+  }
+  click('back'); assert.equal(doc.activeElement, back); assert.equal(back.textContent, 'LEAVE · DISCARD 3?');
+  now += CONFIRM_GAP_MS - 1; click('back'); assert.equal(game.hubView, 'barracks');
+  back.dispatchEvent(new Event('blur')); assert.equal(back.textContent, 'BACK');
+  now++; click('back'); assert.equal(game.hubView, 'barracks');
+  now += CONFIRM_GAP_MS; click('back'); atStation();
+  assert.deepEqual(game.treeDrafts, {}); assert.equal(game.saved, 0);
+  for (const id of ['rifleman','blade']) assert.deepEqual(p.classes[id].tree, {});
 });
 
 test('U9: training applies immediately and its aptitude card separates training from worn gear', () => {

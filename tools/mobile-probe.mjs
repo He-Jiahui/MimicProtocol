@@ -19,6 +19,7 @@ const hudBag = process.argv.includes('--hud-bag');
 const bagOnly = process.argv.includes('--bag-only');
 // Append --mf9 for the targeted eight-row station/range matrix.
 const mf9 = process.argv.includes('--mf9');
+const treeOnly = process.argv.includes('--barracks-tree');
 const root = resolve(process.argv[2] || fileURLToPath(new URL('..', import.meta.url)));
 const revision = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
 const port = Number(process.argv[3] || 5197);
@@ -180,6 +181,12 @@ async function probe() {
     await cmd('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[await point(selector)]});
     await cmd('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
   };
+  if (treeOnly) {
+    const { measureBoard } = await import('./mf9-barracks-board.mjs');
+    out.barracksBoard = await measureBoard({ cmd, run });
+    delete out.viewports; delete out.scales; delete out.rows; // The tree receipt names its own dimensions and zooms.
+    return;
+  }
   if (hudBag) {
     const { probeHudBag } = await import('./hud-bag-probe.mjs');
     await probeHudBag({cmd,run,setView,press,sleep,out,views:VIEWPORTS.slice(0,5)});
@@ -440,6 +447,7 @@ async function probe() {
 
   if (mf9) {
     await (await import('./mf9-station-probe.mjs')).measure({out, run, setView});
+    out.barracksBoard = await (await import('./mf9-barracks-board.mjs')).measureBoard({cmd,run});
   }
   if (!mf9) for (const [label, w, h] of VIEWPORTS) for (const z of SCALES) {
     await setView(w, h, z);
@@ -536,7 +544,7 @@ try { await probe(); }
 catch (e) { out.errors.push(String(e.stack || e)); }
 finally { try { socket?.close(); } catch {} await stop(); }
 console.log(JSON.stringify(out, null, 1));
-const invalidRows = mf9
+const invalidRows = treeOnly ? !out.barracksBoard : mf9
   ? out.rows.length !== 8 || out.failures?.length
   : (!bagOnly && !hudBag && out.rows.length !== VIEWPORTS.length * SCALES.length) ||
     out.rows.some(r => !r.orientationGate && (r.field.error || r.hubField.error || [...r.surfaces, ...r.additionalSurfaces].some(s => s.error || !s.visible)));

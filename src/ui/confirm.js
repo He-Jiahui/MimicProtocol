@@ -17,7 +17,7 @@ export function disarmConfirm(state) {
 }
 
 // Wire one button: label() is its resting text, armed() its second-ask text, fire() the action.
-export function askOnce(button, { label, armed, fire, now = () => performance.now() }) {
+export function askOnce(button, { label, armed, fire, signal, now = () => performance.now() }) {
   const state = { armedAt: null };
   const paint = () => {
     const on = state.armedAt != null;
@@ -32,6 +32,6 @@ export function askOnce(button, { label, armed, fire, now = () => performance.no
   });
   button.addEventListener('blur', reset);
   // A tapped button is not always focused (Safari), so a press anywhere else disarms it too.
-  button.ownerDocument?.addEventListener?.('pointerdown', (e) => { if (!button.contains(e.target)) reset(); }, true);
+  button.ownerDocument?.addEventListener?.('pointerdown', (e) => { if (!button.contains(e.target)) reset(); }, { capture: true, signal });
   return { state, paint, reset };
 }
