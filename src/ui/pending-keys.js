@@ -1,6 +1,73 @@
 // Shared English source keys for interface text selected by identifier. Keep the
 // source stable: both locales use these strings for lookup and interpolation.
+// TODO(codex): X-I18N, MF4 card copy from DESIGN §6. The simulation catalog on this base
+// predates MF3; these English display keys do not change draft, toast or combat data.
+export const CARD_COPY = {
+  trigger_cam: "M1 cast → +18 points",
+  bore_tap: "M1 hit → +{n} points",
+  breech_relay: "M2 cast → +30 points per second since the last (40–240)",
+  charge_tap: "M2 hit → +{n} points",
+  apex_switch: "R cast → +30 points per second since the last (300–900)",
+  apex_tap: "R hit → +{n} points",
+  slip_coil: "S cast → +30 points per second since the last (60–240); S hit → +{n}",
+  scan_comb: "Scan → +350 points, +30 per target (8 max)",
+  strike_plate: "Take a hit → +40 points, +8 per 1% max HP (20% max)",
+  bleed_gauge: "Lose HP → +14 points per 1% max HP",
+  mend_gauge: "Heal → +14 points per 1% max HP",
+  ward_meter: "Gain shield → +14 points per 1% max HP",
+  dose_latch: "Use a medkit → +900 points",
+  near_miss: "Clean dodge → +260 points",
+  stride_counter: "Walk → +6.5 points per m",
+  surge_rail: "Dash or sprint → +40 points, +10 per m",
+  still_anchor: "Stand still 0.5 s → +45 points per second",
+  quiet_ear: "Unhurt for 3 s → +30 points per second",
+  kill_tally: "Skill kill → +18 points (elite ×4)",
+  salvage_loop: "XP shard picked up → +24 points",
+  stock_trickle: "No sensor → +10 points per second in combat",
+  needle_driver: "10 points → one fast needle",
+  arc_splitter: "25 points → lightning that jumps to up to 3 more within 7 m",
+  splash_jacket: "30 points → 2.5 m burst at the hit, up to 4 bodies",
+  burn_thread: "40 points → burns the target for 4 s",
+  pellet_fan: "45 points → 7-pellet cone",
+  frag_lobber: "60 points → grenade with a 2.5 m blast, up to 5 bodies",
+  pulse_ring: "70 points → 5 m ring around you, up to 6 bodies",
+  orbit_saws: "80 points → 3 saws circle you for 5 s",
+  seeker_rack: "90 points → 3 homing missiles",
+  shock_lance: "120 points → 14 m piercing lance",
+  plate_cutter: "50 points → armor break: +6% damage taken for 8 s (3 stacks)",
+  weak_signal: "60 points → target deals 12% less damage for 4 s",
+  frost_vent: "70 points → 4.5 m frost: 35% slow for 2 s",
+  stall_pin: "100 points → 0.6 s stun (bosses: 20% slow)",
+  drag_hook: "110 points → pulls up to 3 bodies up to 4 m",
+  mend_draw: "50 points → heals 1% max HP",
+  ward_cell: "60 points → 5 s shield of 1.8% max HP",
+  thorn_shell: "70 points → attackers take thorn damage for 6 s",
+  cloak_film: "100 points → 25% less damage taken for 1.5 s",
+  cadence_spring: "40 points → +10% attack speed for 4 s",
+  crit_lattice: "40 points → +8 crit chance for 4 s",
+  coolant_spine: "60 points → −0.4 s on your longest cooldown",
+  stock_needle: "10 points → half-strength needle (no effector)",
+  cage_current: "Arc starts at the attacker, returns to you, knocks back 4 m",
+  cold_bus: "Every scanned body vents its own frost",
+  shatter_veil: "A breaking shield bursts for 5 m",
+  tow_line: "The hook drags bodies along your walk",
+  residual_grid: "Each grenade leaves a 2 s field at the M2 hit",
+  banked_pulse: "The ring grows with healing, 5–8 m",
+  open_interval: "Bodies you pass through during S get armor break",
+  second_cycle: "R press: refunds 25% of other cooldowns, once",
+  kiln_shell: "A burning body that dies passes its burn on",
+  clear_band: "Lance +4 m per second standing still (26 m max)",
+  orrery: "Dashing throws the saws forward and back",
+  last_call: "Below 30% HP the next fire is doubled (once per 8 s)",
+};
 export const K = {
+  // TODO(codex): X-I18N, inspect-card labels and secondary rules.
+  sensor: 'Sensor', effector: 'Effector', assembled: 'Assembled',
+  cardPartner: 'Binding {n} · with {mate}', cardFactor: 'Lv {n} · this class ×{factor} → ×{total}',
+  cardRecipe: 'Recipe: {recipe} with {mate} · {n}/4', scanAlso: 'Also: hits each scanned target.',
+  killAlso: 'Also: an effector kill can link 20% of its spent points.',
+  skillWeight: '{n} × skill weight', slipCast: 'S cast → +30 points per second since the last (60–240)',
+
   // V8 ending score names in the timeline selector (zh-CN filled with the merge).
   bossDefeat: 'Boss defeat', eliteDefeat: 'Elite defeat', operatorFall: 'Operator fall',
 
@@ -124,4 +191,4 @@ export const K = {
   // TE6 easing for the segment starting at the selected key.
   outgoingEase: 'Easing to the next key', clipEase: 'Use clip easing',
 };
-export const PENDING_KEYS = Object.values(K);
+export const PENDING_KEYS = [...Object.values(K), ...Object.values(CARD_COPY)];

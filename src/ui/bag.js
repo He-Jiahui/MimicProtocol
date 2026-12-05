@@ -58,9 +58,7 @@ export function bagHtml(raid, sel = null, note = '', tips = {}, binding = null, 
   const overflow = spares.length ? `<div class="pockets"><span>${t('PACKED SPARES')}</span>${spares.map((it) => `<div class="pocket">${piece(it, 'inv', 0, 0)}</div>`).join('')}</div>` : '';
   const speed = raid.loadedSpeed(0);
   const load = t('{kg} kg · {speed} m/s ({pct}% of base)', { kg: p.kg.toFixed(1), speed: speed.toFixed(1), pct: Math.round(p.loadMul * 100) });
-  // The selection line repeats the tooltip for touch, where there is no hover.
   const chosen = sel && (raid.findCargo(sel.uid)?.item || raid.nearby().find((n) => n.item.uid === sel.uid)?.item);
-  const info = chosen ? (() => { const F = pieceFacts(chosen); return `<b style="color:${F.col}">${F.name}</b> · ${F.facts}${F.value ? ' · ' + F.value : ''}`; })() : '';
   const carried = sel && raid.findCargo(sel.uid);
   // At the street broker a carried piece sells for 80% of its public bid, in raid Credits.
   const sale = carried && carried.where === 'inv' && !['med', 'resource'].includes(carried.item.kind) && !carried.item.key && raid.atBroker()
@@ -81,8 +79,9 @@ export function bagHtml(raid, sel = null, note = '', tips = {}, binding = null, 
       preview = ok ? t('{place} · {speed} m/s', { place: t(P.fit[0].pocket ? 'Med pocket' : 'Backpack'), speed: P.speed.toFixed(1) }) : t(n.container ? 'No fit · stays in container' : 'No fit · stays on floor');
       btn = t('TAKE');
     }
+    tips[`bag-${n.item.uid}`] = `<b>${glyph(n.item)} ${F.name}</b><div>${F.facts}</div><div>${F.value}</div>`;
     const prize = n.container && raid.cont[n.container.id].prize === n.item.uid;
-    return `${heading}<div tabindex="0" class="near${sel?.uid === n.item.uid ? ' sel' : ''}" data-uid="${n.item.uid}" data-src="${n.ref}" style="--rar:${F.col}"><span>${prize ? `<b class="findFlag">${t('High-value find')}</b>` : ''}${glyph(n.item)} ${F.name}<small>${F.facts}${F.value ? ' · ' + F.value : ''}</small><small class="${ok ? 'up' : 'down'}">${preview}</small></span><button class="small" data-bag="${action}" data-ref="${n.ref}" data-uid="${n.item.uid}" ${ok ? '' : 'disabled'}>${btn}</button></div>`;
+    return `${heading}<div tabindex="0" class="near${sel?.uid === n.item.uid ? ' sel' : ''}" data-uid="${n.item.uid}" data-src="${n.ref}" data-tip="bag-${n.item.uid}" style="--rar:${F.col}"><span>${prize ? `<b class="findFlag">${t('High-value find')}</b>` : ''}${glyph(n.item)} ${F.name}<small>${F.facts}${F.value ? ' · ' + F.value : ''}</small><small class="${ok ? 'up' : 'down'}">${preview}</small></span><button class="small" data-bag="${action}" data-ref="${n.ref}" data-uid="${n.item.uid}" ${ok ? '' : 'disabled'}>${btn}</button></div>`;
   }).join('') || `<div class="empty">${t('Nothing within reach. Search a container or stand by cargo on the floor.')}</div>`;
   const items=accessoryGrid(p,'bag',binding,false,rigNotice)+(!raid.choice && !p.bagDiscarded && allowsRemoval(raid) ? discardControls(p,removableIds(p)) : '');
   return `<div class="bagMain">
@@ -91,7 +90,6 @@ export function bagHtml(raid, sel = null, note = '', tips = {}, binding = null, 
       <div class="packScroll"><div class="packGrid" style="--w:${pk.w};--h:${pk.h}">${cells.join('')}${placed}</div></div>
       <div class="pockets"><span>${t('MEDKIT POCKETS')} ${p.medkits}/${p.pockets.length}</span>${pockets}</div>${overflow}
       <div class="bagTools"><button class="small" data-bag="sort" ${placed ? '' : 'disabled'}>${t('Auto-sort')}</button><button class="small" data-bag="rotate" ${sel && sel.src !== 'pocket' ? '' : 'disabled'}>${t('ROTATE')}</button><button class="small" data-bag="drop" ${carried && !carried.item.noDrop && !(raid.mode === 'tutorial' && chosen?.tutorial) ? '' : 'disabled'}>${t('DROP')}</button>${sale}<span class="bagValue">${t('Carried value {value}', { value: raid.carryValue() })}</span></div>
-      <div class="bagInfo">${info}</div>
       <div class="bagNote" role="status">${note}</div>
     </div>
     <div class="bagSide"><section class="backpackRig">${items}</section><h3>${t('WITHIN REACH')}</h3>${near}</div>`;
@@ -161,6 +159,7 @@ export class BagScreen {
   }
   render(resetScroll = false) {
     if (!this.raid) return;
+    this.hud.inspect?.close();
     this.hud.tip.classList.add('hidden');
     const body = $('invBody'), left = resetScroll ? 0 : body.querySelector('.packScroll')?.scrollLeft;
     const active = document.activeElement;
@@ -179,7 +178,7 @@ export class BagScreen {
     const el = (uid && [...body.querySelectorAll('[data-uid]')].find(n => n.dataset.uid === uid)) || body.querySelector('.piece,.near,button:not(:disabled)') || $('closeInv');
     el.focus();
   }
-  cancel() { const uid = this.sel?.uid; this.sel = null; this.drag = null; this.note = ''; this.render(); this.restoreFocus(uid); }
+  cancel() { const uid = this.sel?.uid; this.sel = null; this.drag = null; this.note = ''; this.render(); this.restoreFocus(uid); this.hud.inspect?.close(); }
   cursor(x,y) {
     const r = this.raid, it = this.item(this.sel.uid), pk = r.player.pack;
     x = Math.max(0,Math.min(pk.w-1,x)); y = Math.max(0,Math.min(pk.h-1,y));
@@ -226,7 +225,7 @@ export class BagScreen {
     this.binding = null; this.rigNotice = ''; this.rigDrag = null;
     // Keep the newly focused cargo control or native details summary connected.
     const links = this.body?.querySelector('.rigLinks');
-    if (links) links.innerHTML = rigLinks(this.raid.player,true);
+    if (links) links.innerHTML = rigLinks(this.raid.player);
     paintRigStatus(this);
   }
   cancelBinding() {
@@ -261,12 +260,34 @@ export class BagScreen {
     this.note = ''; this.render(); this.focusBinding(side,row);
   }
   carried(s = this.sel) { return s && (s.src === 'inv' || s.src === 'pocket'); }
+  closeRecipes() {
+    const panel=this.body?.querySelector('#rigRecipePanel:not([hidden])');
+    if (!panel) return false;
+    panel.hidden=true;
+    const button=this.body.querySelector('[data-recipes]');
+    button.setAttribute('aria-expanded','false'); button.focus(); return true;
+  }
+  touchClick(e) { return e.pointerType==='touch' || (e.detail>0 && this.lastPointer==='touch'); }
   click(e) {
     if (this.dragged && e.detail > 0) { this.dragged = false; return; }
     if (!this.raid) return;
     const binding = e.target.closest('[data-bind]');
-    if (binding) { this.bindPiece(binding.dataset.bind, Number(binding.dataset.row)); return; }
+    if (binding) {
+      const {bind,row}=binding.dataset, lifting=!this.binding;
+      this.bindPiece(bind,Number(row));
+      if (lifting && this.binding && this.touchClick(e)) this.hud.inspect.open(this.body.querySelector(`[data-bind="${bind}"][data-row="${row}"]`),'touch');
+      return;
+    }
     if (this.binding || this.rigNotice) this.clearRig();
+    if (e.target.closest('[data-recipes]')) {
+      const panel=this.body.querySelector('#rigRecipePanel');
+      if (!this.closeRecipes()) {
+        panel.hidden=false; e.target.closest('[data-recipes]').setAttribute('aria-expanded','true');
+        panel.querySelector('[data-close-recipes]').focus();
+      }
+      return;
+    }
+    if (e.target.closest('[data-close-recipes]')) { this.closeRecipes(); return; }
     if(e.target.hasAttribute('data-cancel')){const box=e.target.closest('details');box.open=false;box.querySelector('summary').focus();return;}
     if(e.target.dataset.part){bagDiscard(this.raid,e.target.dataset.part);this.render();return;}
     const btn = e.target.closest('[data-bag]');
@@ -278,7 +299,9 @@ export class BagScreen {
     if (pc?.dataset.src === 'inv' && this.sel?.src === 'inv' && this.sel.uid !== pc.dataset.uid) {
       this.swap(pc.dataset.uid); return;
     }
-    if (pc) { if (this.sel?.uid === pc.dataset.uid) this.sel = null; else this.select(pc.dataset.uid, pc.dataset.src); this.note = ''; this.render(); return; }
+    if (pc) { if (this.sel?.uid === pc.dataset.uid) this.sel = null; else this.select(pc.dataset.uid, pc.dataset.src); this.note = ''; this.render();
+      if (this.sel && this.touchClick(e)) this.hud.inspect.open(this.body.querySelector(`[data-uid="${CSS.escape(this.sel.uid)}"]`),'touch');
+      return; }
     const cell = e.target.closest('[data-cell]');
     if (cell) { const [x, y] = cell.dataset.cell.split(',').map(Number); this.place(x, y); return; }
     const pocket = e.target.closest('[data-pocket]');
@@ -336,6 +359,7 @@ export class BagScreen {
     return { x: Math.floor((px - rect.left) / st) - d.ox, y: Math.floor((py - rect.top) / st) - d.oy };
   }
   down(e) {
+    this.lastPointer=e.pointerType;
     this.dragged = false;
     const socket = e.target.closest('[data-bind]');
     if (socket && e.button === 0) {
@@ -354,7 +378,7 @@ export class BagScreen {
   move(e) {
     const rig = this.rigDrag;
     if (rig && rig.id === e.pointerId) {
-      if (!rig.on && Math.hypot(e.clientX-rig.x,e.clientY-rig.y) > 6) {
+      if (!rig.on && Math.hypot(e.clientX-rig.x,e.clientY-rig.y) >= (e.pointerType==='touch'?8:6)) {
         rig.on = true;
         // Capture on the stable bag body: lifting a piece replaces the socket buttons.
         this.body?.setPointerCapture?.(e.pointerId);
@@ -384,7 +408,7 @@ export class BagScreen {
     }
     const d = this.drag;
     if (d && d.id === e.pointerId) {
-      if (!d.on && Math.hypot(e.clientX - d.x0, e.clientY - d.y0) > 6) {
+      if (!d.on && Math.hypot(e.clientX - d.x0, e.clientY - d.y0) >= (e.pointerType==='touch'?8:6)) {
         d.on = true;
         const keep = this.sel?.uid === d.uid ? this.sel.r : null;
         this.select(d.uid, d.src);
