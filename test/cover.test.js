@@ -54,3 +54,21 @@ test('the district has dry ground under its viaduct and a few awnings, and is mo
   for (let x = 4; x < w.size - 4; x += 3) { if (w.cell(x, rz + 2) !== 0) continue; free++; if (shelterAt(cover, x, rz + 2) > 0.5) under++; }
   assert.ok(under / free > 0.8, `under the viaduct ${under / free}`);
 });
+
+test('rain lands on an exposed fabric top or open ground, never below cover or on a slab, crown or stack', async () => {
+  const { strikeHeight } = await import('../src/render/cover.js');
+  const fabric = (x,y,z) => [SHAPE.WEDGE,x,y,z,3,.5,2,MAT.PLAIN,5,Math.PI/3];
+  const list = [fabric(4,3,4), fabric(11,3,4), [SHAPE.BOX,11,5,4,5,.2,4,MAT.PLAIN,2],
+    fabric(4,3,12), fabric(11,3,12), [SHAPE.SPHERE,17,4,16,3,1,3,MAT.FOLIAGE],
+    [SHAPE.BOX,16,5,5,1.5,.12,1.5,MAT.PLAIN,2], [SHAPE.BOX,7,1.4,16,3,.2,2,MAT.PLAIN,5]];
+  for (const rows of [list, [...list].reverse()]) {
+    const world=tinyWorld(rows); world.floorAt=()=>0;
+    world.treeCrowns=[{x:4,y:6,z:12,r:2}]; world.towers=[{foot:[9,10,13,14],storeys:12,bridges:[]}];
+    const c=buildCover(world);
+    assert.ok(Math.abs(strikeHeight(c,4,4,0,true)-3.25) <= .05);
+    assert.equal(strikeHeight(c,4,4,0,false),null);
+    for (const [x,z] of [[11,4],[4,12],[11,12],[17,16],[16,5]]) assert.equal(strikeHeight(c,x,z,0,true),null);
+    assert.equal(strikeHeight(c,7,16,0,true),0,'never promoted to a car-height roof');
+    assert.equal(strikeHeight(c,18,9,.7,true),.7);
+  }
+});
