@@ -51,6 +51,12 @@ export const K = {
   removeLimit: "Remove works only when a side holds all 6 types; removing a synthesized pair also removes its other half. One removal in the bag between rewards, and one in each reward. Removal empties that binding's charge but adds no pause.",
   donorStruck: 'The donor is struck for this raid.',
 
+  typeCount: 'Sensors {s}/6 · Effectors {e}/6',
+  sensorsCapped: 'All 6 sensor types owned: only owned sensors are offered. Remove one to make room.',
+  effectorsCapped: 'All 6 effector types owned: only owned effectors are offered. Remove one to make room.',
+  struckList: 'Struck this raid: {names}',
+  recipeStruck: 'Unavailable this raid: {name} was struck',
+
   // G2: the level-up and cache cards.
   choiceKeys: 'Click a card, or press 1-3 or the arrows to pick one, then Enter to take it',
   choiceTouch: 'Tap a card to take it',

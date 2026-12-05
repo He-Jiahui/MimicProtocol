@@ -1,6 +1,6 @@
 import { t } from '../i18n/index.js';
 import { PIECES, ADVANCED, STOCK, pairCost } from '../sim/accessory-data.js';
-import { removal } from '../sim/accessory-draft.js';
+import { owned, removal, ROW_SIZE } from '../sim/accessory-draft.js';
 import { icon } from './icons.js';
 import { K } from './pending-keys.js';
 
@@ -63,10 +63,32 @@ export function rigLinks(p, bag, selection = null) {
   }).join('');
 }
 
+function typeCounts(p) {
+  return { s: owned(p, 'sensor').length, e: owned(p, 'effector').length };
+}
+function capLines({s, e}) {
+  const line = key => `<div class="rigCap">${t(key)}</div>`;
+  return (s === ROW_SIZE ? line(K.sensorsCapped) : '') + (e === ROW_SIZE ? line(K.effectorsCapped) : '');
+}
+export function draftCapLines(p) { return capLines(typeCounts(p)); }
+
+function recipeLedger(p, struck) {
+  const items = p.items || {};
+  const rows = Object.entries(ADVANCED).map(([id, recipe]) => {
+    const halves = [recipe.sensor, recipe.effector];
+    const missing = struck.find(piece => halves.includes(piece));
+    const ingredients = halves.map(piece => `${icon(piece)} ${name(piece)} · ${items[piece] || 0}/4`).join(' + ');
+    const blocked = missing ? `<br><strong class="recipeStruck">${t(K.recipeStruck,{name:name(missing)})}</strong>` : '';
+    return `<p>${icon(id)} <b>${name(id)}</b><br>${ingredients}${blocked}<br>${t(recipe.desc)}</p>`;
+  });
+  return `<details data-ui-mode="Read"><summary>${t(K.advancedRecipes)}</summary><div class="readScroll" tabindex="0">${rows.join('')}</div></details>`;
+}
 export function accessoryGrid(p, mode = 'bag', selection = null, range = false, notice = '') {
   const bag = mode === 'bag', title = bag && !range ? K.backpackRig : K.signalRig;
-  const recipes = bag ? `<details data-ui-mode="Read"><summary>${t(K.advancedRecipes)}</summary><div class="readScroll" tabindex="0">${Object.entries(ADVANCED).map(([id,r]) => `<p>${icon(id)} <b>${name(id)}</b><br>${[r.sensor,r.effector].map(piece=>`${icon(piece)} ${name(piece)} · ${p.items?.[piece] || 0}/4`).join(' + ')}<br>${t(r.desc)}</p>`).join('')}</div></details>` : '';
-  return `<div class="accGrid ${mode}"><div class="rigHeading"><strong>${t(title)}</strong><span>${t(K.rigSides)}</span></div><div class="rigLinks">${rigLinks(p,bag,selection)}</div>${bag ? `<div class="rigStatus" role="status">${rigStatus(p,selection,range,notice)}</div>` : ''}${recipes}</div>`;
+  const counts = typeCounts(p), struck = p.struck || [];
+  const header = `<div class="rigHeading"><strong>${t(title)}</strong><span>${t(K.rigSides)}</span><span class="rigTypeCount">${t(K.typeCount,counts)}</span></div>`;
+  const history = bag && struck.length ? `<div class="rigStruck">${t(K.struckList,{names:struck.map(name).join(', ')})}</div>` : '';
+  return `<div class="accGrid ${mode}">${header}${bag ? capLines(counts) : ''}<div class="rigLinks">${rigLinks(p,bag,selection)}</div>${bag ? `<div class="rigStatus" role="status">${rigStatus(p,selection,range,notice)}</div>${history}${recipeLedger(p,struck)}` : ''}</div>`;
 }
 export function removableIds(p) {
   return p.pairs.flatMap(row => (row.adv ? [row.s] : [row.s,row.e])
