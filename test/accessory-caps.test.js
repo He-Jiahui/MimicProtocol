@@ -143,6 +143,7 @@ test('redraw rechecks the retained side and fills an illegal retained offer with
   assert.ok(discardDraft(r, 'trigger_cam'));
   assert.ok(!r.choice.ids.includes(stale)); assert.ok(r.choice.ids.includes('stipend'));
   assert.equal(r.choice.cards.stipend.name, 'Field Stipend'); assert.equal(r.choice.ids.length, 2);
+  assert.match(choiceMarkup(r).cards,/data-inspect="stipend"/,'a hold must also protect the non-piece pick');
 });
 
 const capLine = side => `All 6 ${side} types owned: only owned ${side}s are offered. Remove one to make room.`;

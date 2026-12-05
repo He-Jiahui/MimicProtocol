@@ -42,8 +42,9 @@ function shortRule(id, def, classId) {
   return t(text,{n:skill ? +(base*(WEIGHTS[skill]??1)).toFixed(2) : t(K.skillWeight,{n:base})});
 }
 
-export function cardLines(id, player = {}, index) {
-  const def=catalog[id]; if (!def) return [];
+export function cardLines(id, player = {}, index, offer) {
+  const def=catalog[id];
+  if (!def) return offer ? [`<b>${t(offer.name)}</b>`,t(offer.desc)] : [];
   const advanced=ADVANCED[id], sensor=def.category==='sensor' || id==='stock_trickle';
   const rows=player.pairs || [], row=rows[index] ?? rows.find(r=>r.s?.id===id || r.e?.id===id || r.adv===id);
   const piece=row?.[sensor?'s':'e'], n=piece?.id===id ? piece.n : null;

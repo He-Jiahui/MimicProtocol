@@ -129,18 +129,22 @@ function inspectTarget(node) {
 function bindInspect(hud) {
   let anchor, mode, hoverKey, dwell, leave, pointerType, mouseFocus=false;
   const tip=hud.tip;
-  function close() {
-    press.cancel();
-    clearTimeout(dwell); clearTimeout(leave); leave=null; hoverKey=null;
+  function hideCard() {
+    clearTimeout(leave); leave=null;
     anchor?.removeAttribute('aria-describedby'); anchor=null; mode=null;
     tip.classList.add('hidden'); tip.classList.remove('inspectCard');
+  }
+  function close() {
+    press.cancel(); clearTimeout(dwell); hoverKey=null; hideCard();
   }
   function paint() {
     if (!anchor) return;
     if (!anchor.isConnected || anchor.closest('[inert]') || anchor.checkVisibility?.()===false || !anchor.getClientRects().length) { close(); return; }
     const held=hud.bag?.binding;
     const avoid=held ? [...hud.bag.body.querySelectorAll(`[data-bind="${held.side}"]`)].map(e=>e.getBoundingClientRect()) : [];
-    const lines=cardLines(anchor.dataset.inspect,hud.raid?.player,anchor.dataset.row);
+    const id=anchor.dataset.inspect, choice=hud.raid?.choice;
+    const offer=anchor.matches('.card') && choice?.draft && choice.cards[id];
+    const lines=cardLines(id,hud.raid?.player,anchor.dataset.row,offer);
     const html=lines.length ? lines.map(line=>`<div>${line}</div>`).join('') : hud.tips[anchor.dataset.tip];
     if (!html) { close(); return; }
     const dismiss=mode==='touch' ? `<button type="button" data-close-inspect aria-label="${t('Close')}">×</button>` : '';
@@ -149,6 +153,7 @@ function bindInspect(hud) {
   }
   function open(el, via) {
     if (!el || (el.matches('.chargeCell') && (document.pointerLockElement || hud.root.classList.contains('controlsBlocked')))) return;
+    clearTimeout(leave); leave=null;
     anchor?.removeAttribute('aria-describedby'); anchor=el; mode=via;
     el.setAttribute('aria-describedby',tip.id); paint();
   }
@@ -172,10 +177,11 @@ function bindInspect(hud) {
     const el=sheet || field, key=field ? `strip:${el.dataset.row}:${el.dataset.inspect}` : el;
     if (!el) {
       clearTimeout(dwell); hoverKey=null;
-      if (mode==='mouse' && !leave) leave=setTimeout(close,120);
+      if (mode==='mouse' && !leave) leave=setTimeout(hideCard,120);
       return;
     }
-    clearTimeout(leave); leave=null;
+    if (anchor===el) { clearTimeout(leave); leave=null; }
+    else if (mode==='mouse' && !leave) leave=setTimeout(hideCard,120);
     if (key===hoverKey) return;
     clearTimeout(dwell); hoverKey=key;
     dwell=setTimeout(()=>{
@@ -666,7 +672,7 @@ export class Hud {
       if (k) {
         const art=icon(raidBonusArt(k.art ?? id)) || k.glyph || '';
         const strike=k.strike?.length ? `<br>${t(K.donorStruck)}${k.reserved ? `<br>${t(K.reservedEnds,{recipe:t(ADVANCED[k.reserved].name)})}` : ''}` : '';
-        return `<button type="button" class="card" data-i="${i}" ${c.draft && (k.category || k.union) ? `data-inspect="${id}"` : ''} style="--rar:${k.col || '#a9d3dc'}"><span class="num">${i + 1}</span><span class="g">${art}</span><span class="t">${t(k.name)}</span><span class="r">${k.category?t(k.category==='sensor'?K.sensors:K.effectors)+' · ':''}${t(k.tag || '')}${parts ? `<br>${parts}` : ''}</span><span class="d">${offer ?? t(k.desc)}${k.step ? `<br><b>${synthesisLine(k)}</b>` : ''}${strike}${k.amount?`<br><b>${t(k.amount)}</b>`:''}</span></button>`;
+        return `<button type="button" class="card" data-i="${i}" ${c.draft ? `data-inspect="${id}"` : ''} style="--rar:${k.col || '#a9d3dc'}"><span class="num">${i + 1}</span><span class="g">${art}</span><span class="t">${t(k.name)}</span><span class="r">${k.category?t(k.category==='sensor'?K.sensors:K.effectors)+' · ':''}${t(k.tag || '')}${parts ? `<br>${parts}` : ''}</span><span class="d">${offer ?? t(k.desc)}${k.step ? `<br><b>${synthesisLine(k)}</b>` : ''}${strike}${k.amount?`<br><b>${t(k.amount)}</b>`:''}</span></button>`;
       }
       const d=ITEMS[id];return `<button class="card" data-i="${i}">${icon(id)} ${t(d.name)}<small>${t(d.desc)}</small></button>`;
     }).join('');

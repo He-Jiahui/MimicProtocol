@@ -223,6 +223,19 @@ try {
   out.draftHold.freshPick=await run('return g.raid.choice!==offerBefore && g.raid.player.itemCount>0;');
   if(!out.draftHold.visible || !out.draftHold.unchanged || out.draftHold.count || !out.draftHold.freshPick) out.errors.push('Draft hold or fresh pick failed');
 
+  // A redraw can leave an ordinary credit stipend in an accessory draft. It is a pick too.
+  await run(`g.startRaid(); const {SENSORS,EFFECTORS}=await import('/src/sim/accessory-data.js');
+    const {strike,discardDraft}=await import('/src/sim/accessory-draft.js');
+    for (const id of Object.keys(SENSORS).slice(0,6)) g.raid.giveItem(id,true,1);
+    g.raid.draft('Supply Cache',2); strike(g.raid.player,g.raid.choice.ids.find(id=>EFFECTORS[id]));
+    discardDraft(g.raid,'trigger_cam'); g.hud.openChoice(); window.offerBefore=g.raid.choice; window.creditBefore=g.raid.player.credits;
+    await Promise.allSettled(document.querySelector('#choice').getAnimations({subtree:true}).filter(a=>Number.isFinite(a.effect.getComputedTiming().endTime)).map(a=>a.finished));`);
+  const stipendPoint=await center('#choiceCards [data-inspect="stipend"]');
+  await cmd('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[stipendPoint]}); await sleep(500);
+  await cmd('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  out.draftHold.stipend=await run(`return g.hud.inspect.visible && document.getElementById('tooltip').innerText.includes('Field Stipend') && g.raid.choice===offerBefore && g.raid.player.credits===creditBefore;`);
+  if (!out.draftHold.stipend) out.errors.push('Holding Field Stipend spent the offer or hid its terms');
+
   await cmd('Emulation.setTouchEmulationEnabled',{enabled:false});
   await cmd('Emulation.setDeviceMetricsOverride',{width:1280,height:720,deviceScaleFactor:1,mobile:false});
   await run(`g.input.setTouchMode(false); g.startRaid(); g.raid.giveItem('scan_comb',true,2,0); g.raid.giveItem('arc_splitter',true,2,0);
@@ -234,6 +247,9 @@ try {
   const sheet=await center('[data-bind="s"][data-row="0"]');
   await move({x:2,y:2}); await move(sheet); await sleep(190);
   out.mouse={sheetEarly:await visible()}; await sleep(155); out.mouse.sheetDwell=await visible();
+  const neighbor=await center('[data-bind="e"][data-row="0"]');
+  await move(neighbor); await sleep(165); out.mouse.between=!(await visible());
+  await sleep(165); out.mouse.neighbor=await visible();
   await move({x:2,y:2}); await sleep(160); out.mouse.left=!(await visible());
   await run('g.toggleBag(); g.hud.update(g.raid,g.scene,0,g.input);');
   const field=await center('#itemRow [data-inspect]');
@@ -259,7 +275,7 @@ try {
   out.panels.keyReturn=await run(`g.tick(performance.now()); return g.hud.invOpen && document.getElementById('rigRecipePanel').hidden && document.activeElement.hasAttribute('data-recipes');`);
   await run('if(g.hud.invOpen) g.toggleBag();');
   if(!out.mouse.focusRepaint || !out.panels.keyBack || !out.panels.keyReturn) out.errors.push('Focus or Back did not survive a repaint or ledger transition');
-  if(out.mouse.sheetEarly || !out.mouse.sheetDwell || !out.mouse.left || out.mouse.stripEarly || !out.mouse.stripDwell || !out.mouse.fires || out.mouse.held) out.errors.push('Mouse dwell or firing control failed');
+  if(out.mouse.sheetEarly || !out.mouse.sheetDwell || !out.mouse.between || !out.mouse.neighbor || !out.mouse.left || out.mouse.stripEarly || !out.mouse.stripDwell || !out.mouse.fires || out.mouse.held) out.errors.push('Mouse dwell or firing control failed');
   await cmd('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:5});
   await run('g.startRaid();');
 
