@@ -26,18 +26,19 @@ test('impact field repeats on the drop clock; density removes impacts and low us
 });
 
 test('world rain follows the night track, independent of the slider; custom preserves the named tier', () => {
+  const presets = {low:{},medium:{},high:{},ultra:{}};
   for (const slider of [0,.3,1.5]) for (const nl of [0,.5,1]) {
     const n = nightfall(nl);
     assert.equal(weather.weatherShare({rain:.4}, n), .4*(n.rain/1400));
     assert.equal(weather.weatherShare({rain:1,dry:true}, n), 0);
     assert.equal(weather.weatherShare({rain:1}, n), n.rain/1400);
     for (const [tier,preset] of ['low','medium','high','ultra'].entries()) {
-      const s = {preset, rain:slider}; s.tier = weather.weatherTier(s);
+      const s = {preset, rain:slider}; s.tier = weather.weatherTier(s,presets);
       assert.equal(s.tier, tier); s.preset='custom'; s.rain=1.4;
-      assert.equal(weather.weatherTier(s), tier);
+      assert.equal(weather.weatherTier(s,presets), tier);
     }
   }
-  assert.equal(weather.weatherTier({preset:'custom'}),2);
+  assert.equal(weather.weatherTier({preset:'custom'},presets),2);
 });
 
 test('ground evaluates the impact field only on standing water; textures keep their own flag', () => {

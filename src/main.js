@@ -1,3 +1,4 @@
+import { weatherTier } from './render/weather.js';
 import { threatSound } from './ui/threat-sound.js';
 // Entry point: boot WebGPU, generate the worlds, run the fixed-step loop and
 // switch between title, training annex, hub, raid and debrief.
@@ -124,12 +125,13 @@ const game = {
   },
   applySettings() {
     const s = this.settings, r = this.renderer, sc = this.scene;
+    s.tier = weatherTier(s, this.PRESETS);
     r.quality = s.scale; r.opts.shadows = s.shadows; r.opts.textures = s.textures; r.opts.reach = s.reach;
     // A compatibility device (most phones) keeps the screen-space passes off whatever the preset says.
     const fx = r.samples > 1 || params.has('fx');
     r.opts.ao = fx ? Number(s.ao) || 0 : 0; r.opts.ssr = fx ? Number(s.ssr) || 0 : 0; r.opts.haze = fx ? Number(s.haze) || 0 : 0;
     r.fxDebug = { ao: 1, ssr: 2, haze: 3 }[params.get('fx')] || 0;
-    Object.assign(sc.opts, { shake: s.shake, dof: s.dof, rain: s.rain, bloom: s.bloom, steady: s.steady, procEffects: s.procEffects });
+    Object.assign(sc.opts, { shake: s.shake, dof: s.dof, tier: s.tier, rain: s.rain, bloom: s.bloom, steady: s.steady, procEffects: s.procEffects });
     this.meterView.bind(this.raid, s.damageMeter);
     this.hud.signalEffects = s.signalEffects !== false;
     this.hitStop.enabled = s.hitStop !== false;

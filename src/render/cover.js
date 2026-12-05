@@ -8,7 +8,7 @@
 // G the height of the lowest cover above it in 0.1 m steps, so a wall is only dry
 // below the awning that shelters it.
 
-import { INST_FLOATS, MAT, SHAPE } from '../sim/emit.js';
+import { INST_FLOATS, MAT, SHAPE, SUB } from '../sim/emit.js';
 
 export const COVER_RES = 2;        // texels per metre
 export const COVER_MAX_Y = 25.5;   // heights are stored in 0.1 m steps
@@ -34,6 +34,9 @@ function stops(mat, sub, y0, area) {
 export function buildCover(world) {
   const S = world.size, R = COVER_RES, N = S * R;
   const amt = new Float32Array(N * N), low = new Float32Array(N * N).fill(COVER_MAX_Y);
+  // Temporary visibility scratch. Only the sparse exposed fabric tops survive
+  // the bake; neither byte of the renderer's shelter texture changes meaning.
+  const highest = new Float32Array(N*N).fill(-Infinity), candidates = [];
   for (let shape = 0; shape < world.shapes.length; shape++) {
     const d = world.shapes[shape].data, round = shape === SHAPE.SPHERE || shape === SHAPE.CYL || shape === SHAPE.CAPSULE;
     for (let o = 0; o < d.length; o += INST_FLOATS) {
@@ -59,6 +62,11 @@ export function buildCover(world) {
       const z0 = Math.max(0, Math.floor((cz - hz) * R)), z1 = Math.min(N - 1, Math.floor((cz + hz) * R));
       // Footprint in the instance's own frame: a rectangle, or an ellipse for round shapes.
       const ex = Math.hypot(ax[0], ax[2]) * sx, ez = Math.hypot(az[0], az[2]) * sz;
+      const top = Math.fround(cy+hy);
+      const awning = (shape===SHAPE.WEDGE || shape===SHAPE.BOX) && mat===MAT.PLAIN && d[o+16]===SUB.FABRIC &&
+        sy*2 <= .6 && 4*sx*sz <= 30 && Math.abs(ay[1])>.999;
+      const roof = awning ? { cx, cz, ax, az, sx, sz, top, cells: [] } : null;
+      if (roof) candidates.push(roof);
       for (let tz = z0; tz <= z1; tz++) {
         for (let tx = x0; tx <= x1; tx++) {
           const px = (tx + 0.5) / R - cx, pz = (tz + 0.5) / R - cz;
@@ -66,6 +74,8 @@ export function buildCover(world) {
           const u = ex > 1e-4 ? lx / ex : 0, v = ez > 1e-4 ? lz / ez : 0;
           if (round ? u * u + v * v > 1 : Math.abs(u) > 1 || Math.abs(v) > 1) continue;
           const i = tz * N + tx;
+          highest[i] = Math.max(highest[i],top);
+          if (roof) roof.cells.push(i);
           if (k > amt[i]) amt[i] = k;
           if (y0 < low[i]) low[i] = Math.max(0, y0);
         }
@@ -80,6 +90,7 @@ export function buildCover(world) {
         const d = Math.hypot((tx+.5)/R-x, (tz+.5)/R-z) / r;
         if (d >= 1) continue;
         const i = tz*N+tx;
+        highest[i] = Math.max(highest[i],y+r);
         amt[i] = Math.max(amt[i], .55 * Math.min(1, (1-d)*3));
         low[i] = Math.min(low[i], Math.max(0,y));
       }
@@ -124,7 +135,27 @@ export function buildCover(world) {
       out[i * 2 + 1] = tall[i] || Math.min(TALL, Math.round(Math.min(h, COVER_MAX_Y) / COVER_MAX_Y * 255));
     }
   }
-  return { size: N, data: out };
+  const tops = new Map();
+  for (const roof of candidates) {
+    if (roof.cells.some(i => tall[i] || highest[i] > roof.top)) continue;
+    for (const i of roof.cells) tops.set(i,roof);
+    delete roof.cells;
+  }
+  return { size: N, data: out, tops };
+}
+
+// Point lookup is constant-time. Recheck the footprint at the actual point:
+// a rotated awning need not contain every corner of a covered half-metre cell.
+export function strikeHeight(cover,x,z,floor,allowTop) {
+  const tx=Math.floor(x*COVER_RES), tz=Math.floor(z*COVER_RES), n=cover.size;
+  if (tx<0 || tz<0 || tx>=n || tz>=n) return null;
+  const i=tz*n+tx, roof=allowTop && cover.tops.get(i);
+  if (roof) {
+    const dx=x-roof.cx, dz=z-roof.cz;
+    if (Math.abs(dx*roof.ax[0]+dz*roof.ax[2]) <= roof.sx &&
+        Math.abs(dx*roof.az[0]+dz*roof.az[2]) <= roof.sz) return roof.top;
+  }
+  return cover.data[i*2] ? null : floor;
 }
 
 // One map per world, shared by the renderer and the scene's rain splashes.

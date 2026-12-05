@@ -221,10 +221,11 @@ test('rain has a draw count independent of sprites and respects dry rooms, quali
   raid.nl=1;s.time=43.08;s.opts.rain=1.4;const f=frame(s,raid,0);
   assert.ok(Math.abs(f.rainCount-1960)<=1);assert.ok(f.spriteCount<f.rainCount);assert.ok(s.r.globals[GO.lightCol+3]>0);
   for(const [rain,steady,light] of [[.6,false,true],[.3,false,false],[1.4,true,false]]) {
-    Object.assign(s.opts,{rain,steady});frame(s,raid,0);assert.equal(s.r.globals[GO.lightCol+3]>0,light);
+    Object.assign(s.opts,{rain,steady,tier:1});frame(s,raid,0);assert.equal(s.r.globals[GO.lightCol+3]>0,light);
+    assert.deepEqual([...s.r.globals.slice(GO.weather,GO.weather+4)], [1,1,Math.fround(rain),0]);
   }
   for(const indoors of ['annex','hub']) {
-    raid.world[indoors]=true;assert.equal(frame(s,raid,0).rainCount,0);assert.equal(s.r.globals[GO.world+3],0);raid.world[indoors]=false;
+    raid.world[indoors]=true;assert.equal(frame(s,raid,0).rainCount,0);assert.equal(s.r.globals[GO.world+3],0);assert.equal(s.r.globals[GO.weather+1],0);raid.world[indoors]=false;
   }
 });
 

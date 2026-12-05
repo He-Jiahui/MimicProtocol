@@ -9,7 +9,7 @@ import { drawCastArea, drawEncounterCast, drawOperatorCast, drawPostCast, drawSk
 import { drawCabinDoor, parkedDoorFrame } from './cabin.js';
 import { cabinPoint, SEAT_BLEND } from '../sim/parked-cabin.js';
 import { WEAR, tailoredBody } from './wardrobe.js';
-import { coldStore, stormLight } from './weather.js';
+import { coldStore, drawRainImpact, stormLight, weatherShare } from './weather.js';
 import { FieldEffects, FX, beamKind, drawSockets } from './field-events.js';
 // Turns read-only simulation state into GPU instance data: camera, lights,
 // rigged characters, props, additive sprites and render-side particles.
@@ -48,7 +48,7 @@ import { mistFrame } from './mist-banks.js';
 import { drawGroundMarks, noteGroundMark } from './prologue-marks.js';
 import { drawSetPieces, noteSetPiece, setPieceLights } from './prologue-props.js';
 import { drawFixture, hasFixture } from './fixtures.js';
-import { coverOf, shelterAt } from './cover.js';
+import { coverOf, shelterAt, strikeHeight } from './cover.js';
 import { PeopleBatch, PEOPLE_CAP } from './people.js';
 import { drawCars, vehicleCaps } from './vehicles.js';
 
@@ -259,7 +259,7 @@ export class Scene {
     this.coverage = []; this.coverageOrder = []; this.coverageCopy = new Float32Array(0);
     this.fx = new Impacts(this);   // impacts by material, muzzle flashes, tracer ends
     this.openAt = new Map(); this.animRaid = null;
-    this.opts = { shake: 1, dof: true, rain: 1 };
+    this.opts = { shake: 1, dof: true, rain: 1, tier: 2 };
     this.eye = new Eye(); this.eyeCut = true; this.eyeWorld = null;
     this.lightScratch = []; this.lampScratch = [0, 0, 0, 1]; this.shaftScratch = [0, 0, 0, 1]; this.lampClock = 1;
     this.extra = [];   // moving lights of the frame: train, drone searchlights
@@ -2420,6 +2420,7 @@ export class Scene {
     }
     const bx0 = clamp(Math.floor(fx / 100), 0, n - 1), bz0 = clamp(Math.floor(fz / 100), 0, n - 1);
     let shafts = 0, socketBudget = 24;
+    const strikeLamps = [];
     for (let bz = Math.max(0, bz0 - 1); bz <= Math.min(n - 1, bz0 + 1); bz++) {
       for (let bx = Math.max(0, bx0 - 1); bx <= Math.min(n - 1, bx0 + 1); bx++) {
         const B = w.blocks[bz * n + bx];
@@ -2443,6 +2444,7 @@ export class Scene {
           const ls = lampState(L, this.lampClock, this.opts.steady, false, this.shaftScratch);
           if (ls[3] <= 0.01) continue;
           shafts++;
+          if (dx*dx+dz*dz < 45*45) strikeLamps.push([L,ls[0],ls[1],ls[2],ls[3]]);
           // Seen from above a shaft is just a haze over the road, so it is kept faint there.
           const sk = (this.cam.shoulder ? 1 : 0.3) * ls[3], col = [ls[0], ls[1], ls[2]];
           this.streak(L[0], L[1] + 0.3, L[2], L[0], 0.15 + this.gy(L[0], L[2]), L[2], 3.0, col, 0.028 * sk * streaks * (0.5 + 0.5 * rainK));
@@ -2456,12 +2458,22 @@ export class Scene {
       const rate = 1.5 + hash2(i, 13), ph = t * rate + hash2(i, 14) * 9, cyc = Math.floor(ph), f = ph - cyc;
       const hx = (hash2(i, 11) * span + hash2(i, cyc % 89) * 9) % span, hz = (hash2(i, 12) * span + hash2(cyc % 83, i) * 9) % span;
       const x = hx + span * Math.round((fx - hx) / span), z = hz + span * Math.round((fz - hz) / span);
-      if (w.cell(x, z) === 1) continue;
-      const gy = this.gy(x, z);
-      if (shelterAt(cover, x, z, gy + 0.1) > 0.5) continue;   // none under a roof or an awning
-      if(this.cam.shoulder && f<.6 && Math.hypot(x-this.cam.ex,z-this.cam.ez)<9)
-        this.sprite(x,gy+.14,z,.19,.38,.47,.59,FX.splash,f/.6,i);
-      this.ring(x, z, 0.03 + 0.15 * f, [0.5, 0.6, 0.75], (1 - f) * 0.2, 0.72, 0, 0, 0, 0.03 + gy);
+      if (f >= .60) continue;
+      const ground = this.gy(x,z), seed = hash2(i,cyc,29);
+      const y = strikeHeight(cover,x,z,ground,seed < .60);
+      if (y === null || (y === ground && w.cell(x,z) === 1)) continue;
+      const near = (x-this.cam.ex)**2+(y-this.cam.ey)**2+(z-this.cam.ez)**2 < 81;
+      // Puddle rings live in the shader. Sparse, differently sized CPU rings
+      // are enough to describe a strike on the remaining damp pavement.
+      const ring = y !== ground || w.surf(x,z)===SURF.WATER || hash2(i,cyc,31)<.17;
+      if (!near && !ring) continue;
+      let tint = [.38,.48,.63], best = 0;
+      for (const [lamp,r,g,b,level] of strikeLamps) {
+        const d2 = (x-lamp[0])**2 + (y-lamp[1])**2 + (z-lamp[2])**2;
+        const weight = level * Math.max(0,1-d2/(lamp[3]*lamp[3]));
+        if (weight > best) { best=weight; tint=[.38+(r-.38)*weight,.48+(g-.48)*weight,.63+(b-.63)*weight]; }
+      }
+      drawRainImpact(this,x,y,z,f,hash2(i,cyc,37)*Math.PI*2,.6+.6*hash2(i,cyc,41),tint,near,ring);
     }
   }
 
@@ -2926,6 +2938,7 @@ export class Scene {
     put4(GO.fog, N.fog[0] * air[0], N.fog[1] * air[1], N.fog[2] * air[2], annex ? 0.002 : N.fogDensity);
     put4(GO.ambient, N.ambient[0] * air[0], N.ambient[1] * air[1], N.ambient[2] * air[2], nl);
     g[GO.ambient]+=lightning*.46; g[GO.ambient+1]+=lightning*.56; g[GO.ambient+2]+=lightning*.7;
+    put4(GO.weather, this.opts.tier, weatherShare(look,N), this.opts.rain, 0);
     put4(GO.world, w.size, w.n, annex, wetness);
     put4(GO.lightDir, Lx, Ly, Lz, this.r.opts.shadows ? 0.92 : 0);
     put4(GO.lightCol, N.lantern[0], N.lantern[1], N.lantern[2], lightning);

@@ -1,5 +1,5 @@
 import { canalWaves } from './canal.js';
-import { rainStages } from './weather.js';
+import { rainStages, rainRings } from './weather.js';
 import { FX, vfxVertex, vfxFragment } from './vfx.js';
 // WGSL shaders (doc 11: dark ambient, bright emissive accents, wet reflective
 // ground, depth haze, bloom), with material maps layered over procedural geometry.
@@ -17,10 +17,10 @@ export const MAX_LIGHTS = 40;
 // Vertex ranges of the box and the cylinder in the shared mesh buffer (basicShapes in gpu.js).
 export const BOX_VERTS = 36, CYL_RANGE = [624, 168];
 export const MAX_BLOBS = 32;
-export const GLOBALS_FLOATS = 96 + MAX_LIGHTS * 8 + MAX_BLOBS * 4;
+export const GLOBALS_FLOATS = 100 + MAX_LIGHTS * 8 + MAX_BLOBS * 4;
 export const GLOBALS_SIZE = GLOBALS_FLOATS * 4;
 // Float offsets into the globals block, shared with the scene builder.
-export const GO = { viewProj: 0, lightVP: 16, camPos: 32, camRight: 36, camUp: 40, camFwd: 44, focus: 48, fog: 52, ambient: 56, world: 60, misc: 64, scan: 68, lightDir: 72, lightCol: 76, skyGrade: 80, zenith: 84, night: 88, lamps: 92, lights: 96, blobs: 96 + MAX_LIGHTS * 8 };
+export const GO = { viewProj: 0, lightVP: 16, camPos: 32, camRight: 36, camUp: 40, camFwd: 44, focus: 48, fog: 52, ambient: 56, world: 60, misc: 64, scan: 68, lightDir: 72, lightCol: 76, skyGrade: 80, zenith: 84, night: 88, lamps: 92, weather: 96, lights: 100, blobs: 100 + MAX_LIGHTS * 8 };
 
 const globals = /* wgsl */`
 struct Light { pos: vec4f, col: vec4f }
@@ -35,7 +35,7 @@ struct Globals {
   fogColor: vec4f,  // rgb, density
   ambient: vec4f,   // rgb, night level (linear, as the sim keeps it)
   world: vec4f,     // size, block count, annex flag, wetness
-  misc: vec4f,      // light count, blob count, lantern glow, unused
+  misc: vec4f,      // light count, blob count, lantern glow, textures enabled
   scan: vec4f,      // origin x, origin z, radius, intensity
   lightDir: vec4f,  // direction to the key light, shadow strength
   lightCol: vec4f,  // key light colour
@@ -44,6 +44,7 @@ struct Globals {
   zenith: vec4f,    // sky overhead without the panorama rgb, dusk glow strength
   night: vec4f,     // stars, lit-window factor, lamp haze factor, street mist (per metre)
   lamps: vec4f,     // switch-on clock (night level; over 10 indoors: all on), steady, share of rooms lit, far view (render/look.js: 0 all round, 1 the city to the north)
+  weather: vec4f,   // quality tier, world weather share, rain density slider, spare
   lights: array<Light, ${MAX_LIGHTS}>,
   blobs: array<vec4f, ${MAX_BLOBS}>,
 }
@@ -1632,7 +1633,7 @@ export const shadowShader = globals + instanceVs + personSkin + /* wgsl */`
 // plane for each raised or sunken level over the rectangle its cells fill. Each fragment
 // keeps only the cells whose floor is its plane's (the street plane only drops sunken cells;
 // a raised level's slab hides it); a water plane also runs on under bridge decks.
-export const groundShader = common + /* wgsl */`
+export const groundShader = common + rainRings + /* wgsl */`
 struct VOut { @builtin(position) pos: vec4f, @location(0) wpos: vec3f, @location(1) @interpolate(flat) kind: f32, @location(2) nrm: vec3f }
 @vertex fn vs(@builtin(vertex_index) vi: u32, @location(0) rect: vec4f, @location(1) info: vec4f) -> VOut {
   var q = array<vec2f, 6>(vec2f(0, 0), vec2f(1, 0), vec2f(0, 1), vec2f(0, 1), vec2f(1, 0), vec2f(1, 1));
@@ -1948,13 +1949,29 @@ fn trailOrGrass(p: vec2f, id: u32, nA: f32, nB: f32) -> u32 {
   // Puddles spread from the low parts of the texture relief, so their edges follow joints.
   pool = smoothstep(0.45, 0.85, pool + (low - 0.5) * 0.35) * (1.0 - water);
 
+  // Approximate signed distance to the pool's 0.3 contour in world metres.
+  // Invert the screen-to-ground Jacobian so the damp lip has the same width
+  // viewed from above and at grazing angles. A flat mask has no lip.
+  let px = dpdx(p); let py = dpdy(p);
+  let det = abs(px.x*py.y-px.y*py.x);
+  let grad = length(dpdx(pool)*vec2f(py.y,-py.x) + dpdy(pool)*vec2f(-px.y,px.x));
+  let outside = (.3-pool)*det/max(grad,.000001);
+  let rim = select(0., smoothstep(0.,.009,outside)*(1.-smoothstep(.038,.05,outside)), grad>.000001 && water<.3 && pool>0.);
+
   // Rain ripples perturb the normal where the surface is wet; water moves more.
   let rs = mix(2.2, 0.9, water);
   var rip = vec2f(vnoise(p * rs + vec2f(0.0, time * 1.4)), vnoise(p * rs + vec2f(13.0, -time * 1.2))) - 0.5;
+  let still = max(pool, water);
+  var impact = vec2f(0.);
+  let ringReach = 1. - smoothstep(15., 23., distance(p, G.camPos.xz));
+  if (still > .3 && G.weather.x >= 1. && G.weather.y*G.weather.z > 0. && ringReach > 0.) {
+    impact = rainRings(p,time,shel) * still * ringReach;
+    rip *= 1. - ringReach;
+  }
   ${canalWaves}
   let amp = mix(mix(0.05, 0.1, pool), 0.22, water) * wet;
   texN *= 1.0 - pool;
-  var n = normalize(vec3f(rip.x * amp + texN.x * 0.45, 1.0, rip.y * amp - texN.y * 0.45));
+  var n = normalize(vec3f(impact.x + rip.x * amp + texN.x * 0.45, 1.0, impact.y + rip.y * amp - texN.y * 0.45));
   // On a landscape's ground the detail normal is laid on the slope.
   if (terrain) {
     let up = normalize(in.nrm);
@@ -1962,10 +1979,10 @@ fn trailOrGrass(p: vec2f, id: u32, nA: f32, nB: f32) -> u32 {
     n = normalize(tx * n.x + up * n.y + cross(tx, up) * n.z);
   }
   // Water darkens porous paving; a puddle is clear water over that wet stone, not ink.
-  albedo *= mix(1.0, 0.7, wet) * mix(1.0, 0.92, pool);
+  albedo *= mix(1.0, 0.7, wet) * mix(1.0, 0.92, pool) * (1.-.18*rim);
   // Wet paving is smoother; standing water is a near mirror (F0 of water) over the stone.
-  let still = max(pool, water);
   rough = mix(mix(rough, min(rough, 0.24), smoothstep(0.0, 0.75, wet)), 0.035, still);
+  rough = mix(rough,.32,rim);
   // Part of each lamp spreads into a wide soft pool on damp paving, less on standing water.
   // It matters most from above, where the sharp lobe's Fresnel is weakest; toward grazing
   // the sharp reflections carry the wet look and keep their contrast.
