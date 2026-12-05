@@ -2398,7 +2398,7 @@ html:not(.touchUI) #hud:has(#itemRow:not(:empty)) #scanMarkHint { bottom:calc(14
     #markerFilters input { position: absolute; appearance: none; margin: 0; inset: 0; width: 100%; height: 100%; cursor: pointer; }
     [data-map-away], #markerFilters label[data-map-away] { display: none; }
     :is(#mapZoom, #mapFocusLinks, #legendTitle) { margin: 0; padding: 3px; height: var(--sheet-target); width: 100%;
-      display: grid; align-content: center; border: 1px solid var(--edge); text-align: center; overflow-wrap: anywhere;
+      display: grid; align-content: center; border: 1px solid var(--edge); text-align: center; overflow-wrap: anywhere; letter-spacing: normal;
       font: 600 max(12px,var(--sheet-text-min))/1.05 var(--sans); }
     #mapFocusLinks[hidden] { display: none; }
     .mapPlot > details { grid-row: 3; grid-column: 3; }
@@ -2407,13 +2407,13 @@ html:not(.touchUI) #hud:has(#itemRow:not(:empty)) #scanMarkHint { bottom:calc(14
     /* A touch-down may change the description. Keep the plot's bounds stable until
        release, and keep the caption outside the independently paged quest rail. */
     #mapViewport { padding-bottom: calc(var(--sheet-target) + 2px); }
-    #mapTip, #mapZoneDetail { position: absolute; grid-area: 2 / 1; inset: auto calc(var(--sheet-target) + 2px) 0 0;
+    #mapTip, #mapZoneDetail { position: absolute; grid-area: 2 / 1 / 3 / 2; inset: auto calc(var(--sheet-target) + 2px) 0 0;
       height: var(--sheet-target); min-height: 0; margin: 0; padding: 2px; overflow: hidden; text-align: start;
       display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; align-content: center;
       cursor: pointer; font: max(12px,var(--sheet-text-min))/1.15 var(--sans); }
-    #mapTip:not(:empty) ~ #mapZoneDetail { display: none; }
+    #mapTip:empty, #mapTip:not(:empty) ~ #mapZoneDetail { display: none; }
     .mapWork:not(:has(.mapPlot > details[open])) {
-      #mapReadTip { display: grid; place-content: center; position: absolute; z-index: 2; grid-area: 2 / 1; inset: auto 0 0 auto;
+      #mapReadTip { display: grid; place-content: center; position: absolute; z-index: 2; grid-area: 2 / 1 / 3 / 2; inset: auto 0 0 auto;
         height: var(--sheet-target); width: var(--sheet-target); margin: 0; padding: 0; }
       #mapTip:empty ~ #mapZoneDetail { display: -webkit-box; }
     }

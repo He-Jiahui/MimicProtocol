@@ -102,6 +102,9 @@ try {
         // The strip may abbreviate the marker. The reader must preserve its exact text.
         await run(`const read=document.querySelector('#mapReadTip'), tip=document.querySelector('#mapTip').textContent;
           if (!read.checkVisibility() || !tip) throw Error('Missing map inspection control or text');
+          const rail=document.querySelector('.mapWork').getBoundingClientRect();
+          if ([read, document.querySelector('#mapTip')].some(el=>el.getBoundingClientRect().right>rail.left+1))
+            throw Error('Map caption covers the side pane');
           read.click(); const card=document.querySelector('#mapNotice');
           if (!card.matches(':modal') || !card.innerText.includes(tip)) throw Error('Lost the inspected marker');
           card.querySelector('button').click(); if (card.open) throw Error('Could not return to the map');`);
