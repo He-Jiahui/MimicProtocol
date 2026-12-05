@@ -2189,9 +2189,16 @@ fn box4(uv: vec2f, o: vec2f) -> vec3f {
   return (textureSampleLevel(src, smp, uv + vec2f(-o.x, -o.y), 0.0).rgb + textureSampleLevel(src, smp, uv + vec2f(o.x, -o.y), 0.0).rgb
     + textureSampleLevel(src, smp, uv + vec2f(-o.x, o.y), 0.0).rgb + textureSampleLevel(src, smp, uv + vec2f(o.x, o.y), 0.0).rgb) * 0.25;
 }
+fn karisTap(uv: vec2f) -> vec4f {
+  let c = textureSampleLevel(src, smp, uv, 0.0).rgb;
+  let w = 1.0 / (1.0 + dot(c, vec3f(0.2126, 0.7152, 0.0722)));
+  return vec4f(c * w, w);
+}
 @fragment fn fsPrefilter(in: VOut) -> @location(0) vec4f {
   let ts = 1.0 / vec2f(textureDimensions(src));
-  var c = min(box4(in.uv, ts), vec3f(24.0));
+  let sum = karisTap(in.uv - ts) + karisTap(in.uv + ts)
+    + karisTap(in.uv + vec2f(-ts.x, ts.y)) + karisTap(in.uv + vec2f(ts.x, -ts.y));
+  var c = min(sum.rgb / sum.a, vec3f(24.0));
   let br = max(c.r, max(c.g, c.b));
   // Restrained bloom (doc 43): only what is clearly brighter than a lit wall spills. The
   // threshold follows the eye: a little lower where it is open, higher where it is closed.
@@ -2324,24 +2331,42 @@ fn nightSky(dir: vec3f, lod: f32) -> vec3f {
   return vec4f(sum / w, c.g, 0.0, 1.0);
 }
 
+// Radius in half-resolution texels. Rough asphalt spreads a sign further than glass;
+// the strongest mirrors retain a legible core even as the reflection lengthens.
+fn streakRadius(rough: f32, mirror: f32) -> f32 {
+  return 2.0 + 18.0 * rough + 6.0 * sqrt(mirror);
+}
+fn capReflection(c: vec3f) -> vec3f {
+  let luma = dot(abs(c), vec3f(0.2126, 0.7152, 0.0722));
+  return c * min(1.0, 8.0 / max(luma, 0.0001));
+}
+fn streakWeight(mirror: f32, kernel: f32, depth: f32, tapDepth: f32) -> f32 {
+  let tolerance = 0.18 + depth * 0.045;
+  return mirror * kernel * (1.0 - smoothstep(0.0, tolerance, abs(tapDepth - depth)));
+}
+
 // Mirror reflections. March the mirror ray through the frame's own depth; where it meets
 // something on screen, that is what the surface shows instead of the sky. The result is the
 // change to make to the frame: the found colour minus the sky reflection the surface shader
-// already added, both times the same mirror weight. Off screen, behind things or on rough
+// already added, with the full-resolution mirror weight applied at resolve. Off screen, behind things or on rough
 // surfaces it fades to no change at all.
 @fragment fn fsSSR(in: VOut) -> @location(0) vec4f {
-  let s = textureSampleLevel(surface, smp, in.uv, 0.0);
+  // Fetch a single receiver: interpolating its depth independently of its normal can
+  // start a ray in mid-air on silhouette boundaries. Alpha carries this depth to resolve.
+  let pixel = vec2i(in.uv * vec2f(textureDimensions(frame)));
+  let s = textureLoad(surface, pixel, 0);
   let k = s.a * s.a;
   let rough = s.b;
-  let d = distAt(in.uv);
+  let d = textureLoad(frame, pixel, 0).a * FAR;
   if (k < 0.012 || rough > 0.5 || d > 160.0) { return vec4f(0.0); }
+  let miss = vec4f(0.0, 0.0, 0.0, d);
   let V = -rayDir(in.uv);
   let P = G.camPos.xyz - V * d;
   let N = octDec(s.rg);
   let R = reflect(-V, N);
   // A ray coming straight back at the camera would only find the surface itself.
   let toward = dot(R, V);
-  if (toward > 0.85) { return vec4f(0.0); }
+  if (toward > 0.85) { return miss; }
   let steps = i32(F.b.y);
   var stride = 0.12 + d * 0.012;
   var t = stride * (0.4 + ign(in.pos.xy));
@@ -2370,14 +2395,22 @@ fn nightSky(dir: vec3f, lod: f32) -> vec3f {
     stride *= 1.14;
     t += stride;
   }
-  if (hit < 0.0) { return vec4f(0.0); }
-  // What it found, a little blurred on rougher surfaces and further along the ray.
-  let ts = 1.0 / vec2f(textureDimensions(frame));
-  let blur = (rough * 40.0 + 0.6) * min(hit * 0.2, 2.5);
-  var c = textureSampleLevel(frame, smp, huv, 0.0).rgb * 2.0;
-  c += textureSampleLevel(frame, smp, huv + vec2f(ts.x, ts.y) * blur, 0.0).rgb + textureSampleLevel(frame, smp, huv + vec2f(-ts.x, ts.y) * blur, 0.0).rgb
-    + textureSampleLevel(frame, smp, huv + vec2f(ts.x, -ts.y) * blur, 0.0).rgb + textureSampleLevel(frame, smp, huv + vec2f(-ts.x, -ts.y) * blur, 0.0).rgb;
-  c = min(c / 6.0, vec3f(12.0));
+  if (hit < 0.0) { return miss; }
+  let size = vec2i(textureDimensions(frame));
+  let centre = textureLoad(frame, clamp(vec2i(huv * vec2f(size)), vec2i(0), size - 1), 0);
+  var sum = capReflection(centre.rgb) * k;
+  var weights = k;
+  let span = streakRadius(rough, k) * min(hit * 0.2, 2.5) / f32(size.y);
+  let phase = (ign(in.pos.xy) - 0.5) * 0.35;
+  for (var i = 0; i < 4; i++) {
+    let t = (f32(i) - 1.5 + phase) * 0.5;
+    let uv = huv + vec2f(0.0, span * t);
+    let tap = textureLoad(frame, clamp(vec2i(uv * vec2f(size)), vec2i(0), size - 1), 0);
+    let w = streakWeight(k, 1.0 - 0.5 * abs(t), centre.a * FAR, tap.a * FAR);
+    sum += capReflection(tap.rgb) * w;
+    weights += w;
+  }
+  let c = sum / weights;
   // The sky this surface was shaded with, to take back.
   var sky = hazeColor(R);
   if (F.b.z > 0.5) { sky = mirroredSky(R, nightSky(R, 1.0 + rough * 6.0)); } else { sky = skyline(R, sky, false); }
@@ -2385,7 +2418,7 @@ fn nightSky(dir: vec3f, lod: f32) -> vec3f {
   // Confidence: away from the screen edge, not grazing back at the camera, smooth enough.
   let e = min(min(huv.x, 1.0 - huv.x), min(huv.y, 1.0 - huv.y));
   let w = smoothstep(0.0, 0.08, e) * (1.0 - smoothstep(0.55, 0.85, toward)) * (1.0 - smoothstep(0.3, 0.5, rough)) * (1.0 - smoothstep(110.0, 160.0, d));
-  return vec4f((c - sky) * k * w * F.a.y, 1.0);
+  return vec4f((c - sky) * w, d);
 }
 
 // Lit haze. Rain hangs in the air and every lamp lights the air round it. Along this pixel's
@@ -2420,6 +2453,34 @@ fn nightSky(dir: vec3f, lod: f32) -> vec3f {
 }
 
 ${mistWgsl}
+// Interleave the two neighbouring columns down the streak. The narrow transverse
+// footprint costs no extra reads, and each signed correction travels with its own
+// depth. Eligible ray misses count as zero light; a different surface has no vote.
+fn gatherReflection(uv: vec2f, pixel: vec2f, depth: f32) -> vec3f {
+  if (F.a.y <= 0.0) { return vec3f(0.0); }
+  let s = textureLoad(surface, vec2i(pixel), 0);
+  let k = s.a * s.a;
+  if (k < 0.012 || s.b > 0.5 || depth > 160.0) { return vec3f(0.0); }
+  let size = vec2i(textureDimensions(auxB));
+  let p = uv * vec2f(size) - 0.5;
+  let count = select(7, 9, F.a.y > 1.0);
+  let radius = streakRadius(s.b, k);
+  let phase = (ign(pixel) - 0.5) * 0.35;
+  var sum = vec3f(0.0); var weights = 0.0;
+  for (var i = 0; i < count; i++) {
+    let t = (2.0 * f32(i) / f32(count - 1) - 1.0);
+    let right = (i % 2) == 1;
+    let x = floor(p.x) + select(0.0, 1.0, right);
+    let y = round(p.y + (t + phase / f32(count)) * radius);
+    let tap = textureLoad(auxB, clamp(vec2i(x, y), vec2i(0), size - 1), 0);
+    let kernel = (1.0 - 0.5 * abs(t)) * select(1.0 - fract(p.x), fract(p.x), right);
+    let w = streakWeight(k, kernel, depth, tap.a) * select(0.0, 1.0, tap.a > 0.0);
+    sum += capReflection(tap.rgb) * w;
+    weights += w;
+  }
+  return (sum / max(weights, 0.000001)) * k * F.a.y;
+}
+
 // The frame with occlusion, reflections and haze folded in, then the prologue's mist banks over
 // it. Distance stays in alpha.
 @fragment fn fsApply(in: VOut) -> @location(0) vec4f {
@@ -2431,18 +2492,13 @@ ${mistWgsl}
   let lum = dot(col, vec3f(0.2126, 0.7152, 0.0722));
   let occ = mix(1.0, ao, F.a.x * (1.0 - smoothstep(0.9, 2.6, lum)));
   col *= occ;
-  // Reflections were traced at half size through rain-rippled normals: a small tent filter
-  // takes the stipple out of them. A corner that sees less sky also mirrors less.
-  let hs = 1.0 / vec2f(textureDimensions(auxB));
-  var refl = textureSampleLevel(auxB, smp, in.uv, 0.0).rgb * 2.0;
-  refl += textureSampleLevel(auxB, smp, in.uv + hs * vec2f(1.0, 1.0), 0.0).rgb + textureSampleLevel(auxB, smp, in.uv + hs * vec2f(-1.0, 1.0), 0.0).rgb
-    + textureSampleLevel(auxB, smp, in.uv + hs * vec2f(1.0, -1.0), 0.0).rgb + textureSampleLevel(auxB, smp, in.uv + hs * vec2f(-1.0, -1.0), 0.0).rgb;
-  col += refl / 6.0 * mix(1.0, occ, 0.7);
+  let refl = gatherReflection(in.uv, in.pos.xy, c.a * FAR);
+  col += refl * mix(1.0, occ, 0.7);
   col += textureSampleLevel(auxC, smp, in.uv, 0.0).rgb;
   col = mistBanks(in.uv, col);
   // Debug views (?fx=ao, ssr, haze): one pass on its own.
   if (F.b.w > 2.5) { col = textureSampleLevel(auxC, smp, in.uv, 0.0).rgb * 4.0; }
-  else if (F.b.w > 1.5) { col = abs(textureSampleLevel(auxB, smp, in.uv, 0.0).rgb) * 2.0; }
+  else if (F.b.w > 1.5) { col = abs(refl) * 2.0; }
   else if (F.b.w > 0.5) { col = vec3f(ao * 0.6); }
   return vec4f(max(col, vec3f(0.0)), c.a);
 }
