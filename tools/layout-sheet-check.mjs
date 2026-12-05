@@ -106,7 +106,8 @@ try {
           if ([read, document.querySelector('#mapTip')].some(el=>el.getBoundingClientRect().right>rail.left+1))
             throw Error('Map caption covers the side pane');
           read.click(); const card=document.querySelector('#mapNotice');
-          if (!card.matches(':modal') || !card.innerText.includes(tip)) throw Error('Lost the inspected marker');
+          if (!card.matches(':modal') || !document.querySelector('#mapNoticeBody').textContent.startsWith(tip))
+            throw Error('Lost the inspected marker: '+JSON.stringify({tip,body:card.textContent,open:card.open}));
           card.querySelector('button').click(); if (card.open) throw Error('Could not return to the map');`);
       }
       await sample('map:legend',`document.querySelector('#legendTitle').parentElement.open=true;`, '#mapModal .modalBox',['#closeMap']);

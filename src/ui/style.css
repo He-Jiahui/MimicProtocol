@@ -2372,8 +2372,8 @@ html:not(.touchUI) #hud:has(#itemRow:not(:empty)) #scanMarkHint { bottom:calc(14
 
 /* Short landscape phones page the existing map lists; larger sheets keep their rails. */
 #mapPages, #mapReadTip { display: none; }
-#mapNotice { width: min(32rem, calc(100vw - var(--safe-l) - var(--safe-r) - 16px));
-  max-height: calc(100dvh - var(--safe-t) - var(--safe-b) - 16px); overflow: auto;
+#mapNotice { width: min(32rem, calc(100% - var(--safe-l) - var(--safe-r) - 16px));
+  max-height: calc(100% - var(--safe-t) - var(--safe-b) - 16px); overflow: auto;
   color: var(--text); background: #101b22; border: 1px solid var(--edge-hi); font: 1rem/1.35 var(--sans); }
 #mapNotice h2 { margin: 0; font-size: 1rem; }
 #mapNoticeBody { white-space: pre-line; overflow-wrap: anywhere; }
