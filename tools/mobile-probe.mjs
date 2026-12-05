@@ -17,6 +17,8 @@ import { createInterface } from 'node:readline';
 
 const hudBag = process.argv.includes('--hud-bag');
 const bagOnly = process.argv.includes('--bag-only');
+// Append --mf9 for the targeted eight-row station/range matrix.
+const mf9 = process.argv.includes('--mf9');
 const root = resolve(process.argv[2] || fileURLToPath(new URL('..', import.meta.url)));
 const revision = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
 const port = Number(process.argv[3] || 5197);
@@ -436,7 +438,10 @@ async function probe() {
   await cmd('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:5});
   await run('g.startRaid();');
 
-  for (const [label, w, h] of VIEWPORTS) for (const z of SCALES) {
+  if (mf9) {
+    await (await import('./mf9-station-probe.mjs')).measure({out, run, setView});
+  }
+  if (!mf9) for (const [label, w, h] of VIEWPORTS) for (const z of SCALES) {
     await setView(w, h, z);
     const row = { label, w, h, scale: z, surfaces: [] };
     // MC1 makes portrait a different surface. Measure what actually owns the screen;
@@ -489,7 +494,7 @@ async function probe() {
 
   // Section 3's previously unmeasured screens. Keep fixture state out of the historical rows.
   // These samples measure resting geometry after each finite panel entrance has finished.
-  for (const row of out.rows) {
+  if (!mf9) for (const row of out.rows) {
     if (row.orientationGate) continue;
     await setView(row.w, row.h, row.scale);
     await run('const {newProfile}=await import("/src/sim/profile.js"); g.profile=newProfile(); g.openHub();');
@@ -509,7 +514,7 @@ async function probe() {
         g.raid.completeInteract(offer); g.tick(performance.now());`,
         `.stationBox[data-station="${id}"]`, id === 'barracks' ? '' : 'document.querySelector("[data-act=leave]").click();');
     }
-    await sample('barracks-tree', 'document.querySelector("[data-act=barracks]").click();', '#screen .barracks');
+    await sample('barracks-tree', 'if (document.querySelector(".stationBox[data-short-station]")) document.querySelector("[data-act=stationPane][data-id=tree]").click(); document.querySelector("[data-act=barracks]").click();', '#screen .barracks');
     await sample('bestiary', 'g.openBestiary();', '#rangeSetup[open]:has(.rangeLibrary)', 'document.querySelector("#rangeSetup").close();');
     await sample('cutscene-skip', `g.startPrologue({stage:'P-C1',replay:true}); g.tick(performance.now());
       g.cutscene.update(2.2);`, '#skipPlate');
@@ -531,5 +536,8 @@ try { await probe(); }
 catch (e) { out.errors.push(String(e.stack || e)); }
 finally { try { socket?.close(); } catch {} await stop(); }
 console.log(JSON.stringify(out, null, 1));
-if (out.errors.length || !out.coarse || (!bagOnly && !hudBag && out.rows.length !== VIEWPORTS.length * SCALES.length) ||
-    out.rows.some(r => !r.orientationGate && (r.field.error || r.hubField.error || [...r.surfaces, ...r.additionalSurfaces].some(s => s.error || !s.visible)))) process.exitCode = 1;
+const invalidRows = mf9
+  ? out.rows.length !== 8 || out.failures?.length
+  : (!bagOnly && !hudBag && out.rows.length !== VIEWPORTS.length * SCALES.length) ||
+    out.rows.some(r => !r.orientationGate && (r.field.error || r.hubField.error || [...r.surfaces, ...r.additionalSurfaces].some(s => s.error || !s.visible)));
+if (out.errors.length || !out.coarse || invalidRows) process.exitCode = 1;

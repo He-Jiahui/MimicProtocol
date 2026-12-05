@@ -587,13 +587,18 @@ const game = {
     const ids = Object.keys(LIFT_TABS), i = ids.indexOf(this.liftTab);
     this.liftTab = ids[Math.max(0, i - 1)];
     showStation(this, 'elevator');
-    document.querySelector('#screen .liftNav .primary')?.focus({ preventScroll: true });
+    document.querySelector('#screen .liftNav .primary, #screen .shortLift .liftStep[aria-selected="true"]')?.focus({ preventScroll: true });
   },
 
+  // A quote can open above an item card, and a card can open above range setup.
+  openDialog() {
+    const outer = document.querySelector('dialog[open]');
+    return outer?.querySelector('dialog.sheetCard[open]') || outer;
+  },
   // The sheet or panel that owns input now, top first; null while playing or walking the hall.
   topSurface() {
     const open = (id) => { const el = $(id); return el && !el.classList.contains('hidden') ? el : null; };
-    return document.querySelector('dialog[open]') || open('pause') || open('choice') || open('mapModal') || open('invModal')
+    return this.openDialog() || open('pause') || open('choice') || open('mapModal') || open('invModal')
       || $('screen').firstElementChild;
   },
   // A standard pad (ui/pad.js): Start pauses, B backs out one layer, and on any sheet the d-pad
@@ -605,7 +610,7 @@ const game = {
     if (this.endCard) { input.blockPad(f); if (f.edges.size) this.endCard.press(); return; }
     if (f.edges.size || f.nav || f.stickStarted) document.documentElement.classList.add('padNav');
     const playing = isPlayState(this.state);
-    const dialog = document.querySelector('dialog[open]');
+    const dialog = this.openDialog();
     // A native dialog owns Start, too. Do not resume the raid or open another sheet behind it.
     if (dialog && f.edges.has(PAD.START)) { input.blockPad(f); return; }
     if (f.edges.has(PAD.START)) {

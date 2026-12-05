@@ -8,6 +8,7 @@ import { gearStats, issuePack } from '../sim/loot.js';
 import { loadKg, speedMul } from '../sim/pack.js';
 import { departureProfile, medCapacity, medStock, raidLoadout, hubTutorialActive, deployment } from '../sim/profile.js';
 import { ownedCount } from '../sim/items.js';
+import { stationEntry } from './short-sheet.js';
 import { icon, itemArt } from './icons.js';
 import { t, itemName } from '../i18n/index.js';
 import { DISTRICTS, cleanItinerary } from '../sim/districts.js';
@@ -46,33 +47,37 @@ export function liftLabel(profile) {
 // in the stash, whatever its kind; nothing bought is fitted or ordered here. Free and found packs
 // are listed for reference with no price to pay. The Deployment Lift shows the same rows under
 // its loadout steps for a quick buy: one purchase flow, one item system.
-const wareRow = (art, name, facts, buttons = '', col = '') => `<div class="supplyRow ware"><b${col ? ` style="color:${col}"` : ''}>${icon(art)}${name}</b><small>${facts}</small>${buttons ? `<div>${buttons}</div>` : ''}</div>`;
-export function packWares(p) {
+const wareRow = (art, name, facts, buttons = '', col = '', price = null, key = art) => price !== null ? stationEntry(name, price, `<p>${facts}</p>${buttons}`, key) : `<div class="supplyRow ware"><b${col ? ` style="color:${col}"` : ''}>${icon(art)}${name}</b><small>${facts}</small>${buttons ? `<div>${buttons}</div>` : ''}</div>`;
+export function packWares(p, compact = false) {
   const guided = hubTutorialActive(p);
   return Object.entries(PACKS).map(([id, spec]) => {
     const owned = ownedCount(p, 'pack', id);
     const price = id === 'issue' ? t('Free issue') : spec.cash ? `${spec.cash}¤` : t('Find in Tier III and extract');
     const open = packAllowed(id, p.tierUnlocked);
     const facts = `${spec.w}×${spec.h} · ${t('Tier {tier}', { tier: tierNumeral(spec.tier) })} · ${price}${id === 'issue' ? '' : ` · ${t('{count} owned', { count: owned })}`}${spec.cash && !open ? ` · ${t('Unlock Tier II to buy')}` : ''}`;
-    return wareRow(itemArt({ kind: 'pack', pack: id }), t(spec.name), facts, spec.cash ? `<button class="small" data-act="buypack" data-id="${id}" ${!guided && open && p.cash >= spec.cash ? '' : 'disabled'}>${t('Buy one')} · ${spec.cash}¤</button>` : '');
+    return wareRow(itemArt({ kind: 'pack', pack: id }), t(spec.name), facts, spec.cash ? `<button class="small" data-act="buypack" data-id="${id}" ${!guided && open && p.cash >= spec.cash ? '' : 'disabled'}>${t('Buy one')} · ${spec.cash}¤</button>` : '', '', compact ? price : null, `pack-${id}`);
   }).join('');
 }
-export function medWares(p) {
+export function medWares(p, compact = false) {
   const guided = hubTutorialActive(p), stock = medStock(p);
   return Object.entries(MEDS).map(([id, spec]) => wareRow(itemArt({ kind: 'med', quality: id }), t(spec.name), t('{count} in stock', { count: stock[id] || 0 }),
-    `<button class="small" data-act="buymed" data-id="${id}" ${guided || p.cash < spec.cash ? 'disabled' : ''}>${t('Buy one')} · ${spec.cash}¤</button>`, RARITY[spec.rarity].css)).join('');
+    `<button class="small" data-act="buymed" data-id="${id}" ${guided || p.cash < spec.cash ? 'disabled' : ''}>${t('Buy one')} · ${spec.cash}¤</button>`, RARITY[spec.rarity].css, compact ? `${spec.cash}¤` : null, `med-${id}`)).join('');
 }
-export function droneWares(p) {
+export function droneWares(p, compact = false) {
   const guided = hubTutorialActive(p);
   return Object.entries(DRONES).map(([id, D]) => wareRow('drone_' + id, t(D.name), `${t('Bay {w}x{h} · returns up to {credits} Credits', { w: D.w, h: D.h, credits: D.credits })} · ${t('{count} owned', { count: ownedCount(p, 'drone', id) })}`,
-    `<button class="small" data-act="buydrone" data-id="${id}" ${!guided && p.cash >= D.cash ? '' : 'disabled'}>${t('BUY')} ${D.cash}¤</button>`)).join('');
+    `<button class="small" data-act="buydrone" data-id="${id}" ${!guided && p.cash >= D.cash ? '' : 'disabled'}>${t('BUY')} ${D.cash}¤</button>`, '', compact ? `${D.cash}¤` : null, `drone-${id}`)).join('');
 }
 export function trainingCounterNotice(p) {
   if (!hubTutorialActive(p)) return '';
   if (!p.tutorial.workshopEntry) return `<p>${t('Leave training at Relay to use the counter.')}</p>`;
   return `<p>${t('Leave training to restore your original kit and shop with your own Cash.')}</p><button data-act="endTraining">${t('Leave training checklist')}</button>`;
 }
-export function counterWares(p) {
+export function counterWares(p, compact = false) {
+  if (compact) {
+    const terms = `${trainingCounterNotice(p)}<p>${t('Every purchase goes to the stash as an item. Fit packs and drones at the Armory.')}</p><p>${t('Two Standards are issued each raid. Bought doses stay here until deployed. All deployed kits expire at raid end, even on extraction; no resale, refund or drone recovery.')}</p>`;
+    return `${stationEntry(t('COUNTER'), t('Medical stock'), terms, 'terms')}<h3>${t('Field pack')}</h3>${packWares(p, true)}<h3>${t('Medical stock')}</h3>${medWares(p, true)}<h3>${t('Insurance drone')}</h3>${droneWares(p, true)}`;
+  }
   return `${trainingCounterNotice(p)}
     <div class="empty">${t('Every purchase goes to the stash as an item. Fit packs and drones at the Armory.')}</div>
     <h3 class="sub">${t('Field pack')}</h3>${packWares(p)}

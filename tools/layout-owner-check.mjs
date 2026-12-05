@@ -8,10 +8,13 @@ async function key(code, key=code) {
   await cmd('Input.dispatchKeyEvent',{type:'rawKeyDown',code,key,windowsVirtualKeyCode});
   await cmd('Input.dispatchKeyEvent',{type:'keyUp',code,key,windowsVirtualKeyCode});
 }
-const checks = {};
+const checks = {}, failures=[];
 function check(name, actual, expected) {
   checks[name] = actual;
-  for (const [key,value] of Object.entries(expected)) assert.deepEqual(actual[key],value,`${name}: ${key}`);
+  for (const [key,value] of Object.entries(expected)) {
+    try { assert.deepEqual(actual[key],value,`${name}: ${key}`); }
+    catch(error){failures.push(error.message);}
+  }
 }
 try {
   const {product} = await cmd('Browser.getVersion');
@@ -42,11 +45,28 @@ try {
     const receipts=document.querySelectorAll('.binding small'),numericReadouts=[...receipts].filter(e=>/points\\/s.*cost .*fires\\/min/.test(e.innerText)).length;
     return {lifted,destinations,cancelled,moved,numericReadouts};`),{lifted:true,destinations:5,cancelled:true,moved:true,numericReadouts:6});
   check('titleBack',await run(`g.toggleBag();g.toTitle();const s=document.querySelector('.titleBrief summary');s.focus();pad(0);pad(1);return {...snap(),readOpen:s.parentElement.open}`),{owner:'title',focus:'SUMMARY',readOpen:false});
-  check('stationRedraw',await run(`g.openHub();window.showSt=(await import('/src/ui/hub.js')).showStation;showSt(g,'liaison');const b=document.querySelector('[data-act=accept]:enabled');b.focus();pad(0);const el=document.activeElement;return {removed:!b.isConnected,focusInStation:g.topSurface().contains(el),focusedAction:el.dataset.act,disabled:el.disabled===true}`),{removed:true,focusInStation:true,disabled:false});
-  await run(`const {Rng}=await import('/src/core/rng.js'),{rollGear}=await import('/src/sim/loot.js');const it=rollGear(new Rng(127));g.profile.stash.push(it);showSt(g,'quartermaster');const q=s=>document.querySelector(s);q('[data-uid="'+it.uid+'"]').click();const sell=q('[data-act=sell]');sell.focus();pad(0);`);
-  await key('ArrowRight'); const right=await run(`return document.activeElement.dataset.act;`);
-  await key('Tab'); const wrapped=await run(`return document.activeElement.dataset.act;`);
-  await key('Escape');
-  check('saleDialog',await run(`g.tick(performance.now());return {right:${JSON.stringify(right)},wrapped:${JSON.stringify(wrapped)},closed:!document.querySelector('dialog[open]'),station:g.hubPanel,backAt:document.activeElement.dataset.act}`),{right:'acceptOffer',wrapped:'cancelOffer',closed:true,station:'quartermaster',backAt:'sell'});
-  console.log(JSON.stringify({browser:product,evidence:'E2: disposable game, simulated pad edges and CDP keyboard',checks},null,2));
+  for(const [mode,w,h,touch] of [['desktop',1280,720,false],['phone',568,320,true]]) {
+    await cmd('Emulation.setTouchEmulationEnabled',{enabled:touch});
+    await cmd('Emulation.setDeviceMetricsOverride',{width:w,height:h,deviceScaleFactor:1,mobile:touch});
+    check('stationRedraw:'+mode,await run(`const {newProfile}=await import('/src/sim/profile.js');g.profile=newProfile();g.openHub();g.input.setTouchMode(${touch});
+      window.showSt=(await import('/src/ui/hub.js')).showStation;showSt(g,'liaison');const q=s=>document.querySelector(s);
+      const id=g.profile.ops.board[0].id;
+      if(${touch}){const row=q('[data-act=contractTerms][data-id="'+id+'"]');row.focus();pad(0);if(!g.topSurface().matches('.sheetCard:modal'))throw Error('Terms did not own focus');}
+      const b=q('[data-act=accept][data-id="'+id+'"]:enabled');b.focus();pad(0);const el=document.activeElement;
+      return {removed:!b.isConnected,focusInStation:g.topSurface().contains(el),focusedAction:el.dataset.act,disabled:el.disabled===true,accepted:g.profile.ops.active.some(c=>c.id===id)};`),{removed:true,focusInStation:true,disabled:false,accepted:true});
+    await run(`const {Rng}=await import('/src/core/rng.js'),{rollGear}=await import('/src/sim/loot.js');const it=rollGear(new Rng(127));g.profile.stash.push(it);showSt(g,'quartermaster');
+      const q=s=>document.querySelector(s);const row=q('[data-act=select][data-uid="'+it.uid+'"]');row.focus();pad(0);
+      const sell=q('[data-act=sell]');sell.focus();pad(0);if(!g.topSurface().matches('.saleOffer:modal'))throw Error('Quote did not own input');`);
+    await key('ArrowRight'); const right=await run(`return document.activeElement.dataset.act;`);
+    await key('Tab'); const wrapped=await run(`return document.activeElement.dataset.act;`);
+    await key('Escape');
+    checks['saleDialog:'+mode]=await run(`g.tick(performance.now());const afterQuote=document.activeElement.dataset.act;
+      const card=document.querySelector('.sheetCard:modal');const cardReturned=card===g.topSurface();
+      if(card){const done=new Promise(r=>card.addEventListener('close',r,{once:true}));pad(1);await done;}
+      return {right:${JSON.stringify(right)},wrapped:${JSON.stringify(wrapped)},closed:!document.querySelector('dialog[open]'),station:g.hubPanel,afterQuote,cardReturned,backAt:document.activeElement.dataset.act};`);
+  }
+  for(const mode of ['desktop','phone']) check('saleDialog:'+mode,checks['saleDialog:'+mode],{
+    right:'acceptOffer',wrapped:'cancelOffer',closed:true,station:'quartermaster',afterQuote:'sell',cardReturned:mode==='phone',backAt:mode==='phone'?'select':'sell'});
+  console.log(JSON.stringify({browser:product,evidence:'E2: disposable game, simulated pad edges and CDP keyboard',checks,failures},null,2));
+  assert.equal(failures.length,0,failures.join('\n'));
 } finally {close();}

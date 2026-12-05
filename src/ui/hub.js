@@ -15,8 +15,10 @@ import { itemColour, itemQty, itemQuality } from '../sim/items.js';
 import { packAll, dims } from '../sim/pack.js';
 import { loadoutSummary, counterWares } from './loadout.js';
 import { pieceFacts } from './bag.js';
+import { installShortLift, refocusLiftEntry } from './elevator-short.js';
 import { elevatorBody, LIFT_TABS, LIFT_SUBS } from './elevator.js';
-import { historyBody } from './history.js';
+import { isShortTouch, watchShortTouch, inspectSheet, stationEntry } from './short-sheet.js';
+import { historyBody, historyDetail } from './history.js';
 import { affixRange, slotBaseValue, gearStats, sealedBid, sealedView, issuePack, worth, condition, wearMul, repairCost } from '../sim/loot.js';
 import { compareGear } from '../sim/compare.js';
 import { itemName, message, t, upper } from '../i18n/index.js';
@@ -256,6 +258,10 @@ export function cell(game, it, opts = {}) {
   const p = game.profile, tips = game.hud.tips;
   // An empty worn slot is its own faded picture over its slot name.
   if (!it) return `<div class="cell empty"${opts.slot ? ` title="${t(SLOT_LABEL[opts.slot])}"` : ''}>${opts.slot ? `${slotArt(opts.slot)}<span class="slotName">${upper(SLOT_LABEL[opts.slot])}</span>` : ''}</div>`;
+  if (opts.row) {
+    const value = opts.slot ? t(SLOT_LABEL[opts.slot]) : it.kind === 'med' ? `×${itemQty(it)}` : `${salePrice(it)}¤`;
+    return `<button type="button" class="stationItem" data-act="select" data-uid="${it.uid}" aria-haspopup="dialog" style="--rar:${itemColour(it)}"><b>${itemName(it)}</b><span>${value}</span></button>`;
+  }
   tips[`it-${it.uid}`] = itemTip(p, it, opts.equipped);
   // No upgrade arrow: a single score hides what would change (doc 26).
   const gear = it.kind === 'gear', col = itemColour(it);
@@ -477,21 +483,22 @@ function pinnedLine(p) {
   const c = ensureOps(p).active.find((k) => k.pinned) || ensureOps(p).active[0];
   return c ? `${t('Contract')}: ${t(contractTitle(c))} · ${c.have}/${c.need}` : t('Relay has contracts on the board.');
 }
-function contractRow(p, c, held) {
+function contractRow(p, c, held, compact = false) {
+  if (compact) return `<button type="button" class="stationItem opRow" data-act="contractTerms" data-id="${c.id}" aria-haspopup="dialog"><b>${t(contractTitle(c))}</b><span>${held ? `${c.have}/${c.need}` : t(rewardParts(c, p.tier)[0])}</span></button>`;
   return `<div class="opRow${c.pinned ? ' pinned' : held ? ' held' : ''}"><div class="ot"><b>${t(contractTitle(c))}</b><small>${t(contractTask(c))} ${t('Finished contracts pay even if you die. Extract to keep partial progress.')}</small>
       ${held ? `<div class="jm"><i style="width:${Math.round(100 * c.have / c.need)}%"></i></div>` : ''}</div>
     <div class="op">${held ? `${c.have}/${c.need}` : ''}<small>${rewardParts(c, p.tier).map((x) => t(x)).join(' · ')}</small>
       ${c.pinned ? `<small>${t('pinned by Command')}</small>` : held ? `<button class="small" data-act="abandon" data-id="${c.id}">${t('ABANDON')}</button>` : `<button class="small primary" data-act="accept" data-id="${c.id}" ${heldCount(p) >= OPS.HOLD ? 'disabled' : ''}>${t('ACCEPT')}</button>`}</div></div>`;
 }
-export function operationsBoard(p) {
+export function operationsBoard(p, compact = false) {
   const O = ensureOps(p);
-  return `${O.active.map((c) => contractRow(p, c, true)).join('') || `<div class="empty">${t('No contract held.')}</div>`}
+  return `${O.active.map((c) => contractRow(p, c, true, compact)).join('') || `<div class="empty">${t('No contract held.')}</div>`}
     <h3 class="sub">${t('OFFERED')} <small style="letter-spacing:0;color:var(--dim)">${t('{held} of {max} held · redrawn after each raid', { held: heldCount(p), max: OPS.HOLD })}</small></h3>
-    ${O.board.map((c) => contractRow(p, c, false)).join('') || `<div class="empty">${t('Nothing more to offer until the next raid.')}</div>`}`;
+    ${O.board.map((c) => contractRow(p, c, false, compact)).join('') || `<div class="empty">${t('Nothing more to offer until the next raid.')}</div>`}`;
 }
-export function sectorList(p) {
+export function sectorList(p, compact = false) {
   const O = ensureOps(p);
-  return `${sectorEffects(p).map((S) => `<div class="sector l${S.level}"><div class="sh"><b><span class="pips">${[1, 2, 3].map((k) => `<i class="${S.level >= k ? 'on' : ''}"></i>`).join('')}</span>${t(S.name)}</b><span class="lv">${t(S.intel)}</span></div>
+  return `${sectorEffects(p).map((S, i) => compact ? stationEntry(t(S.name), t(S.intel), (S.effects.length ? S.effects : ['Zone colours only. A Survey contract starts here.']).map(e => `<p>${t(e)}</p>`).join(''), `sector-${i}`) : `<div class="sector l${S.level}"><div class="sh"><b><span class="pips">${[1, 2, 3].map((k) => `<i class="${S.level >= k ? 'on' : ''}"></i>`).join('')}</span>${t(S.name)}</b><span class="lv">${t(S.intel)}</span></div>
       ${S.effects.map((e) => `<small>${t(e)}</small>`).join('') || `<small>${t('Zone colours only. A Survey contract starts here.')}</small>`}</div>`).join('')}
     <div class="statline" style="margin-top:8px"><span>${t('Reliquary gate')}</span><span class="${O.lair ? 'up' : 'down'}">${t(O.lair ? 'powered' : 'dark')}</span></div>
     <div class="statline"><span>${t('Sectors secured')}</span><span>${securedCount(p)}/${SECTORS.length}</span></div>`;
@@ -505,21 +512,23 @@ function bagBar(game) {
     ${p.bags.some(Boolean) ? '' : `<div class="empty" style="margin-top:4px">${t('An empty bag slot deploys the Issue Field Pack.')}</div>`}`;
 }
 function operatorSheet(game) {
-  const p = game.profile, cls = CLASSES[p.classId], st = gearStats(p.equipped);
+  const p = game.profile, cls = CLASSES[p.classId];
   return `<div class="doll" style="--cls:${cls.css}">
       ${cell(game, p.equipped.weapon, { equipped: true, slot: 'weapon' })}
       <div class="emblem"><div><div class="sig">${classArt(p.classId)}</div><div class="nm">${upper(cls.name)}</div><div class="gr">${t('Gear Rating')} ${totalRating(p)}</div></div></div>
       ${SLOTS.slice(1).map((s) => cell(game, p.equipped[s], { equipped: true, slot: s })).join('')}
     </div>
     ${bagBar(game)}
-    <div style="margin-top:26px">
-      ${statLine('Health', Math.round((cls.hp + trainingStats(p.classId, p.classes[p.classId].train).direct.hp) * (1 + st.hp / 100)))}${statLine('Damage', `+${st.dmg.toFixed(1)}%`)}${statLine('Skill damage', `+${st.skill.toFixed(1)}%`)}
+    <div style="margin-top:26px">${operatorStats(p)}</div>`;
+}
+function operatorStats(p) {
+  const cls = CLASSES[p.classId], st = gearStats(p.equipped);
+  return `${statLine('Health', Math.round((cls.hp + trainingStats(p.classId, p.classes[p.classId].train).direct.hp) * (1 + st.hp / 100)))}${statLine('Damage', `+${st.dmg.toFixed(1)}%`)}${statLine('Skill damage', `+${st.skill.toFixed(1)}%`)}
       ${statLine('Attack speed', `+${st.aspd.toFixed(1)}%`)}${statLine('Critical chance', `${(5 + st.crit).toFixed(1)}%`)}${statLine('Damage reduction', `${(cls.dr * 100 + st.dr).toFixed(1)}%`)}
-      ${statLine('Cooldown reduction', `${st.cdr.toFixed(1)}%`)}${statLine('Move speed', `+${st.move.toFixed(1)}%`)}${statLine('Health regen', `${st.regen.toFixed(2)}/s`)}${statLine('Credits', `+${st.credits.toFixed(1)}%`)}
-    </div>`;
+      ${statLine('Cooldown reduction', `${st.cdr.toFixed(1)}%`)}${statLine('Move speed', `+${st.move.toFixed(1)}%`)}${statLine('Health regen', `${st.regen.toFixed(2)}/s`)}${statLine('Credits', `+${st.credits.toFixed(1)}%`)}`;
 }
 // A station's shelf: the part of the stash it deals in, paged, with the filters that apply.
-function shelf(game, id) {
+function shelf(game, id, compact = false) {
   const p = game.profile, S = PANEL[id], mine = p.stash.filter(S.lists);
   game.hubFilter ||= { slot: 'all', state: 'all', quality: 'all' };
   const f = id === 'lab' ? { sort: game.hubFilter.sort, slot: 'all', state: 'all', quality: 'all' } : id === 'armory' ? { ...game.hubFilter, state: 'all', slot: ['salvage', 'meds'].includes(game.hubFilter.slot) ? 'all' : game.hubFilter.slot } : game.hubFilter;
@@ -540,33 +549,43 @@ function shelf(game, id) {
   const pager = `<div class="pager"><span class="shelfCount">${count}${stock}</span>${V.pages > 1 ? `${arrow(-1, 'Previous page', V.page === 0)}<span aria-live="polite">${pages}</span>${arrow(1, 'Next page', V.page === V.pages - 1)}` : ''}</div>`;
   const none = id === 'armory' ? 'Nothing identified on the shelf. The Lab processes sealed pieces.' : id === 'lab' ? 'Nothing sealed to process. Extract with Mimic gear.' : 'The stash is empty. Extract with loot to fill it.';
   const loot = p.stash.filter((i) => i.kind === 'loot'), lootValue = loot.reduce((a, i) => a + i.value, 0);
-  return `${filters}${pager}<div class="grid shelfGrid">${V.items.map((i) => cell(game, i)).join('')}${mine.length ? (V.total ? '' : `<div class="empty" style="grid-column:1/-1">${t('Nothing matches these filters.')}</div>`) : `<div class="empty" style="grid-column:1/-1">${t(none)}</div>`}</div>
+  return `${compact && filters ? stationEntry(t('Slot'), t('Sort order'), filters, 'filters') : filters}${pager}<div class="grid shelfGrid">${V.items.map((i) => cell(game, i, { row: compact })).join('')}${mine.length ? (V.total ? '' : `<div class="empty" style="grid-column:1/-1">${t('Nothing matches these filters.')}</div>`) : `<div class="empty" style="grid-column:1/-1">${t(none)}</div>`}</div>
     ${id === 'quartermaster' && loot.length > 1 ? `<div style="text-align:right;margin-top:8px"><button class="small" data-act="sellall">${t('SELL ALL SALVAGE')} · ${lootValue}¤</button></div>` : ''}`;
 }
 
-function stationBody(game, id) {
+function stationColumns(game, id, compact, col) {
   const p = game.profile, guided = hubTutorialActive(p), checklist = hubChecklist(p), next = checklist.find((s) => !s.done);
-  const col = (title, html, cls = '') => `<div class="stCol ${cls}"><h3>${t(title)}</h3><div class="box">${html}</div></div>`;
   switch (id) {
-    case 'armory': return col('OPERATOR', operatorSheet(game), 'narrow') + col('IDENTIFIED GEAR', shelf(game, id), 'gearShelf') + col('WORKBENCH', detail(game, id), 'narrow');
+    case 'armory': if (compact) {
+      col('IDENTIFIED GEAR', shelf(game, id, true));
+      const kit = SLOTS.filter(s => p.equipped[s]).map(s => cell(game, p.equipped[s], { row: true, slot: s }));
+      col('OPERATOR', [...kit, ...[...p.bags, p.bay].filter(Boolean).map(it => cell(game, it, { row: true })),
+        stationEntry(t('OPERATOR'), t('Gear Rating') + ' ' + totalRating(p), operatorStats(p), 'operator')].join(''));
+      return '';
+    } return col('OPERATOR', operatorSheet(game), 'narrow') + col('IDENTIFIED GEAR', shelf(game, id), 'gearShelf') + col('WORKBENCH', detail(game, id), 'narrow');
     case 'lab': return col('SEALED', shelf(game, id)) + col('ANALYSIS', detail(game, id), 'narrow');
     // Keep the sale detail with its shelf; the other tabs belong to the shop.
-    case 'quartermaster': return col('STASH', `<div class="qmBrowse">${shelf(game, id)}</div><div class="stashDetail">${detail(game, id)}</div>`, 'qmStash') + quartermasterTabs(game);
+    case 'quartermaster': if (compact) return col('STASH', shelf(game, id, true)) + col('COUNTER', counterWares(p, true));
+      return col('STASH', `<div class="qmBrowse">${shelf(game, id)}</div><div class="stashDetail">${detail(game, id)}</div>`, 'qmStash') + quartermasterTabs(game);
     case 'barracks': {
       game.hud.tips = game.hud.tips || {};
       const classes = CLASS_IDS.map((cid) => {
         const c = CLASSES[cid], L = classLevel(p.classes[cid].xp);
         game.hud.tips[`cls-${cid}`] = `<div class="tipName" style="color:${c.css}">${t(c.name)}</div><div class="tipType">${t(c.role)} · ${t('{hp} health', { hp: c.hp })}</div><div class="tipBody">${t(c.blurb)}</div>${c.skills.map((s) => `<div class="tipCmp"><b style="color:#a9d3dc">${s.key}</b> ${t(s.name)}${s.params.cd ? ` · ${t('{seconds}s', { seconds: s.params.cd })}` : ''}<br><span style="color:#98adb3">${t(s.desc)}</span></div>`).join('')}`;
+        if (compact) return stationEntry(t(c.name), (p.classId === cid ? '◆ ' : '') + levelText(L), `${game.hud.tips[`cls-${cid}`]}<div class="acts"><button class="primary" data-act="class" data-id="${cid}" aria-pressed="${p.classId === cid}">${t('CLASS')} · ${t(c.name)}</button></div>`, cid);
         return `<button type="button" class="cls${p.classId === cid ? ' sel' : ''}" style="color:${c.css}" data-act="class" data-id="${cid}" data-tip="cls-${cid}" aria-pressed="${p.classId === cid}"><span class="sig">${classArt(cid)}</span><span><span class="nm">${upper(c.name)}</span><span class="rl">${t(c.role)}</span></span>
           <span class="lvl">${levelText(L)}<span class="xpbar"><i style="width:${L.max ? 100 : Math.round(100 * L.xp / L.need)}%"></i></span></span></button>`;
       }).join('');
       const c = CLASSES[p.classId];
+      const classActions = `<div class="acts"><button data-act="bestiary">${t('Monster bestiary')}</button><button data-act="range">${t('Practice range')}</button><button data-act="${prologueFinished(p) ? 'replay' : 'prologue'}">${prologueFinished(p) ? t('REPLAY PROLOGUE') : prologueAction(p)}</button></div>`;
+      if (compact) return col('CLASS', classes) + col('SELECTED', barracksSummary(p, true) + classActions)
+        + col('SERVICE RECORD', stationEntry(t('SERVICE RECORD'), t('Operator Lv {level}', operatorLevel(p)), servicePanel(p), 'service'));
       return col('CLASS', classes) + col('SELECTED', `<div class="tipName" style="color:${c.css}">${upper(c.name)}</div><div class="tipType">${t(c.role)} · ${t('{hp} health', { hp: c.hp })}</div><div class="tipBody">${t(c.blurb)}</div>
         ${c.skills.map((s) => `<div class="statline"><span><b>${s.key}</b> ${t(s.name)}</span><span>${s.params.cd ? t('{seconds}s', { seconds: s.params.cd }) : ''}</span></div>`).join('')}
-        ${barracksSummary(p)}<div class="acts"><button data-act="bestiary">${t('Monster bestiary')}</button><button data-act="range">${t('Practice range')}</button><button data-act="${prologueFinished(p) ? 'replay' : 'prologue'}">${prologueFinished(p) ? t('REPLAY PROLOGUE') : prologueAction(p)}</button></div>`) + col('SERVICE RECORD', servicePanel(p), 'narrow');
+        ${barracksSummary(p)}${classActions}`) + col('SERVICE RECORD', servicePanel(p), 'narrow');
     }
     // The Threat Console is the deployment record only; the lift holds every deployment step.
-    case 'dispatch': return historyBody(game);
+    case 'dispatch': return historyBody(game, compact ? col : null);
     case 'elevator': return elevatorBody(game);
     default: {
       const d = p.lastDebrief;
@@ -574,12 +593,28 @@ function stationBody(game, id) {
         ${statLine('Matron kills', p.stats.bossKills)}${statLine('Best haul', p.stats.bestValue)}
         ${d && d.mode !== 'tutorial' ? statLine('Last raid', t('{outcome} at {time}', { outcome: t(d.outcome), time: fmtClock(d.clock) })) : ''}
         <div class="acts">${canStartHubTraining(p) ? `<button data-act="startTraining">${t('Start training checklist')}</button>` : ''}<button data-act="settings">${t('SETTINGS')}</button><button class="danger" data-act="reset">${t('RESET PROFILE')}</button></div>`, 'narrow');
-      const services = !guided || p.tutorial.workshopEntry ? col('OPERATIONS', operationsBoard(p)) + col('SECTOR INTEL', sectorList(p), 'narrow') : '';
+      const services = !guided || p.tutorial.workshopEntry ? col('OPERATIONS', operationsBoard(p, compact)) + col('SECTOR INTEL', sectorList(p, compact), 'narrow') : '';
       if (!guided) return services + record;
       const list = checklist.map((s) => `<div class="check${s.done ? ' done' : s === next ? ' next' : ''}">${s.done ? '◆' : s === next ? '▶' : '◇'} ${t(s.label)}</div>`).join('');
-      return col('FIRST VISIT', `<p>${p.tutorial.workshopEntry ? t('Leave or deploy to restore your original kit and funds. Finishing keeps fitted training gear and returns the funds you brought in. Training sales expire. If you finish, sales of your own items are kept.') : t('Training credit ends when you leave training or deploy.')}</p>${list}<div class="acts"><button data-act="endTraining">${t('Leave training checklist')}</button></div>`) + services + record;
+      const terms = `<p>${p.tutorial.workshopEntry ? t('Leave or deploy to restore your original kit and funds. Finishing keeps fitted training gear and returns the funds you brought in. Training sales expire. If you finish, sales of your own items are kept.') : t('Training credit ends when you leave training or deploy.')}</p>`;
+      const training = compact ? stationEntry(t('FIRST VISIT'), `${checklist.filter(s => s.done).length}/${checklist.length}`, terms + list, 'checklist') : terms + list;
+      return col('FIRST VISIT', `${training}<div class="acts"><button data-act="endTraining">${t('Leave training checklist')}</button></div>`) + services + record;
     }
   }
+}
+
+// Desktop renders the columns together; a short station renders only the selected list.
+function stationBody(game, id, compact = false) {
+  const panes = [];
+  const full = stationColumns(game, id, compact, (title, html, cls = '') => {
+    if (!compact) return `<div class="stCol ${cls}"><h3>${t(title)}</h3><div class="box">${html}</div></div>`;
+    panes.push({ title, html }); return '';
+  });
+  if (!compact) return full;
+  const keys = { 'IDENTIFIED GEAR': 'shelf', OPERATOR: 'worn', STASH: 'shelf', COUNTER: 'counter', CLASS: 'classes', SELECTED: 'tree', 'SERVICE RECORD': 'service', RECORD: 'record', 'ALL DEPLOYMENTS': 'history', OPERATIONS: 'contracts', 'SECTOR INTEL': 'sectors', 'FIRST VISIT': 'training' };
+  const chosen = panes.find(x => keys[x.title] === game.stationPane) || panes.find(x => x.title === 'FIRST VISIT') || panes.find(x => x.title === 'OPERATIONS') || panes[0];
+  game.stationPane = keys[chosen.title];
+  return `<nav class="stationPanes" aria-label="${t(PANEL[id].title)}">${panes.map(x => `<button type="button" data-act="stationPane" data-id="${keys[x.title]}" aria-pressed="${x === chosen}">${t(x.title)}</button>`).join('')}</nav><section class="stationList" aria-label="${t(chosen.title)}">${chosen.html}</section>`;
 }
 
 export function closeStation(game) {
@@ -596,18 +631,21 @@ export function showStation(game, id, note = '', initialSelection = null) {
   // A panel shown fresh (or again from the Barracks tree) focuses its first control; a redraw
   // keeps the focused control.
   const fresh = opening || game.hubView !== 'station', keep = fresh ? null : focusKey(focusedHere());
-  const scroll = opening ? 0 : find('.stationBox')?.scrollTop || 0;
+  const responsive = ['liaison', 'quartermaster', 'armory', 'barracks', 'dispatch', 'elevator'].includes(id);
+  const compact = responsive && id !== 'elevator' && isShortTouch();
+  if (fresh) game.stationPane = initialSelection && Object.values(p.equipped).some(it => it?.uid === initialSelection) ? 'worn' : null;
+  const scroll = fresh ? 0 : find('.stationBox')?.scrollTop || 0;
   if (opening) { game.hubPage = 0; game.hubSel = initialSelection; }
   game.hubPanel = id; game.hubView = 'station';
   // Past the lift's first step, Escape steps back (escape.js liftBack), so BACK carries the Esc hint.
   const liftStepped = id === 'elevator' && !!game.liftTab && game.liftTab !== 'route';
   game.hud.tips = {};
   replaceScreen(`
-  <div class="station" data-ui-mode="${id === 'dispatch' ? 'Read' : 'Operate'}"><div class="modalBox stationBox${next && S.steps.includes(next.id) ? ' guide' : ''}" data-station="${id}">
+  <div class="station" data-ui-mode="${id === 'dispatch' ? 'Read' : 'Operate'}"><div class="modalBox stationBox${next && S.steps.includes(next.id) ? ' guide' : ''}" data-station="${id}"${compact ? ' data-short-station' : ''}>
     <h2><span>${t(S.title)}</span><small>${balances(p)}</small></h2>
     ${note ? `<div class="note">${t(note)}</div>` : ''}
     ${next && S.steps.includes(next.id) ? `<div class="check next">▶ ${t(next.label)}</div>` : ''}
-    <div class="stCols">${stationBody(game, id)}</div>
+    <div class="stCols">${stationBody(game, id, compact)}</div>
     <div class="row"><button data-act="leave">${t('LEAVE')}${liftStepped ? '' : ' <span class="keyDesktop">· Esc</span>'}</button></div>
     ${id !== 'quartermaster' ? '' : `<dialog class="saleOffer box" data-ui-mode="Operate" aria-labelledby="offerTitle" aria-describedby="offerItem offerPower offerPrice">
       <h3 id="offerTitle"></h3><p id="offerItem"></p><p id="offerPower"></p><p id="offerPrice"></p>
@@ -615,26 +653,43 @@ export function showStation(game, id, note = '', initialSelection = null) {
   </div></div>`);
 
   const panel = find('.stationBox'), offer = find('.saleOffer');
+  if (id === 'elevator') installShortLift(panel, game, fresh, sub => act('liftSub', null, sub));
+  if (responsive) watchShortTouch(panel, () => showStation(game, id));
   if (fresh) enterPlate(panel);
   if (panel) panel.scrollTop = scroll;
   const focus = (selector) => find(selector)?.focus({ preventScroll: true });
-  if (fresh && id === 'elevator') focusFirst('[data-act="deploy"]', '[data-act="leave"]');
+  if (compact) focusFirst(keep, '[data-act="stationPane"][aria-pressed="true"]');
+  else if (fresh && id === 'elevator') focusFirst('[data-act="deploy"]', '[data-act="leave"]');
   else if (fresh && S.lists) focus('[data-act="page"]:enabled, [data-filter], [data-act="leave"]');
   else if (fresh) focus(`${FIRST_CONTROL}, [data-act="leave"]`);
   else focusFirst(keep, FIRST_CONTROL, '[data-act="leave"]');
   let quote = null;
   if (offer) {
     // Escape dismisses the quote without also leaving the station through the game's input handler.
-    offer.onkeydown = (e) => e.stopPropagation();
+    offer.onkeydown = (e) => { if (!compact || e.key === 'Escape') e.stopPropagation(); };
     offer.onclose = () => { if (!offer.open) cancelUiMotion(offer); };
   }
   const act = (name, uid, id2, i, from) => {
     const snapshotLesson = !p.tutorial.done && (p.tutorial.workshopEntry || name === 'startTraining');
     let res = null;
     switch (name) {
+      case 'stationPane':
+        game.stationPane = id2; showStation(game, id); return;
+      case 'readStation':
+        inspectSheet(panel, from, from.querySelector('b').textContent, from.nextElementSibling.innerHTML); return;
+      case 'contractTerms': {
+        const o = ensureOps(p), held = o.active.find(c => c.id === id2), c = held || o.board.find(c => c.id === id2);
+        if (c) inspectSheet(panel, from, t(contractTitle(c)), contractRow(p, c, !!held));
+        return;
+      }
       case 'select':
         game.hubSel = uid;
         document.getElementById('tooltip').classList.add('hidden');
+        if (compact) {
+          const item = [...p.stash, ...Object.values(p.equipped), ...p.bags, p.bay].find(it => it?.uid === uid);
+          if (item) inspectSheet(panel, from, itemName(item), detail(game, id));
+          return;
+        }
         showStation(game, id);
         focus('.cell.sel');
         if (globalThis.matchMedia?.('(max-width: 740px)').matches) find('.detail')?.scrollIntoView({ block: 'nearest' });
@@ -665,8 +720,11 @@ export function showStation(game, id, note = '', initialSelection = null) {
         if (!LIFT_SUBS[id2]) return;
         game.liftSub = id2; game.hubSel = null; game.hubPage = 0;
         document.getElementById('tooltip').classList.add('hidden');
-        showStation(game, id); return;
-      case 'hist': game.histSel = Number(id2); showStation(game, id); return;
+        showStation(game, id); focus('[data-lift-sub]'); return;
+      case 'hist': game.histSel = Number(id2);
+        if (compact) { const h = p.history.find(h => h.n === game.histSel); if (h) inspectSheet(panel, from, t('DEPLOYMENT #{n}', h), historyDetail(h)); }
+        else showStation(game, id);
+        return;
       // One purchase flow: every ware becomes a stash item.
       case 'buypack': case 'buymed': case 'buydrone':
         res = buyItem(p, { buypack: 'pack', buymed: 'med', buydrone: 'drone' }[name], id2); if (res.ok) game.audio.play('coin'); break;
@@ -740,7 +798,8 @@ export function showStation(game, id, note = '', initialSelection = null) {
     if (receipt && find('.stationBox')) find('.stationBox').scrollTop = 0;
     else if (scroll && !trimmed && res.ok) screen().querySelector('.stationBox').scrollTop = scroll;
     if (name === 'mode') focusFirst('[data-act="deploy"]');
-    else if (S.lists) focus('[data-act="page"]:enabled, [data-filter], [data-act="leave"]');
+    else if (id === 'elevator' && find('.shortLift')) refocusLiftEntry(find('.shortLift'), game);
+    else if (!compact && S.lists) focus('[data-act="page"]:enabled, [data-filter], [data-act="leave"]');
   };
   if (S.lists && panel) panel.onkeydown = (e) => {
     if (offer?.open || e.altKey || e.ctrlKey || e.metaKey || !['PageUp', 'PageDown'].includes(e.key)) return;
@@ -760,7 +819,7 @@ export function showStation(game, id, note = '', initialSelection = null) {
     game.hubFilter[k] = e.target.value;
     game.hubPage = 0; game.hubSel = null;
     showStation(game, id);
-    focus(`[data-filter="${k}"]`);
+    focus(compact ? '[data-act="readStation"][data-id="filters"]' : `[data-filter="${k}"]`);
   };
   // Right-click is the station's own quick action: wear at the Armory, process at the Lab,
   // sell at the Quartermaster.
@@ -773,6 +832,7 @@ export function showStation(game, id, note = '', initialSelection = null) {
     if (S.quick !== 'sell') game.hubSel = it.uid;
     act(S.quick, it.uid);
   };
+  if (compact && initialSelection) find(`[data-act="select"][data-uid="${initialSelection}"]`)?.click();
 }
 
 // ---- Barracks: the class tree (doc 64, Package 7) ----
@@ -789,10 +849,11 @@ function servicePanel(p) {
         ${saved ? `<button class="small" data-act="useLoadout" data-i="${i}">${t('EQUIP KIT')}</button>` : ''}</div></div>`;
     }).join('');
 }
-function barracksSummary(p) {
+function barracksSummary(p, compact = false) {
   const B = treeBudget(p.classes[p.classId], p.classId), S = trainingState(p);
-  return `<div class="statline" style="margin-top:6px"><span>${t('Class tree · {class}', { class: t(CLASSES[p.classId].name) })}</span><span>${t('{spent}/{earned} points · {left} unspent', B)}</span></div>
-    <div class="statline"><span>${t('Training')}</span><span>${APTITUDES.map((a) => `${t(APT[a].name)} ${S.points[a]}`).join(' · ')}${S.left ? ` · ${t('{count} free', { count: S.left })}` : ''}</span></div>
+  const facts = `<div class="statline" style="margin-top:6px"><span>${t('Class tree · {class}', { class: t(CLASSES[p.classId].name) })}</span><span>${t('{spent}/{earned} points · {left} unspent', B)}</span></div>
+    <div class="statline"><span>${t('Training')}</span><span>${APTITUDES.map((a) => `${t(APT[a].name)} ${S.points[a]}`).join(' · ')}${S.left ? ` · ${t('{count} free', { count: S.left })}` : ''}</span></div>`;
+  return (compact ? stationEntry(t(CLASSES[p.classId].name), t('{count} free', {count:B.left}), facts, 'points') : facts) + `
     <div style="text-align:right;margin-top:6px"><button class="small${B.left > 0 || S.left > 0 ? ' pulse' : ''}" data-act="barracks">${t('OPEN CLASS TREE')}</button></div>`;
 }
 // Numbers on the cards come from the same compile the raid runs: worn gear and training included.
