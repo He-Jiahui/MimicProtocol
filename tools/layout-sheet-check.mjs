@@ -51,6 +51,7 @@ try {
     await run(`const s=document.querySelector('#language');s.value=${JSON.stringify(locale)};s.dispatchEvent(new Event('change'));`);
     for (const [w,h] of viewports) for (const scale of scales) {
       await setView(w,h,true,scale);
+      const compact=h<=500 && w>h;
       const row = {locale,w,h,scale,sheets:[]}; trials.push(row);
       if (h>w) {
         row.gate=await run(`const el=document.querySelector('#orientationGate');const b=el.getBoundingClientRect();
@@ -70,10 +71,12 @@ try {
           if (text) {const lines=probe.unreadableLines(root,text);if(lines.length) stats.failures.coveredLines=lines;}
           const primary=${JSON.stringify(pins)};
           return {...stats,primary,pins:probe.measurePinned(root,safe,primary)};`);
-        if (pairs[name]) {
-          const pair=await run(`const root=document.querySelector(${JSON.stringify(selector)}),nodes=${JSON.stringify(pairs[name])}.map(sel=>root.querySelector(sel));
+        const compactPair = compact && name.startsWith('station:') && !['station:lab','station:elevator'].includes(name);
+        const pairSelectors=compactPair?['.stationPanes','.stationList']:compact && name==='quartermaster:selected'?null:pairs[name];
+        if (pairSelectors) {
+          const pair=await run(`const root=document.querySelector(${JSON.stringify(selector)}),nodes=${JSON.stringify(pairSelectors)}.map(sel=>root.querySelector(sel));
             return nodes.every(Boolean) && probe.beside(...nodes.map(el=>el.getBoundingClientRect()));`);
-          if (!pair) stats.failures.columns=pairs[name];
+          if (!pair) stats.failures.columns=pairSelectors;
         }
         row.sheets.push({name,...stats});
         if(Object.keys(stats.failures).length || Object.keys(stats.pins).length) console.error(JSON.stringify({locale,w,h,scale,name,failures:stats.failures,pins:stats.pins}));
@@ -129,15 +132,18 @@ try {
         if (id==='quartermaster') {
           await sample('quartermaster:selected',`const {rollGear}=await import('/src/sim/loot.js'),{Rng}=await import('/src/core/rng.js');
             const item=rollGear(new Rng(121),{slot:'body',rarity:2});g.profile.stash.unshift(item);hub.showStation(g,'quartermaster');
-            document.querySelector('[data-act=select][data-uid="'+item.uid+'"]').click();`,'.stationBox:has(.stashDetail [data-act=sell])',['[data-act=leave]']);
-          await sample('quartermaster:sale',`document.querySelector('.stashDetail [data-act=sell]').click();`,
+            const trigger=document.querySelector('[data-act=select][data-uid="'+item.uid+'"]');trigger.focus({preventScroll:true});trigger.click();`,
+            compact?'.sheetCard:modal:has([data-act=sell])':'.stationBox:has(.stashDetail [data-act=sell])',compact?['[data-card-close]','[data-act=sell]']:['[data-act=leave]']);
+          await sample('quartermaster:sale',`const sell=document.querySelector('${compact?'.sheetCard:modal':'.stashDetail'} [data-act=sell]');sell.focus({preventScroll:true});sell.click();`,
             '.saleOffer:modal',['[data-act=cancelOffer]','[data-act=acceptOffer]']);
-          await run(`document.querySelector('[data-act=cancelOffer]').click();if(document.querySelector('.saleOffer:modal'))throw Error('Sale did not cancel');`);
+          await run(`document.querySelector('[data-act=cancelOffer]').click();if(document.querySelector('.saleOffer:modal') || document.activeElement.dataset.act!=='sell')throw Error('Sale did not return to its quote trigger');
+            if(${compact}) {const card=document.querySelector('.sheetCard:modal'); const closed=new Promise(r=>card.addEventListener('close',r,{once:true}));card.querySelector('[data-card-close]').click();await closed;
+              if(document.activeElement.dataset.uid!==g.hubSel || document.activeElement.dataset.act!=='select')throw Error('Item detail did not return to its row');}`);
         }
         if (id==='elevator') for (const step of ['loadout','missions','summary']) {
-          await sample('lift-step:'+step,`document.querySelector('.liftNav .primary').click();if(!document.querySelector('.liftSteps [data-id="${step}"][aria-selected=true]'))throw Error('Wrong step');`, '.stationBox',['[data-act=leave]','[data-act=deploy]']);
+          await sample('lift-step:'+step,`document.querySelector('${compact?`.liftSteps [data-id=${step}]`:'.liftNav .primary'}').click();if(!document.querySelector('.liftSteps [data-id="${step}"][aria-selected=true]'))throw Error('Wrong step');`, '.stationBox',['[data-act=leave]','[data-act=deploy]']);
         }
-        if(id==='elevator') await sample('lift-back',`document.querySelector('.liftNav [data-id=missions]').click();if(!document.querySelector('.liftSteps [data-id=missions][aria-selected=true]'))throw Error('Expected previous step');`,'.stationBox',['[data-act=leave]','[data-act=deploy]']);
+        if(id==='elevator') await sample('lift-back',`document.querySelector('${compact?'.liftSteps':'.liftNav'} [data-id=missions]').click();if(!document.querySelector('.liftSteps [data-id=missions][aria-selected=true]'))throw Error('Expected previous step');`,'.stationBox',['[data-act=leave]','[data-act=deploy]']);
         await run('hub.closeStation(g);');
       }
       await sample('title',"g.toTitle();document.querySelector('.titleBrief').open=true;",'#screen > .title',['[data-act=deploy]']);
@@ -155,7 +161,7 @@ try {
           g.raid.completeInteract(offer);g.tick(performance.now());`,`.stationBox[data-station="${id}"]`,['[data-act=leave]']);
         if (id!=='barracks') await run(`document.querySelector('[data-act=leave]').click();`);
       }
-      await sample('barracks-tree',`document.querySelector('[data-act=barracks]').click();`,'#screen .barracks',['[data-act=back]','[data-act=cancel]']);
+      await sample('barracks-tree',`if (${compact}) document.querySelector('[data-act=stationPane][data-id=tree]').click();document.querySelector('[data-act=barracks]').click();`,'#screen .barracks',['[data-act=back]','[data-act=cancel]']);
       await sample('cutscene-skip',`g.startPrologue({stage:'P-C1',replay:true});g.tick(performance.now());g.cutscene.update(2.2);g.tick(performance.now());`,'#skipPlate');
       await sample('prologue-card',`g.startPrologue({stage:'P-T1',replay:true});g.tick(performance.now());`,'#lessonCard:has(.frameTitle)');
       await sample('end-card',`g.completePrologue();`,'#screen .endCard');

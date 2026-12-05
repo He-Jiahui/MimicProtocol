@@ -19,7 +19,7 @@ const survived = (h) => `${Math.floor(h.seconds / 60)}:${String(h.seconds % 60).
 const routeName = (h) => (h.route.length ? h.route.map((id) => t(DISTRICTS[id].name)).join(' → ') : t('Meridian South Sector'));
 const cash = (v) => `${v >= 0 ? '+' : ''}${v}¤`;
 
-function entryDetail(h) {
+export function historyDetail(h) {
   const [label, css] = outcome(h), D = h.drone && DRONES[h.drone];
   const maps = h.route.length ? `<div class="histMaps">${h.route.map((id, i) => districtSvg(id, i ? 'far' : 'first', { small: true })).join('')}</div>` : '';
   const departure = `${maps}
@@ -43,7 +43,7 @@ function entryDetail(h) {
     ${h.exit ? line('Left by', t(h.exit), '#6fe08a') : ''}`;
 }
 
-export function historyBody(game) {
+export function historyBody(game, phoneColumn = null) {
   const p = game.profile, H = p.history || [], S = p.stats;
   const sel = H.find((h) => h.n === game.histSel) || H.at(-1) || null;
   const count = Math.max(S.raids, H.at(-1)?.n || 0);
@@ -54,12 +54,14 @@ export function historyBody(game) {
     <div class="empty" style="margin-top:8px">${t('The Threat Console keeps the record only. Every deployment step is on the Deployment Lift in the north wall.')}</div>`;
   const rows = H.slice().reverse().map((h) => {
     const [label, css] = outcome(h);
+    if (phoneColumn) return `<button type="button" class="stationItem histRow" data-act="hist" data-id="${h.n}" aria-haspopup="dialog"><b>#${h.n} · ${routeName(h)}</b><span>${t(label)}</span></button>`;
     return `<button type="button" class="histRow${h === sel ? ' sel' : ''}" data-act="hist" data-id="${h.n}" style="--out:${css}" aria-pressed="${h === sel}">
       <span class="hn">#${h.n}</span><span class="ho">${t(label)}</span><span class="hc" style="color:${CLASSES[h.classId]?.css || 'inherit'}">${classArt(h.classId)}</span>
       <span class="hr"><b>${t('TIER {tier}', { tier: tierNumeral(h.tier) || h.tier })}</b> ${routeName(h)}</span>
       <span class="hv">${h.outcome === 'unreported' ? '—' : `${survived(h)} · ${h.value} · ${cash(h.cash)}`}</span></button>`;
   }).join('') || `<div class="empty">${t('No deployment on record yet.')}</div>`;
+  if (phoneColumn) return phoneColumn('ALL DEPLOYMENTS', rows) + phoneColumn('RECORD', totals);
   return col(t('RECORD'), totals, 'narrow')
     + col(`${t('ALL DEPLOYMENTS')} <small>${H.length}</small>`, `<div class="histList">${rows}</div>`)
-    + col(sel ? t('DEPLOYMENT #{n}', { n: sel.n }) : t('DEPLOYMENT'), sel ? entryDetail(sel) : `<div class="empty">${t('No deployment on record yet.')}</div>`, 'narrow');
+    + col(sel ? t('DEPLOYMENT #{n}', { n: sel.n }) : t('DEPLOYMENT'), sel ? historyDetail(sel) : `<div class="empty">${t('No deployment on record yet.')}</div>`, 'narrow');
 }
