@@ -2295,3 +2295,134 @@ html:not(.touchUI) #hud:has(#itemRow:not(:empty)) #scanMarkHint { bottom:calc(14
   /* The counter is live. Its right edge stops before the unchanged skill fan. */
   .touchUI #hud[data-mode] #stall { left: 0; right: calc((var(--fan-width) + 4px) / var(--ui-scale)); width: auto; }
 }
+
+/* MF8: in-raid phone sheets. */
+/* The wrapper groups the raid brief and field actions without changing desktop flow or focus order. */
+.pauseHome { display: contents; }
+.pauseMeterSwitch, .pauseSource, #pauseRadioPage { display: none; }
+@media (orientation: landscape) and (max-height: 500px) {
+  .touchUI:not(.padNav) #pause:has(#touchNav:not(.hidden)) {
+    --pause-phone: 1;
+    .modalBox { width: min(100%, 64rem); height: 100%; padding: .3rem; display: grid;
+      grid-template: minmax(0,1fr) auto / minmax(5rem, 16%) minmax(0,1fr); gap: .2rem .45rem; }
+    #pauseTitle { grid-area: 1 / 1; align-self: start; margin: 0; padding: 0; border: 0; }
+    .pauseResume { grid-area: 2 / 1; align-self: end; margin: 0; padding: 0; position: static; }
+    #resumeBtn { width: 100%; padding-inline: .2rem; }
+    .pauseHome { grid-area: 1 / 2; display: block; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+    #modeBrief { margin: 0 0 .25rem; padding: .2rem .4rem; font-size: max(.86rem, var(--sheet-text-min)); }
+    #touchNav { gap: .2rem; justify-content: start; }
+    #touchNav button { padding-inline: .5rem; }
+    #touchControlsHint { flex-basis: 100%; color: var(--dim); }
+    .pauseQuit { grid-area: 2 / 2; margin: 0; padding-top: .2rem; gap: .3rem; }
+    .pauseRack { grid-area: 1 / 1 / -1 / -1; display: grid; grid-template-columns: subgrid;
+      grid-template-rows: 1.65rem repeat(4, var(--sheet-target)) minmax(0,1fr); gap: .15rem .45rem;
+      min-height: 0; margin: 0; pointer-events: none; }
+    .pauseRack::before { content: ""; grid-area: 1 / 1; }
+    .pauseRack > details > summary { grid-column: 1; grid-row: auto; min-height: var(--sheet-target); align-content: center;
+      padding: 0 .25rem; list-style: none; text-align: start; pointer-events: auto; }
+    .pauseRack > details[open] > summary { color: var(--edge-hi); border-left: 3px solid var(--edge-hi); background: var(--plate-hi); }
+    .pauseRack > details > .optionPane { grid-area: 1 / 2 / -1 / 3; min-height: 0; overflow: auto;
+      overscroll-behavior: contain; padding: .2rem .35rem; pointer-events: auto; }
+    .modalBox:has(.pauseRack > details[open]) :is(.pauseHome, .pauseQuit) { display: none; }
+    /* The transcript is a deliberate reader; its summary returns to the raid brief. */
+    .pauseHome:has(#radioReader:not([hidden])[open]) > :not(#radioReader) { display: none; }
+    .pauseHome:has(#radioReader:not([hidden])[open]) #radioTitle { position: sticky; top: 0; z-index: 1; background: var(--plate); }
+    .pauseMeterSwitch { display: flex; align-items: center; gap: .3rem; }
+    .optionPane:has(#meterSheet[hidden]) .pauseMeterSwitch,
+    .optionPane:not(:has(#pauseMeterTab:checked)) #meterSheet,
+    .optionPane:has(#pauseMeterTab:checked):has(#meterSheet:not([hidden])) #combatOpts { display: none; }
+    .pauseMeterSwitch:has(:checked) { float: right; margin-inline-start: .35rem; }
+    .pauseMeterSwitch:has(:checked) span { max-width: 6em; }
+    #meterSheet .meterSheetHead { display: block; }
+    #meterSheet .meterSheetHead label { display: none; }
+    #meterSheet .meterSheetHead select { width: auto; }
+    #meterSheet { margin: 0; padding: .3rem; }
+    #meterSheet:has(#meterRows li:nth-child(2)) .pauseSource { display: flex; align-items: center; gap: .4rem; }
+    #radioReader:has(.readScroll > :nth-child(2)) #pauseRadioPage { display: block; }
+    #radioReader .readScroll > [data-pause-away], #meterSheet #meterRows [data-pause-away] { display: none; }
+    #meterSheet .pauseSource select { width: auto; min-width: var(--sheet-target); max-width: 80%; }
+    .inputReference .keys { display: table; }
+    #gfx, #combatOpts { grid-template-columns: repeat(2, minmax(0,1fr)); gap: .1rem .5rem; }
+    #gfx .presets { grid-column: 1 / -1; flex-wrap: nowrap; margin: 0; }
+    #gfx .presets button { min-height: var(--sheet-target); }
+    .optionPane :is(#gfx label, #combatOpts label) { grid-template-columns: minmax(0,1fr) auto;
+      min-height: var(--sheet-target); gap: .2rem; margin: 0; font-size: max(.8rem, var(--sheet-text-min)); }
+    #gfx label:has(input[type=range]) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    #gfx label > span { display: flex; min-width: 0; align-items: center; }
+    #gfx input[type=range] { flex: 1; width: 0; margin: 0; }
+    #gfx output { width: auto; }
+    .optionPane :is(.language,.slider) { margin: 0; }
+    #uiOpts .slider { grid-template-columns: minmax(0, 1fr) minmax(var(--sheet-target), 1fr) auto; }
+  }
+}
+
+/* Short landscape phones page the existing map lists; larger sheets keep their rails. */
+#mapPages { display: none; }
+@media (orientation: landscape) and (max-height: 500px) {
+  .touchUI:not(.padNav) #mapModal {
+    --map-paged: 1;
+    .modalBox { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+    .mapWork { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+      align-content: start; align-items: start; gap: 3px; }
+    :is(#mapPages, .mapFilterBar, .mapSidebar, #mapTip, #mapWalk, #mapZoneDetail) { grid-column: 1 / -1; }
+    #mapPages { display: grid; grid-template-columns: var(--sheet-target) 1fr var(--sheet-target);
+      gap: 3px; align-items: center; text-align: center; font: max(12px,var(--sheet-text-min)) var(--mono); }
+    #mapPages button { height: var(--sheet-target); padding: 0; font-size: 1rem; }
+    .mapFilterBar { margin: 0; padding: 0; border: 0; }
+    #mapFilterTitle, #questHeading { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; padding: 0; }
+    #markerFilters { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 3px; }
+    #markerFilters label { position: relative; justify-content: center; text-align: center; height: var(--sheet-target);
+      min-width: 0; padding: 0 3px; font: max(12px,var(--sheet-text-min))/1.05 var(--sans); }
+    #markerFilters label:has(:checked) { color: var(--edge-hi); border-color: var(--edge-hi); background: var(--plate-hi); font-weight: bold; }
+    #markerFilters input { position: absolute; appearance: none; margin: 0; inset: 0; width: 100%; height: 100%; cursor: pointer; }
+    [data-map-away], #markerFilters label[data-map-away] { display: none; }
+    :is(#mapZoom, #mapFocusLinks, #legendTitle) { margin: 0; padding: 3px; height: var(--sheet-target); width: 100%;
+      display: grid; align-content: center; border: 1px solid var(--edge); text-align: center; overflow-wrap: anywhere;
+      font: 600 max(12px,var(--sheet-text-min))/1.05 var(--sans); }
+    #mapFocusLinks[hidden] { display: none; }
+    .mapPlot > details { grid-row: 3; grid-column: 3; }
+    #mapWalk:empty { display: none; }
+    :is(#mapWalk,#mapZoneDetail) { margin: 0; }
+    #mapTip { grid-row: 1; }
+    #mapTip:not(:empty) ~ details:not([open]) { grid-row: auto; }
+    /* The disclosure becomes a card above the two rails. Leave the map tabs and Close
+       outside it. Concealed controls must not keep accepting focus or touch below it. */
+    .mapWork:has(.mapPlot > details[open]) {
+      overflow: visible;
+      :is(#mapPages,.mapFilterBar,.mapPlot > :not(details),.mapSidebar) { display: none; }
+      .mapPlot > details[open] { position: absolute; inset: 0; z-index: 3; grid-area: 2 / 1 / 3 / 3;
+        display: grid; grid-template-rows: auto minmax(0,1fr); padding: .3rem; margin: .2rem;
+        border: 1px solid var(--edge-hi); background: #101b22; }
+      details::details-content { display: contents; }
+      #legendTitle { display: flex; align-items: center; justify-content: space-between; padding-inline: .5em; }
+      #legendTitle::after { content: '×' / ''; }
+      #mapLegend { align-content: start; justify-content: start; align-self: stretch; min-height: 0;
+        max-width: none; max-height: none; margin: 0; padding: .2rem; gap: 2px 5px; line-height: 1.2; overflow: auto; }
+    }
+    .mapSidebar .mapContracts { margin: 0; }
+    #mapRoutes .rtTitle { display: none; }
+  }
+}
+
+/* Phone counter: keep the controls in the field live beside and below the shop.
+   A tap replaces the stock list with its quote; the shop itself never pauses. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .touchUI:not(.padNav) #hud[data-mode] #stall {
+    inset-inline: 0 calc((var(--fan-width) + 4px) / var(--ui-scale));
+    width: auto; max-height: calc(100% - var(--stick) - 3 * var(--field-gap));
+    padding: 0 4px 4px; overscroll-behavior: contain;
+  }
+  .touchUI:not(.padNav) #stall .sTop { top: 0; min-height: var(--sheet-target); padding: 0; letter-spacing: .04em; gap: 4px; }
+  .touchUI:not(.padNav) #stall .sX, .touchUI:not(.padNav) #stall .sCardActions button { padding: 0 .55em; min-height: var(--sheet-target); }
+  .touchUI:not(.padNav) #stall #stallLive { margin: 1px 0 3px; }
+  .touchUI:not(.padNav) #stall .sRows { grid-template-columns: repeat(2, minmax(0, auto)); gap: 2px; }
+  .touchUI:not(.padNav) #stall .sRow { flex-direction: row; align-items: center; justify-content: space-between; gap: 2px;
+    font: 600 max(12px,var(--sheet-text-min))/1.1 var(--sans); padding: 0 2px; height: var(--sheet-target); min-height: var(--sheet-target); }
+  .touchUI:not(.padNav) #stall .sRow > span:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .touchUI:not(.padNav) #stall .sRows > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .touchUI:not(.padNav) #stall .sPrice .art { width: 1em; height: 1em; }
+  .touchUI:not(.padNav) #stall .sPrice { white-space: nowrap; }
+  .touchUI:not(.padNav) #stall .sPhoneCard { background: var(--plate-hi); border-inline-start: 3px solid var(--acc); padding: 3px 6px; line-height: 1.3; }
+  .touchUI:not(.padNav) #stall .sCardActions { display: flex; align-items: center; gap: 4px; margin-bottom: 3px; }
+  .touchUI:not(.padNav) #stall .sPhoneCard .sTerms { margin: 3px 0 0; }
+}

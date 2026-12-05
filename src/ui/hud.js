@@ -72,6 +72,63 @@ function canvasPoint(canvas, clientX, clientY) {
 }
 
 const $ = (id) => document.getElementById(id);
+// Page the existing controls so filtering, following and pad activation keep their owners.
+// Only the short touch layout consumes the page marks. Desktop keeps the complete lists.
+function bindPhoneMapPages() {
+  const work = $('mapPages').parentElement, legend = $('legendTitle').parentElement;
+  const pages = { filters: 0, quests: 0 };
+  const paged = () => getComputedStyle(work).getPropertyValue('--map-paged').trim() === '1';
+  const resetScroll = () => { work.scrollTop = 0; };
+  function refresh(step = 0) {
+    if (!paged()) return;
+    const tab = $('mapQuestsTab').checked ? 'quests' : 'filters';
+    const groups = [];
+    const chunk = (items, n, common = []) => {
+      for (let i = 0; i < items.length; i += n) groups.push([...common, ...items.slice(i, i + n)]);
+    };
+    if (tab === 'filters') chunk([...$('markerFilters').children], 6);
+    else {
+      // Keep the heading with each objective. Tutorial and chapter copy is a single entry.
+      const log = $('mapQuests'), entries = [...log.children];
+      if (!entries.some(el => el.matches('.questRow'))) groups.push([log]);
+      else {
+        let heading = null, lines = [];
+        const flush = () => { chunk(lines, 1, [log, ...(heading ? [heading] : [])]); lines = []; };
+        for (const el of entries) {
+          if (el.matches('h4')) { flush(); heading = el; } else lines.push(el);
+        }
+        flush();
+      }
+      const links = $('mapConnections');
+      chunk([...links.querySelectorAll('li')], 4, [links]);
+      if (!$('chapterMapContracts').hidden) chunk([...$('mapOrders').children], 1, [$('chapterMapContracts')]);
+      const routes = $('mapRoutes'), details = routes.parentElement;
+      if (!details.open) groups.push([details]);
+      else chunk([...routes.querySelectorAll(':scope > .rt, :scope > button')], 2, [details]);
+    }
+    const page = pages[tab] = clamp(pages[tab] + step, 0, Math.max(0, groups.length - 1));
+    const active = new Set(groups[page]);
+    for (const el of new Set(groups.flat())) el.toggleAttribute('data-map-away', !active.has(el));
+    $('mapPageStatus').textContent = t('Page {page} of {pages}', { page: page + 1, pages: groups.length });
+    for (const b of $('mapPages').querySelectorAll('button')) b.disabled = page + Number(b.dataset.step) < 0 || page + Number(b.dataset.step) >= groups.length;
+  }
+  $('mapPages').onclick = e => {
+    const b = e.target.closest('button[data-step]');
+    if (b) { refresh(Number(b.dataset.step)); resetScroll(); }
+  };
+  for (const tab of [$('mapToolsTab'), $('mapQuestsTab')]) tab.onchange = () => { if (paged()) { legend.open = false; refresh(); resetScroll(); } };
+  $('mapRoutes').parentElement.addEventListener('toggle', () => { if (paged()) { refresh(); resetScroll(); } });
+  // Rotation and switching from pad back to touch can reveal this already-open map.
+  new ResizeObserver(() => refresh()).observe($('mapPages'));
+  return {
+    refresh,
+    open() {
+      if (!paged()) return;
+      pages.filters = pages.quests = 0; legend.open = false;
+      $('mapRoutes').parentElement.open = false; resetScroll();
+    },
+  };
+}
 // The overlay and these viewport bounds both use CSS pixels.
 function lootHudBounds() {
   return ['prompt', 'relay', 'banner', 'skillBar'].map(id => $(id).getBoundingClientRect()).filter(r => r.width && r.height);
@@ -119,10 +176,54 @@ function draftView(choice,p,id) {
   return `${t((s||STOCK.stock_trickle).desc)}<br>${t((e||STOCK.stock_needle).desc)}<br><b>${where}</b>`;
 }
 
+// Pause owns the scroll origin; the meter still owns every source, category and value.
+// On a short phone a native picker can select one of those rows without growing the Combat pane.
+function bindPhonePause() {
+  const pause = $('pause'), home = pause.querySelector('.pauseHome'), rack = pause.querySelector('.pauseRack');
+  const meterTab = $('pauseMeterTab'), radio = $('radioReader');
+  const compact = () => getComputedStyle(home).getPropertyValue('--pause-phone').trim() === '1';
+  // Keep the original rows in their original order for desktop and pad. Only the
+  // short touch stylesheet consumes the marker, including when switching inputs.
+  function picker(select, list, label) {
+    const show = () => [...list.children].forEach((row, i) => row.toggleAttribute('data-pause-away', i !== select.selectedIndex));
+    select.onchange = () => { show(); home.scrollTop = 0; };
+    return () => {
+      const previous = select.selectedOptions[0]?.textContent;
+      const names = [...list.children].map((row, i) => label(row, i, list.children.length));
+      select.replaceChildren(...names.map((name, i) => new Option(name, String(i))));
+      if (names.length) select.selectedIndex = Math.max(0, names.indexOf(previous));
+      show();
+    };
+  }
+  const rows = $('meterRows'), refreshMeter = picker($('pauseSource'), rows, row => row.querySelector('.meterName').textContent);
+  const changes = new MutationObserver(refreshMeter);
+  meterTab.onchange = () => {
+    changes.disconnect();
+    if (meterTab.checked) { refreshMeter(); changes.observe(rows, { childList: true }); }
+    meterTab.closest('.optionPane').scrollTop = 0;
+  };
+  const radioLines = radio.querySelector('.readScroll');
+  const refreshRadio = picker($('pauseRadioPage'), radioLines, (_, i, n) => t('Page {page} of {pages}', {page: i + 1, pages: n}));
+  new MutationObserver(refreshRadio).observe(radioLines, { childList: true });
+  radio.addEventListener('toggle', () => { if (radio.open && compact()) { $('pauseRadioPage').selectedIndex = 0; refreshRadio(); home.scrollTop = 0; } });
+  rack.addEventListener('toggle', ({ target }) => {
+    if (target.parentElement !== rack || !compact()) return;
+    if (target.open) target.querySelector('.optionPane').scrollTop = 0;
+    else if (!rack.querySelector(':scope > details[open]')) home.scrollTop = 0;
+  }, true);
+  return () => {
+    if (!compact()) return;
+    changes.disconnect(); meterTab.checked = false;
+    for (const pane of rack.querySelectorAll(':scope > details[open]')) pane.open = false;
+    home.scrollTop = 0;
+  };
+}
+
 export class Hud {
   constructor() {
     this.root = $('hud');
     this.landscape = window.matchMedia('(orientation: landscape)');
+    this.phoneShop = window.matchMedia('(orientation: landscape) and (max-height: 500px)');
     this.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     $('relayAvatar').src = assetUrl(RELAY_AVATAR);
     $('relayGlyph').innerHTML = OPERATOR_GLYPH;
@@ -152,6 +253,8 @@ export class Hud {
     // Tooltips: anything with data-tip inside the HUD shows a panel on hover.
     document.addEventListener('mouseover', (e) => { const el = e.target.closest && e.target.closest('[data-tip]'); if (el && this.tips[el.dataset.tip]) this.showTip(el, this.tips[el.dataset.tip]); });
     document.addEventListener('mouseout', (e) => { if (e.target.closest && e.target.closest('[data-tip]')) this.tip.classList.add('hidden'); });
+    this.openPhonePause = bindPhonePause();
+    this.phoneMapPages = bindPhoneMapPages();
     this.bindMapNavigation();
     // Other parts of the sheet scroll normally without also moving the gameplay camera.
     $('mapModal').addEventListener('wheel', e => e.stopPropagation(), { passive: true });
@@ -425,6 +528,7 @@ export class Hud {
   // The comms view on the pause sheet: open in a teaching mode (lessons are re-read deliberately),
   // closed in free exploration, absent on the range, which has no radio.
   readRadio() {
+    this.openPhonePause();
     $('radioReader').open = this.layout?.pause.radio === 'open';
     this.renderRadioNotes();
   }
@@ -512,7 +616,7 @@ export class Hud {
         case 'cell': playUiMotion($('ultOrb'), 'hudFeedback'); break;
         case 'wave': this.toast('#ff8a80', () => `${icon('warning')} ${t('Wave {wave}: {count} hostiles inbound', { wave: e.n, count: e.size })}`, urgentToast(e)); break;
         case 'radar': this.radarCue = { id: e.id, x: e.x, z: e.z, ref: e.ref, at: performance.now() }; this.minimap.cue = this.radarCue; break;
-        case 'stall': this.stallSel = 0; this.stallKey = null; break;
+        case 'stall': this.stallSel = 0; this.stallCard = null; this.stallKey = null; break;
         case 'route': if (!e.quiet) { const tg = e.target; this.toast('#4ff2d8', () => `${icon('link')} ${tg ? t('Route: {name}', { name: t(tg.label) }) : t('Route cleared')}`); } break;
         default: break;
       }
@@ -607,6 +711,7 @@ export class Hud {
     this.mapOpen = !this.mapOpen;
     showUiPanel($('mapModal'), this.mapOpen);
     if (!this.mapOpen) return;
+    this.phoneMapPages?.open();
     $('closeMap').focus?.({ preventScroll: true });
     updateOrderRoutes(this.raid); this.renderRoutes();
     this.minimap.drawFull(this.big, 640, this.raid);
@@ -645,6 +750,7 @@ export class Hud {
     const items = this.routeList.map((o, i) => `<span class="rt"><button data-i="${i}" class="${cur && cur.key === o.key ? 'on' : ''}"><span>${symbolHTML(markerStyle(raid, o))}${t(o.label)}${clocksHTML(siteTimers(raid, o.kind, o.id))}</span><small>${cur?.key === o.key ? routeDistance(r) : `${Math.round(Math.hypot(o.x - p.x, o.z - p.z))} m`}</small></button>${unpin(o)}</span>`).join('');
     const how = this.touchMode ? 'Tap a marker to follow it. Tap open ground to drop a pin.' : 'Click a marker to follow it. Click open ground to drop a pin; right-click a pin to remove it.';
     $('mapRoutes').innerHTML = `<div class="rtTitle">${t('FOLLOW A ROUTE')}<span class="keyDesktop"> · ${t('G next · X clear')}</span></div><div class="rtHint">${t(how)}</div>${items}<button data-i="-1" class="${cur ? '' : 'on'}">${t('No route')}</button>`;
+    this.phoneMapPages?.refresh();
   }
   renderMapOrders() {
     const raid = this.raid;
@@ -664,6 +770,7 @@ export class Hud {
     if (!order) return;
     selectOrderRoute(this.raid, order.id);
     this.renderMapOrders();
+    this.phoneMapPages?.refresh();
     $('mapOrders').children[index].focus({ preventScroll: true });
     this.minimap.drawFull(this.big, 640, this.raid);
   }
@@ -1037,47 +1144,87 @@ export class Hud {
     rows.push({ act: 'loan' });
     return rows;
   }
+  phoneStallActive() {
+    return this.touchMode && this.phoneShop.matches && !document.documentElement.classList.contains('padNav');
+  }
   renderStall(raid) {
     const v = raid.stall ? stallView(raid) : null;
-    if (!v) { if (this.stallKey !== '') { this.stallKey = ''; $('stall').classList.add('hidden'); $('stall').innerHTML = ''; } return; }
+    if (!v) { if (this.stallKey !== '') { this.stallKey = ''; this.stallCard = null; $('stall').classList.add('hidden'); $('stall').innerHTML = ''; } return; }
     const list = this.stallRowsOf(v);
     this.stallSel = clamp(this.stallSel, 0, list.length - 1);
     const L = v.loan, P = v.pending;
-    const key = JSON.stringify([v.id, v.rows.map((r) => [r.id, r.left, r.price]), P, v.note, v.amount, L.ok, L.max, L.why, v.busy, v.armed, this.stallSel, this.touchMode]);
+    const compact = this.phoneStallActive();
+    const key = JSON.stringify([compact, this.stallCard, v.id, v.rows.map((r) => [r.id, r.left, r.price]), P, v.note, v.amount, L.ok, L.max, L.why, v.busy, v.armed, this.stallSel, this.touchMode]);
     const el = $('stall');
     if (key !== this.stallKey) {
       this.stallKey = key;
       const btn = (act, label, cls = '', dis = false) => `<button data-stall="${act}" class="${cls}"${dis ? ' disabled' : ''}>${label}</button>`;
-      const rowHtml = list.map(({ act, row }, i) => {
-        const on = i === this.stallSel ? ' sel' : '';
-        if (!row) {
-          const amt = v.amount ?? 0;
-          const body = L.ok
-            ? `<div class="sd">${t('Cap {cap} this visit · bank {cash} Cash · you qualify for up to {max} (100 Cash banked per Credit)', { cap: L.cap, cash: L.cash, max: L.max })}</div>
-              <div class="sLoan">${btn('amt:-1', '−', 'small', !L.ok)}<b>${amt}</b>${btn('amt:+1', '+', 'small', !L.ok)}${btn('borrow', t('Borrow'), 'small primary', !L.ok || v.amount == null)}</div>`
-            : `<div class="sd bad">${t(L.why)}</div>`;
-          return `<div class="sRow loan${on}"><div class="sh"><span>${t('Credit advance')}</span><span>${L.ok ? t('{due} Cash due', { due: (v.amount || 0) * CLERK.REPAY }) : ''}</span></div>${body}</div>`;
-        }
-        const view = row.view, detail = view
-          ? `${t(RARITY[view.rarity].name)} · ${t('Item Power {power}', { power: view.ilvl })} · ${view.w}×${view.h} · ${t('{kg} kg', { kg: view.kg })} · ${t('Sealed bid')} ${view.bid}¤`
-          : t(row.detail);
-        const out = row.left <= 0;
-        return `<button data-stall="${act}" class="sRow${on}${out ? ' out' : ''}"${out ? ' disabled' : ''}><div class="sh"><span>${row.art ? icon(row.art) + ' ' : ''}${t(row.name)}</span><span class="sPrice">${out ? t('Sold out') : t('{credits} Credits', { credits: row.price })}${row.left > 1 ? ` · ×${row.left}` : ''}</span></div><div class="sd">${detail}</div></button>`;
-      }).join('');
-      let confirmHtml = '';
-      if (P) {
-        const what = P.row === 'loan' ? `${t(loanText(P.amount))} ${t('If the tab closes during the raid, the same Cash is taken at the next load, with no raid rewards.')}`
-          : t('Pay {credits} Credits for: {item}', { credits: P.price, item: t(v.rows.find((r) => r.id === P.row)?.name || '') });
-        confirmHtml = `<div class="sConfirm"><div>${what}</div><div class="sBtns">${btn('confirm', t(P.row === 'loan' ? 'Confirm loan' : 'Confirm'), 'primary', !v.armed || v.busy)}${btn('back', t('Back'))}</div>${!v.armed ? `<small>${t('Release Interact to confirm')}</small>` : ''}</div>`;
-      }
-      el.innerHTML = `<div class="sHead"><div class="sTop"><b>${t('MARGIN CLERK')} · ${v.ref}</b><span id="stallClock"></span>${btn('close', t('Close'), 'small sX')}</div><div id="stallLive"></div></div>
-        <div class="sTerms">${t('Sells for raid Credits only. Never buys back. Credits do not leave with you unless you extract.')}</div>
-        <div class="sRows">${rowHtml}</div>${confirmHtml}${v.note ? `<div class="sNote">${t(v.note)}</div>` : ''}
-        <div class="sFoot">${btn('close', `${t('Leave the counter')}<span class="keyDesktop"> · Esc</span>`)}<span class="keyDesktop">${t('↑↓ choose · Enter select · Backspace back')}</span></div>`;
+      const terms = t('Sells for raid Credits only. Never buys back. Credits do not leave with you unless you extract.');
+      const rowDetail = row => row.view
+        ? `${t(RARITY[row.view.rarity].name)} · ${t('Item Power {power}', { power: row.view.ilvl })} · ${row.view.w}×${row.view.h} · ${t('{kg} kg', { kg: row.view.kg })} · ${t('Sealed bid')} ${row.view.bid}¤`
+        : t(row.detail);
+      const cap = () => t('Cap {cap} this visit · bank {cash} Cash · you qualify for up to {max} (100 Cash banked per Credit)', { cap: L.cap, cash: L.cash, max: L.max });
+      const quote = () => P.row === 'loan'
+        ? `${t(loanText(P.amount))} ${t('If the tab closes during the raid, the same Cash is taken at the next load, with no raid rewards.')}`
+        : t('Pay {credits} Credits for: {item}', { credits: P.price, item: t(v.rows.find(r => r.id === P.row)?.name || '') });
+      const top = `<div class="sTop"><b>${t('MARGIN CLERK')} · ${v.ref}</b><span id="stallClock"></span>${btn('close', t('Close'), 'small sX')}</div>`;
       el.classList.remove('hidden');
-      // A question waiting for its answer is always in view.
-      const ask = el.querySelector('.sConfirm') || el.querySelector('.sNote');
-      if (ask) el.scrollTop = Math.max(el.scrollTop, ask.offsetTop + ask.offsetHeight - el.clientHeight + 8);
+      if (compact) {
+        const selected = P?.row || this.stallCard;
+        const row = v.rows.find(r => r.id === selected);
+        const due = t('{due} Cash due', { due: (v.amount ?? 1) * CLERK.REPAY });
+        const note = v.note ? `<div class="sNote">${t(v.note)}</div>` : '';
+        const detail = row ? rowDetail(row) + (row.left > 1 ? ` · ×${row.left}` : '') : '';
+        let body;
+        if (row || selected === 'loan') {
+          let actions = btn('back', t('Back'));
+          let facts;
+          if (P) {
+            actions += btn('confirm', t(P.row === 'loan' ? 'Confirm loan' : 'Confirm'), 'primary', !v.armed || v.busy);
+            facts = `<b>${quote()}</b>${row ? `<div>${detail}</div>` : ''}${!v.armed ? `<div>${t('Release Interact to confirm')}</div>` : ''}`;
+          } else if (row) {
+            facts = `<b>${t(row.name)} · ${t('{credits} Credits', { credits: row.price })}</b><div>${detail}</div>`;
+          } else {
+            if (L.ok) actions += `${btn('amt:-1', '−')}<b>${v.amount}</b>${btn('amt:+1', '+')}${btn('borrow', t('Borrow'), 'primary')}`;
+            facts = `<b>${t('Credit advance')}${L.ok ? ' · ' + due : ''}</b><div>${L.ok ? cap() : t(L.why)}</div>`;
+          }
+          body = `<section class="sPhoneCard"><div class="sCardActions">${actions}</div>${note}${facts}${row ? `<div class="sTerms">${terms}</div>` : ''}</section>`;
+        } else {
+          const rows = v.rows.map(r => {
+            const price = r.left ? `<span aria-hidden="true">${icon('credits')} ${r.price}</span><span class="vh">${t('{credits} Credits', { credits: r.price })}</span>` : t('Sold out');
+            return btn(`pick:${r.id}`, `<span>${t(r.name)}</span><span class="sPrice">${price}</span>`, 'sRow', !r.left);
+          });
+          rows.push(btn('loan', `<span>${t('Credit advance')}</span><span class="sPrice">${L.ok ? due : '›'}</span>`, 'sRow'));
+          body = `<div class="sRows">${rows.join('')}</div>${note}`;
+        }
+        el.innerHTML = `${top}<div id="stallLive"></div>${body}`;
+        el.scrollTop = 0;
+      } else {
+        const rowHtml = list.map(({ act, row }, i) => {
+          const on = i === this.stallSel ? ' sel' : '';
+          if (!row) {
+            const amt = v.amount ?? 0;
+            const body = L.ok
+              ? `<div class="sd">${cap()}</div>
+                <div class="sLoan">${btn('amt:-1', '−', 'small', !L.ok)}<b>${amt}</b>${btn('amt:+1', '+', 'small', !L.ok)}${btn('borrow', t('Borrow'), 'small primary', !L.ok || v.amount == null)}</div>`
+              : `<div class="sd bad">${t(L.why)}</div>`;
+            return `<div class="sRow loan${on}"><div class="sh"><span>${t('Credit advance')}</span><span>${L.ok ? t('{due} Cash due', { due: (v.amount || 0) * CLERK.REPAY }) : ''}</span></div>${body}</div>`;
+          }
+          const out = row.left <= 0;
+          return `<button data-stall="${act}" class="sRow${on}${out ? ' out' : ''}"${out ? ' disabled' : ''}><div class="sh"><span>${row.art ? icon(row.art) + ' ' : ''}${t(row.name)}</span><span class="sPrice">${out ? t('Sold out') : t('{credits} Credits', { credits: row.price })}${row.left > 1 ? ` · ×${row.left}` : ''}</span></div><div class="sd">${rowDetail(row)}</div></button>`;
+        }).join('');
+        let confirmHtml = '';
+        if (P) {
+          confirmHtml = `<div class="sConfirm"><div>${quote()}</div><div class="sBtns">${btn('confirm', t(P.row === 'loan' ? 'Confirm loan' : 'Confirm'), 'primary', !v.armed || v.busy)}${btn('back', t('Back'))}</div>${!v.armed ? `<small>${t('Release Interact to confirm')}</small>` : ''}</div>`;
+        }
+        el.innerHTML = `<div class="sHead">${top}<div id="stallLive"></div></div>
+          <div class="sTerms">${terms}</div>
+          <div class="sRows">${rowHtml}</div>${confirmHtml}${v.note ? `<div class="sNote">${t(v.note)}</div>` : ''}
+          <div class="sFoot">${btn('close', `${t('Leave the counter')}<span class="keyDesktop"> · Esc</span>`)}<span class="keyDesktop">${t('↑↓ choose · Enter select · Backspace back')}</span></div>`;
+        // A question waiting for its answer is always in view.
+        const ask = el.querySelector('.sConfirm') || el.querySelector('.sNote');
+        if (ask) el.scrollTop = Math.max(el.scrollTop, ask.offsetTop + ask.offsetHeight - el.clientHeight + 8);
+      }
     }
     $('stallClock').textContent = t('Leaves in {time}', { time: clerkClock(v.leaves) });
     $('stallLive').textContent = t('HP {hp}/{max} · {threats} hostile within 20 m · {credits} Credits', { hp: Math.ceil(v.hp), max: Math.ceil(v.maxHp), threats: v.threats, credits: v.credits });
@@ -1087,6 +1234,12 @@ export class Hud {
     if (!raid || !raid.stall) return;
     const v = stallView(raid);
     if (!v) return;
+    // The phone card only discloses the choice; the clerk still validates and settles it.
+    if (this.phoneStallActive()) {
+      if (act.startsWith('pick:')) this.stallCard = act.slice(5);
+      else if (act === 'loan') this.stallCard = 'loan';
+      else if (act === 'confirm' || act === 'back') this.stallCard = act === 'back' && v.pending?.row === 'loan' ? 'loan' : null;
+    }
     if (act.startsWith('pick:')) { const id = act.slice(5); this.stallSel = Math.max(0, v.rows.findIndex((r) => r.id === id)); stallPick(raid, id); }
     else if (act.startsWith('amt:')) stallAmount(raid, (v.amount ?? 0) + Number(act.slice(4)));
     else if (act === 'borrow') stallBorrow(raid);

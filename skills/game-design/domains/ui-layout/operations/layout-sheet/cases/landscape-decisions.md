@@ -7,3 +7,7 @@
 **Apply the rule elsewhere.** For Map, select each rail with touch, scroll that rail and pan the canvas; confirm that the canvas still owns its pixels and its refusal message remains visible. For a stocked Quartermaster, measure the shelf against the selected item's detail, not against the store next door. For an opened results ledger, test Return and Deploy at the top, middle and bottom. Keep the original shared target, text and scroll checks: each answers a different question.
 
 These are browser geometry and input results. They leave physical thumb reach, reading comfort and Safari toolbar behavior open.
+
+**MF8: change what is open before measuring again.** A fresh Combat pane on a short phone can fit even when a populated damage meter triples its depth. Record ten distinct sources, open the meter, select the last one, then return to the first. Repeat for a populated Relay transcript. In Graphics, scroll to the last switch, change tabs and reopen: a shallow pane can still start halfway down. Guide is a deliberate reader; its length is reported separately.
+
+On Map, inspect a point *before* opening the legend. An empty tooltip missed a grid placement conflict: with text present the card could cover the map tabs and Close. Hit-test both the card's dismiss control and the sheet's Close at the top and bottom. After switching to Quests and back, check that a two-finger zoom still changes the crop without placing a pin. These are browser checks, not physical-device comfort ratings.

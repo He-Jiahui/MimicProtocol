@@ -7,7 +7,7 @@ const scales = [1,1.25], locales = ['en','zh-CN'];
 const trials = [], legacy = [], ceilings = [];
 const stations = ['barracks','armory','lab','quartermaster','elevator','liaison','dispatch'];
 const requiredSheets = ['pause','pause:Guide','pause:SETTINGS','pause:GRAPHICS','pause:COMBAT',
-  'map','map:quests','bag','bag:selected','offer','stall','stall:confirm','range-setup','range:journal','bestiary',
+  'map','map:legend','map:quests','bag','bag:selected','offer','stall','stall:confirm','range-setup','range:journal','bestiary',
   ...stations.flatMap(id=>['station:'+id,'walk-up:'+id]), 'quartermaster:selected','quartermaster:sale',
   'lift-step:loadout','lift-step:missions','lift-step:summary','lift-back','title','title:recovery','debrief',
   'barracks-tree','cutscene-skip','prologue-card','end-card','chapter-card','ward-return','lift-choice','lift-confirm'];
@@ -66,7 +66,7 @@ try {
           canvas.dispatchEvent(new PointerEvent('pointerdown',{isPrimary:true,pointerType:'touch',button:0,clientX:bounds.left+bounds.width*.45,clientY:bounds.top+bounds.height*.45}));
           if (!document.querySelector('#mapTip').textContent.trim()) throw Error('Map press did not describe the spot');` : ''}
           const safe=${JSON.stringify(safeRect([w,h]))}, stats=probe.measureSheet(root,safe);
-          const text=${JSON.stringify({'stall:confirm':'.sConfirm > :first-child','lift-confirm':'.liftAsk','quartermaster:sale':'#offerPrice'}[name] || null)};
+          const text=${JSON.stringify({'stall:confirm':'.sConfirm > :first-child, .sPhoneCard > b','lift-confirm':'.liftAsk','quartermaster:sale':'#offerPrice'}[name] || null)};
           if (text) {const lines=probe.unreadableLines(root,text);if(lines.length) stats.failures.coveredLines=lines;}
           const primary=${JSON.stringify(pins)};
           return {...stats,primary,pins:probe.measurePinned(root,safe,primary)};`);
@@ -84,7 +84,9 @@ try {
         await sample('pause:'+pane,`const d=document.querySelector('#pause [data-i18n="${pane}"]').closest('details');d.open=true;
           if(${pane==='Guide'})document.querySelector('#touchSkills').open=true;`, '#pause .modalBox',['#resumeBtn']);
       }
-      await sample('map',`g.setPaused(false);g.toggleMap();g.tick(performance.now()); document.querySelector('#mapToolsTab')?.click();document.querySelectorAll('#mapModal details').forEach(d=>d.open=true);`, '#mapModal .modalBox',['#closeMap','#mapTip']);
+      await sample('map',`g.setPaused(false);g.toggleMap();g.tick(performance.now()); document.querySelector('#mapToolsTab')?.click();document.querySelector('#legendTitle').parentElement.open=false;`, '#mapModal .modalBox',['#closeMap','#mapTip']);
+      await sample('map:legend',`document.querySelector('#legendTitle').parentElement.open=true;`, '#mapModal .modalBox',['#closeMap']);
+      await run(`document.querySelector('#legendTitle').parentElement.open=false;`);
       const questTab=await run(`return document.querySelector('#mapQuestsTab[aria-controls]')?.id || null;`);
       row.questTab=!!questTab;
       if (questTab) {
@@ -110,14 +112,14 @@ try {
       await sample('stall', `g.raid.choice=null;g.hud.closeModals?.();g.tick(performance.now());const r=g.raid,C=clerk.initClerk(r,true),site=clerk.clerkPool(r)[0];
         Object.assign(r.player,{x:site.x,z:site.z}); r.zone=1; r.bannerAt=-Infinity; C.dueAt=r.time;
         clerk.updateClerk(r,1/60,g.input.sim); if(!C.cur)throw Error('Missing clerk: '+C.why);
-        Object.assign(r.player,{x:C.cur.x+1.2,z:C.cur.z}); clerk.openStall(r,C.cur);g.hud.update(r,g.scene,0,g.input);`, '#stall',['.sHead [data-stall=close]']);
+        Object.assign(r.player,{x:C.cur.x+1.2,z:C.cur.z}); clerk.openStall(r,C.cur);g.hud.update(r,g.scene,0,g.input);`, '#stall',['.sX[data-stall=close]']);
       // A few exposed pixels can pass a point-hit test while leaving no room
       // for a whole target. Measure the free row when the last offer is in view.
       row.sheets.at(-1).freeRow = await run(`const box=document.querySelector('#stall'), saved=box.scrollTop;
         box.scrollTop=box.scrollHeight; const header=box.querySelector('.sTop').getBoundingClientRect();
         const b=box.getBoundingClientRect(), z=box.currentCSSZoom, top=b.top+box.clientTop*z;
         const free=top+box.clientHeight*z-Math.max(top,header.bottom); box.scrollTop=saved; return free;`);
-      await sample('stall:confirm',`g.raid.player.credits=999;g.hud.stallAct('pick:med');g.hud.update(g.raid,g.scene,0,g.input);`, '#stall',['.sHead [data-stall=close]','[data-stall=confirm]','[data-stall=back]']);
+      await sample('stall:confirm',`g.raid.player.credits=999;g.hud.stallAct('pick:med');g.hud.update(g.raid,g.scene,0,g.input);`, '#stall',['.sX[data-stall=close]','[data-stall=confirm]','[data-stall=back]']);
       await run(`clerk.closeStall(g.raid);g.openHub();`);
       await sample('range-setup','g.configureRange();','#rangeSetup[open]',['[data-back]','button[type=submit]']);
       await sample('range:journal',`document.querySelector('[data-field=page][value=journal]').click();if(document.querySelector('[data-panel=journal]').hidden) throw Error('Expected journal');`, '#rangeSetup[open]',['[data-back]','button[type=submit]']);
