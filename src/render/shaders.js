@@ -447,7 +447,10 @@ fn lightingK(wpos: vec3f, n: vec3f, albedo: vec3f, rough: f32, f0: vec3f, envK: 
   }
   if (G.flash.w > 0.0 && wet > 0.0) {
     let L = normalize(G.flash.xyz);
-    col += vec3f(.70,.82,1.) * (wet * G.flash.w * .14) * ggx(n,V,L,max(.14,a),f0);
+    // A grazing GGX peak can otherwise wash out a scan against wet paving.
+    // Roll off the highlight before the envelope, preserving its pulse shape.
+    let glint = ggx(n,V,L,max(.14,a),f0);
+    col += vec3f(.70,.82,1.) * (.018 * wet * G.flash.w) * glint / (1. + glint);
   }
   var lampNormal=n;
   var lampSide=vec3f(0);

@@ -24,7 +24,7 @@ export const EYE = {
   threshold: 1.1,                     // the bloom threshold at an eye of 1 (scene-linear)
   thresholdMin: 0.95, thresholdMax: 1.3,
   dazzleCap: 0.1,                     // the most a flash adds to exposure (10 %)
-  stormDazzle: 0.025,
+  stormDazzle: 0.008,
 };
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
