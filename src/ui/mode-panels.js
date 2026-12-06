@@ -6,6 +6,7 @@ import { CLASSES, ENEMIES, tierNumeral } from '../sim/data.js';
 import { MAINLINE_TOTAL, currentBeat } from '../sim/mainline-track.js';
 import { BEATS, chapterMode, chapterStep } from '../sim/chapter-track.js';
 import { bossTactic } from './boss-readout.js';
+import { baitLive } from '../sim/boss.js';
 import { chapterCard, chapterField } from './chapter-card.js';
 import { mainlineObjective } from '../sim/mainline.js';
 import { EVENT } from '../sim/events.js';
@@ -138,7 +139,8 @@ export function bossCue(boss) {
   const name = t(ENEMIES[boss.e.kind].name), phase = t('PHASE {phase}', { phase: boss.phase });
   const [short, detail] = boss.e.staggerT > 0 ? ['STAGGERED', 'STAGGERED']
     : boss.swing ? ['Yoke Sac', 'Cut the Yoke Sac to drop her.']
-    : boss.rush ? ['Dodge', 'Reel Run: step out of the amber lane.'] : ['', boss.hint];
+    : boss.rush ? ['Dodge', 'Reel Run: step out of the amber lane.']
+    : baitLive(boss) ? ['Brood Sac', 'Bait a slam toward a brood sac and step out of the cone. The burst staggers the Matron and gives you time to attack.'] : ['', boss.hint];
   return { name, phase, short: t(short), detail: t(detail) };
 }
 

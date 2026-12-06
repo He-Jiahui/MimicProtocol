@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PracticeSession, RANGE_DEFAULTS } from '../src/sim/practice.js';
-import { BOSS_INTRO, startBoss } from '../src/sim/boss.js';
+import { BOSS_INTRO, PHASE_QUAKE, chainRoar, startBoss } from '../src/sim/boss.js';
 import { Raid, stepRaid } from '../src/sim/raid.js';
+import { bossTactic } from '../src/ui/boss-readout.js';
+import { bossCue } from '../src/ui/mode-panels.js';
 import { generateWorld } from '../src/sim/world.js';
 
 const yard = generateWorld(7, { annex: true }), dt = 1 / 60;
@@ -182,4 +184,115 @@ test('eight burrowed Matrons occupy distinct nests with reachable cysts', () => 
   const cysts = bodies.flatMap(e => e.encounter.cysts);
   assert.equal(positions(bodies), 8); assert.equal(positions(cysts), 32);
   assert.ok(cysts.every(c => r.world.circleFree(c.x, c.z, c.r)));
+});
+
+// ---- X-MATRON-EPIC-1: weight, bait and phase beats on one Matron ----
+const BAIT_GOLD = [1, 0.85, 0.3];
+function ready(r, body) {
+  until(r, () => !body.invuln, 4);
+  const B = body.encounter;
+  for (const s of B.sacs) s.dead = true; // the test places its own bait
+  return B;
+}
+// The rotation slot that used to throw the long six-mark rain (n % 4 === 0, n % 3 === 1).
+function rainSlot(r, body, B, sacAt) {
+  Object.assign(r.player, { x: body.x + 9, z: body.z, invuln: true });
+  if (sacAt !== null) Object.assign(B.sacs[0], { dead: false, x: body.x + sacAt, z: body.z });
+  Object.assign(B, { atkN: 4, atkT: 0, busy: 0, followupSpores: null });
+  body.windupT = 0; r.events.length = 0;
+}
+
+test('a brood sac in the cone toward the operator draws the heavy slam, marked as bait from its wind-up', () => {
+  const r = range(['matron']), [body] = r.practice.targets, B = ready(r, body), { cues, releases } = observe(r);
+  rainSlot(r, body, B, 5);
+  const sac = B.sacs[0];
+  stepRaid(r, dt);
+  const slam = cues.find(c => c.id === 'matron.slam' && c.actor === body);
+  assert.ok(slam && !cues.some(c => c.id === 'matron.rain'), 'the bait replaces the long rain with the slam');
+  const mark = r.events.find(e => e.t === 'ring' && e.x === sac.x && e.z === sac.z);
+  assert.ok(mark, 'the sac under the cone is marked');
+  assert.deepEqual(mark.col, BAIT_GOLD, 'in the stagger gold');
+  assert.ok(Math.abs(mark.life - slam.point.life) < 1e-9, 'for the whole wind-up');
+  assert.equal(B.followupSpores.left, 2, 'the cycle still schedules its two aimed spore falls');
+  assert.equal(bossTactic(B).short, 'Brood Sac', 'the readout names the opening while the bait waits');
+  assert.equal(bossCue(B).short, 'Brood Sac');
+  until(r, () => releases.some(e => e.id === 'matron.slam' && e.point === slam.point), 3);
+  assert.ok(sac.dead && body.staggerT > 0, 'the slam bursts the sac and she staggers');
+  assert.equal(bossTactic(B).short, 'STAGGERED');
+  body.staggerT = 0;
+  assert.equal(bossTactic(B).short, '', 'a burst sac is no longer offered');
+});
+
+test('without bait the same rotation slot keeps the long spore rain', () => {
+  const r = range(['matron']), [body] = r.practice.targets, B = ready(r, body), { cues } = observe(r);
+  rainSlot(r, body, B, null);
+  stepRaid(r, dt);
+  assert.equal(cues.filter(c => c.id === 'matron.rain' && c.actor === body).length, 6);
+  assert.ok(!cues.some(c => c.id === 'matron.slam'));
+  assert.ok(!r.events.some(e => e.t === 'ring' && e.col?.join() === BAIT_GOLD.join()));
+});
+
+test('a chain-roar stamp that lands on a brood sac bursts it, staggers her and calls off the rest of the line', () => {
+  for (const bait of [true, false]) {
+    const r = range(['matron']), [body] = r.practice.targets, B = ready(r, body), { releases } = observe(r);
+    B.phase = 3;
+    Object.assign(r.player, { x: body.x + 24, z: body.z, invuln: true });
+    const sac = B.sacs[0];
+    if (bait) Object.assign(sac, { dead: false, x: body.x + 6, z: body.z });
+    r.events.length = 0;
+    chainRoar(r, B);
+    assert.equal(r.events.some(e => e.t === 'ring' && e.x === sac.x && e.col?.join() === BAIT_GOLD.join()), bait);
+    let staggered = false;
+    for (let i = 0; i < 4 * 60; i++) { stepRaid(r, dt); staggered ||= body.staggerT > 0; }
+    const stamps = releases.filter(e => e.id === 'matron.roar' && e.actor === body).length;
+    if (bait) { assert.ok(sac.dead && staggered); assert.equal(stamps, 1, 'the first stamp breaks the rhythm'); }
+    else { assert.ok(!staggered); assert.equal(stamps, 3); }
+  }
+});
+
+for (const [phase, notch] of [[2, 0.69], [3, 0.34]]) {
+  test(`phase ${phase} opens with a marked rupture around her that a step away avoids`, () => {
+    for (const [away, warning] of [[4, 1], [PHASE_QUAKE.R + 3, 1], [4, 1.5]]) {
+      const r = range(['matron'], {}, warning), [body] = r.practice.targets, B = body.encounter, { cues, releases } = observe(r);
+      until(r, () => !body.invuln, 4);
+      if (phase === 3) {
+        body.hp = body.maxHp * 0.69;
+        until(r, () => body.burrowed, 5);
+        r.damageEnemy(B.cysts[0], 1e6); stepRaid(r, dt);
+        assert.ok(!body.burrowed);
+      }
+      Object.assign(r.player, { x: body.x + away, z: body.z, hp: 1e6, maxHp: 1e6 });
+      cues.length = 0;
+      const losses = r.recentLosses.length;
+      body.hp = body.maxHp * notch;
+      until(r, () => B.phase === phase, 1);
+      const quake = cues.find(c => c.id === 'matron.slam' && c.point.r === PHASE_QUAKE.R);
+      assert.ok(quake && quake.point.half === 0, 'a full ring, not a cone');
+      assert.ok(Math.hypot(quake.point.x - body.x, quake.point.z - body.z) < 1e-9, 'centred on her as the phase turns');
+      assert.ok(Math.abs(quake.point.life - PHASE_QUAKE.LEAD * warning) < 1e-9, 'its lead follows the warning setting');
+      until(r, () => releases.some(e => e.point === quake.point), PHASE_QUAKE.LEAD * warning + 0.1);
+      const hit = r.recentLosses.slice(losses).filter(h => h.attack === 'Slam');
+      assert.equal(hit.length, away < PHASE_QUAKE.R ? 1 : 0);
+      if (warning === 1) assert.ok(B.transT > 0, 'it lands inside the transition, before she nests or frenzies');
+    }
+  });
+}
+
+test('the epic layers keep the t588u release rate and stay readable at peak', () => {
+  // A stationary operator beside one range Matron for the first 80 s of the fight.
+  const r = range(['matron']), [body] = r.practice.targets, B = body.encounter, { cues } = observe(r);
+  Object.assign(r.player, { x: body.x + 4, z: body.z, hp: 1e6, maxHp: 1e6 });
+  let peak = 0;
+  for (let i = 0; i < 80 * 60; i++) {
+    stepRaid(r, dt);
+    peak = Math.max(peak, r.areas.filter(a => a.kind === 'tele' && a.encounter === B).length);
+  }
+  assert.equal(r.enemies.filter(e => e.kind === 'matron' && !e.dead).length, 1);
+  assert.ok(peak <= 8, `${peak} Matron warnings at once`);
+  // A follow-up is a one-mark spore cast; the long rain throws its marks together on one tick.
+  const byTick = new Map();
+  for (const c of cues) if (c.id === 'matron.rain' && c.actor === body) byTick.set(c.at, (byTick.get(c.at) || 0) + 1);
+  const followups = [...byTick.values()].filter(n => n === 1).length, moves = B.atkN;
+  assert.ok(moves >= 15, `${moves} moves`);
+  assert.ok(followups >= 2 * (moves - 1) && followups <= 2 * moves, `${followups} follow-ups for ${moves} moves`);
 });

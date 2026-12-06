@@ -15,6 +15,11 @@ import { message } from '../i18n/index.js';
 export const BOSS_NOTCHES = [0.7, 0.35];
 export const BOSS_INTRO = 2.6, BOSS_TRANSITION = 3;
 const MATRON_RELEASES = 3; // Damaging casts per original rotation beat.
+// A phase turn is a beat to answer, not a pause (X-MATRON-EPIC-1): as the phase changes she
+// convulses where she stands and the floor ruptures once around her. It is marked from the
+// turn, follows the warning setting, and lands inside the 3 s transition at the default
+// warning, before she nests or frenzies. Answer: out. Start values, tuning guesses.
+export const PHASE_QUAKE = { R: 9, LEAD: 2.4, DMG: 0.8 };
 const COL = [1, 0.2, 0.45];
 
 // Her floor is the winding hall of the Reliquary works (doc 45): a rectangle with half-extents
@@ -105,13 +110,24 @@ export function sacBurst(raid, s, crushed = false) {
   broodCast(raid, B, s.x, s.z, 2.6, crushed ? 0.05 : raid.warn(0.9), s.dmg, SAC_COL, { src: s, source: 'Sac burst', shake: 0.15, pool: BROOD.pool, venom: true });
   raid.sfx(crushed ? 'blast' : 'fuse', s.x, s.z);
 }
-function crushSacs(raid, B, a) {
+// Heavy footprints (X-MATRON-EPIC-1): the slam's cone and each chain-roar stamp burst any floor
+// sac under them. A sac a heavy cast will reach is ringed in the stagger gold for the whole lead,
+// so the opening is read during the wind-up rather than discovered at the impact.
+const SLAM = { R: 11, HALF: 1.05 }, STAMP_R = 5.6, BAIT_COL = [1, 0.85, 0.3];
+const inSlam = (e, a) => (s) => dist(s.x, s.z, e.x, e.z) <= SLAM.R + s.r && Math.abs(angleDiff(a, Math.atan2(s.z - e.z, s.x - e.x))) <= SLAM.HALF;
+const inStamp = (x, z) => (s) => dist(s.x, s.z, x, z) <= STAMP_R + s.r;
+const sacsUnder = (B, inside) => B.sacs.filter((s) => !s.dead && inside(s));
+// The boss readout names the opening while a marked sac still waits under a live heavy cast.
+function markBait(raid, B, s, life) {
+  raid.emit({ t: 'ring', x: s.x, z: s.z, r: s.r + 1.4, col: BAIT_COL, k: 3, life });
+  if (B.bait?.token !== B.token) B.bait = { token: B.token, sacs: [] };
+  B.bait.sacs.push(s);
+}
+export const baitLive = (B) => B.bait?.token === B.token && B.bait.sacs.some((s) => !s.dead);
+function crushSacs(raid, B, inside) {
   const e = B.e;
   let n = 0;
-  for (const s of B.sacs) {
-    if (s.dead || dist(s.x, s.z, e.x, e.z) > 11 + s.r || Math.abs(angleDiff(a, Math.atan2(s.z - e.z, s.x - e.x))) > 1.05) continue;
-    s.dead = true; sacBurst(raid, s, true); n++;
-  }
+  for (const s of sacsUnder(B, inside)) { s.dead = true; sacBurst(raid, s, true); n++; }
   if (!n || e.burrowed || e.dead) return;
   B.token++; B.busy = 0; e.windupT = 0; e.staggerT = 3; e.stagger = 1.5;
   raid.onPresentation?.('matron.crush',e);
@@ -141,7 +157,8 @@ export function slam(raid, B) {
   e.windupT = e.windupMax = wind; B.busy = wind + 0.5;
   raid.sfx('charge', e.x, e.z);
   // Brood Slam: heavy 120 degree cone, about 30% of max health. A sac under it bursts and staggers her.
-  broodCast(raid, B, e.x, e.z, 11, wind, e.dmg * 1.1 * B.rage, [1, 0.15, 0.1], { source: 'Slam', cast: 'ruptureFront', half: 1.05, angle: a, shake: 0.5, cancel: castToken(B), after: () => crushSacs(raid, B, a) });
+  for (const s of sacsUnder(B, inSlam(e, a))) markBait(raid, B, s, wind);
+  broodCast(raid, B, e.x, e.z, SLAM.R, wind, e.dmg * 1.1 * B.rage, [1, 0.15, 0.1], { source: 'Slam', cast: 'ruptureFront', half: SLAM.HALF, angle: a, shake: 0.5, cancel: castToken(B), after: () => crushSacs(raid, B, inSlam(e, a)) });
 }
 function swipe(raid, B) {
   const e = B.e, p = raid.player;
@@ -169,10 +186,13 @@ export function chainRoar(raid, B) {
   const lead = raid.warn(1.0);
   e.windupT = e.windupMax = lead; B.busy = lead + 2.2;
   raid.sfx('charge', e.x, e.z);
-  // Three slams in a line, 0.9 s apart: dodge on the rhythm.
+  // Three slams in a line, 0.9 s apart: dodge on the rhythm. A stamp that lands on a sac
+  // bursts it and staggers her, which calls off the stamps still to come.
+  const marked = new Set();
   for (let i = 0; i < 3; i++) {
-    const d = 6 + i * 7.5;
-    broodCast(raid, B, e.x + Math.cos(a) * d, e.z + Math.sin(a) * d, 5.6, lead + i * 0.9, e.dmg * 0.9 * B.rage, [1, 0.15, 0.1], { source: 'Chain roar', cast: 'ruptureFront', shake: 0.4, cancel: castToken(B) });
+    const d = 6 + i * 7.5, x = e.x + Math.cos(a) * d, z = e.z + Math.sin(a) * d, t = lead + i * 0.9;
+    for (const s of sacsUnder(B, inStamp(x, z))) if (!marked.has(s)) { marked.add(s); markBait(raid, B, s, t); }
+    broodCast(raid, B, x, z, STAMP_R, t, e.dmg * 0.9 * B.rage, [1, 0.15, 0.1], { source: 'Chain roar', cast: 'ruptureFront', shake: 0.4, cancel: castToken(B), after: () => crushSacs(raid, B, inStamp(x, z)) });
   }
 }
 // The swing (doc 45): a strand draws taut to the crane rail over a landing, she leaves the
@@ -262,6 +282,11 @@ function tickPortal(raid, B, dt) {
   if (g.t >= g.life) B.portal = null;
 }
 
+function phaseQuake(raid, B) {
+  const e = B.e;
+  broodCast(raid, B, e.x, e.z, PHASE_QUAKE.R, raid.warn(PHASE_QUAKE.LEAD), e.dmg * PHASE_QUAKE.DMG * B.rage, COL, { source: 'Slam', cast: 'ruptureFront', shake: 0.6, cancel: castToken(B) });
+}
+
 function toPhase(raid, B, phase) {
   const e = B.e, A = B.arena, p = raid.player;
   raid.onPresentation?.(B.roof
@@ -294,6 +319,7 @@ function toPhase(raid, B, phase) {
     B.cystsAlive = 0;
     laySacs(raid, B, SACS);
   }
+  if (!B.roof) phaseQuake(raid, B);
 }
 
 function endTransition(raid, B) {
@@ -434,7 +460,10 @@ export function updateBoss(raid, dt, B = raid.boss) {
       else if (d < 10) slam(raid, B); else chainRoar(raid, B);
       B.atkT = 1.5;
     } else {
-      if (n % 3 === 1 || d > 12) { sporeRain(raid, B, 6, false); B.busy = 0.8; }
+      // A brood sac in the cone toward the operator draws the heavy slam in place of the long
+      // rain: the operator can bait the stagger by where they stand. The opener is unchanged.
+      const bait = d <= 12 && sacsUnder(B, inSlam(e, Math.atan2(dz, dx))).length > 0;
+      if ((n % 3 === 1 && !bait) || d > 12) { sporeRain(raid, B, 6, false); B.busy = 0.8; }
       else if (n % 3 === 0 && d < 7) swipe(raid, B);
       else slam(raid, B);
       B.atkT = 2.3;
