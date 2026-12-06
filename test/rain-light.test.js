@@ -18,7 +18,8 @@ test('U2-1: shoulder drops follow flattened heading; tactical stays on the opera
   assert.equal(GO.dropField, GO.weather+4);
   assert.equal(GO.lights, GO.dropField+4);
   assert.equal(GO.blobs, GO.lights+8*MAX_LIGHTS);
-  assert.equal(GLOBALS_FLOATS, GO.blobs+4*MAX_BLOBS);
+  assert.equal(GLOBALS_FLOATS, GO.canalAxes + 16 * 4);
+  assert.equal(GO.canalAxes, GO.blobs+4*MAX_BLOBS);
 });
 
 // Frame light layout: xyz, reach, RGB, intensity. Camera looks along +Z.

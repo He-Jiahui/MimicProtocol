@@ -69,6 +69,7 @@ test('district air stays a gentle tint over the track', () => {
 test('the track globals sit before the light array and keep it aligned', () => {
   assert.ok(GO.night + 4 <= GO.lights);
   assert.equal(GO.lights % 4, 0);
-  assert.equal(GLOBALS_FLOATS, GO.lights + MAX_LIGHTS * 8 + MAX_BLOBS * 4);
+  assert.equal(GLOBALS_FLOATS, GO.canalAxes + 16 * 4);
+  assert.equal(GO.canalAxes, GO.lights + MAX_LIGHTS * 8 + MAX_BLOBS * 4);
 });
 

@@ -1,4 +1,4 @@
-import { canalWaves } from './canal.js';
+import { canalWaves, MAX_CANAL_AXES } from './canal.js';
 import { rainStages, rainRings, mistPockets } from './weather.js';
 import { FX, vfxVertex, vfxFragment } from './vfx.js';
 // WGSL shaders (doc 11: dark ambient, bright emissive accents, wet reflective
@@ -17,10 +17,11 @@ export const MAX_LIGHTS = 40;
 // Vertex ranges of the box and the cylinder in the shared mesh buffer (basicShapes in gpu.js).
 export const BOX_VERTS = 36, CYL_RANGE = [624, 168];
 export const MAX_BLOBS = 32;
-export const GLOBALS_FLOATS = 104 + MAX_LIGHTS * 8 + MAX_BLOBS * 4;
+const canalOffset = 104 + MAX_LIGHTS * 8 + MAX_BLOBS * 4;
+export const GLOBALS_FLOATS = canalOffset + 4 * MAX_CANAL_AXES;
 export const GLOBALS_SIZE = GLOBALS_FLOATS * 4;
 // Float offsets into the globals block, shared with the scene builder.
-export const GO = { viewProj: 0, lightVP: 16, camPos: 32, camRight: 36, camUp: 40, camFwd: 44, focus: 48, fog: 52, ambient: 56, world: 60, misc: 64, scan: 68, lightDir: 72, lightCol: 76, skyGrade: 80, zenith: 84, night: 88, lamps: 92, weather: 96, dropField: 100, lights: 104, blobs: 104 + MAX_LIGHTS * 8 };
+export const GO = { viewProj: 0, lightVP: 16, camPos: 32, camRight: 36, camUp: 40, camFwd: 44, focus: 48, fog: 52, ambient: 56, world: 60, misc: 64, scan: 68, lightDir: 72, lightCol: 76, skyGrade: 80, zenith: 84, night: 88, lamps: 92, weather: 96, dropField: 100, lights: 104, blobs: 104 + MAX_LIGHTS * 8, canalAxes: canalOffset };
 
 const globals = /* wgsl */`
 struct Light { pos: vec4f, col: vec4f }
@@ -48,6 +49,7 @@ struct Globals {
   dropField: vec4f, // centre xz, instance count, near share
   lights: array<Light, ${MAX_LIGHTS}>,
   blobs: array<vec4f, ${MAX_BLOBS}>,
+  canalAxes: array<vec4f, ${MAX_CANAL_AXES}>, // centre xz, unit flow xz; zero terminates
 }
 @group(0) @binding(0) var<uniform> G: Globals;
 `;
@@ -371,16 +373,29 @@ fn shelter(p: vec2f, y: f32) -> f32 {
 // Schlick Fresnel, times N.L. Diffuse in this renderer is albedo * N.L (the light
 // colours carry the 1/pi), so the lobe is scaled by pi to stay in the same units.
 fn ggx(n: vec3f, V: vec3f, L: vec3f, a: f32, f0: vec3f) -> vec3f {
+  return lampGGX(n,V,L,a,f0,vec3f(0));
+}
+var<private> channel: vec2f = vec2f(0);
+fn lampGGX(n: vec3f, V: vec3f, L: vec3f, a: f32, f0: vec3f, side: vec3f) -> vec3f {
   let H = normalize(L + V);
   let nl = max(dot(n, L), 0.0);
   let nv = max(dot(n, V), 0.03);
   let nh = max(dot(n, H), 0.0);
   let a2 = a * a;
-  let dn = nh * nh * (a2 - 1.0) + 1.0;
+  var energy = a2;
+  var dn = nh * nh * (a2 - 1.0) + 1.0;
+  if (any(side!=vec3f(0))) {
+    // Reciprocal widths preserve the area of the GGX distribution.
+    let along=dot(H,cross(side,n));
+    let across=dot(H,side);
+    dn=nh*nh*a2+along*along/36.+across*across*36.;
+    // Suppress the broad bloom skirt of bright, distant fixtures.
+    energy*=.38;
+  }
   let k = a * 0.5;
   let vis = 0.25 / ((nl * (1.0 - k) + k) * (nv * (1.0 - k) + k));
   let F = f0 + (1.0 - f0) * pow(1.0 - max(dot(V, H), 0.0), 5.0);
-  return F * (a2 / (dn * dn) * vis * nl);
+  return F * (energy / (dn * dn) * vis * nl);
 }
 
 // Ambient, the shadowed key light, the nearest point lights and the sky reflection.
@@ -429,6 +444,16 @@ fn lightingK(wpos: vec3f, n: vec3f, albedo: vec3f, rough: f32, f0: vec3f, envK: 
     if (haze > 0.0) { sp = mix(sp, ggx(n, V, L0, aH, f0), haze * 0.5); }
     col += G.lightCol.rgb * sh * keyVis * (kd * nl0 + sp);
   }
+  var lampNormal=n;
+  var lampSide=vec3f(0);
+  if (any(channel!=vec2f(0))) {
+    // At grazing incidence a finite lamp covers several ripples. Integrate
+    // their tilt into a long lobe in the view plane; overhead use the flow.
+    let grazing=smoothstep(.6,.95,length(V.xz));
+    let bearing=mix(channel*select(-1.,1.,dot(channel,V.xz)>=0.),V.xz,grazing);
+    lampNormal=normalize(mix(n,vec3f(0,1,0),.86*grazing));
+    lampSide=normalize(cross(lampNormal,vec3f(bearing.x,0.,bearing.y)));
+  }
   let count = u32(G.misc.x);
   for (var i = 0u; i < count; i++) {
     let l = G.lights[i];
@@ -442,7 +467,7 @@ fn lightingK(wpos: vec3f, n: vec3f, albedo: vec3f, rough: f32, f0: vec3f, envK: 
       // soft disc, not a point. Widen the lobe by the angle a lamp of about 0.6 m
       // subtends and scale it down to keep its energy.
       let aL = min(a + 0.3 / d, 1.0);
-      var sp = ggx(n, V, L, aL, f0) * (a * a / (aL * aL));
+      var sp = lampGGX(lampNormal, V, L, aL, f0, lampSide) * (a * a / (aL * aL));
       if (haze > 0.0) { sp = mix(sp, ggx(n, V, L, aH, f0), haze); }
       col += l.col.rgb * l.col.a * att * (kd * max(dot(n, L), 0.0) + sp);
     }
@@ -1997,7 +2022,7 @@ fn trailOrGrass(p: vec2f, id: u32, nA: f32, nB: f32) -> u32 {
     rip *= 1. - ringReach;
   }
   ${canalWaves}
-  let amp = mix(mix(0.05, 0.1, pool), 0.22, water) * wet;
+  let amp = mix(mix(0.05, 0.1, pool), 1.0, water) * wet;
   texN *= 1.0 - pool;
   var n = normalize(vec3f(impact.x + rip.x * amp + texN.x * 0.45, 1.0, impact.y + rip.y * amp - texN.y * 0.45));
   // On a landscape's ground the detail normal is laid on the slope.
@@ -2010,14 +2035,16 @@ fn trailOrGrass(p: vec2f, id: u32, nA: f32, nB: f32) -> u32 {
   albedo *= mix(1.0, 0.7, wet) * mix(1.0, 0.92, pool) * (1.-.18*rim);
   // Wet paving is smoother; standing water is a near mirror (F0 of water) over the stone.
   rough = mix(mix(rough, min(rough, 0.24), smoothstep(0.0, 0.75, wet)), 0.035, still);
-  rough = mix(rough,.32,rim);
+  rough = mix(rough,.32,rim) + canalBlur;
   // Part of each lamp spreads into a wide soft pool on damp paving, less on standing water.
   // It matters most from above, where the sharp lobe's Fresnel is weakest; toward grazing
   // the sharp reflections carry the wet look and keep their contrast.
   let nvg = max(dot(n, normalize(G.camPos.xyz - in.wpos)), 0.0);
   let above = smoothstep(0.2, 0.75, nvg);
   let haze = wet * mix(0.6, 0.3, still) * (1.0 - water) * above;
-  let env = (1.0 - 0.6 * shel) * select(1.0, .20, planted);
+  // Keep the open sky and its SSR replacement at the same reduced
+  // weight over dark water. Direct quay lights retain their own lobe.
+  let env = (1.0 - 0.6 * shel) * select(1.0, .20, planted) * mix(1.,canalMirror,water);
   var col = lightingK(in.wpos, n, albedo, rough, vec3f(mix(0.04, 0.02, still)), env, haze) * sh;
   // Rain sheen: a rippled water film reflects the whole hazy, city-lit sky dome (the
   // hemisphere-average Fresnel of water is about 0.066). Under cover there is no film

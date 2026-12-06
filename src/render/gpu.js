@@ -6,7 +6,7 @@ import { appendWardrobe } from './wardrobe.js';
 // frame data; it never touches simulation state (doc 13, section 4).
 
 import { VegetationPass } from './vegetation.js';
-import { plantShader, plantShadowShader, boxShader, shadowShader, groundShader, skyShader, rainShader, spriteShader, bloomShader, compositeShader, fxShader, GLOBALS_SIZE } from './shaders.js';
+import { plantShader, plantShadowShader, boxShader, shadowShader, groundShader, skyShader, rainShader, spriteShader, bloomShader, compositeShader, fxShader, GO, GLOBALS_SIZE } from './shaders.js';
 import { terrainMesh, TERRAIN_STRIDE } from './terrain.js';
 import { bakeMist } from './mist-banks.js';
 import { INST_FLOATS, SHAPE, SHAPE_COUNT, SURF } from '../sim/world.js';
@@ -17,7 +17,7 @@ import { PEOPLE_ASSETS, decodePeople } from './people.js';
 import { assetBytes } from '../asset-source.js';
 import { appendFurniture, FURNITURE_PATH } from './packed-mesh.js';
 import { appendCityMeshes, drawPropRows, VEHICLE_PATH } from './vehicles.js';
-import { markWaterContacts } from './canal.js';
+import { bakeCanalAxes, markWaterContacts } from './canal.js';
 import { coverOf } from './cover.js';
 import { bakeCanyon } from './openness.js';
 import { LANTERN } from './lantern.js';
@@ -475,6 +475,7 @@ export class Renderer {
         if (src[i] === SURF.ROAD) src[i] |= 128;
       }
     }
+    this.globals.set(bakeCanalAxes(world), GO.canalAxes);
     markWaterContacts(world,src,stride);
     d.queue.writeTexture({ texture: this.surfTex }, src, { bytesPerRow: stride }, [S, S]);
     // Rain shelter, built once per world: two bytes per texel, rows padded for the copy.
