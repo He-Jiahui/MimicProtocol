@@ -1958,7 +1958,13 @@ export class Raid {
     const p = this.player;
     // Observe sampled edges separately from gameplay's M2/ultimate latches. A denial never
     // consumes, delays or repeats a cast, even when a key stays down across recovery.
-    const down = buttonMask(input), fresh = down & ~this.skillButtonsDown;
+    const down = buttonMask(input);
+    let fresh = down & ~this.skillButtonsDown;
+    // Shift can replay after release, or be pressed again without a sampled up step.
+    // Only the receipt uses that edge; locks and cast admission still own input.dodge.
+    if (input.dodge && input.dodgePressed !== undefined) {
+      fresh = input.dodgePressed ? fresh | skillButtons.s : fresh & ~skillButtons.s;
+    }
     this.skillButtonsDown = down;
     const unavailable = p.dead || this.driving || p.air;
     if (fresh && (unavailable || p.hidden)) {

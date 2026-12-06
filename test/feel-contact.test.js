@@ -137,14 +137,18 @@ test('VL-9: the 120 ms boundary reports early once without replay; independent b
   const shot = sample(rifle,{m2:true}); assert.equal(denied(shot).length,0); assert.ok(shot.some(e => e.t === 'skill' && e.cell));
 });
 
-test('VL-9: a released Shift replayed by HitStop can dodge but gives no refusal', () => {
+function raidFrameAdapter() {
   // main.js owns this adapter but does not export it. Exercise its actual input build and
   // accumulator block: a hand-written replay could silently supply information the app lacks.
   const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
   const adapter = main.slice(main.indexOf('const sim = input.build', main.indexOf('const blocked = this.paused')),
     main.indexOf('if (raid.over) this.hitStop.reset()'));
   assert.ok(adapter.includes('stepRaid('));
-  const frame = new Function('input', 'scene', 'raid', 'dt', 'STEP', 'stepRaid', adapter);
+  return new Function('input', 'scene', 'raid', 'dt', 'STEP', 'stepRaid', adapter);
+}
+
+test('VL-9: a released Shift replayed by HitStop can dodge but gives no refusal', () => {
+  const frame = raidFrameAdapter();
   for (const cd of [0, 1]) {
     const r = skillYard(); r.player.cd.s = cd;
     const game = { acc:0, hitStop:new HitStop(), hud:{} };
@@ -162,6 +166,37 @@ test('VL-9: a released Shift replayed by HitStop can dodge but gives no refusal'
     const ev = r.events;
     assert.equal(ev.some(e => e.t === 'skill' && e.slot === 's'), cd === 0);
     assert.equal(denied(ev).length, 0); assert.equal(voices(ev,'skillDenied'), 0);
+  }
+});
+
+test('VL-9: fresh Shift answers once, including the step immediately after a released replay', () => {
+  const frame = raidFrameAdapter();
+  for (const replay of [false, true]) for (const cd of [0, 1]) {
+    const r = skillYard(), game = { acc:0, hitStop:new HitStop(), hud:{} };
+    // Input.build reuses the same object, including across catch-up steps.
+    const sim = { mx:0, mz:0, aimX:r.player.x + 1, aimZ:r.player.z };
+    function run(held, pressed, elapsed = dt) {
+      const input = {
+        build: () => Object.assign(sim, { dodge:held }),
+        take: key => key === 'ShiftRight' && pressed,
+        consumedStep() {},
+      };
+      frame.call(game, input, {}, r, elapsed, dt, stepRaid);
+      return r.events.splice(0);
+    }
+    if (replay) {
+      r.player.cd.s = 1; game.hitStop.request(.08);
+      run(true, true, .08);
+      const caught = run(false, false, dt);
+      assert.equal(denied(caught).length, 0); assert.equal(voices(caught,'skillDenied'), 0);
+    }
+    r.player.cd.s = cd;
+    const ev = run(true, true, 2 * dt);
+    assert.equal(ev.filter(e => e.t === 'skill' && e.slot === 's').length, cd === 0 ? 1 : 0);
+    assert.deepEqual(denied(ev), cd ? [{ t:'skillDenied', slot:'s', why:'cooling' }] : []);
+    assert.equal(voices(ev,'skillDenied'), cd);
+    const held = run(true, false);
+    assert.equal(denied(held).length, 0); assert.equal(voices(held,'skillDenied'), 0);
   }
 });
 

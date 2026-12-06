@@ -706,11 +706,24 @@ const game = {
       const sim = input.build(scene, raid, dt);
       const frozen = this.paused || this.hud.mapOpen || this.hud.invOpen;
       // A Shift press is kept until the next simulation step, so a brief roll is not lost in a hold.
-      if (input.take('ShiftLeft') || input.take('ShiftRight')) this.hitStop.pressDodge();
+      if (input.take('ShiftLeft') || input.take('ShiftRight')) {
+        // The hold may expire before the queued press reaches a step.
+        this.dodgeFromHold = this.hitStop.holding;
+        this.hitStop.pressDodge();
+      }
       if (!frozen) {
         // Hit-stop scales time entering the fixed-step accumulator; input and drawing carry on.
         this.acc = Math.min(this.acc + this.hitStop.advance(dt), 0.25);
-        while (this.acc >= STEP) { if (this.hitStop.takeDodge()) sim.dodge = true; stepRaid(raid, STEP, sim); input.consumedStep(); this.acc -= STEP; }
+        while (this.acc >= STEP) {
+          if (this.hitStop.takeDodge()) {
+            sim.dodge = true;
+            sim.dodgePressed = !this.dodgeFromHold;
+          }
+          stepRaid(raid, STEP, sim);
+          sim.dodgePressed = undefined;
+          input.consumedStep();
+          this.acc -= STEP;
+        }
       }
       if (raid.over) this.hitStop.reset();
       if (raid.mode === 'raid' && r.world !== raid.world) {
