@@ -2680,6 +2680,15 @@ struct Post {
 fn aces(x: vec3f) -> vec3f {
   return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), vec3f(0.0), vec3f(1.0));
 }
+// Permute the packed pixel so the two uniform halves give triangular noise
+// when subtracted. Keep it fixed on screen, independent of the animated grain.
+fn displayDither(pixel: vec2u) -> f32 {
+  var h = pixel.x | (pixel.y << 16u);
+  h = (h ^ (h >> 16u)) * 0x7feb352du;
+  h = (h ^ (h >> 15u)) * 0x846ca68bu;
+  h = h ^ (h >> 16u);
+  return (f32(h & 65535u) - f32(h >> 16u)) / (65536.0 * 255.0);
+}
 @fragment fn fs(in: VOut) -> @location(0) vec4f {
   let uv = in.uv + P.d.xy + vec2f(P.d.w, 0.0);
   let c = uv - 0.5;
@@ -2705,7 +2714,10 @@ fn aces(x: vec3f) -> vec3f {
   let edge = smoothstep(0.12, 0.5, r2);
   col = mix(col, vec3f(0.8, 0.04, 0.06), edge * min(P.a.z, 0.6));
   let g = fract(sin(dot(in.uv * vec2f(1920.0, 1080.0) + P.a.w * 61.0, vec2f(12.9898, 78.233))) * 43758.5453);
-  col += (g - 0.5) * 0.014;
-  return vec4f(pow(max(col, vec3f(0.0)), vec3f(1.0 / 2.2)), 1.0);
+  // Fade below middle grey so the encode does not amplify grain near black.
+  let grainLuma = dot(col, vec3f(0.2126, 0.7152, 0.0722));
+  col += (g - 0.5) * 0.014 * smoothstep(0.0, 0.18, grainLuma);
+  let encoded = pow(max(col, vec3f(0.0)), vec3f(1.0 / 2.2));
+  return vec4f(encoded + displayDither(vec2u(in.pos.xy)), 1.0);
 }
 `;
