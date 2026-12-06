@@ -82,6 +82,8 @@ test('cross-streak AA requires a live streak and three compatible glossy receive
   const gather = body(fxShader, 'gatherReflection');
   assert.match(gather, /!floorFacing \|\| !continuous[\s\S]*return local[\s\S]*crossStreak\(/);
   const cross = body(fxShader, 'crossStreak');
+  // Ultra AO can make occ negative, including -3/7 where the SSR scale vanishes.
+  assert.match(cross, /occ <= 0\.0[\s\S]*return resolved;[\s\S]*occ \/ mix\(/);
   assert.match(cross, /smoothstep\(0\.0, 0\.002, length\(resolved\)\)/);
   assert.match(cross, /vec2i\(1, 0\)/);
   assert.match(cross, /min\(glossyMirror\(left\), glossyMirror\(right\)\)/);

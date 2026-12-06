@@ -2475,7 +2475,10 @@ fn reflectionTap(rgb: vec3f) -> vec4f {
 fn crossStreak(p: vec2i, s: vec4f, centre: vec3f, resolved: vec3f, occ: f32) -> vec3f {
   let support = smoothstep(0.0, 0.002, length(resolved));
   let gloss = glossyMirror(s);
-  if (support * gloss == 0.0 || p.x == 0 || p.x + 1 >= i32(textureDimensions(frame).x)) { return resolved; }
+  // Ultra AO can extrapolate below zero. There is no lit receiver to
+  // filter there, and the SSR multiplier can vanish in that range.
+  if (occ <= 0.0 || support * gloss == 0.0) { return resolved; }
+  if (p.x == 0 || p.x + 1 >= i32(textureDimensions(frame).x)) { return resolved; }
   let dx = vec2i(1, 0);
   let left = textureLoad(surface, p - dx, 0);
   let right = textureLoad(surface, p + dx, 0);
