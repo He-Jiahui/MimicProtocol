@@ -85,22 +85,85 @@ export function stormLight(time, rain, steady, indoors) {
   return age>=0 && age<.7 ? .18*Math.min(1,age/.08)*Math.exp(-age*6) : 0;
 }
 
+const TILE = 70, DROP_BASE = [.16,.20,.26], SCATTER = .16;
+export function dropField(c, x, z, size, count) {
+  if (c.shoulder) {
+    const [dx,,dz] = c.fwd, scale = 18 / (Math.hypot(dx,dz) || 1);
+    x = c.ex + dx*scale; z = c.ez + dz*scale;
+  }
+  const bound = v => Math.max(-TILE, Math.min(size+TILE, v));
+  return [bound(x), bound(z), count, c.shoulder ? .2 : 0];
+}
+
+// CPU mirror of dropColour. Frame lights are already in priority order.
+export function litDrop([x,y,z], eye, lights, tier) {
+  const rgb = [...DROP_BASE], limit = tier === 1 ? 2 : 4;
+  if (!tier) return rgb;
+  const vx=x-eye[0], vy=y-eye[1], vz=z-eye[2], view=Math.hypot(vx,vy,vz);
+  let used=0;
+  for (const l of lights) {
+    const dx=l[0]-x, dy=l[1]-y, dz=l[2]-z, d=Math.hypot(dx,dy,dz);
+    if (d>=l[3] || l[7]<=0) continue;
+    const alignment = d*view ? Math.max(0,(dx*vx+dy*vy+dz*vz)/(d*view)) : 1;
+    const gain = SCATTER*l[7]*(1-d/l[3])**2*(1+alignment**2);
+    for (let k=0;k<3;k++) rgb[k] = Math.min(3*DROP_BASE[k], rgb[k]+Math.max(0,l[4+k])*gain);
+    if (++used===limit) break;
+  }
+  return rgb;
+}
+
 export const rainStages = windField + /* wgsl */ `
 struct RainOut { @builtin(position) pos:vec4f, @location(0) uv:vec2f, @location(1) world:vec3f }
 @vertex fn vs(@builtin(vertex_index) vi:u32,@builtin(instance_index) drop:u32) -> RainOut {
   let corners=array<vec2f,6>(vec2f(-1,0),vec2f(1,0),vec2f(-1,1),vec2f(-1,1),vec2f(1,0),vec2f(1,1));
   let uv=corners[vi]; let i=f32(drop);
-  let seed=vec2f(hash21(vec2f(i,1)),hash21(vec2f(i,2)))*70.;
-  let base=seed+70.*round((G.focus.xz-seed)/70.);
+  let close = i < floor(G.dropField.z * G.dropField.w);
+  // Wrap a second, eye-height volume three metres ahead. Its seeds stay
+  // world-locked between wraps instead of turning with the camera.
+  let tile = select(${TILE}., 7., close);
+  let centre = select(G.dropField.xy, mix(G.camPos.xz,G.dropField.xy,1./6.), close);
+  let seed=vec2f(hash21(vec2f(i,1)),hash21(vec2f(i,2)))*tile;
+  let base=seed+tile*round((centre-seed)/tile);
   let v=hash21(vec2f(i,3)); let time=G.camPos.w;
-  let fall=${FALL_HEIGHT}.*fract(time*(${FALL_SPEED-6}.+12.*v)/${FALL_HEIGHT}.+v);
+  let height=select(${FALL_HEIGHT}.,6.,close);
+  let fall=height*fract(time*(${FALL_SPEED-6}.+12.*v)/height+v);
   let wind=windAt(base,v*6.28).push*.29;
-  let xz=base+wind*fall;
-  let head=vec3f(xz.x,G.focus.y+17.-fall,xz.y);
+  var xz=base+wind*fall;
+  if (close) { xz += tile*round((centre-xz)/tile); }
+  let head=vec3f(xz.x,select(G.focus.y+${FALL_HEIGHT}.,G.camPos.y+3.,close)-fall,xz.y);
   let tail=vec3f(-wind.x,1.,-wind.y)*(.68+.40*v);
   let side=normalize(cross(tail,G.camPos.xyz-head)+vec3f(.0001));
-  let p=head+tail*uv.y+side*uv.x*.024;
+  var p=head+tail*uv.y+side*uv.x*.024;
+  // The main tile also overlaps the eye. Cap both sources of nearby rain.
+  if (close || (G.dropField.w>0. && distance(head,G.camPos.xyz)<6.)) {
+    // Keep all corners at head depth; camFwd.w gives metres per pixel at unit depth.
+    let pixel=max(0.,dot(head-G.camPos.xyz,G.camFwd.xyz))*G.camFwd.w;
+    let along=normalize(vec2f(dot(tail,G.camRight.xyz),dot(tail,G.camUp.xyz))+vec2f(.00001));
+    let offset=along*uv.y*min(.24,40.*pixel)+vec2f(along.y,-along.x)*uv.x*min(.012,1.5*pixel);
+    p=head+G.camRight.xyz*offset.x+G.camUp.xyz*offset.y;
+  }
   return RainOut(G.viewProj*vec4f(p,1.),uv,p);
+}
+fn dropColour(p:vec3f) -> vec3f {
+  let base=vec3f(${DROP_BASE.join(',')});
+  if (G.weather.x<1.) { return base; }
+  let limit=select(4u,2u,G.weather.x<2.);
+  let view=p-G.camPos.xyz;
+  var colour=base;
+  var used=0u;
+  for (var i=0u; i<u32(G.misc.x); i++) {
+    let l=G.lights[i];
+    let delta=l.pos.xyz-p;
+    let d2=dot(delta,delta);
+    if (d2>=l.pos.w*l.pos.w || l.col.a<=0.) { continue; }
+    let fade=1.-sqrt(d2)/l.pos.w;
+    let span=d2*dot(view,view);
+    let alignment=select(1.,max(0.,dot(delta,view))*inverseSqrt(max(span,1e-20)),span>0.);
+    colour+=max(l.col.rgb,vec3f(0.))*(${SCATTER}*l.col.a*fade*fade*(1.+alignment*alignment));
+    used++;
+    if (used==limit) { break; }
+  }
+  return min(colour,3.*base);
 }
 @fragment fn fs(in:RainOut) -> @location(0) vec4f {
   // Read the nearest cover texel: interpolating the packed storey number creates false holes.
@@ -108,8 +171,11 @@ struct RainOut { @builtin(position) pos:vec4f, @location(0) uv:vec2f, @location(
   let c=textureLoad(coverTex,xy,0).rg; let h=round(c.g*255.);
   let roof=select(h*.1,(h-235.)*5.,h>240.);
   if((c.r>=.5 && in.world.y<=roof+.03) || in.world.y<floorCell(in.world.xz).x) { discard; }
-  let k=(1.-abs(in.uv.x))*(1.-in.uv.y*.85);
-  return vec4f(vec3f(.16,.20,.26)*k,0.);
+  let uv=clamp(in.uv,vec2f(-1.,0.),vec2f(1.)); // MSAA may extrapolate at an edge
+  // Feather both ends of the exposure so short glints taper instead of
+  // putting a bright horizontal edge across fine reflected detail.
+  let k=(1.-abs(uv.x))*(1.-uv.y*.85)*smoothstep(0.,.22,uv.y)*(1.-smoothstep(.76,1.,uv.y));
+  return vec4f(dropColour(in.world)*k,0.);
 }`;
 
 // The cold store already publishes its dock landing and street entrance. Put ice at

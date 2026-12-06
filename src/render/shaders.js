@@ -17,10 +17,10 @@ export const MAX_LIGHTS = 40;
 // Vertex ranges of the box and the cylinder in the shared mesh buffer (basicShapes in gpu.js).
 export const BOX_VERTS = 36, CYL_RANGE = [624, 168];
 export const MAX_BLOBS = 32;
-export const GLOBALS_FLOATS = 100 + MAX_LIGHTS * 8 + MAX_BLOBS * 4;
+export const GLOBALS_FLOATS = 104 + MAX_LIGHTS * 8 + MAX_BLOBS * 4;
 export const GLOBALS_SIZE = GLOBALS_FLOATS * 4;
 // Float offsets into the globals block, shared with the scene builder.
-export const GO = { viewProj: 0, lightVP: 16, camPos: 32, camRight: 36, camUp: 40, camFwd: 44, focus: 48, fog: 52, ambient: 56, world: 60, misc: 64, scan: 68, lightDir: 72, lightCol: 76, skyGrade: 80, zenith: 84, night: 88, lamps: 92, weather: 96, lights: 100, blobs: 100 + MAX_LIGHTS * 8 };
+export const GO = { viewProj: 0, lightVP: 16, camPos: 32, camRight: 36, camUp: 40, camFwd: 44, focus: 48, fog: 52, ambient: 56, world: 60, misc: 64, scan: 68, lightDir: 72, lightCol: 76, skyGrade: 80, zenith: 84, night: 88, lamps: 92, weather: 96, dropField: 100, lights: 104, blobs: 104 + MAX_LIGHTS * 8 };
 
 const globals = /* wgsl */`
 struct Light { pos: vec4f, col: vec4f }
@@ -45,6 +45,7 @@ struct Globals {
   night: vec4f,     // stars, lit-window factor, lamp haze factor, street mist (per metre)
   lamps: vec4f,     // switch-on clock (night level; over 10 indoors: all on), steady, share of rooms lit, far view (render/look.js: 0 all round, 1 the city to the north)
   weather: vec4f,   // quality tier, world weather share, rain density slider, spare
+  dropField: vec4f, // centre xz, instance count, near share
   lights: array<Light, ${MAX_LIGHTS}>,
   blobs: array<vec4f, ${MAX_BLOBS}>,
 }

@@ -9,7 +9,7 @@ import { drawCastArea, drawEncounterCast, drawOperatorCast, drawPostCast, drawSk
 import { drawCabinDoor, parkedDoorFrame } from './cabin.js';
 import { cabinPoint, SEAT_BLEND } from '../sim/parked-cabin.js';
 import { WEAR, tailoredBody } from './wardrobe.js';
-import { coldStore, drawRainImpact, stormLight, weatherShare } from './weather.js';
+import { coldStore, drawRainImpact, dropField, stormLight, weatherShare } from './weather.js';
 import { FieldEffects, FX, beamKind, drawSockets } from './field-events.js';
 // Turns read-only simulation state into GPU instance data: camera, lights,
 // rigged characters, props, additive sprites and render-side particles.
@@ -2939,6 +2939,7 @@ export class Scene {
     put4(GO.ambient, N.ambient[0] * air[0], N.ambient[1] * air[1], N.ambient[2] * air[2], nl);
     g[GO.ambient]+=lightning*.46; g[GO.ambient+1]+=lightning*.56; g[GO.ambient+2]+=lightning*.7;
     put4(GO.weather, this.opts.tier, weatherShare(look,N), this.opts.rain, 0);
+    g.set(dropField(c, fx, fz, w.size, this.frame.rainCount), GO.dropField);
     put4(GO.world, w.size, w.n, annex, wetness);
     put4(GO.lightDir, Lx, Ly, Lz, this.r.opts.shadows ? 0.92 : 0);
     put4(GO.lightCol, N.lantern[0], N.lantern[1], N.lantern[2], lightning);
