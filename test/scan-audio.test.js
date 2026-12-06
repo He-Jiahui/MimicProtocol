@@ -22,10 +22,10 @@ async function audioFixture(t, { missing, badCodec } = {}) {
     requests.push(path); await ready;
     return path === missing ? new Response(null, {status:404}) : new Response(files.get(path));
   });
-  const param = () => ({ setValueAtTime() {}, exponentialRampToValueAtTime() {} });
+  const param = () => ({ setTargetAtTime(value) { this.value = value; }, setValueAtTime() {}, exponentialRampToValueAtTime() {} });
   const node = () => ({ connect(to) { this.output = to; }, start() { started.push(this); }, stop() {}, gain:param(), frequency:param(), Q:{} });
   class Context {
-    state = 'running'; currentTime = 1; sampleRate = 64;
+    state = 'running'; currentTime = 1; sampleRate = 48000;
     createGain = node; createDynamicsCompressor = node; createBufferSource = node; createBiquadFilter = node; createOscillator = node;
     createBuffer() { return { getChannelData: () => new Float32Array(128) }; }
     async decodeAudioData(data) {
@@ -49,7 +49,18 @@ test('all cue names play their decoded samples without synth; only rain and stre
   assert.equal(started.length, 2);
   for (const [name, {file}] of Object.entries(AMBIENT_LOOPS)) {
     const source = started.find(s => s.buffer.equals(files.get(file)));
-    assert.ok(source.loop, name); assert.equal(source.output.output, audio.master);
+    assert.ok(source.loop, name);
+    if (name === 'rain') {
+      const low = source.output.output, band = low.output;
+      assert.equal(low.type, 'lowpass'); assert.equal(band.type, 'peaking');
+      assert.equal(band.output, audio.master);
+      assert.equal(low.frequency.value, 24000); assert.equal(band.gain.value, 0);
+      audio.setAmbient(0, 0, 2);
+      assert.ok(low.frequency.value < 1000 && band.gain.value > 0);
+      audio.setAmbient(0, 1, 1);
+      assert.equal(source.output.gain.value, 0.032);
+      assert.equal(low.frequency.value, 24000); assert.equal(band.gain.value, 0);
+    } else assert.equal(source.output.output, audio.master);
   }
   const rain = started.find(s => s.buffer.equals(files.get(AMBIENT_LOOPS.rain.file)));
   const dry = rain.output.gain.value; audio.setAmbient(1); assert.ok(rain.output.gain.value > dry);

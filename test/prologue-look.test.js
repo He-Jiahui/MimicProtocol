@@ -115,11 +115,11 @@ test('the simulation never reads w.look: raid.nl stays 0 and a Husk has 48 HP, t
 
 test('the ambient bed is on through the PR-O1 reader; districts, the hub and the Annex keep the old rule', () => {
   close(ambientLevel(sheet, 0), 0.6 + 0.4 * 0.9, 'on, at look.nl');
-  assert.match(read('../src/main.js'), /this\.audio\.setAmbient\(ambientLevel\(raid\.world, raid\.nl\)\)/, 'one ambient path');
+  assert.match(read('../src/main.js'), /this\.audio\.setAmbient\(ambientLevel\(raid\.world, raid\.nl\), scene\.frame\.shelter, scene\.frame\.indoors\)/, 'one ambient path');
   for (const nl of [0, 0.5, 1]) {
     close(ambientLevel(district, nl), 0.6 + 0.4 * nl, 'a district (its byte-array w.look is not a profile)');
     close(ambientLevel(city, nl), 0.6 + 0.4 * nl, 'the city');
-    assert.equal(ambientLevel(annex, nl), 0, 'the Annex is silent');
+    assert.equal(ambientLevel(annex, nl), 0, 'the Annex keeps level zero');
   }
 });
 

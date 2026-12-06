@@ -672,6 +672,8 @@ test('the render side takes a tower storey: instances for the resident floors, d
   for (let i = 0; i < 6; i++) f = scene.build(raid, { aimX: p.x, aimZ: p.z - 4, aimHeld: false }, 1 / 60, 16 / 9);
   assert.ok(f.counts.some((n) => n > 0));
   assert.ok(Math.abs(scene.py - 35) < 0.5, 'the camera stands on the storey');
+  assert.equal(f.indoors, 2, 'roof bed on the storey');
+  assert.ok(f.shelter > 0.9);
   const S = raid.world.stacks[A.id];
   for (const g of S.geo.values()) for (const d of g.shapes) for (let o = 0; o < d.length; o += INST_FLOATS) {
     assert.ok(Number.isFinite(d[o] + d[o + 1] + d[o + 2] + d[o + 4] + d[o + 5] + d[o + 6] + d[o + 8] + d[o + 11]) && d[o + 4] > 0 && d[o + 5] > 0 && d[o + 6] > 0);
@@ -686,6 +688,10 @@ test('the render side takes a tower storey: instances for the resident floors, d
   assert.ok(shelterAt(cover, q.x, q.z, 0.1) > 0.9 && shelterAt(cover, q.x, q.z, 35.1) > 0.9 && shelterAt(cover, q.x, q.z, 95.1) > 0.9, 'dry on every storey');
   assert.equal(shelterAt(cover, q.x, q.z, 100.1), 0, 'open on the roof');
   assert.ok(shelterAt(cover, b.x, b.z, b.y + 0.1) > 0.9, 'dry on the span');
+  const roof = onStorey(A, A.storeys), top = roof.player;
+  const outside = scene.build(roof, { aimX: top.x, aimZ: top.z - 4, aimHeld: false }, dt, 16 / 9);
+  assert.equal(outside.indoors, 0, 'the top deck is outdoors');
+  assert.equal(outside.shelter, 0);
   // Two floors of a street building still read as before.
   assert.equal(shelterAt(cover, core.insertion.x + 60, core.insertion.z, 30), 0);
 });

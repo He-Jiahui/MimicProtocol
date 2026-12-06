@@ -336,11 +336,11 @@ test('district, hub and Annex audio are unchanged: the director makes no call fo
   const main = read('../src/main.js');
   assert.match(main, /this\.audio\.play\(e\.name,d,cue\?\.pan\);/);
   assert.match(main, /if \(e\.t === 'sfx'\) this\.audio\.play\(e\.name, 0\);/, 'the hub sfx path is untouched');
-  assert.match(main, /this\.audio\.setAmbient\(0\);/, 'the hub stays without a bed');
-  assert.match(main, /this\.audio\.setAmbient\(ambientLevel\(raid\.world, raid\.nl\)\);\n\s+this\.prologueSound\.frame\(raid, this\.cutscene, scene\);/);
+  assert.match(main, /this\.audio\.setAmbient\(0, scene\.frame\.shelter, scene\.frame\.indoors\);/, 'the Hub selects its roof mix at level zero');
+  assert.match(main, /this\.audio\.setAmbient\(ambientLevel\(raid\.world, raid\.nl\), scene\.frame\.shelter, scene\.frame\.indoors\);\n\s+this\.prologueSound\.frame\(raid, this\.cutscene, scene\);/);
   assert.match(main, /this\.prologueSound\.events\(raid, ev, scene\.time\);[^\n]*\n\s+ev\.length = 0;/);
   assert.match(main, /if \(!isPlayState\(this\.state\)\) this\.prologueSound\.frame\(null\);/);
-  assert.equal(ambientLevel(worlds.annex, 0.7), 0, 'the Annex stays silent');
+  assert.equal(ambientLevel(worlds.annex, 0.7), 0, 'the Annex keeps level zero');
   near(ambientLevel(worlds.district, 0.5), 0.8, 1e-9, 'a district bed still rises with nightfall');
 });
 

@@ -3033,8 +3033,12 @@ export class Scene {
     // the lightning. A fixed inspection camera is always settled.
     if (this.eyeWorld !== w) { this.eyeWorld = w; this.eyeCut = true; }
     const tower = !annex && w.towers?.find((tw) => p.x >= tw.foot[0] && p.x < tw.foot[2] && p.z >= tw.foot[1] && p.z < tw.foot[3]);
+    const shelter = dry ? 0 : shelterAt(coverOf(w), p.x, p.z, pY + 1.6);
+    // A tower's concourse and upper floors hear the roof, but its deck is outside.
+    this.frame.indoors = tower && pY < tower.h ? 2 : annex;
+    this.frame.shelter = this.frame.indoors === 2 ? 1 : shelter;
     const context = annex === 2 ? 'hub' : annex === 1 || (tower && w.stacks?.[tower.id]?.layer > 0) ? 'storey'
-      : !dry && shelterAt(coverOf(w), p.x, p.z, pY + 1.6) > 0.5 ? 'cover' : 'street';
+      : shelter > 0.5 ? 'cover' : 'street';
     const eye = this.eye.update(dt, { context, lit, tactical: !c.shoulder, cut: this.eyeCut || !!c.free, steady: this.opts.steady, stormEnv:strike.env });
     this.eyeCut = false;
     this.frame.eye = { context, lit, k: eye.k, dazzle: eye.dazzle };

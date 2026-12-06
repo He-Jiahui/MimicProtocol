@@ -1,4 +1,5 @@
 // Sampled raid and interface cues and their synth fallbacks share one volume and distance curve.
+import { rainMix } from './ambient-level.js';
 import { assetBytes } from '../asset-source.js';
 import { AMBIENT_LOOPS, SAMPLED_CUES } from './sound-assets.js';
 
@@ -35,8 +36,14 @@ export class AudioSys {
       decode(cue.file).then(buffer => this.samples.set(name, buffer), () => this.samples.set(name, null));
     }
     for (const [name, cue] of Object.entries(AMBIENT_LOOPS)) {
-      const gain = ctx.createGain(); gain.gain.value = cue.gain; gain.connect(this.master);
-      if (name === 'rain') this.rainGain = gain;
+      const gain = ctx.createGain(); gain.gain.value = cue.gain;
+      if (name === 'rain') {
+        const low = ctx.createBiquadFilter(), band = ctx.createBiquadFilter();
+        low.type = 'lowpass'; low.frequency.value = ctx.sampleRate / 2; low.Q.value = -3;
+        band.type = 'peaking'; band.frequency.value = 430; band.Q.value = 1.2; band.gain.value = 0;
+        gain.connect(low); low.connect(band); band.connect(this.master);
+        this.rain = { gain, low, band };
+      } else gain.connect(this.master);
       decode(cue.file).then(buffer => {
         const source = ctx.createBufferSource(); source.buffer = buffer; source.loop = true;
         source.connect(gain); source.start();
@@ -44,18 +51,27 @@ export class AudioSys {
     }
   }
   setVolume(v) { this.vol = v; if (this.master) this.master.gain.value = this.hushed ? 0 : v; }
-  setAmbient(wet) { if (this.rainGain) this.rainGain.gain.value = AMBIENT_LOOPS.rain.gain * (0.2 + 0.8 * wet); }
+  setAmbient(level, shelter = 0, indoors = 0) {
+    const rain = this.rain;
+    if (!rain) return;
+    const mix = rainMix(level, shelter, indoors, this.ctx.sampleRate / 2), t = this.ctx.currentTime;
+    // Glide across cover edges without rescheduling unchanged filter targets each tick.
+    if (rain.mix?.gain !== mix.gain) rain.gain.gain.setTargetAtTime(mix.gain, t, BED_GLIDE);
+    if (rain.mix?.cutoff !== mix.cutoff) rain.low.frequency.setTargetAtTime(mix.cutoff, t, BED_GLIDE);
+    if (rain.mix?.canopyDb !== mix.canopyDb) rain.band.gain.setTargetAtTime(mix.canopyDb, t, BED_GLIDE);
+    rain.mix = mix;
+  }
 
   // Follow raid time, so pausing cannot detach thunder from its flash. Only
   // arm a strike that was seen; suppressing it also cancels pending thunder.
-  stormFrame(raid, strike, covered) {
+  stormFrame(raid, strike, shelter) {
     if (strike?.thunderAt == null) { this.pendingThunder = null; return; }
     if (strike.env>0 && raid.time < strike.thunderAt) {
       this.pendingThunder = { raid, at:strike.thunderAt };
     }
     if (this.pendingThunder?.raid === raid && this.pendingThunder.at === strike.thunderAt && raid.time >= strike.thunderAt) {
       this.pendingThunder = null;
-      this.thunder(strike.dist, Number(covered));
+      this.thunder(strike.dist, Number(shelter));
     }
   }
 

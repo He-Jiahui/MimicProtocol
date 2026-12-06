@@ -250,7 +250,7 @@ test('startPrologue builds the raid from the helper on a lazily generated sheet,
 
 // ---------- the ambient read (contract H2, optional until PR-F2) ----------
 test('ambient sound reads the world look first, then the old Annex and nightfall rule', () => {
-  assert.equal(ambientLevel(annex, 0.5), 0, 'the Annex is silent');
+  assert.equal(ambientLevel(annex, 0.5), 0, 'the Annex keeps level zero');
   assert.equal(ambientLevel(district, 0.5), 0.8, 'a district rises with nightfall');
   // PR-F2 (H2) gives the sheet its look profile: the bed is on at look.nl. PR-O1 invents none; the
   // sheet without the profile still reads as a district.
@@ -262,5 +262,5 @@ test('ambient sound reads the world look first, then the old Annex and nightfall
   assert.equal(ambientLevel(looked({ ambient: false }), 1), 0);
   assert.equal(ambientLevel(looked(undefined), 0), 0.6, 'the sheet without a look profile reads as a district');
   assert.equal(ambientLevel(prologue().world, 0), 0.6 + 0.4 * 0.9, 'a raid reads through its own overlay');
-  assert.match(method('tick'), /this\.audio\.setAmbient\(ambientLevel\(raid\.world, raid\.nl\)\);/);
+  assert.match(method('tick'), /this\.audio\.setAmbient\(ambientLevel\(raid\.world, raid\.nl\), scene\.frame\.shelter, scene\.frame\.indoors\);/);
 });

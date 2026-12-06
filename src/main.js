@@ -579,7 +579,7 @@ const game = {
     settleCoveredFeedback(frozen, scene, this.hud);
     r.render(scene.build(raid, sim, frozen ? 0 : dt, aspect));
     this.hud.update(raid, scene, frozen ? 0 : dt, input);
-    this.audio.setAmbient(0);
+    this.audio.setAmbient(0, scene.frame.shelter, scene.frame.indoors);
     if (go && go.t === 'station') { scene.cam.mode = 'top'; input.releaseLock(); this.audio.play('item'); showStation(this, go.id); }
     // The lift opens preparation; any tab can start the selected deployment.
     else if (go) { scene.cam.mode = 'top'; input.releaseLock(); this.audio.play('item'); this.liftTab ||= 'route'; showStation(this, 'elevator'); }
@@ -759,9 +759,8 @@ const game = {
       this.hud.update(raid, scene, frozen ? 0 : dt, input);
       this.cutsceneView.update(this.cutscene.view(), this.hud.root, raid);
       this.meterView.draw();
-      if (!frozen) this.audio.stormFrame(raid,scene.frame.storm,scene.frame.eye.context !== 'street');
-      // A world's own look sets the bed when it has one (contract H2); else the Annex is silent.
-      this.audio.setAmbient(ambientLevel(raid.world, raid.nl));
+      if (!frozen) this.audio.stormFrame(raid, scene.frame.storm, scene.frame.shelter);
+      this.audio.setAmbient(ambientLevel(raid.world, raid.nl), scene.frame.shelter, scene.frame.indoors);
       this.prologueSound.frame(raid, this.cutscene, scene);   // its beds, P-C1's times and silence, the static
       // A mode action may have started a fresh session; the old raid's end is then moot.
       for (const act of this.modeActs.splice(0)) this[act]();
