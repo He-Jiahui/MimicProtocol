@@ -10,7 +10,7 @@ function body(shader, name) {
 
 test('the apply and debug views use one bounded, depth-aware reflection gather', () => {
   const apply = body(fxShader, 'fsApply'), gather = body(fxShader, 'gatherReflection');
-  assert.match(apply, /gatherReflection\(in\.uv, in\.pos\.xy, c\.a \* FAR\)/);
+  assert.match(apply, /gatherReflection\(in\.uv, in\.pos\.xy, c\.a \* FAR, c\.rgb\)/);
   assert.doesNotMatch(apply, /auxB/);
   assert.match(gather, /F\.a\.y <= 0\.0/);
   assert.match(gather, /select\(7, 9, F\.a\.y > 1\.0\)/);
@@ -58,7 +58,7 @@ test('normalized streak weights preserve a flat field and reject dry receivers a
       const t = Math.min(1, error / (0.18 + 0.045 * depth));
       return mirror * kernel * (1 - t * t * (3 - 2 * t));
     };
-    const weights = [weight(0.12, Math.abs(localDepth - depth)), ...footprints.map((ds, i) => {
+    const weights = [weight(0.04, Math.abs(localDepth - depth)), ...footprints.map((ds, i) => {
       const t = 2 * (i + 0.5 + phase) / footprints.length - 1;
       return weight(1 - 0.5 * Math.abs(t), Math.max(...ds.map(d => Math.abs(d - depth))));
     })];
@@ -68,7 +68,7 @@ test('normalized streak weights preserve a flat field and reject dry receivers a
   for (const fetchBudget of [7, 9]) {
     const ds = Array.from({ length: (fetchBudget - 1) / 2 }, () => [8, 8.05, 8.01, 7.96]);
     ds[0] = [6, 10, 6, 10]; // The mean is the receiver depth; none of the donors match.
-    for (const phase of [-0.06, 0, 0.06]) {
+    for (const phase of [-0.02, 0, 0.02]) {
       const ws = normalized(0.18, 8, 8, ds, phase);
       assert.equal(ws[1], 0);
       assert.ok(Math.abs(ws.reduce((a, b) => a + b, 0) - 1) < 1e-12);
@@ -76,4 +76,19 @@ test('normalized streak weights preserve a flat field and reject dry receivers a
       assert.ok(normalized(0.18, 18, 8, ds, phase).every(w => w === 0));
     }
   }
+});
+
+test('cross-streak AA requires a live streak and three compatible glossy receivers', () => {
+  const gather = body(fxShader, 'gatherReflection');
+  assert.match(gather, /!floorFacing \|\| !continuous[\s\S]*return local[\s\S]*crossStreak\(/);
+  const cross = body(fxShader, 'crossStreak');
+  assert.match(cross, /smoothstep\(0\.0, 0\.002, length\(resolved\)\)/);
+  assert.match(cross, /vec2i\(1, 0\)/);
+  assert.match(cross, /min\(glossyMirror\(left\), glossyMirror\(right\)\)/);
+  assert.match(cross, /sum\.rgb \/ sum\.a/);
+  const gloss = body(fxShader, 'glossyMirror');
+  assert.match(gloss, /octDec\(s\.rg\)\.y/);
+  assert.match(gloss, /smoothstep\(0\.035, 0\.10, s\.a \* s\.a\)/);
+  assert.match(gloss, /1\.0 - smoothstep\(0\.06, 0\.18, s\.b\)/);
+  assert.match(body(fxShader, 'reflectionTap'), /capReflection\(/);
 });
