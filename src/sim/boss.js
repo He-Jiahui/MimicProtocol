@@ -462,7 +462,8 @@ export function updateBoss(raid, dt, B = raid.boss) {
     } else {
       // A brood sac in the cone toward the operator draws the heavy slam in place of the long
       // rain: the operator can bait the stagger by where they stand. The opener is unchanged.
-      const bait = d <= 12 && sacsUnder(B, inSlam(e, Math.atan2(dz, dx))).length > 0;
+      // Aim from where she stands now, after this tick's step, exactly as slam() will.
+      const bait = d <= 12 && sacsUnder(B, inSlam(e, Math.atan2(p.z - e.z, p.x - e.x))).length > 0;
       if ((n % 3 === 1 && !bait) || d > 12) { sporeRain(raid, B, 6, false); B.busy = 0.8; }
       else if (n % 3 === 0 && d < 7) swipe(raid, B);
       else slam(raid, B);
