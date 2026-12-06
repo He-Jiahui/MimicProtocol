@@ -9,7 +9,7 @@ import { drawCastArea, drawEncounterCast, drawOperatorCast, drawPostCast, drawSk
 import { drawCabinDoor, parkedDoorFrame } from './cabin.js';
 import { cabinPoint, SEAT_BLEND } from '../sim/parked-cabin.js';
 import { WEAR, tailoredBody } from './wardrobe.js';
-import { coldStore, drawRainImpact, dropField, stormLight, visibleStars, weatherShare } from './weather.js';
+import { coldStore, drawRainImpact, dropField, storm as weatherStorm, stormAnchor, visibleStars, weatherShare } from './weather.js';
 import { FieldEffects, FX, beamKind, drawSockets } from './field-events.js';
 // Turns read-only simulation state into GPU instance data: camera, lights,
 // rigged characters, props, additive sprites and render-side particles.
@@ -2489,6 +2489,7 @@ export class Scene {
     if (this.animRaid === raid) return;
     this.followCar = null;
     this.animRaid = raid;
+    this.stormAt = null;
     this.clearDistrictEffects();
     this.fx.raid = raid;
     this.world = raid.world;
@@ -2501,7 +2502,7 @@ export class Scene {
     this.r.render(this.build(raid, input, dt, aspect));
   }
 
-  build(raid, input, dt, aspect) {
+  build(raid, input, dt, aspect, stormTime = raid.time) {
     this.people?.counts.fill(0);
     this.coverage.length = 0; this.counts.fill(0); this.ns = 0; this.nx = 0;
     this.time += dt;
@@ -2912,7 +2913,12 @@ export class Scene {
     this.frame.rainCount = dry ? 0 : Math.floor(N.rain*this.opts.rain*look.rain*(c.free?.rain ?? 1));   // PR-F5: a camera key can switch it off (7.12)
     this.frame.mist = w.prologueData ? mistFrame(raid, this.frame.mist || undefined) : null;   // PR-F3: the gates' banks (render/mist-banks.js)
     if (this.frame.mist && this.r?.fx) this.r.fx[12] = c.free && c.free.mist < 0.5 ? 0 : 1;   // PR-F5: a camera over open ground sees no banks
-    const lightning=stormLight(t,this.opts.rain*look.rain,this.opts.steady,dry);
+    const share = weatherShare(look,N);
+    const strike = this.frame.storm = weatherStorm(stormTime,raid.seed,look,share,this.opts.steady,raid.cutscene);
+    if (strike.thunderAt !== null && this.stormAt !== strike.thunderAt) {
+      this.stormAt = strike.thunderAt;
+      this.bolt = stormAnchor(c,w.size,strike);
+    }
 
     // -- globals --
     const g = this.r.globals, annex = look.indoor;   // 1: the Annex; 2: the Command Hub, roofed
@@ -2937,13 +2943,13 @@ export class Scene {
     const air = AIR[w.pocket && w.preset] || AIR.city;
     put4(GO.fog, N.fog[0] * air[0], N.fog[1] * air[1], N.fog[2] * air[2], annex ? 0.002 : N.fogDensity);
     put4(GO.ambient, N.ambient[0] * air[0], N.ambient[1] * air[1], N.ambient[2] * air[2], nl);
-    g[GO.ambient]+=lightning*.46; g[GO.ambient+1]+=lightning*.56; g[GO.ambient+2]+=lightning*.7;
-    const share = weatherShare(look,N);
-    put4(GO.weather, this.opts.tier, share, this.opts.rain, 0);
+    if (strike.env>0) put4(GO.flash,this.bolt.x-c.ex,1650-c.ey,this.bolt.z-c.ez,strike.env);
+    else put4(GO.flash,0,0,0,0);
+    put4(GO.weather, this.opts.tier, share, this.opts.rain, strike.seed);
     g.set(dropField(c, fx, fz, w.size, this.frame.rainCount), GO.dropField);
     put4(GO.world, w.size, w.n, annex, wetness);
     put4(GO.lightDir, Lx, Ly, Lz, this.r.opts.shadows ? 0.92 : 0);
-    put4(GO.lightCol, N.lantern[0], N.lantern[1], N.lantern[2], lightning);
+    put4(GO.lightCol, N.lantern[0], N.lantern[1], N.lantern[2], 0);
     put4(GO.skyGrade, N.grade[0], N.grade[1], N.grade[2], PANORAMA_TURN);
     put4(GO.zenith, N.zenith[0], N.zenith[1], N.zenith[2], N.glow);
     put4(GO.night, visibleStars(N.stars, share), N.windows, N.haze, annex ? 0 : N.mist * look.mist);
@@ -3029,7 +3035,7 @@ export class Scene {
     const tower = !annex && w.towers?.find((tw) => p.x >= tw.foot[0] && p.x < tw.foot[2] && p.z >= tw.foot[1] && p.z < tw.foot[3]);
     const context = annex === 2 ? 'hub' : annex === 1 || (tower && w.stacks?.[tower.id]?.layer > 0) ? 'storey'
       : !dry && shelterAt(coverOf(w), p.x, p.z, pY + 1.6) > 0.5 ? 'cover' : 'street';
-    const eye = this.eye.update(dt, { context, lit, tactical: !c.shoulder, cut: this.eyeCut || !!c.free, steady: this.opts.steady, lightning });
+    const eye = this.eye.update(dt, { context, lit, tactical: !c.shoulder, cut: this.eyeCut || !!c.free, steady: this.opts.steady, stormEnv:strike.env });
     this.eyeCut = false;
     this.frame.eye = { context, lit, k: eye.k, dazzle: eye.dazzle };
     post[0] = N.bloom * (this.opts.bloom ?? 1) * eye.bloom(); post[1] = 1.15; post[2] = low; post[3] = t;

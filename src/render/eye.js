@@ -24,7 +24,7 @@ export const EYE = {
   threshold: 1.1,                     // the bloom threshold at an eye of 1 (scene-linear)
   thresholdMin: 0.95, thresholdMax: 1.3,
   dazzleCap: 0.1,                     // the most a flash adds to exposure (10 %)
-  lightningDazzle: 0.55,
+  stormDazzle: 0.025,
 };
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -41,10 +41,10 @@ export class Eye {
     if (ctx.tactical) k = 1 + (k - 1) * EYE.tactical.damp;
     return clamp(k, EYE.min, EYE.max);
   }
-  // Weather lightning (0 to about 0.2) is the only dazzle input.
+  // The normalized storm envelope is the only dazzle input.
   update(dt, ctx) {
     const want = this.target(ctx);
-    this.dazzle = ctx.steady ? 0 : clamp((ctx.lightning || 0) * EYE.lightningDazzle, 0, EYE.dazzleCap);
+    this.dazzle = ctx.steady ? 0 : clamp((ctx.stormEnv || 0) * EYE.stormDazzle, 0, EYE.dazzleCap);
     if (ctx.cut || !this.started) { this.k = want; this.started = true; return this; }
     // The eye closes on a flash as it would on a brighter scene, then reopens slowly.
     const goal = want / (1 + this.dazzle * 2.5);

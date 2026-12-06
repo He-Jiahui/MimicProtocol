@@ -118,11 +118,40 @@ export function drawRainImpact(scene,x,y,z,age,yaw,scale,tint,near,ring) {
   }
 }
 
-// Presentation tuning: one distant sheet of light about once a minute. No flash at boot.
-export function stormLight(time, rain, steady, indoors) {
-  if (indoors || steady || rain < .6) return 0;
-  const cycle=Math.floor(time/65), age=time-cycle*65-43-10*Math.sin(cycle*2.4);
-  return age>=0 && age<.7 ? .18*Math.min(1,age/.08)*Math.exp(-age*6) : 0;
+const QUIET = Object.freeze({env:0, bearing:0, dist:0, seed:0, thunderAt:null});
+const OUTER_RING = 3600;
+export const thunderDelay = dist => .4 + 2.6 * Math.min(1, Math.max(0, dist/OUTER_RING-1));
+
+// A renewal process with a 45 s refractory period and a 25 s exponential tail.
+// Thinning candidates (rather than rescaling time) keeps the same minimum gap
+// even as the nightfall track changes share. No simulation RNG is consumed.
+export function storm(time, seed, look, share, steady, cutscene) {
+  if (!Number.isFinite(time) || time < 20 || steady || cutscene || look.dry || !(look.rain >= .6 && share > 0)) return QUIET;
+  const wait = i => -25 * Math.log1p(-lampHash(seed,i*2));
+  let i=0, start=20+wait(0);
+  while (start<=time) {
+    const age=time-start;
+    if (age<=3.25) {
+      const id=lampHash(seed,i*2+1)*16777216;
+      if (lampHash(id,1)>=share) break;
+      const dist=OUTER_RING*(1.001+.999*lampHash(id,2));
+      const spacing=.37+.09*lampHash(id,3), count=2+(id%2);
+      const pulse=Math.floor(age/spacing), u=age-pulse*spacing;
+      const env=pulse<count ? Math.max(0,Math.min(u/.05,1-(u-.05)/.15))*(1-.22*pulse) : 0;
+      return {env, bearing:(lampHash(id,4)*2-1)*50*Math.PI/180, dist, seed:id, thunderAt:start+thunderDelay(dist)};
+    }
+    start+=45+wait(++i);
+  }
+  return QUIET;
+}
+
+// Intersect the onset heading with the distant ring once. Turning between
+// pulses must not drag the bolt across the sky or move its highlight.
+export function stormAnchor(c, size, event) {
+  const a=Math.atan2(c.fwd[2],c.fwd[0])+event.bearing, x=Math.cos(a), z=Math.sin(a);
+  const ox=c.ex-size/2, oz=c.ez-size/2, b=ox*x+oz*z;
+  const t=-b+Math.sqrt(Math.max(0,b*b-ox*ox-oz*oz+event.dist**2));
+  return {x:c.ex+x*t, z:c.ez+z*t};
 }
 
 const TILE = 70, DROP_BASE = [.16,.20,.26], SCATTER = .16;

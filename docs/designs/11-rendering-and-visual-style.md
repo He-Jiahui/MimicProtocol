@@ -70,7 +70,7 @@ Gameplay-critical emissives have a bloom cap. Hit flashes and muzzle flashes hav
 ## 7. Weather and the Pulse
 
 - Rain: particle sheets, ground splashes, wind variation and lens droplets, scaled by a quality tier.
-- Distant lightning is rare and subtle.
+- Distant lightning begins after the first 20 seconds. Strikes are at least 45 seconds apart (about 70 seconds on average in full rain), rarer at dusk and independent of the rain density setting. Two or three pulses light the cloud and glint on wet surfaces. From medium quality up, a bolt appears behind the skyline. The eye stays within its 10% dazzle cap. Thunder follows after 0.4–3 seconds and sounds softer under cover. Dry worlds, light rain, cutscenes and steady mode suppress the event.
 - Lantern Pulse: sky flare, low-frequency rumble, a brief grade shift to red-violet, and a short bloom boost. It must be recognizable but must not blind the player.
 
 ## 8. Quality tiers (Proposal)

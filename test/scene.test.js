@@ -218,11 +218,13 @@ test('cast ribbons classify rails, arcs, tethers and existing travel lines from 
 test('rain has a draw count independent of sprites and respects dry rooms, quality and steady light',async()=>{
   const {GO}=await import('../src/render/shaders.js');
   const raid=new Raid({world:city,seed:8,mode:'sandbox'}),s=new Scene(stub());
-  raid.nl=1;s.time=43.08;s.opts.rain=1.4;const f=frame(s,raid,0);
-  assert.ok(Math.abs(f.rainCount-1960)<=1);assert.ok(f.spriteCount<f.rainCount);assert.ok(s.r.globals[GO.lightCol+3]>0);
-  for(const [rain,steady,light] of [[.6,false,true],[.3,false,false],[1.4,true,false]]) {
-    Object.assign(s.opts,{rain,steady,tier:1});frame(s,raid,0);assert.equal(s.r.globals[GO.lightCol+3]>0,light);
-    assert.deepEqual([...s.r.globals.slice(GO.weather,GO.weather+4)], [1,1,Math.fround(rain),0]);
+  const {storm}=await import('../src/render/weather.js');
+  for (;raid.time<180 && !storm(raid.time,raid.seed,{rain:1},1,false,false).env;raid.time+=.02) {}
+  raid.nl=1;s.opts.rain=1.4;const f=frame(s,raid,0);
+  assert.ok(Math.abs(f.rainCount-1960)<=1);assert.ok(f.spriteCount<f.rainCount);assert.ok(s.r.globals[GO.flash+3]>0);
+  for(const [rain,steady,light] of [[.6,false,true],[0,false,true],[1.4,true,false]]) {
+    Object.assign(s.opts,{rain,steady,tier:1});frame(s,raid,0);assert.equal(s.r.globals[GO.flash+3]>0,light);
+    assert.deepEqual([...s.r.globals.slice(GO.weather,GO.weather+3)], [1,1,Math.fround(rain)]);
   }
   for(const indoors of ['annex','hub']) {
     raid.world[indoors]=true;assert.equal(frame(s,raid,0).rainCount,0);assert.equal(s.r.globals[GO.world+3],0);assert.equal(s.r.globals[GO.weather+1],0);raid.world[indoors]=false;

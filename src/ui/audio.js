@@ -46,6 +46,26 @@ export class AudioSys {
   setVolume(v) { this.vol = v; if (this.master) this.master.gain.value = this.hushed ? 0 : v; }
   setAmbient(wet) { if (this.rainGain) this.rainGain.gain.value = AMBIENT_LOOPS.rain.gain * (0.2 + 0.8 * wet); }
 
+  // Follow raid time, so pausing cannot detach thunder from its flash. Only
+  // arm a strike that was seen; suppressing it also cancels pending thunder.
+  stormFrame(raid, strike, covered) {
+    if (strike?.thunderAt == null) { this.pendingThunder = null; return; }
+    if (strike.env>0 && raid.time < strike.thunderAt) {
+      this.pendingThunder = { raid, at:strike.thunderAt };
+    }
+    if (this.pendingThunder?.raid === raid && this.pendingThunder.at === strike.thunderAt && raid.time >= strike.thunderAt) {
+      this.pendingThunder = null;
+      this.thunder(strike.dist, Number(covered));
+    }
+  }
+
+  thunder(dist, shelter) {
+    if (this.ctx?.state !== 'running') return;
+    const gain=.12*(3600/dist)*(1-.65*shelter);
+    this.noise(2.8,gain,340-200*shelter,'lowpass');
+    this.tone(58,2.2,'sine',gain*.45,26);
+  }
+
   tone(freq, dur, type = 'sine', gain = 0.2, to = null, delay = 0, output = this.master) {
     const c = this.ctx, t = c.currentTime + delay, o = c.createOscillator(), g = c.createGain();
     o.type = type; o.frequency.setValueAtTime(freq, t);

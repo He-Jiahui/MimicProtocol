@@ -12,6 +12,7 @@
 //          opts: { rain, steady, ... } (scene options), preset: 'low' | 'medium' | 'high' | 'ultra',
 //          walk: { step: [dx, dz], frames, settle } (one PNG per step, the operator moved each time),
 //          eval: 'JS run in the page just before the capture; its value is printed', evalWait: ms,
+//          stormBearing: degrees from heading; hold a nearby seeded first peak without advancing play,
 //          perf: frames (after the capture, stop the page's own frame loop and time that many
 //          frames back to back, each waited out on the GPU queue; prints p50/p90/p99 in ms) }
 // holdOpen: true holds nl 1 immediately below curfew. Use nl 0.995 for long walks/perf.
@@ -120,6 +121,21 @@ try {
     await sleep(job.settle ?? 1500);
     const extra = job.eval ? await run(job.eval) : undefined;
     if (job.evalWait) await sleep(job.evalWait);
+    if (job.stormBearing != null) await run(`(async () => {
+      const g=__game, s=g.scene, raid=g.raid, r=g.renderer;
+      g.frame=()=>{};
+      const {storm,thunderDelay,weatherShare}=await import('/src/render/weather.js');
+      const w=weatherShare(s.look,s.night);
+      for(let t=${Number(job.stormAfter ?? 20)};t<1800;t++) {
+        const e=storm(t,raid.seed,s.look,w,false,false);
+        if(e.thunderAt===null || Math.abs(e.bearing*180/Math.PI - ${Number(job.stormBearing)})>3) continue;
+        const peak=e.thunderAt-thunderDelay(e.dist)+.05;
+        r.render(s.build(raid,g.input.build(s,raid,0),0,r.canvas.clientWidth/r.canvas.clientHeight,peak));
+        if (!s.opts.steady && s.frame.storm.env<.999) throw Error('Missed storm peak');
+        return;
+      }
+      throw Error('No eligible strike');
+    })()`);
     if (job.walk) {
       const { step, frames, settle } = job.walk;
       for (let f = 0; f < frames; f++) {

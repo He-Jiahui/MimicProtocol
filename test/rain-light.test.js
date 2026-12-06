@@ -16,7 +16,8 @@ test('U2-1: shoulder drops follow flattened heading; tactical stays on the opera
     assert.ok(field().slice(0,2).every(v => v >= -70 && v <= 470));
   }
   assert.equal(GO.dropField, GO.weather+4);
-  assert.equal(GO.lights, GO.dropField+4);
+  assert.equal(GO.flash, GO.dropField+4);
+  assert.equal(GO.lights, GO.flash+4);
   assert.equal(GO.blobs, GO.lights+8*MAX_LIGHTS);
   assert.equal(GLOBALS_FLOATS, GO.canalAxes + 16 * 4);
   assert.equal(GO.canalAxes, GO.blobs+4*MAX_BLOBS);

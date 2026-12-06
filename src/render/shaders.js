@@ -17,11 +17,11 @@ export const MAX_LIGHTS = 40;
 // Vertex ranges of the box and the cylinder in the shared mesh buffer (basicShapes in gpu.js).
 export const BOX_VERTS = 36, CYL_RANGE = [624, 168];
 export const MAX_BLOBS = 32;
-const canalOffset = 104 + MAX_LIGHTS * 8 + MAX_BLOBS * 4;
+const canalOffset = 108 + MAX_LIGHTS * 8 + MAX_BLOBS * 4;
 export const GLOBALS_FLOATS = canalOffset + 4 * MAX_CANAL_AXES;
 export const GLOBALS_SIZE = GLOBALS_FLOATS * 4;
 // Float offsets into the globals block, shared with the scene builder.
-export const GO = { viewProj: 0, lightVP: 16, camPos: 32, camRight: 36, camUp: 40, camFwd: 44, focus: 48, fog: 52, ambient: 56, world: 60, misc: 64, scan: 68, lightDir: 72, lightCol: 76, skyGrade: 80, zenith: 84, night: 88, lamps: 92, weather: 96, dropField: 100, lights: 104, blobs: 104 + MAX_LIGHTS * 8, canalAxes: canalOffset };
+export const GO = { viewProj: 0, lightVP: 16, camPos: 32, camRight: 36, camUp: 40, camFwd: 44, focus: 48, fog: 52, ambient: 56, world: 60, misc: 64, scan: 68, lightDir: 72, lightCol: 76, skyGrade: 80, zenith: 84, night: 88, lamps: 92, weather: 96, dropField: 100, flash: 104, lights: 108, blobs: 108 + MAX_LIGHTS * 8, canalAxes: canalOffset };
 
 const globals = /* wgsl */`
 struct Light { pos: vec4f, col: vec4f }
@@ -45,8 +45,9 @@ struct Globals {
   zenith: vec4f,    // sky overhead without the panorama rgb, dusk glow strength
   night: vec4f,     // stars, lit-window factor, lamp haze factor, street mist (per metre)
   lamps: vec4f,     // switch-on clock (night level; over 10 indoors: all on), steady, share of rooms lit, far view (render/look.js: 0 all round, 1 the city to the north)
-  weather: vec4f,   // quality tier, world weather share, rain density slider, spare
+  weather: vec4f,   // quality tier, world weather share, rain density slider, strike shape seed
   dropField: vec4f, // centre xz, instance count, near share
+  flash: vec4f,     // vector from eye to cloud anchor (metres), normalized envelope
   lights: array<Light, ${MAX_LIGHTS}>,
   blobs: array<vec4f, ${MAX_BLOBS}>,
   canalAxes: array<vec4f, ${MAX_CANAL_AXES}>, // centre xz, unit flow xz; zero terminates
@@ -410,13 +411,13 @@ var<private> keyLift: vec3f = vec3f(0.0);
 // The canyon's share of the mirrored sky that lightingK() last used, for mirrorK() (1 elsewhere).
 var<private> canyonSky: f32 = 1.0;
 fn lighting(wpos: vec3f, n: vec3f, albedo: vec3f, rough: f32, f0: vec3f, envK: f32) -> vec3f {
-  return lightingK(wpos, n, albedo, rough, f0, envK, 0.0);
+  return lightingK(wpos, n, albedo, rough, f0, envK, 0.0, 0.0);
 }
 // As lighting(), with a second, broad specular lobe of weight haze. Rain-beaten water is
 // not a flat film: drops, rings and the aggregate under it tilt it every way, so wet
 // paving keeps a sharp lobe and spreads part of each lamp into a wide, soft pool. The
 // two lobes share the energy (a convex mix), so nothing is added that the light lacks.
-fn lightingK(wpos: vec3f, n: vec3f, albedo: vec3f, rough: f32, f0: vec3f, envK: f32, haze: f32) -> vec3f {
+fn lightingK(wpos: vec3f, n: vec3f, albedo: vec3f, rough: f32, f0: vec3f, envK: f32, haze: f32, wet: f32) -> vec3f {
   let V = normalize(G.camPos.xyz - wpos);
   let nv = max(dot(n, V), 0.0);
   // Ambient Fresnel: rough surfaces never reach a full mirror at grazing angles. What
@@ -443,6 +444,10 @@ fn lightingK(wpos: vec3f, n: vec3f, albedo: vec3f, rough: f32, f0: vec3f, envK: 
     var sp = ggx(n, V, L0, a, f0);
     if (haze > 0.0) { sp = mix(sp, ggx(n, V, L0, aH, f0), haze * 0.5); }
     col += G.lightCol.rgb * sh * keyVis * (kd * nl0 + sp);
+  }
+  if (G.flash.w > 0.0 && wet > 0.0) {
+    let L = normalize(G.flash.xyz);
+    col += vec3f(.70,.82,1.) * (wet * G.flash.w * .14) * ggx(n,V,L,max(.14,a),f0);
   }
   var lampNormal=n;
   var lampSide=vec3f(0);
@@ -1625,10 +1630,11 @@ fn glyphs(uv: vec2f, seed: f32) -> f32 {
   // wet where water runs off a sill, streaks down the face or splashes up from the
   // pavement. Sheltered and enclosed surfaces stay dry and see less of the sky.
   var envK = 1.0;
+  var wet = 0.0;
   if (G.world.w > 0.0) {
     let cover = shelter(in.wpos.xz + n.xz * 0.35, in.wpos.y);
     let open = (1.0 - cover) * G.world.w;
-    var wet = open * smoothstep(0.2, 0.75, n.y);
+    wet = open * smoothstep(0.2, 0.75, n.y);
     if (isStatic && abs(n.y) < 0.5) {
       let along = select(in.wpos.z, in.wpos.x, abs(n.x) <= 0.5);
       let streak = smoothstep(0.58, 0.82, vnoise(vec2f(along * 3.1, in.wpos.y * 0.09 + in.params.x * 3.0)));
@@ -1647,7 +1653,7 @@ fn glyphs(uv: vec2f, seed: f32) -> f32 {
     envK = 1.0 - 0.6 * cover;
   }
   let F0 = mix(vec3f(f0), min(albedo * 2.2 + 0.05, vec3f(1.0)), metal);
-  var col = lighting(in.wpos, n, albedo * (1.0 - metal), rough, F0, envK) * select(charAo, ao, isStatic) + emissive;
+  var col = lightingK(in.wpos, n, albedo * (1.0 - metal), rough, F0, envK, 0., wet) * select(charAo, ao, isStatic) + emissive;
   if (G.scan.w > 0.0) {
     let sd = abs(distance(in.wpos.xz, G.scan.xy) - G.scan.z);
     col += vec3f(1.0, 0.2, 0.75) * exp(-sd * sd * 3.4) * G.scan.w * (.17+.19*smoothstep(.2,.9,cos(in.wpos.y*14.)));
@@ -2045,7 +2051,7 @@ fn trailOrGrass(p: vec2f, id: u32, nA: f32, nB: f32) -> u32 {
   // Keep the open sky and its SSR replacement at the same reduced
   // weight over dark water. Direct quay lights retain their own lobe.
   let env = (1.0 - 0.6 * shel) * select(1.0, .20, planted) * mix(1.,canalMirror,water);
-  var col = lightingK(in.wpos, n, albedo, rough, vec3f(mix(0.04, 0.02, still)), env, haze) * sh;
+  var col = lightingK(in.wpos, n, albedo, rough, vec3f(mix(0.04, 0.02, still)), env, haze, wet) * sh;
   // Rain sheen: a rippled water film reflects the whole hazy, city-lit sky dome (the
   // hemisphere-average Fresnel of water is about 0.066). Under cover there is no film
   // and less sky; at grazing angles the sky reflection above already covers it.
@@ -2070,6 +2076,32 @@ fn trailOrGrass(p: vec2f, id: u32, nA: f32, nB: f32) -> u32 {
 
 // ---- Sky: gradient, cloud, stars and the Lantern (the alien vessel) ----
 export const skyShader = common + /* wgsl */`
+// Intersect the ray with the vertical plane through the strike. Bisect the
+// channel four times, displacing each midpoint; only the segment at this
+// height is needed. Both endpoints and all bends stay put between pulses.
+fn stormSky(dir:vec3f, cloud:f32) -> vec3f {
+  let axis=normalize(G.flash.xz);
+  let facing=dot(dir.xz,axis);
+  if (facing <= 0.) { return vec3f(0.); }
+  let tint=vec3f(.66,.78,1.)*G.flash.w;
+  let sky=tint*(.035+.08*cloud)*pow(max(0.,dot(normalize(G.flash.xyz),dir)),18.);
+  if (G.weather.x < 1.) { return sky; }
+  let t=length(G.flash.xz)/facing;
+  let p=vec2f(t*dot(dir.xz,vec2f(-axis.y,axis.x)),G.camPos.y+t*dir.y);
+  if (abs(p.x)>340. || p.y<0. || p.y>1650.) { return sky; }
+  var lo=vec2f(0.,0.); var hi=vec2f(0.,1650.); var cell=1u;
+  for (var j=0;j<4;j++) {
+    let h=lampHash(i32(G.weather.w),i32(cell));
+    let mid=(lo+hi)*.5+vec2f((h-.5)*.32*(hi.y-lo.y),0.);
+    cell*=2u;
+    if (p.y<mid.y) { hi=mid; } else { lo=mid; cell++; }
+  }
+  let line=hi-lo;
+  let d=length(p-lo-line*clamp(dot(p-lo,line)/dot(line,line),0.,1.));
+  let px=max(1.,t*G.camFwd.w);
+  let core=1.-smoothstep(1.8,1.8+px,d);
+  return sky+tint*(2.4*core+.26*exp(-d/13.))*(1.-smoothstep(1480.,1650.,p.y));
+}
 struct VOut { @builtin(position) pos: vec4f, @location(0) ndc: vec2f }
 @vertex fn vs(@builtin(vertex_index) vi: u32) -> VOut {
   var q = array<vec2f, 3>(vec2f(-1, -1), vec2f(3, -1), vec2f(-1, 3));
@@ -2115,8 +2147,8 @@ struct VOut { @builtin(position) pos: vec4f, @location(0) ndc: vec2f }
   col += (vec3f(0.75, 1.0, 0.95) * pow(c, 1800.0) * 26.0 + vec3f(0.2, 0.8, 0.75) * pow(c, 60.0) * 0.18
     + vec3f(0.15, 0.4, 0.6) * pow(c, 6.0) * 0.05) * G.misc.z;
   // The city past the map (skyline() in the atmosphere block).
+  if (G.flash.w>0.) { col += stormSky(dir,cloud); }
   col = skyline(dir, col, true);
-  col += vec3f(.63,.78,1.)*G.lightCol.w*(.25+.75*cloud);
   return vec4f(col, 1.0);
 }
 `;

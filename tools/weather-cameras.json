@@ -536,6 +536,47 @@
   },
   {
     "name": "storm-forced-nl1",
-    "skip": "Reserved for the ENV6 forced strike hook (skyHW and F-street)."
+    "seed": 3,
+    "tp": [
+      200,
+      300
+    ],
+    "nl": 1,
+    "view": {
+      "free": {
+        "ex": 200,
+        "ey": 120,
+        "ez": 300,
+        "tx": 100,
+        "ty": 116.5,
+        "tz": 300,
+        "fov": 1.1,
+        "ext": 60
+      }
+    },
+    "expectState": "raid",
+    "preset": "high",
+    "holdOpen": true,
+    "stormBearing": -5
+  },
+  {
+    "name": "storm-forced-F-street-nl1",
+    "seed": 3,
+    "tp": [
+      200,
+      72
+    ],
+    "nl": 1,
+    "view": {
+      "shoulder": {
+        "yaw": -1.5707963267948966,
+        "pitch": -0.1
+      }
+    },
+    "expectState": "raid",
+    "preset": "high",
+    "holdOpen": true,
+    "stormBearing": 35,
+    "stormAfter": 600
   }
 ]

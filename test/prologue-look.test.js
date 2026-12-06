@@ -63,9 +63,9 @@ test('a prologue frame is deep night in light rain over wet ground, with twice t
   assert.equal(g[GO.lamps + 3], SKYLINE_NORTH, 'the city stands to the north only');
   assert.equal(g[GO.lamps], g[GO.ambient + 3], 'lamps follow the switch-on clock, not the Annex all-on');
   // Light rain makes no storm, and no patrol drone or aircraft crosses the hill.
-  for (const t of [43.05, 108.1, 173.2]) { s.time = t; frame(s, raid); assert.equal(g[GO.lightCol + 3], 0, `no lightning at ${t}`); assert.equal(s.extra.length, 0, 'no drone searchlights'); }
+  for (const t of [43.05, 108.1, 173.2]) { raid.time = t; frame(s, raid); assert.equal(g[GO.flash + 3], 0, `no lightning at ${t}`); assert.equal(s.extra.length, 0, 'no drone searchlights'); }
   // At the top quality the rain is denser but still no storm.
-  s.opts.rain = 1.4; s.time = 43.08; frame(s, raid); assert.equal(g[GO.lightCol + 3], 0);
+  s.opts.rain = 1.4; raid.time = 43.08; frame(s, raid); assert.equal(g[GO.flash + 3], 0);
 });
 
 test('without the profile the same sheet would draw district dusk: the look is what changes the frame', () => {

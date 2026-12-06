@@ -52,12 +52,12 @@ test('a scan cannot dazzle the lens; weather retains its bounded response and st
   e.update(1 / 60, { ...street, pulse: 0 });
   assert.equal(e.dazzle, 0); assert.equal(e.exposure(1.25), base); assert.equal(e.threshold(), thr);
   assert.equal(e.bloom(), 1);
-  e.update(1 / 60, { ...street, lightning: 0.18 });
+  e.update(1 / 60, { ...street, stormEnv: 1 });
   assert.ok(e.dazzle > 0 && e.dazzle <= EYE.dazzleCap);
   assert.ok(e.exposure(1.25) / base <= 1 + EYE.dazzleCap + 1e-9);
   assert.ok(e.threshold() <= thr);
   // The eye closes on the flash, then reopens.
-  run(e, 0.3, { ...street, lightning: 0.18 });
+  run(e, 0.3, { ...street, stormEnv: 1 });
   const after = e.k;
   run(e, 0.1, street);
   assert.ok(e.dazzle === 0 && e.k < e.target(street));
@@ -65,7 +65,7 @@ test('a scan cannot dazzle the lens; weather retains its bounded response and st
   assert.ok(Math.abs(e.k - e.target(street)) < 0.01 && e.k > after);
   // Steady (reduce flashing): no dazzle and no change to the exposure from any flash.
   const s = run(new Eye(), 3, { ...street, steady: true }), k = s.k;
-  for (let i = 0; i < 30; i++) s.update(1 / 60, { ...street, steady: true, pulse: i / 60, lightning: 0.18 });
+  for (let i = 0; i < 30; i++) s.update(1 / 60, { ...street, steady: true, pulse: i / 60, stormEnv: 1 });
   assert.equal(s.dazzle, 0);
   assert.ok(Math.abs(s.k - k) < 1e-9);
   assert.equal(s.bloom(), 1);
@@ -76,4 +76,13 @@ test('the bloom threshold follows the eye and keeps the old value at an eye of 1
   e.k = 1; assert.equal(e.threshold(), EYE.threshold);
   e.k = 1.2; assert.ok(e.threshold() < EYE.threshold && e.threshold() >= EYE.thresholdMin);
   e.k = 0.85; assert.ok(e.threshold() > EYE.threshold && e.threshold() <= EYE.thresholdMax);
+});
+
+test('U6-2: the entire normalized storm envelope stays within the exposure cap',()=>{
+  const eye=new Eye();eye.update(0,{...street,cut:true}); const base=eye.exposure(1);
+  for(let i=0;i<=1000;i++) {
+    eye.update(0,{...street,cut:true,stormEnv:i/1000});
+    assert.ok(eye.exposure(1)<=base*1.1+1e-12 && eye.dazzle<=.1);
+    if(i) assert.ok(eye.exposure(1)>base);
+  }
 });
