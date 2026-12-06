@@ -38,6 +38,12 @@ test('U5-3: a hard district quota, even for tiny sets and colliding seeds; no la
   for (const count of [24,25,99,1000]) {
     const data = new Float32Array((count+1)*INST_FLOATS);
     for (let i=0; i<=count; i++) data.set([i%17,5,0,16+(i===count ? MAT.EMISSIVE : MAT.SIGN),2,1,.2,5],i*INST_FLOATS);
+    // A gameplay extraction board at the lowest possible rank must never win.
+    for (let i=0; i<count; i++) data[i*INST_FLOATS+17] = 1;
+    const mixed = new Float32Array(data.length+INST_FLOATS);
+    mixed.set(data,INST_FLOATS);
+    mixed.set([0,3,0,16+MAT.SIGN,1.4,.9,.06,3]);
+    assert.equal(lamps.markFaultySigns(mixed)[19],0);
     const marked = lamps.markFaultySigns(data);
     let faults = 0;
     for (let i=0; i<=count; i++) {

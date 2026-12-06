@@ -34,7 +34,8 @@ export function lampHash(x, y) {
 export function markFaultySigns(data) {
   const boards = [];
   for (let o = 0; o < data.length; o += INST_FLOATS) {
-    if (data[o+3] !== 16 + MAT.SIGN || data[o+17] > 1.5 || data[o+7] <= 0) continue;
+    // Bright blades only. Extraction and insertion boards also use MAT.SIGN.
+    if (data[o+3] !== 16 + MAT.SIGN || data[o+17] !== 1 || data[o+7] < 3) continue;
     boards.push({ o, rank: lampHash(Math.floor(data[o]*8), Math.floor(data[o+2]*8)) });
   }
   const count = Math.floor(boards.length / 25);
