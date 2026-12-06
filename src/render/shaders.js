@@ -1174,6 +1174,12 @@ fn glyphs(uv: vec2f, seed: f32) -> f32 {
     else if (in.params.y > 0.5) { let c = floor(hsh * 32.0); auv = vec2f((c + su) / 32.0, 0.5 + sv * 0.25); }
     else { let c = floor(hsh * 64.0); auv = (vec2f(c % 4.0, floor(c / 4.0)) + vec2f(su, sv)) * vec2f(0.25, 0.03125); }
     let tx = textureSampleLevel(signTex, texSmp, auv, clamp(log2(max(dist * 0.035, 1.0)), 0.0, 6.0));
+    // Only outdoor static boards replace the legacy blink with the ranked fault.
+    var fl = 1.0;
+    if (!isStatic || G.world.z > 0.5) {
+      fl = 0.92 + 0.08 * sin(time * 7.0 + in.params.x * 40.0);
+      fl *= mix(1.0, 0.3, step(0.992, hash21(vec2f(floor(time * 12.0), in.params.x * 31.0))));
+    }
     // The lit faces are the two broad ones, whichever way the board has been turned.
     let front = step(0.495, select(abs(in.lpos.x) / in.size.x, abs(in.lpos.z) / in.size.z, wide));
     var lit: vec3f;
@@ -1190,7 +1196,7 @@ fn glyphs(uv: vec2f, seed: f32) -> f32 {
       let age = (G.lamps.x - (in.params.w - 1.0)) * ${RAID_SECONDS}.0;
       if (age >= 3.0) { on = mix(ignition(age, 1, in.params.z, true).x, 1.0, smoothstep(.06, .12, projected)); }
     }
-    return glowOut(lit * front * mix(0.04, 1.0, on) + in.color.rgb * 0.01, in.wpos, n);
+    return glowOut(lit * fl * front * mix(0.04, 1.0, on) + in.color.rgb * 0.01, in.wpos, n);
   } else if (mat == 6u) {
     // Foliage: mottled and soft.
     let m = vnoise(in.lpos.xz * 6.0 + in.lpos.y * 5.0 + in.params.x * 9.0);
