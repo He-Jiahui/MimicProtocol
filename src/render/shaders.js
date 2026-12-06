@@ -2461,10 +2461,38 @@ fn streakWeight(mirror: f32, kernel: f32, depth: f32, tapDepth: f32) -> f32 {
 }
 
 ${mistWgsl}
+fn glossyMirror(s: vec4f) -> f32 {
+  if (octDec(s.rg).y < 0.70) { return 0.0; }
+  return smoothstep(0.035, 0.10, s.a * s.a) * (1.0 - smoothstep(0.06, 0.18, s.b));
+}
+fn reflectionTap(rgb: vec3f) -> vec4f {
+  let c = capReflection(rgb);
+  return vec4f(c, 1.0) / (1.0 + dot(c, vec3f(0.2126, 0.7152, 0.0722)));
+}
+// At a glossy ripple the native highlight and the half-res reflection can
+// alias against each other. Match the prelit receiver to the streak across
+// one native pixel on either side. The continuity test below covers both.
+fn crossStreak(p: vec2i, s: vec4f, centre: vec3f, resolved: vec3f, occ: f32) -> vec3f {
+  let support = smoothstep(0.0, 0.002, length(resolved));
+  let gloss = glossyMirror(s);
+  if (support * gloss == 0.0 || p.x == 0 || p.x + 1 >= i32(textureDimensions(frame).x)) { return resolved; }
+  let dx = vec2i(1, 0);
+  let left = textureLoad(surface, p - dx, 0);
+  let right = textureLoad(surface, p + dx, 0);
+  let strength = support * min(gloss, min(glossyMirror(left), glossyMirror(right)));
+  if (strength == 0.0) { return resolved; }
+  let sum = reflectionTap(textureLoad(frame, p - dx, 0).rgb) + reflectionTap(centre)
+          + reflectionTap(textureLoad(frame, p + dx, 0).rgb);
+  // fsApply attenuates SSR less than the native receiver. Match the latter
+  // for this delta so we never subtract more than the occluded highlight.
+  let receiverScale = occ / mix(1.0, occ, 0.7);
+  return resolved + receiverScale * strength * (sum.rgb / sum.a - capReflection(centre));
+}
+
 // Keep RGB and depth paired at edges. The nearest sample supplies the local mirror;
 // each longer tap uses hardware interpolation only if all four contributing depths
 // agree with this receiver. One lookup plus three (ultra: four) colour/depth pairs.
-fn gatherReflection(uv: vec2f, pixel: vec2f, depth: f32) -> vec3f {
+fn gatherReflection(uv: vec2f, pixel: vec2f, depth: f32, centre: vec3f, occ: f32) -> vec3f {
   if (F.a.y <= 0.0) { return vec3f(0.0); }
   let s = textureLoad(surface, vec2i(pixel), 0);
   let k = s.a * s.a;
@@ -2490,10 +2518,12 @@ fn gatherReflection(uv: vec2f, pixel: vec2f, depth: f32) -> vec3f {
   let count = select(7, 9, F.a.y > 1.0);
   // Damp cloth and other weak mirrors retain a local reflection. Open the long
   // footprint continuously only once the receiver carries enough reflected light.
-  let radius = streakRadius(s.b, k) * smoothstep(0.035, 0.10, k) / f32(size.y);
-  let phase = (ign(pixel) - 0.5) * 0.12;
+  let radius = 0.8 * streakRadius(s.b, k) * smoothstep(0.035, 0.10, k) / f32(size.y);
+  // Let filtered taps carry the streak; a strong nearest sample or wide
+  // phase jitter reintroduces the half-resolution lattice.
+  let phase = (ign(pixel) - 0.5) * 0.04;
   let rayY = rayDir(uv).y;
-  var weights = streakWeight(k, 0.12, depth, nearest.a);
+  var weights = streakWeight(k, 0.04, depth, nearest.a);
   var sum = local * weights;
   for (var i = 0; i < count / 2; i++) {
     let t = 2.0 * (f32(i) + 0.5 + phase) / f32(count / 2) - 1.0;
@@ -2511,7 +2541,8 @@ fn gatherReflection(uv: vec2f, pixel: vec2f, depth: f32) -> vec3f {
     sum += capReflection(tap.rgb) * w;
     weights += w;
   }
-  return sum / max(weights, 0.000001) * gate * F.a.y;
+  let resolved = sum / max(weights, 0.000001) * gate * F.a.y;
+  return crossStreak(vec2i(pixel), s, centre, resolved, occ);
 }
 
 // The frame with occlusion, reflections and haze folded in, then the prologue's mist banks over
@@ -2525,7 +2556,7 @@ fn gatherReflection(uv: vec2f, pixel: vec2f, depth: f32) -> vec3f {
   let lum = dot(col, vec3f(0.2126, 0.7152, 0.0722));
   let occ = mix(1.0, ao, F.a.x * (1.0 - smoothstep(0.9, 2.6, lum)));
   col *= occ;
-  let refl = gatherReflection(in.uv, in.pos.xy, c.a * FAR);
+  let refl = gatherReflection(in.uv, in.pos.xy, c.a * FAR, c.rgb, occ);
   col += refl * mix(1.0, occ, 0.7);
   col += textureSampleLevel(auxC, smp, in.uv, 0.0).rgb;
   col = mistBanks(in.uv, col);

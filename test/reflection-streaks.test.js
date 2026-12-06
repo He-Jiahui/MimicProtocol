@@ -10,7 +10,7 @@ function body(shader, name) {
 
 test('the apply and debug views use one bounded, depth-aware reflection gather', () => {
   const apply = body(fxShader, 'fsApply'), gather = body(fxShader, 'gatherReflection');
-  assert.match(apply, /gatherReflection\(in\.uv, in\.pos\.xy, c\.a \* FAR, c\.rgb\)/);
+  assert.match(apply, /gatherReflection\(in\.uv, in\.pos\.xy, c\.a \* FAR, c\.rgb, occ\)/);
   assert.doesNotMatch(apply, /auxB/);
   assert.match(gather, /F\.a\.y <= 0\.0/);
   assert.match(gather, /select\(7, 9, F\.a\.y > 1\.0\)/);
