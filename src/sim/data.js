@@ -77,7 +77,7 @@ export const ENEMIES = {
   bellows: { name: 'Bellows Ray', hp: 58, dmg: 15, speed: 6.5, r: 0.85, xp: 13, credits: 6, range: 9, windup: 0.95, cd: 5.5, recover: 2.8, tall: 1.4, flier: true },
   spindle: { name: 'Spindle Kite', hp: 39, dmg: 7, speed: 7.5, r: 0.62, xp: 10, credits: 4, range: 3.1, windup: 0.85, cd: 4.5, recover: 2.5, tall: 1.2, flier: true },
   // Boss and boss parts (doc 22, B1)
-  matron: { name: 'Matron of Hollows', hp: 3900, dmg: 22, speed: 3.4, r: 2.2, xp: 400, credits: 150, range: 7, windup: 1.4, cd: 3.2, poise: 320, boss: true },
+  matron: { name: 'Matron of Hollows', hp: 11700, dmg: 22, speed: 3.4, r: 2.2, xp: 400, credits: 150, range: 7, windup: 1.4, cd: 3.2, poise: 320, boss: true },
   // The roof boss of a core tower (boss.js, encounter 'finial'). Its row starts as a copy of the
   // Matron's numbers: a tuning guess to hook the fight up, not a signed-off balance value.
   regent: { name: 'Finial Regent', hp: 3900, dmg: 22, speed: 3.4, r: 2.2, xp: 400, credits: 150, range: 7, windup: 1.4, cd: 3.2, poise: 320, boss: true },

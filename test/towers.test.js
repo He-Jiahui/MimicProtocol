@@ -574,8 +574,11 @@ test('a hub contract sends the operator up a tower; it counts only on the storey
 });
 
 test('the Finial Regent roosts on the roof of the exchange: woken at the beacon, fought on the deck, and it pays', () => {
-  assert.equal(ENCOUNTERS.finial.body, 'regent'); assert.equal(ENEMIES.regent.name, 'Finial Regent'); assert.ok(ENEMIES.regent.boss);
-  assert.deepEqual({ ...ENEMIES.regent, name: 0 }, { ...ENEMIES.matron, name: 0 }, 'its numbers start as the Matron\'s (a tuning guess), and hers are untouched');
+  assert.equal(ENCOUNTERS.finial.body, 'regent');
+  assert.deepEqual(ENEMIES.regent, {
+    name: 'Finial Regent', hp: 3900, dmg: 22, speed: 3.4, r: 2.2, xp: 400, credits: 150,
+    range: 7, windup: 1.4, cd: 3.2, poise: 320, boss: true,
+  }, 'the roof fight retains its original tuning independently of the Matron');
   const beacons = core.pois.filter((q) => q.type === 'roost');
   assert.equal(beacons.length, 1); assert.equal(beacons[0].tower, A.id); assert.equal(beacons[0].storey, A.storeys);
   const fight = (seed) => {

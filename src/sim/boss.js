@@ -14,6 +14,7 @@ import { message } from '../i18n/index.js';
 
 export const BOSS_NOTCHES = [0.7, 0.35];
 export const BOSS_INTRO = 2.6, BOSS_TRANSITION = 3;
+const MATRON_RELEASES = 3; // Damaging casts per original rotation beat.
 const COL = [1, 0.2, 0.45];
 
 // Her floor is the winding hall of the Reliquary works (doc 45): a rectangle with half-extents
@@ -387,7 +388,7 @@ export function updateBoss(raid, dt, B = raid.boss) {
       if (B.hatchT <= 0) { B.hatchT = 9; B.hatchIdx++; if (raid.groups[B.group].alive < 8) summon(raid, B, ['skitter', 'skitter'], next); }
     }
     B.rainT -= dt;
-    if (B.rainT <= 0) { B.rainT = 5.5; sporeRain(raid, B, 3, false); }
+    if (B.rainT <= 0) { B.rainT = 5.5 / MATRON_RELEASES; sporeRain(raid, B, 3, false); }
   }
 
   if (e.staggerT > 0) {
@@ -404,6 +405,14 @@ export function updateBoss(raid, dt, B = raid.boss) {
   // ---- fighting: movement and attack rotation ----
   const dx = p.x - e.x, dz = p.z - e.z, d = Math.hypot(dx, dz);
   if (e.windupT > 0) e.windupT -= dt;
+  // The body still finishes its move. Between moves the Matron aims fresh spore falls
+  // at equal intervals across the full wind-up, recovery and cooldown. A broken cast
+  // loses its remaining beats; an already thrown spore lands like ordinary rain.
+  const spores = B.followupSpores;
+  if (spores?.left && spores.token === B.token && B.busy + B.atkT <= spores.left * spores.gap) {
+    sporeRain(raid, B, 1, false);
+    spores.left--;
+  }
   if (B.busy > 0) { B.busy -= dt; return; }
   e.face += angleDiff(e.face, Math.atan2(dz, dx)) * Math.min(1, dt * 3);
   if (d > 5.5) {
@@ -430,6 +439,7 @@ export function updateBoss(raid, dt, B = raid.boss) {
       else slam(raid, B);
       B.atkT = 2.3;
     }
+    B.followupSpores = { token: B.token, left: MATRON_RELEASES - 1, gap: (B.busy + B.atkT) / MATRON_RELEASES };
   }
   if (B.phase === 1) {
     B.addT -= dt;

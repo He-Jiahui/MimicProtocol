@@ -60,6 +60,59 @@ for (const [kind, encounter] of [['matron', 'works'], ['regent', 'finial']]) {
   });
 }
 
+test('one selected Matron has triple health; Regent, brood parts and Husk keep their health', () => {
+  const r = range(['matron']), [matron] = r.practice.targets;
+  assert.equal(r.enemies.filter(e => e.kind === 'matron').length, 1);
+  assert.deepEqual([matron.hp, matron.maxHp], [3900 * 3, 3900 * 3]);
+  const controls = range(['regent', 'walker']).practice.targets;
+  assert.deepEqual(controls.map(e => [e.kind, e.maxHp]), [['walker', 48], ['regent', 3900]]);
+  assert.ok(matron.encounter.sacs.every(s => s.maxHp === 70));
+  const site = { x: 100, z: 100, r: 12 };
+  for (const [mode, factor] of [['raid', 1], ['chapter', 0.6]]) {
+    const field = new Raid({ world: yard, mode });
+    startBoss(field, 'works', site);
+    assert.equal(field.boss.e.maxHp, 3900 * factor * 3);
+    assert.equal(field.boss.e.hp, field.boss.e.maxHp);
+  }
+});
+
+for (const kind of ['matron', 'regent']) {
+  test(`${kind} opening cycle lands the tuned number of distinct hits in nine seconds`, () => {
+    const r = range([kind]), [body] = r.practice.targets;
+    Object.assign(r.player, { x: body.x + 4, z: body.z });
+    for (let i = 0; i < 9 * 60; i++) stepRaid(r, dt);
+    const hits = r.recentLosses.filter(hit => hit.monster === kind);
+    const expected = kind === 'matron' ? ['Swipe', 'Spore rain', 'Spore rain'] : ['Swipe'];
+    assert.equal(r.hits, expected.length);
+    assert.deepEqual(hits.map(h => h.attack), expected);
+    assert.deepEqual(hits.map(h => h.amount), expected.map(atk => 22 * (atk === 'Swipe' ? 0.45 : 0.6)));
+    assert.equal(new Set(hits.map(h => h.t)).size, expected.length);
+  });
+}
+
+test('a poise break discards the remaining spore beats instead of saving them for recovery', () => {
+  const r = range(['matron']), [body] = r.practice.targets, { cues } = observe(r);
+  Object.assign(r.player, { x: body.x + 4, z: body.z });
+  until(r, () => cues.some(c => c.id === 'matron.swipe'), 6);
+  r.damageEnemy(body, body.maxHp * 0.1);
+  assert.ok(body.staggerT > 0);
+  until(r, () => cues.some(c => c.id === 'matron.fan'), 6);
+  assert.ok(!cues.some(c => c.id === 'matron.rain'));
+});
+
+test('a burrowed Matron releases three rain volleys per former 5.5-second interval', () => {
+  const r = range(['matron']), [body] = r.practice.targets, { releases } = observe(r);
+  r.player.invuln = true;
+  until(r, () => !body.invuln, 3);
+  r.damageEnemy(body, body.maxHp * 0.27);
+  until(r, () => body.burrowed, 4);
+  assert.deepEqual(body.encounter.cysts.map(c => c.maxHp), [220, 220, 220, 220]);
+  const rain = () => releases.filter(e => e.actor === body && e.id === 'matron.rain');
+  until(r, () => rain().length > 0, 6);
+  for (let i = 1; i < 5.5 * 60; i++) stepRaid(r, dt);
+  assert.equal(rain().length, 3 * 3); // Three independently marked impacts in each volley.
+});
+
 test('killing one boss mid-warning leaves both the other species and its own species fighting', () => {
   const r = range(['matron', 'regent'], { count: 3, refresh: 'auto' });
   const [first, second, third] = r.practice.targets;
