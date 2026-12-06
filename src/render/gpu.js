@@ -21,6 +21,7 @@ import { markWaterContacts } from './canal.js';
 import { coverOf } from './cover.js';
 import { bakeCanyon } from './openness.js';
 import { LANTERN } from './lantern.js';
+import { markFaultySigns } from './lamps.js';
 import { lowerRampTreads } from './ramps.js';
 
 const HDR = 'rgba16float';
@@ -449,7 +450,7 @@ export class Renderer {
     this.staticBufs = world.shapes.map((s, shape) => {
       if (!s.data.length) return null;
       // Ramp treads drop half a step under the smooth slabs the scene lays over them.
-      const data = shape === 0 ? lowerRampTreads(world, s.data) : s.data;
+      const data = shape === 0 ? markFaultySigns(lowerRampTreads(world, s.data)) : s.data;
       const buf = d.createBuffer({ size: data.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
       d.queue.writeBuffer(buf, 0, data);
       return buf;

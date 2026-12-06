@@ -1,3 +1,5 @@
+import { INST_FLOATS, MAT } from '../sim/emit.js';
+
 // Lamps, signs and windows switch on along the nightfall track (doc 17, doc 43: "night can feel
 // brighter as shops switch on"). Render only: the sim's lights keep their fixed intensity and
 // nothing here feeds back into gameplay.
@@ -24,6 +26,27 @@ export function lampHash(x, y) {
   h = Math.imul(h ^ (h >>> 16), 2246822519 | 0) >>> 0;
   h = (h ^ (h >>> 13)) >>> 0;
   return (h >>> 8) / 16777216;
+}
+
+// Rank the actual outdoor board instances once, not a probability per fragment.
+// A strict quota also holds for small districts and tied hashes. Only the upload
+// copy carries the fault marker (1 + switch level in w) and its stable phase (z).
+export function markFaultySigns(data) {
+  const boards = [];
+  for (let o = 0; o < data.length; o += INST_FLOATS) {
+    if (data[o+3] !== 16 + MAT.SIGN || data[o+17] > 1.5 || data[o+7] <= 0) continue;
+    boards.push({ o, rank: lampHash(Math.floor(data[o]*8), Math.floor(data[o+2]*8)) });
+  }
+  const count = Math.floor(boards.length / 25);
+  if (!count) return data;
+  boards.sort((a,b) => a.rank - b.rank);
+  const copy = data.slice();
+  for (let i = 0; i < count; i++) {
+    const {o, rank} = boards[i];
+    copy[o+18] = lampHash(Math.floor(rank*16777216), 71);
+    copy[o+19] = 1 + switchAt(data[o], data[o+2], KIND.SIGN);
+  }
+  return copy;
 }
 
 const fract = (v) => v - Math.floor(v);
@@ -55,7 +78,7 @@ export function switchAt(x, z, kind) {
 // How far on a light is, given seconds since it switched on (negative: still off), its kind, a
 // seed in [0, 1) and the steady setting. Returns [level, warm], warm being 0 while a street
 // lamp's discharge is still red and 1 when it has warmed up.
-export function ignition(age, kind, seed, steady, out = [0, 1]) {
+export function ignition(age, kind, seed, steady, out = [0, 1], faulty = false) {
   if (age < 0) { out[0] = 0; out[1] = 0; return out; }
   if (steady) { out[0] = Math.min(age / 1.5, 1); out[1] = Math.min(age / 30, 1); return out; }
   if (kind === KIND.LAMP) {
@@ -65,6 +88,8 @@ export function ignition(age, kind, seed, steady, out = [0, 1]) {
   }
   if (kind === KIND.SIGN) {
     out[0] = age < 1.2 ? (lampHash(Math.floor(age * 14), Math.floor(seed * 4096) + 1) < 0.2 + 0.8 * age / 1.2 ? 1 : 0.08) : 1;
+    // One half-second sag per eight seconds, with a quiet gap after ignition.
+    if (faulty && age >= 3 && fract((age - 3) / 8 + seed) < 1/16) out[0] = 0.55;
     out[1] = 1; return out;
   }
   out[0] = 1; out[1] = 1; return out;
@@ -118,7 +143,7 @@ fn switchAt(p: vec2f, kind: i32) -> f32 {
   return ${SWITCH_FROM} + LAMP_SPAN * (-0.35 + 1.3 * (0.7 * lampHash(fi(p.x / 12.0) + 104729, fi(p.y / 12.0)) + 0.3 * lampHash(fi(p.x * 2.0), fi(p.y * 2.0))));
 }
 // level, warm (see ignition() in lamps.js)
-fn ignition(age: f32, kind: i32, seed: f32) -> vec2f {
+fn ignition(age: f32, kind: i32, seed: f32, faulty: bool) -> vec2f {
   if (age < 0.0) { return vec2f(0.0); }
   if (G.lamps.y > 0.5) { return vec2f(min(age / 1.5, 1.0), min(age / 30.0, 1.0)); }
   if (kind == 0) {
@@ -127,6 +152,7 @@ fn ignition(age: f32, kind: i32, seed: f32) -> vec2f {
     return vec2f(strike * (0.3 + 0.7 * warm * warm * (3.0 - 2.0 * warm)), warm);
   }
   if (kind == 1) {
+    if (faulty && age >= 3.0 && fract((age - 3.0) / 8.0 + seed) < 0.0625) { return vec2f(0.55, 1.0); }
     return vec2f(select(1.0, select(0.08, 1.0, lampHash(fi(age * 14.0), fi(seed * 4096.0) + 1) < 0.2 + 0.8 * age / 1.2), age < 1.2), 1.0);
   }
   return vec2f(1.0);
@@ -134,7 +160,7 @@ fn ignition(age: f32, kind: i32, seed: f32) -> vec2f {
 // A light of this kind at p (x, z): its level and warm-up now.
 fn lampNow(p: vec2f, kind: i32) -> vec2f {
   if (G.lamps.x > 10.0) { return vec2f(1.0); }
-  return ignition((G.lamps.x - switchAt(p, kind)) * ${RAID_SECONDS}.0, kind, lampHash(fi(p.x * 8.0), fi(p.y * 8.0)));
+  return ignition((G.lamps.x - switchAt(p, kind)) * ${RAID_SECONDS}.0, kind, lampHash(fi(p.x * 8.0), fi(p.y * 8.0)), false);
 }
 // The share of the rooms that will be lit tonight that are lit now (switchAt() for rooms, as an
 // even spread), for windows too far away to draw one by one.

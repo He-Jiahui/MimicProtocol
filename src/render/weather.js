@@ -12,6 +12,46 @@ const fract = x => x - Math.floor(x);
 export function weatherShare(look, track) {
   return look.dry ? 0 : look.rain * (track.rain / NIGHT_KEYS.at(-1).rain);
 }
+export function visibleStars(stars, share) {
+  const w = Math.min(1, Math.max(0, share));
+  return stars * (1 - w*w*(3 - 2*w));
+}
+
+// Periodic gradient noise: each corner contributes an odd function under a
+// symmetric interpolation kernel, so the integral over a tile is exactly zero.
+// Opposite gradients half a tile apart cancel even on a drifting sample grid.
+// Diagonal gradients bound each interpolated axis contribution by 1/2.
+function mistNoise(x, z) {
+  const i = Math.floor(x), j = Math.floor(z), u = x-i, v = z-j;
+  const corner = (a,b) => {
+    const h = (lampHash((i+a)&7, (j+b)&15)*16777216) ^ ((i+a)&8 ? 3 : 0);
+    return (h&1 ? u-a : a-u) + (h&2 ? v-b : b-v);
+  };
+  const mix = (a,b,t) => a + (b-a)*t*t*(3-2*t);
+  return mix(mix(corner(0,0),corner(1,0),u),mix(corner(0,1),corner(1,1),u),v);
+}
+
+// CPU mirror of the 48 m and 24 m pockets. Same bearing as windAt.
+export function mistHeight(x,z,time) {
+  const u = (x-.84*time*1.4)/48, v = (z-.54*time*1.4)/48;
+  return 9 * (1 + .35 * (.75*mistNoise(u,v) + .25*mistNoise(2*u+5,2*v+9)));
+}
+
+export const mistPockets = /* wgsl */ `
+fn mistCorner(cell: vec2i, delta: vec2f) -> f32 {
+  let h = u32(lampHash(cell.x & 7, cell.y & 15) * 16777216.0) ^ select(0u, 3u, (cell.x & 8) != 0);
+  return dot(delta, select(vec2f(-1.0), vec2f(1.0), (vec2u(h) & vec2u(1,2)) != vec2u(0)));
+}
+fn mistNoise(p: vec2f) -> f32 {
+  let cell = vec2i(floor(p)); let f = fract(p); let t = f*f*(3.0-2.0*f);
+  return mix(mix(mistCorner(cell,f), mistCorner(cell+vec2i(1,0),f-vec2f(1,0)),t.x),
+             mix(mistCorner(cell+vec2i(0,1),f-vec2f(0,1)), mistCorner(cell+vec2i(1),f-1.0),t.x),t.y);
+}
+fn mistHeight(p: vec2f) -> f32 {
+  let q = (p - vec2f(.84,.54) * (G.camPos.w * 1.4)) / 48.0;
+  return MIST_HEIGHT * (1.0 + .35 * mix(mistNoise(q), mistNoise(q*2.0+vec2f(5,9)), .25));
+}`;
+
 export function weatherTier(settings, presets) {
   const named = Object.keys(presets).indexOf(settings.preset);
   return named >= 0 ? named : Number.isInteger(settings.tier) && settings.tier >= 0 && settings.tier <= 3 ? settings.tier : 2;

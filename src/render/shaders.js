@@ -1,5 +1,5 @@
 import { canalWaves } from './canal.js';
-import { rainStages, rainRings } from './weather.js';
+import { rainStages, rainRings, mistPockets } from './weather.js';
 import { FX, vfxVertex, vfxFragment } from './vfx.js';
 // WGSL shaders (doc 11: dark ambient, bright emissive accents, wet reflective
 // ground, depth haze, bloom), with material maps layered over procedural geometry.
@@ -7,7 +7,7 @@ import { foliageLit, foliageShadow } from './vegetation.js';
 import { STYLE, SUB, SURF } from '../sim/emit.js';
 import { FACE_LAYER, DETAIL_MATERIALS, SCENE_MATERIALS } from './assets.js';
 import { mistWgsl } from './mist-banks.js';
-import { lampWgsl } from './lamps.js';
+import { lampWgsl, RAID_SECONDS } from './lamps.js';
 import { lookWgsl } from './look.js';
 const detail = Object.fromEntries(DETAIL_MATERIALS.map((name, i) => [name, i * 2]));
 
@@ -72,7 +72,12 @@ fn duskGlow(dir: vec3f) -> vec3f {
 // at the horizon, as the rooms come on (G.lamps.z): the far skyline stands against it.
 // On a hillside with the city to the north the glow keeps to that side (cityBearing, render/look.js).
 fn cityGlow(dir: vec3f) -> vec3f { return vec3f(0.011, 0.0065, 0.0035) * G.lamps.z * exp(-max(dir.y, 0.0) * 9.0) * step(G.world.z, 0.5) * cityBearing(normalize(dir.xz + vec2f(0.0001, 0.0))); }
-fn hazeColor(dir: vec3f) -> vec3f { return G.fogColor.rgb + duskGlow(dir) + cityGlow(dir); }
+// Henyey-Greenstein with g=.6, scaled to a peak of .04 times the key.
+fn lanternScatter(dir: vec3f) -> vec3f {
+  let q = 1.36 - 1.2 * clamp(dot(dir, G.lightDir.xyz), -1.0, 1.0);
+  return G.lightCol.rgb * (0.00256 * inverseSqrt(q*q*q) * step(G.world.z, 0.5));
+}
+fn hazeColor(dir: vec3f) -> vec3f { return G.fogColor.rgb + duskGlow(dir) + cityGlow(dir) + lanternScatter(dir); }
 // How much of the panorama shows through the horizon haze.
 fn skyOpen(dir: vec3f) -> f32 { return smoothstep(0.0, 0.16, dir.y + 0.02); }
 fn panoUv(dir: vec3f) -> vec2f {
@@ -81,7 +86,7 @@ fn panoUv(dir: vec3f) -> vec2f {
 // The sky a surface mirrors, given the graded panorama along dir: the horizon haze, the panorama
 // and the afterglow as the sky pass draws them, without stars, cloud or the Lantern's disc (the
 // key light's own highlight is that).
-fn mirroredSky(dir: vec3f, pano: vec3f) -> vec3f { return skyline(dir, mix(hazeColor(dir), pano * 1.6 + duskGlow(dir), skyOpen(dir)), false); }
+fn mirroredSky(dir: vec3f, pano: vec3f) -> vec3f { return skyline(dir, mix(hazeColor(dir), pano * 1.6 + duskGlow(dir) + lanternScatter(dir), skyOpen(dir)), false); }
 
 // The painted far skyline: the city goes on past the map. Three rings of tower silhouettes stand
 // round the district, 0.9, 1.8 and 3.6 km from its middle, each farther one taller and paler
@@ -476,6 +481,7 @@ fn glowOut(col: vec3f, wpos: vec3f, n: vec3f) -> FOut { return FOut(vec4f(applyF
 // on anything it leaves a smooth film (doc 43: wet where the rain reaches).
 fn wetRough(rough: f32, wet: f32) -> f32 { return mix(rough, min(rough, 0.16), wet); }
 fn wetAlbedo(albedo: vec3f, wet: f32, porous: f32) -> vec3f { return albedo * (1.0 - 0.45 * wet * porous); }
+${mistPockets}
 // How much air lies between the camera and wpos (optical depth). The near field stays crisp; haze
 // builds up beyond it (doc 11: layered depth haze), thinning with the height of what it hides. The
 // rain mist (G.night.w) lies in the streets and thins out above the shopfronts: its mean along the
@@ -484,11 +490,17 @@ fn fogDepth(wpos: vec3f, mist: f32) -> f32 {
   let d = distance(wpos, G.camPos.xyz);
   let hazy = max(d - 22.0, 0.0);
   let base = hazy * G.fogColor.a * exp(-max(wpos.y, 0.0) * 0.006);
+  if (hazy == 0.0 || mist == 0.0) { return base; }
+  var height = MIST_HEIGHT;
+  if (G.weather.x >= 1.0) {
+    let ray = (wpos.xz - G.camPos.xz) / d;
+    height = mistHeight(G.camPos.xz + ray * min(d, 30.0));
+  }
   let y0 = max(mix(G.camPos.y, wpos.y, min(22.0 / max(d, 0.001), 1.0)), 0.0);
   let y1 = max(wpos.y, 0.0);
-  let e0 = exp(-y0 / MIST_HEIGHT);
-  let e1 = exp(-y1 / MIST_HEIGHT);
-  let mean = select(0.5 * (e0 + e1), MIST_HEIGHT * (e0 - e1) / (y1 - y0), abs(y1 - y0) > 0.05);
+  let e0 = exp(-y0 / height);
+  let e1 = exp(-y1 / height);
+  let mean = select(0.5 * (e0 + e1), height * (e0 - e1) / (y1 - y0), abs(y1 - y0) > 0.05);
   return base + hazy * mist * mean;
 }
 fn applyFog(col: vec3f, wpos: vec3f) -> vec3f {
@@ -1162,8 +1174,6 @@ fn glyphs(uv: vec2f, seed: f32) -> f32 {
     else if (in.params.y > 0.5) { let c = floor(hsh * 32.0); auv = vec2f((c + su) / 32.0, 0.5 + sv * 0.25); }
     else { let c = floor(hsh * 64.0); auv = (vec2f(c % 4.0, floor(c / 4.0)) + vec2f(su, sv)) * vec2f(0.25, 0.03125); }
     let tx = textureSampleLevel(signTex, texSmp, auv, clamp(log2(max(dist * 0.035, 1.0)), 0.0, 6.0));
-    var fl = 0.92 + 0.08 * sin(time * 7.0 + in.params.x * 40.0);
-    fl *= mix(1.0, 0.3, step(0.992, hash21(vec2f(floor(time * 12.0), in.params.x * 31.0))));
     // The lit faces are the two broad ones, whichever way the board has been turned.
     let front = step(0.495, select(abs(in.lpos.x) / in.size.x, abs(in.lpos.z) / in.size.z, wide));
     var lit: vec3f;
@@ -1171,8 +1181,16 @@ fn glyphs(uv: vec2f, seed: f32) -> f32 {
     else if (G.misc.w > 0.5) { lit = in.color.rgb * in.emis * (0.07 + tx.r * 1.1); }
     else { let gl = glyphs(vec2f(su * 6.0, sv * 2.0) + in.params.x * 9.0, in.params.x); lit = in.color.rgb * in.emis * (0.1 + gl); }
     // Signs switch on with their frontage (lamps.js).
-    let on = select(1.0, lampNow((in.wpos - qrot(in.rotation, in.lpos)).xz, 1).x, isStatic);
-    return glowOut(lit * fl * front * mix(0.04, 1.0, on) + in.color.rgb * 0.01, in.wpos, n);
+    let centre = in.wpos - qrot(in.rotation, in.lpos);
+    var on = select(1.0, lampNow(centre.xz, 1).x, isStatic);
+    if (isStatic && in.params.w > 0.5 && G.lamps.x <= 1.0) {
+      // Fade the fault out before the board can fill a large part of the view.
+      let span = max(in.size.y, max(in.size.x, in.size.z));
+      let projected = span / max(0.01, 2.0 * G.camUp.w * dot(centre - G.camPos.xyz, G.camFwd.xyz));
+      let age = (G.lamps.x - (in.params.w - 1.0)) * ${RAID_SECONDS}.0;
+      if (age >= 3.0) { on = mix(ignition(age, 1, in.params.z, true).x, 1.0, smoothstep(.06, .12, projected)); }
+    }
+    return glowOut(lit * front * mix(0.04, 1.0, on) + in.color.rgb * 0.01, in.wpos, n);
   } else if (mat == 6u) {
     // Foliage: mottled and soft.
     let m = vnoise(in.lpos.xz * 6.0 + in.lpos.y * 5.0 + in.params.x * 9.0);
@@ -1584,7 +1602,10 @@ fn glyphs(uv: vec2f, seed: f32) -> f32 {
       let along = select(in.wpos.z, in.wpos.x, abs(n.x) <= 0.5);
       let streak = smoothstep(0.58, 0.82, vnoise(vec2f(along * 3.1, in.wpos.y * 0.09 + in.params.x * 3.0)));
       let splash = 1.0 - smoothstep(gy + 0.05, gy + 0.5, in.wpos.y);
-      wet = open * max(max(runoff, streak * 0.75), splash);
+      // Open plaster also absorbs rain between rivulets. The same film lowers
+      // roughness for the grazing sky reflection; retain stronger runoff.
+      let film = select(0.0, 0.48, mat == 0u && in.params.x == ${SUB.WALL}.0);
+      wet = open * max(max(runoff, streak * 0.75), max(splash, film));
     } else if (!isStatic) {
       // People and creatures out in it are damp all over, but cloth, skin and membrane shed
       // water rather than pooling it: never a mirror, even lying flat under a lamp.
@@ -2042,14 +2063,19 @@ struct VOut { @builtin(position) pos: vec4f, @location(0) ndc: vec2f }
   }
   let up = max(dir.y, 0.0);
   // At the horizon the sky is the haze (hazeColor), afterglow and all.
-  var col = mix(G.fogColor.rgb, G.zenith.rgb, pow(up, 0.45)) + duskGlow(dir);
-  if (G.misc.w > 0.5) { col = mix(hazeColor(dir), nightSky(dir, 0.0) + duskGlow(dir), skyOpen(dir)); }
+  var col = mix(G.fogColor.rgb, G.zenith.rgb, pow(up, 0.45)) + duskGlow(dir) + lanternScatter(dir);
+  if (G.misc.w > 0.5) { col = mix(hazeColor(dir), nightSky(dir, 0.0) + duskGlow(dir) + lanternScatter(dir), skyOpen(dir)); }
   // Low cloud lit from below by the city.
   let cp = dir.xz / (dir.y + 0.18) * 1.6 + G.camPos.w * 0.004;
   let cloud = smoothstep(0.45, 0.8, fbm(cp)) * smoothstep(0.02, 0.3, up);
   col = mix(col, G.fogColor.rgb * 1.6 + vec3f(0.02, 0.01, 0.03), cloud * 0.6 * (1.0 - step(0.5, G.misc.w)));
   let sp = dir.xz / (abs(dir.y) + 0.25) * 60.0;
-  let st = step(0.997, hash21(floor(sp))) * smoothstep(0.1, 0.4, up) * G.night.x * (1.0 - cloud);
+  // Bound the luminous disc to less than one pixel across, even on a tilted sky.
+  let dx = dpdx(sp); let dy = dpdy(sp); let offset = fract(sp) - 0.5;
+  let pixel = vec2f(dot(offset,vec2f(dy.y,-dy.x)), dot(offset,vec2f(-dx.y,dx.x)));
+  let radius = max(1e-8, .48 * abs(dx.x*dy.y - dx.y*dy.x));
+  let point = 1.0 - smoothstep(0.0, radius, length(pixel));
+  let st = point * step(0.997, hash21(floor(sp))) * smoothstep(0.1, 0.4, up) * G.night.x * (1.0 - cloud);
   col += vec3f(st) * 0.6;
   // The Lantern doubles as the key light: a bright core with a wide teal halo.
   let c = max(dot(dir, G.lightDir.xyz), 0.0);
